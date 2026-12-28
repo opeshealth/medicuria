@@ -2,6 +2,7 @@
 /** "Follow-up" from the consultation: the day and why, over the patient's page, saved with one press. The follow-up reaches the doctor's own list and
  * Reception, which gives the time (scheduling-core follow-ups, V100). The full booking page, with the waiting list and its identity check, stays one press away. */
 import {useState} from "react";
+import {PhoneInput} from "../ui/PhoneInput";
 import {CalendarPlus,ExternalLink} from "lucide-react";
 import {api,uuid} from "../../lib/scheduling/client";
 import {addDays,refusalWords} from "../../lib/scheduling/diary";
@@ -45,7 +46,7 @@ export function FollowUpDrawer({patient,encounter,name,lang,onClose,onSaved}:{pa
    <div role="group" aria-label={t.soon} className={cx.acts}>{t.days.map(([n,w])=><button key={n} type="button" className={"sm"+(date===addDays(today,n)?" p":"")} aria-pressed={date===addDays(today,n)} onClick={()=>setDate(addDays(today,n))}>{w}</button>)}</div>
    <Field id="cw-fu-date" label={t.date}><DateInput id="cw-fu-date" type="date" className="in" min={today} value={date} onChange={e=>setDate(e.target.value)}/></Field>
    <Field id="cw-fu-why" label={t.reason}><textarea id="cw-fu-why" className="in" rows={2} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
-   <MoreDetails lang={lang}><Field id="cw-fu-phone" label={t.phone}><input id="cw-fu-phone" className="in" type="tel" inputMode="tel" maxLength={32} value={phone} onChange={e=>setPhone(e.target.value)}/></Field></MoreDetails>
+   <MoreDetails lang={lang}><Field id="cw-fu-phone" label={t.phone}><PhoneInput id="cw-fu-phone" className="in" lang={lang} maxLength={32} value={phone} onValueChange={setPhone}/></Field></MoreDetails>
    {error&&<p role="alert">{error}</p>}</>}
   <Acts>
    {!done&&<Btn primary icon={CalendarPlus} busy={busy} onClick={()=>void save()}>{t.save}</Btn>}

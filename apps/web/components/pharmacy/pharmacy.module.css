@@ -26,7 +26,7 @@ td>.actions{margin:0;gap:var(--space-2)}
 .listWrap{margin:var(--space-4) 0}
 /* Settings table (PharmacySettings). */
 .tableWrap{overflow-x:auto;max-width:100%;border:1px solid var(--border-strong);border-radius:var(--radius-card);margin:var(--space-4) 0;background:var(--surface)}
-.table{border-collapse:collapse;width:100%;text-align:left}
+.table{composes:list-look from global;border-collapse:collapse;width:100%;text-align:left}
 .table th,.table td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .table th{background:var(--subtle);font-size:var(--type-label);font-weight:var(--weight-title)}
 .table a{color:var(--navy);min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2);text-underline-offset:var(--space-1)}

@@ -316,6 +316,104 @@ public class CashierService {
   out.put("complete",results.stream().allMatch(r->"CONFIRMED".equals(r.get("status"))));
   return out;
  }
+ /**
+  * One payment of a patient over several bills (V1860): one amount, one way of paying, one group. Needs m19:cashier. In ONE transaction the service
+  * writes one payment per bill, each as {@link #pay} writes it (its own receipt row, journal, audit and outbox event, so the laboratory, the pharmacy
+  * and imaging see their own bill paid exactly as before), and all of them carry the group. The amount fills the bills in the order they are sent;
+  * a part payment leaves the last bill it reaches partly paid and the bills after it untouched. Cash: {@code receivedMinor} is what the patient gave
+  * for the whole payment, and the change stands once, on the group. A way of paying confirmed by an operator's own system is refused here: its
+  * answer can be late for one bill and not for another, so it is taken bill by bill. Everything is refused, and nothing is taken, when one bill is
+  * not issued, belongs to another patient or currency, or when the amount is more than the bills still owe.
+  * Idempotent on {@code businessKey}: a repeat returns the group as it was recorded and takes nothing again; the same key with another request is
+  * refused. Refunds and cancellations stay per bill ({@link #requestRefund}).
+  */
+ public Map<String,Object> payBills(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"invoiceIds","tenderCode","amountMinor","businessKey","externalRef","receivedMinor");
+  List<UUID> invoices=b.uuids("invoiceIds",MAX_BILLS);String tender=b.code("tenderCode");long amount=b.minor("amountMinor");
+  String key=b.text("businessKey",100);String ext=b.optText("externalRef",120);Long received=b.optMinor("receivedMinor");
+  if(amount<=0)throw BillingException.bad("invalid_amountMinor");
+  if(((List<?>)raw.get("invoiceIds")).size()!=invoices.size())throw BillingException.bad("invalid_invoiceIds");   // a bill named twice
+  String hash=BillingCore.fingerprint("payment.bills","invoices",invoices,"tender",tender,"amount",amount,"received",received,"ext",ext);
+  UUID group=core.scoped(a,()->{
+   // The bills are locked in one fixed order, so two cashiers on the same patient take turns and never wait for each other.
+   Map<UUID,Map<String,Object>> bills=new HashMap<>();
+   for(UUID id:new TreeSet<>(invoices))bills.put(id,billing.lockInvoice(a,id));
+   Map<String,Object> existing=one("SELECT group_id,request_hash FROM medicuria_operations.m19_payment_groups WHERE cell_id=? AND facility_id=? AND business_key=?",a,key);
+   if(existing!=null){
+    if(!hash.equals(String.valueOf(existing.get("request_hash")).trim()))throw BillingException.conflict("idempotency_collision");
+    return (UUID)existing.get("group_id");   // a repeat takes nothing again
+   }
+   Object currency=bills.get(invoices.getFirst()).get("currency");UUID patient=null;
+   for(UUID id:invoices){
+    Map<String,Object> inv=bills.get(id);
+    if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
+    if(!currency.equals(inv.get("currency")))throw BillingException.conflict("bills_in_several_currencies");
+    UUID of=core.jdbc.queryForObject("SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?",UUID.class,a.cell(),a.facility(),inv.get("account_id"));
+    if(patient==null)patient=of;else if(!patient.equals(of))throw BillingException.conflict("bills_of_several_patients");
+   }
+   Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",a,tender);
+   if(t==null)throw BillingException.notConfigured("tender_not_configured");
+   if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),t.get("ledger_account_code"))))
+    throw BillingException.notConfigured("ledger_account_not_active");
+   if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("tender_taken_bill_by_bill");
+   UUID shift=null;
+   if("CASH".equals(t.get("kind"))){
+    shift=cashDrawer(a,currency);
+    if(received==null||received<amount)throw BillingException.bad("invalid_receivedMinor");
+   }else{
+    if(received!=null)throw BillingException.bad("invalid_receivedMinor");
+    if(ext==null)throw BillingException.bad("invalid_externalRef");
+   }
+   // What each bill takes, in the order sent. A bill the amount does not reach is left as it is.
+   List<UUID> paidBills=new ArrayList<>();List<Long> takes=new ArrayList<>();long left=amount;
+   for(UUID id:invoices){
+    if(left==0)break;
+    Map<String,Object> inv=bills.get(id);
+    long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-billing.pending(a,id);
+    long take=Math.min(Math.max(due,0),left);
+    if(take>0){paidBills.add(id);takes.add(take);left-=take;}
+   }
+   if(left>0)throw BillingException.conflict("amount_exceeds_balance");
+   core.transactionNumberFree(a,tender,ext);
+   UUID id=UUID.randomUUID();
+   try{
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_payment_groups(cell_id,facility_id,group_id,business_key,request_hash,patient_ref,currency,tender_code,amount_minor,received_minor,external_ref,shift_id,bill_count,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,key,hash,patient,currency,tender,amount,received,ext,shift,paidBills.size(),a.actor());
+   }catch(DuplicateKeyException e){throw BillingException.conflict("idempotency_collision");}
+   for(int n=0;n<paidBills.size();n++){
+    UUID invoiceId=paidBills.get(n),payment=UUID.randomUUID();long take=takes.get(n);
+    // Cash: every bill receives exactly its amount and the last one the rest, so the change of the whole payment stands once (as on the group).
+    Long got=received==null?null:Long.valueOf(n==paidBills.size()-1?received-(amount-take):take);
+    Cmd part=new Cmd(a,UUID.nameUUIDFromBytes((c.id()+"#"+(n+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    try{
+     core.jdbc.update("INSERT INTO medicuria_operations.m19_payments(cell_id,facility_id,payment_id,invoice_id,shift_id,tender_code,amount_minor,currency,received_minor,business_key,external_ref,status,created_by,group_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,'INITIATED',?,?)",
+      a.cell(),a.facility(),payment,invoiceId,shift,tender,take,currency,got,key+"#"+(n+1),ext,a.actor(),id);
+    }catch(DuplicateKeyException e){throw BillingException.conflict("idempotency_collision");}
+    core.event(part,"PAYMENT",payment,"INITIATED",null,"INITIATED",null,Map.of("invoiceId",invoiceId.toString(),"amountMinor",take,"tender",tender,"groupId",id.toString()));
+    confirm(part,payment,null);
+   }
+   core.event(c,"PAYMENT_GROUP",id,"TAKEN",null,"TAKEN",null,Map.of("amountMinor",amount,"tender",tender,"bills",paidBills.size(),"patientRef",patient.toString()));
+   return id;
+  });
+  return core.scoped(a,()->paidBills(a,group));
+ }
+ /** The most bills one payment may cover; the database holds the same limit (V1860). */
+ static final int MAX_BILLS=20;
+ /** One payment over several bills as it was recorded: the group, its number (the first receipt of the group) and the payment of each bill, in receipt order. */
+ Map<String,Object> paidBills(OperationWorkflow.Actor a,UUID group){
+  List<Map<String,Object>> g=core.jdbc.queryForList("SELECT group_id AS \"groupId\",patient_ref AS \"patientRef\",currency,tender_code AS \"tenderCode\",amount_minor AS \"amountMinor\",received_minor AS \"receivedMinor\","+
+   "received_minor-amount_minor AS \"changeMinor\",external_ref AS \"externalRef\",shift_id AS \"shiftId\",created_by AS \"createdBy\",created_at AS \"createdAt\" "+
+   "FROM medicuria_operations.m19_payment_groups WHERE cell_id=? AND facility_id=? AND group_id=?",a.cell(),a.facility(),group);
+  if(g.isEmpty())throw BillingException.notFound("not_found");
+  List<Map<String,Object>> payments=core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND p.group_id=? ORDER BY p.receipt_number",a.cell(),a.facility(),group);
+  Map<String,Object> out=new LinkedHashMap<>(g.getFirst());
+  out.put("receiptNumber",payments.getFirst().get("receiptNumber"));out.put("primaryPaymentId",String.valueOf(payments.getFirst().get("paymentId")));
+  out.put("balanceAfterMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(r.balance_after_minor),0)::bigint FROM medicuria_operations.m19_receipts r JOIN medicuria_operations.m19_payments p "+
+   "ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id WHERE p.cell_id=? AND p.facility_id=? AND p.group_id=?",Long.class,a.cell(),a.facility(),group));
+  out.put("payments",payments);out.put("status","CONFIRMED");
+  return out;
+ }
  /** True for a tender whose transaction number belongs to one receipt (V1320); a provider-confirmed tender carries the payer's phone number instead. */
  private boolean numbered(OperationWorkflow.Actor a,String tender){
   return one("SELECT 1 FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND kind IN('MOBILE_MONEY','CARD','BANK_TRANSFER') AND NOT requires_gateway",a,tender)!=null;
@@ -409,7 +507,7 @@ public class CashierService {
   });
  }
  static final String PAYMENT_SQL="SELECT p.payment_id AS \"paymentId\",p.invoice_id AS \"invoiceId\",p.shift_id AS \"shiftId\",p.tender_code AS \"tenderCode\",p.amount_minor AS \"amountMinor\",p.currency,"+
-  "p.received_minor AS \"receivedMinor\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\","+
+  "p.received_minor AS \"receivedMinor\",p.group_id AS \"groupId\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\","+
   "(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
   "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"patientRef\","+
   // Money given back and paid out. A transfer that never arrived (NOT_RECEIVED) was never money of the hospital: the payment's own state says so.

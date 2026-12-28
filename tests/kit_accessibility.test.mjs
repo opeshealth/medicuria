@@ -44,7 +44,9 @@ test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',
   // Updated 2026-12-09: the consultation drawer is flat now (user request; UI rules 4.1 win), so it has no exemption any more.
   const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.top\{[^}]*\}/g,""):css;
   assert.doesNotMatch(flatCss,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
-  assert.doesNotMatch(css,/line-clamp/,p);
+  // Updated 2026-12-28 (owner, launch test O3): the bell's drop-down shows the text of an ordinary message on two lines, with the whole text in the
+  // drawer and on the notification's page; an urgent or critical alert is never shortened there (tests/notification_bell_panel.test.mjs). No other sheet may clamp.
+  if(!/app-shell[\\/]notification-bell\.module\.css$/.test(p))assert.doesNotMatch(css,/line-clamp/,p);
   assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
  }
 });

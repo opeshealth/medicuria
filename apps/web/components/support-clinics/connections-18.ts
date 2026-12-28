@@ -59,10 +59,10 @@ const instant=(d:string|undefined,t="00:00")=>{const at=/^\d{4}-\d{2}-\d{2}$/.te
 /** People of the staff directory who have an account, by the label shown in a choice. */
 const staffPick=new Map<string,string>();
 async function staffChoices(signal?:AbortSignal,only?:ReadonlySet<string>):Promise<(readonly [string,string])[]|null>{
- const r=await hr<{items:{userRef:string|null;displayName:string;role:string}[]}>("GET","staff-directory",{signal});
+ const r=await hr<{items:{userRef:string|null;displayName:string;role:string;left?:boolean}[]}>("GET","staff-directory",{signal});
  if(!r.ok||!Array.isArray(r.data?.items))return null;
  staffPick.clear();
- for(const x of r.data.items)if(x.userRef&&(!only||only.has(x.userRef)))staffPick.set([x.displayName,x.role].filter(Boolean).join(" · "),x.userRef);
+ for(const x of r.data.items)if(x.userRef&&x.left!==true&&(!only||only.has(x.userRef)))staffPick.set([x.displayName,x.role].filter(Boolean).join(" · "),x.userRef);
  return [...staffPick.keys()].map(x=>[x,x] as const);
 }
 
@@ -554,7 +554,18 @@ async function technicianChoices(signal?:AbortSignal){
  const r=await http<unknown>("GET","/api/operations/proxy/M23/maintenance/technicians",{signal}),l=r.ok?itemsOf(r.data):null;
  return staffChoices(signal,l?new Set(l.map(x=>str(x.actorRef))):undefined);
 }
-const NO_ASSET=b("No equipment is in the register yet. A fault is recorded on a registered machine: add the machine in the equipment register first, and tell the maintenance team directly meanwhile.","Aucun équipement n’est encore au registre. Une panne s’enregistre sur un équipement du registre : ajoutez d’abord l’équipement au registre, et prévenez directement la maintenance en attendant.");
+/** A fault of a room or of a thing that is not in the equipment register (a tap, a lamp, a door). The service keeps it as a facility request
+ *  (M23 FACILITY_REQUEST) with its place: no machine is needed, so a fault can be reported while the register is still empty. */
+const NOT_LISTED=["Not in the equipment list (room, tap, light, door)","Hors liste des équipements (salle, robinet, lampe, porte)"] as const;
+const isFault=(i:Item|undefined):boolean=>i?.recordType==="FACILITY_REQUEST";
+const FAULT_STATE:Record<string,string>={FACILITY_REQUESTED:"NEW",FACILITY_TRIAGED:"NEW",FACILITY_ASSIGNED:"PROGRESS",FACILITY_RESOLVED:"PENDING",FACILITY_CLOSED:"DONE",FACILITY_CANCELLED:"CLOSED"};
+/** The usual kinds of such a fault (M23 facility_categories); the hospital's own list is read when the form opens. */
+const FAULT_KINDS=["ELECTRICAL","PLUMBING","HVAC","MEDICAL_GAS","STRUCTURAL","CLEANING","OTHER"] as const;
+/** Steps of a repair on a machine that a fault of a room does not have, and the reverse. */
+const NOT_FOR_FAULT=["a1","a2","a4","a5","part","cost","paper"],ONLY_FOR_FAULT=["close","reopen","cancel"];
+const faultStep=(id:string,en:string,fr:string,icon:string,from:string,to:string,second=false):ActDef=>({id,en,fr,icon,from:[from],to,by:["biomed","chief"],second,reason:false,confirm:false});
+const FAULT_STEPS:readonly ActDef[]=[faultStep("close","Close the fault","Clore la panne","check","PENDING","DONE",true),faultStep("reopen","Not repaired yet","Pas encore réparée","refresh","PENDING","PROGRESS"),
+ faultStep("cancel","Cancel this fault","Annuler cette panne","x","NEW","CLOSED")];
 const NO_TECH=b("No maintenance person is on duty now.","Aucune personne de la maintenance n'est en service.");
 /** The last equipment list read, for the choices of a form and the facts a step needs (the asset of a work order, its technician). */
 let opsAll:Item[]=[];
@@ -704,11 +715,11 @@ const OPEN_REPAIR=["PROGRESS","HELD","ALERT","PENDING"],anyRepair=[...OPEN_REPAI
 const extraStep=(id:string,en:string,fr:string,icon:string,from:readonly string[]):ActDef=>({id,en,fr,icon,from,to:"",by:["biomed"],second:false,reason:false,confirm:false,aside:true,part:id+"s"});
 const REPAIR_STEPS:readonly ActDef[]=[extraStep("part","Add a part used","Ajouter une pièce","plus",OPEN_REPAIR),extraStep("cost","Add a cost","Ajouter un coût","cash",anyRepair),extraStep("paper","Add a service paper","Ajouter un document d’intervention","file-text",anyRepair)];
 const repairPage:Pick<Conn,"parts"|"history"|"goTo">={
- parts:async(row,{signal})=>{const i=opsItem(row.id),x=i&&await machineFile(F(i,"assetRef"),signal);return x?repairParts(x,row.id) as Part[]:null;},
+ parts:async(row,{signal})=>{const i=opsItem(row.id);if(isFault(i))return [];const x=i&&await machineFile(F(i,"assetRef"),signal);return x?repairParts(x,row.id) as Part[]:null;},
  goTo:row=>{const a=opsItem(F(opsItem(row.id)??{} as Item,"assetRef"));return a?[{label:b("Machine file","Fiche de l’équipement"),icon:"device-desktop",screen:"assets",record:a.id,part:"identity"}]:[];},
 };
 const work:Conn={
- ...repairPage,moreActs:REPAIR_STEPS,rights:{part:"m23:pm_record",cost:"m23:pm_record",paper:"m23:pm_record"},
+ ...repairPage,moreActs:[...REPAIR_STEPS,...FAULT_STEPS],rights:{part:"m23:pm_record",cost:"m23:pm_record",paper:"m23:pm_record",close:"m23:maintenance",reopen:"m23:maintenance",cancel:"m23:maintenance"},
  actFields:{part:[fd("part","Part","Pièce","text"),fd("lot","Lot number","Numéro de lot","text",false),fd("qty","Quantity","Quantité","number"),usual(fd("unit","Unit","Unité","text"),"PCS")]},
  /** A fault reported from the page of a machine: that machine stands ready. */
  createFor:(about):Values=>{const a=opsItem(about);return a?{f0:assetLabel(a)}:{};},
@@ -716,15 +727,19 @@ const work:Conn={
  /** On work in progress the button closes the fault: findings and inspection in one form, one press. Waiting for parts stays beside it. */
  main:["a0","a3"],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S03"),
- list:opsList(all=>all.filter(i=>i.recordType==="WORK_ORDER").map(i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:WORK_STATE[i.status]??"NEW",version:i.version,urgent:F(i,"severity")==="CRITICAL"||i.status==="WORK_ESCALATED",
+ /** Faults of machines (work orders) and faults of rooms and things outside the register (facility requests), in one list. */
+ list:opsList(all=>all.filter(i=>i.recordType==="WORK_ORDER"||isFault(i)).map(i=>(isFault(i)?{id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:FAULT_STATE[i.status]??"NEW",version:i.version,urgent:F(i,"severity")==="CRITICAL",without:NOT_FOR_FAULT,
+  values:{f0:F(i,"locationRef"),f1:faultOf(F(i,"title"),F(i,"description"),"",["FACILITY_RESOLVED","FACILITY_CLOSED"].includes(i.status)),f2:said("severity",F(i,"severity")),f3:colleague(F(i,"technicianRef")),f4:day(F(i,"dueAt"))}}
+  :{id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:WORK_STATE[i.status]??"NEW",version:i.version,urgent:F(i,"severity")==="CRITICAL"||i.status==="WORK_ESCALATED",without:ONLY_FOR_FAULT,
   values:{f0:assetName(all,F(i,"assetRef"))||F(i,"title"),f1:faultOf(F(i,"title"),F(i,"description"),assetName(all,F(i,"assetRef")),["WORK_COMPLETE_PENDING_VERIFICATION","WORK_VERIFIED"].includes(i.status)),f2:said("severity",F(i,"severity")),f3:colleague(F(i,"technicianRef")),f4:day(F(i,"dueAt"))}}))),
  createFields:async env=>{
   const assetsIn=await opsChoices(i=>i.recordType==="ASSET"&&i.status!=="RETIRED",assetLabel,env.signal);
   const techs=await technicianChoices(env.signal);
   if(!assetsIn)return null;
   return [
-   // The service opens repair work only on a registered machine (OPEN_WORK needs assetRef). With an empty register the form says what comes first.
-   {...fd("f0","Asset","Équipement","select",true,assetsIn),none:NO_ASSET},
+   // A machine of the register, or "not in the list": then the place is written and the service keeps a facility request (no assetRef needed).
+   fd("f0","Asset","Équipement","select",true,[...assetsIn,NOT_LISTED]),
+   fd("place","Place (room, ward) when it is not in the list","Lieu (salle, service) si hors liste","text",false),
    fd("f1","Fault","Panne","area",true),
    fd("f2","Severity","Gravité","select",true,[["Low","Faible"],["High","Élevée"],["Unsafe","Dangereux"]]),
    usual(fd("f4","Due","Échéance","date",true),facilityToday),
@@ -732,6 +747,13 @@ const work:Conn={
   ];
  },
  create:async(v,key)=>{
+  if(v.f0===NOT_LISTED[0]){
+   // Not a machine of the register: the place and what is wrong are both required; the technician sorts it by kind when the work starts.
+   if(!refOf(v.place??""))return bad("fault_place_required");
+   if(!trim(v.f1))return bad("invalid_work_order");
+   return opsPost("items",{recordType:"FACILITY_REQUEST",fields:{...clean({title:trim(v.f1).replace(/\s+/g," ").slice(0,160),locationRef:v.place,description:v.f1,severity:WORK_SEVERITY[v.f2??""]}),
+    ...(v.f4?{dueAt:instant(v.f4)}:{})}},key);
+  }
   const a=opsPick.get(v.f0??"");
   if(!a||!trim(v.f1)||!v.f4)return bad("invalid_work_order");
   return opsPost("items",{recordType:"WORK_ORDER",fields:{...clean({title:(F(a,"title")+": "+trim(v.f1)).slice(0,160),assetRef:a.id,description:v.f1,severity:WORK_SEVERITY[v.f2??""],
@@ -740,7 +762,7 @@ const work:Conn={
  actCheck:{
   cost:async()=>({notes:[],fields:[fd("amount","Amount","Montant","text"),usual(fd("currency","Currency","Devise","text"),()=>facilityCurrencyCode()??""),fd("centre","Charged to","Imputé à","text"),fd("note","Invoice or order number","Numéro de facture ou de commande","text",false)]}),
   paper:async()=>({notes:[],fields:[await hospitalChoice("service_document_kinds",PAPERS,fd("kind","Kind","Type","select")),fd("number","Number on the paper","Numéro du document","text"),fd("issuer","Issued by","Émis par","text")]}),
-  a3:async row=>{const i=opsItem(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),i?F(i,"inspectionRef"):"")],notes:[]};},
+  a3:async row=>{const i=opsItem(row.id);return {fields:isFault(i)?[]:[usual(fd("ref",REF[0],REF[1],"text",true),i?F(i,"inspectionRef"):"")],notes:[]};},
   a0:async(row,lang)=>{
   const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
   // A fault reported without a technician is given to one here; before, the step was refused and the person sent back.
@@ -748,7 +770,9 @@ const work:Conn={
   // Usually the person who presses Start does the work; a name outside maintenance is refused by the service.
   const mine=techs?.length?await myChoice():"",me=techs?.some(x=>x[0]===mine)?mine:"";
   // The person who presses is written when they are in the maintenance list; otherwise a name is chosen: the only name of the list is never taken by itself.
-  return {fields:techs?[{...usual(fd("tech","Technician","Technicien","select",true,techs),me),none:NO_TECH,ask:true}]:[],
+  // A fault of a room is sorted by its kind (electricity, plumbing) when the work starts: the hospital's list.
+  const f=opsItem(row.id),kind=f&&isFault(f)&&f.status==="FACILITY_REQUESTED"&&!F(f,"requestCategory")?[await hospitalChoice("facility_categories",FAULT_KINDS,fd("cat","Kind of fault","Type de panne","select"))]:[];
+  return {fields:[...kind,...(techs?[{...usual(fd("tech","Technician","Technicien","select",true,techs),me),none:NO_TECH,ask:true}]:[])],
    notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{
@@ -770,6 +794,17 @@ const work:Conn={
    let version=row.version??i.version;
    const technician=F(i,"technicianRef")||staffPick.get(v.tech??"");
    if(!technician)return bad("technician_required");
+   if(isFault(i)){
+    // No machine: the fault is sorted (kind and place), then given to its technician: two commands of one step.
+    if(i.status==="FACILITY_REQUESTED"){
+     const category=F(i,"requestCategory")||trim(v.cat);
+     if(!category)return bad("fault_kind_required");
+     const r=await http<{version:number}>("POST","/api/operations/proxy/M23/items/"+row.id+"/transitions",{key:sub(key,1),body:{action:"TRIAGE_REQUEST",expectedVersion:version,fields:{requestCategory:category,locationRef:refOf(F(i,"locationRef"))},commandId:sub(key,1)}});
+     if(!r.ok)return fail(r);
+     version=Number(r.data?.version??version+1);
+    }
+    return move({...row,version},"ASSIGN_REQUEST",{technicianRef:technician},key);
+   }
    // The service opens work only on a machine out of use, so nobody treats a patient with it meanwhile.
    const asset=opsItem(F(i,"assetRef"));
    if(asset&&offlineFirst(asset.status)){
@@ -787,9 +822,13 @@ const work:Conn={
   a1:async(row,v,key)=>move(row,"HOLD_FOR_PARTS",{stepReason:trim(v.why).slice(0,500)},key),
   a2:async(row,v,key)=>move(row,"PARTS_ARRIVED",{},key),
   /** Finishing records the technician's work against an inspection reference; the record is then signed by a second person. */
-  a3:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"COMPLETE_WORK",clean({inspectionRef:v.ref||(i?F(i,"inspectionRef"):""),description:v.why}),key);},
+  a3:async(row,v,key)=>{const i=opsItem(row.id);if(isFault(i))return trim(v.why)?move(row,"RESOLVE_REQUEST",{description:trim(v.why)},key):bad("fault_work_required");return move(row,"COMPLETE_WORK",clean({inspectionRef:v.ref||(i?F(i,"inspectionRef"):""),description:v.why}),key);},
   a4:async(row,v,key)=>move(row,"ESCALATE_WORK",{stepReason:trim(v.why).slice(0,500)},key),
   a5:async(row,v,key)=>move(row,"RESUME_WORK",{},key),
+  /** A repaired fault of a room is closed by another person, or sent back to its technician; one that was reported by mistake is cancelled. */
+  close:async(row,v,key)=>move(row,"CLOSE_REQUEST",{},key),
+  reopen:async(row,v,key)=>move(row,"REOPEN_REQUEST",{},key),
+  cancel:async(row,v,key)=>move(row,"CANCEL_REQUEST",{},key),
  },
 };
 const execution:Conn={

@@ -37,6 +37,7 @@ const bounded = (promise, label) => { let timer; return Promise.race([promise, n
         pass('normal existing storesclerk authorization-code sign-in');
         await page.goto(origin + '/workforce/stores/stores-inventory?lang=en');
         const form = page.locator('form:has(input[name="title"])');
+        await page.locator('[data-open-create]').click();
         await form.waitFor();
         const title = 'SYNTHETIC-ISOLATED-STATIONERY-RETRY-' + crypto.randomUUID();
         journal.title = title;

@@ -781,9 +781,11 @@ function ContrastPage(){
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,lang==="fr"?"Lot et expiration":"Lot and expiry",t.stateLabel,t.action];
  const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),low(s)?t.lowStock:"OK"]}));
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
+  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>
-    <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{rows?.length===0?(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”."):rows===null&&!reading?t.retryList:rows===null?t.loading:t.noMatch}</p>}</FormButton>}/>
+    <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{rows?.length===0?(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”."):rows===null&&!reading?t.retryList:rows===null?t.loading:t.noMatch}</p>}</FormButton>
+    {/* Page actions stand in the page head, never under the list. */}
+    {mayAdd&&<FormButton lang={lang} label={["Add a stock item","Ajouter un article au stock"]} icon={Plus}><StockItemForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>}</>}/>
   <Line>{t.movementNote}</Line>
   <Tabs label={t.itemKind} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"CONTRAST",label:t.contrastAgentWord,count:rows?all.filter(s=>s.kind==="CONTRAST").length:undefined},{key:"CONSUMABLE",label:t.consumableWord,count:rows?all.filter(s=>s.kind==="CONSUMABLE").length:undefined},{key:"LOW",label:t.lowStock,count:rows?all.filter(low).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
@@ -804,7 +806,7 @@ function ContrastPage(){
     <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
-  <div className="row">{mayAdd&&<FormButton lang={lang} label={["Add a stock item","Ajouter un article au stock"]} icon={Plus}><StockItemForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>}<ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer la fiche de stock":"Print stock sheet"} title={lang==="fr"?"Fiche de stock des produits de contraste":"Contrast stock sheet"} head={[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,t.lotLabel,t.stateLabel]} lines={printLines}/></div>
+  <div className="row"><ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer la fiche de stock":"Print stock sheet"} title={lang==="fr"?"Fiche de stock des produits de contraste":"Contrast stock sheet"} head={[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,t.lotLabel,t.stateLabel]} lines={printLines}/></div>
   {all.length>0&&<Card id="stock-onhand" icon={ChartColumn} title={t.onHandLabel}><Bars label={t.onHandLabel} data={all.map(s=>[s.name,s.onHand])}/></Card>}
  </ImagingShell>;
 }

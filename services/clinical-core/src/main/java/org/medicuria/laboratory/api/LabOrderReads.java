@@ -13,6 +13,11 @@ public final class LabOrderReads {
  /** "My reports" totals: lab requests the actor ordered, and lab reports the actor acknowledged, in a period. Binds: tenant, facility, actor, from, to. */
  public static final String LAB_REQUESTS_BY_ACTOR="SELECT count(*) FROM lab_orders WHERE tenant_id=? AND facility_id=? AND ordering_clinician_id=? AND requested_at>=? AND requested_at<?";
  public static final String RESULTS_REVIEWED_BY_ACTOR="SELECT count(*) FROM lab_report_acknowledgements WHERE tenant_id=? AND facility_id=? AND acknowledged_by=? AND acknowledged_at>=? AND acknowledged_at<?";
+ /** Open work of one person (a leaver): orders they asked for whose newest released report nobody has acknowledged. Binds: tenant, facility, actor. */
+ public static final String RESULTS_UNREAD_OF_ORDERER="SELECT count(*) FROM lab_orders o WHERE o.tenant_id=? AND o.facility_id=? AND o.ordering_clinician_id=? AND o.status<>'CANCELLED'"
+  +" AND EXISTS (SELECT 1 FROM lab_reports rp WHERE rp.tenant_id=o.tenant_id AND rp.facility_id=o.facility_id AND rp.order_id=o.order_id)"
+  +" AND NOT EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=o.tenant_id AND k.facility_id=o.facility_id AND k.report_id="
+  +"(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=o.tenant_id AND rp.facility_id=o.facility_id AND rp.order_id=o.order_id ORDER BY rp.report_version DESC LIMIT 1))";
  /** "My reports": of the reports the actor acknowledged in the period, those acknowledged within the hospital's target after their release. Binds: tenant, facility, actor, from, to, target minutes. */
  public static final String RESULTS_REVIEWED_ON_TIME_BY_ACTOR="SELECT count(*) FROM lab_report_acknowledgements k JOIN lab_reports r ON r.tenant_id=k.tenant_id AND r.facility_id=k.facility_id AND r.report_id=k.report_id"
   +" WHERE k.tenant_id=? AND k.facility_id=? AND k.acknowledged_by=? AND k.acknowledged_at>=? AND k.acknowledged_at<? AND k.acknowledged_at<=r.released_at+make_interval(mins=>?)";

@@ -1,6 +1,7 @@
 "use client";
 /** Shared parts and reads of the reception pages (4-reception.html): today's arrivals, the hospital's reception settings, list, card, form and print
  * preview. A change to a record is made by the page that uses it. */
+import {DonutChart} from "../../ui/DonutChart";
 import {mayBeSaved,sendSave,serviceOf} from "../../../lib/answer-lost";
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
@@ -160,9 +161,11 @@ export function Row({children,end}:{children:ReactNode;end?:boolean}){
 export function FormCard({title,info,children,actions,data}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string}){
  return <UnsavedScope><div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div></UnsavedScope>;
 }
-/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). */
+/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). The words of the label stand in their own
+ *  one-line box (.rc-lab, reception-overrides.css): a long label is cut with "…" and read in full in its title, so every control of a row of the
+ *  grid starts at the same height whatever its label says. */
 export function Field({label,children,wide,check}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean}){
- return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<>{label}{children}</>}</label>;
+ return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<><span className="rc-lab" title={typeof label==="string"?label:undefined}>{label}</span>{children}</>}</label>;
 }
 export function Who({name,sub}:{name:string;sub:string}){
  return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
@@ -184,9 +187,7 @@ const PALETTE=["var(--navy)","var(--chart-steel-blue)","var(--chart-sky)","var(-
 export function Donut({rows,label,t}:{rows:[string,number][];label:string;t:KitText}){
  const total=rows.reduce((s,x)=>s+x[1],0);
  if(!total)return <Empty icon={PieChart} title={t.nothing}/>;
- let at=0;const stops=rows.map(([,v],k)=>{const a=at;at+=v/total*100;return `${PALETTE[k%6]} ${a}% ${at}%`;}).join(",");
- return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}><div><b>{total}</b><small>{t.total}</small></div></div>
-  <ul>{rows.map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k%6]}}/><span>{n}</span><b>{v}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
+ return <DonutChart rows={rows.map(([name,value])=>({name,value,text:String(value)}))} palette={PALETTE} label={label} centre={String(total)} unit={t.total}/>;
 }
 export function HBars({rows,t}:{rows:[string,number][];t:KitText}){
  const m=Math.max(1,...rows.map(x=>x[1]));

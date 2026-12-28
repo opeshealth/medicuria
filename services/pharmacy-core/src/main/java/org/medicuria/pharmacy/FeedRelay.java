@@ -40,6 +40,10 @@ public final class FeedRelay {
  private static final JsonMapper JSON=JsonMapper.builder().build();
  private static final String S="medicuria_pharmacy.",ORDER_EVENT="medication.order.changed",STOP_EVENT="medication.release.stop_requested";
  private static final int MAX_CLAIMS_PER_PASS=20;
+ /** An order the department supplies from its own stock (clinical rule medication.ward_orders_from_department_stock): it is noted as left out and never sent, so the queue holds only patients who are not admitted. */
+ static final String DEPARTMENT_STOCK_ORDER="DEPARTMENT_STOCK_ORDER";
+ /** Whether the prescribing service marked this order event as supplied from department stock. An event without the mark (every one before the rule existed) is the pharmacy's. */
+ static boolean fromDepartmentStock(JsonNode orderEvent){return "DEPARTMENT_STOCK".equals(orderEvent.path("supplySource").asString(""));}
  /** How often a refused stop, hold or cancellation of a prescription is sent before a person has to look: about 13 minutes, inside the 15 after which the relay counts as late. */
  static final int CLOSING_TRIES=10;
 
@@ -148,7 +152,7 @@ public final class FeedRelay {
    try(PreparedStatement p=c.prepareStatement("INSERT INTO "+S+"feed_deliveries(cell_id,facility_id,source_event_id,kind,order_ref,order_version,dispense_id,occurred_at,status,last_error) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")){
     for(Event e:page){
      boolean stop=STOP_EVENT.equals(e.type());
-     UUID order=null,dispense=null;Long version=null;boolean lift=false;
+     UUID order=null,dispense=null;Long version=null;boolean lift=false,ward=false;
      try{
       JsonNode n=JSON.readTree(e.payload());
       if(stop){
@@ -157,13 +161,14 @@ public final class FeedRelay {
        lift=n.path("lifted").asBoolean(false);
        if(lift){if(!n.path("stopNumber").isIntegralNumber())throw new IllegalArgumentException();version=n.path("stopNumber").asLong();}
       }
-      else{order=UUID.fromString(n.path("orderId").asString(""));if(!n.path("version").isIntegralNumber())throw new IllegalArgumentException();version=n.path("version").asLong();}
-     }catch(RuntimeException x){order=null;dispense=null;version=null;}
+      else{order=UUID.fromString(n.path("orderId").asString(""));if(!n.path("version").isIntegralNumber())throw new IllegalArgumentException();version=n.path("version").asLong();ward=fromDepartmentStock(n);}
+     }catch(RuntimeException x){order=null;dispense=null;version=null;ward=false;}
      boolean malformed=stop?dispense==null:order==null;
      int i=1;p.setObject(i++,s.cell());p.setObject(i++,s.facility());p.setObject(i++,e.id());p.setString(i++,lift?"LIFT":stop?"STOP":"ORDER");p.setObject(i++,order);
      if(version==null)p.setNull(i++,Types.BIGINT);else p.setLong(i++,version);
      p.setObject(i++,dispense);p.setTimestamp(i++,Timestamp.from(e.at()));
-     p.setString(i++,malformed?"BLOCKED":"PENDING");p.setString(i,malformed?"MALFORMED_SOURCE_EVENT":null);
+     // The source stamps the supply on the order when it is written and never changes it, so every version of such an order is left out and none was ever sent.
+     p.setString(i++,malformed?"BLOCKED":ward?"SKIPPED":"PENDING");p.setString(i,malformed?"MALFORMED_SOURCE_EVENT":ward?DEPARTMENT_STOCK_ORDER:null);
      added+=p.executeUpdate();
     }
    }

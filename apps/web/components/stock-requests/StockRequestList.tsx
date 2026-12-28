@@ -6,7 +6,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,ClipboardList,Plus,Search} from "lucide-react";
+import {ArrowRight,Boxes,ClipboardList,Plus,Search} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {StateMessage} from "../dashboards/kit";
 import {PHARMACY_UNIT,askingUnits,failure,getRequestUnits,listRequests,medicineUnits,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
@@ -82,6 +82,8 @@ export function StockRequestList(){
      <option value="">{t.allUnits}</option>
      {units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
     </select></label>}
+   {/* What the department holds and its stock book (V1850): for a member of a department, as the requests are. */}
+   {units.state==="ok"&&units.value.length>0&&!refused&&stockOn&&<Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/department-stock"} data-stock-department><Boxes aria-hidden="true"/>{lang==="fr"?"Stock du service":"Department stock"}</Link>}
    {/* Offered only while the service has not refused: a person who may not ask for stock is not sent into a form that cannot be saved. */}
    {units.state==="ok"&&askingUnits(units.value).length>0&&!refused&&stockOn&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
   </PageHead>

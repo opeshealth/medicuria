@@ -63,8 +63,12 @@ test("no limit of the hospital is written in the page: only the alert the servic
  const added=page.slice(page.indexOf("const checkBaby="),page.indexOf("const savedNote="));
  assert.doesNotMatch(added,/\b(110|160|140|90)\b/);
 });
-test("MA11: the labour list is read again when the labour is saved but the bed is not",()=>{
- assert.match(page,/if\(bad\)\{await loadMat\(locale\);return bad;\}/);
+test("MA11: the labour list is read again and the form closes whenever the labour is saved, whatever happened to the bed",()=>{
+ // MA7 moved the bed into the service's own step: the page no longer leaves the form early with the labour saved and the bed not. The case only
+ // notes what the service said about the bed and falls through to the common end, which closes the form and reads the lists again.
+ const labstart=page.slice(page.indexOf('case "labstart":{'),page.indexOf('case "reading":'));
+ assert.doesNotMatch(labstart.slice(labstart.indexOf('r=await post("labours"')),/\breturn\b/);
+ assert.match(page,/if\(!r\.ok\)return refusal\(locale,r\);\n[^\n]*\n   setForm\(null\);await Promise\.all\(\[loadMat\(locale\)/);
 });
 test("MA3: the due date is worked out from the last period, and a typed due date wins",()=>{
  assert.equal(dueDateFromLastPeriod("2026-03-01"),"2026-12-06");

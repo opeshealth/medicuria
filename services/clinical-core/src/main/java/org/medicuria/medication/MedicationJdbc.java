@@ -73,8 +73,11 @@ public final class MedicationJdbc extends MedicationSupport {
   return MedicationModel.fingerprint(o.patientId(),o.encounterId(),o.formularyEntryId(),o.formularyVersion(),o.priority(),o.dose(),o.route(),o.frequency(),o.asNeeded(),o.duration(),o.dispense(),o.indicationDiagnosisId(),o.indicationText(),o.weight());
  }
  private static Map<String,Object> orderResult(UUID order,int version,String status,Long safetyRevision){return map("orderId",order.toString(),"version",(long)version,"status",status,"fhirStatus",MedicationModel.fhirStatus(status),"safetyRevision",safetyRevision);}
+ /** supplySource travels with every change of the order, so the pharmacy feed leaves out an order that the department supplies from its own stock. */
  private static void orderEvent(Connection c,TrustedAccessContext a,UUID order,UUID patient,int version,String status,Long revision,UUID command) throws SQLException {
-  event(c,a,"medication_order",order,version,"medication.order.changed",command,map("orderId",order.toString(),"patientId",patient.toString(),"version",(long)version,"status",status,"safetyRevision",revision));
+  // The supplier of this very version: a controlled medicine of a ward order stays with the pharmacy unless the hospital keeps it on the ward (V1641).
+  String supply=org.medicuria.medication.api.OrderSupply.of(c,a.tenantId(),order,version);
+  event(c,a,"medication_order",order,version,"medication.order.changed",command,map("orderId",order.toString(),"patientId",patient.toString(),"version",(long)version,"status",status,"safetyRevision",revision,"supplySource",supply));
  }
  private static SafetyInputChange change(UUID entity,long entityVersion,String input,String entityType,String state,String source,UUID command,String auth,Instant now){
   return new SafetyInputChange(MedicationModel.MODULE,input,entityType,entity,entityVersion,state,now,source,command,auth);

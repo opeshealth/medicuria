@@ -43,6 +43,7 @@ import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {sendVisit as sendVisitJob,type VisitJob} from "./visit-job";
 import {payAwaited,phoneProblem,serviceSexMismatch} from "../../../lib/consultation/desk-checks.mjs";
+import {PhoneInput} from "../../ui/PhoneInput";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
 import {CareConsentNotice} from "../../privacy/CareConsentNotice";
@@ -570,7 +571,9 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
   if(!why){setError(t.chooseReason);return;}
   if(paid&&!told){setError(w.paidNeed);return;}
   const s=stepOf(a);
-  if((s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
+  // A paid ticket ends the whole arrival, not only its place in the queue: the cashier is then shown the paid fee of the cancelled arrival and decides
+  // (no money moves by itself). A queue REMOVE alone left the arrival open and the cashier never heard of it (launch test RC-6).
+  if(!paid&&(s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
   setBusy(true);setError("");
   const r=await call("/"+a.arrivalId+"/cancel",{expectedRevision:a.revision,reason:why});
   setBusy(false);
@@ -627,7 +630,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
   <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
-  <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
+  <Field label={t.phoneOpt}><PhoneInput className="in" lang={lang} value={phone} onValueChange={setPhone}/></Field>
   <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
   {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
@@ -791,7 +794,7 @@ function VisitorPassForm({t,lang,onGiven,onClose}:{t:T;lang:Lang;onGiven:(p:Pass
  return <Card data="visitor-pass"><FormCard title={w.title} data="visitor-pass" actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void give()} data-reception-give-pass><Check aria-hidden="true"/><span>{w.give}</span></button></>}>
   <Field label={w.name+" *"}><input className="in" value={v.name} maxLength={120} autoComplete="off" onChange={e=>set("name")(e.target.value)}/></Field>
-  <Field label={w.phone}><input className="in" type="tel" value={v.phone} maxLength={30} autoComplete="off" onChange={e=>set("phone")(e.target.value)}/></Field>
+  <Field label={w.phone}><PhoneInput className="in" lang={lang} value={v.phone} maxLength={30} onValueChange={set("phone")}/></Field>
   <Field label={w.going}><input className="in" value={v.going} maxLength={120} autoComplete="off" onChange={e=>set("going")(e.target.value)}/></Field>
   <Field label={w.hours+" *"}><input className="in" type="number" min={1} max={longest} value={v.hours} onChange={e=>set("hours")(e.target.value)}/></Field>
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
@@ -1263,6 +1266,9 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"rel"|"kph"|"old"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
   <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} inputMode={k==="dob"?"numeric":undefined} onChange={e=>set(k)(k==="dob"?typeDateInput(v.dob,e.target.value,"date",{}):e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-invalid={isBad("rx-reg-"+k)} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+ // The one phone box: the hospital's dialling code before the number (setting m29.phone.countryCode), or Other for a number of another country.
+ const phone=(k:"ph"|"kph",label:string)=>
+  <Field label={label}><PhoneInput id={"rx-reg-"+k} className="in" lang={lang} value={v[k]} onValueChange={set(k)} aria-invalid={isBad("rx-reg-"+k)}/></Field>;
  // R2: the page moves to what was saved (the form below is already empty for the next person); Tab goes on into the form.
  const shown=ok+"|"+(rest?rest.id+rest.left.join(";"):"");
  useEffect(()=>{const el=result.current;if(shown==="|"||!el)return;el.scrollIntoView?.({block:"center"});el.focus?.({preventScroll:true});},[shown]);
@@ -1293,7 +1299,11 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <Field label={t.language}><select id="rx-reg-lg" className="in" value={v.lg} aria-required="true" aria-invalid={isBad("rx-reg-lg")} onChange={e=>{touchedLg.current=true;set("lg")(e.target.value as Reg["lg"]);}}><option value="">{t.choose}</option><option value="en">{t.english}</option><option value="fr">Français</option></select></Field>
   </div></Card>
   <Card data="contact"><h2>{t.contact}</h2><div className="cx-fields">
-   {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("rel",t.relation)}{text("kph",t.kinPhone,"tel")}
+   {phone("ph",t.phone)}{text("addr",t.town)}
+  </div>
+  {/* The next of kin is asked after the patient's own contact: its three fields stand together under their own small heading. */}
+  <h3 className="rc-group">{t.kin}</h3><div className="cx-fields">
+   {text("kin",t.kin)}{text("rel",t.relation)}{phone("kph",t.kinPhone)}
   </div>
   <PatientPicker id="rx-reg-parent" lang={lang} label={PARENT_WORD[lang].label} value={v.parent} onChange={x=>set("parent")(x)}/></Card>
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">

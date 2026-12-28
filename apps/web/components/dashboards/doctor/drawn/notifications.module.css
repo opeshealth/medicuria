@@ -13,3 +13,6 @@
 .marks:empty{display:none}
 .pick{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
 @media(max-width:767px){.split{grid-template-columns:minmax(0,1fr)}}
+/* When the previewed notification came: the helper size with its clock, never smaller. */
+.when{display:flex;align-items:center;gap:var(--space-1);margin:var(--space-2) 0 0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);font-variant-numeric:tabular-nums}
+.when svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}

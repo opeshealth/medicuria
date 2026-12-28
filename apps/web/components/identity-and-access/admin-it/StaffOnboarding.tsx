@@ -111,14 +111,15 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
      <label className="fsel">{t("Department","Service")}<select value={dept} onChange={e=>{setDept(e.target.value);setLimit(SHOWN);}}><option value="">{t("All","Tous")}</option>{(hr.data?.org.departments??[]).map(d=><option key={d.id} value={d.code}>{departmentName(d.name,lang)}</option>)}</select></label>
      <span className="cx-count">{t(`${shown.length} without an account`,`${shown.length} sans compte`)}</span></div>
     {page.length?<>
-     <div className="cx-form"><label className="chk"><input type="checkbox" checked={allPicked} disabled={busy!==null} onChange={e=>toggle(page.map(p=>p.id),e.target.checked)}/> {t(`Select the ${page.length} people shown`,`Sélectionner les ${page.length} personnes affichées`)}</label></div>
+     <div className={css.pickAll}><label className="chk"><input type="checkbox" checked={allPicked} disabled={busy!==null} onChange={e=>toggle(page.map(p=>p.id),e.target.checked)}/> {t(`Select the ${page.length} people shown`,`Sélectionner les ${page.length} personnes affichées`)}</label></div>
      <div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t("Staff without an account","Personnel sans compte")}</caption>
       <thead><tr><th scope="col"><span className="visually-hidden">{t("Select","Sélectionner")}</span></th>{cols.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
       <tbody>{page.map(p=>{const js=jobsOf(p);return <tr key={p.id}>
        <td data-l={t("Select","Sélectionner")}><div><input type="checkbox" aria-label={t("Select ","Sélectionner ")+name(p)} checked={picked.has(p.id)} disabled={busy!==null} onChange={e=>toggle([p.id],e.target.checked)}/></div></td>
        <td data-l={cols[0]}><div><b>{name(p)}</b></div></td><td data-l={cols[1]}><div>{p.staffId??t("Given with the account","Donné avec le compte")}<small>{p.staffNumber}</small></div></td>
        <td data-l={cols[2]}><div>{departmentName(department(p)?.name??p.departmentCode,lang)}</div></td><td data-l={cols[3]}><div>{jobTitle(p.positionTitle,lang)||"—"}</div></td>
-       <td data-l={cols[4]}><div className="cx-form">{js.map((j,i)=>{const job=st.jobs.find(x=>x.code===j.code);const put=(x:Partial<Choice>)=>{setJobs(p,js.map((o,k)=>k===i?{...o,...x}:o));setError("");};return <div key={i}>
+       {/* One 44px control in the cell, no box around it; the "Head of the department" tick stands on the line of the select. */}
+       <td data-l={cols[4]}><div className={css.jobs}>{js.map((j,i)=>{const job=st.jobs.find(x=>x.code===j.code);const put=(x:Partial<Choice>)=>{setJobs(p,js.map((o,k)=>k===i?{...o,...x}:o));setError("");};return <div key={i} className={css.job}>
         <select aria-label={t("Job of ","Poste de ")+name(p)+(i?" "+(i+1):"")} value={j.code} disabled={busy!==null} onChange={e=>put({code:e.target.value,head:false})}><option value="">{t("Choose a job","Choisir un poste")}</option>
          {st.jobs.filter(x=>x.code===j.code||!js.some(o=>o.code===x.code)).map(x=><option key={x.code} value={x.code}>{jobName(x,lang)}</option>)}</select>
         {job?.has_head_rights&&<label className="chk"><input type="checkbox" checked={j.head} disabled={busy!==null} onChange={e=>put({head:e.target.checked})}/> {t("Head of the department","Responsable du service")}</label>}

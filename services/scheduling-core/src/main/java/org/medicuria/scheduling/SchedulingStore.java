@@ -31,7 +31,13 @@ public class SchedulingStore {
  }
  /** Changes the two names of an existing resource (V567); a blank name is removed and the code is shown again. */
  public record ResourceNames(long expectedVersion,String nameEn,String nameFr){}
- public record Slot(UUID resourceId,Instant startsAt,Instant endsAt){}
+ /**
+  * A clinic time to publish. visitMinutes (launch test R13): the length of each visit; the window is then cut into visits of that length, one slot
+  * each, so a four-hour clinic of 15-minute visits is one entry and not sixteen. Absent: one slot for the whole window, as before.
+  */
+ public record Slot(UUID resourceId,Instant startsAt,Instant endsAt,Integer visitMinutes){
+  public Slot(UUID resourceId,Instant startsAt,Instant endsAt){this(resourceId,startsAt,endsAt,null);}
+ }
  /** reason (V563) is optional free text told to reception (not a diagnosis); returned only to m02:read_patient holders. */
  public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason,String visitType){
   public Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason){this(patientRef,proofId,slotId,additionalSlotIds,proxyRef,reason,null);}
@@ -66,7 +72,24 @@ public class SchedulingStore {
  public record FacilitySettings(String timeZone,Long expectedVersion){}
  /** Setting m02.reception.mayPublishSlots: mode OFF|ON, reasonCode from the fixed list, expectedVersion 0 (or null) creates it. */
  public record ReceptionPublishSettings(String mode,String reasonCode,Long expectedVersion){}
- public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
+ /** visitMinutes: the length of each visit; every day's window of durationMinutes is cut into visits of that length (see {@link Slot}). */
+ public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil,Integer visitMinutes){
+  public Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){this(resourceId,localStart,durationMinutes,daysOfWeek,validFrom,validUntil,null);}
+ }
+ /** The shortest and the longest visit a clinic time may be cut into, in minutes, and the most slots one entry may make. */
+ static final int VISIT_MIN=5,VISIT_MAX=240,SLOTS_PER_ENTRY=3000;
+ /**
+  * A window cut into visits: [from, from+visit), [from+visit, from+2*visit) ... A rest shorter than one visit at the end is left out, never published
+  * as a shorter visit. The whole window when no visit length is given.
+  */
+ static List<Instant[]> visits(Instant from,Instant to,Integer visitMinutes){
+  if(visitMinutes==null)return List.of(new Instant[]{from,to});
+  if(visitMinutes<VISIT_MIN||visitMinutes>VISIT_MAX)throw new Denied("invalid_visit_minutes");
+  Duration visit=Duration.ofMinutes(visitMinutes);List<Instant[]> out=new ArrayList<>();
+  for(Instant at=from;!at.plus(visit).isAfter(to);at=at.plus(visit))out.add(new Instant[]{at,at.plus(visit)});
+  if(out.isEmpty())throw new Denied("invalid_visit_minutes");   // the window is shorter than one visit
+  return out;
+ }
  /** M01 changed who a patient is (merge or merge reversal): every proof of that identity stops counting. sourceEventId is the M01 outbox event. */
  public record ProofRevocation(UUID patientRef,String reason,UUID sourceEventId){}
  /** Facility setting: the resource an M24 staff member staffs. expectedVersion 0 creates the entry. */
@@ -785,6 +808,23 @@ public class SchedulingStore {
    if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
     throw new Denied("resource_not_active");
    Long stamp=publishStamp(a);   // null = scheduler publish; a version = reception publish under the ON setting
+   if(req.visitMinutes()!=null){
+    // One entry, every visit of the clinic: a time that overlaps a slot already there is skipped and counted (the database refuses the overlap),
+    // as a weekly rule does, so a clinic published twice makes nothing twice.
+    int created=0,skipped=0;UUID first=null;
+    for(Instant[] w:visits(req.startsAt(),req.endsAt(),req.visitMinutes())){
+     UUID id=UUID.randomUUID();
+     int n=jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,published_by_reception,reception_setting_version) "+
+      "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",id,a.cell(),a.facility(),req.resourceId(),Timestamp.from(w[0]),Timestamp.from(w[1]),a.id(),stamp!=null,stamp);
+     if(n==0){skipped++;continue;}
+     if(first==null)first=id;
+     created++;audit(a,key,"slot",id,"PUBLISH",1);
+    }
+    Map<String,Object> out=new LinkedHashMap<>();
+    if(first!=null)out.put("id",first.toString());
+    out.put("status","OPEN");out.put("version",1);out.put("slotsCreated",created);out.put("slotsSkipped",skipped);
+    return new Reply(201,out);
+   }
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,"+
     "starts_at,ends_at,created_by,published_by_reception,reception_setting_version) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -1337,9 +1377,10 @@ public class SchedulingStore {
    for(java.time.LocalDate d=req.validFrom();!d.isAfter(req.validUntil());d=d.plusDays(1)){
     if(!days.contains(d.getDayOfWeek().getValue()))continue;
     Instant startsAt=ZonedDateTime.of(d,start,zoneId).toInstant();
-    windows.add(new Instant[]{startsAt,startsAt.plus(Duration.ofMinutes(req.durationMinutes()))});
+    // With a visit length, each day's window is cut into its visits; without one it is one slot, as before.
+    windows.addAll(visits(startsAt,startsAt.plus(Duration.ofMinutes(req.durationMinutes())),req.visitMinutes()));
    }
-   if(windows.size()>200)throw new Denied("invalid_recurrence");
+   if(windows.size()>(req.visitMinutes()==null?200:SLOTS_PER_ENTRY))throw new Denied("invalid_recurrence");
    Long stamp=publishStamp(a);   // same rule as a single slot: every expanded slot carries the stamp
    UUID rule=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_schedule.recurrence_rules(id,cell_id,facility_id,resource_id,time_zone,local_start,duration_minutes,days_of_week,valid_from,valid_until,created_by) "+

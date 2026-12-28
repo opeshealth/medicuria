@@ -382,6 +382,16 @@ public class StaffService {
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
  }
+ /**
+  * The dated change that opens a leaving ({@link LeavingService#start}). Whoever writes or approves staff files may record it: the hospital
+  * director holds only m24:staff_approve and must be able to start a departure. Only TERMINATE; every other check is the change's own, and the
+  * approval still belongs to a person other than the one who recorded it.
+  */
+ Reply requestLeaving(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
+  if(!"TERMINATE".equals(r.kind()))throw new Violation("invalid_field",List.of("kind"));
+  return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
+ }
  /** Inside a command: the checks and the row of a dated change, shared with the onboarding choice of a department. */
  private Reply insertChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){return insertChange(a,cmd,staffId,r,null);}
  /** ownRequest: the person's own request that this change carries out (V1560); the database checks that it fits. Nobody is asked again then. */

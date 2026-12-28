@@ -103,3 +103,5 @@ MedicineRequestPgTest
 MoneySecondPersonPgTest
 StockSecondPersonPgTest
 SwitchOffSecondPersonPgTest
+PaymentOverBillsPgTest
+DepartmentStockPgTest

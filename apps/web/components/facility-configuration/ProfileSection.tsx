@@ -1,6 +1,7 @@
 "use client";
 /** Hospital name, address, currency, language and formats. A save names the version it was read from, so two people cannot overwrite each other. */
 import {uuidV4} from "../../lib/uuid";
+import {PhoneInput} from "../ui/PhoneInput";
 import {RefreshCw,RotateCcw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
@@ -137,6 +138,7 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
    <FormSection legend={legend} columns={2}>
     {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} help={name in CHOICES||name==="defaultCurrency"?<FieldHelp id={name} name={label(name)} locale={locale}/>:undefined} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"||name==="confidentialityLine"} error={errorOf(name)}>
      {CHOICES[name]?<select value={String(draft[name]??"")} onChange={e=>text(name,e.target.value)}>{CHOICES[name]!.map(o=><option key={o} value={o}>{name==="defaultLanguage"?(o==="fr"?"Français":"English"):o}</option>)}</select>:
+      name==="phone"?<PhoneInput lang={locale==="fr"?"fr":"en"} value={String(draft[name]??"")} maxLength={LENGTH[name]} onValueChange={v=>text(name,v)}/>:
       <input value={String(draft[name]??"")} maxLength={LENGTH[name]} autoComplete="off" type={name==="email"?"email":"text"} onChange={e=>text(name,e.target.value)}/>}
     </Field>)}
    </FormSection>

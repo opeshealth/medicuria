@@ -85,7 +85,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const staff=useStaffDirectory();
  // Approving belongs to the stores supervisor: the row of anybody else opens the record, which says whom it waits for.
  const mayApprove=useCapabilities("operations",office?["m22:approve"]:[]).can("m22:approve")!==false;
- const read=useMemo(()=>rows.state==="ok"?rows.value.map(r=>({...r,requestedByName:r.requestedByName??staff.entries.find(e=>e.userRef===r.requestedBy||e.id===r.requestedBy)?.displayName??null})):[],[rows,staff.entries]);
+ const read=useMemo(()=>rows.state==="ok"?rows.value.map(r=>({...r,requestedByName:r.requestedByName??staff.find(r.requestedBy)?.displayName??null})):[],[rows,staff.entries]);
  const base=useMemo(()=>view==="picking"?read.filter(r=>r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"||owed(r)):view==="deliveries"?read.filter(r=>r.status==="ISSUED"||r.status==="PART_ISSUED"):read,[read,view]);
  const units=useMemo(()=>[...new Set(base.map(r=>r.unitCode))].sort(),[base]);
  const cats=useMemo(()=>[...new Set(base.flatMap(r=>r.stockClasses??[]))].sort(),[base]);

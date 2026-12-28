@@ -1,5 +1,5 @@
 /* Shared by the operations pages: stores, purchasing, documents, signing and the practitioner register. A change here shows on all of them. */
-.root{max-width:1440px;margin:0;font:inherit;overflow-wrap:anywhere}
+.root{max-width:var(--content-dashboard-max);margin:0;font:inherit;overflow-wrap:anywhere}
 .skip{position:absolute;top:-500px;left:12px;background:var(--surface);padding:12px;z-index:var(--layer-skip)}
 .skip:focus-visible{top:12px}
 .header{max-width:870px;margin-bottom:28px}.header h1{font-size:var(--type-page-title);line-height:var(--lh-page-title);margin:10px 0}
@@ -27,7 +27,7 @@
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 
 /* Production-capable permission-gated operations workbench. No glow. */
-.opsWorkbench{margin-top:24px;max-width:1320px;min-width:0}
+.opsWorkbench{margin-top:24px;max-width:var(--content-dashboard-max);min-width:0}
 .opsWorkbench .caption{font-size:var(--type-helper);line-height:var(--lh-helper)}
 .opsHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .opsHeader>div:first-child{flex:1 1 300px;min-width:0}
@@ -75,7 +75,7 @@
 .opsAction button{background:var(--surface);color:var(--navy);border:1px solid var(--control-border);font-weight:650}
 .opsStock{border-top:1px solid var(--border);margin-top:28px;padding-top:8px}
 .opsTableWrap{overflow-x:auto;max-width:100%}
-.opsTable{width:100%;border-collapse:collapse;font-size:var(--type-helper)}
+.opsTable{composes:list-look from global;width:100%;border-collapse:collapse;font-size:var(--type-helper)}
 .opsTable th,.opsTable td{border-bottom:1px solid var(--border);padding:10px;text-align:left}
 @media(max-width:900px){.opsColumns{grid-template-columns:minmax(0,1fr)}.opsDetails{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.opsFields,.opsDetails{grid-template-columns:minmax(0,1fr)}

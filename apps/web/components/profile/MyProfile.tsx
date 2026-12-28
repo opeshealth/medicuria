@@ -1,5 +1,6 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
+import {PhoneInput} from "../ui/PhoneInput";
 import {BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Trash2} from "lucide-react";
 import nextDynamic from "next/dynamic";
 import {useCallback,useEffect,useState} from "react";
@@ -197,7 +198,8 @@ export function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|n
  const [points,setPoints]=useState((profile?.consultationPoints??[]).join(", "));
  const {busy,failure,send}=useSubmit();
  const input=(k:TextKey,text:string,max:number,type="text",autoComplete="off"):ReactNode=><Field label={text} lang={lang}>
-  <DateInput type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/></Field>;
+  {type==="tel"?<PhoneInput lang={lang} maxLength={max} autoComplete={autoComplete} value={values[k]} onValueChange={x=>setValues(v=>({...v,[k]:x}))}/>
+   :<DateInput type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/>}</Field>;
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void send("me/profile",{expectedVersion:profile?.version??0,...values,languages:split(languages),consultationPoints:split(points)},onDone);}}>
   <FormSection legend={t.contacts} columns={2}>
    {input("preferredName",t.preferredName,120)}

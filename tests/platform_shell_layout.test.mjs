@@ -121,7 +121,8 @@ test("navigation styles preserve spacing, selected marker, outline icons and wra
  assert.match(css,/@media\(min-width:768px\) and \(max-width:1199px\)/);
  assert.doesNotMatch(workspaceCss,/grid-template-columns:(260|214)px/);
  for(const styles of [css,workspaceCss]){
-  assert.doesNotMatch(styles,/(?:box|text)-shadow:(?!none\b)|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|text-overflow\s*:\s*ellipsis|overflow-x\s*:\s*hidden/);
+  // Updated 2026-12-28 (owner: one sidebar, every row one line): a menu name too long for the column ends in an ellipsis and is whole in the title of its link, so the ellipsis is no longer refused here.
+  assert.doesNotMatch(styles,/(?:box|text)-shadow:(?!none\b)|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|overflow-x\s*:\s*hidden/);
  }
 });
 

@@ -12,7 +12,8 @@ import {minutesToShiftEnd,type ShiftTemplate} from "../../lib/beds/shift-end";
 import {call as hrCall} from "../../lib/hr/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {uuidV4} from "../../lib/uuid";
-import {FacilityDateTimeInput,Field,FormActions,StateMessage,formatFacilityDateTime} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,InFrontDialog,StateMessage,formatFacilityDateTime} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {facilityClock,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./nurse-assignments.module.css";
@@ -63,6 +64,9 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
  },[profile.timeZone]);
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [ending,setEnding]=useState<string|null>(null);const [reason,setReason]=useState("");
+ /** Opened for one bed (a press on its row), the panel is itself in front and its form stays in it. On a page, the form opens in front of
+  *  the lists from the button of the panel head: none stands under a list. */
+ const inFront=!initialBed;const [assigning,setAssigning]=useState(false);
  /** How many days ahead a shift may start: the hospital's setting m04.wards.shiftPlanDays; null while it is not read. */
  const [planDays,setPlanDays]=useState<number|null>(null);
  useEffect(()=>{let live=true;void bff<{shiftPlanDays?:number}>("beds","GET","ward-list-settings").then(r=>{if(live&&r.ok&&Number.isInteger(r.data?.shiftPlanDays))setPlanDays(r.data.shiftPlanDays!);});return()=>{live=false;};},[]);
@@ -105,7 +109,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
   const r=await bff<{assignmentId:string}>("beds","POST","nurse-assignments/"+wardId,{idempotencyKey:commandId,body:{commandId,nurseId:nurse,bedId:bed||null,shiftStart:start,shiftEnd:end}});
   setBusy(false);
   if(!r.ok){setNotice({kind:"error",text:message(r.error)});return;}
-  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed(initialBed);reload();onChanged?.();
+  delete intents.current[intent];setNotice({kind:"ok",text:t.done});setNurse("");setBed(initialBed);setAssigning(false);reload();onChanged?.();
  };
  const finish=async(a:Assignment)=>{
   if(busy)return;
@@ -136,15 +140,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
   <thead><tr><th scope="col">{t.nurse}</th><th scope="col"><BedMark/>{t.bed}</th><th scope="col">{t.shift}</th><th scope="col"><span className="visually-hidden">{t.action}</span></th></tr></thead>
   <tbody>{rows.map(row)}</tbody></table></div>;
 
- return <div className="cx-card" data-nurse-assignments>
-  {list.phase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
-  {list.phase==="failed"&&<div className={styles.failed}><StateMessage kind="unavailable" message={t.failed} lang={lang}/><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
-  {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.none} lang={lang}/>:<>
-   {running.length>0&&<><h3 className={styles.heading}>{t.now}</h3>{table(running,t.now)}</>}
-   {planned.length>0&&<><h3 className={styles.heading}>{t.next}</h3>{table(planned,t.next)}</>}
-  </>)}
-  {notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.error:styles.ok}>{notice.text}</p>}
-  {list.phase!=="failed"&&<form className={styles.form} onSubmit={e=>void assign(e)} aria-label={t.assign}>
+ const form=<form className={styles.form} onSubmit={e=>void assign(e)} aria-label={t.assign}>
    {staff.phase==="failed"?<StateMessage kind="unavailable" message={t.staffDown} lang={lang}/>
     :<Field label={t.nurse} lang={lang} required><select id="na-nurse" value={nurse} onChange={e=>setNurse(e.target.value)} disabled={staff.phase==="loading"}>
       <option value="">{t.choose}</option>{nurses.map(n=><option key={n.userRef} value={n.userRef!}>{n.displayName+" - "+n.role}</option>)}</select></Field>}
@@ -154,6 +150,19 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
    <FacilityDateTimeInput id="na-start" label={t.start} mode="iso" value={start} onChange={setStart} required lang={lang}/>
    <FacilityDateTimeInput id="na-end" label={t.end} mode="iso" value={end} onChange={v=>{endTyped.current=true;setEnd(v);}} required lang={lang}/>
    <FormActions primary={t.assign} icon={<Users aria-hidden="true"/>} busy={busy} busyLabel={t.assigning} disabled={!nurse||!start||!end||staff.phase!=="ready"}/>
-  </form>}
+  </form>;
+ return <div className="cx-card" data-nurse-assignments>
+  {inFront&&list.phase!=="failed"&&<PanelHead actions={<HeadAction primary hook="nurse-assign" label={t.assign} icon={Users} onClick={()=>{setNotice(null);setAssigning(true);}}/>}>{null}</PanelHead>}
+  {list.phase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
+  {list.phase==="failed"&&<div className={styles.failed}><StateMessage kind="unavailable" message={t.failed} lang={lang}/><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
+  {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.none} lang={lang}/>:<>
+   {running.length>0&&<><h3 className={styles.heading}>{t.now}</h3>{table(running,t.now)}</>}
+   {planned.length>0&&<><h3 className={styles.heading}>{t.next}</h3>{table(planned,t.next)}</>}
+  </>)}
+  {notice&&!assigning&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.error:styles.ok}>{notice.text}</p>}
+  {list.phase!=="failed"&&(inFront?<InFrontDialog open={assigning} onClose={()=>setAssigning(false)} title={t.assign} icon={Users} lang={lang} busy={busy}>
+   {assigning&&notice?.kind==="error"&&<p role="alert" className={styles.error}>{notice.text}</p>}
+   {form}
+  </InFrontDialog>:form)}
  </div>;
 }

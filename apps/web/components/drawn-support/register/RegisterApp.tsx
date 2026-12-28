@@ -8,6 +8,7 @@
 import {DeceasedNote} from "../../registry/DeathMark";
 import {PATIENT_DECEASED,saysDeceased} from "../../../lib/registry/deceased-words";
 import {DateInput} from "../../ui/DateInput";
+import {PhoneInput} from "../../ui/PhoneInput";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useContext,useEffect,useMemo,useRef,useState,type ComponentType,type FormEvent,type ReactNode} from "react";
@@ -493,12 +494,18 @@ function ChoiceInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;cho
   <p id={id+"-note"} className="fnote" role="status">{said?said[lang]:""}</p></>;
 }
 
+/** A telephone field of a register form: the one phone box. The form reads its value by name, like every other field (a hidden input holds it). */
+function TelInput({name,lang,value}:{name:string;lang:Lang;value:string}){
+ const [v,setV]=useState(value);
+ return <PhoneInput name={name} lang={lang} value={v} onValueChange={setV}/>;
+}
 function FieldInput({f,lang,value,choices,money}:{f:Field;lang:Lang;value?:string;choices?:Choices[string];money?:boolean}){
  if(choices)return <ChoiceInput f={f} lang={lang} value={value} choices={choices}/>;
  const label=<span>{f.l[lang]}{f.r?" *":""}</span>;
  if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
  if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;
  if(f.t==="check")return <label className="chk"><input type="checkbox" name={f.k} defaultChecked={value==="true"}/> {f.l[lang]}</label>;
+ if(f.t==="tel")return <label>{label}<TelInput name={f.k} lang={lang} value={value??""}/></label>;
  if(money)return <label>{label}<input name={f.k} type="text" inputMode="decimal" autoComplete="off" maxLength={24} defaultValue={value??""}/></label>;
  return <label>{label}<DateInput name={f.k} type={f.t==="number"?"number":f.t} defaultValue={value??""} {...(f.t==="number"?{min:0,step:"any"}:{})}/></label>;
 }

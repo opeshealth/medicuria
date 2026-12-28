@@ -357,13 +357,15 @@ public class ProfileService {
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });
  }
- /** Names for screens that otherwise show a short reference: id, account reference, display name, position and department. Nothing else. */
+ /** Names for screens that otherwise show a short reference: id, account reference, display name, position, department and whether the person has left. Nothing else. */
  public Map<String,Object> directory(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
   // Setting staff_work_phone_in_directory (default 1): the WORK phone from the staff profile; never the personal phone.
   return db.scoped(a,()->{
    boolean phone=FacilitySettings.number(FacilitySettings.current(db),"staff_work_phone_in_directory")==1;
    return m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department,"+
+    // A person who left stays in the answer so that their name still stands on what they wrote; `left` keeps them out of lists for new work.
+    "(s.status='TERMINATED') AS \"left\","+
     (phone?"sp.work_phone":"NULL::text")+" AS work_phone "+
     "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
     "LEFT JOIN medicuria_hr.staff_profiles sp ON sp.cell_id=s.cell_id AND sp.facility_id=s.facility_id AND sp.staff_id=s.id "+

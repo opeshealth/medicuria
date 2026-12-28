@@ -4,7 +4,8 @@ import {Link2,UserRoundCheck,UserRoundX} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {api,uuid,type Row} from "../../../../lib/scheduling/client";
-import {Field,FormActions,FormError,FormSection,StateMessage} from "../../../dashboards/kit";
+import {Field,FormActions,FormError,FormSection,InFrontDialog,StateMessage} from "../../../dashboards/kit";
+import {HeadAction,PanelHead} from "../../../ui/PanelHead";
 import type {Mapping} from "../../../scheduling/RosterPanel";
 import {ResourceSelect,resourceName,type ResourceList} from "../../../scheduling/pickers";
 import {words} from "../parts";
@@ -16,6 +17,8 @@ export function StaffResources({locale,onSaved}:FormProps){
  const [links,setLinks]=useState<Mapping[]|"loading"|"denied"|"failed">("loading");
  const [person,setPerson]=useState(""),[resource,setResource]=useState(""),[error,setError]=useState(""),[done,setDone]=useState("");
  const {busy,send}=useSend();
+ /** The form that links a staff member: open in front of the list, from the button above it. */
+ const [linking,setLinking]=useState(false);
  const load=useCallback(async()=>{
   setLinks("loading");
   const [r,l]=await Promise.all([api<Row[]>("GET","resources",{query:{limit:100}}),api<{items:Mapping[]}>("GET","staff-resources")]);
@@ -31,24 +34,28 @@ export function StaffResources({locale,onSaved}:FormProps){
   const body={staffRef,resourceId,active,expectedVersion:links.find(l=>l.staffRef===staffRef)?.version??0};
   const r=await send(JSON.stringify(body),async key=>api("POST","staff-resources",{body,idempotencyKey:key}));
   if(r.ok||r.status===409)await load();
-  if(r.ok){setPerson("");setResource("");setDone(savedWords(locale));onSaved(false);return;}
+  if(r.ok){setPerson("");setResource("");setLinking(false);setDone(savedWords(locale));onSaved(false);return;}
   setError(refusedWords(r,locale));
  };
  return <div className="form-stack">
+  <PanelHead actions={<HeadAction primary hook="staff-resource-link" label={tr("Link a staff member","Lier un membre du personnel")} icon={Link2} onClick={()=>{setError("");setLinking(true);}}/>}>{null}</PanelHead>
+  {!linking&&<FormError message={error||null}/>}
   {links.length===0?<StateMessage kind="empty" lang={locale} message={tr("No staff member is linked yet.","Aucun membre du personnel n’est encore lié.")}/>:
    <div className={styles.scroll} role="region" tabIndex={0} aria-label={tr("Linked staff","Personnel lié")}><table>
     <thead><tr><th scope="col">{tr("Staff member","Membre du personnel")}</th><th scope="col">{tr("Clinic, room or person","Consultation, salle ou personne")}</th><th scope="col">{tr("State","État")}</th><th scope="col">{tr("Change","Changement")}</th></tr></thead>
     <tbody>{links.map(l=><tr key={l.staffRef}><td>{nameOf(l.staffRef)}</td><td>{resourceName(resources.rows.find(r=>r.id===l.resourceId),locale)}</td><td>{l.active?tr("Linked","Lié"):tr("Switched off","Désactivé")}</td>
      <td><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(l.staffRef,l.resourceId,!l.active)}>{l.active?<UserRoundX aria-hidden="true"/>:<UserRoundCheck aria-hidden="true"/>}{l.active?tr("Switch off","Désactiver"):tr("Switch on","Réactiver")}<span className="visually-hidden">: {nameOf(l.staffRef)}</span></button></td></tr>)}</tbody></table></div>}
   <p role="status" aria-live="polite">{done}</p>
+  <InFrontDialog open={linking} onClose={()=>setLinking(false)} title={tr("Link a staff member","Lier un membre du personnel")} icon={Link2} lang={locale} busy={busy}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void save(person,resource,true);}}>
    <FormSection legend={tr("Link a staff member","Lier un membre du personnel")} columns={2} note={tr("Somebody already linked is moved to the new choice.","Une personne déjà liée passe au nouveau choix.")}>
     <Field lang={locale} label={tr("Staff member","Membre du personnel")} required hint={staff.phase==="failed"?tr("The staff list could not be read.","La liste du personnel n’a pas pu être lue."):undefined}><select value={person} onChange={e=>setPerson(e.target.value)}><option value="">{tr("Choose","Choisir")}</option>
      {staff.entries.filter(e=>e.userRef&&uuid.test(e.userRef)).map(e=><option key={e.id} value={e.userRef!}>{e.displayName}{e.role?" · "+e.role:""}</option>)}</select></Field>
     <ResourceSelect label={tr("Clinic, room or person","Consultation, salle ou personne")} lang={locale} list={resources} value={resource} onChange={setResource} required/>
    </FormSection>
-   <FormError message={error||null}/>
+   {linking&&<FormError message={error||null}/>}
    <FormActions primary={tr("Save the link","Enregistrer le lien")} icon={<Link2 aria-hidden="true"/>} busy={busy}/>
   </form>
+  </InFrontDialog>
  </div>;
 }

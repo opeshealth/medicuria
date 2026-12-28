@@ -619,7 +619,10 @@ paths:
     get:
       operationId: directory
       summary: Directory
-      description: Requires a read permission checked in the service.
+      description: 'Requires a read permission checked in the service (`m24:staff_read`, or `staff:self_profile`). Each item holds `id`, `userRef`,
+        `displayName`, `role`, `department`, `workPhone` and `left`. `left` is true for a person whose employment has ended: the item stays so
+        that the name still stands on what the person wrote, and a list that offers people for new work (assignee, receiver, on duty) must leave
+        it out. Nothing of a person who left is deleted.'
       x-permission: null
       responses:
         '401':

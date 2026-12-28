@@ -22,7 +22,8 @@ import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {SessionPaidFirst} from "./SessionPaidFirst";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {Badge,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,InFrontDialog,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {HeadAction} from "../ui/PanelHead";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
@@ -119,6 +120,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  // A menu link to #programme-settings opens the settings tab directly (R-W4-01).
  useEffect(()=>{const check=()=>{if(window.location.hash==="#programme-settings")setS02Tab("config");};check();window.addEventListener("hashchange",check);return()=>window.removeEventListener("hashchange",check);},[]);
  const [tried,setTried]=useState(false);
+ /** Programme settings: the form open in front of the lists (a programme, a pathway or a closure reason), from the buttons of the page head. */
+ const [cfgForm,setCfgForm]=useState<null|"pkg"|"path"|"reason">(null);
+ // An action whose answer was lost is retried from the page: the form in front gives way to it.
+ useEffect(()=>{if(pending)setCfgForm(null);},[pending]);
+ const openCfg=(next:"pkg"|"path"|"reason")=>{setNotice("");setCfgForm(next);};
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const staffList=useStaffNames();
  // R-W4-01: who proposed and who approved each entry. Whether the proposer may also switch it on is a hospital setting (V112); the service decides.
@@ -237,6 +243,12 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   .sort((a,b)=>Number(b.followups_due>0)-Number(a.followups_due>0)||String(a.next_followup_due??"9").localeCompare(String(b.next_followup_due??"9")));
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
+   {/* Page actions: in the page head, right of the title. The forms open in front; none stands under a list. */}
+   {state==="ready"&&screen==="M17-S02"&&s02Tab==="config"&&<div className="button-row" data-head-actions="">
+    <HeadAction primary hook="m17-propose-package" disabled={busy||!!pending} label={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} icon={Plus} onClick={()=>openCfg("pkg")}/>
+    <HeadAction hook="m17-propose-pathway" disabled={busy||!!pending} label={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} icon={Plus} onClick={()=>openCfg("path")}/>
+    <HeadAction hook="m17-add-reason" disabled={busy||!!pending} label={t.addReason} icon={Plus} onClick={()=>openCfg("reason")}/>
+   </div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -295,20 +307,24 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
      </td></tr>)}</tbody></table></div>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void propose("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
+    <InFrontDialog open={cfgForm==="pkg"} onClose={()=>setCfgForm(null)} title={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="pkg"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void propose("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>{setCfgForm(null);setF(s=>({...s,cfgPackage:"",protocol:""}));});}}>
      <FormSection legend={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.cfgPackage} onChange={e=>set("cfgPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
       <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
      </FormSection>
-     <FormActions primary={direct?t.switchOn:t.proposePkg} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePkg} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
       {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="APPROVED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>
+    <InFrontDialog open={cfgForm==="path"} onClose={()=>setCfgForm(null)} title={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="path"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.pathPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.pathPackage))||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
-     void propose("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
+     void propose("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>{setCfgForm(null);setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""}));});}}>
      <FormSection legend={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.pathPackage} onChange={e=>set("pathPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
@@ -317,12 +333,14 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
       <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
      </FormSection>
-     <FormActions primary={direct?t.switchOn:t.proposePath} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePath} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
+    <InFrontDialog open={cfgForm==="reason"} onClose={()=>setCfgForm(null)} title={t.addReason} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="reason"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
-     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
+     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>{setCfgForm(null);setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""}));});}}>
      <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>
       <Text lang={lang} label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")} required/><Text lang={lang} label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")} required/></FormSection>
-     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
    </TabPanel>}
   </div>}
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
@@ -383,7 +401,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   </div>}
   </fieldset>
   {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
-  {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
+  {notice&&state==="ready"&&!cfgForm&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   {dialog}
  </section>;
 }

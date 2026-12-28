@@ -48,7 +48,7 @@
     --nav-active (#14667F), the only second blue of the platform; --nav-selected-bg and --nav-selected are older names of it. One sidebar on every
     desk: its width, row height, row gap and icon size are the --sidebar-* sizes (components/app-shell reads them). */
  --sidebar-bg:var(--light-navy);--sidebar-fg:#FFFFFF;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--nav-selected:var(--nav-active);--nav-selected-fg:#FFFFFF;
- --sidebar-width:254px;--sidebar-width-laptop:204px;--sidebar-item-height:36px;--sidebar-item-gap:1px;--sidebar-icon:21px;
+ --sidebar-width:254px;--sidebar-width-laptop:204px;--sidebar-item-height:36px;--sidebar-item-gap:1px;--sidebar-icon:21px;--sidebar-icon-gap:13px;--sidebar-section-gap:12px;
  /* Status: the plain name is the text and fill colour, -bg the tinted background, -border a quiet edge. Always with a word or icon. */
  --danger:var(--light-danger);--danger-bg:var(--light-danger-bg);--danger-border:var(--light-danger-border);--danger-hover:var(--light-danger-hover);--on-danger:#FFFFFF;
  --warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
@@ -193,10 +193,10 @@ button.button-open.button-open:disabled{background:var(--action-disabled);color:
    border. Below 768 each row becomes a labelled card (td[data-label]), so a list never scrolls sideways at 320. */
 .list-rows-wrap{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
 table.list-rows{inline-size:100%;min-inline-size:0;border-collapse:separate;border-spacing:0 var(--space-2);margin-block:calc(var(--space-2) * -1);font-size:var(--type-body);line-height:var(--lh-body);text-align:start}
-table.list-rows th{padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--muted);font-size:var(--type-label);line-height:var(--lh-helper);font-weight:600;text-align:start;vertical-align:bottom}
-table.list-rows td{padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--border);text-align:start;vertical-align:middle;overflow-wrap:break-word}
-table.list-rows td:first-child{border-inline-start:1px solid var(--border);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
-table.list-rows td:last-child{border-inline-end:1px solid var(--border);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+table.list-rows th{padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--navy);font-size:var(--type-label);line-height:var(--lh-helper);font-weight:700;text-align:start;vertical-align:bottom}
+table.list-rows td{padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--navy);text-align:start;vertical-align:middle;overflow-wrap:break-word}
+table.list-rows td:first-child{border-inline-start:1px solid var(--navy);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+table.list-rows td:last-child{border-inline-end:1px solid var(--navy);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
 table.list-rows tbody tr:hover td{background:var(--surface-hover)}
 table.list-rows tr[data-handed="true"] td{background:var(--selected-bg);border-color:var(--selected-fg)}
 table.list-rows :is(td,th)[data-time]{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -576,3 +576,80 @@ body{zoom:var(--page-zoom)}
 [class*="dw-"][class][class] :is(.card,.cx-card,.cx-greet,.greet,.tile,.kpi,.cx-kpi,.g4tile,.g4head,.g4card,.nt-card,.mp-card,.ds-card,.page,.m,.crit,.row,.tableBox):not(:where(#gate *,[data-own-look])){border-radius:var(--radius-card)}
 [class*="dw-"][class][class] :is([role="tab"],.ds-tab,.tab):not(:where(.cx-chips *,#gate *,[data-own-look])){border-radius:var(--radius-control)}
 [class*="dw-"][class][class] .cx-chips:not(.tabs)>button{border-radius:var(--radius-chip)}
+
+/* ==========================================================================
+   ONE LIST (owner, 28 Dec 2026; docs/spec/styling.md section 7). The model is the notifications list (/workforce/notifications/
+   notification-detail-and-acknowledgement): each row its own strip with a 1px edge in the navy and the card radius, 8px to the next row; a header of
+   small bold navy words, each with its 16px icon where the list gives one, never broken; the first column a bold title with a second line under it
+   in the supporting colour; the other columns plain; at the right a filled 32px button with its icon and white words (the ONE LOOK block above).
+   The weight ([class] three times) holds the lists of the drawn sheets and of the desks to it. A row that tells a state (urgent, critical, handed
+   over, selected) keeps the edge colour of that state.
+   ========================================================================== */
+@media(min-width:768px){
+ table.list-rows.list-rows.list-rows{inline-size:100%;border-collapse:separate;border-spacing:0 var(--space-2)}
+ table.list-rows.list-rows.list-rows th{background:none;border:0;color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:700;text-align:start;vertical-align:bottom;white-space:nowrap}
+ table.list-rows.list-rows.list-rows th svg{inline-size:var(--icon-sm);block-size:var(--icon-sm);flex:none;margin-inline-end:6px;vertical-align:-3px;color:inherit}
+ table.list-rows.list-rows.list-rows tbody tr:not([data-handed="true"],[data-urgent]:not([data-urgent="false"]),[data-state="urgent"],[data-state="critical"],[aria-selected="true"],[class*="urg"],[class*="crit"],:has(.urg,.crit))>td{border-block:1px solid var(--navy);border-inline-width:0}
+ table.list-rows.list-rows.list-rows tbody tr:not([data-handed="true"],[data-urgent]:not([data-urgent="false"]),[data-state="urgent"],[data-state="critical"],[aria-selected="true"],[class*="urg"],[class*="crit"],:has(.urg,.crit))>td:first-child{border-inline-start:1px solid var(--navy)}
+ table.list-rows.list-rows.list-rows tbody tr:not([data-handed="true"],[data-urgent]:not([data-urgent="false"]),[data-state="urgent"],[data-state="critical"],[aria-selected="true"],[class*="urg"],[class*="crit"],:has(.urg,.crit))>td:last-child{border-inline-end:1px solid var(--navy)}
+ table.list-rows.list-rows.list-rows tbody td{block-size:var(--list-row-height);vertical-align:middle}
+ table.list-rows.list-rows.list-rows tbody td:first-child{border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+ table.list-rows.list-rows.list-rows tbody td:last-child{border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+ /* The title and its second line. */
+ table.list-rows td>:is(b,strong,a):first-child+small,table.list-rows td>:is(a,button)>:is(b,strong):first-child+small{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
+ /* The cell of the row's buttons is as wide as its buttons, which stand in one line with 8px between them. */
+ table.list-rows.list-rows.list-rows td:is([data-action],:has(>[data-row-actions])){inline-size:1%;white-space:nowrap}
+ table.list-rows td>[data-row-actions]{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:var(--space-2)}
+}
+/* The same look for a table of an older screen whose style sheet is a CSS module: its class takes `composes:list-look from global`, and the table
+   is the model list on a screen of 768px and wider. Narrower, and on paper, the module keeps its own rules (it has no labelled cards). The weight is
+   one class on purpose: a row state of the module (selected, urgent, a tone) is heavier and keeps its colours. A new list is `table.list-rows`. */
+@media screen and (min-width:768px){
+ table.list-look{inline-size:100%;border-collapse:separate;border-spacing:0 var(--space-2);font-size:var(--type-body);line-height:var(--lh-body);text-align:start}
+ table.list-look thead th{padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:700;text-align:start;vertical-align:bottom;white-space:nowrap}
+ table.list-look thead th svg{inline-size:var(--icon-sm);block-size:var(--icon-sm);flex:none;margin-inline-end:6px;vertical-align:-3px;color:inherit}
+ table.list-look tbody :is(td,th){padding:var(--space-2) var(--space-3);block-size:var(--list-row-height);background:var(--surface);border:0;border-block:1px solid var(--navy);font-size:var(--type-body);line-height:var(--lh-body);text-align:start;vertical-align:middle;overflow-wrap:break-word;word-break:normal}
+ table.list-look tbody :is(td,th):first-child{border-inline-start:1px solid var(--navy);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card);font-weight:600}
+ table.list-look tbody :is(td,th):last-child{border-inline-end:1px solid var(--navy);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+ table.list-look tbody tr:hover>:is(td,th){background:var(--surface-hover)}
+ table.list-look td:is([data-action],:has(>[data-row-actions])){inline-size:1%;white-space:nowrap}
+ /* The rows are the frame: the box around such a table gives up its own edge and fill, and still scrolls if the window is too small. */
+ div:has(>table.list-look){border:0;border-radius:0;background:none;min-inline-size:0;max-inline-size:100%;overflow-x:auto}
+}
+
+/* ==========================================================================
+   DESKTOP WIDTHS (owner, 28 Dec 2026; docs/spec/styling.md, Desktop widths). One layout from 1280 to 2560px: a page takes the room the sidebar leaves,
+   with the same 24px around it at every width. Nothing of a page is a fixed island: lists take the full width, cards and tiles fill the row
+   (auto-fit), fields stand in columns of a readable width (auto-fill, so a short form never stretches two fields across a wide screen), and a row
+   of buttons breaks between buttons, never inside one. What keeps a limit on purpose: a line of running text (--content-reading-max), a long
+   text field (--content-form-max), a dialog, a drawer, a printed paper and the sign-in gate. These rules are for a desktop (1024px and wider); the phone rules above
+   are not touched.
+   ========================================================================== */
+:root{--page-gutter:var(--space-5);--list-row-height:44px;--field-min:300px;--card-min:280px}
+/* Helpers for a new screen: cards that fill the row, fields in readable columns, a row of whole buttons. */
+.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--card-min)),1fr));gap:var(--card-gap);align-items:start;min-inline-size:0}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--field-min)),1fr));gap:var(--space-4) var(--space-5);align-items:start;min-inline-size:0}
+.field-grid>:is(.field-wide,.field-check,.form-note,.form-actions,legend,h2,h3,table,.list-rows-wrap){grid-column:1/-1}
+.button-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+@media(min-width:1024px){
+ /* A dashboard and a work page are as wide as the window allows. */
+ :root{--content-dashboard-max:none}
+ /* Forms of the kit: the stack and its sections take the page; the fields stand in columns of --field-min or more. What is not one field (a note,
+    a table, a list, a group of boxes, the buttons) takes the whole row, and a long text keeps a readable width. */
+ .form-stack,.content-form,.form-section{max-width:none}
+ .form-section,.form-section[data-columns="2"],.form-section[data-columns="3"]{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--field-min)),1fr))}
+ .form-section:not([data-columns])>:not(.field,.field-check,legend),.form-section>:is(table,ul,ol,dl,fieldset,.list-rows-wrap,.table-scroll,.form-error),.form-section>.field:has(>textarea){grid-column:1/-1}
+ .form-section>.field:has(>textarea)>textarea,.field-grid textarea{max-inline-size:var(--content-form-max)}
+ /* The drawn pages: the page, the messages page and "my profile" take the room; a list or a card grid inside them already fills its row. */
+ [class*="dw-"][class][class] #ds-root .ds-page,[class*="dw-"][class][class] :is(.nt-page,.mp,.su-one){max-width:none}
+ /* A settings panel with no menu of sections beside it has one column: the 230px of the menu must never hold the panel itself. */
+ [class*="dw-"][class][class] .su:not(:has(>.su-nav)){grid-template-columns:minmax(0,1fr)}
+ [class*="dw-"][class][class] .su-row{grid-template-columns:minmax(0,1fr) minmax(200px,320px)}
+ [class*="dw-"][class][class] .su-row>div:first-child{max-inline-size:var(--content-reading-max)}
+ /* A row of actions wraps as whole buttons with one gap; a button in it keeps its words in one line and is never squeezed. */
+ :is(.actions,.button-row,.form-actions,.cx-acts,.cx-row,.listtools,[class$="__actions"],[class*="__actions "],[class$="Actions"],[class*="Actions "],[class$="__toolbar"],[class*="__toolbar "]):not(table,tbody,tr,td,th,ul,ol,[data-row-actions],[class*="rowActions"],[class*="bigActions"],[class*="homeActions"],[class*="quick" i],:where(tbody td *)){flex-wrap:wrap}
+ :where(.actions,.button-row,.form-actions,[class$="__actions"],[class*="__actions "],[class$="Actions"],[class*="Actions "],[class$="__toolbar"],[class*="__toolbar "]):where(:not(table,tbody,tr,td,th,ul,ol,[data-row-actions],[class*="rowActions"],[class*="bigActions"],[class*="homeActions"],[class*="quick" i],:where(tbody td *))){gap:var(--space-2)}
+ :is(.actions,.button-row,.form-actions,.cx-acts,.cx-row,.listtools,[class$="__actions"],[class*="__actions "],[class$="Actions"],[class*="Actions "],[class$="__toolbar"],[class*="__toolbar "]):not(table,tbody,tr,td,th,ul,ol,[data-row-actions],[class*="rowActions"],[class*="bigActions"],[class*="homeActions"],[class*="quick" i],:where(tbody td *))>:is(button,a[class]):not([data-own-look],[role="tab"],[role="option"],[role="switch"]){flex-shrink:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+ /* A list never pushes the page sideways: its frame scrolls if a window is too small for it, the page does not. */
+ .list-rows-wrap,.table-scroll{inline-size:100%}
+}

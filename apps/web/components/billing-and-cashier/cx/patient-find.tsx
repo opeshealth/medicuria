@@ -3,8 +3,11 @@
  * The one patient search of the cashier, billing and insurance pages: by name, phone number or the short record number, in the registry search the
  * other office jobs use. An answer to earlier words is dropped; `pick` names the list field after its search, so an earlier choice is never sent
  * for a newer one. The server decides who may search: a refusal is said as a refusal.
+ * The patients found show under the box while it is typed (after a short pause, from two letters): Down or Up moves, Enter chooses. The list
+ * field under it stays as the second way, and shows the patient chosen.
  */
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {LIVE_SEARCH_WAIT_MS,liveSearch} from "../../../lib/registry/live-search.ts";
 import {bff} from "../../../lib/clinical-bff";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
@@ -17,18 +20,23 @@ import {useW} from "./words";
 export function usePatientFind(){
  const w=useW();const may=useMayRead("patientSearch");
  const [found,setFound]=useState<{state:SearchState;ids:string[];run:number}>({state:"idle",ids:[],run:0});
- const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
- useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
+ const runs=useRef(0);
+ // Search while typing: one search at a time, the one before it cancelled, a late answer never shown under newer words.
+ const live=useMemo(()=>liveSearch((q:{body:Record<string,string>;run:number})=>bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body:q.body}),{
+  searching:()=>{},
+  answer:(r,q)=>setFound({...searchState(r),run:q.run}),
+  failed:q=>setFound({state:"failed",ids:[],run:q.run})
+ }),[]);
+ useEffect(()=>()=>live.cancel(),[live]);
  const names=usePatientNames(found.ids);
- const search=(raw:string)=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);const run=++p.run,body=patientSearchBody(raw);
+ const search=(raw:string)=>{const run=++runs.current,body=patientSearchBody(raw);
   // A job known not to hold the right is told so at once; nothing is asked that can only be refused.
-  if(!body||!may){setFound({state:body?"denied":"idle",ids:[],run});return;}
+  if(!body||!may){live.type(null);setFound({state:body?"denied":"idle",ids:[],run});return;}
   setFound({state:"busy",ids:[],run});
-  p.timer=setTimeout(()=>void bff<{items?:{patientId?:string;identityStatus?:string}[]}>("registry","POST","search",{body}).then(r=>{
-   if(run===p.run)setFound({...searchState(r),run});}),300);};
+  live.type({body,run},LIVE_SEARCH_WAIT_MS);};
  const {state,ids}=found,pick="pid"+found.run,options=ids.map(x=>({v:x,l:names(x)}));
- const fields:Field[]=[{k:"p",label:w("Patient name or number"),type:"text"},
+ const fields:Field[]=[{k:"p",label:w("Patient name or number"),type:"text",pick:{k:pick,options,busy:state==="busy"}},
   ...(options.length?[{k:pick,label:w("Patient"),type:"select" as const,options,def:options.length===1?options[0].v:undefined}]:[])];
  const say=state==="idle"||state==="busy"?"":state==="done"?ids.length?"":SEARCH_WORDS.none:SEARCH_WORDS[state];
- return {search,pick,options,fields,note:say?<Note tone="warn">{w(say)}</Note>:null,clear:()=>setFound(o=>({state:"idle",ids:[],run:o.run}))};
+ return {search,pick,options,fields,note:say?<Note tone="warn">{w(say)}</Note>:null,clear:()=>{live.cancel();setFound(o=>({state:"idle",ids:[],run:o.run}));}};
 }

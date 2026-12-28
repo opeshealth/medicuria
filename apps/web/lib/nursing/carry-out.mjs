@@ -78,6 +78,8 @@ const LIMIT=1000;
  * (each 1 to 1000 characters); the drawn condition, to-do list, waiting-for, shift and general message are written into "What to do"
  * (recommendation) under their own words, so the receiver reads all of it. Nothing is added that the nurse did not write or choose.
  */
+/** Who receives: the next shift of a ward (common.receiverWard, V1642) or one named person (common.receiver). Never both. */
+export const handoverReceiver=common=>common.receiverWard?{receiverWardId:String(common.receiverWard).toLowerCase()}:{receiverId:String(common.receiver).toLowerCase()};
 export function handoverBody(note,common,w){
  const sit=String(note.s??"").trim(),bg=String(note.b??"").trim(),as=String(note.a??"").trim(),todo=String(note.r??"").trim();
  if(!sit)return {ok:false,field:"hos",words:w.eSituation};
@@ -92,5 +94,5 @@ export function handoverBody(note,common,w){
   ...(String(common.general??"").trim()?[w.generalLabel+": "+String(common.general).trim()]:[])];
  const rec=lines.join("\n");
  for(const [field,v] of [["hos",sit],["hob",bg],["hoa",as],["hor",rec]])if(v.length>LIMIT)return {ok:false,field,words:w.eLong};
- return {ok:true,body:{patientId:String(note.patientId).toLowerCase(),receiverId:String(common.receiver).toLowerCase(),situation:sit,background:bg,assessment:as,recommendation:rec}};
+ return {ok:true,body:{patientId:String(note.patientId).toLowerCase(),...handoverReceiver(common),situation:sit,background:bg,assessment:as,recommendation:rec}};
 }

@@ -1,0 +1,46 @@
+/* The bell's drop-down and the notice of a new critical alert (NotificationBell.tsx). Tokens from app/globals.css only; flat, 1px borders.
+   Each rule is written with two classes so that it wins over the older bell rules of app-shell.module.css whichever sheet loads first. */
+
+/* The panel: one fixed width, never wider or taller than the window, a column whose list alone scrolls; the head and "See all" stay in place. */
+.wrap .menu{display:flex;flex-direction:column;width:min(440px,calc(var(--window-w) - var(--space-6)));max-height:min(70vh,calc(var(--window-h) - 96px));overflow:hidden}
+.menu .head{flex:none;display:flex;align-items:center;gap:var(--space-2);min-height:var(--space-8);padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4)}
+.head .title{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--type-body);line-height:var(--lh-body)}
+.head .title small{display:inline;margin-inline-start:var(--space-2);white-space:nowrap}
+.head .headBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:var(--control-height-row);min-height:var(--control-height-row);padding:0 var(--space-2);border-radius:var(--radius-control);white-space:nowrap}
+.head .headBtn:hover:not(:disabled){background:var(--surface-hover)}
+.head .headBtn:disabled{color:var(--muted);cursor:not-allowed}
+.menu .list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+.menu .list>li{padding:0;border-bottom:1px solid var(--border)}
+.menu .list>li:last-child{border-bottom:0}
+
+/* One notification: urgency icon, the words (title, text, then when and where), and the tick in the middle of the row. */
+.list .row{display:grid;grid-template-columns:var(--icon-md,20px) minmax(0,1fr) auto;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
+.row .lead{align-self:start;display:inline-flex;justify-content:center;padding-top:2px;color:var(--muted)}
+.row .lead[data-urgent]{color:var(--danger)}
+.row .copy{min-width:0}
+.row .open{display:block;width:100%;min-height:0;padding:0;font:inherit;text-align:start}
+/* The title is never cut. The text of an ordinary message is shown on two lines here (owner, 28 December 2026: one long message filled the whole
+   panel); the whole text is in the drawer the row opens and on the notification's page. An urgent or critical alert is never shortened. */
+.row .open strong{font-size:var(--type-body);line-height:var(--lh-body);overflow-wrap:anywhere}
+.row .open p{overflow-wrap:anywhere}
+.row .open p[data-short]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.row .open p{margin:var(--space-1) 0 0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--text)}
+.row .open small{margin-top:var(--space-1);line-height:var(--lh-helper)}
+.row .meta{margin-top:var(--space-1);line-height:var(--lh-helper);font-variant-numeric:tabular-nums}
+.row .tick{min-width:var(--control-height-row);min-height:var(--control-height-row);width:var(--control-height-row);height:var(--control-height-row)}
+.row .tick:hover:not(:disabled){background:var(--surface-hover)}
+.row .tick:disabled{color:var(--muted);cursor:progress}
+.menu .foot{flex:none;border-top:1px solid var(--border);padding:var(--space-2) var(--space-4)}
+.menu .note{flex:none}
+
+/* A new critical alert. On a computer it is a row of the top bar itself: the page moves down and nothing of it is covered.
+   On a phone the bar keeps one fixed row, so the notice keeps its older place above the bottom menu (app-shell.module.css). */
+@media(min-width:768px){
+ header:has(> .arrived.arrived){flex-wrap:wrap}
+ .arrived.arrived{position:static;order:99;flex:0 0 100%;align-items:center;width:auto;max-width:none;margin:0 0 var(--space-2);padding:0;border:0;background:none}
+ .arrived .dismiss{min-width:var(--control-height);min-height:var(--control-height)}
+}
+
+/* The drawer of one notification: a fact that is not known is left out, so the grid may hold one, two or four. */
+.facts.facts{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.facts .when{display:inline-flex;align-items:center;gap:var(--space-1)}

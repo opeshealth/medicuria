@@ -410,6 +410,11 @@
       "minimum": 1,
       "maximum": 72,
       "description": "Hours a paused form is kept on a staff phone before it is erased (M29 setting paused_form_hours, 12 until the hospital saves another number)."
+     },
+     "phoneCountryCode": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,2}$",
+      "description": "Country dialling code a phone number field starts with, digits without + (M29 setting phone_country_code, 237 until the hospital saves another code)."
      }
     }
    },

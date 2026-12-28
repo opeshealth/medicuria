@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.medicuria.hr.LeavingService.Decide;
+import org.medicuria.hr.LeavingService.Group;
+import org.medicuria.hr.LeavingService.OpenWork;
 import org.medicuria.hr.LeavingService.Order;
 import org.medicuria.hr.LeavingService.Start;
 import org.medicuria.hr.LeavingService.Step;
@@ -135,6 +137,48 @@ class LeavingPgIntegrationTest {
   assertEquals("COMPLETED",map(leaving.complete(officer,k(),c).body()).get("status"));
   refused("invalid_transition",()->leaving.step(officer,k(),c,"TASKS",new Step("DONE",null)));
  }
+ /** A case that only waits for "Complete": approved, last day over, every step confirmed, sign-in closed. */
+ UUID readyToComplete(UUID p){
+  UUID c=started(p,today.plusDays(1),false);leaving.decide(manager,k(),c,new Decide(true,null));
+  lastDayIsOver(c);signIn=o->"CLOSED";worker.runOnce();
+  for(String s:LeavingSettings.STEPS)leaving.step(officer,k(),c,s,new Step("DONE","Handed to a synthetic colleague"));
+  return c;
+ }
+ static OpenWork work(int notes,UUID successor){return new OpenWork(List.of(new Group("NOTES_TO_SIGN",notes),new Group("NURSING_TASKS",4)),successor,null);}
+ @Test void openWorkWarnsByDefaultAndTheRecordOfTheClosingKeepsTheList(){
+  UUID p=person(UUID.randomUUID(),"STANDARD"),c=readyToComplete(p);
+  assertEquals(Boolean.TRUE,map(leaving.get(officer,c).get("clinicalWork")).get("remains"),"nothing recorded is unknown, never none");
+  refused("invalid_field",()->leaving.recordOpenWork(officer,k(),c,new OpenWork(List.of(new Group("SOMETHING_ELSE",1)),null,null)));
+  refused("invalid_field",()->leaving.recordOpenWork(officer,k(),c,work(2,p)));
+  refused("permission_denied",()->leaving.recordOpenWork(a(Perm.STAFF_READ),k(),c,work(2,null)));
+  UUID cmd=k();for(int i=0;i<2;i++)leaving.recordOpenWork(officer,cmd,c,work(2,null));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.leaving_open_work",Long.class),"a repeated request records one list");
+  assertEquals(2,admin.queryForObject("SELECT blocking FROM medicuria_hr.leaving_open_work",Integer.class),"tasks do not count as blocking; the service decides which groups do");
+  assertEquals("COMPLETED",map(leaving.complete(officer,k(),c).body()).get("status"));
+  assertEquals("WARN",admin.queryForObject("SELECT open_work_rule FROM medicuria_hr.leaving_cases WHERE id=?",String.class,c));
+  String details=admin.queryForObject("SELECT details::text FROM medicuria_hr.audit_events WHERE aggregate_id=? AND action='COMPLETE'",String.class,c);
+  assertTrue(details.contains("NOTES_TO_SIGN")&&details.replace(" ","").contains("\"openWorkRemains\":true"),details);
+  assertThrows(DataAccessException.class,()->db.scoped(officer,()->db.jdbc.update("UPDATE medicuria_hr.leaving_open_work SET blocking=0")));
+ }
+ @Test void whereTheHospitalChoseItOpenWorkStopsTheClosingUntilASuccessorIsNamed(){
+  admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES (?,?,'leaving_open_work_rule','\"BLOCK\"',?)",cell,facility,k());
+  UUID p=person(UUID.randomUUID(),"STANDARD"),successor=person(UUID.randomUUID(),"STANDARD"),c=readyToComplete(p);
+  assertEquals(List.of("NOT_READ"),assertThrows(Violation.class,()->leaving.complete(officer,k(),c)).details());
+  leaving.recordOpenWork(officer,k(),c,work(2,null));
+  assertEquals(List.of("NOTES_TO_SIGN"),assertThrows(Violation.class,()->leaving.complete(officer,k(),c)).details());
+  // The database says the same to a caller that goes round the service.
+  assertThrows(DataAccessException.class,()->db.scoped(officer,()->db.jdbc.update("UPDATE medicuria_hr.leaving_cases SET status='COMPLETED',required_steps=?,completed_by=?,completed_at=now(),version=version+1 WHERE id=?",String.join(",",LeavingSettings.STEPS),officer.id(),c)));
+  leaving.recordOpenWork(officer,k(),c,work(2,successor));
+  Map<String,Object> done=map(leaving.complete(officer,k(),c).body());
+  assertEquals("COMPLETED",done.get("status"));assertEquals("BLOCK",map(done.get("clinicalWork")).get("rule"));
+  refused("invalid_transition",()->leaving.recordOpenWork(officer,k(),c,work(0,null)));
+ }
+ @Test void aListWithNoBlockingWorkLetsABlockingHospitalClose(){
+  admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES (?,?,'leaving_open_work_rule','\"BLOCK\"',?)",cell,facility,k());
+  UUID p=person(UUID.randomUUID(),"STANDARD"),c=readyToComplete(p);
+  leaving.recordOpenWork(officer,k(),c,work(0,null));
+  assertEquals("COMPLETED",map(leaving.complete(officer,k(),c).body()).get("status"));
+ }
  @Test void aRequestFromTheExistingFormHasACaseAndItsAccessClosesToo(){
   UUID p=person(null,"STANDARD");
   UUID c=id(staff.requestChange(officer,k(),p,new ChangeRequest(1,"TERMINATE",today,"Synthetic end",null,null)).body());
@@ -200,6 +244,27 @@ class LeavingPgIntegrationTest {
   Actor other=new Actor(k(),cell,k(),Set.of(Perm.STAFF_READ,Perm.STAFF_MANAGE,Perm.STAFF_APPROVE));
   refused("not_found",()->leaving.get(other,c));refused("not_found",()->leaving.urgent(other,k(),c,new Why("Synthetic reason")));
   refused("permission_denied",()->leaving.start(a(Perm.STAFF_READ),k(),p,new Start("OTHER","Synthetic reason",today,false)));
+ }
+ /**
+  * Owner, 28 December 2026: the director and the administrator can offboard a member of staff, and what the person wrote stays the hospital's.
+  * The director holds only m24:staff_approve: records the leaving, never approves the own record, never the own leaving. Nothing is deleted:
+  * the staff file stays as TERMINATED, the name still resolves, and the directory marks the person as left so that no list offers them for new work.
+  */
+ @Test void theDirectorStartsALeavingAndThePersonWhoLeftKeepsTheirNameButIsNotOfferedForNewWork(){
+  UUID ref=UUID.randomUUID(),p=person(ref,"STANDARD");
+  Actor director=manager;
+  UUID c=id(leaving.start(director,k(),p,new Start("DISMISSAL","Synthetic dismissal",today.plusDays(1),false)).body());
+  assertEquals("REQUESTED",leaving.get(director,c).get("status"));
+  refused("approver_must_be_independent",()->leaving.decide(director,k(),c,new Decide(true,null)));
+  refused("decider_is_subject",()->leaving.start(director,k(),person(director.id(),"STANDARD"),new Start("OTHER","Synthetic reason",today.plusDays(1),false)));
+  leaving.decide(manager2,k(),c,new Decide(true,null));
+  lastDayIsOver(c);worker.runOnce();
+  assertEquals("TERMINATED",status(p));assertEquals("CLOSED",access(c).get("state"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.staff WHERE id=? AND user_ref=?",Integer.class,p,ref),"the staff file and its account reference stay");
+  ProfileService profile=new ProfileService(db);Actor reader=a(Perm.STAFF_READ);
+  assertTrue(((List<?>)profile.names(reader).get("items")).stream().anyMatch(x->ref.equals(map(x).get("userRef"))&&"Synthetic Person".equals(map(x).get("displayName"))),"the name of somebody who left still resolves");
+  Map<String,Object> entry=((List<?>)profile.directory(reader).get("items")).stream().map(LeavingPgIntegrationTest::map).filter(x->p.equals(x.get("id"))).findFirst().orElseThrow();
+  assertEquals(true,entry.get("left"),"somebody who left is marked, so pickers leave them out");
  }
  /** V1551: a suspension reaches the sign-in, waits while the service is away, and its end asks the access back. */
  @Test void aSuspensionReachesTheSignInAndItsEndAsksForAccessAgain(){

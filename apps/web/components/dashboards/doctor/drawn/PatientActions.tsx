@@ -14,7 +14,7 @@
  * The patient of Consent, Health record and Emergency access is chosen from the patients the page shows (today's, or the search results).
  */
 import {DateInput} from "../../../ui/DateInput";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {Check,FileHeart,Flag,LockOpen,RefreshCw,Search,Signature,UserPlus,UserX,X} from "lucide-react";
 import {call as privacyCall} from "../../../../lib/privacy/client";
@@ -22,6 +22,7 @@ import {failureText} from "../../../../lib/privacy/strings";
 import {toCode} from "../../../privacy/people";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {bff} from "../../../../lib/clinical-bff";
+import {LIVE_SEARCH_WAIT_MS,liveSearch} from "../../../../lib/registry/live-search.ts";
 import {call as accessCall,SCREENS} from "../../../../lib/identity-and-access/client";
 import {refusal} from "../../../identity-and-access/AccessFrame";
 import {stateWord} from "../../../reliability/state-words";
@@ -161,7 +162,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
  const [dup,setDup]=useState<Dup>(null),[errors,setErrors]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[done,setDone]=useState<string|null>(null);
  /** Registered as unknown, but the reason is not recorded yet: the patient and the one command id of that reason. */
  const [owed,setOwed]=useState<{patientId:string;commandId:string}|null>(null);
- const run=useRef(0),command=useRef<{key:string;id:string}|null>(null);
+ const command=useRef<{key:string;id:string}|null>(null);
  // The identity document: the type is compulsory (hospital setting), except for an unknown patient, whose document is completed later.
  const {identityDocumentRequired,registrationLanguage}=useReceptionSettings();
  const [idDoc,setIdDoc]=useState({type:"",number:"",issuer:""}),[types,setTypes]=useState<readonly Pick<GovernedCode,"code"|"labelEn"|"labelFr"|"issuerRequired">[]>(STANDARD_DOCUMENT_TYPES);
@@ -170,18 +171,23 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
  const setDoc=(k:keyof typeof idDoc)=>(value:string)=>{setIdDoc(x=>({...x,[k]:value}));setErrors(x=>({...x,idType:"",idNumber:"",idIssuer:""}));};
  const DOC_FIELD={type:"idType",number:"idNumber",issuer:"idIssuer"} as const;
  const set=<K extends keyof typeof v>(k:K)=>(value:(typeof v)[K])=>{const identity=k==="name"||k==="dob"||k==="birth";
-  if(identity){run.current++;setDup(null);}if(k==="name"&&value)setUnknown(false);setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
+  if(identity)check(false,{...v,[k]:value});if(k==="name"&&value)setUnknown(false);setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
  /** Searches the registry for the same person before anything is created. An answer to earlier words is dropped, and a failed search never counts as "no
   * duplicate". */
- const check=async()=>{const name=v.name.trim();if(name.length<2||/\d/.test(name)){setDup("noName");return;}
-  const n=++run.current;setDup("checking");setV(s=>({...s,cleared:false}));
-  const dob=v.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"";
-  const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body:dob?{legalName:name,dateOfBirth:dob}:{legalName:name}});
-  if(n!==run.current)return;
-  if(!r.ok||!Array.isArray(r.data?.items)){setDup("failed");return;}
-  const found=await Promise.all(r.data.items.slice(0,10).map(async h=>{const d=await bff<{legalName:string|null;dateOfBirth:string|null}>("registry","GET","read/"+h.patientId);
+ const dupSearch=useMemo(()=>liveSearch(async(body:{legalName:string;dateOfBirth?:string})=>{
+  const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
+  if(!r.ok||!Array.isArray(r.data?.items))return null;
+  return Promise.all(r.data.items.slice(0,10).map(async h=>{const d=await bff<{legalName:string|null;dateOfBirth:string|null}>("registry","GET","read/"+h.patientId);
    return {patientId:h.patientId,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null};}));
-  if(n===run.current)setDup(found);};
+ },{searching:on=>{if(on)setDup("checking");},answer:found=>setDup(found??"failed"),failed:()=>setDup("failed")}),[]);
+ useEffect(()=>()=>dupSearch.cancel(),[dupSearch]);
+ /** The same search while the name or the birth date is typed (after a short pause, from two letters) and at once from the button, which also says
+  * when the name cannot be searched. Typing stays quiet. */
+ const check=(asked:boolean,s:{name:string;birth:string;dob:string}=v)=>{const name=s.name.trim();
+  if(name.length<2||/\d/.test(name)){dupSearch.cancel();setDup(asked?"noName":null);return;}
+  setV(x=>({...x,cleared:false}));
+  const dob=s.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(s.dob)?s.dob:"";
+  dupSearch.type(dob?{legalName:name,dateOfBirth:dob}:{legalName:name},asked?0:LIVE_SEARCH_WAIT_MS);};
  const today=facilityToday();
  const send=async()=>{
   const e:Record<string,string>={};
@@ -209,7 +215,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   if(!pr.ok){setFailure(t.unknownReason+pr.error);return;}
   setOwed(null);setDone(x.patientId);onDone(t.registered);};
  return <Drawer title={t.registerTitle} onClose={onClose} lang={lang}>
-  <Acts><Btn icon={UserX} onClick={()=>{setUnknown(true);setV(s=>({...s,name:"",birth:"UNKNOWN",cleared:false}));setDup(null);}}>{t.unknownPt}</Btn></Acts>
+  <Acts><Btn icon={UserX} onClick={()=>{setUnknown(true);setV(s=>({...s,name:"",birth:"UNKNOWN",cleared:false}));dupSearch.cancel();setDup(null);}}>{t.unknownPt}</Btn></Acts>
   <p role="status">{unknown?t.unknownOn+". ":""}{t.unknownNc}</p>
   {done?<><p role="status">{t.registered}</p><Acts>
    <PatientTaskLink screen="M01-S03" patient={done} className={cx.sm+" "+cx.p}>{t.openProfile}</PatientTaskLink>
@@ -231,7 +237,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
    {isDocument(idDoc.type)&&<><Field label={t.idNumber+" *"} id="pa-r-idnumber"><input id="pa-r-idnumber" className={cx.in} maxLength={120} autoComplete="off" value={idDoc.number} onChange={e=>setDoc("number")(e.target.value)}/><Err text={errors.idNumber}/></Field>
     <Field label={t.idIssuer+(issuerNeeded?" *":"")} id="pa-r-idissuer"><input id="pa-r-idissuer" className={cx.in} maxLength={120} autoComplete="off" value={idDoc.issuer} onChange={e=>setDoc("issuer")(e.target.value)}/><Err text={errors.idIssuer}/></Field></>}
    <fieldset className={cx.full}><legend>{t.dupTitle}</legend><p>{t.dupNote}</p>
-    <Btn icon={Search} onClick={()=>void check()} busy={dup==="checking"}>{dup==="checking"?t.checking:t.check}</Btn>
+    <Btn icon={Search} onClick={()=>check(true)} busy={dup==="checking"}>{dup==="checking"?t.checking:t.check}</Btn>
     {dup==="noName"&&<p role="alert">{t.dupName}</p>}{dup==="failed"&&<p role="alert">{t.dupFailed}</p>}
     {Array.isArray(dup)&&<>{dup.length===0?<p role="status">{t.dupNone}</p>:<ul>{dup.map(d=><li key={d.patientId}>{d.name??"—"}{d.dob?" · "+d.dob:""}</li>)}</ul>}
      <label><input type="checkbox" checked={v.cleared} onChange={e=>setV(s=>({...s,cleared:e.target.checked}))}/> {dup.length?t.cleared:t.clearedNone}</label></>}

@@ -581,8 +581,9 @@ public final class StockOfficeService {
       Long.class, a.cell(), a.facility(), rows.getFirst().get("unit_code"), a.actor());
     if (member == null || member == 0) throw new WorkflowViolation("not_unit_member");
    }
-   jdbc.update("UPDATE medicuria_operations.stock_par_levels SET cupboard_quantity=?,updated_by=?,updated_at=clock_timestamp() WHERE par_id=?",
-     r.quantity(), a.actor(), parId);
+   // The count goes into the stock book of the department (V1850), which says who counted and by how much the figure changed; PostgreSQL then sets the
+   // cupboard figure of the par level to the quantity the book holds.
+   DepartmentStockService.countedItem(jdbc, a, (String) rows.getFirst().get("unit_code"), (UUID) rows.getFirst().get("item_id"), r.quantity());
    audit(a, "M22", (UUID) rows.getFirst().get("item_id"), "PAR_CUPBOARD_REPORTED", r.commandId(), "cupboard|" + parId + "|" + r.quantity());
    return parView(a, (String) rows.getFirst().get("unit_code"), (UUID) rows.getFirst().get("item_id"));
   });

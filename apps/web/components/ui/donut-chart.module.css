@@ -1,0 +1,8 @@
+/* The one flat ring chart (DonutChart.tsx): arcs are SVG strokes, never a fill behind a hole. The drawn sheets (.cx-donut .ring) keep the sizes:
+   a 170px ring with a 108px hole; this sheet only stacks the drawing under the middle text and sets the figures in tabular digits. */
+.ring{position:relative;width:170px;height:170px;flex:none;display:flex;align-items:center;justify-content:center}
+.ring>svg{position:absolute;inset:0;width:100%;height:100%}
+.ring>div{position:relative}
+.arc,.track{fill:none;stroke-width:31}
+.track{stroke:var(--border)}
+.donut b,.donut em{font-variant-numeric:tabular-nums}

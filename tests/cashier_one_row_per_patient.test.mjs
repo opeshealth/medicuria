@@ -36,21 +36,19 @@ test("C8/NW11: the cash is shared over the bills in order; the change of the who
   for (const [dues, got] of [[[600, 14500], 15099], [[], 100], [[600, 0], 600], [[600.5], 700], [[600], Number.NaN]]) assert.equal(cashOverBills(dues, got), null);
 });
 
-test("C8/NW11: the desk lists patients, takes one cash payment for all their bills through the service's own payment route, and prints each receipt", () => {
+test("C8/NW11: the desk lists patients and takes one payment for their bills through the service's route for several bills, with one receipt", () => {
   const desk = web("components/billing-and-cashier/cx/CashierDesk.tsx");
   assert.match(desk, /billsByPatient\(rows,rowOf\)/);
   assert.match(desk, /<List label=\{w\("Cashier desk"\)\} rows=\{groups\}/, "the list shows one row per patient");
   assert.match(desk, /function PatientBillsPanel\(/);
   assert.match(desk, /id:"payall",label:w\("Take payment"\),icon:<Banknote aria-hidden="true"\/>,kind:"p"/, "the button keeps its look: primary, with the banknote");
   const panel = desk.slice(desk.indexOf("function PatientBillsPanel("), desk.indexOf("function DeskPanel("));
-  assert.match(panel, /cashOverBills\(/);
-  // The ledger is untouched: the same route, one payment and one idempotency key for each bill.
-  assert.match(panel, /call<Row>\("POST","payments",\{body:\{invoiceId:/);assert.match(panel, /paymentIntent\(/);
-  assert.doesNotMatch(panel, /payments\/batch|payments\/manual/);
+  // Since V1860 the service records the whole payment in one transaction (tests/cashier_one_payment_several_bills.test.mjs): the desk no longer
+  // sends one payment per bill, so a payment can no longer stop half way and "partly paid" has gone.
+  assert.match(panel, /call<Row>\("POST","payments\/bills",\{body:\{invoiceIds:/);assert.match(panel, /paymentIntent\(/);
+  assert.doesNotMatch(panel, /call<Row>\("POST","payments",|payments\/batch|payments\/manual|partly\(/);
   assert.match(panel, /Not enough cash/);
-  // A payment that fails stops the rest, and the cashier is told which bills are paid.
-  assert.match(panel, /partly\(/);
-  assert.match(desk, /setToPrint\(/, "the receipts open one after the other");
+  assert.match(desk, /setToPrint\(/, "the receipt opens");
 });
 
 test("C1: the cashier's receipt print asks the staff register, with the names read every member of staff may use", () => {
@@ -81,7 +79,7 @@ test("C2, C3, C6: the patient's receipt has no ledger entry, its lines are in th
   assert.match(print, /s\.put\("journalLines",/);
   assert.match(print, /private List<Map<String,Object>> billLines\(/);
   assert.match(print, /CASE WHEN \?='fr' THEN cc\.description_fr ELSE cc\.description END/);
-  assert.equal(print.match(/billLines\(a,/g).length, 2, "the invoice and the receipt");
+  assert.equal(print.match(/billLines\(a,/g).length, 3, "the invoice, the receipt and the receipt of several bills");
   const head = print.slice(print.indexOf("private PrintRender.Letterhead letterhead("), print.indexOf("private static String txt("));
   assert.match(head, /String alt="bi"\.equals\(locale\)&&b\.nameFr\(\)!=null&&!b\.nameFr\(\)\.equals\(name\)\?b\.nameFr\(\):null;/);
   assert.match(head, /name!=null\?name:tName/, "the template's issuer is the fallback only");

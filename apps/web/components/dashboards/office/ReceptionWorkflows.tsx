@@ -19,12 +19,14 @@ import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSett
 import {doorRefusal,readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
-import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
+import {facilityDay,facilityClockIn,showLongDate} from "../../../lib/facility-format";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
+import {VISIT_LENGTHS,visitPart,visitTimes} from "../../../lib/scheduling/visit-times";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {typeDateInput} from "../../../lib/date-input";
 import {phoneProblem} from "../../../lib/consultation/desk-checks.mjs";
+import {PhoneInput} from "../../ui/PhoneInput";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -39,6 +41,8 @@ const W={
   stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",askCorrection:"This identity is verified. Ask the records officer or the head of reception to correct it.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",timesFailed:"The free times could not be read.",noTimes:"No free time on this day. Choose another day.",timesLoading:"Reading the free times…",timesFirst:"Choose the service and the date first.",retry:"Retry",
+  freeCount:"Free times on this day: {n}",bookedDay:"Already booked on this day ({n}):",nextFree:"Next free day: {d}, from {h}",goNext:"Go to that day",
+  visitLen:"Length of each visit",visitWhole:"One visit for the whole time",visitMin:"{n} minutes",visitCount:"{n} visits each day, the first at {a} and the last at {b}",visitShort:"The time is shorter than one visit",
   mergeRefused:"The request of {d} to merge with {n} was refused: {r}.",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
   badPhone:"Write the phone number in digits only, 6 to 15 of them, with or without + in front. Put / between two numbers",patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
   service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
@@ -65,6 +69,8 @@ const W={
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",timesFailed:"Les heures libres n’ont pas pu être lues.",noTimes:"Aucune heure libre ce jour-là. Choisissez un autre jour.",timesLoading:"Lecture des heures libres…",timesFirst:"Choisissez d’abord le service et la date.",retry:"Réessayer",
+  freeCount:"Heures libres ce jour-là : {n}",bookedDay:"Déjà réservé ce jour-là ({n}) :",nextFree:"Prochain jour libre : {d}, à partir de {h}",goNext:"Aller à ce jour",
+  visitLen:"Durée de chaque visite",visitWhole:"Une seule visite pour toute la durée",visitMin:"{n} minutes",visitCount:"{n} visites par jour, la première à {a} et la dernière à {b}",visitShort:"La durée est plus courte qu’une visite",
   mergeRefused:"La demande du {d} de fusion avec {n} a été refusée : {r}.",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
   badPhone:"Écrivez le numéro de téléphone en chiffres seulement, de 6 à 15, avec ou sans + devant. Mettez / entre deux numéros",patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
   service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
@@ -156,8 +162,10 @@ async function slotAt(resourceId:string,date:string,time:string,t:WT,timeZone?:s
  return hit?{id:hit.slotId}:{problem:t.taken};
 }
 /** The free times of the chosen service and day. A time chosen for another day is dropped when this day does not offer it. */
-function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange,need}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void;need?:boolean}){
+function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange,need,onDate}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void;need?:boolean;
+ /** The booking form: the day is described (free times, what is booked) and, on a day without a free time, the next free day is offered. */onDate?:(day:string)=>void}){
  const [times,setTimes]=useState<string[]|null|"loading">("loading"),[again,setAgain]=useState(0);
+ const [booked,setBooked]=useState<string[]>([]),[next,setNext]=useState<{day:string;time:string}|null>(null);
  const now=useRef({value,onChange});now.current={value,onChange};
  const ready=!!resourceId&&/^\d{4}-\d{2}-\d{2}$/.test(date);
  useEffect(()=>{if(!ready||!resourceId)return;let live=true;setTimes("loading");
@@ -165,11 +173,27 @@ function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange,need}:{t:
    const list=free&&[...new Set(free.map(s=>facilityClockIn(s.startsAt,timeZone||facilityZone())))].sort();setTimes(list);
    if(list&&now.current.value&&!list.includes(now.current.value))now.current.onChange("");});
   return()=>{live=false;};},[ready,resourceId,date,timeZone,again]);
+ const describe=!!onDate&&ready,full=describe&&Array.isArray(times)&&!times.length;
+ // What is already booked for this service on this day (the clinic diary). A read that fails says nothing: it is never shown as "nothing booked".
+ useEffect(()=>{setBooked([]);if(!describe||!resourceId)return;let live=true;
+  const zone=timeZone||facilityZone(),{from,to}=dayWindow(new Date(Date.parse(date+"T12:00:00Z")),zone);
+  void scheduling<{items?:{status?:string;startsAt?:string}[]}>("GET","appointments/diary",{query:{from,to,resourceId}}).then(r=>{if(!live||!r.ok||!Array.isArray(r.data?.items))return;
+   setBooked(r.data.items.filter(x=>["REQUESTED","CONFIRMED","ARRIVED"].includes(String(x.status))&&x.startsAt).map(x=>facilityClockIn(String(x.startsAt),zone)).sort());});
+  return()=>{live=false;};},[describe,resourceId,date,timeZone,again]);
+ // A day without a free time: the first free slot of the 31 days after it names the next free day.
+ useEffect(()=>{setNext(null);if(!full||!resourceId)return;let live=true;
+  const zone=timeZone||facilityZone(),from=dayWindow(new Date(Date.parse(date+"T12:00:00Z")),zone).to,to=new Date(Date.parse(from)+31*86400000).toISOString();
+  void scheduling<{slots?:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:1}}).then(r=>{const first=r.ok&&Array.isArray(r.data?.slots)?r.data.slots[0]:undefined;
+   if(live&&first?.startsAt)setNext({day:facilityDay(first.startsAt,zone),time:facilityClockIn(first.startsAt,zone)});});
+  return()=>{live=false;};},[full,resourceId,date,timeZone]);
  const list=ready&&Array.isArray(times)?times:[];
  const said=!ready?t.timesFirst:times==="loading"?t.timesLoading:times===null?t.timesFailed:list.length?"":t.noTimes;
  return <Field label={<Needed label={label} need={need}/>}><select id={id} aria-label={label} aria-required={need||undefined} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
    <option value="">{t.choose}</option>{list.map(x=><option key={x} value={x}>{x}</option>)}</select>
   {said&&<small role="status">{said}</small>}
+  {describe&&list.length>0&&<small role="status" data-times-free>{t.freeCount.replace("{n}",String(list.length))}</small>}
+  {describe&&booked.length>0&&<small data-times-booked>{t.bookedDay.replace("{n}",String(booked.length))} {booked.join(", ")}</small>}
+  {full&&next&&onDate&&<button type="button" className="button-secondary" onClick={()=>onDate(next.day)} data-times-next><ArrowRight aria-hidden="true"/><span>{t.nextFree.replace("{d}",showLongDate(next.day+"T12:00:00Z",(t as unknown)===W.fr?"fr":"en","UTC")).replace("{h}",next.time)}. {t.goNext}</span></button>}
   {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
 }
 type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string;/** No definite answer (none came, or the session ended): an earlier press may be recorded. */lost:boolean};
@@ -294,7 +318,7 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
   <Sel id="rx-book-service" t={t} label={t.service} need value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text id="rx-book-date" label={t.date} need type="date" value={f.ad} onChange={set("ad")}/>
-  <FreeTimes id="rx-book-time" t={t} label={t.time} need resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
+  <FreeTimes id="rx-book-time" t={t} label={t.time} need resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")} onDate={set("ad")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
  <Error text={error} need={t.need}/></FormCard></>;
 }
@@ -388,27 +412,38 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><FreeTimes t={t} label={t.time} resourceId={r.resource_id} date={f.d} timeZone={timeZone} value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
  <Error text={error} need={t.need}/></FormCard></>;
 }
-/** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. */
+/** The length of a visit this browser used last: the next clinic usually has the same. Only the number is kept, never a name or a record. */
+const VISIT_KEPT="medicuria.reception.visit-minutes";
+function keptVisit():string{try{const v=window.localStorage.getItem(VISIT_KEPT)??"";return v==="0"||VISIT_LENGTHS.some(n=>String(n)===v)?v:"";}catch{return "";}}
+/** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. With the length of each visit (launch test R13) one entry makes every
+ *  time of the clinic: the service cuts the time into visits, one patient each. */
 export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
  const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t);
- const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",len:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ useEffect(()=>{const kept=keptVisit();if(kept)setF(s=>s.len?s:{...s,len:kept});},[]);
+ const each=f.len&&f.len!=="0"?visitTimes(f.from,f.to,Number(f.len)):[];
  async function run(){
-  const miss=[["as",t.service],["d",t.date],["from",t.slotFrom],["to",t.slotTo]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
+  const miss=[["as",t.service],["d",t.date],["from",t.slotFrom],["to",t.slotTo],["len",t.visitLen]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
   if(f.d<todayIn(timeZone)){setError(t.past);return;}if(f.to<=f.from){setError(t.endAfter);return;}
+  const visits=visitPart(f.len,f.from,f.to);if(!visits){setError(t.visitShort);return;}
   if(f.rep!=="0"&&!(f.until>=f.d&&Date.parse(f.until)-Date.parse(f.d)<=91*86400000)){setError(t.repeatSpan);return;}
   setBusy(true);setError("");
   try{
    // A repeat is the service's recurrence rule: weekly on the chosen date's weekday, or Monday to Friday. It makes the slots at once.
-   const x=f.rep==="0"?await cmd("slots",{resourceId:f.as,startsAt:instantAt(f.d,f.from,timeZone),endsAt:instantAt(f.d,f.to,timeZone)})
-    :await cmd("recurrence-rules",{resourceId:f.as,localStart:f.from,durationMinutes:minutesOf(f.to)-minutesOf(f.from),daysOfWeek:f.rep==="1"?[new Date(f.d+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:f.d,validUntil:f.until});
+   const x=f.rep==="0"?await cmd("slots",{resourceId:f.as,startsAt:instantAt(f.d,f.from,timeZone),endsAt:instantAt(f.d,f.to,timeZone),...visits})
+    :await cmd("recurrence-rules",{resourceId:f.as,localStart:f.from,durationMinutes:minutesOf(f.to)-minutesOf(f.from),daysOfWeek:f.rep==="1"?[new Date(f.d+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:f.d,validUntil:f.until,...visits});
    if(!x.ok){setError(x.message);return;}
-   if(f.rep!=="0"&&(x.data as {slotsCreated?:number}|null)?.slotsCreated===0){setError(t.noneMade);return;}
+   // Every time was past or already published: said, so nobody believes a clinic was opened.
+   if((f.rep!=="0"||visits.visitMinutes!==undefined)&&(x.data as {slotsCreated?:number}|null)?.slotsCreated===0){setError(t.noneMade);return;}
+   try{window.localStorage.setItem(VISIT_KEPT,f.len);}catch{/* storage refused: the length is asked again next time */}
    markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.slotTitle} data="slotadd" actions={<Actions t={t} ok={t.publish} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.slotFrom} type="time" value={f.from} onChange={set("from")}/><Text label={t.slotTo} type="time" value={f.to} onChange={set("to")}/>
+  <Sel t={t} label={t.visitLen} need value={f.len} onChange={set("len")} options={[...VISIT_LENGTHS.map(n=>[String(n),t.visitMin.replace("{n}",String(n))] as [string,string]),["0",t.visitWhole]]}/>
+  {each.length>0&&<Note>{t.visitCount.replace("{n}",String(each.length)).replace("{a}",each[0]).replace("{b}",each[each.length-1])}</Note>}
   <Sel t={t} label={t.repeats} value={f.rep} onChange={set("rep")} options={t.repeatList.map((x,k)=>[String(k),x] as [string,string])}/>
   {f.rep!=="0"&&f.rep!==""&&<Text label={t.repeatUntil} type="date" value={f.until} onChange={set("until")}/>}
  <Error text={error} need={t.need}/></FormCard></>;
@@ -493,7 +528,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
   {f.cd.trim()?null:<Text label={t.ageKnown} value={f.ca} onChange={set("ca")}/>}
   <Sel t={t} label={t.sex} value={f.cs} onChange={set("cs")} options={[["female",t.female],["male",t.male]]}/>
   <Sel t={t} label={t.language} value={f.cl} onChange={set("cl")} options={[["en",t.english],["fr","Français"]]}/>
-  <Text label={t.phone} type="tel" value={f.cp} onChange={set("cp")}/>
+  <Field label={t.phone}><PhoneInput className="in" value={f.cp} onValueChange={set("cp")} aria-label={t.phone}/></Field>
   <Sel t={t} label={t.reason} value={f.cr} onChange={set("cr")} options={t.correctReasons.map((x,k)=>[String(k),x] as [string,string])}/>
   <Field label={t.checked} wide check><input type="checkbox" checked={f.ck} onChange={e=>set("ck")(e.target.checked)}/></Field>
  <Error text={error} need={t.need}/></FormCard></>;

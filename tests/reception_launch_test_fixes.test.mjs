@@ -37,6 +37,7 @@ test("RA9: removing a ticket that was paid warns about the money and asks for a 
  assert.ok(form.indexOf("if(paid&&!told)")<form.indexOf("q.act(a,\"REMOVE\""),"asked before the queue command");
  assert.ok(form.indexOf("if(paid&&!told)")<form.indexOf("/cancel"),"asked before the arrival is cancelled");
  assert.match(form,/q\.act\(a,"REMOVE",why\)/,"removal stays possible");
+ assert.match(form,/if\(!paid&&\(s==="waiting"\|\|s==="called"\)&&entryOf\(a,q\.entries\)\)/,"a paid ticket cancels the arrival, so the cashier is shown the fee (RC-6)");
  assert.doesNotMatch(form,/refund|billing|payments?\//i,"reception creates no money movement");
  assert.match(pages,/paidWarn:"[^"]*paid[^"]*refund[^"]*credit/);assert.match(pages,/paidWarn:"[^"]*payé[^"]*rembours[^"]*avoir/);
  assert.match(part(pages,"export const ticketPaid="),/"PAID"/);

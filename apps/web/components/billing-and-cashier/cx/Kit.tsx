@@ -5,9 +5,11 @@
  * the one form engine every workflow uses (fields, required check, Cancel / Save), note, kv, line, badge, who, tabs and the charts.
  * Data and every command come from the pages; nothing here invents a figure.
  */
+import {DonutChart} from "../../ui/DonutChart";
 import {pillOfState} from "../../../lib/status-colours";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
+import {LiveBox} from "../../shared-pickers/LiveBox";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,LayoutList,Meh,Search,X} from "lucide-react";
@@ -91,6 +93,8 @@ export function Tabs<T extends string>({items,value,onChange,label}:{items:{key:
 export type Field={k:string;label:string;type:"text"|"money"|"select"|"area"|"date"|"datetime"|"check"|"file"|"password"|"find";options?:{v:string;l:string}[];def?:string;optional?:boolean;wide?:boolean;disabled?:string;onFile?:(f:File)=>void;
  /** Type "select": why the list is empty, and who fills it. Shown under a list without a choice, so nobody meets a "Choose" that cannot be answered. */
  none?:string;
+ /** Type "text" that searches while it is typed (the patient search): the entries found show under the box and the one chosen is written in the list field `k` beside it. */
+ pick?:{k:string;options:{v:string;l:string}[];busy?:boolean};
  /** Type "find": a list too long for one drop-down. The words typed are searched on the service; null = it did not answer. */
  find?:(q:string)=>Promise<{options:{v:string;l:string}[];total:number}|null>};
 export type FormDef={title:string;info?:ReactNode;ok:string;icon?:ReactNode;fields:Field[];live?:(v:Record<string,string>)=>ReactNode;
@@ -137,6 +141,8 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
    const desc=dis&&reason?id(f.k)+"-why":undefined;
    const why=desc?<span id={desc} className="sr">{reason}</span>:null;
    if(f.type==="find")return <FindField key={f.k} f={f} id={id(f.k)} value={v[f.k]??""} onChange={x=>set(f.k,x)} disabled={dis} why={why} describedBy={desc}/>;
+   if(f.type==="text"&&f.pick){const found=f.pick;return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<LiveBox id={id(f.k)} className="in" label={f.label} listLabel={w("Patients")} value={v[f.k]??""} disabled={dis} describedBy={desc}
+    busy={found.busy} chosen={v[found.k]??""} options={found.options} onType={x=>set(f.k,x)} onAsk={()=>set(f.k,v[f.k]??"")} onPick={x=>set(found.k,x)}/>{why}</label>;}
    if(f.type==="select")return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<select id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc??(empty(f)?id(f.k)+"-none":undefined)} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{empty(f)&&<small id={id(f.k)+"-none"}>{f.none}</small>}{why}</label>;
    if(f.type==="check")return <label key={f.k} className={cx("c","w")}><input id={id(f.k)} type="checkbox" checked={v[f.k]==="1"} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.checked?"1":"")}/>{f.label}{why}</label>;
    if(f.type==="file")return <label key={f.k}>{f.label}<input id={id(f.k)} className="in" type="file" disabled={dis} aria-describedby={desc} onChange={e=>{const x=e.target.files?.[0];set(f.k,x?.name??"");if(x)f.onFile?.(x);}}/>{why}</label>;
@@ -242,10 +248,9 @@ export function HBars({rows,fmt,none}:{rows:[string,number][];fmt:(n:number)=>st
 }
 export function Donut({rows,label,fmt,short,unit,none}:{rows:[string,number][];label:string;fmt:(n:number)=>string;short:(n:number)=>string;unit:string;none:string}){
  if(!rows.length)return <p style={{color:"var(--muted)"}}>{none}</p>;
- const t=rows.reduce((s,x)=>s+x[1],0)||1;let at=0;
- const stops=rows.slice(0,9).map(([,v],k)=>{const a=at;at+=v/t*100;return `${PALETTE[k]} ${a}% ${at}%`;}).join(",");
- return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(r=>r[0]+" "+fmt(r[1])).join(", ")}><div><b>{short(t)}</b><small>{unit}</small></div></div>
-  <ul>{rows.slice(0,9).map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k]}}/><span>{n}</span><b>{fmt(v)}</b><em>{Math.round(v/t*100)}%</em></li>)}</ul></div>;
+ // The total in the middle is the total of every row, as before; the ring and the legend show the first nine.
+ const t=rows.reduce((s,x)=>s+x[1],0)||1;
+ return <DonutChart rows={rows.slice(0,9).map(([name,value])=>({name,value,text:fmt(value)}))} palette={PALETTE} label={label} centre={short(t)} unit={unit}/>;
 }
 export function Cols({rows,label,fmt,short,lastIsNow}:{rows:[string,number][];label:string;fmt:(n:number)=>string;short:(n:number)=>string;lastIsNow?:boolean}){
  const m=Math.max(1,...rows.map(r=>r[1]));

@@ -1,6 +1,7 @@
 "use client";
 /** Arrivals that wait for staff: confirm who the person is and place them in the queue. */
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {PhoneInput} from "../ui/PhoneInput";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {Ban,Check,IdCard,RefreshCw,Ticket,UserPlus,X} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote} from "../dashboards/kit";
@@ -131,7 +132,7 @@ function RegisterForm({lang,points,canPickPatient,onDone}:{lang:Lang;points:Poin
    {!patient&&<Field label={t.name} lang={lang} required error={bad==="name"?t.nameMissing:null}>
     <input id="arrival-name" maxLength={200} autoComplete="off" value={name} onChange={e=>edit(()=>setName(e.target.value))}/></Field>}
    {!patient&&<Field label={t.phone} lang={lang} optional>
-    <input id="arrival-phone" type="tel" inputMode="tel" maxLength={20} autoComplete="off" value={phone} onChange={e=>edit(()=>setPhone(e.target.value))}/></Field>}
+    <PhoneInput id="arrival-phone" lang={lang} maxLength={20} value={phone} onValueChange={v=>edit(()=>setPhone(v))}/></Field>}
   </FormSection>
   <FormError message={error}/>
   {given!==null&&<p role="status" className={styles.given}><Check className="icon-sm" aria-hidden="true"/>{t.given}: <strong>{given}</strong></p>}

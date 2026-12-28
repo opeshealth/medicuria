@@ -251,6 +251,8 @@ export function StaffFile({id}:{id:string}){
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
      {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:s.status==="ONBOARDING"?<Btn kind="p" label={t("Start work","Prise de service")} icon={Check} onClick={startWork}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
      <Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
+    {/* The hospital director may offboard a member of staff too (m24:staff_approve); never the own file. Suspension stays with Human Resources. */}
+    {role==="director"&&!own&&s.status!=="TERMINATED"&&p.caps.can(M24.staffApprove)===true&&<Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/>}
    </div>
   </div>
   <div className="ptabs" role="tablist" aria-label={t("Staff file","Dossier")}>
@@ -328,6 +330,11 @@ function TabBody({profileLost,tab,s,id,own,contacts,credentials,work,deptName,en
      rows={credentials.map(c=>[paperWord(c.kind,lang==="fr"),<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),paperWord(c.status,lang==="fr")])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
   case "work":return <>
+   {/* The requests of this tab stand first, above its cards: never under the lists. */}
+   <Row>{(role==="officer"||role==="manager"||own)&&mayCreate(col("letters")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id,own}))}/>}
+    {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
+    {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
+    {mayAdd(role,own)&&mayCreate(col("missions")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id,own}))}/>}</Row>
    <PlaceOfWork staffId={s.id} departmentCode={s.departmentCode} department={deptName} points={contacts?(contacts.consultationPoints??[]):null}/>
    <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...timeline(true),{title:`${jobTitle(s.positionTitle,env.lang)}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
@@ -337,11 +344,7 @@ function TabBody({profileLost,tab,s,id,own,contacts,credentials,work,deptName,en
     {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
-   {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
-   <Row>{(role==="officer"||role==="manager"||own)&&mayCreate(col("letters")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id,own}))}/>}
-    {(role==="officer"||role==="manager")&&!own&&s.status!=="TERMINATED"&&<DepartmentRoleButton s={s} onSaved={reload}/>}
-    {(role==="officer"||role==="manager")&&<Btn label={t("Request a transfer","Demander un transfert")} icon={Plus} onClick={transfer}/>}
-    {mayAdd(role,own)&&mayCreate(col("missions")!,own,p.caps.can(M24.staffManage))&&<Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id,own}))}/>}</Row></>;
+   {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}</>;
   case "time":return <>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
    <MonthRoster staffId={s.id} fallback={<PersonShifts staffId={s.id} span="month"/>}/>

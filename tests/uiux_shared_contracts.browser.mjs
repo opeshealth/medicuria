@@ -60,9 +60,10 @@ try{
  }
  await page.setViewportSize({width:1440,height:900});await page.locator('#narrow').evaluate(e=>e.style.maxWidth='none');
  const boxes=await page.locator('#narrow input').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width}}));
- check(boxes.length===4&&Math.abs(boxes[0].y-boxes[1].y)<1&&boxes[2].y>boxes[0].y&&Math.abs(boxes[2].y-boxes[3].y)<1,'two-column forms never grow a third column');
- check(boxes.every(b=>b.width>=280),'wide form columns retain readable width');
- check(await page.locator('.form-section').evaluate(e=>e.getBoundingClientRect().width<=960),'form max width follows the contract');
+ // Desktop widths (docs/spec/styling.md, 28 Dec 2026): on a wide page the fields stand in as many readable columns as fit, in one row here.
+ check(boxes.length===4&&boxes.every(b=>Math.abs(b.y-boxes[0].y)<1)&&boxes[1].x>boxes[0].x,'a wide form puts its fields in columns that fill the row');
+ check(boxes.every(b=>b.width>=280&&b.width<=620),'wide form columns keep a readable width');
+ check(await page.locator('.form-section').evaluate(e=>e.getBoundingClientRect().width>960),'a form section takes the width of its page on a desktop');
  await page.evaluate(()=>window.__busy(true));check(await page.getByRole('button',{name:'Enregistrement en cours'}).isDisabled(),'pending form cannot resubmit');
  for(const viewport of [{width:1440,height:900},{width:390,height:640},{width:320,height:320}]){
   await page.setViewportSize(viewport);const trigger=page.locator('#open');await trigger.click();const dialog=page.getByRole('dialog');await dialog.waitFor();

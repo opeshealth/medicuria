@@ -242,6 +242,12 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+# The directory keeps a person who left, marked `left`, so that names still stand on what they wrote and no list offers them for new work.
+_dir = paths["/staff-directory"]["get"]
+_dir["description"] = ("Requires a read permission checked in the service (`m24:staff_read`, or `staff:self_profile`). Each item holds `id`, `userRef`, "
+    "`displayName`, `role`, `department`, `workPhone` and `left`. `left` is true for a person whose employment has ended: the item stays so that the name "
+    "still stands on what the person wrote, and a list that offers people for new work (assignee, receiver, on duty) must leave it out. Nothing of a "
+    "person who left is deleted.")
 # The names of the staff for every signed-in member of staff: name and job title only, nothing else of the staff file.
 _names = paths["/staff-names"]["get"]
 _names["summary"] = "Names and jobs of the staff"

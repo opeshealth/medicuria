@@ -72,3 +72,7 @@
  .list{padding:var(--space-3)}
  .facts>div,.sections>div{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}
 }
+/* A pressed button that is still working: the small turning mark beside its words. It stands still for a person who asked for less motion. */
+.spin{animation:cd-spin .8s linear infinite}
+@keyframes cd-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}

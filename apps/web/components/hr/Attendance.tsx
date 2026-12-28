@@ -1,12 +1,14 @@
 "use client";
-/** Attendance, leave requests and leave balances. An approved record is not changed any more, and nobody decides their own leave. */
+/** Attendance, leave requests and leave balances. An approved record is not changed any more, and nobody decides their own leave.
+ * The forms of the page (record attendance, new leave request, add a holiday, add a leave type) open in front, from the buttons of the page head. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {facilityInputToIso,FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
-import {TabList,TabPanel} from "../dashboards/kit";
+import {InFrontDialog,TabList,TabPanel} from "../dashboards/kit";
 import {CalendarPlus,CalendarX,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
+import type {StaffHit} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {AttendanceImport} from "./AttendanceImport";
 import {useRef,useState} from "react";
@@ -15,18 +17,25 @@ import {leaveFigure} from "../../lib/hr/hire-date";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,HrHeadActions,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 
 type Tab="attendance"|"leave"|"balances";
 const ATT_STATUSES=["CAPTURED","DISPUTED","CORRECTED","APPROVED"] as const;
 const LEAVE_STATUSES=["SUBMITTED","APPROVED","REJECTED","CANCELLED"] as const;
 
 function Inner(){
- const {t,lang,who}=useHr();
+ const {t,lang,who,caps}=useHr();
  const [tab,setTab]=useState<Tab>("attendance");
+ /** The form open in front of the page: record attendance, a new leave request, a public holiday or a leave type. */
+ const [form,setForm]=useState<null|"capture"|"leave"|"holiday"|"type">(null);
+ /** The person the forms are for: named in the head of the form, so nobody records for the wrong person. */
+ const [picked,setPicked]=useState<StaffHit|null>(null);
+ const mayCapture=caps.can(M24.attendanceCapture)!==false,mayAsk=caps.can(M24.leaveRequest)!==false,mayPolicy=caps.can(M24.leaveDecide)!==false;
+ const open=(next:"capture"|"leave"|"holiday"|"type")=>{setFailure(null);setDone(null);setForm(next);};
  const [status,setStatus]=useState("CAPTURED");const [page,setPage]=useState(0);const [from,setFrom]=useState("");const [to,setTo]=useState("");
  const [lpage,setLpage]=useState(0);const [lstatus,setLstatus]=useState("SUBMITTED");
  const [cap,setCap]=useState({staff:"",date:facilityToday(),inn:"",out:""});
+ const forWhom=picked&&picked.id===cap.staff?`${picked.familyName}, ${picked.givenName}`:undefined;
  const [fix,setFix]=useState<{id:string;version:number;mode:"dispute"|"correct"|"return"}|null>(null);const [fixNote,setFixNote]=useState("");const [fixIn,setFixIn]=useState("");const [fixOut,setFixOut]=useState("");
  const [lv,setLv]=useState({staff:"",type:"",from:"",to:""});
  const [bal,setBal]=useState("");
@@ -57,7 +66,7 @@ function Inner(){
  const pick=(x:any)=>{
   if(busy||capturePending.current)return;
   if(x.id!==cap.staff){k1.current=newKey();k2.current=newKey();}
-  setCap(c=>({...c,staff:x.id}));setLv(c=>({...c,staff:x.id}));setBal(x.id);
+  setCap(c=>({...c,staff:x.id}));setLv(c=>({...c,staff:x.id}));setBal(x.id);setPicked(x);
  };
  /** Records hours by hand. The answer must repeat what was sent (person, day, times); otherwise the page does not call it saved. */
  async function capture(){
@@ -89,12 +98,20 @@ function Inner(){
   <WorkforceAttendance lang={lang}/>
   <TabList idPrefix="at" label={t("nav.attendance")} active={tab} onChange={x=>{if(!busy&&!capturePending.current)setTab(x);}}
    tabs={[{key:"attendance",label:t("at.tab.attendance"),count:attCounts.CAPTURED},{key:"leave",label:t("at.tab.leave"),count:leaveCounts.SUBMITTED},{key:"balances",label:t("at.tab.balances")}]}/>
-  <ActionError failure={failure} onReload={()=>{setFailure(null);att.reload();}}/>
-  {done&&<Notice>{done}</Notice>}
+  {/* Page actions: in the page head, right of the title, for the tab that is open. Each form opens in front; none stands under or beside a list. */}
+  <HrHeadActions>
+   {tab==="attendance"&&mayCapture&&<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>open("capture")}><Clock aria-hidden="true"/><span>{t("at.capture")}</span></button>}
+   {tab==="leave"&&mayAsk&&<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>open("leave")}><Send aria-hidden="true"/><span>{t("at.leaveNew")}</span></button>}
+   {tab==="balances"&&mayPolicy&&<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>open("holiday")}><CalendarPlus aria-hidden="true"/><span>{t("at.addHoliday")}</span></button>}
+   {tab==="balances"&&mayPolicy&&<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>open("type")}><Plus aria-hidden="true"/><span>{t("at.addType")}</span></button>}
+  </HrHeadActions>
+  {!form&&<ActionError failure={failure} onReload={()=>{setFailure(null);att.reload();}}/>}
+  {done&&!form&&<Notice>{done}</Notice>}
 
-  <section className={styles.panel} aria-label={t("common.staff")}>
+  {/* The balances are read for one person: chosen here. The forms ask for the person themselves. */}
+  {tab==="balances"&&!form&&<section className={styles.panel} aria-label={t("common.staff")}>
    <StaffPicker id="at-sq" label={t("common.staff")} status="ACTIVE" value={cap.staff} disabled={busy} onPick={pick}/>
-  </section>
+  </section>}
 
   <TabPanel idPrefix="at" tabKey="attendance" active={tab==="attendance"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.tab.attendance")}>
@@ -136,8 +153,13 @@ function Inner(){
        onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setFix(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
-   <section className={styles.panel} aria-label={t("at.capture")}>
-    {!cap.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
+  </div>
+  <AttendanceImport/></TabPanel>
+  {/* Record attendance: stays open after a save, with the times emptied, for the next person of the list. */}
+  <InFrontDialog open={form==="capture"} onClose={()=>setForm(null)} title={t("at.capture")} description={forWhom} icon={Clock} lang={lang} busy={busy} saved={!!done}>
+   {form==="capture"&&<><ActionError failure={failure}/>{done&&<Notice>{done}</Notice>}
+    <StaffPicker id="at-sq" label={t("common.staff")} status="ACTIVE" required value={cap.staff} disabled={busy} onPick={pick}/>
+    {!cap.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}</>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.capture")} columns={2}>
      <Field id="ca-d" required label={t("common.date")}><DateInput id="ca-d" disabled={busy} type="date" value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="ca-i" required label={t("at.in")}><FacilityDateTimeInput id="ca-i" disabled={busy} required lang={lang} value={cap.inn} onChange={val=>{if(capturePending.current)return;setCap({...cap,inn:val});k1.current=newKey();}}/></Field>
@@ -145,9 +167,7 @@ function Inner(){
     </FormSection>
     <div className={styles.actions}><ActionButton need={M24.attendanceCapture} icon={Clock} tone="primary" label={t("at.capture")} reason={capReason} busy={busy}
      onClick={()=>void capture()}/></div></form>
-   </section>
-  </div>
-  <AttendanceImport/></TabPanel>
+  </InFrontDialog>
 
   <TabPanel idPrefix="at" tabKey="leave" active={tab==="leave"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.tab.leave")}>
@@ -182,8 +202,11 @@ function Inner(){
       onClick={()=>void run(()=>call("POST",`leave-requests/${lrej.id}/decision`,{body:{expectedVersion:lrej.version,approve:false,note:lnote.trim()}}),()=>{setLrej(null);setDone(t("common.reject"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setLrej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
-   <section className={styles.panel} aria-label={t("at.leaveNew")}>
-    {!lv.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
+  </div></TabPanel>
+  <InFrontDialog open={form==="leave"} onClose={()=>setForm(null)} title={t("at.leaveNew")} description={forWhom} icon={Send} lang={lang} busy={busy}>
+   {form==="leave"&&<><ActionError failure={failure}/>
+    <StaffPicker id="at-sq" label={t("common.staff")} status="ACTIVE" required value={cap.staff} disabled={busy} onPick={pick}/>
+    {!lv.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}</>}
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.leaveNew")} columns={2}>
      <Field id="lv-t" required label={t("at.leaveType")} wide><select id="lv-t" value={lv.type} onChange={e=>{setLv({...lv,type:e.target.value});k2.current=newKey();}}>
@@ -192,9 +215,8 @@ function Inner(){
      <Field id="lv-e" required label={t("at.leaveTo")}><DateInput id="lv-e" type="date" value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton need={M24.leaveRequest} icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
-     onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div></form>
-   </section>
-  </div></TabPanel>
+     onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setLv(c=>({...c,from:"",to:""}));setForm(null);setDone(t("at.leaveRequest"));})}/></div></form>
+  </InFrontDialog>
 
   <TabPanel idPrefix="at" tabKey="balances" active={tab==="balances"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.lookup")}>
@@ -203,15 +225,22 @@ function Inner(){
     <h3>{t("at.holidays")}</h3>
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>
-    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addHoliday")} columns={2}>
-     <Field id="hd-d" required label={t("common.date")}><DateInput id="hd-d" type="date" value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
-     <Field id="hd-n" required label={t("at.holidayName")}><input id="hd-n" maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
-    </FormSection>
-    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("at.types")}>
     <h2>{t("at.types")}</h2>
     <ul className={styles.list}>{(policy.data?.leaveTypes??[]).map((x:any)=><li key={x.id} className={styles.card}><strong>{x.code}</strong> · {t("at.paid")}: {x.paid?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No")} · {t("at.accrual")} {x.accrualPerMonth} · {t("at.max")} {x.maxBalance}</li>)}</ul>
+   </section>
+  </div></TabPanel>
+  <InFrontDialog open={form==="holiday"} onClose={()=>setForm(null)} title={t("at.addHoliday")} icon={CalendarPlus} lang={lang} busy={busy}>
+   {form==="holiday"&&<ActionError failure={failure}/>}
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addHoliday")} columns={2}>
+     <Field id="hd-d" required label={t("common.date")}><DateInput id="hd-d" type="date" value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
+     <Field id="hd-n" required label={t("at.holidayName")}><input id="hd-n" maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
+    </FormSection>
+    <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setForm(null);setDone(t("at.addHoliday"));})}/></div></form>
+  </InFrontDialog>
+  <InFrontDialog open={form==="type"} onClose={()=>setForm(null)} title={t("at.addType")} icon={Plus} lang={lang} busy={busy}>
+   {form==="type"&&<ActionError failure={failure}/>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addType")} columns={2}>
      <Field id="lt-c" required label={t("at.code")}><input id="lt-c" value={lt.code} maxLength={32} onChange={e=>setLt({...lt,code:e.target.value.trim().toUpperCase()})}/></Field>
      <CheckField label={t("at.paid")} lang={lang} checked={lt.paid} onChange={paid=>setLt({...lt,paid})}/>
@@ -219,9 +248,8 @@ function Inner(){
      <Field id="lt-m" required label={t("at.max")}><input id="lt-m" inputMode="decimal" value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&(lt.paid&&!lt.accrual||/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual))&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,...(lt.accrual?{accrualPerMonth:lt.accrual}:{}),maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div></form>
-   </section>
-  </div></TabPanel>
+     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,...(lt.accrual?{accrualPerMonth:lt.accrual}:{}),maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setForm(null);setDone(t("at.addType"));})}/></div></form>
+  </InFrontDialog>
  </>;
 }
 export function Attendance(){return <HrFrame screen="M24-S04" intro="at.intro"><Inner/></HrFrame>;}

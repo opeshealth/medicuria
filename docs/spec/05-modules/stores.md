@@ -8,7 +8,7 @@ Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All m
 
 ## What it is for
 
-Keeps the hospital's general stock: receipt, inspection, issue, returns, counts and corrections. Medical consumables such as gloves and syringes may be kept here. Medicines for patients are dispensed by the pharmacy.
+Keeps the hospital's general stock: receipt, inspection, issue, returns, counts and corrections. Medical consumables such as gloves and syringes may be kept here. Each department holds its own stock and its stock book. Medicines for admitted patients are given from the stock of the department; the pharmacy dispenses for patients who are not admitted and the medicines to take home (owner, 28 December 2026).
 
 ## Who uses it
 
@@ -21,6 +21,11 @@ Keeps the hospital's general stock: receipt, inspection, issue, returns, counts 
 - Goods arrive and wait in quarantine until inspected (`receipt_quarantine_on_receipt`, on). A short shelf life needs a reason and a second approval.
 - A department sends a request. The stock office approves, picks and issues it. The department confirms receipt.
 - Each department sees and counts its own cupboard.
+- **Department stock** (V1850, 28 December 2026): what a department confirms as received enters its stock, for a stock request (REQ) and for a medicine request (SR). The page shows what the department holds, what is low (nothing left, or below the par level), and the stock book: received, used, sent back, expired, counted, each line with who, when and the quantity held afterwards. A member of the department records a use, a return, a disposal or a count; no line takes more than the book holds, and a return, a disposal and a count that changes the figure need a note. The book is only ever added to. The cupboard figure of a ward par level is the same quantity, and the cupboard figures counted before open the book.
+- The head of department opens it from "My department" (Request for the department, Open the department stock) and from Stock requests.
+- **A dose given lowers the stock by itself** (V1851, 28 December 2026). A dose given on a ward for an order the department supplies writes one USED line in the book of the department of that ward, with the hospital number of the patient, the ward and the nurse; it is written once however often it is sent, and it is never refused for want of stock. When the book holds less than the dose takes, the quantity goes below zero (setting `department_stock_dose_below_zero`; off: it stops at zero and the line says what was missing) and the article is marked "to count" until somebody of the department counts it. A dose entered in error brings back what it took; an amended dose writes the difference (kind CORRECTED).
+- The department of a ward: the one the administrator names in `ward_stock_units`, else the department with the code of the ward, else the one with its name, else a new department with the ward's name. The article: the one the department holds under the medicine's formulary entry, else the one whose name reads the same (letters and figures only), else a new article under the entry, so nothing is lost. Quantity: one counted unit per dose, unless the head of department wrote on the article how much one unit holds (500 mg per tablet): then the dose divided by it, rounded up.
+- The head of department sets a reorder level per article (at or under it the article shows as low) and how much one unit holds.
 - Counts freeze the item, large differences are counted again, and every correction has a reason. A decision on a disposal or a correction keeps the words of the person who decided.
 - **A recalled batch stays held** until the recall is closed. A passed inspection, an undone pick, a transfer or a correction does not free it, and the database refuses to issue it.
 - A recall closes only when every department that received the batch has answered (`recall_answers_required_to_close`, on). Closing does not put the stock back into use (`recall_close_releases_stock`, off).
@@ -39,6 +44,7 @@ Main pages:
 | Stock request and issue | `/workforce/stores/stock-request-and-issue` | Requesting unit, items, quantities, destination and approval | Issue approved stock |
 | Stock transfer and return | `/workforce/stores/stock-transfer-and-return` | Source, destination, custody, condition and quantity | Record movement |
 | Stock count and adjustment | `/workforce/stores/stock-count-and-adjustment` | Expected quantity, counted quantity, variance, reason and approver | Approve adjustment |
+| Department stock | `/workforce/stock-requests/department-stock` | What the department holds, what is low, and its stock book with who and when | Record a use, a return, a disposal or a count |
 
 Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving queue, Donations, Reports, Scan, Request queue, Picking queue, Issue notes, Ward par levels, Transfers, Returns, Loans and consignment, Stores and bins, Cold chain, Kits, Stock counts, Adjustments, Recall and quarantine, Disposal, Quality complaints, Store inspections, Count reconciliation, Issued vs received, Controlled register, Batch trace, Approval queue, Stock ledger, Period close, Ward consumption, Stock and accounts, Settings, New request, My requests, Deliveries to confirm, Audit trail.
 
@@ -60,6 +66,9 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 | `m22.laboratory.mayRequestStock` | Laboratory staff may raise stock requests (1 = yes, 0 = no) | `1` | on a page |
 | `m22.reorderLevels` | Stock reorder levels | none (the hospital enters it) | on a page |
 | `medicine_request_units` | Departments that may request medicines from the stores | `[{"code": "PHARMACY", "en": "Pharmacy", "fr": "Pharmacie"}]` | on a page |
+| `every_department_requests_medicines` | Every department may request medicines from the stores (1 = yes, 0 = only the departments in the list) | `1` | on a page |
+| `department_stock_dose_below_zero` | A dose given may take the stock of the department below zero (1 = yes, 0 = the stock stops at zero) | `1` | on a page |
+| `ward_stock_units` | Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT pairs) | empty | on a page |
 | `recall_answers_required_to_close` | A recall is closed only after every department that received the batch has answered (1 = yes, 0 = no) | `1` | on a page |
 | `recall_close_releases_stock` | Closing a recall puts the stock still held back into use (1 = yes, 0 = no: it must first be destroyed or returned to the supplier) | `0` | on a page |
 | `receipt_min_shelf_life_days` | Minimum shelf life left a delivery may arrive with without a reason and a second approval (days) | `90` | on a page |
@@ -124,6 +133,11 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- Department stock (V1850) and the doses that lower it (V1851) are written and not yet checked on the demo or with a real database: the migrations, the receipt into the book, the line of a dose, its correction, the page. The Java of both services was not compiled when it was written.
+- Every department may ask the stores for medicines (`every_department_requests_medicines`, on) and chooses the medicine in the hospital's approved medicine list; when the list cannot be read, or the medicine is not in it, the name is written by hand, and a dose then finds the article by its name.
+- The dose lines need the connection of the clinical service to the stores (`MEDICURIA_M09_STOCK_*`, see `deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). While it is not configured the doses wait, nothing is lost, and the department records the use by hand.
+- Not built: charging the patient for a medicine the ward gives from its own stock; a batch and expiry per article of a department; an alert to the head of department when an article becomes low (it is shown on the page only).
+- Any member of a department may ask the stores; that only the head asks, or that the head approves first, is the setting `request_head_approval_required` (off).
 - The hospital must enter its items, shelves and reorder levels.
 - No temperature sensor is connected; readings are typed.
 - Automatic tests use invented data; they are not hospital approval.

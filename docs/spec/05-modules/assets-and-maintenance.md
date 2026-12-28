@@ -21,6 +21,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 
 - Equipment is registered, checked and put into service. The technician who records the first tests confirms them by their reference; the records office can do it instead (`commissioning_proof_by_records_office`, off).
 - A department reports a fault. A work order is made, done and closed.
+- A fault of a room or of a thing that is not in the equipment list (a leaking tap, a broken light, a door) is reported from the same form: choose "Not in the equipment list" and write the place. It stands in the same list. The technician chooses its kind (`facility_categories`) when starting the work and writes what was done; another person closes it, or sends it back.
 - The technician confirms the inspection that ends a repair. The records office can do it instead (`repair_proof_by_records_office`, off).
 - Unsafe equipment cannot be used until it is returned to service.
 - Preventive work and calibration follow a plan, and late work is shown.
@@ -88,6 +89,8 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - The hospital must enter its equipment and maintenance plans.
+- Launch test repair of 28 December 2026 (EQ1), written and not yet checked on the demo: a fault without a registered machine on the web form "Report a fault". The service already kept such faults (facility requests); no table changed.
+- "Report a fault" is offered to the jobs that hold `m23:create` (nurses, ward managers, maintenance). Giving it to every job is a change of the job rights, not done.
 - A fault reported with "Report a fault" on the phone goes to the incident list, not to the technician. The phone says so. Tell the technician yourself.
 - Parts written on a repair do not lower the stock of the stores. The technician asks the stores for parts with a normal stock request.
 - Automatic tests use invented data; they are not hospital approval.

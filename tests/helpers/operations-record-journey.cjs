@@ -56,7 +56,11 @@ function recordJourneys(cfg) {
         }
         const title = `SYNTHETIC-DEMO nav ${screen.id} ${lang} ${Date.now()}`;
         const panel = page.locator('section[aria-labelledby="create-record-heading"]');
-        await panel.waitFor({ timeout: 20000 }).catch(() => { throw new Error("the create form is not offered on this screen"); });
+        // The create form opens in front, from the "Create a record" button of the page head.
+        const openCreate = page.locator("[data-open-create]");
+        await openCreate.waitFor({ timeout: 20000 }).catch(() => { throw new Error("the create form is not offered on this screen"); });
+        await openCreate.click();
+        await panel.waitFor({ timeout: 20000 }).catch(() => { throw new Error("the create form did not open from the page head"); });
         await panel.locator("select").first().selectOption(type);
         await panel.locator('input[name="title"]').fill(title);
         if (cfg.prepare?.[type]) await cfg.prepare[type](panel);

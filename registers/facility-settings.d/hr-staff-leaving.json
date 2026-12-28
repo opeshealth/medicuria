@@ -49,8 +49,45 @@
   "labelFr": "Étapes à confirmer avant de clore un départ",
   "helpEn": "Each of these steps must be confirmed before somebody’s departure is complete. Closing the sign-in is always asked for.",
   "helpFr": "Chacune de ces étapes doit être confirmée avant que le départ d’une personne soit terminé. La fermeture de la connexion est toujours exigée.",
-  "tick": ["TASKS", "ROSTER", "HEAD_ROLE", "CLINICAL_WORK", "FINAL_PAY", "EQUIPMENT", "DOCUMENTS"],
-  "optionLabels": {"TASKS": ["Tasks handed over", "Tâches transmises"], "ROSTER": ["Future shifts given to somebody else or marked vacant", "Gardes à venir confiées ou marquées vacantes"], "HEAD_ROLE": ["Head or assistant role ended and the director told", "Rôle de chef ou d’adjoint terminé et directeur informé"], "CLINICAL_WORK": ["Open clinical work handed over", "Travail clinique en cours transmis"], "FINAL_PAY": ["Leave balance and final pay sent to payroll", "Solde de congés et solde de tout compte transmis à la paie"], "EQUIPMENT": ["Equipment, keys and badge returned", "Matériel, clés et badge rendus"], "DOCUMENTS": ["Documents given to the person", "Documents remis à la personne"]},
+  "tick": [
+   "TASKS",
+   "ROSTER",
+   "HEAD_ROLE",
+   "CLINICAL_WORK",
+   "FINAL_PAY",
+   "EQUIPMENT",
+   "DOCUMENTS"
+  ],
+  "optionLabels": {
+   "TASKS": [
+    "Tasks handed over",
+    "Tâches transmises"
+   ],
+   "ROSTER": [
+    "Future shifts given to somebody else or marked vacant",
+    "Gardes à venir confiées ou marquées vacantes"
+   ],
+   "HEAD_ROLE": [
+    "Head or assistant role ended and the director told",
+    "Rôle de chef ou d’adjoint terminé et directeur informé"
+   ],
+   "CLINICAL_WORK": [
+    "Open clinical work handed over",
+    "Travail clinique en cours transmis"
+   ],
+   "FINAL_PAY": [
+    "Leave balance and final pay sent to payroll",
+    "Solde de congés et solde de tout compte transmis à la paie"
+   ],
+   "EQUIPMENT": [
+    "Equipment, keys and badge returned",
+    "Matériel, clés et badge rendus"
+   ],
+   "DOCUMENTS": [
+    "Documents given to the person",
+    "Documents remis à la personne"
+   ]
+  },
   "type": "TEXT",
   "default": "TASKS,ROSTER,HEAD_ROLE,CLINICAL_WORK,FINAL_PAY,EQUIPMENT,DOCUMENTS",
   "min": 5,
@@ -66,5 +103,42 @@
   "basis": "Owner request, 22 December 2026: a clear way to offboard a member of staff. All seven steps by default. The confirmed closure of the sign-in is always required and is not in this list.",
   "allowed": "One or more steps",
   "allowedFr": "Une ou plusieurs étapes"
+ },
+ {
+  "key": "leaving_open_work_rule",
+  "module": "M24",
+  "labelEn": "Open clinical work of a person who leaves: warn, or stop the closing of the leaving",
+  "labelFr": "Travail clinique en cours d’une personne qui part : avertir, ou empêcher la clôture du départ",
+  "helpEn": "The Leaving page shows how many notes to sign, results to read, patients and tasks the person still holds. Warn: the leaving can be closed, and its record keeps the list. Stop: the leaving is closed only when no such work remains for a patient, or a successor is named.",
+  "helpFr": "La page Départ montre combien de notes à signer, de résultats à lire, de patients et de tâches la personne a encore. Avertir : le départ peut être clos, et son dossier garde la liste. Empêcher : le départ n’est clos que s’il ne reste aucun travail de ce genre pour un patient, ou si un successeur est nommé.",
+  "options": [
+   "WARN",
+   "BLOCK"
+  ],
+  "optionLabels": {
+   "WARN": [
+    "Warn, and keep the list in the record",
+    "Avertir, et garder la liste dans le dossier"
+   ],
+   "BLOCK": [
+    "Stop the closing until a successor is named",
+    "Empêcher la clôture tant qu’aucun successeur n’est nommé"
+   ]
+  },
+  "type": "TEXT",
+  "default": "WARN",
+  "min": 4,
+  "max": 5,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Launch test, 28 December 2026. Default WARN: the sign-in of a person who leaves closes on the last day whatever is open, so stopping the paperwork of the leaving protects no patient by itself; the list in the record tells the director what was left and to whom. BLOCK is for a hospital that wants a named successor before the case is closed. The database stamps the rule on the completed case and checks BLOCK itself (V1569). The counts are read by the person who closes the case, with their own right at the clinical service.",
+  "allowed": "WARN or BLOCK",
+  "allowedFr": "WARN ou BLOCK"
  }
 ]

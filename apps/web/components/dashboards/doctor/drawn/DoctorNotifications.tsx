@@ -85,7 +85,7 @@ const TEXT={
   partial:"Some notifications could not be marked read. Try again.",acknowledge:"Acknowledge",ackFailed:"Not acknowledged. Try again.",shown:"{n} shown",
   typeNames:{"staff-message":"Message","staff-reply":"Reply"} as Record<string,string>,settingsTitle:"Notification settings",backList:"Back to list",always:"Urgent and critical",alwaysLine:"Always on. They cannot be turned off.",ordinary:"Ordinary {k} notifications",stock:"Stock requests",
   unreadDrawn:"{n} unread",markAllDrawn:"Mark all read",search:"Search notifications",noMatch:"No notification matches.",acknowledged:"Acknowledged",shownPage:"{n} shown · page {p} of {pages}",pages:"Pages",pageN:"Page {p}",
-  details:"Full details",openRecord:"Open record",noRecord:"This notification names no record to open",print:"Print",whatHappened:"What happened",who:"Who",ackBy:"Acknowledge by",record:"Record",linked:"Linked record",
+  details:"Full details",openRecord:"Open record",openLinked:"Open the linked page",noRecord:"This notification names no record to open",print:"Print",whatHappened:"What happened",who:"Who",ackBy:"Acknowledge by",record:"Record",linked:"Linked record",
   required:"Action required",mustAck:"Read it, then acknowledge it.",noAction:"No action is required. This is for your information.",history:"History",raised:"Raised",
   from:"From",system:"System",historyWhat:"the history of this notification",deliveredTo:"Delivered to {who}",markedRead:"Marked read",forwardedTo:"Forwarded to {who}",escalated:"Escalated",ackedBy:"Acknowledged by {who}, {at}",over:"The emergency is over. Nothing to do.",
   noteOptional:"Note (optional)",noteRequired:"Note (required: what you did)",noteNeeded:"Write what you did before acknowledging a critical notification.",notFound:"This notification is not in your list."},
@@ -95,7 +95,7 @@ const TEXT={
   partial:"Certaines notifications n’ont pas pu être marquées comme lues. Réessayez.",acknowledge:"Acquitter",ackFailed:"Non acquittée. Réessayez.",shown:"{n} affichées",
   typeNames:{"staff-message":"Message","staff-reply":"Réponse"} as Record<string,string>,settingsTitle:"Réglages des notifications",backList:"Retour à la liste",always:"Urgentes et critiques",alwaysLine:"Toujours actives. Elles ne peuvent pas être coupées.",ordinary:"Notifications ordinaires : {k}",stock:"Demandes de stock",
   unreadDrawn:"{n} non lus",markAllDrawn:"Tout marquer lu",search:"Rechercher dans les notifications",noMatch:"Aucune notification ne correspond.",acknowledged:"Acquittée",shownPage:"{n} affichées · page {p} sur {pages}",pages:"Pages",pageN:"Page {p}",
-  details:"Tous les détails",openRecord:"Ouvrir le dossier",noRecord:"Cette notification ne nomme aucun dossier à ouvrir",print:"Imprimer",whatHappened:"Ce qui s’est passé",who:"Qui",ackBy:"À acquitter avant",record:"Dossier",linked:"Dossier lié",
+  details:"Tous les détails",openRecord:"Ouvrir le dossier",openLinked:"Ouvrir la page liée",noRecord:"Cette notification ne nomme aucun dossier à ouvrir",print:"Imprimer",whatHappened:"Ce qui s’est passé",who:"Qui",ackBy:"À acquitter avant",record:"Dossier",linked:"Dossier lié",
   required:"Action requise",mustAck:"Lisez-la, puis acquittez-la.",noAction:"Aucune action requise. Ceci est pour votre information.",history:"Historique",raised:"Émise",
   from:"De",system:"Système",historyWhat:"l’historique de cette notification",deliveredTo:"Remise à {who}",markedRead:"Marquée comme lue",forwardedTo:"Transférée à {who}",escalated:"Escaladée",ackedBy:"Acquittée par {who}, {at}",over:"L’urgence est terminée. Rien à faire.",
   noteOptional:"Note (facultatif)",noteRequired:"Note (obligatoire : ce que vous avez fait)",noteNeeded:"Écrivez ce que vous avez fait avant d’acquitter une notification critique.",notFound:"Cette notification n’est pas dans votre liste."},
@@ -154,6 +154,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const toRead=desk&&pick&&!pick.read?pick.id:null,tried=useRef<string|null>(null);
  useEffect(()=>{if(toRead&&tried.current!==toRead){tried.current=toRead;void markRead([toRead]);}},[toRead,markRead]);
  const pages=Math.max(1,Math.ceil(list.length/PER_PAGE)),at=Math.min(page,pages),shown=desk?list.slice((at-1)*PER_PAGE,at*PER_PAGE):list;
+ /** The Marks column is left out when no row of this page has a mark. Reception keeps its drawn columns. */
+ const hasMarks=!!desk||shown.some(urgent);
  const unreadLine=ready?fill(desk?t.unreadDrawn:t.unreadN,{n:items.filter(i=>!i.read).length}):undefined;
  const when=(v:string|null)=>desk?noticeWhen(v,lang):v?showTime(v):"—";
  const marks=(i:Item)=><>{urgent(i)&&<Pill tone={i.severity==="CRITICAL"?"crit":"urg"}>{i.severity==="CRITICAL"?t.critical:t.urgent}</Pill>}
@@ -206,11 +208,11 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
     <Card icon={Bell} title={t.title} id="nt-list">
      {problem&&<p className={cx.note} role="alert">{problem}</p>}
      <Unread phase={inboxPhase} lang={lang} what={t.what}/>
-     {ready&&<>{desk&&list.length===0?<p className={cx.empty}>{t.noMatch}</p>:<Table lang={lang} caption={t.title} empty={list.length===0} cols={[{icon:Bell,label:t.notification},{icon:Shapes,label:t.type},{icon:Clock,label:t.when},{icon:Tag,label:t.marks},{icon:MousePointerClick,label:t.actionCol}]}>
-      {shown.map(i=><tr key={i.id} data-unread={i.read?undefined:""}><td>{desk?<button type="button" className={nt.pick} aria-pressed={chosen===i.id} onClick={()=>setChosen(i.id)}><b className={cx.n}>{i.title||"—"}</b>{(i.body||i.patientName)&&<small>{i.body||i.patientName}</small>}</button>
+     {ready&&<>{desk&&list.length===0?<p className={cx.empty}>{t.noMatch}</p>:<Table lang={lang} caption={t.title} empty={list.length===0} cols={[{icon:Bell,label:t.notification},{icon:Shapes,label:t.type},{icon:Clock,label:t.when},...(hasMarks?[{icon:Tag,label:t.marks}]:[]),{icon:MousePointerClick,label:t.actionCol}]}>
+      {shown.map(i=><tr key={i.id} data-unread={i.read?undefined:""} aria-current={!desk&&chosen===i.id?"true":undefined}><td>{desk?<button type="button" className={nt.pick} aria-pressed={chosen===i.id} onClick={()=>setChosen(i.id)}><b className={cx.n}>{i.title||"—"}</b>{(i.body||i.patientName)&&<small>{i.body||i.patientName}</small>}</button>
         :<><b className={cx.n}>{i.title||"—"}</b>{(i.patientName||(!i.body&&recordOf(i.reference)))&&<small>{i.patientName||recordOf(i.reference)}</small>}</>}</td>
        <td>{i.templateRef?typeName(i.templateRef):"—"}</td><td>{when(i.createdAt)}</td>
-       <td>{marks(i)}</td>
+       {hasMarks&&<td>{marks(i)}</td>}
        <td><span data-row-actions=""><Btn primary={!desk} icon={desk?ExternalLink:Eye} onClick={()=>desk?openOne(i.id):setChosen(i.id)}>{t.open}</Btn></span></td></tr>)}
      </Table>}{desk?<nav className={cx.bar} aria-label={t.pages}><span className={cx.showing} aria-live="polite">{fill(t.shownPage,{n:list.length,p:at,pages})}</span>
       {Array.from({length:pages},(_,k)=><Btn key={k} primary={at===k+1} label={fill(t.pageN,{p:k+1})} onClick={()=>setPage(k+1)}>{k+1}</Btn>)}</nav>
@@ -223,8 +225,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
       <div className={cx.acts}><Btn primary tall icon={ExternalLink} onClick={()=>openOne(pick.id)}>{t.details}</Btn><Btn tall icon={ArrowRight} href={pick.deepLink} why={pick.deepLink?null:t.noRecord}>{t.openRecord}</Btn></div></>:<>
       {pick.patientName&&<p>{pick.patientName}</p>}{pick.body&&<p className={nt.text}>{pick.body}</p>}
       {/* a nurse's report to the doctor: who, what and when, with the patient to open (nothing for any other message) */}
-      {pick.templateRef==="staff-message"&&<NurseReportForDoctor messageId={pick.id}/>}<small>{pick.createdAt?showTime(pick.createdAt):"—"}</small>
-      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{t.open}</Btn>}<Btn tall icon={ExternalLink} href={notificationHref(pick.id)}>{t.details}</Btn></div></>}
+      {pick.templateRef==="staff-message"&&<NurseReportForDoctor messageId={pick.id}/>}<p className={nt.when}><Clock aria-hidden="true"/>{pick.createdAt?showTime(pick.createdAt):"—"}</p>
+      <div className={cx.acts}>{!pick.acked&&<Btn primary tall icon={CheckCheck} busy={busy} onClick={()=>void ackOne(pick.id)}>{t.acknowledge}</Btn>}{pick.deepLink&&<Btn tall icon={ArrowRight} href={pick.deepLink}>{pick.patientName?t.openRecord:t.openLinked}</Btn>}<Btn tall icon={ExternalLink} href={notificationHref(pick.id)}>{t.details}</Btn></div></>}
     </Card>
    </div>
   </Panel>

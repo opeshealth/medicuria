@@ -18,10 +18,13 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 
 ## How the work goes
 
+- The pharmacy deals with patients who are not admitted (owner, 28 December 2026): outpatients, emergency patients who are not in a bed, and the medicines to take home at discharge. A prescription written for a patient in a bed is given from the stock of the department and does not come to the queue, while the hospital rule `workflowRules.medication.ward_orders_from_department_stock` is on (the default; see medication prescribing). With the rule off, and for ward orders written before that day, the queue also holds admitted patients, who never wait for payment.
 - The prescription arrives by itself, paid or not. The queue reads itself again every 30 seconds and shows the payment beside each prescription.
 - Above the queue stand the prescriptions that did not arrive, with the reason and "Send again", and those without a quantity. One without a quantity leaves this list after 7 days.
 - A note stands there when the last check is longer ago than the hospital's limit (`MEDICURIA_HAND_OFF_LATE_MINUTES`, 15 minutes): the pharmacist telephones the doctors and tells the administrator.
 - The pharmacist checks it, prepares it and releases it.
+- One screen for a plain prescription (owner, 28 December 2026): "Dispense" opens every medicine of the patient that still waits, each with the dose in plain words ("1 morning, 1 evening, for 5 days") above the words as written, the quantity, the batch to take and the stock. "Dispense" gives one line, "Dispense all" gives them all; the preparation checks, who receives, the identity check and the instructions are answered once for the patient. Written, not yet seen in the browser.
+- A line keeps the step-by-step form ("Step by step") when anything is open for it: an allergy on record or not read, an interaction that was found, a controlled medicine, a second person, a witness, a change of medicine, a missing payment, a question to the doctor, stock from two batches. The rule is in `apps/web/lib/pharmacy/dispense-sheet.mjs`.
 - An outpatient pays before the medicine is handed over (`m13.dispensing.medicinesWaitForPayment`, on). Admitted, emergency and urgent prescriptions never wait. Another case goes on with a written reason. When billing does not answer, the medicine is given and marked so.
 - A part supply leaves the rest owed. A medicine given in error is recorded as such.
 - A controlled medicine needs a second person before release and a witness at handover.
@@ -99,6 +102,8 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- 28 December 2026, written and not yet checked on the demo: ward orders supplied from department stock are left out of the queue (V1640 of clinical-core; the feed relay notes them as left out, `DEPARTMENT_STOCK_ORDER`). The step "Taken from the ward stock" of the nurse (pharmacy stock places, `ward_stock_uses`) stays for orders the pharmacy holds; it is not offered for an order the department supplies.
+- Controlled medicines of ward orders still come to the queue (clinical V1641), unless the hospital switches `workflowRules.medication.ward_controlled_from_department_stock` on.
 - Each medicine needs a control rule (controlled or not, largest quantity). Without one it stands in the queue but cannot be reserved. The first-day clinical set-up page lists the medicines without a rule.
 - The hospital's lists of preparation checks and recipient checks must be in force, or preparing and handing over are refused.
 - Paying first needs a price for each medicine. Without one the hand-over waits.

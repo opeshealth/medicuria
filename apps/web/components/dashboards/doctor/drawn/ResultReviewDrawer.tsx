@@ -10,6 +10,7 @@
  * The read-back tick is the owners' own rule for critical values: the doctor states it, this page never states it for them.
  */
 import {sendSave} from "../../../../lib/answer-lost";
+import {PhoneInput} from "../../../ui/PhoneInput";
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,Bed,CalendarPlus,Check,ExternalLink,FlaskConical,Phone,Pill as PillIcon,Printer,Repeat,User} from "lucide-react";
 import {bff,type Result} from "../../../../lib/clinical-bff";
@@ -212,7 +213,7 @@ function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}
   finally{setBusy(false);}
  };
  return <>
-  <Field id="rr-ph" label={t.phone}><input id="rr-ph" className={cx.in} type="tel" inputMode="tel" maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)}/></Field>
+  <Field id="rr-ph" label={t.phone}><PhoneInput id="rr-ph" className={cx.in} maxLength={40} value={phone} onValueChange={setPhone}/></Field>
   <Field id="rr-how" label={t.callHow}><select id="rr-how" className={cx.in} value={outcome} onChange={e=>setOutcome(e.target.value as CallAnswer)}>{CALL_ANSWERS.map(a=><option key={a} value={a}>{t.calls[a]}</option>)}</select></Field>
   <Field id="rr-msg" label={t.message}><textarea id="rr-msg" className={cx.in} maxLength={1000} value={msg} onChange={e=>setMsg(e.target.value)}/></Field>
   {err&&<p className={cx.note} role="alert">{err}</p>}

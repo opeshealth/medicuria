@@ -8,9 +8,10 @@
  * ever corrected by a new version.
  */
 import {identityAge} from "../../../lib/consultation/queue-row-words.mjs";
+import {PhoneInput} from "../../ui/PhoneInput";
 import Link from "next/link";
 import {DateInput} from "../../ui/DateInput";
-import {useCallback,useEffect,useState,type CSSProperties,type MouseEvent as ReactMouseEvent,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent as ReactMouseEvent,type ReactNode} from "react";
 import {AlertTriangle,Banknote,CalendarPlus,Check,CircleCheck,ClipboardCheck,Clock4,FileText,FlaskConical,IdCard,Info,NotebookPen,Pencil,Phone,PhoneMissed,Pill as PillIcon,Plus,Printer,QrCode,RefreshCw,ScanLine,Search,Send,Settings,UserRound,Users,X,type LucideIcon} from "lucide-react";
 import {CriticalAlert,CriticalAlerts,SameNameNote} from "../../dashboards/kit";
 import {sameNames,type SameName} from "../../../lib/registry/same-name";
@@ -23,6 +24,8 @@ import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {DETAIL_TEXT} from "../../record-detail/record-detail-text";
 import {EncounterPicker,usePatientIdentities,type PatientIdentity} from "../../shared-pickers/pickers";
+import {LiveBox} from "../../shared-pickers/LiveBox";
+import {LIVE_SEARCH_WAIT_MS,liveSearch} from "../../../lib/registry/live-search.ts";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {recordNumber,sexLabel,sexShort} from "../../../lib/registry/patient-search";
@@ -961,26 +964,32 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
  const patientId=(chosenPatient?.patientId??active.patient).toLowerCase();
  const encounterId=visit.patient===patientId?visit.id:patientId===active.patient.toLowerCase()?active.encounter.toLowerCase():"";
  const noSearch=say("Your job may not search the hospital's patients. Ask the administrator for the right “Find patients”.","Votre poste ne permet pas de rechercher les patients de l’hôpital. Demandez à l’administrateur le droit « Rechercher des patients ».");
- const runSearch=async()=>{
-  const q=classifyQuery(query);
-  if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, the patient number, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, le numéro du patient, ou un téléphone de 6 chiffres ou plus."));return;}
+ // Search while typing: the patients found show under the box after a short pause, from two letters; an answer to earlier words is dropped.
+ const [searching,setSearching]=useState(false);
+ const findWords=useRef({noSearch,unread:""});findWords.current={noSearch,unread:say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant.")};
+ const finder=useMemo(()=>liveSearch(async(q:Exclude<ReturnType<typeof classifyQuery>,{kind:"empty"|"short"}>):Promise<{patientId:string;name:string|null}[]|"denied"|"unread">=>{
+  if(q.kind==="reference"){
+   const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+q.patientId);
+   return d.ok&&d.data.patientId===q.patientId?[{patientId:q.patientId,name:d.data.legalName}]:[];
+  }
+  const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
+  const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
+  if(!r.ok&&r.status===403)return "denied";
+  if(!r.ok||!Array.isArray(r.data.items))return "unread";
+  return Promise.all(r.data.items.slice(0,10).map(async h=>{
+   const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+h.patientId);
+   return {patientId:h.patientId,name:d.ok?d.data.legalName:null};
+  }));
+ },{searching:setSearching,
+  answer:found=>{if(found==="denied")setSearchErr(findWords.current.noSearch);else if(found==="unread")setSearchErr(findWords.current.unread);else setHits(found);},
+  failed:()=>setSearchErr(findWords.current.unread)}),[]);
+ useEffect(()=>()=>finder.cancel(),[finder]);
+ /** asked: Enter or the Search button, which search at once and say when the words are too short; typing waits and stays quiet. */
+ const runSearch=(raw:string,asked:boolean)=>{
+  const q=classifyQuery(raw);
   setSearchErr("");setHits(null);
-  try{
-   if(q.kind==="reference"){
-    const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+q.patientId);
-    setHits(d.ok&&d.data.patientId===q.patientId?[{patientId:q.patientId,name:d.data.legalName}]:[]);
-    return;
-   }
-   const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
-   const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
-   if(!r.ok&&r.status===403){setSearchErr(noSearch);return;}
-   if(!r.ok||!Array.isArray(r.data.items)){setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));return;}
-   const reads=await Promise.all(r.data.items.slice(0,10).map(async h=>{
-    const d=await bff<{patientId:string;legalName:string|null}>("registry","GET","read/"+h.patientId);
-    return {patientId:h.patientId,name:d.ok?d.data.legalName:null};
-   }));
-   setHits(reads);
-  }catch{setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));}
+  if(q.kind==="empty"||q.kind==="short"){finder.type(null);if(asked)setSearchErr(say("Enter at least 2 letters of the name, the patient number, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, le numéro du patient, ou un téléphone de 6 chiffres ou plus."));return;}
+  finder.type(q,asked?0:LIVE_SEARCH_WAIT_MS);
  };
  // The test list is one field of the form: when it cannot be read the form stays open and says so, and it is never taken for "no test is set up".
  const [catalogFailed,setCatalogFailed]=useState(false),[catalogAsked,setCatalogAsked]=useState(0);
@@ -1015,15 +1024,17 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
   {uuid.test(patientId)&&!finding?<div className={f.acts}><Act onClick={()=>setFinding(true)}><Search aria-hidden="true"/>{say("Another patient","Un autre patient")}</Act></div>:<>
   {!maySearch?<p className={f.err} role="status">{noSearch}</p>:<>
   <label htmlFor="rg-q">{say("Find a patient","Trouver un patient")}</label>
-  <div className={f.f} style={{gap:8}}><input id="rg-q" className={f.in} value={query} autoComplete="off" spellCheck={false} placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")} onChange={e=>setQuery(e.target.value)}
-   onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void runSearch();}}}/>
-   <button type="button" className={pages.chip} disabled={!query.trim()} onClick={()=>void runSearch()}>{say("Search","Rechercher")}</button></div>
+  <div className={f.f} style={{gap:8}}><LiveBox id="rg-q" className={f.in} style={{flex:"1 1 0"}} value={query} busy={searching} listLabel={say("Patients","Patients")} describedBy="rg-q-status" placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")}
+   options={(hits??[]).map(h=>({v:h.patientId,l:h.name??recordNumber(h.patientId),sub:recordNumber(h.patientId)}))}
+   onType={words=>{setQuery(words);runSearch(words,false);}} onAsk={()=>runSearch(query,true)}
+   onPick={id=>{const h=hits?.find(x=>x.patientId===id);if(!h)return;finder.cancel();setChosenPatient(h);setHits(null);setQuery("");setFinding(false);}}/>
+   <button type="button" className={pages.chip} disabled={!query.trim()} aria-busy={searching||undefined} onClick={()=>runSearch(query,true)}>{say("Search","Rechercher")}</button></div>
+  <p id="rg-q-status" className={searching?pages.empty:"visually-hidden"} role="status" aria-live="polite">{searching?say("Searching…","Recherche en cours…"):hits?.length?(hits.length===1?say("1 patient in the list","1 patient dans la liste"):hits.length+say(" patients in the list"," patients dans la liste")):""}</p>
   {searchErr&&<p className={f.err} role="alert">{searchErr}</p>}
-  {hits!==null&&!hits.length&&!searchErr&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}
-  {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>{setChosenPatient(h);setHits(null);setFinding(false);}}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}</>}</>}
+  {hits!==null&&!hits.length&&!searchErr&&!searching&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}</>}</>}
   {paper&&<><p className={pages.empty}>{say("A new patient is registered at the reception first.","Un nouveau patient est d’abord inscrit à l’accueil.")}</p>
    <label htmlFor="rg-dr">{say("Outside doctor","Médecin extérieur")}</label><input id="rg-dr" className={f.in} maxLength={120} autoComplete="off" value={doctor} onChange={e=>setDoctor(e.target.value)}/>
-   <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><input id="rg-dp" className={f.in} type="tel" maxLength={30} autoComplete="off" value={phone} onChange={e=>setPhone(e.target.value)}/></>}
+   <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><PhoneInput id="rg-dp" className={f.in} maxLength={30} value={phone} onValueChange={setPhone}/></>}
   {!paper&&uuid.test(patientId)&&<EncounterPicker key={patientId} id="rg-v" lang={lang} patient={patientId} value={encounterId} onChange={id=>setVisit({patient:patientId,id:id.toLowerCase()})}/>}
   <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):catalogFailed?t.listFailedTitle:say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
   {!catalog&&catalogFailed&&<div className={f.acts}><p className={f.err} role="alert">{say("The list of tests could not be read.","La liste des analyses n’a pas pu être lue.")}</p><button type="button" className={pages.chip} onClick={()=>{setCatalogFailed(false);setCatalogAsked(n=>n+1);}}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}

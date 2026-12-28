@@ -10,7 +10,7 @@ import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
-import {Ban,Check,CircleCheck,Eye,FolderCheck,LogIn,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
+import {Ban,Check,CircleCheck,Eye,FolderCheck,FolderPlus,LogIn,Plus,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
@@ -18,7 +18,7 @@ import {gov,failureText} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import {RetentionPolicies,LegalHolds,ErasureRequests,DisclosureAccounting,statusTone} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
-import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
@@ -201,6 +201,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    setActiveFailed(!list);setActive(list);});
   return()=>{live=false;};
  },[call,activeOf,selected?.id,rows]);
+ /** The form open in front of the list: a new directive, a disclosure request or a new case. Each opens from its button in the page head. */
+ const [front,setFront]=useState<null|"directive"|"disclosure"|"case">(null);
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice(null);
@@ -211,7 +213,7 @@ function PrivacyContent({screen}:{screen:Screen}){
     setError(result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code));return;
    }
    await refresh();
-   if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);}
+   if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);setFront(null);}
    setDecisionTried(false);
    setNotice({kind:"ok",text:t.success+(result.data.status?" "+t.status+": "+codeLabel(result.data.status,lang)+".":"")});
   }finally{setBusy(false);}
@@ -331,7 +333,13 @@ function PrivacyContent({screen}:{screen:Screen}){
  return <section className={styles.page} aria-labelledby="m32-heading" lang={lang} data-module-id="M32" data-screen-id={screen}>
   <div className={styles.head}>
    <div><h1 id="m32-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{t[LEAD[screen]]}</p></div>
-   {status==="ready"&&!govern&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
+   {/* Page actions: in the page head, right of the title; the form of each opens in front of the list. */}
+   {!govern&&(status==="ready"||formOnly)&&<div className="button-row" data-head-actions="">
+    {screen==="M32-S02"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("directive");}}><Plus aria-hidden="true"/>{t.newRecord}</button>}
+    {status==="ready"&&screen==="M32-S04"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("disclosure");}}><Send aria-hidden="true"/>{t.disclosure}</button>}
+    {status==="ready"&&screen==="M32-S05"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("case");}}><FolderPlus aria-hidden="true"/>{t.open}</button>}
+    {status==="ready"&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
+   </div>}
   </div>
   <p className={styles.note} role="note">{t.warning}</p>
   {screen==="M32-S05"&&<TabList idPrefix="gov" label={gov[lang].tabsLabel} active={view} onChange={setView}
@@ -348,7 +356,7 @@ function PrivacyContent({screen}:{screen:Screen}){
     action={<a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a>}/>}
    {status==="forbidden"&&<StateMessage kind="denied" message={formOnly?gov[lang].listRefused:t.forbidden}/>}
    {status==="error"&&<StateMessage kind="error" message={t.notConfigured} onRetry={()=>void refresh()} lang={lang}/>}
-   {notice&&(status==="ready"||formOnly)&&(notice.kind==="ok"
+   {notice&&(status==="ready"||formOnly)&&!(front&&notice.kind==="err")&&(notice.kind==="ok"
     ?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>
     :<FormError message={notice.text}/>)}
    {status==="ready"&&<Panel title={t.data} description={screen==="M32-S01"?t.authorization+". "+t.noClinical:undefined}>
@@ -364,7 +372,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    {selected&&status==="ready"&&<div ref={details} tabIndex={-1}><Panel title={t.details}>
     <dl className={styles.facts}>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    </Panel></div>}
-   {(status==="ready"||formOnly)&&screen==="M32-S02"&&<Panel title={t.newRecord}>
+   {(status==="ready"||formOnly)&&screen==="M32-S02"&&<InFrontDialog open={front==="directive"} onClose={()=>setFront(null)} title={t.newRecord} icon={Plus} lang={lang} busy={busy}>
+    {front==="directive"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
@@ -376,7 +385,7 @@ function PrivacyContent({screen}:{screen:Screen}){
      <FormSection legend={t.evidence} columns={2}>{refInput("evidenceRef",t.evidenceRef)}{refInput("interpreterRef",t.interpreterRef)}{refInput("withdrawalRef",t.withdrawalRef)}</FormSection>
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-   </Panel>}
+   </InFrontDialog>}
    {status==="ready"&&screen==="M32-S03"&&<Panel title={t.decide}>
     <div className="form-stack">
      {!selected&&<p className={styles.muted}>{t.noSelection}</p>}
@@ -408,7 +417,8 @@ function PrivacyContent({screen}:{screen:Screen}){
      </div>
     </div>
    </Panel>}
-   {status==="ready"&&screen==="M32-S04"&&<Panel title={t.disclosure} description={t.noClinical}>
+   {status==="ready"&&screen==="M32-S04"&&<InFrontDialog open={front==="disclosure"} onClose={()=>setFront(null)} title={t.disclosure} description={t.noClinical} icon={Send} lang={lang} busy={busy}>
+    {front==="disclosure"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();disclosure();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-disclosure-subject" lang={lang} value={form.subjectRef} onChange={v=>setForm(f=>({...f,subjectRef:v,directiveId:""}))} error={subjectError}/></FormSection>
@@ -422,7 +432,7 @@ function PrivacyContent({screen}:{screen:Screen}){
      </FormSection>
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-   </Panel>}
+   </InFrontDialog>}
    {status==="ready"&&screen==="M32-S05"&&selected?.category==="INCIDENT"&&<BreachRecord key={selected.id} caseId={selected.id} lang={lang} open={selected.status==="OPEN"} when={when}/>}
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
     {ownCase?<p className={styles.note} role="note">{gov[lang].caseOwn}</p>:<div className="form-stack">
@@ -432,7 +442,8 @@ function PrivacyContent({screen}:{screen:Screen}){
       {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
     </div>}
    </Panel>}
-   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open} description={oneCloses?gov[lang].caseCloserOne:gov[lang].caseCloser}>
+   {status==="ready"&&screen==="M32-S05"&&<InFrontDialog open={front==="case"} onClose={()=>setFront(null)} title={t.open} description={oneCloses?gov[lang].caseCloserOne:gov[lang].caseCloser} icon={FolderPlus} lang={lang} busy={busy}>
+    {front==="case"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();openCase();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-case-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
@@ -443,7 +454,7 @@ function PrivacyContent({screen}:{screen:Screen}){
      </FormSection>
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-   </Panel>}
+   </InFrontDialog>}
    {screen==="M32-S04"&&status==="ready"&&<DisclosureAccounting lang={lang}/>}
   </>}
   {dialog}

@@ -148,7 +148,7 @@ test("operations-core admits a permission-less member on the display route only"
  assert.deepEqual(display.match(/@(Get|Post|Put|Delete|Patch|Request)Mapping\("[^"]*"\)/g),['@RequestMapping("/api/v1/operations/M29")','@GetMapping("/facility-profile/display")']);
  assert.ok(!/@RequestParam|@PathVariable|@RequestHeader|@RequestBody|getParameter|getHeader/.test(display),"nothing in the request can name a facility");
  assert.ok(!/service\.(history|change)/.test(display));
- assert.match(display,/public record Display\(boolean configured,FacilityProfileService\.Values values,String timeZone,int pausedFormHours\)/);
+ assert.match(display,/public record Display\(boolean configured,FacilityProfileService\.Values values,String timeZone,int pausedFormHours,String phoneCountryCode\)/);
  const membership=java("FacilityMembership.java");
  assert.ok(membership.includes("new OperationWorkflow.Actor(actor,cell,facility,Set.of())"),"the member carries no permission");
  assert.ok(membership.includes('jwt.getClaimAsString("medicuria_cell")')&&membership.includes('jwt.getClaimAsString("medicuria_facility")'));

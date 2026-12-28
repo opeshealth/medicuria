@@ -13,6 +13,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
 import {DwHead,DwRoot,type Drawing} from "./dw/Dw";
@@ -25,8 +26,10 @@ import type {Failure,Page,Result} from "../../lib/hr/client";
 type Ask=ReturnType<typeof useConfirmDialog>["ask"];
 type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;
  /** The name of the member of staff behind a recorded action; null when no one has acted yet. Never an identifier. */
- who:(id:string|null|undefined)=>string|null;ask:Ask;caps:Capabilities};
-const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>null,ask:()=>Promise.resolve(false),caps:{phase:"unknown",can:()=>null}});
+ who:(id:string|null|undefined)=>string|null;ask:Ask;caps:Capabilities;
+ /** The place in the page head, right of the title, where a screen puts its own actions (HrHeadActions). */
+ headSlot:HTMLElement|null};
+const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>null,ask:()=>Promise.resolve(false),caps:{phase:"unknown",can:()=>null},headSlot:null});
 /** The M24 actions the HR screens offer. A button the person's role cannot use is disabled with that reason before any click. */
 export const M24={staffManage:"m24:staff_manage",staffApprove:"m24:staff_approve",contractManage:"m24:contract_manage",contractApprove:"m24:contract_approve",
  rosterManage:"m24:roster_manage",rosterReview:"m24:roster_review",overtimeAuthorize:"m24:overtime_authorize",attendanceCapture:"m24:attendance_capture",
@@ -34,6 +37,12 @@ export const M24={staffManage:"m24:staff_manage",staffApprove:"m24:staff_approve
  exposureTreat:"m24:exposure_treat",payrollPrepare:"m24:payroll_prepare",payrollApprove:"m24:payroll_approve",paymentInstruct:"m24:payment_instruct",paymentConfirm:"m24:payment_confirm",reconcile:"m24:reconcile",exportRun:"m24:export",selfRequestDecide:"m24:self_request_decide"} as const;
 const M24_ASKED=Object.values(M24);
 export function useHr(){return useContext(HrContext);}
+/** The actions of a page (New ..., Add ..., Print): they are drawn in the page head, right of the title, never under the list.
+ * A screen writes them where its state lives; the frame shows them at the top. */
+export function HrHeadActions({children}:{children:ReactNode}){
+ const {headSlot}=useHr();
+ return headSlot?createPortal(children,headSlot):null;
+}
 
 export type HrScreen="M24-S01"|"M24-S02"|"M24-S03"|"M24-S04"|"M24-S05"|"M24-S06";
 
@@ -47,6 +56,7 @@ export function HrFrame({screen,intro,lead,children,drawn,icon}:{screen:HrScreen
  const {ask,dialog}=useConfirmDialog(lang);
  const caps=useCapabilities("hr",M24_ASKED);
  const [online,setOnline]=useState(true);
+ const [headSlot,setHeadSlot]=useState<HTMLElement|null>(null);
  useEffect(()=>{
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
@@ -66,20 +76,21 @@ export function HrFrame({screen,intro,lead,children,drawn,icon}:{screen:HrScreen
  const langSelect=<OutsideShell><select id="m24-lang" value={lang} onChange={e=>change(e.target.value)} aria-label="Language / Langue">
   <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>;
  const offline=!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>;
- if(drawn&&icon)return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
+ if(drawn&&icon)return <HrContext.Provider value={{lang,t,online,who,ask,caps,headSlot}}>
   <section className={styles.dwPage} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
    <DwRoot n={drawn}>
-    <DwHead id="hr-heading" title={screenLabel(screen,lang)} sub={lead?.[lang]??t(intro)} icon={icon}/>
+    <DwHead id="hr-heading" title={screenLabel(screen,lang)} sub={lead?.[lang]??t(intro)} icon={icon} acts={<span ref={setHeadSlot} data-head-actions="" style={{display:"contents"}}/>}/>
     {langSelect}{offline}
     {children}
     {dialog}
    </DwRoot>
   </section>
  </HrContext.Provider>;
- return <HrContext.Provider value={{lang,t,online,who,ask,caps}}>
+ return <HrContext.Provider value={{lang,t,online,who,ask,caps,headSlot}}>
   <section className={styles.page} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
    <div className={styles.head}>
     <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{lead?.[lang]??t(intro)}</p></div>
+    <div className="button-row" ref={setHeadSlot} data-head-actions=""/>
     {langSelect}
    </div>
    {offline}

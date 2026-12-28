@@ -78,6 +78,6 @@ test("the laboratory names a doctor of the staff directory, and never offers tha
 test("the laboratory is not offered a patient search, a stock count or a batch receipt that its job may not do",()=>{
  const status=read("apps/web/lib/app-shell/module-status.mjs"),flow=read("apps/web/components/lab/drawn/LabFlow.tsx"),stock=read("apps/web/components/lab/drawn/LabReagentsReports.tsx");
  assert.match(status,/"read\.stockCount":\["operations",\["m22:count"\]\]/);assert.match(status,/"read\.stockReceive":\["operations",\["m22:receive"\]\]/);
- assert.match(flow,/\{!maySearch\?<p[^\n]*\{noSearch\}<\/p>:<>/);assert.match(flow,/r\.status===403\)\{setSearchErr\(noSearch\)/);
+ assert.match(flow,/\{!maySearch\?<p[^\n]*\{noSearch\}<\/p>:<>/);assert.match(flow,/r\.status===403\)return "denied";/);assert.match(flow,/if\(found==="denied"\)setSearchErr\(findWords\.current\.noSearch\)/); // the search while typing answers "denied"; the same words are shown
  assert.match(stock,/\{mayCount&&<button/);assert.match(stock,/statusWord==="EXPIRED"&&mayCount/);assert.match(stock,/:storesOn&&<Link className=\{css\.chip\} href=\{STOCK_REQUESTS\}>/);
 });

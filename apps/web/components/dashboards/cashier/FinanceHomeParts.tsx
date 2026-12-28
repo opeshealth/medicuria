@@ -1,6 +1,7 @@
 "use client";
 // The drawn blocks shared by the three billing homes (FINAL-cashier.html): welcome card with three actions, figure tiles, cards, worded
 // lists (table.list-rows), task tiles, drawer lines and the three chart shapes (bars, ring, columns). Presentation only.
+import {DonutChart} from "../../ui/DonutChart";
 import Link from "next/link";
 import type {ReactNode} from "react";
 import {ArrowRight,ChevronRight,CircleCheck,Info} from "lucide-react";
@@ -116,13 +117,10 @@ export function Bars({list,show,t}:{list:Point[];show:(v:number)=>string;t:T}){
  const m=Math.max(1,...list.map(x=>x[1]));
  return <div role="list">{list.map(([n,v],k)=><div role="listitem" key={n} className="cx-bar2"><span>{n}</span><i aria-hidden="true"><b style={{width:pct(v,m)+"%",background:PALETTE[k%9]}}/></i><em>{show(v)}</em></div>)}</div>;
 }
-/** The ring (donut): drawn in SVG (the drawing's conic gradient, flat), the total in the middle, a legend with value and share. */
+/** The ring (donut): the shared flat SVG ring (ui/DonutChart), the total in the middle, a legend with value and share. */
 export function Ring({list,label,show,short,unit,t}:{list:Point[];label:string;show:(v:number)=>string;short:string;unit:string;t:T}){
  if(!list.length)return <p className="m">{t.nothingYet}</p>;
- const l=list.slice(0,9),total=l.reduce((s,x)=>s+x[1],0)||1;let at=0;
- const stops=l.map(([,v],k)=>{const a=at;at+=v/total*100;return `${PALETTE[k]} ${a}% ${at}%`;}).join(",");
- return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+l.map(([n,v])=>n+" "+show(v)).join(", ")}><div><b>{short}</b><small>{unit}</small></div></div>
-  <ul>{l.map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k]}} aria-hidden="true"/><span>{n}</span><b>{show(v)}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
+ return <DonutChart rows={list.slice(0,9).map(([name,value])=>({name,value,text:show(value)}))} palette={PALETTE} label={label} centre={short} unit={unit}/>;
 }
 /** Columns (last 7 days): today, the last column, is darker. */
 export function Columns({list,label,short,show}:{list:Point[];label:string;short:(v:number)=>string;show:(v:number)=>string}){

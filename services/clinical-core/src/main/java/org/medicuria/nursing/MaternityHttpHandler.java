@@ -51,6 +51,11 @@ public final class MaternityHttpHandler {
  private volatile org.medicuria.workflowrules.ServicePayment.Billing billing=org.medicuria.workflowrules.ServicePayment.UNCONFIGURED;
  /** Whether planned care is paid (V1396). Not connected: nothing waits for a payment that nobody can confirm. */
  public MaternityHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source){billing=Objects.requireNonNull(source);return this;}
+ private volatile org.medicuria.longitudinal.api.LabourVisit labourVisit;
+ private volatile org.medicuria.facility.api.LabourBed labourBed;
+ /** Who opens the visit and gives the bed of a woman admitted in labour (MA7). Not connected: the labour is recorded and the answer says the bed was not taken. */
+ public MaternityHttpHandler withLabourAdmission(org.medicuria.longitudinal.api.LabourVisit visit,org.medicuria.facility.api.LabourBed bed){
+  labourVisit=Objects.requireNonNull(visit);labourBed=Objects.requireNonNull(bed);return this;}
  /** A parsed route: name and optional id. Null when the path is not a maternity route. Package-visible for MaternityHttpHandlerTest. */
  record Route(String name,UUID id){}
  /** The route of a path, or null. Ids are accepted only as canonical UUIDs. */
@@ -80,7 +85,9 @@ public final class MaternityHttpHandler {
    case "permission_denied","forbidden","second_person_required"->403;
    case "not_found"->404;
    case "version_conflict","conflict","labour_closed","labour_has_birth","pregnancy_closed","pregnancy_has_birth","labour_open","no_caesarean_call","already_notified","already_recorded","tag_not_checked",
-    "payment_required","payment_price_missing","payment_first_off","already_planned","already_started","plan_ended"->409;
+    "payment_required","payment_price_missing","payment_first_off","already_planned","already_started","plan_ended",
+    // MA7: the bed chosen for a woman admitted in labour cannot be given; nothing was saved and another bed is chosen.
+    "bed_occupied","bed_reserved","bed_not_clean","bed_out_of_service","ward_closed","patient_deceased","visit_unavailable"->409;
    case "module_not_authorized","unavailable"->503;
    default->422;
   };
@@ -158,7 +165,7 @@ public final class MaternityHttpHandler {
     if(raw.length>MAX_BYTES||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{b=NursingJson.parseRichObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new MaternityJdbc(connections,authRef.get(),newbornPatients);var child=new ChildHealthJdbc(connections,authRef.get());
+   var svc=new MaternityJdbc(connections,authRef.get(),newbornPatients).admitting(labourVisit,labourBed);var child=new ChildHealthJdbc(connections,authRef.get());
    var planned=new MaternityPlannedCare(connections,authRef.get(),billing);
    try{
     if(read){
@@ -192,16 +199,17 @@ public final class MaternityHttpHandler {
       yield svc.registerPregnancy(a,uuid(b.get("commandId")),uuid(b.get("patientId")),num(b,"gravida"),num(b,"para"),optDate(b,"dueDate"),optText(b,"bloodGroup"),now);}
      case "pregnancies/background"->{allow(b,Set.of("commandId","expectedVersion","hivStatus"),Set.of("risk","dueDate","bloodGroup"));
       yield svc.background(a,uuid(b.get("commandId")),r.id(),num(b,"expectedVersion"),text(b,"hivStatus"),optText(b,"risk"),optDate(b,"dueDate"),optText(b,"bloodGroup"),now);}
-     case "pregnancies/visits"->{allow(b,Set.of("commandId","bloodPressure","weightKg","nextVisitOn"),Set.of("fundalHeightCm","fetalHeartRate","note"));
-      yield svc.recordVisit(a,uuid(b.get("commandId")),r.id(),text(b,"bloodPressure"),dec(b,"weightKg"),optNum(b,"fundalHeightCm"),optNum(b,"fetalHeartRate"),optText(b,"note"),date(b,"nextVisitOn"),now);}
+     case "pregnancies/visits"->{allow(b,Set.of("commandId","bloodPressure","weightKg","nextVisitOn"),Set.of("fundalHeightCm","fetalHeartRate","note","urineProtein","haemoglobinGdl","malariaPreventionDose","tetanusDose","ironFolateGiven","presentation"));
+      yield svc.recordVisit(a,uuid(b.get("commandId")),r.id(),text(b,"bloodPressure"),dec(b,"weightKg"),optNum(b,"fundalHeightCm"),optNum(b,"fetalHeartRate"),optText(b,"note"),date(b,"nextVisitOn"),
+       new MaternityJdbc.AntenatalCard(optText(b,"urineProtein"),optDec(b,"haemoglobinGdl"),optNum(b,"malariaPreventionDose"),optNum(b,"tetanusDose"),b.get("ironFolateGiven")==null?null:bool(b,"ironFolateGiven"),optText(b,"presentation")),now);}
      case "pregnancies/planned-care"->{allow(b,Set.of("commandId","kind"),Set.of("birthMode"));
       yield planned.plan(a,uuid(b.get("commandId")),r.id(),text(b,"kind"),optText(b,"birthMode"),now);}
      case "planned-care/start"->{allow(b,Set.of("commandId"),Set.of("paymentOverrideReason"));
       yield planned.start(a,uuid(b.get("commandId")),r.id(),optText(b,"paymentOverrideReason"),now);}
      case "planned-care/cancellation"->{allow(b,Set.of("commandId","reason"),Set.of());
       yield planned.cancel(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),now);}
-     case "labours"->{allow(b,Set.of("commandId","pregnancyId","bed","membranes"),Set.of());
-      yield svc.startLabour(a,uuid(b.get("commandId")),uuid(b.get("pregnancyId")),text(b,"bed"),text(b,"membranes"),now);}
+     case "labours"->{allow(b,Set.of("commandId","pregnancyId","bed","membranes"),Set.of("bedId","admissionReason"));
+      yield svc.startLabour(a,uuid(b.get("commandId")),uuid(b.get("pregnancyId")),text(b,"bed"),b.get("bedId")==null?null:uuid(b.get("bedId")),optText(b,"admissionReason"),text(b,"membranes"),now);}
      case "labours/readings"->{allow(b,Set.of("commandId","dilationCm","fetalHeartRate","contractionsPer10Min","bloodPressure"),Set.of("note","takenAt"));
       yield svc.recordReading(a,uuid(b.get("commandId")),r.id(),dec(b,"dilationCm"),num(b,"fetalHeartRate"),num(b,"contractionsPer10Min"),text(b,"bloodPressure"),optText(b,"note"),optInstant(b,"takenAt"),now);}
      case "labours/birth"->{allow(b,Set.of("commandId","mode","outcome","babySex","weightGrams","apgar1","apgar5","bloodLossMl","placentaComplete"),Set.of("perineum","bornAt","lastBaby","additionalBaby"));

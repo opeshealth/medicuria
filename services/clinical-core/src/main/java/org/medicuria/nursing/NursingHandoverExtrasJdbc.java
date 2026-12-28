@@ -34,7 +34,7 @@ public final class NursingHandoverExtrasJdbc {
  }
  private record Ho(UUID sender,UUID receiver,UUID patient,String status){}
  private static Ho handover(Connection c,UUID id,boolean lock) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT sender_id,receiver_id,patient_id,status FROM nursing_handovers WHERE handover_id=?"+(lock?" FOR SHARE":""))){
+  try(PreparedStatement s=c.prepareStatement("SELECT sender_id,COALESCE(receiver_id,CASE WHEN status='ACKNOWLEDGED' THEN decided_by END),patient_id,status FROM nursing_handovers WHERE handover_id=?"+(lock?" FOR SHARE":""))){
    s.setQueryTimeout(5);s.setObject(1,id);
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return new Ho(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4));}
   }

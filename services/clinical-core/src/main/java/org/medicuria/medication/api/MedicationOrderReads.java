@@ -11,6 +11,8 @@ import java.util.*;
 public final class MedicationOrderReads {
  /** "My reports" total: orders the actor prescribed (not drafts) in a period. Binds: tenant, facility, actor, from, to. */
  public static final String PRESCRIPTIONS_BY_ACTOR="SELECT count(*) FROM medication_orders WHERE tenant_id=? AND facility_id=? AND prescriber_id=? AND created_at>=? AND created_at<? AND status<>'DRAFT'";
+ /** Open work of one person (a leaver), for information: orders they prescribed that are in force or held now. Binds: tenant, facility, actor. */
+ public static final String ACTIVE_ORDERS_OF_PRESCRIBER="SELECT count(*) FROM medication_orders WHERE tenant_id=? AND facility_id=? AND prescriber_id=? AND status IN ('AUTHORIZED','HELD')";
  private MedicationOrderReads(){}
  /** One medication order at its current version. code is the formulary entry; display is the medication text the prescriber saw. */
  public record OrderSummary(UUID orderId,UUID patientId,String status,String code,String display,Instant orderedAt,UUID orderedBy){}

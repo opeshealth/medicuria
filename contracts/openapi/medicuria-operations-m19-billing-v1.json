@@ -5747,6 +5747,80 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/payments/bills": {
+   "post": {
+    "operationId": "BillingApi_post_payments_bills",
+    "description": "One payment of a patient over several bills (V1860): one amount in one way of paying, and one receipt. invoiceIds names 1 to 20 issued bills of one patient in one currency, in the order they are filled; amountMinor is what is applied to them and may be less than they owe (a part payment fills the bills in order, leaves the last one it reaches partly paid and the others untouched). Cash needs receivedMinor (what the patient gave, at least amountMinor) and an open drawer; any other way of paying needs externalRef and takes no receivedMinor. In one transaction the service writes one payment per bill, each with its own receipt row, journal, audit line and m19.payment.confirmed outbox event, all carrying one groupId; nothing is written when any part is refused. The answer is the group: groupId, receiptNumber (the first receipt of the group, the number of the one printed receipt), amountMinor, receivedMinor, changeMinor, balanceAfterMinor, primaryPaymentId and payments (one per bill). POST payments/{primaryPaymentId}/receipt/print prints the one receipt of the group. Idempotent on businessKey: a repeat answers the recorded group and takes nothing again; the same key with another request answers 409 idempotency_collision. 409 also for invoice_not_issued, bills_of_several_patients, bills_in_several_currencies, amount_exceeds_balance, external_ref_reused and tender_taken_bill_by_bill (a way of paying confirmed by an operator's own system is taken bill by bill with POST payments). Refunds and cancellations stay per payment and per bill.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "cashier.payBills",
+    "x-required-permission": "m19:cashier",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amountMinor": {},
+         "businessKey": {},
+         "externalRef": {},
+         "invoiceIds": {},
+         "receivedMinor": {},
+         "tenderCode": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
   "/api/v1/operations/M19/billing/payments/batch": {
    "post": {
     "operationId": "BillingApi_post_payments_batch",

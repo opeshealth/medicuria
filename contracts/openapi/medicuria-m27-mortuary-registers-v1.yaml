@@ -69,7 +69,9 @@ components:
           type: object
           additionalProperties: {type: string, maxLength: 2000}
           description: >
-            INTAKE: name?, sex (MALE|FEMALE), from, authorisingDocument, belongings, identityEvidence?, timeReceived (HH:MM).
+            INTAKE: name?, sex (MALE|FEMALE), from, authorisingDocument, belongings, identityEvidence?, timeReceived (HH:MM),
+            dateReceived? (YYYY-MM-DD), dateOfDeath? (YYYY-MM-DD, never after dateReceived), timeOfDeath? (HH:MM, only with dateOfDeath),
+            causeOfDeath? (as written on the death paper, 300 characters at most).
             MOVE: name, from, to, sealNumber, condition. RELEASE: name, claimant, relationship, claimantDocument, deathCertificateNumber,
             policeClearance?, feesReceipt?, unidentifiedReason? (3 characters or more; needed when the body is not identified). HANDOVER: name, releaseReference (REL-…), recipient, belongingsReturned, witness, time (HH:MM).
     Step:

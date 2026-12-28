@@ -10,7 +10,7 @@
 .actions button{min-height:var(--control-height)}
 .notice{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);font-size:var(--type-body);overflow-wrap:anywhere}
 .tableWrap{overflow-x:auto;max-width:100%;border:1px solid var(--border);border-radius:var(--radius-card);margin:var(--space-3) 0}
-.table{border-collapse:collapse;width:100%;font-size:var(--type-body)}
+.table{composes:list-look from global;border-collapse:collapse;width:100%;font-size:var(--type-body)}
 .table caption{text-align:start;font-weight:600;padding:var(--space-3) var(--space-4)}
 .table th,.table td{padding:var(--space-3) var(--space-4);text-align:start;border-bottom:1px solid var(--border);overflow-wrap:anywhere;vertical-align:top}
 .table th{background:var(--subtle);font-weight:600}

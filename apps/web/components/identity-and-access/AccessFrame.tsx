@@ -112,15 +112,17 @@ export function useWorklist<Row>(rows:Row[],statusOf:(row:Row)=>string,textOf:(r
 
 /** Page frame of the access administration screens: the title the menu shows, one line of description, the result of the last
  * action, and the loading, sign-in, not-permitted and failed states. The shell owns padding, menu and language. */
-export function AccessFrame({screen,lang,setLang,state,code,lead,notice,onRetry,children}:{
+export function AccessFrame({screen,lang,setLang,state,code,lead,notice,onRetry,acts,children}:{
  screen:string;lang:Locale;setLang:(l:Locale)=>void;state:LoadState;code:string;lead:string;notice:Notice;onRetry:()=>void;children:ReactNode;
+ /** The actions of the page (New ..., Add ...): drawn in the page head, right of the title, never under the list. Shown once the page is read. */
+ acts?:ReactNode;
 }){
  const t=TEXT[lang];
  const retry=<button type="button" className="button-secondary" onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  return <Dw15><section className={styles.page} aria-labelledby="access-heading" lang={lang} data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>
   <DrawnHead icon={ICONS[screen]??ShieldCheck} id="access-heading" title={screenLabel(screen,lang)} sub={lead}
-   acts={<OutsideShell><select value={lang} onChange={e=>setLang(e.target.value as Locale)} aria-label="Language / Langue">
-    <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>}/>
+   acts={<>{state==="ready"&&acts}<OutsideShell><select value={lang} onChange={e=>setLang(e.target.value as Locale)} aria-label="Language / Langue">
+    <option value="en">English</option><option value="fr">Français</option></select></OutsideShell></>}/>
   <div role="status" aria-live="polite" className={styles.status} data-tone={notice?(notice.ok?"ok":"error"):undefined}>{notice?.text}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" title={t.signInTitle} message={t.signIn} action={<a className="button-primary" href={screenPath("G-S01")}><LogIn aria-hidden="true"/>{t.signIn}</a>}/>}

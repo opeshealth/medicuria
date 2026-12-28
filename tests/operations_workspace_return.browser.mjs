@@ -68,7 +68,9 @@ try{
    // The way back, by its name, with the keyboard: the person's own page, and the focus in it.
    assert.equal((await home().innerText()).trim(),language==="fr"?"Mon travail":"My work");assert.equal(await home().getAttribute("href"),"/workforce");
    if(id==="M22-S01"){
-    const title=page.locator("#create-M22-title"),question=page.locator("dialog[open]");await title.fill(DRAFT);
+    const title=page.locator("#create-M22-title"),question=page.locator("dialog[open]");
+    // The create form opens in front, from the button of the page head; closing it keeps what was typed.
+    await page.locator("[data-open-create]").click();await title.fill(DRAFT);await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector("dialog[open]"));
     await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Continuer la saisie":"Keep editing",exact:true}).click();
     assert.equal(await path(),route,"staying keeps the page");assert.equal(await title.inputValue(),DRAFT,"staying keeps what was typed");
     await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Abandonner et continuer":"Discard and continue",exact:true}).click();

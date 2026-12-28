@@ -34,6 +34,7 @@ import {controlOf} from "../../../lib/pharmacy/medicine-control.mjs";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
 import {B,Check,Field,Note,Ok,PaymentTag,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
+import {PhoneInput} from "../../ui/PhoneInput";
 import {boxesToGive,receiverOf} from "./next-step";
 import {DocPreview} from "./prints";
 import {priorityOf,stageOf,statusOf,usePatientName,word,type MedicineNames} from "./data";
@@ -50,7 +51,7 @@ export function codesOf(v:Config|null|"failed",key="DEFAULT"):string[]|null{
  try{const x=(typeof body==="string"?JSON.parse(body):body) as {codes?:unknown}|undefined;return Array.isArray(x?.codes)?x.codes.map(String):[];}catch{return [];}
 }
 /** A yes/no rule of kind DISPENSING; `fallback` applies until the hospital has approved a version. */
-function ruleOf(v:Config|null|"failed",key:string,fallback:boolean):boolean{
+export function ruleOf(v:Config|null|"failed",key:string,fallback:boolean):boolean{
  const body=Array.isArray(v)?v.find(r=>r.status==="ACTIVE"&&r.configKey===key)?.body:undefined;
  try{const x=(typeof body==="string"?JSON.parse(body):body) as {required?:unknown}|undefined;return typeof x?.required==="boolean"?x.required:fallback;}catch{return fallback;}
 }
@@ -431,7 +432,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {rx?.admitted===true&&<p data-ward="">{say("Admitted: ","Hospitalisé : ")}<b>{s(rx.ward)||say("ward not named","service non précisé")}</b></p>}
   <Field label={say("Received by","Reçu par")}><select value={to} onChange={e=>setTo(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["The patient","Le patient"],["A relative","Un proche"],["Ward nurse","Infirmier du service"]].map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select></Field>
   {to&&to!=="The patient"&&<><Field label={nameAsked?say("Name of the person who collects *","Nom de la personne qui retire *"):say("Name of the person who collects","Nom de la personne qui retire")}><input value={who} maxLength={120} autoComplete="off" onChange={e=>{setWho(e.target.value);setErr("");}}/></Field>
-   {to==="A relative"&&<Field label={say("Phone (if any)","Téléphone (le cas échéant)")}><input value={phone} type="tel" maxLength={40} autoComplete="off" onChange={e=>setPhone(e.target.value)}/></Field>}</>}
+   {to==="A relative"&&<Field label={say("Phone (if any)","Téléphone (le cas échéant)")}><PhoneInput value={phone} onValueChange={setPhone} maxLength={40}/></Field>}</>}
   <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
   {checks&&!checks.length&&<><Note tone="warn" icon={AlertTriangle}>{refusalWords("recipient_checks_not_configured",lang)}</Note><FirstDayLink lang={lang}/></>}
   {witnessNeeded&&<><Note tone="warn" icon={Users}><b>{say("Witness (controlled medicine)","Témoin (médicament contrôlé)")}.</b> {say("A second nurse, pharmacist or doctor watches and types their own staff ID and PIN.","Un second infirmier, pharmacien ou médecin observe et saisit son propre identifiant et son PIN.")}</Note>
@@ -442,7 +443,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  else form=<>
   {allergyHeld&&technician&&<Note tone="danger" icon={AlertTriangle}>{refusalWords("allergy_needs_pharmacist",lang)}</Note>}
   {allergyHeld&&!technician&&<Field label={say("Why it can be given despite the allergy (3 letters or more)","Pourquoi il peut être remis malgré l’allergie (3 lettres ou plus)")}><textarea rows={2} maxLength={600} value={allergyWhy} onChange={e=>{setAllergyWhy(e.target.value);setErr("");}}/></Field>}
-  {!reserved&&<Field label={short?say("Why not the full quantity","Pourquoi pas la quantité entière"):say("Reason if you give less","Motif si vous donnez moins")}><select value={shortReason} onChange={e=>setShortReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{lessReasons.map(v=><option key={v} value={v}>{LESS[v]?say(...LESS[v]):stateLabel(v,lang)}</option>)}</select></Field>}
+  {!reserved&&Number(qty)<asked&&<Field label={short?say("Why not the full quantity","Pourquoi pas la quantité entière"):say("Reason if you give less","Motif si vous donnez moins")}><select value={shortReason} onChange={e=>setShortReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{lessReasons.map(v=><option key={v} value={v}>{LESS[v]?say(...LESS[v]):stateLabel(v,lang)}</option>)}</select></Field>}
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
   {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{refusalWords("preparation_checks_not_configured",lang)}</Note>}
   {!reserved&&unclassified&&<Note tone="warn" icon={AlertTriangle}>{refusalWords("product_control_not_configured",lang)}{rule?.waiting&&<> {say("A proposal already waits for approval.","Une proposition attend déjà l’approbation.")}</>}</Note>}

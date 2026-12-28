@@ -2196,7 +2196,8 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->profile.staffProfile(doctor,staffId)));
   assertNull(profile.staffProfile(manager,staffId).get("pay"));
   var entry=(Map<?,?>)((List<?>)profile.directory(other).get("items")).getFirst();
-  assertEquals(Set.of("id","userRef","displayName","role","department","workPhone"),entry.keySet());
+  assertEquals(Set.of("id","userRef","displayName","role","department","left","workPhone"),entry.keySet());
+  assertEquals(false,entry.get("left"),"somebody at work is offered for new work");
   // the names read: account reference, name and job title, for a person who holds nothing but their own profile
   var named=(Map<?,?>)((List<?>)profile.names(other).get("items")).getFirst();
   assertEquals(Set.of("userRef","displayName","role"),named.keySet());

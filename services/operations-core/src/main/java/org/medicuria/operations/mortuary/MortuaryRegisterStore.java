@@ -51,7 +51,9 @@ public final class MortuaryRegisterStore {
 
  /** Drawn fields per register: key, required. */
  private static final Map<String,Map<String,Boolean>> FIELDS=Map.of(
-  "INTAKE",ordered("name",false,"sex",true,"from",true,"authorisingDocument",true,"belongings",true,"identityEvidence",false,"timeReceived",true),
+  "INTAKE",ordered("name",false,"sex",true,"from",true,"authorisingDocument",true,"belongings",true,"identityEvidence",false,"timeReceived",true,
+   // Launch test MO1: the day the body came, and what the death paper says (day, time and cause of death). Optional: a body can arrive before its paper.
+   "dateReceived",false,"dateOfDeath",false,"timeOfDeath",false,"causeOfDeath",false),
   "MOVE",ordered("name",true,"from",true,"to",true,"sealNumber",true,"condition",true),
   "RELEASE",ordered("name",true,"claimant",true,"relationship",true,"claimantDocument",true,"deathCertificateNumber",true,"policeClearance",false,"feesReceipt",false,"unidentifiedReason",false),
   "HANDOVER",ordered("name",true,"releaseReference",true,"recipient",true,"belongingsReturned",true,"witness",true,"time",true));
@@ -136,6 +138,11 @@ public final class MortuaryRegisterStore {
   jdbc.update("INSERT INTO medicuria_operations.mortuary_register_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
    evt,a.cell(),a.facility(),"MORTUARY_"+kind+"_"+action,payload);
  }
+ /** A day written as YYYY-MM-DD that exists in the calendar; null otherwise. */
+ private static java.time.LocalDate day(String v){
+  if(v==null||!v.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))return null;
+  try{return java.time.LocalDate.parse(v);}catch(java.time.DateTimeException e){return null;}
+ }
  private static String text(String v,int min,int max){
   String s=v==null?"":v.strip();
   if(s.length()<min||s.length()>max||s.chars().anyMatch(c->c<32&&c!='\n'))throw new WorkflowViolation("invalid_mortuary_record");
@@ -146,7 +153,8 @@ public final class MortuaryRegisterStore {
   if(!FIELDS.containsKey(s))throw new WorkflowViolation("invalid_mortuary_record");
   return s;
  }
- private static Map<String,String> clean(String kind,Map<String,String> in){
+ /** Only the drawn fields of the register, each within its length; days are real calendar days, and a death is never after the day the body came. */
+ static Map<String,String> clean(String kind,Map<String,String> in){
   var spec=FIELDS.get(kind);
   Map<String,String> given=in==null?Map.of():in;
   for(String k:given.keySet())if(!spec.containsKey(k))throw new WorkflowViolation("invalid_mortuary_record");
@@ -161,8 +169,13 @@ public final class MortuaryRegisterStore {
    if(!Set.of("MALE","FEMALE").contains(sex))throw new WorkflowViolation("invalid_mortuary_record");
    out.put("sex",sex);
   }
-  for(String t:List.of("timeReceived","time"))
+  for(String t:List.of("timeReceived","time","timeOfDeath"))
    if(out.containsKey(t)&&!out.get(t).matches("([01][0-9]|2[0-3]):[0-5][0-9]"))throw new WorkflowViolation("invalid_mortuary_record");
+  for(String d:List.of("dateReceived","dateOfDeath"))
+   if(out.containsKey(d)&&day(out.get(d))==null)throw new WorkflowViolation("invalid_mortuary_record");
+  // A time of death stands with its day; nobody is received before they died.
+  if(out.containsKey("timeOfDeath")&&!out.containsKey("dateOfDeath"))throw new WorkflowViolation("invalid_mortuary_record");
+  if(out.containsKey("dateOfDeath")&&out.containsKey("dateReceived")&&day(out.get("dateOfDeath")).isAfter(day(out.get("dateReceived"))))throw new WorkflowViolation("invalid_mortuary_record");
   return out;
  }
 

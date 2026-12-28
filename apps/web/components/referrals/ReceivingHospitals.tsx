@@ -5,6 +5,7 @@
  * Entries are never deleted, because old referrals keep the name.
  */
 import {useCallback,useRef,useState} from "react";
+import {PhoneInput} from "../ui/PhoneInput";
 import {Building2,Check,Pencil,Plus,X} from "lucide-react";
 import {api,uuid} from "../../lib/referrals/client";
 import {hospitalBody,hospitalName,parseHospitals,type Hospital,type HospitalForm} from "../../lib/referrals/hospitals.mjs";
@@ -49,7 +50,7 @@ function HospitalInputs({form,setForm,lang,id}:{form:HospitalForm;setForm:(f:Hos
  return <>
   <label className="field" htmlFor={id+"-name"}><span>{t.name} *</span><input id={id+"-name"} value={form.name} maxLength={160} autoComplete="off" onChange={e=>setForm({...form,name:e.target.value})}/></label>
   <label className="field" htmlFor={id+"-town"}><span>{t.town}</span><input id={id+"-town"} value={form.town} maxLength={80} autoComplete="off" onChange={e=>setForm({...form,town:e.target.value})}/></label>
-  <label className="field" htmlFor={id+"-phone"}><span>{t.phone}</span><input id={id+"-phone"} type="tel" value={form.phone} maxLength={40} autoComplete="off" onChange={e=>setForm({...form,phone:e.target.value})}/></label>
+  <label className="field" htmlFor={id+"-phone"}><span>{t.phone}</span><PhoneInput id={id+"-phone"} value={form.phone} maxLength={40} onValueChange={phone=>setForm({...form,phone})}/></label>
  </>;
 }
 /** The receiving hospital of one referral. onChange gives its identifier and its name; known: the identifiers earlier referrals used. */
@@ -87,18 +88,19 @@ export function ReceivingHospitals({lang}:{lang:Lang}){
   void (open==="new"?save("hospital-add",ownId?{...body,hospitalId:ownId}:body):save("hospital-change/"+open.id,{...body,active,onMedicuria:onMed,expectedVersion:open.version}));
  };
  return <section className={"cx-card su-panel "+(styles.wide??"")} aria-label={t.title}><header><h2><Building2 aria-hidden="true" size={16}/> {t.title}</h2></header>
-  {read.phase==="ready"&&(read.data!.length===0?<p className="note">{t.none}</p>:<div className="list-rows-wrap"><table className="list-rows">
-   <thead><tr><th scope="col">{t.hospital}</th><th scope="col">{t.town}</th><th scope="col">{t.phone}</th><th scope="col">{t.shown}</th><th scope="col">{t.action}</th></tr></thead>
-   <tbody>{read.data!.map(h=><tr key={h.id}><td data-primary="" data-label={t.hospital}>{h.name}</td><td data-label={t.town}>{h.town||"—"}</td><td data-label={t.phone} className="tabular">{h.phone||"—"}</td>
-    <td data-label={t.shown}>{h.active?t.shown:t.hidden}</td><td data-action=""><button type="button" className="button-secondary" onClick={()=>start(h)}><Pencil aria-hidden="true"/>{t.edit}</button></td></tr>)}</tbody></table></div>)}
-  {read.phase!=="ready"&&read.phase!=="reading"&&<p className="note" role="alert">{t.unread}</p>}
-  {done&&<p className="note" role="status">{t.saved}</p>}
+  {/* The action of the card, and the form it opens, stand above the list, never under it. */}
   {open?<fieldset disabled={busy}><legend>{open==="new"?t.other:hospitalName(open)}</legend><HospitalInputs form={form} setForm={setForm} lang={lang} id="receiving-hospital"/>
    {open==="new"&&<label className="field" htmlFor="receiving-hospital-own"><span>{t.own}</span><input id="receiving-hospital-own" value={own} spellCheck={false} autoComplete="off" onChange={e=>setOwn(e.target.value)}/></label>}
    {open!=="new"&&<label><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> {t.shown}</label>}
    {open!=="new"&&<><label><input type="checkbox" checked={onMed} onChange={e=>setOnMed(e.target.checked)}/> {t.on}</label><p className="field-hint">{t.onHint}</p></>}
    {error&&<p className="field-error" role="alert">{error}</p>}
    <div className="form-actions"><button type="button" className="button-primary" onClick={send}><Check aria-hidden="true"/>{t.save}</button><button type="button" className="button-secondary" onClick={()=>setOpen(null)}><X aria-hidden="true"/>{t.cancel}</button></div>
-  </fieldset>:<button type="button" className="button-secondary" onClick={()=>start("new")}><Plus aria-hidden="true"/>{t.other}</button>}
+  </fieldset>:<div className="button-row"><button type="button" className="button-secondary" onClick={()=>start("new")}><Plus aria-hidden="true"/>{t.other}</button></div>}
+  {read.phase==="ready"&&(read.data!.length===0?<p className="note">{t.none}</p>:<div className="list-rows-wrap"><table className="list-rows">
+   <thead><tr><th scope="col">{t.hospital}</th><th scope="col">{t.town}</th><th scope="col">{t.phone}</th><th scope="col">{t.shown}</th><th scope="col">{t.action}</th></tr></thead>
+   <tbody>{read.data!.map(h=><tr key={h.id}><td data-primary="" data-label={t.hospital}>{h.name}</td><td data-label={t.town}>{h.town||"—"}</td><td data-label={t.phone} className="tabular">{h.phone||"—"}</td>
+    <td data-label={t.shown}>{h.active?t.shown:t.hidden}</td><td data-action=""><button type="button" className="button-secondary" onClick={()=>start(h)}><Pencil aria-hidden="true"/>{t.edit}</button></td></tr>)}</tbody></table></div>)}
+  {read.phase!=="ready"&&read.phase!=="reading"&&<p className="note" role="alert">{t.unread}</p>}
+  {done&&<p className="note" role="status">{t.saved}</p>}
  </section>;
 }

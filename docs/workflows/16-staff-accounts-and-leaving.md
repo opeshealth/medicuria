@@ -35,10 +35,12 @@ A general doctor does not see the request form on My profile today. For a doctor
 
 ### Leaving
 
-1. HR opens the staff file and records the leaving: reason and last working day.
-2. A second person, the head of HR, approves.
+1. HR, the IT administrator or the hospital director opens the staff file and records the leaving: reason and last working day. Nobody records their own.
+2. A second person approves: the head of HR or the director, never the person who recorded it.
 3. The steps are confirmed: tasks, roster, head role, clinical work, final pay, equipment and documents.
+   The case shows the open clinical work of the person as counts (notes to sign, results nobody read, patients under their care, open consultations, tasks, handovers, prescriptions in force), read at the clinical service by the administrator or the director. They record the list and who takes the work over. Not recorded means unknown, never none.
 4. The access ends on the last day. An urgent removal closes it at once.
+5. Nothing is deleted. The staff file stays with the status Left, the person's name stays on every note, order, payment and audit line, and lists for new work no longer offer the person. A rehire reopens the same file.
 
 ## What the system does by itself
 
@@ -70,10 +72,12 @@ A general doctor does not see the request form on My profile today. For a doctor
 | `leaving_second_person_required` | 1 (yes) |
 | `leaving_access_end_hour` | 24 |
 | `leaving_required_steps` | all seven steps |
+| `leaving_open_work_rule` | WARN: the leaving is closed and its record keeps the list. BLOCK: closed only when no work that stops a patient's care remains, or a successor is named |
 
 ## Not built
 
 - Checking a licence with the professional order by computer. HR checks the paper.
+- Moving a leaver's open work to the successor from the leaving case: it is done on the screen that owns the work. Imaging results, appointments and approvals waiting for the person are not counted.
 
 ## For developers
 

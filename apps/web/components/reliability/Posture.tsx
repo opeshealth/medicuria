@@ -3,6 +3,7 @@
 import {Archive,Check,Gauge,Plus,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
+import {InFrontDialog} from "../dashboards/kit";
 import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
@@ -25,10 +26,12 @@ function Body(){
  const pols=useLoad<Page<Pol>>(s=>call("GET","backup-policies",{query:{page,size:10},signal:s}),[page]);
  const alarms=useLoad<Page<Alarm>>(s=>call("GET","posture-alarms",{query:{page:apage,size:10},signal:s}),[apage]);
  const reloadAll=()=>{post.reload();pols.reload();alarms.reload();};
+ /** The form of a new backup policy: open in front of the list, from the button in the head of the list. */
+ const [making,setMaking]=useState(false);
  const run=async(p:ReturnType<typeof call>,done:string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const r=await p;setBusy(false);setPending(null);
-  if(r.ok){setMsg(done);reloadAll();}else setFail(r);
+  if(r.ok){setMsg(done);setMaking(false);reloadAll();}else setFail(r);
  };
  const createWhy=basis.trim().length<3?t("disabled.input"):![rpo,rto,maxAge,drill].every(posInt)?t("disabled.input"):null;
  const create=()=>run(call("POST","backup-policies",{body:{basisRef:basis.trim(),rpoObjectiveSeconds:Number(rpo),rtoObjectiveSeconds:Number(rto),maxVerifiedBackupAgeSeconds:Number(maxAge),drillIntervalSeconds:Number(drill)}}),t("po.created"));
@@ -67,10 +70,12 @@ function Body(){
     <ActionButton label={t("common.cancel")} icon={X} tone="secondary" onClick={()=>setPending(null)}/>
    </div>
   </section>}
-  <ActionError failure={fail} onReload={reloadAll}/>
+  {!making&&<ActionError failure={fail} onReload={reloadAll}/>}
   {msg&&<Notice>{msg}</Notice>}
   <section className={styles.panel} aria-labelledby="pl-h">
-   <h2 id="pl-h">{t("po.policies")}</h2>
+   {/* The create action of this list: in its head, above the rows; the form opens in front and closes once saved. */}
+   <div className="button-row" style={{justifyContent:"space-between"}} data-head-actions=""><h2 id="pl-h">{t("po.policies")}</h2>
+    <button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setFail(null);setMaking(true);}}><Plus aria-hidden="true"/>{t("po.create")}</button></div>
    {pols.phase==="loading"&&!pols.data?<Loading/>:pols.phase==="failed"||!pols.data?<FailureView failure={pols.failure!} onRetry={pols.reload}/>:
     pols.data.items.length===0?<Empty message="po.noPolicies" hint={false}/>:<>
     <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
@@ -86,9 +91,8 @@ function Body(){
     <Pager page={page} size={10} total={pols.data.total} onPage={setPage}/>
    </>}
   </section>
-  <section className={styles.panel} aria-labelledby="pc-h">
-   <h2 id="pc-h">{t("po.create")}</h2>
-   <p className={styles.hint}>{t("po.createHint")}</p>
+  <InFrontDialog open={making} onClose={()=>setMaking(false)} title={t("po.create")} description={t("po.createHint")} icon={Plus} lang={lang} busy={busy}>
+   {making&&<ActionError failure={fail} onReload={reloadAll}/>}
    <div className={styles.formGrid}>
     <Field id="po-b" label={t("po.basis")} wide><input id="po-b" className={styles.input} maxLength={160} value={basis} onChange={e=>setBasis(e.target.value)}/></Field>
     <Field id="po-rpo" label={t("po.rpoSec")}><input id="po-rpo" inputMode="numeric" className={styles.input} value={rpo} onChange={e=>setRpo(e.target.value)}/></Field>
@@ -97,7 +101,7 @@ function Body(){
     <Field id="po-dr" label={t("po.drillInt")}><input id="po-dr" inputMode="numeric" className={styles.input} value={drill} onChange={e=>setDrill(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("po.create")} icon={Plus} busy={busy} reason={createWhy} onClick={create}/></div>
-  </section>
+  </InFrontDialog>
   <section className={styles.panel} aria-labelledby="pa-h">
    <h2 id="pa-h">{t("po.alarms")}</h2>
    {alarms.phase==="loading"&&!alarms.data?<Loading/>:alarms.phase==="failed"||!alarms.data?<FailureView failure={alarms.failure!} onRetry={alarms.reload}/>:

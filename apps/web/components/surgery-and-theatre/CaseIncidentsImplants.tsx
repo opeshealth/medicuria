@@ -50,13 +50,14 @@ export function CaseImplants({caseId,lang,canRecord}:{caseId:string;lang:L;canRe
  const [form,setForm]=useState<{command:string;corrects?:Implant}|null>(null);
  const rows=list.data?.items??[];
  return <>
+  {/* The action stands above the list, never under it. */}
+  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand()})}><Plus aria-hidden="true"/><span>{pick(lang,"Add implant","Ajouter un implant")}</span></button></div>}
   {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
    :list.phase!=="ready"?<Empty>{pick(lang,"The implants of this case could not be read.","Les implants de cette intervention n'ont pas pu être lus.")}</Empty>
    :rows.length===0?<Empty>{pick(lang,"No implant recorded.","Aucun implant enregistré.")}</Empty>
    :<Table caption={w("Implant")} cols={[w("Implant"),w("Lot or serial number"),w("Time"),""]} rows={rows.map(i=>({key:i.implantId,cells:[
     i.corrected?<s key="d">{i.description}</s>:<b key="d">{i.description}{i.correctsImplantId?" · "+pick(lang,"correction","correction"):""}</b>,i.lotOrSerial,showTime(i.recordedAt),
     canRecord&&!i.corrected?<button key="c" type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setForm({command:newCommand(),corrects:i})}><span>{pick(lang,"Correct","Corriger")}</span></button>:dash(i.correctionReason)]}))}/>}
-  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand()})}><Plus aria-hidden="true"/><span>{pick(lang,"Add implant","Ajouter un implant")}</span></button></div>}
   {form&&<FormDialog title={w("Implant")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
    fields={[{name:"implant",label:w("Implant"),required:true,value:form.corrects?.description},{name:"lot",label:w("Lot or serial number"),required:true,value:form.corrects?.lotOrSerial},
     ...(form.corrects?[{name:"reason",label:pick(lang,"Reason for the correction","Motif de la correction"),type:"textarea" as const,required:true}]:[])]}

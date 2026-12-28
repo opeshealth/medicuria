@@ -135,6 +135,14 @@
 "Another person approves the prescribing rules and the interaction list",
 "Une autre personne approuve les règles de prescription et la liste des interactions"
 ],
+"medication.ward_orders_from_department_stock": [
+"Medicines for admitted patients come from the department's stock, not from the pharmacy",
+"Les médicaments des patients hospitalisés viennent du stock du service, pas de la pharmacie"
+],
+"medication.ward_controlled_from_department_stock": [
+"Controlled medicines for admitted patients also come from the department's stock",
+"Les médicaments contrôlés des patients hospitalisés viennent aussi du stock du service"
+],
 "medication.dose_batch_and_expiry": [
 "The nurse writes the batch number and expiry of every dose",
 "L’infirmier note le numéro de lot et la péremption de chaque dose"

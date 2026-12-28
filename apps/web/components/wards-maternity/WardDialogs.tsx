@@ -72,8 +72,8 @@ async function readChoices(of:[string,Bi][]):Promise<Choices>{
   const r=await bff<{practitioners?:{practitionerId:string;displayName:string;professionCode?:string}[]}>("diagnoses","GET","practitioners/all");
   if(r.ok&&r.data?.practitioners?.length)return {options:doctorChoices(r.data.practitioners)};
   // A register nobody has filled in yet names no doctor: the staff directory does.
-  if(r.ok){const h=await fetch("/api/hr/proxy/staff-directory",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(x=>x.ok?x.json():null).catch(()=>null) as {items?:{userRef:string|null;displayName:string;role:string}[]}|null;
-   const known=(h?.items??[]).flatMap(x=>x.userRef&&/doctor|physician|surgeon|m[ée]decin|chirurgien|specialist/i.test(x.role)?[{practitionerId:x.userRef,displayName:x.displayName}]:[]);
+  if(r.ok){const h=await fetch("/api/hr/proxy/staff-directory",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(x=>x.ok?x.json():null).catch(()=>null) as {items?:{userRef:string|null;displayName:string;role:string;left?:boolean}[]}|null;
+   const known=(h?.items??[]).flatMap(x=>x.userRef&&x.left!==true&&/doctor|physician|surgeon|m[ée]decin|chirurgien|specialist/i.test(x.role)?[{practitionerId:x.userRef,displayName:x.displayName}]:[]);
    return known.length?{options:doctorChoices(known)}:{options:[],why:["No doctor is in the staff register yet. Send the request without one; the ward adds the doctor later.","Aucun médecin n’est encore dans le registre du personnel. Envoyez la demande sans médecin ; le service l’ajoutera plus tard."]};}
   return {options:[],why:r.status===401||r.status===403?no:["The staff register did not answer. Close and open again.","Le registre du personnel n’a pas répondu. Fermez et rouvrez."]};
  }

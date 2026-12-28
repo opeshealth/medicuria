@@ -385,6 +385,13 @@ public final class FacilitySettings {
     // Units that may ask the stores for medicines (5-pharmacy.html draws the pharmacy only); V1289 reads the same row.
     SettingSpec.codes("medicine_request_units","Departments that may request medicines from the stores","Services pouvant demander des médicaments au magasin",32,Set.of(),
      "PHARMACY","Pharmacy","Pharmacie"),
+    // Department stock and the doses given on the wards (owner, 28 December 2026; V1851 reads the first two in PostgreSQL).
+    SettingSpec.number("every_department_requests_medicines","Every department may request medicines from the stores (if not, only the departments named in the list)",
+     "Chaque service peut demander des médicaments au magasin (sinon, seulement les services nommés dans la liste)",1,0,1),
+    SettingSpec.number("department_stock_dose_below_zero","A dose given may take the stock of the department below zero (if not, the stock stops at zero); the article is marked to count either way",
+     "Une dose administrée peut faire passer le stock du service sous zéro (sinon, le stock s'arrête à zéro) ; l'article est marqué à compter dans les deux cas",1,0,1),
+    SettingSpec.text("ward_stock_units","Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT, comma separated; empty = by name)",
+     "Service qui tient le stock d'une unité de soins, quand leurs noms diffèrent (UNITE=SERVICE, séparés par des virgules ; vide = selon le nom)","",6600,DepartmentStockService.WARD_UNITS_FORM),
     // Shipped 1, as the service always asked (V1662, V1663); PostgreSQL reads the same values.
     SettingSpec.number("adjustment_needs_second_person","A stock adjustment is decided by another person than the one who asked for it or counted (if not, the same person may)",
      "Un ajustement de stock est décidé par une autre personne que celle qui l'a demandé ou qui a compté (sinon, la même personne peut le faire)",1,0,1),
@@ -731,13 +738,18 @@ public final class FacilitySettings {
    SettingSpec.text("privacy_notice_fr","The hospital's own privacy notice in French (empty = the standard notice; || starts a new paragraph)",
     "La notice de protection des données de l'hôpital en français (vide = la notice habituelle ; || commence un nouveau paragraphe)",oneLine(installed("MEDICURIA_PRIVACY_NOTICE_FR")),7500,null),
    SettingSpec.number("paused_form_hours","Hours a paused form is kept on a staff phone before it is erased",
-    "Heures de conservation d'un formulaire en pause sur le téléphone du personnel avant son effacement",12,1,72)));
+    "Heures de conservation d'un formulaire en pause sur le téléphone du personnel avant son effacement",12,1,72),
+   // 28 Dec 2026: the dialling code every phone field of the staff pages starts with; a number of another country is typed with its own code.
+   SettingSpec.text("phone_country_code","Country dialling code that a phone number field starts with (digits only, without +)",
+    "Indicatif du pays proposé au début d'un champ de numéro de téléphone (chiffres seulement, sans +)","237",3,PHONE_COUNTRY_CODE)));
   return Collections.unmodifiableMap(m);
  }
  /** The usual address of the staff app; the same as STAFF_APP_DEFAULT of the web server (apps/web/lib/staff-app-download.mjs). */
  private static final String STAFF_APP_DEFAULT="https://www.medicuria.com/downloads/Medicuria.apk";
  /** "off", or an https address without a name or password in it. */
  private static final String HTTPS_OR_OFF="off|https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%/+=&?-]*)?";
+ /** An ITU-T E.164 country code: one to three digits, the first never 0. */
+ private static final String PHONE_COUNTRY_CODE="[1-9][0-9]{0,2}";
  /** What the server was given at installation, or empty text. */
  private static String installed(String name){String v=System.getenv(name);return v==null?"":v.strip();}
  /** A notice given over several lines, written on one line with || between its paragraphs. */
@@ -756,6 +768,12 @@ public final class FacilitySettings {
  }
  /** Hours a paused form stays on a staff phone: every signed-in member may read it, because every staff phone needs it. */
  public int pausedFormHours(OperationWorkflow.Actor a){return store.scoped(a,()->(int)number(jdbc,a.cell(),a.facility(),"M29","paused_form_hours"));}
+ /** The dialling code a phone field starts with: every signed-in member may read it, because every form with a phone number needs it.
+  * Empty text saved by the hospital means "no choice": the shipped code is given. */
+ public String phoneCountryCode(OperationWorkflow.Actor a){
+  return store.scoped(a,()->{String v=String.valueOf(storedOrDefault(jdbc,a.cell(),a.facility(),"M29","phone_country_code")).strip();
+   return v.matches(PHONE_COUNTRY_CODE)?v:String.valueOf(spec("M29","phone_country_code").fallback());});
+ }
  public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final long identitySeconds;
  public FacilitySettings(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,

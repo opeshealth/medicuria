@@ -240,6 +240,8 @@ public class BillingPrintService {
    if(pr.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> p=pr.getFirst();
    if(!"CONFIRMED".equals(p.get("status")))throw BillingException.conflict("payment_not_printable");
+   // A payment taken over several bills prints ONE receipt for all of them, whichever of its payments is asked (V1860).
+   if(p.get("group_id")!=null){Map<String,Object> whole=groupReceipt(c,a,(UUID)p.get("group_id"),locale);if(whole!=null)return whole;}
    Map<String,Object> t=templateAny(a,"P11",locale);
    String cur=p.get("currency").toString().trim();int dg=digits(a,cur);
    Map<String,Object> rc=core.jdbc.queryForMap("SELECT receipt_number,invoice_number,amount_minor,tender_code,received_minor,change_minor,balance_after_minor,issued_by,issued_at FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND payment_id=?",a.cell(),a.facility(),paymentId);
@@ -265,6 +267,45 @@ public class BillingPrintService {
     "WHERE l.cell_id=? AND l.facility_id=? AND l.journal_id=? ORDER BY l.line_no",a.cell(),a.facility(),journal.getFirst()));
    return store(c,a,"P11","PAYMENT",paymentId,locale,t,s,null,null,dg,cur);
   });
+ }
+
+ /**
+  * The one receipt of a payment taken over several bills: every bill with its lines, what it received and what it still owes, then the total, the
+  * money given, the change and what is left to pay on these bills. Its number is the first receipt of the group, and its copies are counted on that
+  * first payment, so a reprint asked from any bill of the group is a copy of the same paper. Null for a group of one bill: the ordinary receipt says it all.
+  */
+ private Map<String,Object> groupReceipt(Cmd c,OperationWorkflow.Actor a,UUID group,String locale){
+  List<Map<String,Object>> parts=core.jdbc.queryForList("SELECT p.payment_id,p.invoice_id,p.shift_id,r.receipt_number,r.invoice_number,r.amount_minor,r.balance_after_minor,r.issued_by,r.issued_at "+
+   "FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_receipts r ON r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND p.group_id=? ORDER BY r.receipt_number FOR UPDATE OF p",a.cell(),a.facility(),group);
+  if(parts.size()<2)return null;
+  Map<String,Object> g=core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_payment_groups WHERE cell_id=? AND facility_id=? AND group_id=?",a.cell(),a.facility(),group);
+  Map<String,Object> lead=parts.getFirst();UUID leadPayment=(UUID)lead.get("payment_id");
+  Map<String,Object> t=templateAny(a,"P11",locale);
+  String cur=g.get("currency").toString().trim();int dg=digits(a,cur);
+  Map<String,Object> s=new LinkedHashMap<>();
+  s.put("paymentId",leadPayment.toString());s.put("paymentGroupId",group.toString());s.put("receiptNumber",lead.get("receipt_number"));
+  s.put("amountMinor",g.get("amount_minor"));s.put("currency",cur);s.put("minorDigits",dg);s.put("tenderCode",g.get("tender_code"));
+  List<String> tenderKind=core.jdbc.queryForList("SELECT kind FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",String.class,a.cell(),a.facility(),g.get("tender_code"));
+  if(!tenderKind.isEmpty())s.put("tenderKind",tenderKind.getFirst());
+  Number received=(Number)g.get("received_minor");long left=0;
+  s.put("receivedMinor",received);s.put("changeMinor",received==null?null:received.longValue()-((Number)g.get("amount_minor")).longValue());
+  s.put("confirmedAt",String.valueOf(lead.get("issued_at")));s.put("reference",g.get("external_ref"));
+  s.put("cashierRef",String.valueOf(lead.get("issued_by")));s.put("shiftRef",lead.get("shift_id")==null?null:lead.get("shift_id").toString());
+  s.put("patientRef",String.valueOf(g.get("patient_ref")));
+  List<Map<String,Object>> bills=new ArrayList<>(),refunds=new ArrayList<>();List<String> journals=new ArrayList<>();
+  for(Map<String,Object> part:parts){
+   Map<String,Object> bill=new LinkedHashMap<>();
+   bill.put("paymentId",part.get("payment_id").toString());bill.put("invoiceId",part.get("invoice_id").toString());bill.put("invoiceNumber",part.get("invoice_number"));
+   bill.put("receiptNumber",part.get("receipt_number"));bill.put("amountMinor",part.get("amount_minor"));bill.put("balanceAfterMinor",part.get("balance_after_minor"));
+   bill.put("billLines",billLines(a,part.get("invoice_id"),locale,"l.quantity,l.unit_price_minor,l.discount_minor,l.net_minor,l.tax_minor"));
+   bills.add(bill);left+=((Number)part.get("balance_after_minor")).longValue();
+   refunds.addAll(core.jdbc.queryForList("SELECT status,amount_minor,kind FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? ORDER BY requested_at",a.cell(),a.facility(),part.get("payment_id")));
+   // The ledger entry of each bill stays in the stored record of the copy, as on the receipt of one bill; it is never printed for the patient.
+   for(UUID j:core.jdbc.queryForList("SELECT journal_id FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND kind='PAYMENT' AND source_id=?",UUID.class,a.cell(),a.facility(),part.get("payment_id")))journals.add(j.toString());
+  }
+  s.put("balanceAfterMinor",left);s.put("bills",bills);s.put("refunds",refunds);s.put("ledgerJournalIds",journals);
+  return store(c,a,"P11","PAYMENT",leadPayment,locale,t,s,null,null,dg,cur);
  }
 
  // ------------------------------------------------------------------ DOC-M19-07 statement of account
@@ -1647,6 +1688,17 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
       for(Map<String,Object> r:rows(s.get("lines")))
        h.append("<tr><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(r.get("quantity"))).append("</td><td>").append(esc(money(r.get("unit_price_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("net_minor"),dg,cur))).append("</td></tr>");
       h.append("</tbody></table></section>");
+     }
+     // One payment over several bills (V1860): each bill with its number, its own receipt, its lines, what it received and what it still owes.
+     for(Map<String,Object> bill:rows(s.get("bills"))){
+      h.append("<section><h2>").append(l.apply("invoiceNo")).append(" ").append(esc(bill.get("invoiceNumber"))).append("</h2><table><thead><tr>");
+      for(String k:new String[]{"desc","qty","unit","amount"})h.append("<th>").append(l.apply(k)).append("</th>");
+      h.append("</tr></thead><tbody>");
+      for(Map<String,Object> r:rows(bill.get("billLines")))
+       h.append("<tr><td>").append(esc(r.get("description"))).append("</td><td>").append(esc(r.get("quantity"))).append("</td><td>").append(esc(money(r.get("unit_price_minor"),dg,cur))).append("</td><td>").append(esc(money(r.get("net_minor"),dg,cur))).append("</td></tr>");
+      h.append("</tbody></table>");
+      kv(h,l,"receiptNo",numbered("RC",bill.get("receiptNumber")));kv(h,l,"amount",money(bill.get("amountMinor"),dg,cur));kv(h,l,"balanceAfter",money(bill.get("balanceAfterMinor"),dg,cur));
+      h.append("</section>");
      }
      h.append("<section><h2>").append(l.apply("payments")).append("</h2>");
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",tenderShown(s));kv(h,l,"received",money(s.get("receivedMinor"),dg,cur));

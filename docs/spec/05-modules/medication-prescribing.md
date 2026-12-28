@@ -20,7 +20,9 @@ Lets the doctor prescribe, checks the order against allergies, interactions and 
 
 - The doctor chooses the medicine, dose, route, times, length and **the quantity to give**, and signs. No other person authorises it by default.
 - Allergy, interaction and dose checks run at the signature. When one asks for an answer, the page says "Not sent yet" or "Saved as a draft, not sent" and why. **A draft never reaches the pharmacy.**
-- A signed prescription appears in the pharmacy queue by itself, normally within half a minute.
+- A signed prescription for a patient who is not admitted, and a prescription to take home at discharge, appears in the pharmacy queue by itself, normally within half a minute.
+- A prescription for a patient in a bed (a ward order) is given from the stock of the department and does not go to the pharmacy (owner, 28 December 2026; `workflowRules.medication.ward_orders_from_department_stock`, on). The database writes on each order who supplies it when it is written (`medication_orders.supply_source`), so changing the rule only counts for orders written afterwards. Off: every signed prescription goes to the pharmacy, as before.
+- A controlled medicine of a ward order stays with the pharmacy (V1641; `workflowRules.medication.ward_controlled_from_department_stock`, off) unless the hospital keeps controlled medicines on the ward. The database stamps this rule on the order too. One answer (`OrderSupply`) serves the order event the pharmacy reads, the nurse's round and the event of the dose. The second person at the bedside is required either way.
 - A signed prescription without a quantity is not in the queue. The pharmacy sees it under "Quantity missing", and the doctor writes the quantity.
 - If the pharmacy's service refuses a prescription, the prescriber gets a message.
 - Payment does not hold back the prescription. It holds back the hand-over at the pharmacy.
@@ -59,6 +61,8 @@ Doctors usually prescribe from the consultation. The pages of the module:
 | `workflowRules.medication.reconciliation_second_person` | Another person must confirm a medicines reconciliation | off | on a page |
 | `workflowRules.prescription.allergies_read_before_signing` | The prescriber confirms having read the allergies before signing a prescription | on | on a page |
 | `workflowRules.prescription.unknown_inputs_doctor_may_proceed` | The prescriber may go on when safety information cannot be known | on | on a page |
+| `workflowRules.medication.ward_orders_from_department_stock` | Medicines for admitted patients come from the department's stock, not from the pharmacy | on | on a page |
+| `workflowRules.medication.ward_controlled_from_department_stock` | Controlled medicines for admitted patients also come from the department's stock | off | on a page |
 | `workflowRules.medication.lists_second_person` | Another person approves the prescribing rules and the interaction list | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
@@ -88,6 +92,8 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- 28 December 2026, written and not yet checked on the demo (V1640): a ward order is supplied from department stock and is left out of the pharmacy feed. Not proven with a real database: the stamp on the order, the event, and the pharmacy relay leaving it out. A ward order written before V1640 stays with the pharmacy.
+- A ward order from department stock is not charged to the patient by the pharmacy any more: charging the medicines a ward gives from its own stock is not built.
 - A new hospital must load its medicines list and approve a rule package. Until then a prescription stays a draft and the page says so. Without an approved release time the pharmacy cannot release. The first-day clinical set-up page shows what is missing and who approves it.
 - Without a hospital interaction list nothing is compared. The doctor ticks that they checked the interactions themselves.
 - The clinical rules have no clinical approval from this project. The hospital approves its own.

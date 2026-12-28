@@ -75,10 +75,11 @@ test("TR3: a step refused on its press opens its form with a note about that pre
  assert.match(app,/const \[unpaid,setUnpaid\]=useState\(!!refused&&!\(dialog\.kind==="act"&&dialog\.unfit\)\);/);
 });
 
-test("EQ1, EQ2: an empty equipment register is explained on the fault form; the only name of the technician list is never taken by itself",()=>{
+test("EQ1, EQ2: a fault can be reported with an empty equipment register; the only name of the technician list is never taken by itself",()=>{
  const c=read("components/support-clinics/connections-18.ts"),form=read("components/support-clinics/register/FormDialog.tsx"),types=read("components/support-clinics/register/types.ts");
- assert.match(c,/\{\.\.\.fd\("f0","Asset","Équipement","select",true,assetsIn\),none:NO_ASSET\}/);
- assert.match(c,/const NO_ASSET=b\("No equipment is in the register yet\./);
+ // EQ1, second repair: the form no longer stops at an empty register; "not in the list" is always a choice (tests/fault_without_asset.test.mjs).
+ assert.match(c,/fd\("f0","Asset","Équipement","select",true,\[\.\.\.assetsIn,NOT_LISTED\]\)/);
+ assert.ok(!c.includes("NO_ASSET"));
  assert.match(c,/fd\("tech","Technician","Technicien","select",true,techs\),me\),none:NO_TECH,ask:true\}/);
  assert.match(types,/ask\?:boolean;/);
  assert.match(form,/f\.type==="select"&&f\.req&&!f\.ask&&f\.opts\.length===1/);

@@ -197,18 +197,26 @@ try {
   // An open record stands in its own window in front of the list and the create form, so a person closes it first. The guards of what lies behind
   // it are still checked: with a window open the press goes straight to the control.
   const press = async control => {
-    if (!await page.locator("dialog[open]").count()) return control.click();
+    if (!await page.locator("dialog[open]").count() && await control.isVisible()) return control.click();
     for (let i = 0; i < 100 && await control.isDisabled(); i++) await page.waitForTimeout(20);
     await control.dispatchEvent("click");
   };
   // What lies behind an open window cannot take the keyboard, so there the value is set as the browser would report it.
   const write = async (control, value) => {
-    if (!await page.locator("dialog[open]").count()) return control.fill(value);
+    if (!await page.locator("dialog[open]").count() && await control.isVisible()) return control.fill(value);
     await control.evaluate((node, text) => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), "value").set.call(node, text);
       node.dispatchEvent(new Event("input", { bubbles: true }));
     }, value);
   };
+  // The create form stands in a window that the "Create a record" button of the page head opens. While that window is closed its fields are
+  // not shown: the helpers above then set and press them directly, which checks the same guards.
+  const choose = async (control, option) => {
+    if (await control.isVisible()) return control.selectOption(option);
+    await control.evaluate((node, wanted) => {node.selectedIndex = typeof wanted === "string" ? [...node.options].findIndex(o => o.value === wanted) : wanted.index;node.dispatchEvent(new Event("change", { bubbles: true }));}, option);
+  };
+  const createSubmit = () => page.locator('section[aria-labelledby="create-record-heading"] form button[type="submit"]');
+  const createRetry = () => page.locator("[data-create-retry]");
   // The application asks in its own dialog, never in a dialog of the browser.
   const answer = leave => page.getByRole("button", { name: leave ? /^(?:Discard and continue|Abandonner et continuer)$/ : /^(?:Keep editing|Continuer la saisie)$/ }).click();
   const notice = () => page.locator('[data-module-id] > p[role="alert"]').innerText();
@@ -270,8 +278,8 @@ try {
     }
     await setup(language);state.mode="lost";await release(language).click();await uncertain();
     const beforeHeading=await page.locator("#record-detail-heading").innerText();
-    await write(page.locator("#create-M22-title"),"SEPARATE_CREATE");await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
-    state.mode="ok";await press(page.getByRole("button",{name:createLabel,exact:true}));
+    await write(page.locator("#create-M22-title"),"SEPARATE_CREATE");await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
+    state.mode="ok";await press(createSubmit());
     await page.waitForFunction(()=>document.querySelector("#create-M22-title")?.value==="");
     const emptyFieldCreate={beforeHeading,afterHeading:await page.locator("#record-detail-heading").innerText(),retryVisible:await page.getByRole("button",{name:retryLabel,exact:true}).count()>0,createCommits:state.createCommits};
     if(expectFixed){
@@ -623,13 +631,13 @@ try {
     // The separately hardened create recovery continues to use its own immutable command.
     await setup();
     await write(page.locator("#create-M22-title"),"SYNTHETIC CREATE");
-    await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+    await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     state.mode = "lost";
-    await press(page.getByRole("button", { name: "Create record", exact: true }));
-    await page.getByRole("button", { name: "Retry submitted record", exact: true }).waitFor();
+    await press(createSubmit());
+    await createRetry().waitFor({ state: "attached" });
     const createdCommand = clone(state.posts[0]);
     state.mode = "ok";
-    await press(page.getByRole("button", { name: "Retry submitted record", exact: true }));
+    await press(createRetry());
     await page.waitForFunction(() => document.querySelector("#create-M22-title")?.value === "");
     assert.deepEqual(state.posts[1], createdCommand);
     assert.equal(state.createCommits, 1);
@@ -686,9 +694,9 @@ try {
     // A changed session nonce blocks create before POST even without focus/visibility events.
     await setup();
     await write(page.locator("#create-M22-title"),"OLD_ACTOR_CREATE");
-    await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+    await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-third-session;Secure;Path=/";});
-    await press(page.getByRole("button",{name:"Create record",exact:true}));
+    await press(createSubmit());
     await page.waitForFunction(()=>!document.querySelector("#create-M22-title"));
     assert.equal(state.posts.length,0);groups++;
 
@@ -705,9 +713,9 @@ try {
     // An old-session create acknowledgment cannot repopulate after focus already reset the boundary.
     await setup();
     await write(page.locator("#create-M22-title"),"OLD_SESSION_HELD_CREATE");
-    await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+    await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     const heldCreate={started:deferred(),release:deferred()};state.hold=heldCreate;
-    await press(page.getByRole("button",{name:"Create record",exact:true}));await heldCreate.started.promise;
+    await press(createSubmit());await heldCreate.started.promise;
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-held-create-session;Secure;Path=/";window.dispatchEvent(new Event("focus"));});
     const oldCreateResponse=page.waitForResponse(response=>response.request().method()==="POST"&&response.url().endsWith("/M22/items"));
     heldCreate.release.resolve();await oldCreateResponse;
@@ -719,9 +727,9 @@ try {
       await setup();
       if(scenario.startsWith("create")){
         await write(page.locator("#create-M22-title"),"SESSION_PRIVATE");
-        await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+        await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
         state.mode=scenario==="create-401"?"unauthorized":"refresh-unauthorized";
-        await press(page.getByRole("button",{name:"Create record",exact:true}));
+        await press(createSubmit());
       }else if(scenario.startsWith("transition")){
         await page.locator("#change-M22-sku").fill("SESSION_PRIVATE");state.mode="refresh-unauthorized";await release("en").click();
       }else{

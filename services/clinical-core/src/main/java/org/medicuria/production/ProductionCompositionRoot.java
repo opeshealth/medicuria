@@ -411,7 +411,10 @@ public final class ProductionCompositionRoot {
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
   var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,org.medicuria.nursing.DepartmentLeads.configured(env,cfg.cell(),cfg.tenant(),clock),new NursingModuleGate(env::get),clock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
-  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock,new org.medicuria.registration.NewbornPatients()).withServicePayment(servicePayment);
+  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock,new org.medicuria.registration.NewbornPatients()).withServicePayment(servicePayment)
+    // MA7: a woman admitted in labour gets her visit and her bed in the transaction of the labour.
+    .withLabourAdmission(new org.medicuria.longitudinal.LabourVisits(persistence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),ConsultationVisitOpener.reuseWindow(env.get("MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS"))),
+      new org.medicuria.facility.LabourBedPlacement(new GatedPlacementGuard(encounters,clock,patientGate)));
 
   // M08 reads the active, independently reviewed M30 content when MEDICURIA_M08_CONTENT_* is configured. Otherwise the services refuse (formulary_unavailable, rule_evaluator_unconfigured), even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);
@@ -561,6 +564,9 @@ public final class ProductionCompositionRoot {
    // What a nurse reports to the doctor (V1165): sent to M37 over the MEDICURIA_M06_ALERTS_* connection. Without it the reports are kept and stay "not delivered".
    var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));
+   // A dose given on a ward lowers the stock of its department at the stores (operations V1851). Off unless MEDICURIA_M09_STOCK_* is configured: the doses then stay pending.
+   var doseStock=org.medicuria.doseadministration.DoseStockRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(doseStock!=null)doseStock.start(Duration.ofSeconds(5));
    // The pharmacist's question on a prescription reaches the prescriber's messages, over the same alert connection.
    var pharmacyQuestions=org.medicuria.medication.PharmacyQuestionRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(pharmacyQuestions!=null)pharmacyQuestions.start(Duration.ofSeconds(5));

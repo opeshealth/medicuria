@@ -8,7 +8,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useHospitalWords} from "../../lib/triage/use-hospital-words";
 import {hospitalLabel} from "../../lib/triage/hospital-words";
 import {useCallback,useEffect,useState} from "react";
-import {StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {InFrontDialog,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import "./observation-governance.css";
@@ -161,6 +162,8 @@ export function PolicyReview(){
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [kind,setKind]=useState<(typeof KINDS)[number]>("REFERENCE_RANGE");
  const [code,setCode]=useState(""),[unit,setUnit]=useState(""),[lower,setLower]=useState(""),[upper,setUpper]=useState(""),[maxAge,setMaxAge]=useState(""),[maxFuture,setMaxFuture]=useState("");
+ /** The form that proposes a rule: open in front of the lists, from the button at the top of the page. */
+ const [proposing,setProposing]=useState(false);
  const [sourceRef,setSourceRef]=useState(""),[pop,setPop]=useState(""),[ageFrom,setAgeFrom]=useState(""),[ageTo,setAgeTo]=useState(""),[notes,setNotes]=useState<Record<string,string>>({});
  const busy=phase==="loading"||phase==="saving";
  const readWaiting=useCallback(async()=>{
@@ -208,7 +211,7 @@ export function PolicyReview(){
    const r=await post("/api/clinical/observation-governance/policies",{commandId:clientIntents.id(intent),...body});
    clientIntents.settle(intent,r.status);
    if(r.status!==200){setPhase(phaseFor(r.status));return;}
-   setLookup(code.trim());await history(code.trim());await readWaiting();setMsg(x.proposed);
+   setProposing(false);setLookup(code.trim());await history(code.trim());await readWaiting();setMsg(x.proposed);
   }catch{setPhase("unavailable");}
  },[kind,code,unit,sourceRef,stal,maxAge,maxFuture,lower,upper,pop,ageFrom,ageTo,x.proposed,history,readWaiting]);
  const decide=useCallback(async(id:string,action:"activate"|"reject"|"retire")=>{
@@ -232,7 +235,10 @@ export function PolicyReview(){
      {p.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>;
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-p-h" data-real-screen-id="M06-S03">
   <header><h2 id="m06-p-h">{x.pTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
-  <p role="note">{x.pIntro}</p>
+  {/* The action of the page stands at its top, above the lists; the form opens in front. */}
+  <PanelHead actions={<HeadAction primary hook="m06-propose-rule" label={x.propose} icon={Send} onClick={()=>{setMsg("");setPhase(p=>SHOWN.includes(p)?p:"ready");setProposing(true);}}/>}>
+   <p role="note">{x.pIntro}</p>
+  </PanelHead>
   <ReadState phase={phase} lang={lang} retry={()=>{void readWaiting();if(lookup.trim())void history(lookup.trim());}}/>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{SHOWN.includes(phase)?"":x[phase as Shown]}{msg&&<span> {msg}</span>}</div>
   {waiting&&waiting.length===0&&<p>{x.noneWaiting}</p>}
@@ -244,6 +250,9 @@ export function PolicyReview(){
    <button type="submit" className="button button-secondary" disabled={busy}><History aria-hidden="true"/>{x.history}</button>
   </form>
   {rows.length>0&&table(measurement(lookup),rows)}
+  <InFrontDialog open={proposing} onClose={()=>setProposing(false)} title={x.propose} icon={Send} lang={lang} busy={busy}>
+  {proposing&&!SHOWN.includes(phase)&&<p role="alert">{x[phase as Shown]}</p>}
+  {proposing&&<ReadState phase={phase==="loading"?"ready":phase} lang={lang} retry={()=>{void readWaiting();}}/>}
   <form noValidate onSubmit={e=>{e.preventDefault();void propose();}} aria-label={x.propose}>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{stateLabel(k,lang)}</option>)}</select></label>
    <label>{x.code}<select value={code} onChange={e=>{const units=unitsOf(e.target.value);setCode(e.target.value);setUnit(units.length===1?units[0]:"");}}>
@@ -258,8 +267,9 @@ export function PolicyReview(){
     <label>{x.ageTo}<input value={ageTo} inputMode="numeric" maxLength={4} autoComplete="off" onChange={e=>setAgeTo(e.target.value)}/></label></>}
    <label>{x.sourceRef}<input value={sourceRef} maxLength={300} autoComplete="off" onChange={e=>setSourceRef(e.target.value)}/></label>
    <label>{x.popNote}<input value={pop} maxLength={200} autoComplete="off" onChange={e=>setPop(e.target.value)}/></label>
-   <button type="submit" className="button" disabled={busy}><Send aria-hidden="true"/>{x.propose}</button>
+   <button type="submit" className="button-primary" disabled={busy}><Send aria-hidden="true"/>{x.propose}</button>
   </form>
+  </InFrontDialog>
  </section>;
 }
 

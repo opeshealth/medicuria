@@ -7,6 +7,7 @@
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
+import {PhoneInput} from "../../ui/PhoneInput";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
@@ -366,7 +367,7 @@ export function SentOutTests(){
   {open==="lab"&&<LiveDialog lang={l} title={w.labsAdd} save={l==="fr"?"Envoyer pour approbation":"Send for approval"} busy={busy} onSave={()=>void submitLab()} onClose={close}>
    <Fld id="so-lab-n" label={i?"Nom":"Name"}><input id="so-lab-n" className={f.in} value={lf.n} onChange={e=>setLf({...lf,n:e.target.value})}/></Fld>
    <Fld id="so-lab-d" label={i?"Examens réalisés":"Tests done"}><input id="so-lab-d" className={f.in} value={lf.d} onChange={e=>setLf({...lf,d:e.target.value})}/></Fld>
-   <Fld id="so-lab-t" label={i?"Téléphone":"Telephone"}><input id="so-lab-t" type="tel" className={f.in} value={lf.t} onChange={e=>setLf({...lf,t:e.target.value})}/></Fld>
+   <Fld id="so-lab-t" label={i?"Téléphone":"Telephone"}><PhoneInput id="so-lab-t" className={f.in} value={lf.t} onValueChange={t=>setLf({...lf,t})}/></Fld>
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
   <div className={css.bar} role="group" aria-label={w.soLabel}>

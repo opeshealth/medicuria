@@ -102,6 +102,8 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  },[screen]);
  useEffect(()=>{void refresh();},[refresh]);
  useAutoRefresh(()=>refresh(true),state==="ready"&&!busy);
+ /** The form of a new access request: open in front of the list, from the button of the page head. */
+ const [asking,setAsking]=useState(false);
  const submit=async()=>{
   const permissions=f.perms.split(",").map(x=>x.trim()).filter(Boolean);
   const ok=uuid.test(f.actor)&&permissions.length>0&&f.from&&f.until&&f.valid&&
@@ -112,7 +114,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
    const r=await call("POST","requests",{body:{actorId:f.actor,permissions,
     shiftFrom:new Date(facilityInputToIso(f.from)).toISOString(),shiftUntil:new Date(facilityInputToIso(f.until)).toISOString(),validUntil:new Date(facilityInputToIso(f.valid)).toISOString()}});
    if(!r.ok){setFormError(refusal(lang,r.code));return;}
-   setNotice({ok:true,text:t.ok});await refresh(true);
+   setAsking(false);setNotice({ok:true,text:t.ok});await refresh(true);
   }finally{setBusy(false);}
  };
  const decide=async(row:RequestRow,approve:boolean)=>{
@@ -151,7 +153,8 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [grantPage,setGrantPage]=useState(0);const [auditPage,setAuditPage]=useState(0);
  const grantsAt=pageOf(grantList.shown,grantPage,LIST_PAGE),auditAt=pageOf(audit,auditPage,LIST_PAGE);
  const empty=(filtered:boolean)=>({kind:"empty" as const,message:filtered?t.noMatch:t.none});
- return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={screen==="M33-S03"?t.lead03:t.lead05}>
+ return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={screen==="M33-S03"?t.lead03:t.lead05}
+  acts={screen==="M33-S03"?<button type="button" className="button-primary b" aria-haspopup="dialog" data-open-create="" onClick={()=>{setFormError("");setAsking(true);}}><Plus aria-hidden="true"/><span>{t.newRequest}</span></button>:undefined}>
   {dialog}
   {screen==="M33-S03"&&<>
    <Panel title={t.requests}>
@@ -170,7 +173,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
      ]}/>
     </TabPanel>
    </Panel>
-   <Panel title={t.newRequest}>
+   <InFrontDialog open={asking} onClose={()=>setAsking(false)} title={t.newRequest} icon={Plus} lang={lang} busy={busy}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.newRequest} columns={2}>
@@ -190,7 +193,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} busy={busy}/>
      </FormSection>
     </form>
-   </Panel>
+   </InFrontDialog>
    <Panel title={t.manage} description={t.manageNote}>
     {keeps&&<div className={styles.actions}>
      <Button icon={Download} disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</Button>

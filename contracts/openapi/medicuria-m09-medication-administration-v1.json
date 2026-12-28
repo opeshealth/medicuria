@@ -387,9 +387,10 @@
        "AWAITING",
        "RELEASED",
        "HANDED_OVER",
+       "DEPARTMENT_STOCK",
        null
       ],
-      "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. Null: unknown. Display only; it refuses nothing."
+      "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. DEPARTMENT_STOCK: the order never goes to the pharmacy, the ward gives it from the stock of the department (hospital rule medication.ward_orders_from_department_stock). Null: unknown. Display only; it refuses nothing."
      },
      "witnessRequired": {
       "type": [
@@ -1988,9 +1989,10 @@
                "AWAITING",
                "RELEASED",
                "HANDED_OVER",
+               "DEPARTMENT_STOCK",
                null
               ],
-              "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. Null: unknown. Display only; it refuses nothing."
+              "description": "AWAITING: the pharmacy has not released the order (drawn as Awaiting pharmacy). RELEASED: a release was authorised. HANDED_OVER: the medicine left the pharmacy. DEPARTMENT_STOCK: the order never goes to the pharmacy, the ward gives it from the stock of the department (hospital rule medication.ward_orders_from_department_stock). Null: unknown. Display only; it refuses nothing."
              },
              "witnessRequired": {
               "type": [

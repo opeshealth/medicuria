@@ -111,7 +111,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  /** A value chosen beforehand stands first in its list, so it is chosen even while the list is still being read. */
  const known=(id:string,all:Opt[]):Opt[]=>[all.find(o=>o[0]===id)??[id,String(row?.title??"")],...all.filter(o=>o[0]!==id)];
  const fields:FieldSpec[]=form.fields.filter(f=>f.type!=="note").map(f=>({name:f.k,label:fill(fr?f.fr:f.en),
-  type:f.type==="area"?"textarea":f.type==="check"?"checkbox":f.type==="select"?"select":f.type==="number"?"number":f.type==="date"?"date":"text",
+  type:f.type==="area"?"textarea":f.type==="check"?"checkbox":f.type==="select"?"select":f.type==="number"?"number":f.type==="date"?"date":f.k==="tel"?"tel":"text", // the supplier's telephone: the one phone box
   value:prefill[f.k],
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),

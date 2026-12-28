@@ -62,7 +62,7 @@ How settings work: [configuration](../04-configuration.md).
 - Receives: patient and device match asked from M36.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
-- Doses come from prescribing (M08). Medicines come from pharmacy (M13).
+- Doses come from prescribing (M08). The medicines of an admitted patient come from the stock of the department (stores, M22: Department stock) while the hospital rule `workflowRules.medication.ward_orders_from_department_stock` is on, which is the default; with the rule off, and for an order written before 28 December 2026, they come from pharmacy (M13).
 - The encounter and bed come from M04; allergies from M07.
 
 ## Done when
@@ -78,6 +78,9 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- 28 December 2026, written and not yet checked on the demo: a dose of an order supplied from department stock no longer says "Awaiting pharmacy" on the round (`pharmacyState` DEPARTMENT_STOCK).
+- 28 December 2026, written and not yet checked on the demo: a dose recorded as given lowers the stock of the department by itself. The event `MedicationAdministered` now also carries the medicine (formulary entry and name), the dose and its unit, the encounter, the ward of the patient's bed, the hospital number of the patient, the nurse and who supplies the order (`supplySource`); `MedicationAdministrationCorrected` carries the supplier and the corrected dose. `DoseStockRelay` sends the doses of orders supplied from department stock to the stores (operations M22, `POST .../department-stock/doses`, right `m22:dose_use`), with the event id as the key, so a dose is counted once; a medicine the family brought takes nothing. An outage of the stores keeps the event waiting. See stores for the rules of the stock book.
+- Not proven: the relay against a running stores service, and the events written before this change (they carry no supplier, so the relay marks them done without a call).
 - A new hospital must approve its rules for giving medicines (how early, how late, which privilege). Until then every dose is refused.
 - Bedside scanning with real scanners is not proven.
 - Automatic tests use invented data; they are not hospital approval.

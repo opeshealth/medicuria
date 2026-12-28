@@ -1,7 +1,8 @@
 "use client";
 import {rememberPatientNumbers,patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
+import {PhoneInput} from "../../../components/ui/PhoneInput";
 import {DateInput} from "../../../components/ui/DateInput";
-import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarDays,FolderOpen,House,KeyRound,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -9,6 +10,7 @@ import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mj
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
+import {LIVE_SEARCH_WAIT_MS,liveSearch} from "../../../lib/registry/live-search.ts";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
 import {Button,Field,FormActions,FormSection,Panel,StateMessage,WorklistTable,type Column,type StateProps} from "../../../components/dashboards/kit";
@@ -100,45 +102,41 @@ function PatientLookup({locale}:{locale:Locale}){
  const [query,setQuery]=useState(""),[dob,setDob]=useState(""),[phone,setPhone]=useState("");
  const [matches,setMatches]=useState<Match[]>([]);
  const [status,setStatus]=useState<"idle"|"loading"|"invalid"|"signin"|"denied"|"unavailable"|"ready">("idle");
- const ctrl=useRef<AbortController|null>(null);
- const erase=useCallback(()=>{ctrl.current?.abort();setMatches([]);setQuery("");setDob("");setPhone("");setStatus("idle");},[]);
+ // Search while typing: after a short pause, from two letters; the search before it is cancelled and its answer is never shown under newer words.
+ const live=useMemo(()=>liveSearch(async(body:Record<string,string>,signal:AbortSignal):Promise<{status:"signin"|"denied"|"unavailable"|"ready";matches:Match[]}>=>{
+  // The registry serves search as POST "search" with the text in the body (never the URL); it matches on the patient number, or on legal name and date of birth.
+  const r=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,
+   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},body:JSON.stringify(body)});
+  if(r.status===401)return {status:"signin",matches:[]};
+  if(r.status===403||r.status===404)return {status:"denied",matches:[]};
+  if(!r.ok)return {status:"unavailable",matches:[]};
+  const dto:unknown=await r.json();
+  rememberPatientNumbers(dto);
+  const raw=Array.isArray(dto)?dto:Array.isArray((dto as {items?:unknown[]})?.items)?(dto as {items:unknown[]}).items:[];
+  return {status:"ready",matches:raw.map((row:unknown)=>{
+   const x=(row&&typeof row==="object"?row:{}) as Record<string,unknown>;
+   const full=String(x.fullName??([x.givenName,x.familyName].filter(Boolean).join(" ")||x.displayName||"")).trim();
+   return {
+    id:String(x.patientId??x.id??""),
+    mrn:x.mrn?String(x.mrn):x.identifier?String(x.identifier):undefined,
+    fullName:full||undefined,
+    birthDate:x.birthDate?String(x.birthDate):x.dateOfBirth?String(x.dateOfBirth):undefined,
+    status:x.identityStatus?String(x.identityStatus):x.status?String(x.status):undefined
+   };
+  }).filter(x=>x.id)};
+ },{searching:on=>{if(on)setStatus("loading");},answer:found=>{setMatches(found.matches);setStatus(found.status);},failed:()=>setStatus("unavailable")}),[]);
+ const erase=useCallback(()=>{live.cancel();setMatches([]);setQuery("");setDob("");setPhone("");setStatus("idle");},[live]);
  useEffect(()=>{
   window.addEventListener("medicuria:session-reset",erase);
-  return ()=>{ctrl.current?.abort();window.removeEventListener("medicuria:session-reset",erase);};
- },[erase]);
- const search=useCallback(async()=>{
-  ctrl.current?.abort();setMatches([]);
-  const q=query.trim();
-  if(!q&&!dob&&!phone){setStatus("invalid");return;}
-  const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
-  try{
-   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on the patient number, or on legal name and date of birth.
-   if(!q&&!dob){setStatus("invalid");return;}
-   const r=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,
-    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-    body:JSON.stringify(patientNumberSearch(q)??{...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
-   if(ctl.signal.aborted)return;
-   if(r.status===401){setStatus("signin");return;}
-   if(r.status===403||r.status===404){setStatus("denied");return;}
-   if(!r.ok){setStatus("unavailable");return;}
-   const dto:unknown=await r.json();
-   rememberPatientNumbers(dto);
-   if(ctl.signal.aborted)return;
-   const raw=Array.isArray(dto)?dto:Array.isArray((dto as {items?:unknown[]})?.items)?(dto as {items:unknown[]}).items:[];
-   setMatches(raw.map((row:unknown)=>{
-    const x=(row&&typeof row==="object"?row:{}) as Record<string,unknown>;
-    const full=String(x.fullName??([x.givenName,x.familyName].filter(Boolean).join(" ")||x.displayName||"")).trim();
-    return {
-     id:String(x.patientId??x.id??""),
-     mrn:x.mrn?String(x.mrn):x.identifier?String(x.identifier):undefined,
-     fullName:full||undefined,
-     birthDate:x.birthDate?String(x.birthDate):x.dateOfBirth?String(x.dateOfBirth):undefined,
-     status:x.identityStatus?String(x.identityStatus):x.status?String(x.status):undefined
-    };
-   }).filter(x=>x.id));
-   setStatus("ready");
-  }catch{if(!ctl.signal.aborted)setStatus("unavailable");}
- },[query,dob,phone]);
+  return ()=>{live.cancel();window.removeEventListener("medicuria:session-reset",erase);};
+ },[erase,live]);
+ /** asked: Enter or the Search button, which search at once and say what is missing; typing waits, and stays quiet until two letters (or a patient number, or a date of birth) are there. */
+ const search=useCallback((asked:boolean,words:string=query,born:string=dob)=>{
+  setMatches([]);
+  const q=words.trim(),numbered=patientNumberSearch(q);
+  if((!q&&!born)||(!asked&&!numbered&&!born&&q.length<2)){live.type(null);setStatus(asked?"invalid":"idle");return;}
+  live.type(numbered??{...(q?{legalName:q}:{}),...(born?{dateOfBirth:born}:{})},asked?0:LIVE_SEARCH_WAIT_MS);
+ },[query,dob,live]);
  const none="—";
  const columns:Column<Match>[]=[
   {key:"name",label:t(locale,"Patient","Patient"),render:m=><strong>{m.fullName??t(locale,"Name not shown","Nom non affiché")}</strong>},
@@ -150,17 +148,17 @@ function PatientLookup({locale}:{locale:Locale}){
  const state:StateProps|undefined=status==="loading"?{kind:"loading",message:t(locale,"Searching for patients.","Recherche des patients.")}
   :status==="signin"?{kind:"login",message:t(locale,"Your session has ended. Sign in again to continue.","Votre session est terminée. Reconnectez-vous pour continuer.")}
   :status==="denied"?{kind:"denied",message:t(locale,"Your role cannot search for patients. Ask the administrator if you need it.","Votre rôle ne permet pas de rechercher des patients. Adressez-vous à l’administrateur si nécessaire.")}
-  :status==="unavailable"?{kind:"unavailable",lang:locale,onRetry:()=>void search(),message:t(locale,"The search could not be done. Check the connection and try again.","La recherche n’a pas pu être effectuée. Vérifiez la connexion et réessayez.")}
+  :status==="unavailable"?{kind:"unavailable",lang:locale,onRetry:()=>search(true),message:t(locale,"The search could not be done. Check the connection and try again.","La recherche n’a pas pu être effectuée. Vérifiez la connexion et réessayez.")}
   :matches.length===0?{kind:"empty",message:t(locale,"No patient matches. Check the spelling or try another detail.","Aucun patient ne correspond. Vérifiez l’orthographe ou essayez un autre critère.")}:undefined;
  return <>
-  <form className="form-stack" autoComplete="off" noValidate onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();void search();}}>
+  <form className="form-stack" autoComplete="off" noValidate onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();search(true);}}>
    <FormSection legend={t(locale,"Find a patient","Trouver un patient")} columns={2}>
     <Field label={t(locale,"Name or record number","Nom ou numéro de dossier")} lang={locale} wide
      error={status==="invalid"?t(locale,"Enter a name, a record number, a date of birth or a phone number.","Saisissez un nom, un numéro de dossier, une date de naissance ou un téléphone."):null}>
-     <input type="search" value={query} maxLength={120} autoCapitalize="off" spellCheck={false} onChange={e=>{ctrl.current?.abort();setQuery(e.target.value);setStatus("idle");}}/>
+     <input type="search" value={query} maxLength={120} autoCapitalize="off" autoComplete="off" spellCheck={false} data-live-search="" onChange={e=>{setQuery(e.target.value);search(false,e.target.value,dob);}}/>
     </Field>
-    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><DateInput type="date" value={dob} onChange={e=>{setDob(e.target.value);setStatus("idle");}}/></Field>
-    <Field label={t(locale,"Phone number","Téléphone")} lang={locale} optional><input type="tel" value={phone} onChange={e=>{setPhone(e.target.value);setStatus("idle");}}/></Field>
+    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><DateInput type="date" value={dob} onChange={e=>{setDob(e.target.value);search(false,query,e.target.value);}}/></Field>
+    <Field label={t(locale,"Phone number","Téléphone")} lang={locale} optional><PhoneInput value={phone} onValueChange={v=>{setPhone(v);setStatus("idle");}}/></Field>
     <FormActions primary={t(locale,"Search","Rechercher")} icon={<UserRoundSearch aria-hidden="true"/>} busy={status==="loading"} busyLabel={t(locale,"Searching","Recherche")}
      secondary={<Button icon={X} onClick={erase}>{t(locale,"Clear","Effacer")}</Button>}/>
    </FormSection>

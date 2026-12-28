@@ -132,6 +132,14 @@ services:
       MEDICURIA_M01_OPERATIONS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_M01_OPERATIONS_CLIENT_ID: medicuria-synthetic-m01-operations
       MEDICURIA_M01_OPERATIONS_CLIENT_SECRET_FILE: /run/medicuria/m01_operations_client_secret
+      # A dose given on a ward lowers the stock of its department at the stores (DoseStockRelay; init/round3-links.sh makes the client with
+      # m22:dose_use only; the actor id arrives in service.env). operations-core needs its migration V1851 first.
+      MEDICURIA_M09_STOCK_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_M09_STOCK_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_M09_STOCK_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M09_STOCK_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_M09_STOCK_CLIENT_ID: medicuria-synthetic-m09-stock
+      MEDICURIA_M09_STOCK_CLIENT_SECRET_FILE: /run/medicuria/m09_stock_client_secret
       # A merged or restored patient record is told to the programmes service (init/round3-links.sh makes the client; the actor id arrives in
       # service.env). It is marked synthetic like every record of this stack.
       MEDICURIA_M01_PROGRAMMES_ORIGIN: https://programmes-api-synthetic.test:8443

@@ -2,8 +2,8 @@
    "copy the drawing's CSS verbatim"). Sizes, paddings, radii, font sizes and colours are the drawing's own values; a token is used only where
    its value is identical (--border #D9E0E7, --muted #526174, --link #0B4AA2, --navy #073656, --selected-bg #E8F0FE, --surface-subtle #F3F5F7,
    --danger/-bg, --warning/-bg, --success/-bg, --neutral-bg #EDF1F5, --neutral-fg #475569, --border-strong #CBD2D5, --text #172B4D,
-   --nav-selected #1F6F94). The drawing places its cards on a 1242 px wide page; from 1200 px that page is drawn at its size and zoomed to the
-   width available. Below 1200 px the same cards stack in the drawn order. */
+   --nav-selected #1F6F94). The drawing places its cards on a 1242 px wide page; from 1200 px the cards stand in a grid that takes the width
+   available (see the desktop block). Below 1200 px the same cards stack in the drawn order. */
 .lhHome{display:flex;flex-direction:column;gap:14px;color:var(--text);font-family:var(--font-ui);min-width:0}
 .lhHome ul{list-style:none;margin:0;padding:0}
 .lhHome svg{color:inherit}
@@ -146,52 +146,34 @@ a.lhAlert:hover{filter:brightness(.95)}
  .lhQuick>div{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
-/* Desktop: the drawing's page. Each card at its drawn place in drawing pixels on its 1242 px page; the page is zoomed to the width available, as the drawing scales its own page. */
+/* Desktop (owner, 28 December 2026: every screen fits any desktop width; docs/spec/styling.md, Desktop widths). The drawn page is no longer a
+   1242 px canvas zoomed to the window: the same cards stand in a grid of sixteen columns that takes the width the home has, at the drawn type
+   sizes. Where the home is 1180 px or wider the rows are the drawing's (welcome and four counts; queue, workload, equipment; recent, stock,
+   alerts, in the drawn 4:3:3:3:3 and 8:4:4 shares); narrower (a 1280 px window beside the sidebar) the welcome and the two lists take a whole
+   row and the side cards stand in pairs. The lists scroll inside their cards so a long queue never leaves the side cards empty. The zoom the
+   page script still writes on the canvas is held at 1. */
 @media(min-width:1200px){
- .lhCanvas{display:block;position:relative;width:1242px;height:804px}
- .lhCanvas>section{position:absolute;padding:0}
- .lhCanvas>section.lhWelcome{left:0;top:0;width:298px;height:121px;padding:13px 26px}
- .lhCanvas>section.lhKpi{top:0;width:218px;height:121px}
- .lhCanvas>section.lhKpi[data-k="0"]{left:302px}
- .lhCanvas>section.lhKpi[data-k="1"]{left:528px}
- .lhCanvas>section.lhKpi[data-k="2"]{left:764px}
- .lhCanvas>section.lhKpi[data-k="3"]{left:1000px}
- .lhCanvas>section.lhQuick{left:0;top:135px;width:100%;height:127px}
- .lhCanvas>section.lhQueue{left:0;top:275px;width:602px;height:278px}
- .lhCanvas>section.lhWorkload{left:616px;top:275px;width:302px;height:278px}
- .lhCanvas>section.lhEquipment{left:931px;top:275px;width:311px;height:278px}
- .lhCanvas>section.lhRecent{left:0;top:567px;width:602px;height:237px}
- .lhCanvas>section.lhStock{left:616px;top:567px;width:268px;height:237px}
- .lhCanvas>section.lhAlerts{left:897px;top:567px;width:345px;height:237px}
- /* Inside a card, the drawing's absolute places. */
- .lhCanvas header{display:block}
- .lhCanvas header .lhH{position:absolute;left:16px;top:13px}
- .lhCanvas header .lhLink{position:absolute;right:14px;top:7px}
- .lhKpiLink{display:block;position:absolute;inset:0;padding:0;min-height:0}
- .lhKpiIcon{position:absolute;left:15px;top:14px}
- .lhKpiText>span{position:absolute;left:93px;top:17px}
- .lhKpiText>strong{position:absolute;left:93px;top:40px}
- .lhKpiText>small{position:absolute;left:93px;top:88px}
- .lhQuick>div{position:absolute;left:14px;right:21px;top:35px;margin:0;grid-template-columns:repeat(8,minmax(0,1fr))}
- .lhQueue .lhChips{position:absolute;left:16px;top:38px;margin:0;flex-wrap:nowrap}
- .lhQueue .lhScroll{position:absolute;left:12px;right:12px;top:78px;height:192px}
- .lhQueue .lhTable{min-width:0}
- .lhWorkload>div{display:block;margin:0}
- .lhRing{position:absolute;left:14px;top:74px}
- .lhLegend{position:absolute;left:168px;width:118px;top:64px}
- .lhTrend{display:block;position:absolute;left:142px;right:4px;top:52px}
+ .lhHome{container-type:inline-size}
+ .lhCanvas{grid-template-columns:repeat(16,minmax(0,1fr));width:auto;height:auto;zoom:1!important}
+ .lhCanvas>section.lhKpi{grid-column:span 4}
+ .lhCanvas>section:is(.lhWorkload,.lhEquipment,.lhStock,.lhAlerts){grid-column:span 8}
+ .lhQuick>div{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .lhKpiText>span{white-space:normal;overflow-wrap:break-word}
+ .lhQueue .lhTable,.lhRecent .lhTable{min-width:0}
+ .lhTrend{display:block;position:absolute;right:12px;top:52px}
  .lhTrend[data-wide]{display:none}
- /* Critical results at the top of the drawn alerts card, scrolling with its list. */
+ .lhQueue .lhScroll,.lhRecent .lhScroll,.lhAlerts>div{max-height:clamp(192px,34vh,420px);overflow:auto}
+ /* Critical results at the top of the alerts card, scrolling with its list. */
  .lhAlerts>div>section.lhCritical{border:0;border-radius:0;padding:0 0 8px}
  .lhAlerts .lhCritical h2{font-size:12px;margin-bottom:6px}
  .lhAlerts .lhCritical h2 svg{width:17px;height:17px}
  .lhAlerts .lhCritical ul{font-size:12px;line-height:1.3}
- .lhEquipment .lhEmpty{position:absolute;left:12px;right:12px;top:44px;margin:0}
- .lhMachines{position:absolute;left:12px;right:12px;top:44px;margin:0}
- .lhStock .lhEmpty,.lhStockRows{position:absolute;left:16px;right:16px;top:44px;margin:0}
- .lhRecent .lhScroll{position:absolute;left:12px;right:12px;top:40px;bottom:8px}
- .lhRecent .lhTable{min-width:0}
- .lhAlerts>div{position:absolute;left:14px;right:14px;top:44px;bottom:4px;overflow:auto;margin:0}
+ @container (min-width:1180px){
+  .lhCanvas>section.lhWelcome{grid-column:span 4}
+  .lhCanvas>section.lhKpi{grid-column:span 3}
+  .lhCanvas>section:is(.lhQueue,.lhRecent){grid-column:span 8}
+  .lhCanvas>section:is(.lhWorkload,.lhEquipment,.lhStock,.lhAlerts){grid-column:span 4}
+ }
 }
 /* Below the drawn page (1200px) the drawn small type and 32px controls give way to the shared helper size and 44px targets, as on the pharmacy home.
    The avatar repeats its class because globals.css sets the drawing's own .av with the weight of three classes and one element. */

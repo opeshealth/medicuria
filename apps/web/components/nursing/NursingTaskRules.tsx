@@ -9,7 +9,8 @@ import {uuidV4} from "../../lib/uuid";
 import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,Check,Plus,RefreshCw,X} from "lucide-react";
-import {Field,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {Field,FormSection,InFrontDialog,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -72,6 +73,8 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
  const [rows,setRows]=useState<Json[]|null>(null),[failure,setFailure]=useState<"denied"|"failed"|null>(null);
  const [f,setF]=useState(EMPTY),[note,setNote]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [denied,setDenied]=useState<Set<string>>(()=>new Set());
+ /** The form that proposes a rule: open in front of the list, from the button of the panel head. */
+ const [proposing,setProposing]=useState(false);
  const staff=useStaffDirectory();
  const {ask,dialog}=useConfirmDialog(lang);
  /** One command id per proposal content, kept until the service accepts it, so a retry after a lost answer is a replay. */
@@ -98,7 +101,7 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
   const body:Json={categorySystem:f.system.trim(),categoryCode:f.code.trim(),graceSeconds:grace*60,critical:f.critical,requiresVerification:f.verify,sourceRef:f.source.trim(),...(f.critical?{escalateAfterSeconds:(esc as number)*60}:{})};
   const key=JSON.stringify(body);
   const commandId=(pending.current[key]??=uuidV4());
-  void send("propose","policies",{commandId,...body},()=>{delete pending.current[key];setF(EMPTY);});
+  void send("propose","policies",{commandId,...body},()=>{delete pending.current[key];setF(EMPTY);setProposing(false);});
  };
  const decide=async(p:Json,activate:boolean)=>{
   if(!activate&&!note.trim()){setNotice(t.needNote);return;}
@@ -113,7 +116,9 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
  const mins=(s:unknown)=>typeof s==="number"?Math.round(s/60)+" "+t.minutes:"—";
  const live=(rows??[]).filter(p=>p.status==="PROPOSED"||p.status==="ACTIVE");
  return <section className={styles.panel} aria-labelledby="ntr-title">
-  <h2 id="ntr-title">{t.title}</h2><p className={styles.muted}>{t.lead}</p>
+  <PanelHead actions={!listOnly&&!denied.has("propose")?<HeadAction primary hook="ntr-propose" label={t.propose} icon={Plus} onClick={()=>{setNotice("");setProposing(true);}}/>:undefined}>
+   <h2 id="ntr-title">{t.title}</h2><p className={styles.muted}>{t.lead}</p>
+  </PanelHead>
   {failure?<div className={styles.unread}><StateMessage kind={failure==="denied"?"denied":"error"} message={failure==="denied"?t.denied:t.failed}/>{failure==="failed"&&<button type="button" className={actions.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}</div>
    :!rows?<StateMessage kind="loading" message={t.loading}/>:!live.length?<StateMessage kind="empty" message={t.empty}/>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.category}</th><th>{t.grace}</th><th>{t.critical}</th><th>{t.verify}</th><th>{t.source}</th><th>{t.status}</th><th></th></tr></thead>
@@ -130,7 +135,10 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
       :<button type="button" disabled={busy||denied.has("review")} onClick={()=>void retire(p)}><Ban aria-hidden="true"/>{t.retire}</button>}
       {denied.has("review")&&<p className={styles.muted}>{t.noRole}</p>}</td></tr>)}</tbody></table></div>}
   {live.some(p=>p.status==="PROPOSED")&&<Field lang={lang} label={t.note} hint={t.noteHint}><input id="ntr-note" value={note} maxLength={300} autoComplete="off" onChange={e=>setNote(e.target.value)}/></Field>}
-  {!listOnly&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+  <div aria-live="polite">{!proposing&&notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {!listOnly&&<InFrontDialog open={proposing} onClose={()=>setProposing(false)} title={t.propose} icon={Plus} lang={lang} busy={busy}>
+  {proposing&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <FormSection legend={t.propose} columns={2}>
     <Field lang={lang} label={t.system} required hint={t.systemHint}><input id="ntr-system" value={f.system} maxLength={190} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,system:e.target.value}))}/></Field>
     <Field lang={lang} label={t.code} required hint={t.codeHint}><input id="ntr-code" value={f.code} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,code:e.target.value}))}/></Field>
@@ -142,8 +150,7 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
    </FormSection>
    <div className={styles.actions}><button type="submit" className={styles.primaryAction} disabled={busy||denied.has("propose")}><Plus aria-hidden="true"/>{t.submit}</button></div>
    {denied.has("propose")&&<p className={styles.muted}>{t.noRole}</p>}
-  </form>}
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  </form></InFrontDialog>}
   {dialog}
  </section>;
 }

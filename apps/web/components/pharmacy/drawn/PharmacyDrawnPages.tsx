@@ -49,6 +49,8 @@ import {medicineLabel} from "./prints-doc";
 import {PrintPreview} from "../../print/PrintPreview";
 import type {PrintDoc} from "../../print/print-doc";
 import {NotReceived} from "./NotReceived";
+import {DispenseSheet} from "./DispenseSheet";
+import {sheetFits} from "../../../lib/pharmacy/dispense-sheet.mjs";
 import {DecideClaimForm} from "./SupplierClaims";
 import {MedicineList} from "./MedicineList";
 import {countScope,type DocData,type DocId} from "./prints-data";
@@ -139,7 +141,7 @@ export function useQueue(){
  };
  // Stock reserved and nobody else has to check: the hand-over of the same prescription opens at once, in the same drawer, instead of a second search in the list.
  const goOn=async(r:Row,m:string)=>{toast(m);const next=readyNow(await get<Row[]>("queue"),s(r.orderRef),s(r.productCode),stageOf);if(next)disp(next);else drawer.close();setTick(n=>n+1);};
- const disp=(r:Row)=>{
+ const disp=(r:Row,/** The step-by-step form of this one line, also where the one-screen sheet would open. */classic?:boolean)=>{
   // The doctor's stop comes first. Before the release the pharmacist settles it here; after the release two people do, under Exceptions.
   if(isId(r.orderStopId)){drawer.open({title:<>{say("Stop requested","Arrêt demandé")} · <PatientOf r={r}/></>,body:<StopForm r={r} med={med} done={m=>{drawer.close();toast(m);setTick(n=>n+1);}}/>});return;}
   // After the release a stop is a problem two people settle: its own drawer opens here, on the exception of that dispense.
@@ -149,6 +151,8 @@ export function useQueue(){
   if(st==="Handed over"&&isId(r.latestDispenseId)){setLabelFor(s(r.latestDispenseId));return;}
   // A problem opens as itself, not as the list it stands in.
   if(st==="Exception"){drawer.open({title:<>{say("Problem","Problème")} · <PatientOf r={r}/></>,body:s(r.latestDispenseStatus)==="DENIED"?<DeniedRelease r={r} patient={nameOf(r,names)} done={settled}/>:<StopException r={r} patient={nameOf(r,names)} done={settled}/>});return;}
+  // One screen for the whole prescription of the patient, when nothing is open for this line (lib/pharmacy/dispense-sheet.mjs); "Step by step" there opens the form below.
+  if(!classic&&st==="To verify"&&sheetFits(r)&&rows){drawer.open({title:<>{say("Dispense","Dispenser")} · <PatientOf r={r}/></>,wide:true,body:<DispenseSheet key={s(r.patientRef)+" "+s(r.orderRef)} first={r} rows={rows} med={med} sameNote={sameNote(r)} onStepByStep={x=>disp(x,true)} onChanged={()=>setTick(n=>n+1)} label={(id,close)=><LabelPreview id={id} onClose={close} med={med}/>}/>});return;}
   drawer.open({title:<>{drawerTitle(st,say)} · <PatientOf r={r}/></>,body:<>{sameNote(r)}<DispenseDrawer key={s(r.orderRef)+" "+s(r.latestDispenseId)+" "+st} row={r} med={med} onDone={(m,handOverNow)=>{if(handOverNow){void goOn(r,m);return;}drawer.close();toast(m);setTick(n=>n+1);}} onLabel={id=>setLabelFor(id)} onCare={kind=>care(kind,r)}/></>});
  };
  return {raw,rows,names,sameNote,med,disp,care,drawer,refresh:()=>setTick(n=>n+1),labelFor,setLabelFor};

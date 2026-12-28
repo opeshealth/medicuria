@@ -489,6 +489,7 @@ public final class StockRequestService {
      + "WHERE cell_id=? AND facility_id=? AND actor_id=?", a.cell(), a.facility(), a.actor()))
     roles.put((String) m.get("unit_code"), (String) m.get("role"));
    Set<String> medicines = FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", MedicineRequestService.SETTING_UNITS);
+   boolean everyUnit = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", MedicineRequestService.SETTING_EVERY_UNIT) == 1;
    List<Map<String, Object>> out = new ArrayList<>();
    for (var u : jdbc.queryForList("SELECT unit_code AS \"unitCode\",name_en AS en,name_fr AS fr "
      + "FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND active ORDER BY unit_code",
@@ -501,7 +502,7 @@ public final class StockRequestService {
     // Setting laboratory_may_request_stock = 0: the unit is still shown, so its earlier requests can be read, but the forms offer no new request.
     m.put("requestsOff", LAB_UNIT.equals(u.get("unitCode")) && !settingOn(a, SETTING_LAB_MAY_REQUEST));
     // Setting medicine_request_units: the pages offer the medicine request to the units it names.
-    m.put("mayRequestMedicines", medicines.contains((String) u.get("unitCode")));
+    m.put("mayRequestMedicines", everyUnit || medicines.contains((String) u.get("unitCode")));
     out.add(m);
    }
    return out;
@@ -993,10 +994,10 @@ public final class StockRequestService {
     if (got < issued) shortDelivery = true;
     jdbc.update("UPDATE medicuria_operations.stock_request_lines SET quantity_received=? WHERE request_id=? AND line_no=?",
       got, requestId, lineNo);
-    // Drawn: what arrived goes into the department's cupboard, when the item has a par level there. A receipt is final, so it counts once.
-    if (got > 0) jdbc.update("UPDATE medicuria_operations.stock_par_levels SET cupboard_quantity=LEAST(cupboard_quantity+?,1000000000),"
-      + "updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_id=? AND active",
-      got, a.actor(), a.cell(), a.facility(), r.get("unit_code"), l.get("stock_item_id"));
+    // What arrived goes into the stock of the department and its book (V1850), whether or not the item has a par level there; the cupboard figure of a
+    // par level is that quantity, and PostgreSQL keeps the two equal. A receipt is final, so it counts once.
+    if (got > 0) DepartmentStockService.receivedItem(jdbc, a, (String) r.get("unit_code"), (UUID) l.get("stock_item_id"), (String) l.get("title"),
+      (String) l.get("unit"), got, no);
    }
    for (Long lineNo : wanted.keySet()) {
     Boolean known = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_request_lines "

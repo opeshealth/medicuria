@@ -37,6 +37,17 @@ public final class StayReads {
   }
  }
  /**
+  * The patient's visit in progress that was touched at or after {@code since}, the most recent first; null when there is none. Asked when a woman
+  * is admitted in labour, to continue her visit instead of opening a second one.
+  */
+ public static UUID visitInProgress(Connection c,UUID tenant,UUID facility,UUID patient,Instant since)throws SQLException{
+  try(PreparedStatement p=c.prepareStatement("SELECT i.encounter_id FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=? AND i.stage='ACTIVE' AND i.updated_at>=? "
+   +"ORDER BY i.updated_at DESC,i.encounter_id LIMIT 1")){
+   p.setQueryTimeout(5);p.setObject(1,tenant);p.setObject(2,facility);p.setObject(3,patient);p.setTimestamp(4,Timestamp.from(since));
+   try(ResultSet r=p.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
+  }
+ }
+ /**
   * Until when this visit was a stay: {@link Instant#MAX} while a bed is held, else the end of the last stay or the recorded time of death,
   * null when there was neither. A closed visit still takes what was observed before that moment.
   */

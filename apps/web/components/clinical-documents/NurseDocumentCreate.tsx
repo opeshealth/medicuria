@@ -11,7 +11,7 @@
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useRef,useState} from "react";
-import {Check,FileSignature,PenLine,X} from "lucide-react";
+import {Check,FileSignature,Loader2,PenLine,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
@@ -26,7 +26,7 @@ export type NurseDocumentKind="nursing"|"transfer"|"discharge";
 export const DOCUMENT_CREATE_TEXT={
  en:{nursing:"Nursing note",transfer:"Transfer note",discharge:"Discharge instructions",
   visit:"Visit",chooseVisit:"Choose the visit",title:"Title",body:"Text",destination:"Receiving ward or facility",reason:"Reason for transfer",followUp:"Follow-up (appointment or contact)",
-  save:"Save draft",sign:"Sign",saving:"Saving…",cancel:"Cancel",close:"Close",
+  save:"Save draft",sign:"Sign",saving:"Saving…",signing:"Signing…",cancel:"Cancel",close:"Close",
   eVisit:"Choose the visit first",eBody:"Write the text",eDestination:"Write where the patient is going",eReason:"Write the reason for the transfer",
   savedDraft:"Draft saved. It is in the list below; sign it when it is complete.",signedNote:"Signed. Open it in the list below to print it.",
   signRefused:"The draft is saved, but it was not signed: the hospital asks for a second person's review, or your job has no right to sign. Tell the ward manager.",
@@ -36,7 +36,7 @@ export const DOCUMENT_CREATE_TEXT={
   lost:"The answer did not arrive. Press Save draft again: nothing is written twice.",conflict:"The visit changed while writing. Press Save draft again."},
  fr:{nursing:"Note infirmière",transfer:"Fiche de transfert",discharge:"Consignes de sortie",
   visit:"Consultation",chooseVisit:"Choisir la consultation",title:"Titre",body:"Texte",destination:"Service ou établissement destinataire",reason:"Motif du transfert",followUp:"Suivi (rendez-vous ou contact)",
-  save:"Enregistrer le brouillon",sign:"Signer",saving:"Enregistrement…",cancel:"Annuler",close:"Fermer",
+  save:"Enregistrer le brouillon",sign:"Signer",saving:"Enregistrement…",signing:"Signature en cours…",cancel:"Annuler",close:"Fermer",
   eVisit:"Choisissez d’abord la consultation",eBody:"Écrivez le texte",eDestination:"Écrivez la destination du patient",eReason:"Écrivez le motif du transfert",
   savedDraft:"Brouillon enregistré. Il est dans la liste ci-dessous ; signez-le quand il est complet.",signedNote:"Signé. Ouvrez-le dans la liste ci-dessous pour l’imprimer.",
   signRefused:"Le brouillon est enregistré, mais il n’a pas été signé : l’hôpital demande la relecture d’une deuxième personne, ou votre poste n’a pas le droit de signer. Prévenez le responsable du service.",
@@ -56,6 +56,8 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  const [body,setBody]=useState("");
  const [extra1,setExtra1]=useState(""),[extra2,setExtra2]=useState("");
  const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState("");
+ /** Which button was pressed: it keeps its words and shows the turning mark while the work is under way. under: set at the press itself, so a second press before the page is drawn again does nothing. */
+ const [signing,setSigning]=useState(false),under=useRef(false);
  const [savedNote,setSavedNote]=useState<string|null>(null),[signed,setSigned]=useState(false);
  const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
@@ -97,7 +99,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   cmd!.revision=j.revision as number;cmd!.next+=1;return j.revision as number;
  }
  async function save(sign:boolean){
-  if(busy)return;
+  if(busy||under.current)return;
   if(!encounter){setBad("visit");setToast(t.eVisit);return;}
   if(kind==="transfer"){
    if(!extra1.trim()){setBad("x1");setToast(t.eDestination);document.getElementById("ndc-x1")?.focus();return;}
@@ -110,7 +112,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   const named=(title.trim()||TITLES[kind][L]).slice(0,160);
   const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
-  setBusy(true);setToast("");setBad("");
+  under.current=true;setSigning(sign);setBusy(true);setToast("");setBad("");
   try{
    if(cmd.revision===null){
     const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
@@ -126,8 +128,9 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
    }
    setSavedNote(cmd.noteId);setSigned(sign);intent.current=null;onSaved?.();
   }catch{setToast(t.lost);}
-  finally{if(alive.current)setBusy(false);}
+  finally{under.current=false;if(alive.current)setBusy(false);}
  }
+ const turning=<Loader2 className={styles.spin} aria-hidden="true" data-busy-mark=""/>;
  return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save(true);}} data-nurse-document-create={kind}>
   <h3><PenLine aria-hidden="true"/>{t[kind]}</h3>
   {visits.phase==="failed"?<p role="alert">{t.loadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.noVisits}</p>:null}
@@ -153,8 +156,9 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   <p role="status" aria-live="polite">{toast}</p>
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.close:t.cancel}</button>
-   {!savedNote&&<><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(false)}><Check aria-hidden="true"/>{t.save}</button>
-    <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><FileSignature aria-hidden="true"/>{busy?t.saving:t.sign}</button></>}
+   {!savedNote&&<><button type="button" className="button-secondary" disabled={busy&&signing} aria-busy={(busy&&!signing)||undefined} onClick={()=>void save(false)}>{busy&&!signing?turning:<Check aria-hidden="true"/>}{busy&&!signing?t.saving:t.save}</button>
+    {/* Busy is not disabled: the pressed button keeps its colour and its words ("Signing…") beside the turning mark; save() ignores a second press. */}
+    <button type="submit" className="button-primary" disabled={busy&&!signing} aria-busy={(busy&&signing)||undefined}>{busy&&signing?turning:<FileSignature aria-hidden="true"/>}{busy&&signing?t.signing:t.sign}</button></>}
   </div>
  </form>;
 }

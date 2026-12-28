@@ -15,7 +15,8 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {api,uuid} from "../../lib/scheduling/client";
 import type {StaffDirectory} from "../../lib/hr/staff-directory";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
-import {Field,FormActions,FormSection} from "../dashboards/kit";
+import {Field,FormActions,FormSection,InFrontDialog} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {ResourceSelect,resourceName,type ResourceList} from "./pickers";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
@@ -78,6 +79,8 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
  const [message,setMessage]=useState("");
  const [stale,setStale]=useState(false);
  const [tick,setTick]=useState(0);
+ /** The form that links a staff member: open in front of the lists, from the button of the panel head. */
+ const [linking,setLinking]=useState(false);
  const intents=useRef<Record<string,string>>({});
 
  useEffect(()=>{
@@ -117,7 +120,7 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
    const idempotencyKey=(intents.current[intent]??=uuidV4());
    const r=await api<{status?:string}>("POST","staff-resources",{body,idempotencyKey});
    if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete intents.current[intent];
-   if(r.ok){setMessage(t.done);setPick({staffRef:"",resourceId:""});setTick(n=>n+1);return;}
+   if(r.ok){setMessage(t.done);setPick({staffRef:"",resourceId:""});setLinking(false);setTick(n=>n+1);return;}
    if(r.error==="offline"){setMessage(t.offline);return;}
    // Someone else changed this link after it was read: show the latest version, never a generic refusal.
    if(isStale(r.status,r.error)){setStale(true);setTick(n=>n+1);return;}
@@ -127,9 +130,11 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
  const existing=maps?.find(m=>m.staffRef===pick.staffRef);
 
  return <section className="form-stack" aria-labelledby="m02-roster-title" data-roster-panel>
-  <h2 id="m02-roster-title">{t.title}</h2>
-  <p className={styles.muted}>{t.intro}</p>
-  <StaleBanner lang={lang} show={stale}/>
+  <PanelHead actions={<HeadAction primary hook="m02-link-staff" label={t.link} icon={Link2} onClick={()=>{setMessage("");setStale(false);setLinking(true);}}/>}>
+   <h2 id="m02-roster-title">{t.title}</h2>
+   <p className={styles.muted}>{t.intro}</p>
+  </PanelHead>
+  <StaleBanner lang={lang} show={stale&&!linking}/>
 
   <FormSection legend={t.shifts} columns={2}>
    <ResourceSelect label={t.resource} lang={lang} list={resources} value={resourceId} onChange={setResourceId}/>
@@ -165,6 +170,8 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
      {m.active?<UserRoundX aria-hidden="true"/>:<UserRoundCheck aria-hidden="true"/>}{m.active?t.switchOff:t.switchOn}<span className="visually-hidden">: {nameOf(m.staffRef)}</span></button></td></tr>)}</tbody>
   </table></div>}
 
+  <InFrontDialog open={linking} onClose={()=>setLinking(false)} title={t.link} icon={Link2} lang={lang} busy={busy}>
+  {linking&&<><StaleBanner lang={lang} show={stale}/>{message&&<p className={styles.notice} role="alert">{message}</p>}</>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void save(pick.staffRef,pick.resourceId,true,existing?.version??0);}}>
    <FormSection legend={t.link} columns={2} note={t.linkNote}>
     <Field label={t.staff} lang={lang} required><select value={pick.staffRef} onChange={e=>setPick(p=>({...p,staffRef:e.target.value}))}>
@@ -174,7 +181,8 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
    </FormSection>
    <FormActions primary={t.save} icon={<Link2 aria-hidden="true"/>} busy={busy} busyLabel={t.saving} disabled={!online||!maps}/>
   </form>
-  {message&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
+  </InFrontDialog>
+  {message&&!linking&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
  </section>;
 }
 export default RosterPanel;

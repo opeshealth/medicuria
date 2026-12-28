@@ -123,17 +123,20 @@ async function M02(page, lang) {
   await open(page, "M02-S05", lang);
   // The page opens on the drawn list; the form for a new service is behind "All steps of this page".
   await page.locator("a.button-secondary").filter({ hasText: lang === "fr" ? "Toutes les étapes de cette page" : "All steps of this page" }).click();
+  // The forms of that page open in front, from the buttons of the page head (page actions stand in the head, never under the list).
+  await page.locator('[data-head-action="m02-add-resource"]').click();
   const rc = page.getByLabel(t.resourceCode); await rc.fill(code);
   await page.getByLabel(t.resourceType).first().selectOption("CLINIC"); // the desk's Service list shows clinics and imaging
   const made = awaitResponse(page, r => /\/api\/scheduling\/proxy\/resources$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.addResource }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: t.addResource }).click();
   const res = await made;
   if (![200, 201].includes(res.status())) throw new Error(`resource create ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   const resourceId = (await res.json()).id;
   if (!resourceId) throw new Error("resource create returned no id");
   // 09:00 at the hospital (Africa/Douala) in two days, on the drawn date boxes, which take the ISO form as well.
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 2 * 86400e3));
-  const slotForm = page.locator("form").filter({ has: page.getByRole("button", { name: t.publish, exact: true }) });
+  await page.locator('[data-head-action="m02-publish"]').click();
+  const slotForm = page.locator("dialog[open] form").filter({ has: page.getByRole("button", { name: t.publish, exact: true }) });
   await slotForm.locator("select").first().selectOption(resourceId);
   const when = slotForm.locator('[data-date-input="datetime-local"] input[type="text"]');
   await when.nth(0).fill(`${day}T09:00`);
@@ -367,12 +370,15 @@ async function M04admission(page, lang) {
   if (!wardId) throw new Error("seeded ward not visible to the ward manager");
   await page.locator("button", { hasText: "SYN-W1" }).first().click();
   const bedCode = `SYN-${lang}-${uniq}`.toUpperCase();
+  // The forms of the ward panel open in front, from the buttons of its head (page actions stand in the head, never under the list).
+  await page.locator('[data-head-action="ward-add-bed"]').click();
   await page.locator("#wa-code").fill(bedCode);
   const bed = awaitResponse(page, r => /\/api\/beds\/proxy\/bed\//.test(r.url()) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.createBed, exact: true }).click();
   const bedRes = await bed;
   if (bedRes.status() !== 201) throw new Error(`bed create answered ${bedRes.status()}: ${(await bedRes.text()).slice(0, 200)}`);
   const bedId = await page.locator("[data-created-bed]").getAttribute("data-created-bed", { timeout: 10000 });
+  await page.locator('[data-head-action="ward-give-access"]').click();
   await page.locator("#wa-staff").fill(e2eId("WARD"));
   await page.locator("#wa-priv").selectOption("ADMIT");
   const grant = await clickAwaiting(page, t.grantWard, "/staff-grants");
@@ -457,6 +463,8 @@ async function M21(page, lang) {
   await page.waitForTimeout(1200);
   // The operations workbench takes its language from the browser locale (fr-FR context) or its own switch; verify rather than assume.
   await waitUntil(page, l => document.documentElement.lang === l, lang, 10000);
+  // The create form opens in front, from the "Create a record" button of the page head.
+  await page.locator("[data-open-create]").click({ timeout: 10000 });
   const input = page.locator('input[name="title"]').first();
   await input.waitFor({ timeout: 10000 });
   await input.fill(title);

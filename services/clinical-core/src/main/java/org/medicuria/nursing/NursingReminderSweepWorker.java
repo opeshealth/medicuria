@@ -45,6 +45,9 @@ public final class NursingReminderSweepWorker {
   var beds=new org.medicuria.facility.BedOccupancyJdbc(connections);
   List<UUID> done=new ArrayList<>(new NursingTaskJdbc(connections,new NursingContext.Placement(beds),shifts,beds,ref).escalateOverdue(a,BATCH,clock.instant()));
   done.addAll(new NursingTaskReminders(connections::open,ref).remindDue(a,BATCH,clock.instant()));
+  // V1642: a handover given to a ward that nobody accepted in time is told to the head nurse. A failure here never hides the two above.
+  try{done.addAll(new NursingHandoverJdbc(connections,new NursingContext.Placement(beds),shifts,beds,ref).flagLate(a,BATCH,clock.instant()));}
+  catch(NursingDb.Refused late){LOG.log(System.Logger.Level.WARNING,"M10 late handovers not told: "+late.code());}
   return done;
  }
  private static boolean blank(String s){return s==null||s.isBlank();}

@@ -26,7 +26,8 @@ import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import rd from "./reception-drawn.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {facilityInputToIso,Badge,FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {facilityInputToIso,Badge,FacilityDateTimeInput,Field,FormSection,FormActions,InFrontDialog,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
+import {HeadAction} from "../ui/PanelHead";
 import {sessionMemory} from "../../lib/ui/session-memory";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -275,6 +276,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const wanted=useRef<string|undefined>(undefined);
  // What the DetailPanel shows: the opened row ("row") or the page's new-record form ("form"). The list behind keeps its place.
  const [panel,setPanel]=useState<"row"|"form"|null>(null);
+ // Clinic slots (M02-S05): the form open in front of the lists (a new resource, an open time, or recurring times), from the buttons of the page head.
+ const [setupForm,setSetupForm]=useState<null|"resource"|"publish"|"recurrence">(null);
+ const openSetup=(next:"resource"|"publish"|"recurrence")=>{setErrors({});setMessage("");setStale(false);setSetupForm(next);};
  // An appointment handed over from another screen opens in the panel once, when its row has loaded.
  const openHanded=useRef(false);
  // Appointment status filter, kept in the URL (?status=) so it survives a reload.
@@ -511,7 +515,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
     setMessage(refusedMessage(t.error,result.error,lang));return;
    }
-   setDirty(false);
+   setDirty(false);setSetupForm(null);
    if(route==="appointments"&&result.data.id&&uuid.test(result.data.id)){
     writeHandoff({appointmentId:result.data.id});setBooked(result.data.id);
    }
@@ -663,6 +667,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions+" "+rd.acts}>
     <button type="button" onClick={()=>{setErrors({});setMessage("");setPanel("form");}}>
      {screen==="M02-S02"?<><CalendarPlus aria-hidden="true"/>{t.newAppointment}</>:<><Hourglass aria-hidden="true"/>{t.createWait}</>}</button></div>}
+   {/* Clinic slots: the create actions of the page, in the page head. Each form opens in front; none stands under the list. */}
+   {state==="ready"&&screen==="M02-S05"&&<div className="button-row" data-head-actions="">
+    <HeadAction primary hook="m02-add-resource" label={t.addResource} icon={PackagePlus} onClick={()=>openSetup("resource")}/>
+    <HeadAction hook="m02-publish" label={t.publish} icon={CalendarPlus} onClick={()=>openSetup("publish")}/>
+    <HeadAction hook="m02-recurrence" label={t.recurrence} icon={Repeat} onClick={()=>openSetup("recurrence")}/>
+   </div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
@@ -987,8 +997,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <datalist id="m02-zones">{(typeof Intl.supportedValuesOf==="function"?Intl.supportedValuesOf("timeZone"):[]).map(z=><option key={z} value={z}/>)}</datalist>
      </FormSection>
      <FormActions primary={t.setZone} icon={<Clock aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <InFrontDialog open={setupForm==="resource"} onClose={()=>setSetupForm(null)} title={t.addResource} icon={PackagePlus} lang={lang} busy={busy}>
+    {setupForm==="resource"&&feedback}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();addResource();}}>
-     <h2>{t.addResource}</h2><RequiredNote lang={lang}/>
+     <RequiredNote lang={lang}/>
      <FormSection legend={t.addResource} columns={2} note={t.roster}>
       <OfferedOperationsPicker kind="SERVICE" lang={lang} id="res-offered" onPick={(x,_name,code)=>{change("resourceCode")(code);change("nameEn")(x.labelEn);change("nameFr")(x.labelFr??"");}}/>
       <Field label={t.resourceCode} lang={lang} required error={errors.resourceCode}><input value={form.resourceCode} autoComplete="off" onChange={e=>change("resourceCode")(e.target.value.toUpperCase())}/></Field>
@@ -1001,6 +1013,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.qualification} lang={lang} error={errors.qualification}><input value={form.qualification} autoComplete="off" onChange={e=>change("qualification")(e.target.value.toUpperCase())}/></Field>
      </FormSection>
      <FormActions primary={t.addResource} icon={<PackagePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    </InFrontDialog>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();saveNames();}} data-scheduling-resource-names>
      <h2>{t.nameResource}</h2>
      <FormSection legend={t.nameResource} columns={2}>
@@ -1009,16 +1022,19 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.nameFr} lang={lang} error={errors.renameFr}><input value={form.renameFr} maxLength={120} autoComplete="off" onChange={e=>change("renameFr")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.saveNames} icon={<Boxes aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <InFrontDialog open={setupForm==="publish"} onClose={()=>setSetupForm(null)} title={t.publish} icon={CalendarPlus} lang={lang} busy={busy}>
+    {setupForm==="publish"&&feedback}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();publishSlot();}}>
-     <h2>{t.publish}</h2>
      <FormSection legend={t.publish} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
       <FacilityDateTimeInput label={t.start} lang={lang} required value={form.startsAt} onChange={change("startsAt")}/>
       <FacilityDateTimeInput label={t.end} lang={lang} required value={form.endsAt} onChange={change("endsAt")}/>
      </FormSection>
      <FormActions primary={t.publish} icon={<CalendarPlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    </InFrontDialog>
+    <InFrontDialog open={setupForm==="recurrence"} onClose={()=>setSetupForm(null)} title={t.recurrence} icon={Repeat} lang={lang} busy={busy}>
+    {setupForm==="recurrence"&&feedback}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();expand();}}>
-     <h2>{t.recurrence}</h2>
      <FormSection legend={t.recurrence} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
       <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
@@ -1028,6 +1044,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><DateInput type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.expand} icon={<Repeat aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    </InFrontDialog>
     <RosterPanel lang={lang} resources={resources} staff={staff} online={online} when={when}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void showOpen();}}>
      <h2>{t.availability}</h2>
@@ -1047,6 +1064,6 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <p role="status">{t.noSlots}</p>)}
    </>}
   </div>}
-  {state==="ready"&&!panelShown&&feedback}
+  {state==="ready"&&!panelShown&&!setupForm&&feedback}
  </section>;
 }

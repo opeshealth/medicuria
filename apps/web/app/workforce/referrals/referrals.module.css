@@ -1,6 +1,6 @@
 /* Written for referrals, now also used by allergies, diagnoses, beds, encounters, medicines and notifications. Check those screens too before
    changing a class. */
-.root{max-width:1320px;margin:0;color:var(--text)}
+.root{max-width:var(--content-dashboard-max);margin:0;color:var(--text)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .head h1{font-size:1.75rem;line-height:1.286;margin:9px 0 15px}
 .eyebrow{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:750}
@@ -18,7 +18,7 @@
  outline:2px solid var(--focus);outline-offset:2px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .tableWrap{overflow-x:auto;max-width:100%;border:1px solid var(--border);border-radius:8px}
-.table{border-collapse:collapse;width:100%;min-width:540px;text-align:left;font-size:14px}
+.table{composes:list-look from global;border-collapse:collapse;width:100%;min-width:540px;text-align:left;font-size:14px}
 .table th,.table td{padding:10px 12px;border-bottom:1px solid var(--border)}
 .table th{background:var(--subtle)}
 .table td{overflow-wrap:anywhere}

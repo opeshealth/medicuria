@@ -7,6 +7,8 @@ import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {RefusalState} from "../app-shell/RefusalState";
 import {DateInput} from "../ui/DateInput";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
+import {InFrontDialog} from "../dashboards/kit";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {bff,reason,uuid} from "../../lib/clinical-bff";
@@ -154,35 +156,47 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
  const t=dict[lang];
  const [codes,setCodes]=useState<GovernedCode[]|null>(null),[failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [g,setG]=useState({codeKind:"IDENTIFIER_SYSTEM",code:"",labelEn:"",labelFr:"",issuerRequired:false,reasonCode:""});
+ /** The form that proposes a code: open in front of the list, from the button of the panel head. */
+ const [proposing,setProposing]=useState(false);
  const load=useCallback(async()=>{const r=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");if(r.ok){setCodes(r.data.items);setFailed(false);}else{setCodes(null);setFailed(true);}},[]);
  useEffect(()=>{void load();},[load]);
  const post=async(route:string,body:object)=>{
-  if(!g.reasonCode){setNotice(t.govNeed);return;}
+  if(!g.reasonCode){setNotice(t.govNeed);return false;}
   setBusy(true);setNotice("");
   // One commandId per intent (route + inputs), also sent as the Idempotency-Key: a retry after a lost answer replays, never duplicates.
   const plain={reasonCode:g.reasonCode,...body},intent=requestIntent("POST","registry/"+route,plain),commandId=clientIntents.id(intent);
   try{const r=await bff("registry","POST",route,{body:{commandId,...plain},idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
    setNotice(r.ok?t.saved:refusedMessage(t.refused,r.error,lang));if(r.ok)await load();
+   return r.ok;
   }finally{setBusy(false);}
  };
  return <div className={styles.panel} data-m01-code-governance="">
-  <h2>{t.govTitle}</h2><p className={styles.muted}>{t.standardNote}</p><p className={styles.muted}>{t.govNote}</p>
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {/* The actions of the panel stand in its head, above the list; the form that proposes a code opens in front. */}
+  <PanelHead actions={<>
+   <HeadAction primary hook="m01-code-propose" label={t.propose} icon={Plus} disabled={busy} onClick={()=>{setNotice("");setProposing(true);}}/>
+   {/* Setting m01.registration.defaultAttributeCodes: proposes only the codes this hospital never had; a different person approves each one. */}
+   <button className="button-secondary" type="button" disabled={busy||codes===null} data-m01-propose-usual="" onClick={()=>void post("attribute-code-defaults",{})}><Plus aria-hidden="true"/><span>{t.proposeUsual}</span></button></>}>
+   <h2>{t.govTitle}</h2><p className={styles.muted}>{t.standardNote}</p><p className={styles.muted}>{t.govNote}</p>
+  </PanelHead>
+  <div aria-live="polite">{!proposing&&notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {/* Every decision of this list carries its reason: chosen here, above the list. */}
+  <div className={styles.grid}><label className={styles.field} htmlFor="gv-reason">{t.govReason}<select id="gv-reason" value={g.reasonCode} onChange={e=>setG(s=>({...s,reasonCode:e.target.value}))}><option value="">{t.choose}</option>{Object.entries(t.reasons).map(([code,word])=><option key={code} value={code}>{word}</option>)}</select></label></div>
   {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.kindCode}</th><th>{t.code}</th><th>{t.label}</th><th>{t.labelFr}</th><th>{t.status}</th><th></th></tr></thead>
     <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{stateLabel(c.status,lang)}</td>
      <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}><X className={ps.icon} size={20} aria-hidden="true"/>{t.reject}</button></>:c.installed?(codes!.some(x=>x.status==="PROPOSED"&&x.codeKind===c.codeKind&&x.code===c.code)?null:<button type="button" disabled={busy} data-m01-ask-remove="" onClick={()=>void post("attribute-codes",{codeKind:c.codeKind,code:c.code,labelEn:c.labelEn,labelFr:c.labelFr,issuerRequired:c.issuerRequired})}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.askRemove}</button>):<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}
+  <InFrontDialog open={proposing} onClose={()=>setProposing(false)} title={t.propose} icon={Plus} lang={lang} busy={busy}>
+  {proposing&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="gv-kind">{t.kindCode}<select id="gv-kind" value={g.codeKind} onChange={e=>setG(s=>({...s,codeKind:e.target.value,issuerRequired:false}))}><option value="IDENTIFIER_SYSTEM">{t.system}</option><option value="CONTACT_USE">{t.use}</option></select></label>
    <Text id="gv-code" label={t.code} value={g.code} onChange={v=>setG(s=>({...s,code:v}))}/>
    <Text id="gv-en" label={t.label} value={g.labelEn} onChange={v=>setG(s=>({...s,labelEn:v}))}/>
    <Text id="gv-fr" label={t.labelFr} value={g.labelFr} onChange={v=>setG(s=>({...s,labelFr:v}))}/>
-   <label className={styles.field} htmlFor="gv-reason">{t.govReason}<select id="gv-reason" value={g.reasonCode} onChange={e=>setG(s=>({...s,reasonCode:e.target.value}))}><option value="">{t.choose}</option>{Object.entries(t.reasons).map(([code,word])=><option key={code} value={code}>{word}</option>)}</select></label></div>
+   <label className={styles.field} htmlFor="gv-reason-new">{t.govReason}<select id="gv-reason-new" value={g.reasonCode} onChange={e=>setG(s=>({...s,reasonCode:e.target.value}))}><option value="">{t.choose}</option>{Object.entries(t.reasons).map(([code,word])=><option key={code} value={code}>{word}</option>)}</select></label></div>
   {g.codeKind==="IDENTIFIER_SYSTEM"&&<label className={styles.field} htmlFor="gv-iss"><span><input id="gv-iss" type="checkbox" checked={g.issuerRequired} onChange={e=>setG(s=>({...s,issuerRequired:e.target.checked}))}/> {t.issuerReq}</span></label>}
-  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired})}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button>{" "}
-   {/* Setting m01.registration.defaultAttributeCodes: proposes only the codes this hospital never had; a different person approves each one. */}
-   <button className={act.secondary} type="button" disabled={busy||codes===null} data-m01-propose-usual="" onClick={()=>void post("attribute-code-defaults",{})}><Plus className={ps.icon} size={20} aria-hidden="true"/>{t.proposeUsual}</button></div>
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired}).then(ok=>{if(ok){setProposing(false);setG(s=>({...s,code:"",labelEn:"",labelFr:"",issuerRequired:false}));}})}><Send aria-hidden="true"/><span>{t.propose}</span></button></div>
+  </InFrontDialog>
  </div>;
 }
 

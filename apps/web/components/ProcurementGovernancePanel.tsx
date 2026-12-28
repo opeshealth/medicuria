@@ -9,7 +9,7 @@ import {stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {useT} from "./OpsLang";
-import {Outcome,Table,isWhole,message,useItems,useRead,useRun,whole,type Call,type Row} from "./ProcurementExtPanel";
+import {Outcome,PanelAction,Table,isWhole,message,useItems,useRead,useRun,whole,type Call,type Row} from "./ProcurementExtPanel";
 import {Check,FilePlus,ListChecks,Send} from "lucide-react";
 import actions from "./shared-pickers/actions.module.css";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
@@ -44,7 +44,7 @@ export function ProcurementCodeDatalists({call}:{call:Call}){
 function PolicySection({call:rawCall}:{call:Call}){
  const call=useIntentCall(rawCall);
  const {t,lang}=useT();
- const {notice,error,busy,run}=useRun();
+ const state=useRun(),{notice,error,busy,run}=state;
  const [policy,setPolicy]=useState<Policy|null>(null);
  const [err,setErr]=useState("");
  const [p,setP]=useState({minQuotes:"",reason:""});
@@ -56,36 +56,43 @@ function PolicySection({call:rawCall}:{call:Call}){
  useEffect(()=>{load();},[load]);
  return <section aria-labelledby="m21-policy-heading">
   <h5 id="m21-policy-heading">{t("m21g.policy")}</h5>
+  {/* The actions of this panel: in its head, above the lists; each form opens in front. */}
+  <div className="button-row" data-head-actions="">
+   <PanelAction label={t("m21g.propose")} title={t("m21g.policy")+" · "+t("m21g.propose")} icon={Send} state={state}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
+      const min=p.minQuotes.trim();
+      await call(BASE+"policy",{method:"POST",body:{commandId:uuidV4(),reason:p.reason.trim(),minQuotes:min===""?null:whole(min)}});
+      setP({minQuotes:"",reason:""});await load();
+     },t(policy?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t("m21g.propose")} columns={2}>
+      <Field label={t("m21g.minQuotes")} lang={lang}><input value={p.minQuotes} type="number" min={1} max={20} step={1} inputMode="numeric" onChange={e=>setP(o=>({...o,minQuotes:e.target.value}))}/></Field>
+      <Field label={t("m21g.reason")} lang={lang} required wide><input value={p.reason} maxLength={500} onChange={e=>setP(o=>({...o,reason:e.target.value}))}/></Field>
+     </FormSection>
+     <FormActions primary={t("m21g.propose")} icon={<Send size={20} aria-hidden="true"/>} busy={busy} disabled={!p.reason.trim()||(p.minQuotes.trim()!==""&&!(Number(p.minQuotes)>=1&&Number(p.minQuotes)<=20))}/>
+    </form>
+   </PanelAction>
+   <PanelAction label={t("m21g.activate")} title={t("m21g.policy")+" · "+t("m21g.activate")} icon={Check} state={state}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
+      await call(BASE+"policy/"+whole(a.version)+"/activate",{method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
+      setA({version:"",reason:""});await load();
+     },t("m21g.activated"));}}>
+     <FormSection legend={t("m21g.activate")} columns={2}>
+      <Field label={t("m21g.version")} lang={lang} required><select value={a.version} onChange={e=>setA(o=>({...o,version:e.target.value}))}>
+       <option value="">{lang==="fr"?"Choisir une proposition en attente":"Select a pending proposal"}</option>
+       {(policy?.versions??[]).filter(v=>!v.activated).map(v=><option key={String(v.version)} value={String(v.version)}>{String(v.version)+" · "+t("m21g.minQuotes")+": "+(v.min_quotes===null?t("m21g.notSet"):String(v.min_quotes))+" · "+String(v.reason??"")}</option>)}</select></Field>
+      <Field label={t("m21g.reason")} lang={lang} required><input value={a.reason} maxLength={500} onChange={e=>setA(o=>({...o,reason:e.target.value}))}/></Field>
+     </FormSection>
+     <FormActions primary={t("m21g.activate")} icon={<Check size={20} aria-hidden="true"/>} busy={busy} disabled={!isWhole(a.version)||!a.reason.trim()}/>
+    </form>
+   </PanelAction>
+  </div>
   <Outcome notice={notice} error={err?t("m21g.unavailable",{detail:err}):error}/>
   {policy&&<>
    <p className={styles.caption}>{t("m21g.policyState",{version:policy.activeVersion===null?t("m21g.notSet"):String(policy.activeVersion),min:policy.minQuotes===null?t("m21g.notSet"):String(policy.minQuotes)})}</p>
    <h6>{t("m21g.versions")}</h6><Table rows={policy.versions} label={t("m21g.versions")}/>
    <h6>{t("m21g.audit")}</h6><Table rows={policy.audit} label={t("m21g.audit")}/>
   </>}
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    const min=p.minQuotes.trim();
-    await call(BASE+"policy",{method:"POST",body:{commandId:uuidV4(),reason:p.reason.trim(),minQuotes:min===""?null:whole(min)}});
-    setP({minQuotes:"",reason:""});await load();
-   },t(policy?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
-   <RequiredNote lang={lang}/>
-   <FormSection legend={t("m21g.propose")} columns={2}>
-    <Field label={t("m21g.minQuotes")} lang={lang}><input value={p.minQuotes} type="number" min={1} max={20} step={1} inputMode="numeric" onChange={e=>setP(o=>({...o,minQuotes:e.target.value}))}/></Field>
-    <Field label={t("m21g.reason")} lang={lang} required wide><input value={p.reason} maxLength={500} onChange={e=>setP(o=>({...o,reason:e.target.value}))}/></Field>
-   </FormSection>
-   <FormActions primary={t("m21g.propose")} icon={<Send size={20} aria-hidden="true"/>} busy={busy} disabled={!p.reason.trim()||(p.minQuotes.trim()!==""&&!(Number(p.minQuotes)>=1&&Number(p.minQuotes)<=20))}/>
-  </form>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(BASE+"policy/"+whole(a.version)+"/activate",{method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
-    setA({version:"",reason:""});await load();
-   },t("m21g.activated"));}}>
-   <FormSection legend={t("m21g.activate")} columns={2}>
-    <Field label={t("m21g.version")} lang={lang} required><select value={a.version} onChange={e=>setA(o=>({...o,version:e.target.value}))}>
-     <option value="">{lang==="fr"?"Choisir une proposition en attente":"Select a pending proposal"}</option>
-     {(policy?.versions??[]).filter(v=>!v.activated).map(v=><option key={String(v.version)} value={String(v.version)}>{String(v.version)+" · "+t("m21g.minQuotes")+": "+(v.min_quotes===null?t("m21g.notSet"):String(v.min_quotes))+" · "+String(v.reason??"")}</option>)}</select></Field>
-    <Field label={t("m21g.reason")} lang={lang} required><input value={a.reason} maxLength={500} onChange={e=>setA(o=>({...o,reason:e.target.value}))}/></Field>
-   </FormSection>
-   <FormActions primary={t("m21g.activate")} icon={<Check size={20} aria-hidden="true"/>} busy={busy} disabled={!isWhole(a.version)||!a.reason.trim()}/>
-  </form>
  </section>;
 }
 
@@ -93,7 +100,7 @@ function PolicySection({call:rawCall}:{call:Call}){
 function CodeSetSection({call:rawCall}:{call:Call}){
  const call=useIntentCall(rawCall);
  const {t,lang}=useT();
- const {notice,error,busy,run}=useRun();
+ const state=useRun(),{notice,error,busy,run}=state;
  const [view,setView]=useState<CodeSets|null>(null);
  const [err,setErr]=useState("");
  const empty={codeSet:SETS[0],code:"",labelEn:"",labelFr:"",reason:"",retire:false};
@@ -108,6 +115,44 @@ function CodeSetSection({call:rawCall}:{call:Call}){
  const setOptions=SETS.map(s=><option key={s} value={s}>{setName(s,lang)}</option>);
  return <section aria-labelledby="m21-codes-heading">
   <h5 id="m21-codes-heading">{t("m21g.codeSets")}</h5>
+  {/* The actions of this panel: in its head, above the lists; each form opens in front. */}
+  <div className="button-row" data-head-actions="">
+   <PanelAction label={t("m21g.propose")} title={t("m21g.codeSets")+" · "+t("m21g.propose")} icon={FilePlus} state={state}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
+      await call(BASE+"code-sets/"+p.codeSet+"/codes",{method:"POST",body:{commandId:uuidV4(),code:p.code.trim(),active:!p.retire,
+       labelEn:p.labelEn.trim()||null,labelFr:p.labelFr.trim()||null,reason:p.reason.trim()}});
+      setP(empty);await load();
+     },t(view?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t("m21g.propose")} columns={2}>
+      <Field label={t("m21g.set")} lang={lang} required><select value={p.codeSet} onChange={e=>setP(o=>({...o,codeSet:e.target.value}))}>{setOptions}</select></Field>
+      <Field label={t("m21g.code")} lang={lang} required error={p.code&&!CODE.test(p.code.trim())?(lang==="fr"?"Lettres, chiffres, point, tiret ou soulignement.":"Letters, digits, dot, dash or underscore."):null}>
+       <input value={p.code} maxLength={64} onChange={e=>setP(o=>({...o,code:e.target.value}))}/></Field>
+      <Field label={t("m21g.labelEn")} lang={lang} required={!p.retire}><input value={p.labelEn} maxLength={160} onChange={e=>setP(o=>({...o,labelEn:e.target.value}))}/></Field>
+      <Field label={t("m21g.labelFr")} lang={lang} required={!p.retire}><input value={p.labelFr} maxLength={160} onChange={e=>setP(o=>({...o,labelFr:e.target.value}))}/></Field>
+      <Field label={t("m21g.reason")} lang={lang} required wide><input value={p.reason} maxLength={500} onChange={e=>setP(o=>({...o,reason:e.target.value}))}/></Field>
+      <CheckField label={t("m21g.retire")} lang={lang} checked={p.retire} onChange={v=>setP(o=>({...o,retire:v}))}/>
+     </FormSection>
+     <FormActions primary={t("m21g.propose")} icon={<FilePlus size={20} aria-hidden="true"/>} busy={busy}
+      disabled={!CODE.test(p.code.trim())||!p.reason.trim()||(!p.retire&&(!p.labelEn.trim()||!p.labelFr.trim()))}/>
+    </form>
+   </PanelAction>
+   <PanelAction label={t("m21g.activate")} title={t("m21g.codeSets")+" · "+t("m21g.activate")} icon={Check} state={state}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const v=a.pick===""?undefined:pending[Number(a.pick)];if(!v)return;run(async()=>{
+      await call(BASE+"code-sets/"+String(v.code_set)+"/codes/"+encodeURIComponent(String(v.code))+"/versions/"+Number(v.version)+"/activate",
+       {method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
+      setA({pick:"",reason:""});await load();
+     },t("m21g.activated"));}}>
+     <FormSection legend={t("m21g.activate")} columns={2}>
+      <Field label={t("m21g.version")} lang={lang} required><select value={a.pick} onChange={e=>setA(o=>({...o,pick:e.target.value}))}>
+       <option value="">{lang==="fr"?"Choisir une proposition en attente":"Select a pending proposal"}</option>
+       {pending.map((v,i)=><option key={i} value={i}>{setName(String(v.code_set),lang)+" · "+String(v.code)+" · "+String(v.version)}</option>)}</select></Field>
+      <Field label={t("m21g.reason")} lang={lang} required><input value={a.reason} maxLength={500} onChange={e=>setA(o=>({...o,reason:e.target.value}))}/></Field>
+     </FormSection>
+     <FormActions primary={t("m21g.activate")} icon={<Check size={20} aria-hidden="true"/>} busy={busy} disabled={a.pick===""||!pending[Number(a.pick)]||!a.reason.trim()}/>
+    </form>
+   </PanelAction>
+  </div>
   <p className={styles.caption}>{t("m21g.emptyNote")}</p>
   <Outcome notice={notice} error={err?t("m21g.unavailable",{detail:err}):error}/>
   {view&&<>
@@ -116,37 +161,6 @@ function CodeSetSection({call:rawCall}:{call:Call}){
    <h6>{t("m21g.versions")}</h6><Table rows={view.versions} label={t("m21g.versions")}/>
    <h6>{t("m21g.audit")}</h6><Table rows={view.audit} label={t("m21g.audit")}/>
   </>}
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(BASE+"code-sets/"+p.codeSet+"/codes",{method:"POST",body:{commandId:uuidV4(),code:p.code.trim(),active:!p.retire,
-     labelEn:p.labelEn.trim()||null,labelFr:p.labelFr.trim()||null,reason:p.reason.trim()}});
-    setP(empty);await load();
-   },t(view?.ownDecisionAllowed?"m21g.proposedAlone":"m21g.proposed"));}}>
-   <RequiredNote lang={lang}/>
-   <FormSection legend={t("m21g.propose")} columns={2}>
-    <Field label={t("m21g.set")} lang={lang} required><select value={p.codeSet} onChange={e=>setP(o=>({...o,codeSet:e.target.value}))}>{setOptions}</select></Field>
-    <Field label={t("m21g.code")} lang={lang} required error={p.code&&!CODE.test(p.code.trim())?(lang==="fr"?"Lettres, chiffres, point, tiret ou soulignement.":"Letters, digits, dot, dash or underscore."):null}>
-     <input value={p.code} maxLength={64} onChange={e=>setP(o=>({...o,code:e.target.value}))}/></Field>
-    <Field label={t("m21g.labelEn")} lang={lang} required={!p.retire}><input value={p.labelEn} maxLength={160} onChange={e=>setP(o=>({...o,labelEn:e.target.value}))}/></Field>
-    <Field label={t("m21g.labelFr")} lang={lang} required={!p.retire}><input value={p.labelFr} maxLength={160} onChange={e=>setP(o=>({...o,labelFr:e.target.value}))}/></Field>
-    <Field label={t("m21g.reason")} lang={lang} required wide><input value={p.reason} maxLength={500} onChange={e=>setP(o=>({...o,reason:e.target.value}))}/></Field>
-    <CheckField label={t("m21g.retire")} lang={lang} checked={p.retire} onChange={v=>setP(o=>({...o,retire:v}))}/>
-   </FormSection>
-   <FormActions primary={t("m21g.propose")} icon={<FilePlus size={20} aria-hidden="true"/>} busy={busy}
-    disabled={!CODE.test(p.code.trim())||!p.reason.trim()||(!p.retire&&(!p.labelEn.trim()||!p.labelFr.trim()))}/>
-  </form>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const v=a.pick===""?undefined:pending[Number(a.pick)];if(!v)return;run(async()=>{
-    await call(BASE+"code-sets/"+String(v.code_set)+"/codes/"+encodeURIComponent(String(v.code))+"/versions/"+Number(v.version)+"/activate",
-     {method:"POST",body:{commandId:uuidV4(),reason:a.reason.trim()}});
-    setA({pick:"",reason:""});await load();
-   },t("m21g.activated"));}}>
-   <FormSection legend={t("m21g.activate")} columns={2}>
-    <Field label={t("m21g.version")} lang={lang} required><select value={a.pick} onChange={e=>setA(o=>({...o,pick:e.target.value}))}>
-     <option value="">{lang==="fr"?"Choisir une proposition en attente":"Select a pending proposal"}</option>
-     {pending.map((v,i)=><option key={i} value={i}>{setName(String(v.code_set),lang)+" · "+String(v.code)+" · "+String(v.version)}</option>)}</select></Field>
-    <Field label={t("m21g.reason")} lang={lang} required><input value={a.reason} maxLength={500} onChange={e=>setA(o=>({...o,reason:e.target.value}))}/></Field>
-   </FormSection>
-   <FormActions primary={t("m21g.activate")} icon={<Check size={20} aria-hidden="true"/>} busy={busy} disabled={a.pick===""||!pending[Number(a.pick)]||!a.reason.trim()}/>
-  </form>
  </section>;
 }
 

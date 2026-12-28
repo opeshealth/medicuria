@@ -34,7 +34,8 @@ import type {EncounterRow} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {SignOwnDraft} from "./SignOwnDraft";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
+import {useActorNames} from "../audit/use-actor-names";
 import {MyDocuments} from "./MyDocuments";
 import {documentNo,useDocumentNumbers} from "../../lib/clinical-documents/own-documents";
 import {noteTitle} from "../../lib/clinical-documents/note-title";
@@ -285,7 +286,11 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"—";
  // "Not started" is said only of a visit that was read and has no date. A document opened from "my documents" brings no visit: its date is read on opening.
  const visitWords=(d:Doc)=>d.visitAt?t.visitOn+" "+when(d.visitAt):d.visitAt===null&&!SIGNED_STATES.has(d.status)?t.notStarted:"—";
- const who=(v:unknown)=>staffName(staff,typeof v==="string"&&v?v:null,lang as Lang);
+ // Who wrote and who signed: the practitioner register and the names of the staff first; for an account neither knows, the name the audit service
+ // gives this reader (lib/audit/actor-names). The short reference is written only when nobody can name the person.
+ const actors=useActorNames([opened?.note?.author,opened?.note?.signer]);
+ const who=(v:unknown)=>{const ref=typeof v==="string"&&v?v:null;
+  return (ref&&!colleague(staff,ref)&&actors?.get(ref.toLowerCase())?.name)||staffName(staff,ref,lang as Lang);};
  const word=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):"—";
  const kind=(type:DocType)=>t[("one_"+type) as `one_${DocType}`];
  const titleOf=(d:Doc,note?:Note|null):string=>d.type==="note"?noteTitle(note?.title??d.title,lang==="fr"?"fr":"en"):d.type==="prescription"&&d.title?d.title:d.type==="lab"&&d.title?kind("lab")+" · "+d.title:kind(d.type);
@@ -298,7 +303,9 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):d.type==="imaging"&&d.status==="VERIFIED"?imagingPrintPath(d.id):"";
  const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>;
  const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"&&p.state==="unavailable"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
- const problems=(merged?.problems??[]).filter(p=>filter==="all"||p.type===filter);
+ // A part this job has no right to read (403) is left out without a word: it is not a fault and "Try again" cannot change it.
+ // Every other failure (a failed read, an ended session, a partial list) is said, with Try again.
+ const problems=(merged?.problems??[]).filter(p=>p.state!=="denied"&&(filter==="all"||p.type===filter));
  // Every source that can be read failed: one error message, never "no documents".
  const allFailed=!!sources&&!docs.length&&sources.every(x=>x.type==="imaging"||x.state==="failed"||x.state==="login"||x.state==="denied");
  const state:StateProps|null=!merged?{kind:"loading",message:t.loading}
@@ -606,7 +613,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.closeDoc:t.cancelDoc}</button>
    {!savedNote&&<><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(false)}><Check aria-hidden="true"/>{t.saveDraftDoc}</button>
-    <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><FileSignature aria-hidden="true"/>{busy?t.savingDoc:t.signDoc}</button></>}
+    {/* Busy is not disabled: the button keeps its colour and a word while it works; save() ignores a second press. */}<button type="submit" className="button-primary" aria-busy={busy||undefined} data-sign-busy={busy?"":undefined}><FileSignature aria-hidden="true"/>{busy?t.savingDoc:t.signDoc}</button></>}
   </div>
  </form>;
 }

@@ -286,7 +286,7 @@
 /* Compared with drawing 4 on 22 December 2026 (style-reception notes).
    - points: Poster, Door card, Edit and Close stay on one line, as drawn (06);
    - the list beside an open patient record: dates and phones stay on one line and the row's button is always in view (04);
-   - reports: three charts in the first row (10); register: seven fields in the first row, Sex last (12);
+   - reports: three charts in the first row (10);
    - phone: the emergency words take the whole width, their button stands under them (09);
    - home: a card's "View all" stays beside its title in French (16); the "new window" mark before an open point (13). */
 .dw-4 .rc-line{white-space:nowrap}
@@ -300,7 +300,6 @@
  .dw-4 .cx-split.two .cx-tb tr.on td:last-child{background:var(--selected-bg)}
 }
 .dw-4 [data-reception-view="reports"] .cx-grid2{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
-@media(min-width:1280px){.dw-4 [data-reception-register] [data-reception-card="who"] .cx-fields{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media(max-width:767px){.dw-4 [data-reception-emergency]{flex-wrap:wrap}.dw-4 [data-reception-emergency] .rc-grow{flex:1 1 calc(100% - 40px)}}
 .dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row.between{flex-wrap:nowrap}
 .dw-4 .cx-home[data-reception-home]:not([data-reception-view]) .cx-card>.cx-row.between>h2{min-width:0}
@@ -321,3 +320,22 @@
 }
 /* The last row of a list stands clear of the card's bottom edge, as the sides do. */
 .dw-4 .cx-list>.cx-tbwrap{padding-bottom:8px}
+
+/* ONE GRID OF FIELDS (owner, 28 December 2026: "platform screens auto fit to every screen"; docs/spec/styling.md, Desktop widths). Every form of the
+   reception (register a patient, walk-in, check-in, appointment, correction, visitor pass, consultation point) stands on the same grid as the
+   shared .field-grid: columns of --field-min (300px) or more, as many as the card has room for (auto-fill, so a card with two fields does not
+   stretch them over a wide screen and the columns of one card stand under those of the card above). What was wrong before: the drawn sheet
+   gave auto-fit columns of 170px, so each card had its own column width, and from 1280px the first card of the registration had seven fixed
+   columns whatever the width (133px each at 1280px, the eighth field alone on a second row); a label of two lines pushed its control below its
+   neighbours. Now: one line of label (.rc-lab, cut with "…", whole in its title), 4px, a 44px control; the row is aligned at the top, so a remark
+   under one control never moves the next one. A tick box, a wide field and anything that is not a field (a note, a nested group) take a whole row.
+   The class is doubled to stand above the drawn sheet (styles/drawn/4-reception.css), which is generated and never edited by hand. */
+.dw-4 .cx-fields.cx-fields{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--field-min)),1fr));gap:var(--space-4) var(--space-5);align-items:start;min-inline-size:0}
+.dw-4 .cx-fields.cx-fields>label{gap:var(--space-1);min-inline-size:0}
+.dw-4 .cx-fields.cx-fields>:is(label.w,label.c,:not(label)){grid-column:1/-1}
+.dw-4 .cx-fields .rc-lab{display:block;min-inline-size:0;block-size:var(--lh-helper);line-height:var(--lh-helper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-4 .cx-fields.cx-fields :is(input:not([type="checkbox"],[type="radio"]),select).in{block-size:var(--control-height);min-block-size:var(--control-height)}
+.dw-4 .cx-fields.cx-fields textarea.in{max-inline-size:var(--content-form-max)}
+/* A small heading for a group of fields inside a card (Next of kin). */
+.dw-4 .cx-card>h3.rc-group{margin-block:var(--space-4) var(--space-2);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:700;color:var(--navy)}
+.dw-4 .cx-card>.cx-fields+:is(.cx-fields,[class*="picker"]){margin-block-start:var(--space-4)}

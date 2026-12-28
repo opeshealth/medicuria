@@ -12,11 +12,12 @@ import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import {DetailPanel} from "../ui/DetailPanel";
+import {InFrontDialog} from "../dashboards/kit";
 import {SwapAsk,SwapList,useSwapAskReason} from "./Swaps";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRoot,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {PrintListButton} from "./HrPrint";
 import {facilityDayOf} from "../../lib/facility-profile";
-import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,HrHeadActions,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 import {PrintListLink} from "../print-lists/PrintListLink";
 import {departmentName} from "../../lib/service-names";
 
@@ -28,6 +29,8 @@ function Inner(){
  const makes=caps.phase!=="loading"&&caps.can(M24.rosterManage)!==false;
  const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
+ /** The form open in front of the lists: a new roster, a shift template, or the minimum cover of a department. */
+ const [form,setForm]=useState<null|"new"|"addTemplate"|"coverage">(null);
  const [nr,setNr]=useState({dept:"",start:"",end:""});
  const [sh,setSh]=useState({template:"",staff:"",date:"",ot:false});
  const [tp,setTp]=useState({code:"",start:"07:00",minutes:null as string|null});const suggested=useFacilityNumber("/api/hr/proxy/facility-settings","shift_template_minutes"),minutes=tp.minutes??(suggested===null?"":String(suggested));const [cov,setCov]=useState({dept:"",template:"",min:"1"});
@@ -60,6 +63,12 @@ function Inner(){
  if(list.phase==="failed"&&list.failure?.status===403)return <DwCard title={t("ro.list")}><FailureView failure={list.failure} onRetry={list.reload}/></DwCard>;
 
  return <>
+ {/* Page actions: in the page head, right of the title. The main one is filled, the others outlined. */}
+ <HrHeadActions>
+  {makes&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("new");}}><CalendarPlus aria-hidden="true"/><span>{t("ro.new")}</span></button>}
+  {makes&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("addTemplate");}}><Plus aria-hidden="true"/><span>{t("ro.addTemplate")}</span></button>}
+  {makes&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("coverage");}}><ShieldCheck aria-hidden="true"/><span>{t("ro.coverage")}</span></button>}
+ </HrHeadActions>
  <SwapList version={swapTick}/>
  <div className="cx-grid2">
   <DwCard title={t("ro.list")}>
@@ -81,15 +90,6 @@ function Inner(){
        <button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);setSwapFor(null);}}><FolderOpen aria-hidden="true"/><span>{lang==="fr"?"Ouvrir le planning":"Open roster"}</span></button>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
-   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
-    <h3>{t("ro.new")}</h3>
-    <DwField required label={t("common.department")}><select value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
-     <option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
-    <DwField required label={t("ro.periodStart")}><DateInput type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
-    <DwField required label={t("ro.periodEnd")}><DateInput type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
-    <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} tone="primary" label={t("ro.create")} reason={newReason} busy={busy}
-     onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></DwRow>
-   </form>}
   </DwCard>
   <DwCard title={t("ro.templates")}>
    {makes&&org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
@@ -98,25 +98,41 @@ function Inner(){
    {tpls.phase==="ready"&&tpls.data?.length===0&&<DwEmpty>{t("common.noneYet")}</DwEmpty>}
    {(tpls.data??[]).length>0&&<DwTable label={t("ro.templates")} keys={(tpls.data??[]).map((x:any)=>x.id)} cols={[t("ro.templateCode"),t("pr.colTime"),t("ro.minutes")]}
     rows={(tpls.data??[]).map((x:any)=>[<b>{x.code}</b>,String(x.startTime).slice(0,5),String(x.durationMinutes)])}/>}
-   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
-    <h3>{t("ro.addTemplate")}</h3>
+  </DwCard>
+ </div>
+ {/* The forms of the page open in front of the lists, from the buttons of the page head: none stands under a list. */}
+ <InFrontDialog open={makes&&form==="new"} onClose={()=>setForm(null)} title={t("ro.new")} icon={CalendarPlus} lang={lang} busy={busy}>
+  {form==="new"&&<ActionError failure={failure}/>}
+  <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
+    <DwField required label={t("common.department")}><select value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
+     <option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
+    <DwField required label={t("ro.periodStart")}><DateInput type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
+    <DwField required label={t("ro.periodEnd")}><DateInput type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
+    <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} tone="primary" label={t("ro.create")} reason={newReason} busy={busy}
+     onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setForm(null);setSel(d.id);setDone(t("ro.create"));})}/></DwRow>
+  </form>
+ </InFrontDialog>
+ <InFrontDialog open={makes&&form==="addTemplate"} onClose={()=>setForm(null)} title={t("ro.addTemplate")} icon={Plus} lang={lang} busy={busy}>
+  {form==="addTemplate"&&<ActionError failure={failure}/>}
+  <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <DwField required label={t("ro.templateCode")}><input value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></DwField>
     <DwField required label={t("ro.start")}><input type="time" value={tp.start} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></DwField>
     <DwField required label={t("ro.minutes")}><input inputMode="numeric" value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></DwField>
-    <DwRow><ActionButton need={M24.rosterManage} icon={Plus} label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></DwRow>
-   </form>}
-   {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
-    <h3>{t("ro.coverage")}</h3>
+    <DwRow><ActionButton need={M24.rosterManage} icon={Plus} tone="primary" label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
+     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setForm(null);setDone(t("ro.addTemplate"));})}/></DwRow>
+  </form>
+ </InFrontDialog>
+ <InFrontDialog open={makes&&form==="coverage"} onClose={()=>setForm(null)} title={t("ro.coverage")} icon={ShieldCheck} lang={lang} busy={busy}>
+  {form==="coverage"&&<ActionError failure={failure}/>}
+  <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <DwField required label={t("common.department")}><select value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
     <DwField required label={t("ro.template")}><select value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).filter((x:any)=>!x.retired).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
     <DwField required label={t("ro.minStaff")}><input inputMode="numeric" value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></DwField>
-    <DwRow><ActionButton need={M24.rosterManage} icon={Save} label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></DwRow>
-   </form>}
-  </DwCard>
- </div>
- {!sel&&(failure||done)&&<div>
+    <DwRow><ActionButton need={M24.rosterManage} icon={Save} tone="primary" label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
+     onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>{setForm(null);setDone(t("ro.setCoverage"));})}/></DwRow>
+  </form>
+ </InFrontDialog>
+ {!sel&&!form&&(failure||done)&&<div>
   <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
   {done&&<Notice>{done}</Notice>}
  </div>}

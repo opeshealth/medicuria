@@ -10,7 +10,7 @@ import type {FormEvent} from "react";
 import {BarChart3,Check,CircleCheck,Plus,Printer,ReceiptText as Receipt,Send,TriangleAlert,X} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {facilityInputToIso,FacilityDateTimeInput,StateMessage} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,InFrontDialog,StateMessage} from "../dashboards/kit";
 import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
@@ -252,6 +252,8 @@ function Exceptions(){
  const [target,setTarget]=useState<string|null>(null);
  const [outcome,setOutcome]=useState("RESOLVED");
  const [note,setNote]=useState("");
+ /** The form that reports an exception, open in front of the list; a refusal is shown inside it (`formNotice`). */
+ const [raising,setRaising]=useState(false);const [formNotice,setFormNotice]=useState<Notice>(null);
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{
   let current=true;setPhase("loading");
@@ -260,34 +262,38 @@ function Exceptions(){
    .catch(e=>{if(current){setRows(null);setPhase(e instanceof Error&&e.message==="capability_denied"?"denied":"unavailable");}});
   return ()=>{current=false;};
  },[state,tick]);
- useAutoRefresh(reload,phase==="ready"&&!busy&&target===null);
+ useAutoRefresh(reload,phase==="ready"&&!busy&&target===null&&!raising);
  const delayOk=kind==="DELAY"?/^\d{1,4}$/.test(delay)&&Number(delay)>=1&&Number(delay)<=1440:true;
  const raiseValid=uuid.test(trip.trim())&&delayOk&&detail.trim().length>=5;
  const pendingException=useRef<Pending|null>(null);
  async function raise(e:FormEvent){
   e.preventDefault();if(!raiseValid||busy)return;
-  setBusy(true);setNotice(null);
+  setBusy(true);setNotice(null);setFormNotice(null);
   const delayMinutes=kind==="DELAY"?Number(delay):null;
   const p=keep(pendingException,JSON.stringify([trip.trim(),kind,delayMinutes,detail.trim()]));
   try{
    await call("trips/"+trip.trim()+"/exceptions",{kind,delayMinutes,detail:detail.trim(),idempotencyKey:p.id});
    settle(pendingException);
-   setDetail("");setDelay("");setNotice({kind:"ok",text:t("trans.recorded")});reload();
-  }catch(err){settle(pendingException,err);setNotice({kind:"error",text:message(err,t)});}
+   setDetail("");setDelay("");setRaising(false);setNotice({kind:"ok",text:t("trans.recorded")});reload();
+  }catch(err){settle(pendingException,err);setFormNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
  }
  async function resolve(e:FormEvent){
   e.preventDefault();if(target===null||busy||note.trim().length<5)return;
-  setBusy(true);setNotice(null);
+  setBusy(true);setNotice(null);setFormNotice(null);
   try{
    await call("exceptions/"+target+"/resolve",{outcome,note:note.trim()});
    setTarget(null);setNote("");setNotice({kind:"ok",text:t("trans.recorded")});reload();
-  }catch(err){setNotice({kind:"error",text:message(err,t)});}
+  }catch(err){setFormNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
  }
  return <section className={styles.opsPanel} aria-labelledby="m25-exc-h">
-  <div className={styles.opsHeader}><h3 id="m25-exc-h">{L.exTitle}</h3></div>
+  {/* The action of this list stands in its head, right of the title, filled; the form opens in front, never under the list. */}
+  <div className={styles.opsHeader}><div><h3 id="m25-exc-h">{L.exTitle}</h3></div>
+   <button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>{setFormNotice(null);setRaising(true);}}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
   <p role="note">{L.independence}</p>
+  <InFrontDialog open={raising} onClose={()=>setRaising(false)} title={L.raise} icon={TriangleAlert} lang={lang==="fr"?"fr":"en"} busy={busy}>
+  <Message notice={formNotice}/>
   <form onSubmit={raise} aria-label={L.raise}>
    <div className={styles.opsFields}>
     <TripField id="m25-exc-trip" value={trip} onChange={setTrip}/>
@@ -299,8 +305,9 @@ function Exceptions(){
     <label className={styles.opsField} htmlFor="m25-exc-detail"><span>{L.detail}</span>
      <input id="m25-exc-detail" type="text" maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </div>
-   <div className={styles.opsActions}><button type="submit" className="button" disabled={!raiseValid||busy}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
+   <div className={styles.opsActions}><button type="submit" className="button-primary" disabled={!raiseValid||busy}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
   </form>
+  </InFrontDialog>
   <Message notice={notice}/>
   <label className={styles.opsField} htmlFor="m25-exc-filter"><span>{L.filter}</span>
    <select id="m25-exc-filter" value={state} onChange={e=>setState(e.target.value)}>
@@ -318,9 +325,11 @@ function Exceptions(){
        <td>{when(r.raised_at)}</td><td><small>{text(r.trip_ref)}</small></td>
        <td>{KINDS[text(r.kind)]||text(r.kind)}{r.delay_minutes?" ("+text(r.delay_minutes)+" min)":""}</td><td>{text(r.detail)}</td>
        <td>{closed?(r.outcome==="RESOLVED"?L.resolved:L.dismissed)+" — "+text(r.resolution_note):L.open}</td>
-       <td>{closed?"—":<button type="button" className="button" onClick={()=>{setTarget(id);setNote("");setOutcome("RESOLVED");}}><CircleCheck aria-hidden="true"/>{L.resolve}</button>}</td></tr>;})}</tbody>
+       <td>{closed?"—":<button type="button" className="button" aria-haspopup="dialog" onClick={()=>{setTarget(id);setNote("");setOutcome("RESOLVED");setFormNotice(null);}}><CircleCheck aria-hidden="true"/>{L.resolve}</button>}</td></tr>;})}</tbody>
     </table></div>)}
-  {target!==null&&<form onSubmit={resolve} aria-label={L.resolve}>
+  <InFrontDialog open={target!==null} onClose={()=>setTarget(null)} title={L.resolve} icon={CircleCheck} lang={lang==="fr"?"fr":"en"} busy={busy}>
+  <Message notice={formNotice}/>
+  <form onSubmit={resolve} aria-label={L.resolve}>
    <div className={styles.opsFields}>
     <label className={styles.opsField} htmlFor="m25-exc-outcome"><span>{L.outcome}</span>
      <select id="m25-exc-outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}>
@@ -328,9 +337,10 @@ function Exceptions(){
     <label className={styles.opsField} htmlFor="m25-exc-note"><span>{L.note}</span>
      <input id="m25-exc-note" type="text" maxLength={300} value={note} onChange={e=>setNote(e.target.value)} autoComplete="off"/></label>
    </div>
-   <div className={styles.opsActions}><button type="submit" className="button" disabled={busy||note.trim().length<5}><Check aria-hidden="true"/>{L.resolve}</button>
-    <button type="button" className="button" onClick={()=>setTarget(null)}><X aria-hidden="true"/>{t("trans.cancel")}</button></div>
-  </form>}
+   <div className={styles.opsActions}><button type="submit" className="button-primary" disabled={busy||note.trim().length<5}><Check aria-hidden="true"/>{L.resolve}</button>
+    <button type="button" className="button-secondary" onClick={()=>setTarget(null)}><X aria-hidden="true"/>{t("trans.cancel")}</button></div>
+  </form>
+  </InFrontDialog>
  </section>;
 }
 

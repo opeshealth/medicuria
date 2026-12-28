@@ -3,7 +3,7 @@
    colours are the drawing's own; a token is used only where its value is identical (--border #D9E0E7, --border-strong #CBD2D5,
    --muted #526174, --link #0B4AA2, --navy #073656, --selected-bg #E8F0FE, --surface-subtle #F3F5F7, --danger/-bg, --warning/-bg,
    --success/-bg, --neutral-bg #EDF1F5, --neutral-fg #475569, --text, --sidebar-muted #C3D2E0). The drawing places its cards on a
-   1378 px wide page; from 1200 px that page is drawn at its size and zoomed to the width available. Below 1200 px the same cards stack in
+   1378 px wide page; from 1200 px the cards stand in a grid that takes the width available (desktop block). Below 1200 px the same cards stack in
    the drawn order (the drawing has no phone layout, so phones keep the app's own stacked list and 48 px touch sizes).
    Pure selectors only: every rule names a class of this module. Flat: 1px borders only. */
 .phHome{display:flex;flex-direction:column;gap:13px;color:var(--text);font-family:var(--font-ui);min-width:0}
@@ -223,62 +223,36 @@
  .phCanvas .phQueue,.phCanvas .phDetail{grid-column:1/-1}
 }
 
-/* Desktop: the drawing's page, each card at its drawn place in drawing pixels on its 1378 px page; the page is zoomed to the width available, as the drawing scales its own page. */
+/* Desktop (owner, 28 December 2026: every screen fits any desktop width; docs/spec/styling.md, Desktop widths). The drawn page is no longer a
+   1378 px canvas zoomed to the window: the same cards stand in a grid of twenty-four columns that takes the width the home has (.phFit), at
+   the drawn type sizes. Where the home is 1280 px or wider the rows are the drawing's (welcome and four counts; queue beside the details;
+   quick actions, common medicines, stock alerts); narrower (a 1280 or 1440 px window beside the sidebar) the welcome, the queue and the
+   details take a whole row each, the counts stand four across and the stock alerts under the two tile cards. Tiles share their row, so
+   nothing is cut and nothing overlaps. The zoom the page script still writes on the canvas is held at 1. */
 @media(min-width:1200px){
- .phCanvas{display:block;position:relative;width:1378px;height:824px;zoom:clamp(.5,tan(atan2(100cqw,1378px)),1.4)}
- .phCanvas .phCard,.phCanvas .phWelcome{position:absolute;padding:0}
- .phCanvas .phWelcome{left:0;top:0;width:250px;height:114px;padding:6px 16px}
+ .phCanvas{grid-template-columns:repeat(24,minmax(0,1fr));width:auto;height:auto;zoom:1!important}
  .phCanvas .phWelcome[data-long]{padding:3px 14px}
- .phCanvas .phStat{top:0;height:114px}
+ .phKpis>*{grid-column:span 6}
+ .phCanvas .phQuick,.phCanvas .phCommon{grid-column:span 12}
 /* French labels are longer than the drawn English ones: smaller, never cut. */
  .phHome:lang(fr) .phStat>b{font-size:12.5px;top:20px}
- .phCanvas .phStat0{left:264px;width:255px}
- .phCanvas .phStat1{left:531px;width:252px}
- .phCanvas .phStat2{left:794px;width:252px}
- .phCanvas .phStat3{left:1056px;width:322px}
- .phCanvas .phQueue{left:0;top:129px;width:838px;height:536px}
- .phCanvas .phDetail{left:852px;top:129px;width:525px;height:536px}
- .phCanvas .phQuick{left:0;top:678px;width:426px;height:146px}
- .phCanvas .phCommon{left:439px;top:678px;width:587px;height:146px}
- .phCanvas .phStock{left:1039px;top:678px;width:338px;height:146px}
- /* Inside the queue card */
- .phQueueHead{display:block}
- .phQueue .phH{position:absolute;left:13px;top:13px}
- .phAuto{position:absolute;right:58px;top:19px}
- .phPager{position:absolute;left:476px;top:5px}
- .phHome .phRefresh{position:absolute;left:789px;top:10px}
- .phFilters{position:absolute;left:13px;top:50px;margin:0;gap:0}
- .phFilters .tbtn:nth-child(1){width:85px;margin-right:12px}.phFilters .tbtn:nth-child(2){width:120px;margin-right:11px}.phFilters .tbtn:nth-child(3){width:124px;margin-right:10px}.phFilters .tbtn:nth-child(4){width:157px}
- .phSearch{position:absolute;left:13px;top:100px;width:695px;margin:0}
- .phFilterWrap{position:absolute;left:722px;top:97px;margin:0}
- .phScroll{position:absolute;left:12px;right:12px;top:148px;bottom:0;margin:0}
- .phHome table.phTable{min-width:0}
- /* Inside the detail card */
- .phDetail .phH{position:absolute;left:13px;top:14px}
- .phVerified{position:absolute;left:378px;top:10px;width:135px;margin:0;padding:0}
- .phBox{position:absolute;left:13px;top:48px;width:501px;margin:0}
- .phTabs{position:absolute;left:13px;top:189px;margin:0;flex-wrap:nowrap}
- .phTabs .tbtn:nth-child(1){width:131px}.phTabs .tbtn:nth-child(2){width:127px}.phTabs .tbtn:nth-child(3){width:120px}.phTabs .tbtn:nth-child(4){width:103px}
- .phTabBody{position:absolute;left:13px;top:237px;right:12px;height:214px;min-height:0;margin:0;overflow:auto}
- .phFoot{position:absolute;left:21px;right:12px;top:463px;margin:0}
- /* Bottom row */
- .phQuick .phH{position:absolute;left:13px;top:5px}
- .phQuick>div{position:absolute;left:11px;top:32px;margin:0;flex-wrap:nowrap}
- .phCommon .phH{position:absolute;left:11px;top:7px}
- /* Drawn from 171 px; it starts later, with the same end, so the heading is clear of it in both languages (PHARMACY-10). */
- .phFind{position:absolute;left:202px;top:6px;width:240px;margin:0;box-sizing:border-box}
- .phHome .phScan{position:absolute;left:455px;top:5px;margin:0}
- .phCommonAll{position:absolute;left:526px;top:5px}
- .phTiles{position:absolute;left:11px;right:8px;top:37px;margin:0;flex-wrap:nowrap;gap:0}
- .phTiles>li:nth-child(1) .phTile{width:97px}.phTiles>li:nth-child(2){margin-left:11px}.phTiles>li:nth-child(2) .phTile{width:101px}
- .phTiles>li:nth-child(3){margin-left:11px}.phTiles>li:nth-child(3) .phTile{width:104px}.phTiles>li:nth-child(4){margin-left:11px}.phTiles>li:nth-child(4) .phTile{width:103px}
- .phTiles>li:nth-child(5){margin-left:12px}.phTiles>li:nth-child(5) .phTile{width:105px}
- .phCommon .phMsg{position:absolute;left:11px;right:11px;top:37px;margin:0}
- .phStockHead{display:block}
- .phStock .phH{position:absolute;left:15px;top:7px}
- .phStock .phLink{position:absolute;right:16px;top:4px}
- .phStock ul{position:absolute;left:11px;right:12px;top:30px;margin:0}
- .phStock .phMsg{position:absolute;left:15px;right:12px;top:34px;margin:0}
+ /* Quick actions and common medicines: equal tiles that share the row. */
+ .phHome .phQuick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px}
+ .phHome .phQuick .phQTile:nth-child(n){width:auto;margin:0;min-width:0}
+ .phTiles>li{flex:1 1 96px;min-width:0}
+ .phTiles .phTile{width:auto}
+ .phStock li a{grid-template-columns:35px minmax(0,1fr) auto auto;column-gap:8px}
+ @container (min-width:1280px){
+  .phCanvas .phWelcome{grid-column:span 5}
+  .phKpis{display:grid;grid-column:span 19;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+  .phKpis>*{grid-column:auto}
+  .phCanvas .phQueue{grid-column:span 14}
+  .phCanvas .phDetail{grid-column:span 10}
+  .phCanvas .phQueue:only-child{grid-column:1/-1}
+  .phCanvas .phQuick{grid-column:span 8}
+  .phCanvas .phCommon{grid-column:span 10}
+  .phCanvas .phStock{grid-column:span 6}
+ }
 }
 /* Below the drawn page (no drawing for it): the platform sizes, 14 px text and 44 px controls; 48 px on phones and touch screens. */
 @media(max-width:1199px){

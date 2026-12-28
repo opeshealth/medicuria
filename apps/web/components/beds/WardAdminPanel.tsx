@@ -3,6 +3,8 @@ import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {InFrontDialog} from "../dashboards/kit";
+import {HeadAction} from "../ui/PanelHead";
 import {answerLostText,stateLabel} from "../../lib/clinical/server-message";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
@@ -38,7 +40,7 @@ const dict={
   code:"New bed code",
   room:"Room / Bay",
   needCode:"Enter a bed code.",
-  create:"Create bed",
+  create:"Create bed",addBed:"Add bed",giveAccess:"Give ward access",
   staff:"Staff member",
   staffHint:"Search by name or job.",
   newWard:"New ward",
@@ -88,7 +90,7 @@ const dict={
   code:"Code du nouveau lit",
   room:"Chambre / Secteur",
   needCode:"Saisissez un code de lit.",
-  create:"Créer le lit",
+  create:"Créer le lit",addBed:"Ajouter un lit",giveAccess:"Donner l’accès au service",
   staff:"Membre du personnel",
   staffHint:"Cherchez par nom ou par fonction.",
   newWard:"Nouveau service",
@@ -154,6 +156,9 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
  const [stale,setStale]=useState(false);
  const [grants,setGrants]=useState<StaffGrant[]>([]);
  const [canManage,setCanManage]=useState<boolean|null>(null);
+ /** The form open in front of the panel: add a bed, give someone access to the ward, or a new ward. Opened from the head of the panel. */
+ const [form,setForm]=useState<null|"bed"|"grant"|"ward">(null);
+ const openForm=(next:"bed"|"grant"|"ward")=>{setPhase("idle");setStale(false);setForm(next);};
 
  const loadGrants=useCallback(async()=>{
   if(!ward){setGrants([]);return;}
@@ -205,7 +210,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
   const r=await bff<{wardId:string}>("beds","POST","ward",{body,idempotencyKey:clientIntents.id(intent)});
   clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
-  setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");await onChanged();
+  setWardCode("");setWardName("");setWardNumber("");setWardFloor("");setWardWing("");setPhase("done");setForm(null);await onChanged();
   // The new ward becomes the chosen one: the beds added next belong to it, not to the ward that was open before.
   if(typeof r.data?.wardId==="string")await onCreated?.(r.data.wardId);
  };
@@ -217,7 +222,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
   clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
   if(typeof r.data?.bedId!=="string"||!r.data.bedId){setPhase("lost");await onChanged();return;}
-  setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
+  setCreated(r.data.bedId);setCode("");setPhase("done");setForm(null);await onChanged();
  };
 
  const grant=async()=>{
@@ -230,7 +235,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    const code=r.ok?null:await r.clone().json().then((b:{error?:unknown;code?:unknown})=>typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:null).catch(()=>null);
    const nextPhase=r.status===200?"done":r.status===409&&!isStale(409,code)?"exists":await refused(r.status,code);
    setPhase(nextPhase);
-   if(r.status===200){setStaff("");setUntil("");await loadGrants();}
+   if(r.status===200){setStaff("");setUntil("");setForm(null);await loadGrants();}
   }catch{setPhase("lost");}
  };
 
@@ -246,9 +251,17 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
   }catch{setPhase("lost");}
  };
 
+ /** What a refused or lost save says, inside the form that is open in front. */
+ const said=<><StaleBanner lang={lang} show={stale}/>{phase!=="idle"&&phase!=="saving"&&phase!=="done"&&<p className="fnote" role="alert">{t[phase]}</p>}</>;
  return <section className={"cx-card "+bb.wardAdmin} aria-label={t.title}>
   <div className={bb.barHeader}>
    <h2><ShieldCheck size={18} aria-hidden="true" style={{verticalAlign:"text-bottom",marginInlineEnd:8}}/>{t.title}</h2>
+   {/* The actions of the panel: in its head, above the list. Each form opens in front; none stands under the list. */}
+   {canManage!==false&&<div className="button-row" data-head-actions="">
+    <HeadAction primary hook="ward-add-bed" label={t.addBed} icon={Plus} onClick={()=>openForm("bed")}/>
+    <HeadAction hook="ward-give-access" label={t.giveAccess} icon={UserCheck} onClick={()=>openForm("grant")}/>
+    <HeadAction hook="ward-new" label={t.newWard} icon={Building2} onClick={()=>openForm("ward")}/>
+   </div>}
   </div>
 
   {/* Active Ward Staff & Cross-Ward Float-Pass Registry (visible to authorized ward readers; revocable only by bed:manage) */}
@@ -285,6 +298,8 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    <Lock size={16} aria-hidden="true"/>
    <span>{t.readOnlyNotice}</span>
   </p>:<>
+   <InFrontDialog open={form==="grant"} onClose={()=>setForm(null)} title={t.grantSection} icon={UserCheck} lang={lang} busy={busy}>
+   {form==="grant"&&said}
    <RequiredNote lang={lang}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void grant();}}>
     <FormSection legend={t.grantSection} columns={2}>
@@ -293,18 +308,26 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
      <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
     </FormSection>
     <p className="fnote">{t.grantHint}</p>
-    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
+    <div className="cx-row"><button className="button-primary" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
     {grantWhy&&<small id="wa-grant-why">{grantWhy}</small>}
    </form>
+   </InFrontDialog>
 
+   <InFrontDialog open={form==="bed"} onClose={()=>setForm(null)} title={t.bedSection+(chosenName?": "+chosenName:"")} icon={Plus} lang={lang} busy={busy}>
+   {form==="bed"&&said}
+   <RequiredNote lang={lang}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void create();}}>
     <FormSection legend={t.bedSection+(chosenName?": "+chosenName:"")} columns={2}>
      <Field label={t.code} lang={lang} required hint={t.codeHint}><input id="wa-code" value={code} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value.toUpperCase())} placeholder={t.phCode}/></Field>
     </FormSection>
-    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
+    <div className="cx-row"><button className="button-primary" type="submit" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined}><Plus aria-hidden="true"/>{t.create}</button></div>
     {createWhy&&<small id="wa-create-why">{createWhy}</small>}
    </form>
+   </InFrontDialog>
 
+   <InFrontDialog open={form==="ward"} onClose={()=>setForm(null)} title={t.newWard} icon={Building2} lang={lang} busy={busy}>
+   {form==="ward"&&said}
+   <RequiredNote lang={lang}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void createWard();}}>
     <FormSection legend={t.newWard} columns={2}>
      <Field label={t.wardCode} lang={lang} required hint={t.codeHint}><input id="wa-ward-code" value={wardCode} maxLength={32} spellCheck={false} autoComplete="off" onChange={e=>setWardCode(e.target.value.toUpperCase())} placeholder={t.phWardCode}/></Field>
@@ -313,13 +336,14 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
      <Field label={t.wardFloor} lang={lang}><input id="wa-ward-floor" value={wardFloor} maxLength={40} onChange={e=>setWardFloor(e.target.value)}/></Field>
      <Field label={t.wardWing} lang={lang}><input id="wa-ward-wing" value={wardWing} maxLength={60} onChange={e=>setWardWing(e.target.value)}/></Field>
     </FormSection>
-    <div className="cx-row"><button className={act.secondary+" button"} type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
+    <div className="cx-row"><button className="button-primary" type="submit" disabled={busy||Boolean(wardWhy)} aria-describedby={wardWhy?"wa-ward-why":undefined}><Building2 aria-hidden="true"/>{t.addWard}</button></div>
     {wardWhy&&<small id="wa-ward-why">{wardWhy}</small>}
    </form>
+   </InFrontDialog>
   </>}
 
   {ward&&<WardSetupPanel lang={lang} ward={ward} onChanged={onChanged}/>}
-  <StaleBanner lang={lang} show={stale}/>
+  <StaleBanner lang={lang} show={stale&&!form}/>
   <div role="status" aria-live="polite" data-ward-admin-status={phase}>{t[phase]}{created&&phase==="done"&&<span data-created-bed={created}/>}</div>
  </section>;
 }

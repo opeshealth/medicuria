@@ -13,7 +13,7 @@ async function drawer(lang){
 }
 test("a number written with dots or a stroke is sent in the form the service accepts",async()=>{
  const d=await drawer("en");await change(document.querySelector("#cw-fu-phone"),"677.12.34.56");await d.save();
- assert.equal(d.sent.length,1);assert.equal(d.sent[0].contactPhone,"677 12 34 56");
+ assert.equal(d.sent.length,1);assert.equal(d.sent[0].contactPhone,"+237 677123456");
 });
 for(const [lang,words] of [["en",/phone number with digits/],["fr",/numéro de téléphone avec des chiffres/]])test("words in place of a number are refused before sending ("+lang+")",async()=>{
  const d=await drawer(lang);await change(document.querySelector("#cw-fu-phone"),"ask the sister");await d.save();

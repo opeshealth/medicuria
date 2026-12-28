@@ -29,7 +29,13 @@ function toForm(step:string,tries=40){
  }
  const own=page?.querySelector<HTMLElement>('[data-older-form="'+step+'"]'),box=own??page,field="input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])";
  // Some working pages are written without a form element: after two seconds the part around the first field is the form.
- const form=box?.querySelector<HTMLElement>("form")??(tries<30?box?.querySelector<HTMLElement>(field)?.closest<HTMLElement>("section")??(own?.firstElementChild as HTMLElement|null|undefined):null);
+ // A create form that opens in front of its list (owner, 28 December 2026: page actions stand in the page head) is closed until its button is
+ // pressed: that button is pressed here, and the form takes the cursor itself. A form that stands on the page is still gone to as before.
+ const first=box?.querySelector<HTMLElement>("form"),onPage=(f:HTMLElement)=>!f.closest("dialog:not([open])");
+ const visible=first&&onPage(first)?first:Array.from(box?.querySelectorAll<HTMLElement>("form")??[]).find(onPage);
+ const opener=box?.querySelector<HTMLElement>("[data-open-create]")??(visible?null:box?.querySelector<HTMLElement>('button.button-primary[aria-haspopup="dialog"]'));
+ if(opener){opener.scrollIntoView({block:"nearest"});opener.click();return;}
+ const form=visible??(tries<30?box?.querySelector<HTMLElement>(field)?.closest<HTMLElement>("section")??(own?.firstElementChild as HTMLElement|null|undefined):null);
  if(!form&&tries>0){window.setTimeout(()=>toForm(step,tries-1),200);return;}
  const target=form??page;
  target?.scrollIntoView({block:"start"});

@@ -101,7 +101,7 @@ function useOlderCovers(newest:R[],tick:number){
  const on=newest.length>=100,who=on?chosen||(find.options.length===1?find.options[0].v:""):"";
  const more=useIns(who?"coverages":null,{limit:100,patientRef:who},[tick]);
  return {rows:[...newest,...more.rows.filter(m=>!newest.some(c=>c.id===m.id))],
-  fields:on?find.fields.map(x=>({...x,k:"old-"+x.k,label:x.k==="p"?w("Find an older cover: patient name or number"):x.label,optional:true})):[],
+  fields:on?find.fields.map(x=>({...x,k:"old-"+x.k,label:x.k==="p"?w("Find an older cover: patient name or number"):x.label,optional:true,...(x.pick?{pick:{...x.pick,k:"old-"+x.pick.k}}:{})})):[],
   note:on?find.note:null,
   onChange:(k:string,v:string)=>{if(k==="old-p"){setChosen("");find.search(v);}else if(k.startsWith("old-"))setChosen(v);}};
 }
