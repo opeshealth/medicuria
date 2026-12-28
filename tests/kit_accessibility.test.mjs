@@ -167,5 +167,5 @@ test('L-05: a page the role may not open returns to My work with the ?refused=1 
  for(const p of entries)assert.doesNotMatch(read(p),/statuses|access|role/,p+' must stay a plain entry forward, not a refusal');
  assert.match(read('components/record-detail/guard.ts'),/redirect\("\/workforce\?refused=1"\)/);
  assert.match(read('app/workforce/page.tsx'),/refused=\{query\.refused==="1"\}/);
- assert.match(read('components/app-shell/ModuleHome.tsx'),/\{refused&&<p className=\{styles\.refusedNotice\} role="status" data-refused-notice><ShieldCheck aria-hidden="true"\/>\{t\.refused\}<\/p>\}/);
+ assert.match(read('components/app-shell/ModuleHome.tsx'),/\{refused&&!state\.rightsLate&&<p className=\{styles\.refusedNotice\} role="status" data-refused-notice><ShieldCheck aria-hidden="true"\/>\{t\.refused\}<\/p>\}/);
 });

@@ -41,7 +41,7 @@ class TriageBoardReadsOnceTest {
   var handler=new TriageFacilityQueueHttpHandler(bearer,new org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource(){
    @Override public ClinicalEvidenceAnswer ask(TrustedAccessContext a,UUID patient,String capability,Instant at){
     var proof=resolve(a,patient,capability,at);
-    return proof.isPresent()?ClinicalEvidenceAnswer.granted(proof.get()):silent?ClinicalEvidenceAnswer.UNANSWERED:ClinicalEvidenceAnswer.REFUSED;
+    return proof.isPresent()?new ClinicalEvidenceAnswer(proof,false):silent?ClinicalEvidenceAnswer.UNANSWERED:ClinicalEvidenceAnswer.REFUSED;
    }
    @Override public Optional<TrustedClinicalAccessEvidence> resolve(TrustedAccessContext a,UUID patient,String capability,Instant at){
     consents.incrementAndGet();

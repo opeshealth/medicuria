@@ -13,7 +13,8 @@ const LATE=new Set(["operations_unavailable","operations_upstream_unavailable"])
 export {readAgain};
 const lateAnswer=(e:unknown)=>!(e instanceof OperationsError)||[0,502,503,504].includes(e.status)&&LATE.has(e.message);
 export async function call<T>(path:string,init?:{method:"POST"|"PUT";body:unknown}):Promise<T>{
- return init?once<T>(path,init):readAgain(()=>once<T>(path),lateAnswer);
+ const ask=()=>once<T>(path,init);
+ return init?ask():readAgain(ask,lateAnswer);
 }
 async function once<T>(path:string,init?:{method:"POST"|"PUT";body:unknown}):Promise<T>{
  // A save whose answer was lost is refused as operations_answer_lost: it may be saved. Pressed again, it is the same command (lib/answer-lost.ts).
