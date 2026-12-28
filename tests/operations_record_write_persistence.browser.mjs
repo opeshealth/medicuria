@@ -217,6 +217,31 @@ try {
   };
   const createSubmit = () => page.locator('section[aria-labelledby="create-record-heading"] form button[type="submit"]');
   const createRetry = () => page.locator("[data-create-retry]");
+  // The create form exists only while its window is open; what was typed in it stays with the page when the window closes. With a record open
+  // in front a person closes the record first: here the button of the page head is pressed directly, so the guards between the two forms are
+  // still checked. The create window is closed again before the test works in the record behind it.
+  const createShown = () => page.locator("#create-record-heading").count();
+  const openCreate = async () => {
+    if (await createShown()) return;
+    const head = page.locator("[data-open-create]");
+    await head.waitFor({ state: "attached" });
+    for (let i = 0; i < 250 && await head.isDisabled(); i++) await page.waitForTimeout(20);
+    if (await page.locator("dialog[open]").count()) await head.dispatchEvent("click"); else await head.click();
+    await page.locator("dialog[open] #create-M22-title").waitFor();
+  };
+  const closeCreate = async () => {
+    if (!await createShown()) return;
+    await page.locator("dialog[open]").filter({ has: page.locator("#create-record-heading") }).getByRole("button", { name: /^(?:Close|Fermer)$/ }).click();
+    await page.waitForFunction(() => !document.querySelector("#create-record-heading"));
+  };
+  const draftCreate = async title => { await openCreate(); await page.locator("#create-M22-title").fill(title); };
+  // A confirmed create closes its window and empties the form: the window is opened again to read the empty title, then closed.
+  const createCleared = async () => {
+    await page.waitForFunction(() => !document.querySelector("#create-record-heading"));
+    await openCreate(); assert.equal(await page.locator("#create-M22-title").inputValue(), ""); await closeCreate();
+  };
+  // The page of a person whose sign-in was replaced: no record, no create form and no button that opens one.
+  const forgotten = () => page.waitForFunction(() => !document.querySelector("#record-detail-heading") && !document.querySelector("#create-M22-title") && !document.querySelector("[data-open-create]"));
   // The application asks in its own dialog, never in a dialog of the browser.
   const answer = leave => page.getByRole("button", { name: leave ? /^(?:Discard and continue|Abandonner et continuer)$/ : /^(?:Keep editing|Continuer la saisie)$/ }).click();
   const notice = () => page.locator('[data-module-id] > p[role="alert"]').innerText();
@@ -278,9 +303,9 @@ try {
     }
     await setup(language);state.mode="lost";await release(language).click();await uncertain();
     const beforeHeading=await page.locator("#record-detail-heading").innerText();
-    await write(page.locator("#create-M22-title"),"SEPARATE_CREATE");await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
+    await draftCreate("SEPARATE_CREATE");await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     state.mode="ok";await press(createSubmit());
-    await page.waitForFunction(()=>document.querySelector("#create-M22-title")?.value==="");
+    await createCleared();
     const emptyFieldCreate={beforeHeading,afterHeading:await page.locator("#record-detail-heading").innerText(),retryVisible:await page.getByRole("button",{name:retryLabel,exact:true}).count()>0,createCommits:state.createCommits};
     if(expectFixed){
       assert.equal(observations.length,6);
@@ -299,7 +324,7 @@ try {
         if(mode==="read-unauthorized"){
           assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),1);
           await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-other-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
-          await page.waitForFunction(()=>!document.querySelector("#create-M22-title"));
+          await page.waitForFunction(()=>!document.querySelector("#create-M22-title")&&!document.querySelector("[data-open-create]"));
           assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);assert.equal(state.posts.length,1);
         }
       }
@@ -630,7 +655,7 @@ try {
 
     // The separately hardened create recovery continues to use its own immutable command.
     await setup();
-    await write(page.locator("#create-M22-title"),"SYNTHETIC CREATE");
+    await draftCreate("SYNTHETIC CREATE");
     await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     state.mode = "lost";
     await press(createSubmit());
@@ -638,7 +663,7 @@ try {
     const createdCommand = clone(state.posts[0]);
     state.mode = "ok";
     await press(createRetry());
-    await page.waitForFunction(() => document.querySelector("#create-M22-title")?.value === "");
+    await createCleared();
     assert.deepEqual(state.posts[1], createdCommand);
     assert.equal(state.createCommits, 1);
     groups++;
@@ -693,11 +718,11 @@ try {
 
     // A changed session nonce blocks create before POST even without focus/visibility events.
     await setup();
-    await write(page.locator("#create-M22-title"),"OLD_ACTOR_CREATE");
+    await draftCreate("OLD_ACTOR_CREATE");
     await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-third-session;Secure;Path=/";});
     await press(createSubmit());
-    await page.waitForFunction(()=>!document.querySelector("#create-M22-title"));
+    await page.waitForFunction(()=>!document.querySelector("#create-M22-title")&&!document.querySelector("[data-open-create]"));
     assert.equal(state.posts.length,0);groups++;
 
     // The same record identifier in another facility must not render an old archived draft.
@@ -712,21 +737,21 @@ try {
 
     // An old-session create acknowledgment cannot repopulate after focus already reset the boundary.
     await setup();
-    await write(page.locator("#create-M22-title"),"OLD_SESSION_HELD_CREATE");
+    await draftCreate("OLD_SESSION_HELD_CREATE");
     await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
     const heldCreate={started:deferred(),release:deferred()};state.hold=heldCreate;
     await press(createSubmit());await heldCreate.started.promise;
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=synthetic-held-create-session;Secure;Path=/";window.dispatchEvent(new Event("focus"));});
     const oldCreateResponse=page.waitForResponse(response=>response.request().method()==="POST"&&response.url().endsWith("/M22/items"));
     heldCreate.release.resolve();await oldCreateResponse;
-    await page.waitForFunction(()=>!document.querySelector("#record-detail-heading")&&!document.querySelector("#create-M22-title"));
+    await forgotten();
     assert.equal(await record("OLD_SESSION_HELD_CREATE").count(),0);groups++;
 
     // A sign-in that ended while saving or reading again.
     for(const scenario of ["create-401","create-refresh-401","transition-refresh-401","stock-refresh-401"]){
       await setup();
       if(scenario.startsWith("create")){
-        await write(page.locator("#create-M22-title"),"SESSION_PRIVATE");
+        await draftCreate("SESSION_PRIVATE");
         await choose(page.locator("#create-M22-stockClass"),"GENERAL_SUPPLIES");
         state.mode=scenario==="create-401"?"unauthorized":"refresh-unauthorized";
         await press(createSubmit());
@@ -736,13 +761,14 @@ try {
         const section=await stockFields();state.mode="refresh-unauthorized";await section.locator('button[type="submit"]').click();
       }
       // The sign-in has ended: the page stays as it is, with what was typed, for the same person to go on with...
-      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"]')?.textContent.trim());
-      assert.equal(await page.locator("#create-M22-title").count(),1);
-      if(scenario==="create-401")assert.equal(await page.locator("#create-M22-title").inputValue(),"SESSION_PRIVATE");
+      // A refused create keeps its window open and says so there; every other message stands at the top of the page.
+      await page.waitForFunction(()=>document.querySelector('[data-module-id] > p[role="alert"],section[aria-labelledby="create-record-heading"] > p[role="alert"]')?.textContent.trim());
+      assert.equal(await page.locator("[data-open-create]").count(),1);
+      if(scenario==="create-401"){assert.equal(await page.locator("dialog[open] #create-M22-title").count(),1);assert.equal(await page.locator("#create-M22-title").inputValue(),"SESSION_PRIVATE");}
       const sent=state.posts.length;state.mode="ok";
       // ...and nothing of it is left for anybody else who signs in here.
       await page.evaluate(name=>{document.cookie="__Host-synq_ops_csrf=synthetic-next-"+name+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},scenario);
-      await page.waitForFunction(()=>!document.querySelector("#record-detail-heading")&&!document.querySelector("#create-M22-title"));
+      await forgotten();
       assert.equal(await page.getByText("SESSION_PRIVATE").count(),0);assert.equal(state.posts.length,sent);
       assert.equal(await page.getByRole("button",{name:"Retry submitted request",exact:true}).count(),0);groups++;
     }

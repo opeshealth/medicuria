@@ -657,7 +657,9 @@ test("drawn menus carry the phone menu bar of the drawings",()=>{
 // (The switch between the two spaces in the account menu is not a menu line and keeps its own mark.)
 // HR, triage, payroll, the programmes and the gate marked none (their home is a page of its own); the administrator and the midwife marked two (the phone bar repeated it).
 const {ownHomePage}=localTsx(path.join(root,"apps/web/lib/app-shell/own-home.ts"));
-const lines=html=>[...html.replace(/<nav class="spaces"[\s\S]*?<\/nav>/g,"").matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({tag:m[1],href:m[1].match(/href="([^"]*)"/)?.[1].replaceAll("&amp;","&")??"",label:m[2].replace(/<[^>]*>/g,"")}));
+// Tags are taken out until none is left, so no half tag stays behind.
+const bare=s=>{let before;do{before=s;s=s.replace(/<[^>]*>/g,"");}while(s!==before);return s;};
+const lines=html=>[...html.replace(/<nav class="spaces"[\s\S]*?<\/nav>/g,"").matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({tag:m[1],href:m[1].match(/href="([^"]*)"/)?.[1].replaceAll("&amp;","&")??"",label:bare(m[2])}));
 const currentLines=html=>lines(html).filter(x=>x.tag.includes('aria-current="page"'));
 const homeLine=html=>lines(html).find(x=>x.tag.includes('class="homeLink"'));
 test("every job's home marks exactly one menu line, My work, in English and in French",()=>{

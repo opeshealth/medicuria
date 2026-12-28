@@ -70,16 +70,23 @@ try{
    if(id==="M22-S01"){
     const title=page.locator("#create-M22-title"),question=page.locator("dialog[open]");
     // The create form opens in front, from the button of the page head; closing it keeps what was typed.
-    await page.locator("[data-open-create]").click();await title.fill(DRAFT);await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector("dialog[open]"));
+    // The form exists only while its window is open, so the title is read with the window opened again.
+    const openCreate=async()=>{await page.locator("[data-open-create]").click();await title.waitFor();},closeCreate=async()=>{await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector("dialog[open]"));};
+    await openCreate();await title.fill(DRAFT);await closeCreate();
+    assert.equal(await page.locator("[data-open-create]").evaluate(element=>element===document.activeElement),true,"closing the form gives the focus back to its button");
     await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Continuer la saisie":"Keep editing",exact:true}).click();
-    assert.equal(await path(),route,"staying keeps the page");assert.equal(await title.inputValue(),DRAFT,"staying keeps what was typed");
+    assert.equal(await path(),route,"staying keeps the page");await openCreate();assert.equal(await title.inputValue(),DRAFT,"staying keeps what was typed");await closeCreate();
     await home().press("Enter");await question.getByRole("button",{name:language==="fr"?"Abandonner et continuer":"Discard and continue",exact:true}).click();
    }else await home().press("Enter");
    await page.waitForFunction(()=>location.pathname==="/workforce");await onContent();
    assert.equal(await page.locator("#app-content h1").first().innerText(),language==="fr"?"Mon travail":"My work");groups++;
    // The browser's Back opens the screen again; a title typed before is still there.
    await page.evaluate(()=>history.back());await page.waitForFunction(to=>location.pathname===to,route);await page.locator(`[data-screen-id="${id}"] h1`).first().waitFor();
-   if(id==="M22-S01"){await page.waitForFunction(text=>document.querySelector("#create-M22-title")?.value===text,DRAFT);await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset")));}
+   if(id==="M22-S01"){
+    await page.locator("[data-open-create]").click();await page.waitForFunction(text=>document.querySelector("#create-M22-title")?.value===text,DRAFT);
+    await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector("dialog[open]"));
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset")));
+   }
    groups++;
   }
  }

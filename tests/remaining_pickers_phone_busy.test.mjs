@@ -111,3 +111,13 @@ test("signing a note: the pressed button keeps its words beside a turning mark, 
  assert.match(css,/\.spin\{animation:cd-spin \.8s linear infinite\}/);assert.match(css,/@keyframes cd-spin\{to\{transform:rotate\(360deg\)\}\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.spin\{animation:none\}\}/,"the mark stands still for a person who asked for less motion");
 });
+
+test("the phone box of a labelled field: the number box takes the form's own marks, and a browser test never fills the country-code list",()=>{
+ const box=web("components/ui/PhoneInput.tsx");
+ // The number box stands before the list of codes and takes the caller's id, aria-* and data-* (rest), so <label> and a test hook reach the number.
+ assert.match(box,/<input \{\.\.\.rest\} id=\{id\} form=\{form\} type="tel"[\s\S]*?<select className=\{styles\.code\} aria-label=\{t\.code\}[^>]*data-phone-code=""/);
+ assert.match(web("components/dashboards/office/ReceptionPages.tsx"),/<Field label=\{t\.phoneOpt\}[^\n]*<PhoneInput className="in" lang=\{lang\} value=\{phone\} onValueChange=\{setPhone\} data-reception-field="phone"\/>/,
+  "the walk-in form marks its phone field for the arrivals browser test");
+ const helper=readFileSync(new URL("./helpers/field-by-label.cjs",import.meta.url),"utf8");
+ assert.ok(helper.includes(`.locator('select:not([data-phone-code]), [data-phone-input] > input[type="tel"]')`),"a field found by its label is the number box, never the code list");
+});

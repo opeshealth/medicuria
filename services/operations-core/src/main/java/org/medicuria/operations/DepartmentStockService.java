@@ -206,7 +206,7 @@ public final class DepartmentStockService {
      req.itemKey(), req.reorderLevel(), doseUnit, req.dosePerUnit());
    if (n == 0 && jdbc.queryForList("SELECT 1 FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code=? "
      + "AND item_key=?", a.cell(), a.facility(), code, req.itemKey()).isEmpty()) throw new WorkflowViolation("not_found");
-   if (n == 1) requests.audit(a, "DEPARTMENT_STOCK_ARTICLE_SET", null, "SET", null, null,
+   if (n == 1) requests.audit(a, "DEPARTMENT_STOCK_ARTICLE_SET", null, "SET", UUID.randomUUID(), null,
      code + "|" + req.itemKey() + "|" + req.reorderLevel() + "|" + doseUnit + "|" + req.dosePerUnit());
    return jdbc.queryForMap("SELECT item_key AS \"itemKey\",reorder_level AS \"reorderLevel\",dose_unit AS \"doseUnit\",dose_per_unit AS \"dosePerUnit\" "
      + "FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_key=?",
@@ -263,7 +263,7 @@ public final class DepartmentStockService {
  private String ensureUnit(OperationWorkflow.Actor a, String code, String en, String fr) {
   int n = jdbc.update("INSERT INTO medicuria_operations.stock_request_units (cell_id,facility_id,unit_code,name_en,name_fr,active) "
     + "VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING", a.cell(), a.facility(), code, en, fr);
-  if (n == 1) requests.audit(a, "STOCK_UNIT_FROM_WARD", null, "ACTIVE", null, null, code + "|" + en);
+  if (n == 1) requests.audit(a, "STOCK_UNIT_FROM_WARD", null, "ACTIVE", UUID.randomUUID(), null, code + "|" + en);
   return code;
  }
 

@@ -23,17 +23,31 @@ for src in sorted((ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/
         path = path[len("/api/v1/hr"):] if path.startswith("/api/v1/hr/") else path
         code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
 doc = set()
-# People who leave have a contract of their own (medicuria-m24-leaving-v1.yaml): the same rules for its routes.
-leaving = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m24-leaving-v1.yaml").read_text(encoding="utf-8"))
-for path, item in leaving["paths"].items():
-    refs = [p.get("$ref", "") for p in item.get("parameters", []) + item.get("post", {}).get("parameters", [])]
-    if "post" in item and "#/components/parameters/key" not in refs:
-        errors.append(f"post {path} lacks Idempotency-Key")
-    doc |= {(verb, re.sub(r"\{(\w+)\}", "{}", path)) for verb in item if verb in ("get", "post", "put")}
+# People who leave, and a staff record made by mistake, have a contract of their own (medicuria-m24-leaving-v1.yaml,
+# medicuria-m24-staff-removal-v1.yaml): the same rules for their routes, and no route written in two contracts.
+for own in ("medicuria-m24-leaving-v1.yaml", "medicuria-m24-staff-removal-v1.yaml"):
+    separate = yaml.safe_load((ROOT / "contracts/openapi" / own).read_text(encoding="utf-8"))
+    assert separate["openapi"].startswith("3.1"), f"OpenAPI 3.1 expected in {own}"
+    for path, item in separate["paths"].items():
+        refs = [p.get("$ref", "") for p in item.get("parameters", []) + item.get("post", {}).get("parameters", [])]
+        if "post" in item and "#/components/parameters/key" not in refs:
+            errors.append(f"{own}: post {path} lacks Idempotency-Key")
+        for verb in item:
+            if verb not in ("get", "post", "put"):
+                continue
+            route = (verb, re.sub(r"\{(\w+)\}", "{}", path))
+            if route in doc:
+                errors.append(f"{own}: {verb} {path} is already in another M24 contract")
+            if "operationId" not in item[verb]:
+                errors.append(f"{own}: {verb} {path} lacks operationId")
+            doc.add(route)
 for path, ops in spec["paths"].items():
     for verb in ops:
         if verb in ("get", "post", "put"):
-            doc.add((verb, re.sub(r"\{(\w+)\}", "{}", path)))
+            route = (verb, re.sub(r"\{(\w+)\}", "{}", path))
+            if route in doc:
+                errors.append(f"{verb} {path} is in medicuria-m24-hr-v1.yaml and in a contract of its own")
+            doc.add(route)
 if code != doc:
     errors.append(f"route mismatch: only in code {sorted(code - doc)}, only in contract {sorted(doc - code)}")
 

@@ -77,13 +77,15 @@ public class StaffRemovalService {
   if(t.length()<5||t.length()>500||t.chars().anyMatch(c->c<32&&c!='\n'))throw new Violation("invalid_field",List.of("reason"));
   return t;
  }
- /** SIGN_IN: somebody signed in with it. SIGN_IN_UNKNOWN: the sign-in service did not say. Read outside any transaction: it is a network call. */
+ /**
+  * SIGN_IN: somebody signed in with it. SIGN_IN_UNKNOWN: the sign-in service did not say. Read outside any transaction: it is a network call.
+  * A record that is not there (unknown, or already removed and so hidden) has nothing to ask: the command that follows answers, with the stored
+  * first answer when the same request is sent again, and with not_found otherwise. Refusing here would refuse the repeat of a removal that worked.
+  */
  private List<String> signInGroups(Actor a,UUID staffId){
-  Map<String,Object> s=db.scoped(a,()->{
-   List<Map<String,Object>> r=db.rows("SELECT staff_id AS sign_in_id,user_ref FROM medicuria_hr.staff WHERE id=?",staffId);
-   if(r.isEmpty())throw new Violation("not_found");
-   return r.getFirst();
-  });
+  List<Map<String,Object>> found=db.scoped(a,()->db.rows("SELECT staff_id AS sign_in_id,user_ref FROM medicuria_hr.staff WHERE id=?",staffId));
+  if(found.isEmpty())return List.of();
+  Map<String,Object> s=found.getFirst();
   String id=(String)s.get("signInId");UUID ref=(UUID)s.get("userRef");
   if(id==null&&ref==null)return List.of();
   if(signIn==null)return List.of("SIGN_IN_UNKNOWN");

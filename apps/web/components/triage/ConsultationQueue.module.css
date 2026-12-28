@@ -143,6 +143,10 @@ button.pageBtn:disabled{background:var(--surface);color:var(--text);border-color
  .zone table.table tbody td:nth-child(5),.zone table.table tbody td:nth-child(6){order:4}
  .zone .person{display:none}
  .zone .who{display:block}
+ /* The one list of the platform (globals.css, ONE LIST, from 768px) gives each cell a navy edge, the row height and, for the buttons, 1% of the
+    row: right for a table line, wrong for this card, where the button cell shrank to a sliver and the list scrolled sideways (768 to 859px,
+    and a narrow list on a desktop). A card cell has no edge and takes the room of what it holds. */
+ .zone table.table.table.table.table.table.table tbody tr td{inline-size:auto;block-size:auto;border:0;border-radius:0}
 }
 @container (max-width:37.5rem){
 
@@ -165,6 +169,10 @@ button.pageBtn:disabled{background:var(--surface);color:var(--text);border-color
  .zone table.table tbody td:nth-child(5),.zone table.table tbody td:nth-child(6){order:4}
  .zone .person{display:none}
  .zone .who{display:block}
+ /* The one list of the platform (globals.css, ONE LIST, from 768px) gives each cell a navy edge, the row height and, for the buttons, 1% of the
+    row: right for a table line, wrong for this card, where the button cell shrank to a sliver and the list scrolled sideways (768 to 859px,
+    and a narrow list on a desktop). A card cell has no edge and takes the room of what it holds. */
+ .zone table.table.table.table.table.table.table tbody tr td{inline-size:auto;block-size:auto;border:0;border-radius:0}
 }
 /* A phone: the drawn card keeps Attend at the right of the name; a long label goes on two balanced lines inside its button. */
 @container (max-width:30rem){

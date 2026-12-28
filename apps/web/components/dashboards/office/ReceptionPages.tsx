@@ -633,7 +633,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>} actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
   <Field label={t.fullName} error={fill1("name")}><input className="in" value={name} onChange={e=>{setName(e.target.value);mend("name");}} autoComplete="off" readOnly={!!patient}/></Field>
-  <Field label={t.phoneOpt} error={error===R_WORD[lang].badPhone?error:undefined}><PhoneInput className="in" lang={lang} value={phone} onValueChange={setPhone}/></Field>
+  <Field label={t.phoneOpt} error={error===R_WORD[lang].badPhone?error:undefined}><PhoneInput className="in" lang={lang} value={phone} onValueChange={setPhone} data-reception-field="phone"/></Field>
   <Field label={t.service} error={fill1("point")}><select className="in" value={point} onChange={e=>{setPoint(e.target.value);mend("point");}}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
   {asks?<Field label={t.visitReason} error={fill1("why")}><input className="in" value={why} onChange={e=>{setWhy(e.target.value);mend("why");}} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}

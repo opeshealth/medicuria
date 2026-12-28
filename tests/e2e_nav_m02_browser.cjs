@@ -40,13 +40,15 @@ const newUuid = () => e2eEnv.newUuid();
 const T = {
   en: { printToday: "Print today's list", calendar: "Calendar", waitList: "Waiting list", slots: "Clinic slots", proof: "Identity checked with", proofDob: "Date of birth told by the patient",
     service: "Service", date: "Date", time: "Time", reason: "Reason", priority: "Priority (1 is first)", from: "Wanted from", until: "Wanted until",
-    slotFrom: "From", slotTo: "To", apConfirm: "Confirm", confirmed: "Confirmed", taken: "No open clinic slot of this service starts at that time" },
+    slotFrom: "From", slotTo: "To", visitLen: "Length of each visit", apConfirm: "Confirm", confirmed: "Confirmed", taken: "No open clinic slot of this service starts at that time" },
   fr: { printToday: "Imprimer la liste du jour", calendar: "Calendrier", waitList: "Liste d’attente", slots: "Créneaux de consultation", proof: "Identité contrôlée avec", proofDob: "Date de naissance dite par le patient",
     service: "Service", date: "Date", time: "Heure", reason: "Motif", priority: "Priorité (1 passe en premier)", from: "Souhaité à partir du", until: "Souhaité jusqu’au",
-    slotFrom: "De", slotTo: "À", apConfirm: "Confirmer", confirmed: "Confirmé", taken: "Aucun créneau ouvert de ce service ne commence à cette heure" },
+    slotFrom: "De", slotTo: "À", visitLen: "Durée de chaque visite", apConfirm: "Confirmer", confirmed: "Confirmé", taken: "Aucun créneau ouvert de ce service ne commence à cette heure" },
 };
 // Labels whose exact words are not pinned here are reached by position inside the drawn form (data-reception-form) instead.
 const DOB = "1980-01-01";
+// The publish form asks the length of each visit (required): "0" is one visit over the whole time, so 10:00 to 10:30 stays one slot.
+const ONE_VISIT = "0";
 
 const { Blocked, NotVerified } = drawnNav;
 let report = () => {};
@@ -135,6 +137,7 @@ async function publishSlots(page, lang, s) {
     await form.getByLabel(t.date, { exact: true }).fill(s.day);
     await form.locator('input[type="time"]').nth(0).fill(from);
     await form.locator('input[type="time"]').nth(1).fill(to);
+    await form.getByLabel(t.visitLen, { exact: true }).selectOption(ONE_VISIT);
     const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
     await form.locator("[data-reception-run]").click();
     const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`slot publish ${pr?.status()}`);
@@ -187,6 +190,7 @@ async function receptionMayPublishBothWays(page, lang, s) {
     await form.getByLabel(t.date, { exact: true }).fill(s.day);
     await form.locator('input[type="time"]').nth(0).fill("15:00");
     await form.locator('input[type="time"]').nth(1).fill("15:30");
+    await form.getByLabel(t.visitLen, { exact: true }).selectOption(ONE_VISIT);
     const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
     await form.locator("[data-reception-run]").click();
     const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`reception publish with setting ON: ${pr?.status()}`);

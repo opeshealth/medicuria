@@ -77,10 +77,10 @@ try{
   // The shell's language reaches the reader and every pane.
   await page.evaluate(()=>window.__language("en"));await localeMatches("en");assert.equal(await shows("lr",A,EA),true);assertions++;
   const actionPane=page.locator(screen==="verify"?'section[aria-labelledby="m06-v-h"]':'section[aria-labelledby="m06-c-h"]');
-  await localeClick(actionPane.locator("header button"),"fr");assertions++;
-  await localeClick(actionPane.locator("header button"),"en");
+  await localeClick(actionPane.locator(":scope > header button"),"fr");assertions++;
+  await localeClick(actionPane.locator(":scope > header button"),"en");
   if(screen==="verify"){
-   const policy=page.locator('section[aria-labelledby="m06-p-h"] header button');
+   const policy=page.locator('section[aria-labelledby="m06-p-h"] > header button');
    await localeClick(policy,"fr");await localeClick(policy,"en");assertions++;
   }
   await page.evaluate(()=>window.__language("fr"));await localeMatches("fr");assert.equal(await shows("lr",A,EA),true);assertions++;

@@ -312,6 +312,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   attempts.current.clear();earlierDrafts.current.clear();createAttempt.current=null;
   draftScope.current=null;drafts.current={change:{},stock:{}};currentItem.current=null;
   setSelected(null);setChangeValues({});setStockValues({});setNewValues({});setDetails(null);setBalances([]);
+  // The create form in front closes with the drafts: it must not open by itself for the next person or on the next screen.
+  setCreating(false);
  }
  function sameSession(){
   if(sessionBoundary.current===csrf())return true;

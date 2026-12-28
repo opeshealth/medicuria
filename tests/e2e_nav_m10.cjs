@@ -49,6 +49,8 @@ const itemRoutes = item => item.href ? [item.href.split("?")[0]] : mod.screens.f
 const setShellLang = shellControls.setShellLang;
 // The nurse has one drawn Tasks page: "new task" (M10-S02) and "task rules" (M10-S05) open it at their own address (nurseView in NursingWorkbench.tsx).
 const shownScreen = screen => ["M10-S02", "M10-S05"].includes(screen.id) ? "M10-S03" : screen.id;
+// Screens whose address opens a form at once: the id of the field that takes the cursor on arrival.
+const ARRIVES_IN_FIELD = { "M10-S02": "nt-new-what" };
 async function assertRealScreen(page, screen) {
   const real = page.locator(`[data-real-screen-id="${shownScreen(screen)}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
@@ -138,6 +140,16 @@ async function screenCases(ctx, screen, lang) {
     });
     await check(screen.id, lang, "keyboard focus", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
+      // "New task" opens the Tasks page with its form ready to write: the cursor arrives in the form's first field (NurseNewTask.tsx). Tab pressed
+      // before or after that moment gave two different wrong answers. Here the arrival is waited for and checked, then the keyboard starts from the
+      // top of the document, where the skip link must be the first stop.
+      const arrives = ARRIVES_IN_FIELD[screen.id];
+      if (arrives) {
+        // No form on the page after ten seconds (a list the nurse may not write in): the page is then checked as any other.
+        const took = await page.waitForFunction(id => document.activeElement?.id === id, arrives, { timeout: 10000 }).then(() => true, () => false);
+        if (!took && await page.locator("#" + arrives).count()) throw new Error("the form that opens on arrival did not take the cursor");
+        await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
+      }
       await page.keyboard.press("Tab");
       const first = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("href"));
       if (first !== "#app-content") throw new Error(`first Tab stop is ${first}, expected the skip link`);

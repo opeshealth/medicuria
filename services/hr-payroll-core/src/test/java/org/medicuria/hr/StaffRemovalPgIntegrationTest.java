@@ -68,7 +68,7 @@ class StaffRemovalPgIntegrationTest {
  long version(UUID s){return admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,s);}
  String status(UUID s){return admin.queryForObject("SELECT status FROM medicuria_hr.staff WHERE id=?",String.class,s);}
  RemovalRequest why(UUID s){return new RemovalRequest(version(s),"Synthetic duplicate of another record");}
- boolean listed(Actor who,UUID s){return staff.list(who,null,null,null,0,200).toString().contains(s.toString());}
+ boolean listed(Actor who,UUID s){return staff.list(who,null,null,null,0,100).toString().contains(s.toString());}
  void secondPerson(){admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES (?,?,'staff_removal_second_person_required','1',?)",cell,facility,k());}
 
  // ---- edit ----
@@ -81,7 +81,7 @@ class StaffRemovalPgIntegrationTest {
    assertEquals(v+1,((Number)map(r.body()).get("version")).longValue());
   }
   assertEquals(3,admin.queryForObject("SELECT count(*) FROM medicuria_hr.staff_detail_edits WHERE staff_id=?",Integer.class,s));
-  assertEquals(3,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE entity_id=? AND action='EDIT_DETAILS'",Integer.class,s));
+  assertEquals(3,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? AND action='EDIT_DETAILS'",Integer.class,s));
   refused("permission_denied",()->staff.editDetails(reader,k(),s,new DetailsRequest(version(s),"No","Right",null,null,null,null,null,null)));
  }
  @Test void aStaleVersionIsRefusedOnEveryEditPath(){
@@ -98,7 +98,7 @@ class StaffRemovalPgIntegrationTest {
   assertEquals(200,profile.saveStaffProfile(director,k(),s,contact(0,"+237600000001")).status());
   assertEquals(200,staff.setHireDate(director,k(),s,new HireDateRequest(version(s),LocalDate.of(2026,11,1),true)).status());
   profile.addStaffCredential(director,k(),s,new CredentialRequest("LICENCE","Synthetic nursing licence","L-1","Synthetic council",null,LocalDate.of(2028,1,1),null));
-  assertEquals("PENDING",admin.queryForObject("SELECT status FROM medicuria_hr.credentials WHERE staff_id=?",String.class,s));
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM medicuria_hr.staff_credentials WHERE staff_id=?",String.class,s));
   refused("permission_denied",()->profile.addStaffCredential(reader,k(),s,new CredentialRequest("LICENCE","X","L-2","Y",null,null,null)));
  }
  @Test void nobodyEditsTheirOwnFileByTheOfficeRoute(){
@@ -117,7 +117,7 @@ class StaffRemovalPgIntegrationTest {
   assertEquals("REMOVED",status(s),"the row stays");
   assertEquals(manager.id(),admin.queryForObject("SELECT removed_by FROM medicuria_hr.staff WHERE id=?",UUID.class,s));
   assertEquals("Synthetic duplicate of another record",admin.queryForObject("SELECT removal_reason FROM medicuria_hr.staff WHERE id=?",String.class,s));
-  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE entity_id=? AND action='REMOVE'",Integer.class,s));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? AND action='REMOVE'",Integer.class,s));
   assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.staff_access_orders WHERE staff_id=? AND action='CLOSE'",Integer.class,s),"the never-used sign-in is closed by an order");
  }
  @Test void aRemovedRecordLeavesTheRegisterTheDirectoryAndThePickers(){
@@ -161,7 +161,7 @@ class StaffRemovalPgIntegrationTest {
   UUID s=mistake(null),key=k();RemovalRequest r=why(s);
   removal.remove(officer,key,s,r);
   assertEquals(200,removal.remove(officer,key,s,r).status());
-  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE entity_id=? AND action='REMOVE'",Integer.class,s));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? AND action='REMOVE'",Integer.class,s));
  }
  @Test void whereTheHospitalAsksForTwoPeopleOneProposesAndAnotherApproves(){
   secondPerson();

@@ -73,6 +73,8 @@ const journeys = [
  ["M32-S02 consent directive", "jobprivacyandauditofficer", async page => {
   await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
   await openOtherForms(page);
+  // The form of a new directive opens in front of the list, from its button in the page head.
+  await page.locator("#older-forms [data-open-create]").click();
   const picker = page.locator("#m32-directive-subject"), form = page.locator("form").filter({ has: picker });
   // The patient is chosen by name from the hospital's own list; purpose, recipient and operation are written in plain words.
   const patient = picker.locator('option:not([value=""])').first();

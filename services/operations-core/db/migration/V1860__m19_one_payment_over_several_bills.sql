@@ -102,7 +102,9 @@ BEGIN
  CREATE POLICY operations_scoped_domain ON medicuria_operations.m19_payment_groups FOR ALL TO medicuria_operations_runtime
   USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
   WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
- GRANT SELECT,INSERT ON medicuria_operations.m19_payment_groups TO medicuria_operations_runtime;
+ -- UPDATE only so that the payment trigger may lock the group row (SELECT ... FOR UPDATE needs it, as on m19_payments and m19_shifts in V122); the
+ -- append-only trigger above still refuses every change of a row.
+ GRANT SELECT,INSERT,UPDATE ON medicuria_operations.m19_payment_groups TO medicuria_operations_runtime;
  IF to_regprocedure('medicuria_operations_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_operations_fence.m39_attach_cell_write_fence(); END IF;
 END $g$;
 COMMIT;

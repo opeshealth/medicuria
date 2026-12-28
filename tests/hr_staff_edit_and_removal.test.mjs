@@ -115,3 +115,14 @@ test("every word of the two forms is in English and French",()=>{
  const i18n=read("apps/web/lib/hr/i18n.ts");
  for(const k of ["err.staff_has_recorded_work","err.editor_must_be_independent","err.invalid_credential"])assert.equal(i18n.split(`"${k}"`).length-1,2,k+" in both dictionaries");
 });
+test("delete: the same request sent again gets the stored first answer, although the removed record is hidden by then",()=>{
+ // Before the command, the only reading of the record is for the sign-in question. It must not refuse a record it cannot see: the command answers,
+ // with the stored reply for a repeated key and with not_found (under the row lock) for a new one.
+ const ask=removal.slice(removal.indexOf("private List<String> signInGroups("),removal.indexOf("private List<String> work("));
+ assert.doesNotMatch(ask,/not_found/);assert.match(ask,/if\(found\.isEmpty\(\)\)return List\.of\(\);/);
+ const remove=removal.slice(removal.indexOf("public Reply remove("),removal.indexOf("public Reply decide("));
+ assert.ok(remove.indexOf("signInGroups(a,staffId)")<remove.indexOf("db.command(a,cmd,"));assert.match(remove,/db\.command\(a,cmd,[^\n]*\n\s*Map<String,Object> s=lock\(a,staffId\);/);
+ assert.match(removal,/private Map<String,Object> lock\([^\n]*\n[^\n]*\n\s*if\(r\.isEmpty\(\)\)throw new Violation\("not_found"\);/);
+ const pg=read(HR.replace("src/main","src/test")+"StaffRemovalPgIntegrationTest.java");
+ assert.match(pg,/removal\.remove\(officer,key,s,r\);\n\s*assertEquals\(200,removal\.remove\(officer,key,s,r\)\.status\(\)\);/);
+});

@@ -65,10 +65,11 @@ test("the database holds the same rules: a group is written once, its payments f
   assert.match(sql, /RAISE EXCEPTION 'm19_payment_group_other_patient'/);
   assert.match(sql, /CREATE CONSTRAINT TRIGGER m19_payment_group_whole AFTER INSERT ON medicuria_operations\.m19_payment_groups\s+DEFERRABLE INITIALLY DEFERRED/);
   assert.match(sql, /taken<>NEW\.amount_minor OR members<>NEW\.bill_count OR open_ones<>0/);
-  // Row-level security, forced, and the runtime role may only read and add.
+  // Row-level security, forced. The runtime role reads and adds; UPDATE is granted only so the payment trigger can lock the group row (FOR UPDATE), and the append-only trigger refuses every change. Never DELETE.
   assert.match(sql, /ALTER TABLE medicuria_operations\.m19_payment_groups FORCE ROW LEVEL SECURITY;/);
-  assert.match(sql, /GRANT SELECT,INSERT ON medicuria_operations\.m19_payment_groups TO medicuria_operations_runtime;/);
-  assert.doesNotMatch(sql, /GRANT[^;]*(UPDATE|DELETE)[^;]*m19_payment_groups/);
+  assert.match(sql, /GRANT SELECT,INSERT,UPDATE ON medicuria_operations\.m19_payment_groups TO medicuria_operations_runtime;/);
+  assert.doesNotMatch(sql, /GRANT[^;]*DELETE[^;]*m19_payment_groups/);
+  assert.match(sql, /CREATE TRIGGER m19_payment_groups_append_only BEFORE UPDATE OR DELETE ON medicuria_operations\.m19_payment_groups\s+FOR EACH ROW EXECUTE FUNCTION medicuria_operations\.m19_forbid_mutation\(\);/);
   // One transaction number pays the group; outside the group the rule of V1320 stands.
   const guard = between(sql, "CREATE FUNCTION medicuria_operations.m19_payment_transaction_number_guard()", "DROP TRIGGER m19_payment_transaction_number");
   assert.match(guard, /p\.group_id=NEW\.group_id/);

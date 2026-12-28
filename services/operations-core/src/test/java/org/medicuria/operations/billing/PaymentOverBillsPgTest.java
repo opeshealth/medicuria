@@ -45,7 +45,8 @@ final class PaymentOverBillsPgTest {
   assertEquals(1,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE cell_id=? AND entity_type='PAYMENT_GROUP' AND action='TAKEN'",Integer.class,f.cell));
   // The change of the whole payment stands once: the drawer counts what was applied, and the receipts' change adds up to 3400.
   assertEquals(3400L,host.admin().queryForObject("SELECT sum(change_minor) FROM medicuria_operations.m19_receipts WHERE cell_id=?",Long.class,f.cell));
-  assertEquals(3,f.count("m19_journals"));f.balancedLedger();
+  // One journal per posted charge (three bills) and one per payment.
+  assertEquals(6,f.count("m19_journals"));f.balancedLedger();
  }
 
  @Test void aRepeatTakesNothingAgainAndTheSameKeyWithAnotherRequestIsRefused(){
@@ -54,7 +55,7 @@ final class PaymentOverBillsPgTest {
   Map<String,Object> first=f.cashier.payBills(f.c(f.cashierA),body(f,"repeat","CASH",4400,bills,"receivedMinor",4400));
   Map<String,Object> again=f.cashier.payBills(f.c(f.cashierA),body(f,"repeat","CASH",4400,bills,"receivedMinor",4400));
   assertEquals(first.get("groupId"),again.get("groupId"));assertEquals(first.get("receiptNumber"),again.get("receiptNumber"));
-  assertEquals(2,f.count("m19_payments"));assertEquals(1,f.count("m19_payment_groups"));assertEquals(2,f.count("m19_journals"));
+  assertEquals(2,f.count("m19_payments"));assertEquals(1,f.count("m19_payment_groups"));assertEquals(4,f.count("m19_journals"));
   code("idempotency_collision",()->f.cashier.payBills(f.c(f.cashierA),body(f,"repeat","CASH",4000,bills,"receivedMinor",4400)));
  }
 
