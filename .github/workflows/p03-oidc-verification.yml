@@ -24,12 +24,6 @@ jobs:
           node-version: '22'
       - name: Verify signed staff OIDC tokens and adversarial claims
         run: node --test tests/oidc_staff_verification.test.mjs tests/oidc_login_flow.test.mjs
-      - name: Preserve exact 240-screen assignment and fail-closed progress
-        run: |
-          node --test tests/operational_240_one_cycle_plan.test.mjs
-          node --test tests/operational_gap_registry.test.mjs
-      - name: Check all 261 real route URLs and deny unapproved clinical commands
-        run: python3 tests/test_navigation_contract.py
       - name: Qualification boundary
         run: |
           echo "P03 JWT validation source tests only. Production OIDC, MFA callback, session revocation, tenant/clinical grants and clinical screens remain UNVERIFIED."

@@ -1,6 +1,10 @@
 # Procurement and suppliers
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A purchase goes from the request through quotations, approval, order, delivery and invoice match to the supplier payment.  
+**Next step to the following stage:** the procurement officer, the storekeeper and the finance manager take one invented purchase from request to payment on the demo without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week.
+
+Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,7 +23,7 @@ Handles purchase requests, approvals, orders, receipt and matching, and keeps th
 - The order goes to the supplier on paper. Goods are received, checked and matched with the order and the invoice.
 - The person who receives or matches confirms the papers. The records office can do it instead (`delivery_proof_by_records_office`, off).
 - A supplier is paid only after order, delivery and invoice match (`supplier_payment_needs_match`, on), and not by the person who asked for or received the goods (`supplier_payment_separate_people`, on).
-- Printed here: purchase order; goods receipt.
+- Printed here: purchase requisition; request for quotation; purchase order; goods receipt note; supplier statement.
 
 ## Screens
 
@@ -38,7 +42,7 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 
 ## Settings
 
-16 settings, from the settings register.
+23 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -60,12 +64,17 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 | `supplier_payment_separate_people` | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `1` | on a page |
 | `supplier_invoice_needs_second_person` | The invoice of a purchase is matched and paid by a second person (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `two_signatures_above_minor` | Purchases and supplier bills above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | on a page |
+| `purchasing_rules_need_second_person` | The purchasing lists and the buying policy are put in force by another person than the one who proposed them (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `supplier_approval_needs_second_person` | A supplier, or a change to it, is approved by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `receipt_needs_second_person` | Goods are received into stock by another person than the one who asked for or ordered them (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `requisition_approval_needs_second_person` | A purchase request is approved or refused by another person than the one who asked (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `two_signatures_need_second_person` | The two signatures of a large purchase are given by two people (1 = yes, 0 = no: one person may give both) | `1` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 5 files, 75 operations.
+- Service: operations-core. Contract: 5 files, 77 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (28, in the database of operations-core, schema `medicuria_operations`): `procurement_*`, `m21_*`.
 - Sends: own outbox, only counted by analytics-feed.
@@ -75,13 +84,24 @@ How settings work: [configuration](../04-configuration.md).
 - Goods go to stores (M22) and pharmacy (M13).
 - The records office (M31) can confirm the papers when that setting is on.
 
+## Done when
+
+- [ ] The procurement officer writes a purchase request with its items, closes the page, opens it again and it is there.
+- [ ] Another person approves it; the person who asked is refused while the setting asks for a second person.
+- [ ] The purchase order is printed with the hospital name, supplier, items and total, and the supplier can read it.
+- [ ] The storekeeper receives part of the order; the stock shows it as waiting for inspection and the order shows what is still missing.
+- [ ] An invoice with a wrong amount does not match, and the supplier cannot be paid from it.
+- [ ] The finance manager pays a matched invoice once; pressing again does not pay twice.
+- [ ] A nurse who opens the purchasing pages is refused.
+- [ ] The same work is done once in French.
+
 ## Not built or not proven
 
 - No supplier is connected electronically.
 - The hospital must enter its suppliers and prices.
-- None of the 45 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -89,7 +109,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | procurement-and-suppliers |
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m21-procurement-code-governance-routes-v1.json`, `medicuria-m21-procurement-ext-routes-v1.json`, `medicuria-m21-procurement-governance-routes-v1.json`, `medicuria-m21-procurement-routes-v1.json`, `medicuria-operations-m21-procurement-forms-v1.json` |
-| Screens | M21-S01, M21-S02, M21-S03, M21-S04, M21-S05, M21-S06 |
-| Requirement IDs (`registers/acceptance/specifications/procurement-and-suppliers.json`) | M21-SPEC-LIFECYCLE, M21-UX-PERSONAS, M21-UX-WORKFLOW, M21-S01-FIELDS, M21-S01-ACTION, M21-S02-FIELDS, M21-S02-ACTION, M21-S03-FIELDS, M21-S03-ACTION, M21-S04-FIELDS, M21-S04-ACTION, M21-S05-FIELDS, M21-S05-ACTION, M21-S06-FIELDS, M21-S06-ACTION, M21-PRINT-P15, M21-PRINT-P16, M21-UX01, M21-UX02, M21-UX03, M21-UX04, M21-UX05, M21-UX06, M21-UX07, M21-UX08, M21-UX09, M21-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P15, PLATFORM-P16 |
-| Other acceptance items (`registers/acceptance/modules/procurement-and-suppliers.json`) | M21-LIFECYCLE, M21-GATE-FUNCTIONAL, M21-GATE-API, M21-GATE-DATABASE, M21-GATE-WEB, M21-GATE-NATIVE, M21-GATE-SECURITY, M21-GATE-RELIABILITY, M21-GATE-INTEGRATION, M21-GATE-REPORTS, M21-GATE-OPERATIONS, M21-GATE-CLINICAL |

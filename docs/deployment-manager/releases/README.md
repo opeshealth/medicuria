@@ -6,7 +6,7 @@ The payload retains the existing production chart layout, candidate topology pro
 
 ## Build an unsigned engineering candidate
 
-Build with the pinned Go 1.27.4 toolchain and standalone UI lockfile.
+Build with the pinned Go 1.27.4 toolchain and standalone UI lockfile. Build from an export of the commit made with `git -c core.autocrlf=false archive`, never from a Windows working folder: changed line endings change the signed hashes, and the assembler refuses them.
 
 ```sh
 cd tools/deployment-manager

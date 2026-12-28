@@ -7,7 +7,7 @@ python tools/deployment-manager/inventory/scan.py --root . --output inventory.js
 python -m unittest discover -s tools/deployment-manager/tests -p test_inventory.py -v
 ```
 
-The command reads Git-tracked source and writes a versioned JSON inventory. It makes no network connection, invokes no application service, and performs no database or infrastructure mutation. `baseline.json` captures the reviewed starting repository commit. Regenerate inventory for each deployment release because this snapshot does not follow later source changes.
+The command reads Git-tracked source and writes a versioned JSON inventory. It makes no network connection, invokes no application service, and performs no database or infrastructure mutation. `baseline.json` is the inventory of the first reviewed commit. The package builder uses it only when no current inventory is given. Regenerate inventory for each deployment release because this snapshot does not follow later source changes.
 
 The scanner uses the existing production Helm registry in `deploy/production/chart/medicuria/templates/_helpers.tpl`, the existing per-service Dockerfiles and build manifests, SQL declarations and migration paths. It includes Expo clients separately from server workloads. A product module is distinct from a deployable service. Service counts and library counts are derived from the current tracked source.
 

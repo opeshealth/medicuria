@@ -195,7 +195,7 @@ The order of work for any change to this API is fixed:
 
 Something agreed but not yet built is marked in the contract with `x-status: planned-first-delivery`. The reference page prints such an element as planned. A planned element is never counted as working.
 
-The design of this workflow is in [`docs/engineering/first-delivery-triage-to-consultation.md`](../engineering/first-delivery-triage-to-consultation.md). The plan for moving the service to Spring Boot, which must keep this contract unchanged, is in [`docs/engineering/clinical-core-spring-boot-migration.md`](../engineering/clinical-core-spring-boot-migration.md).
+How the workflow goes for staff: [queue and triage](../workflows/02-queue-and-triage.md) and [consultation](../workflows/04-consultation.md). How the service is built: [architecture](../spec/01-architecture.md).
 
 ## Versions and compatibility
 

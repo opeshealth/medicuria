@@ -1,6 +1,12 @@
 # Clinical notes and diagnoses
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A doctor opens the patient from the queue, writes the history, examination and diagnosis on one page, orders and prescribes, then signs the note, which can afterwards only be amended.
+
+**Next step to the following stage:** a doctor of the hospital writes, signs and prints one consultation of an invented patient, without help.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes
+
+Step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -18,6 +24,7 @@ Holds the consultation note, diagnoses and other encounter documents, with signi
 - The note saves itself while the doctor writes and is still there after a reload.
 - Diagnoses are chosen from the hospital's ICD-10 list.
 - The doctor signs alone by default. A colleague's review is a setting (`workflowRules.note.second_review_required`, off).
+- The hospital director reads signed notes only where the hospital allows it (`workflowRules.note.director_reads`, off).
 - A signed note is never overwritten. A correction is a linked amendment.
 - Sick certificate, notifiable-disease report and other papers are made from the consultation. The certificate works out the last day itself.
 - Results come back to the doctor on My work, in the results inbox and by the bell.
@@ -36,7 +43,7 @@ Main pages:
 
 ## Settings
 
-9 settings, from the settings register.
+12 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -47,8 +54,11 @@ Main pages:
 | `doctorDesk.pharmacyRole` | Role that receives a doctor’s questions and reminders: pharmacy | `PHARMACY` | on a page |
 | `doctorDesk.resultLists` | Where the doctor’s three extra result lists open | `OTHER_SCREENS` | on a page |
 | `doctorDesk.reviewActions` | Answers to “What did you do?” after a critical result | `[{"code": "PATIENT_INFORMED", "en": "Patient informed", "...` | on a page |
+| `m05.directorNotes.visits` | Latest visits whose signed notes a director may read | `20` | on a page |
+| `workflowRules.note.director_reads` | The hospital director may read patients' signed notes | off | on a page |
 | `workflowRules.note.registration_before_signing` | A doctor's professional registration must be recorded before they can sign notes | off | on a page |
 | `workflowRules.note.second_review_required` | A second clinician must review a doctor's note before it is signed | off | on a page |
+| `workflowRules.practitioner.credential_second_person` | Another person checks the licence of a professional | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -68,10 +78,21 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - The ICD-10 list must be loaded in clinical content (M30).
-- Writing a note while the server is unreachable is not proven end to end.
-- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Writing a note while the server is unreachable is not proven end to end. Use the paper sheet and enter it later.
+- The medicines proposed for the discharge plan stop at 1,800 characters without a warning. Compare them with the prescription.
 
-## Traceability
+## Done when
+
+- [ ] A doctor calls a patient from the queue, writes history, examination and a diagnosis from the ICD-10 list, and signs.
+- [ ] The page is closed in the middle of the note and opened again: what was written is still there.
+- [ ] A signed note cannot be changed. An amendment stands beside it, with its reason and author.
+- [ ] The laboratory, imaging and the pharmacy each see the order or prescription made in the consultation.
+- [ ] The sick certificate prints with the right name, dates and letterhead.
+- [ ] A receptionist who opens the address of a note is refused.
+- [ ] A whole consultation is done in French, with no English left on the page or the paper.
+- [ ] The doctor reads and writes a note on a phone without sideways scrolling.
+
+## Codes and contracts
 
 | Item | Values |
 |---|---|
@@ -80,6 +101,3 @@ How settings work: [configuration](../04-configuration.md).
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-clinical-order-search-v1.json`, `medicuria-m040506-restricted-v1.json`, `medicuria-m05-attachments-authority-v1.json`, `medicuria-m05-consultation-summary-v1.json`, `medicuria-m05-diagnoses-v1.json`, `medicuria-m05-doctor-desk-v1.json`, `medicuria-m05-note-signature-worklist-v1.json`, `medicuria-m05-patient-calls-v1.json`, `medicuria-m05-practitioner-registry-v1.json`, `medicuria-triage-to-consultation-v1.json` |
 | Screens | M05-S01, M05-S02, M05-S03, M05-S04, M05-S05 |
-| Requirement IDs (`registers/acceptance/specifications/clinical-notes-and-diagnoses.json`) | M05-SPEC-LIFECYCLE, M05-UX-PERSONAS, M05-UX-WORKFLOW, M05-S01-FIELDS, M05-S01-ACTION, M05-S02-FIELDS, M05-S02-ACTION, M05-S03-FIELDS, M05-S03-ACTION, M05-S04-FIELDS, M05-S04-ACTION, M05-S05-FIELDS, M05-S05-ACTION, M05-FLOW-W01, M05-PRINT-P08, M05-UX01, M05-UX02, M05-UX03, M05-UX04, M05-UX05, M05-UX06, M05-UX07, M05-UX08, M05-UX09, M05-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/clinical-notes-and-diagnoses.json`) | M05-LIFECYCLE, M05-GATE-FUNCTIONAL, M05-GATE-API, M05-GATE-DATABASE, M05-GATE-WEB, M05-GATE-NATIVE, M05-GATE-SECURITY, M05-GATE-RELIABILITY, M05-GATE-INTEGRATION, M05-GATE-REPORTS, M05-GATE-OPERATIONS, M05-GATE-CLINICAL |

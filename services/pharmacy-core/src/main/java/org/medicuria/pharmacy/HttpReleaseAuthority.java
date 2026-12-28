@@ -26,7 +26,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * HTTP adapter for the M08 release ticket contract (docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * HTTP adapter for the M08 release ticket contract (docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * Selected only when {@value #BASE_URL_ENV} is configured, https only and with no default; otherwise {@link ReleaseAuthority.Unavailable} refuses.
  * Each call carries the acting user's exchanged token ({@link ServiceTokenExchange}). A 4xx is a definite refusal and keeps M08's code. A 5xx, a transport failure or an unreadable reply is
  * {@link ReleaseAuthority.OutcomeUnknown}: M08 may have committed, so it is never read as "no" and never as success. There are no automatic retries; the stable command id makes a caller's retry a replay.

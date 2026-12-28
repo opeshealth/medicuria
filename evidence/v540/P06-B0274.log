@@ -1,3 +1,0 @@
-{"check": "negative SQL mutation rejected", "expected_violation": "event mutation", "id": "P06-B0274", "pass": true}
-
---- STDERR ---

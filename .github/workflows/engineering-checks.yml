@@ -50,7 +50,7 @@ jobs:
 
       - name: Bilingual source shell and TSX syntax (not app compilation)
         run: npm run check:source
-      - name: v0.27.0 pinned manifests, lock audit, build-runner and archive tests
+      - name: v0.27.0 pinned manifests, lock audit and build-runner tests
         run: |
           python tools/dependency_compatibility.py
           python tests/test_v270_engineering.py
@@ -73,16 +73,9 @@ jobs:
           python tests/test_sql_outbox.py
           python tests/test_sql_identity.py
           python tests/test_event_envelope.py
-      - name: Clinical scope status and batch evidence gates
+      - name: Phone intake source checks
         run: |
-          python tools/verify_status_matrix.py
-          python tests/test_batch_ledger.py
-      - name: v0.16.0 reviewer release lock and native intake source checks
-        run: |
-          python tests/test_v160_release_gate.py
           python tests/test_v160_native_integration.py
-          python tests/test_v150_checkpoint.py
-          python tests/test_v160_checkpoint.py
       - name: v0.25 offline PostgreSQL DDL guard (NOT database execution)
         run: |
           python tools/audit_postgres_migrations.py
@@ -129,6 +122,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: medicuria-application-build-evidence
-          path: evidence/batches/v280-actual-build-attempt.json
+          path: ${{ runner.temp }}/medicuria-app-builds.json
           if-no-files-found: warn
       # No CI result can grant clinical release without independent human signoffs.

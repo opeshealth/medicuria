@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob 5ab83fdd8eadf8a1cd1255976e09e9b136b82b20. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalDurabilityTest", "scope-integrity"]
-exit_code=0
-stdout:
-PASS scope-integrity 2 assertions
-
-stderr:

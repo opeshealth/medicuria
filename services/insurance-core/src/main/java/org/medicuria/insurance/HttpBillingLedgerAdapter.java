@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * HTTP adapter from M20's {@link BillingLedgerPort} to the M19 ledger interface
  * ({@code /api/v1/operations/M19/billing/ledger/**}). Copy this file, unchanged, into services/insurance-core and expose it as the
- * {@code BillingLedgerPort} bean when {@code medicuria.insurance.billing-ledger.base-url} is set. See docs/program/m19/M19_PRINT_RELAY_LEDGER_ADAPTER_2026-11-08.md.
+ * {@code BillingLedgerPort} bean when {@code medicuria.insurance.billing-ledger.base-url} is set. See docs/architecture/contracts/M19_PRINT_RELAY_LEDGER_ADAPTER_2026-11-08.md.
  *
  * FAIL CLOSED: with no base URL, no bearer-token supplier, a blank token, any transport failure, any 5xx, 401 or 403, every call throws
  * Problem("billing_ledger_unavailable") and nothing is invented. A 4xx business answer becomes Problem("billing_ledger_rejected:" + M19 code).

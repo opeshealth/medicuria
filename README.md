@@ -2,35 +2,34 @@
 
 *Africa medical intelligence synchronized.*
 
-[Medicuria](https://medicuria.com) is a hospital information system for on-premises use in Africa. It brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces. The repository includes the bilingual web application, staff and patient mobile source, backend services, and tools for installing and operating a hospital cell.
+[Medicuria](https://medicuria.com) is a hospital information system. It runs on the hospital's own server, in English and French, and follows the patient from reception to discharge: cashier, triage, doctor, laboratory, imaging, pharmacy, ward. Around that work are money, stock, staff, statistics and the settings of the hospital. One installation serves one hospital.
 
-This release targets fresh installations. Use the Medicuria database, identity, application and deployment settings supplied with this release. [Historical evidence and original records](evidence/ARCHIVE.md)
+## Start here
 
-**Start here:** [all documents, by reader](docs/README.md).
+| Question | Page |
+|---|---|
+| What is the goal, and when is it done? | [The goal: 30 December 2026](docs/GOAL-2026-12-30.md) |
+| What must the product do, and for whom? | [Product requirements](docs/PRD.md) |
+| How is it made, and how far is each module? | [Specification](docs/spec/README.md), [modules and their stage](docs/spec/05-modules/README.md) |
+| How do people work with it? | [Workflows](docs/workflows/README.md) |
+| How is it installed, updated and saved? | [Operations](docs/spec/09-operations.md), [deployment](deploy/README.md) |
+| Which rules hold for everyone who works here? | [AGENTS.md](AGENTS.md) |
 
-- State today, open work, how to release and go back: [current handover](docs/handover/HANDOVER-2026-12-13.md)
-- How people work with it: [workflows](docs/workflows/README.md)
-- What it is and how it is built: [specification](docs/spec/README.md)
-- Installing and operating: [deployment guide](deploy/README.md)
+The [platform release record](registers/acceptance/platform.json) says that release for hospitals is denied until people have confirmed it. Nothing in this repository is a clinical, legal or production approval.
 
-No module has independent acceptance yet, and the [platform release record](registers/acceptance/platform.json) still says hospital production release denied. Nothing in this repository is a clinical, legal or production approval.
+## Folders
 
-## Repository guide
-
-| Path | Purpose |
+| Folder | What is in it |
 | --- | --- |
-| [apps/](apps/) | Web, staff mobile, patient mobile and deployment-manager applications |
-| [services/](services/) | Existing service implementations and database migrations |
-| [packages/](packages/) | Shared UI and device/runtime packages |
-| [contracts/](contracts/) | API and integration contracts |
-| [registers/](registers/) | Canonical module/screen inventory and acceptance records |
-| [docs/](docs/README.md) | Specification, workflows, operations, handover and older documents |
-| [deploy/](deploy/README.md) | Separate production and synthetic deployment procedures |
-| [tests/](tests/) and [tools/](tools/) | Verification suites and existing engineering tools |
-| [evidence/](evidence/) | Recorded engineering evidence |
-| [preview/](preview/), [demo-data/](demo-data/) and [wiring-guide/](wiring-guide/) | Referenced browser specimens, synthetic datasets and wiring checks |
-
-The [archived repository notes](docs/archive/REPOSITORY_CHECKPOINTS_v0.25-v0.62.md) preserve the earlier v0.25–v0.62 checkpoints.
+| [apps/](apps/) | The web workstation, the phone apps and the installer |
+| [services/](services/) | The Java services, each with its database steps |
+| [packages/](packages/) | Code shared by the apps |
+| [contracts/](contracts/) | What the services offer each other and other systems |
+| [registers/](registers/) | The settings of a hospital, the owners of modules, the pages |
+| [docs/](docs/README.md) | Goal, product, specification, workflows, drawings |
+| [deploy/](deploy/README.md) | Starting, updating, saving and restoring the system |
+| [tests/](tests/) and [tools/](tools/) | Checks and helper programs |
+| [demo-data/](demo-data/) | Invented data for the demo |
 
 ---
 

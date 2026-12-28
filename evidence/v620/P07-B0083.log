@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob a731bf6c1189daf2fb53caf069f7757e260e729e. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "replay"]
-exit_code=0
-stdout:
-PASS JDBC replay (28 assertions, simulated PostgreSQL protocol only)
-
-stderr:

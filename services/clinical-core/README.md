@@ -1,6 +1,6 @@
 # services/clinical-core
 
-Planned deployment ownership boundary. **No app/service code implemented or certified in baseline v0.1.0.** Continue under `docs/program/PHASES.md` with a real, tested build.
+Planned deployment ownership boundary. **No app/service code implemented or certified in baseline v0.1.0.** Continue under `docs/GOAL-2026-12-30.md` with a real, tested build.
 
 ## P01-B0003 / P03-B0003 / P04-B0001 foundations
 

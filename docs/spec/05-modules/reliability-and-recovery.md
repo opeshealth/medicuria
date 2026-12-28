@@ -1,43 +1,41 @@
 # Reliability and recovery
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/24-backup-release-and-going-back.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** The IT administrator can see the health of the services, take encrypted backups, restore one database into a separate empty one after the hospital director's approval, and follow an incident to its end.
+
+**Next step to the following stage:** the hospital's IT person checks last night's backup and does a restore exercise without help.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes, for the IT administrator only: a backup every night, with a copy in a second place.
+
+Step by step: [backup, release and going back](../../workflows/24-backup-release-and-going-back.md).
 
 ## What it is for
 
-Watches the health of the services, runs backups, restores them safely and records incidents.
-
-## Who uses it
-
-- The IT administrator and hospital director.
-- Jobs with its pages in their menu: Hospital director, IT administrator.
-- A person sees only what their job and rights allow. The server checks this at every request.
+Watches the services, makes backups, restores them safely and records incidents. For the IT administrator and the hospital director.
 
 ## How the work goes
 
-- A backup runs every night at a time that is a setting. A copy goes to a second place when one is given (`m40.server.secondBackupPlace`).
-- Backups are encrypted and checked.
-- A restore is approved by a second person and done apart from the working system first.
-- The pages show health, space, late backups and warnings. A service that hangs is restarted.
+- A backup runs every night at a chosen time, encrypted and checked. A copy goes to a second place when one is given.
+- A restore from the page is asked for by the IT administrator and approved by the hospital director. It goes into a separate empty database, never over the working one. A lost server is restored with a script: [operations](../09-operations.md).
+- The recovery pages guide and record the steps; the work itself is done on the server.
+- The pages show health, free space, late backups and warnings. A service that hangs is restarted.
 - **Health** also shows "Links between services": what waits, since when, and messages nobody received. They can be sent again, or marked as told another way with the name and time.
-- An incident is recorded, followed and closed.
+- An incident is recorded, followed, solved, and confirmed by a second person.
 
 ## Screens
 
-Main pages:
-
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Service health and capacity | `/workforce/reliability/service-health-and-capacity` | Critical workflow SLIs, dependencies, saturation, backlog and cell scope | Open incident investigation |
-| Incident workspace | `/workforce/reliability/incident-workspace` | Timeline, impact, owner, actions, communication and recovery criteria | Record incident action |
-| Backup catalogue and verification | `/workforce/reliability/backup-catalogue-and-verification` | Backup time, WAL coverage, keys, objects, integrity and restore evidence | Open backup set |
-| Recovery plan and execution | `/workforce/reliability/recovery-plan-and-execution` | Target point, fencing, database, objects, audit, external effects, checks and approvals | Advance verified recovery step |
-| Recovery validation and reopening | `/workforce/reliability/recovery-validation-and-reopening` | Reconciliation results, smoke tests, residual risks, egress status and approvals | Authorize scoped reopening |
-| Operational telemetry explorer | `/workforce/reliability/operational-telemetry-explorer` | Metrics, traces, redacted logs, correlation, time range and access scope | Inspect failure trace |
-| Backup rules and status | `/workforce/reliability/posture` | filters, records, actions | Open record |
+| Screen | Address |
+|---|---|
+| Service health | `/workforce/reliability/service-health-and-capacity` |
+| Incidents | `/workforce/reliability/incident-workspace` |
+| Backups | `/workforce/reliability/backup-catalogue-and-verification` |
+| Recovery | `/workforce/reliability/recovery-plan-and-execution` |
+| Checks before reopening | `/workforce/reliability/recovery-validation-and-reopening` |
+| Technical events | `/workforce/reliability/operational-telemetry-explorer` |
+| Backup rules and status | `/workforce/reliability/posture` |
 
 ## Settings
 
-32 settings, from the settings register.
+41 settings.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -49,26 +47,33 @@ Main pages:
 | `backlog_warn` | Backlog warning level (items) | `1000` | on a page |
 | `backup_auto_enabled` | Automatic backups (1 = on, 0 = off) | `1` | on a page |
 | `backup_auto_verify` | Automatic checking of each backup (1 = on, 0 = off) | `1` | on a page |
+| `backup_copy_every_hours` | Hours between two copies of the backups to the second place | `1` | on a page |
 | `backup_full_interval_hours` | Hours between full backups | `24` | on a page |
+| `backup_late_after_hours` | Hours after its time when an automatic backup counts as late | `6` | on a page |
 | `backup_night_minute` | Start of the nightly backup (minutes after midnight, 120 = 02:00) | `120` | on a page |
-| `backup_retention_days` | Days a full backup is kept | `30` | on a page |
-| `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | on a page |
 | `backup_policy_needs_second_person` | The backup objectives are approved by another person than the one who wrote them (1 = yes, 0 = no) | `1` | on a page |
+| `backup_retention_days` | Days a full backup is kept | `30` | on a page |
+| `backup_retry_minutes` | Minutes before a failed backup is tried again | `15` | on a page |
+| `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | on a page |
 | `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | on a page |
-| `incident_check_needs_second_person` | A solved incident is confirmed by another person than the one who handled it (1 = yes, 0 = no) | `1` | on a page |
 | `error_rate_crit_pct` | Error rate critical level (%) | `5` | on a page |
 | `error_rate_warn_pct` | Error rate warning level (%) | `1` | on a page |
 | `failover_max_lag_kb` | Most data (KB) the standby may be behind and still take over | `1024` | on a page |
 | `failover_synchronous` | Confirm every save on both database servers (1 = on, 0 = off) | `1` | on a page |
 | `failover_takeover_seconds` | Seconds without contact before the standby database takes over | `30` | on a page |
 | `handOffs.lateAfterMinutes` | Minutes before something waiting between two services is shown as late | `15` | at installation |
+| `incident_check_needs_second_person` | A solved incident is confirmed by another person than the one who handled it (1 = yes, 0 = no) | `1` | on a page |
 | `latency_crit_ms` | Response time critical level (ms) | `2000` | on a page |
 | `latency_warn_ms` | Response time warning level (ms) | `800` | on a page |
 | `m40.backupPolicies` | Backup policies | none (the hospital enters it) | on a page |
 | `m40.server.memoryLimits` | Memory limit for each service (1 = on, 0 = off) | `0` | at installation |
 | `m40.server.restartHungPerHour` | Restarts an hour of a service that no longer answers (0 = never) | `3` | at installation |
 | `m40.server.secondBackupPlace` | Second place for the nightly backup | empty | at installation |
+| `memory_crit_pct` | Memory shown as full from (%) | `95` | on a page |
+| `memory_warn_pct` | Memory shown as almost full from (%) | `85` | on a page |
 | `nightly_backup_max_age_hours` | Hours without a new nightly backup set before a warning (0 = not used) | `30` | on a page |
+| `processor_crit_pct` | Processor load shown as too high from (%) | `100` | on a page |
+| `processor_warn_pct` | Processor load shown as high from (%) | `80` | on a page |
 | `saturation_crit_pct` | Saturation critical level (%) | `95` | on a page |
 | `saturation_warn_pct` | Saturation warning level (%) | `80` | on a page |
 | `server_watch_enabled` | Warn the administrator when the server needs attention (1 = on, 0 = off) | `1` | on a page |
@@ -80,31 +85,34 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: reliability-core. Contract: 2 files, 56 operations.
+- Service: reliability-core. Contract: 2 files, 58 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (25, in the database of reliability-core, schema `medicuria_reliability`): every table.
 - Sends: backup alerts to M37.
 - Receives: no event.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
-- Watches every service. Warnings go to notifications (M37).
-- Leads this path across modules: platform recovery.
+- Watches every service. Warnings go to [notifications](notifications.md).
 
 ## Not built or not proven
 
-- Losing and restoring a whole server is rehearsed on GitHub with fictional data. It has not been done on a real spare machine.
-- Take-over by a second server, heavy load and 72 hours of work are not proven.
-- None of the 49 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Restoring a whole server on a real spare machine. It is rehearsed on GitHub with invented data only.
+- Take-over by a second server, heavy load, and 72 hours of work without a stop.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] For seven nights in a row the backup is there in the morning, checked, with its copy in the second place.
+- [ ] The IT administrator restores last night's backup on a spare machine; a patient, a payment and a document are found in it. The time it took is written down.
+- [ ] The person who asked for a restore cannot approve it.
+- [ ] A failed backup and a nearly full disk reach the IT administrator as a warning.
+- [ ] A service is stopped as an exercise: the health page shows it and an incident is recorded to its end.
+- [ ] Two people keep the backup passphrase away from the server and have both opened a backup with it.
+- [ ] Other jobs are refused these pages, and the pages are correct in French.
+
+## Reference
 
 | Item | Values |
 |---|---|
-| Module ID | M40 |
-| File stem | reliability-and-recovery |
-| Issue #71 gate | not gated |
+| Module | M40, `reliability-and-recovery` |
 | Contracts (`contracts/openapi/`) | `medicuria-m40-reliability-v1.yaml`, `medicuria-m40-support-requests-v1.json` |
-| Screens | M40-S01, M40-S02, M40-S03, M40-S04, M40-S05, M40-S06, M40-S07 |
-| Requirement IDs (`registers/acceptance/specifications/reliability-and-recovery.json`) | M40-SPEC-LIFECYCLE, M40-UX-PERSONAS, M40-UX-WORKFLOW, M40-S01-FIELDS, M40-S01-ACTION, M40-S02-FIELDS, M40-S02-ACTION, M40-S03-FIELDS, M40-S03-ACTION, M40-S04-FIELDS, M40-S04-ACTION, M40-S05-FIELDS, M40-S05-ACTION, M40-S06-FIELDS, M40-S06-ACTION, M40-S07-FIELDS, M40-S07-ACTION, M40-FLOW-W14, M40-SAFETY-H08, M40-SAFETY-H10, M40-UX01, M40-UX02, M40-UX03, M40-UX04, M40-UX05, M40-UX06, M40-UX07, M40-UX08, M40-UX09, M40-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T11, PLATFORM-T12, PLATFORM-W14, PLATFORM-H08 |
-| Other acceptance items (`registers/acceptance/modules/reliability-and-recovery.json`) | M40-LIFECYCLE, M40-GATE-FUNCTIONAL, M40-GATE-API, M40-GATE-DATABASE, M40-GATE-WEB, M40-GATE-NATIVE, M40-GATE-SECURITY, M40-GATE-RELIABILITY, M40-GATE-INTEGRATION, M40-GATE-REPORTS, M40-GATE-OPERATIONS, M40-GATE-CLINICAL |

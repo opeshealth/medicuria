@@ -1,87 +1,77 @@
 # Modules
 
-One file for each module of `registers/canonical-modules.json`, plus the health programmes. Checked against the code on 24 December 2026.
+All 40 modules and the health programmes, with how far each one is. The stage comes from the top of each module page. When it changes there, change it here.
 
-**How to read the state.**
+## The stages
 
-- **Built:** screens, a service, database tables and, unless said otherwise, a contract exist in the code.
-- **Gated:** the module runs only when its two installation values are set. See [quality and release](../06-quality-and-release.md), section 5.
-- **No module is accepted.** All 1,857 acceptance items in `registers/acceptance/modules/` are still marked unverified. "Built" is not a clinical, legal or production approval.
-- What nobody has proven yet is in [not built, not proven](../12-not-built-not-proven.md).
-
-**How to read the tables.** Table names are shown without their schema. The word "quarantine" in some names is an old name: those tables hold the real work. All tables of a service are created in `services/<service>/db/migration`; which module owns which table is in `registers/module-boundaries.d/`. The contract files of each module are named at the end of its page.
-
-| Code | Module | What it does | Screens | Service | Main tables | Contract | Workflow | State |
-|---|---|---|---|---|---|---|---|---|
-| M01 | [Patient registration](patient-registration.md) | Registers each patient once, finds them again, keeps their identifiers and merges duplicates without losing either history. | 6, `/workforce/patients` | clinical-core | `patient_master_index`, `patient_registration_demographics`, `patient_hospital_numbers`, `patient_merge_requests` | 6 files, 47 operations | [Page](../../workflows/01-registration-and-consent.md) | Built |
-| M02 | [Appointments and scheduling](appointments-and-scheduling.md) | Books appointments against clinics, staff and rooms, records arrival, and holds the hospital's time zone that other modules read. | 5, `/workforce/appointments` | scheduling-core | `appointments`, `slots`, `resources`, `waitlist`, `follow_ups` | 3 files, 47 operations | [Page](../../workflows/19-appointments-and-follow-ups.md) | Built |
-| M03 | [Triage and emergency intake](triage-and-emergency-intake.md) | Receives walk-in and emergency patients, records the triage assessment and priority, and puts the patient in the right doctor's queue. | 5, `/workforce/triage` | clinical-core | `consultation_arrivals`, `consultation_queue_entries`, `medicuria_triage_secure_cases_quarantine`, `emergency_case_events` | 13 files, 67 operations | [Page](../../workflows/02-queue-and-triage.md) | Built |
-| M04 | [Encounters, admission and beds](encounters-admission-and-beds.md) | Opens visits, admits patients, assigns and moves beds, transfers between wards and discharges, with at most one patient per bed. | 8, `/workforce/admissions` | clinical-core | `ward_units`, `ward_beds`, `bed_assignments`, `encounter_outcomes`, `death_confirmations` | 6 files, 68 operations | [Page](../../workflows/09-inpatient-stay.md) | Built |
-| M05 | [Clinical notes and diagnoses](clinical-notes-and-diagnoses.md) | Holds the consultation note, diagnoses and other encounter documentation, with signing and linked amendments. | 5, `/workforce/clinical-notes` | clinical-core | `medicuria_longitudinal_cases_quarantine`, `encounter_diagnoses`, `note_attachment_refs` | 10 files, 61 operations | [Page](../../workflows/04-consultation.md) | Built |
-| M06 | [Observations and vitals](observations-and-vitals.md) | Captures vital signs and other measurements with units, time and source, flags implausible values and raises early-warning alerts. | 5, `/workforce/observations` | clinical-core | `medicuria_longitudinal_cases_quarantine`, `observation_alerts`, `observation_policy_versions`, `observation_correction_queue` | 2 files, 28 operations | [Page](../../workflows/02-queue-and-triage.md) | Built. Critical limits are entered by the hospital |
-| M07 | [Allergies](allergies.md) | Records allergies and intolerances, keeps "not assessed", "no known allergies" and real allergies apart, and feeds the medication safety checks. | 5, `/workforce/allergies` | clinical-core | `allergy_intolerance_versions`, `allergy_list_state`, `allergy_reconciliations` | 1 file, 15 operations | [Page](../../workflows/04-consultation.md) | Built, gated |
-| M08 | [Medication prescribing](medication-prescribing.md) | Lets the doctor prescribe, checks the order against allergies, interactions and dose rules, and sends it straight to the pharmacy queue. | 7, `/workforce/prescriptions` | clinical-core | `medication_orders`, `medication_order_versions`, `medication_safety_assessments`, `medication_release_tickets` | 2 files, 39 operations | [Page](../../workflows/07-prescription-payment-and-pharmacy.md) | Built, gated |
-| M09 | [Medication administration](medication-administration.md) | Shows the doses due on the ward, checks patient and medicine at the bedside, and records given, omitted, refused or held doses once each. | 5, `/workforce/medication-administration` | clinical-core | `medication_dose_records`, `medication_dose_checks`, `medication_dose_corrections`, `medication_admin_policy` | 1 file, 21 operations | [Page](../../workflows/09-inpatient-stay.md) | Built, gated |
-| M10 | [Nursing care](nursing-care.md) | Holds nursing assessments, care plans, ward tasks and shift handovers. | 5, `/workforce/nursing` | clinical-core | `nursing_care_plans`, `nursing_tasks`, `nursing_handovers`, `incident_reports`, `maternity_births` | 3 files, 157 operations | [Page](../../workflows/09-inpatient-stay.md) | Built, gated |
-| M11 | [Laboratory](laboratory.md) | Takes laboratory orders straight from the doctor, tracks specimens, records and validates results, and escalates critical values. | 9, `/workforce/laboratory` | clinical-core | `lab_orders`, `lab_specimens`, `lab_results`, `lab_reports`, `lab_critical_notifications` | 1 file, 94 operations | [Page](../../workflows/05-laboratory.md) | Built, gated. Normal ranges and critical limits are entered by the hospital |
-| M12 | [Imaging and radiology](imaging-and-radiology.md) | Takes imaging orders straight from the doctor, schedules rooms, records the examination and the radiologist's report, and links to the image viewer. | 7, `/workforce/radiology` | clinical-core | `imaging_requests`, `imaging_bookings`, `imaging_acquisitions`, `imaging_report_versions` | 1 file, 47 operations | [Page](../../workflows/06-imaging.md) | Built, gated. Picture archive not connected |
-| M13 | [Pharmacy dispensing](pharmacy-dispensing.md) | Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands over, and keeps batch and expiry traceable. | 7, `/workforce/pharmacy` | pharmacy-core | `order_feed`, `dispenses`, `handovers`, `batches`, `stock_ledger` | 5 files, 101 operations | [Page](../../workflows/07-prescription-payment-and-pharmacy.md) | Built, gated |
-| M14 | [Surgery and theatre](surgery-and-theatre.md) | Books theatre, runs the pre-operative checks, records the procedure and anaesthesia, and hands the patient over to recovery. | 6, `/workforce/surgery` | operations-core | `m14_cases`, `m14_checklist_responses`, `m14_intraop_events`, `m14_cssd_cycles` | 7 files, 57 operations | [Page](../../workflows/11-theatre.md) | Built, gated. Theatre rooms are entered by the hospital |
-| M15 | [Blood bank](blood-bank.md) | Registers and screens blood units, keeps inventory, crossmatches, issues units and records bedside checks, transfusion and reactions. | 6, `/workforce/blood-bank` | operations-core | `blood_donors`, `blood_units`, `blood_requests`, `blood_bedside_checks`, `blood_transfusion_events` | 3 files, 13 operations | [Page](../../workflows/12-blood-bank.md) | Built, gated. Emergency blood rules are entered by the hospital |
-| M16 | [Referrals and transitions](referrals-and-transitions.md) | Prepares referrals to other hospitals or services, records acceptance and handover, and tracks attendance. | 5, `/workforce/referrals` | referrals-core | `referrals`, `referral_attachments`, `transition_events`, `receiving_hospitals` | 3 files, 29 operations | — | Built |
-| M17 | [Specialty clinical packages](specialty-clinical-packages.md) | Gives specialty clinics (maternity, paediatrics and others) their own workspaces, records and follow-up, using the shared orders of the other modules. | 28, `/workforce/specialties` | specialty-core | `package_definitions`, `package_activations`, `episodes`, `assessments` | 1 file, 4 operations | — | Built, gated. Contract covers planned sessions only. Dialysis, eye and mental health packages are proposals, not active |
-| M18 | [Patient portal](patient-portal.md) | Gives patients and their authorised proxies access to their own records and services on the web and on the patient phone app. | 9, `/portal/patient` and `/workforce/patient-portal` | portal-core | `accounts`, `proxy_grants`, `result_releases`, `messages`, `appointment_requests` | 7 files, 37 operations | [Page](../../workflows/22-offline-and-phones.md) | Built, gated. Contract covers part of the addresses |
-| M19 | [Billing and cashier](billing-and-cashier.md) | Captures charges, issues invoices, takes payments at the cash desk, handles refunds and reconciles the ledger. | 8, `/workforce/billing` | operations-core | `m19_payments`, `m19_receipts` | 3 files, 182 operations | [Page](../../workflows/14-cashier-billing-and-insurance.md) | Built, gated. Prices are entered by the hospital |
-| M20 | [Insurance and claims](insurance-and-claims.md) | Checks insurance eligibility, requests prior authorisation, prepares and submits claims, and reconciles payer decisions. | 7, `/workforce/insurance` | insurance-core | `payers`, `coverages`, `authorizations`, `claims`, `settlements` | 2 files, 47 operations | [Page](../../workflows/14-cashier-billing-and-insurance.md) | Built, gated. Insurers not connected |
-| M21 | [Procurement and suppliers](procurement-and-suppliers.md) | Handles purchase requests, approvals, orders, receipt and matching, and keeps the supplier list. | 6, `/workforce/procurement` | operations-core | `procurement_orders`, `procurement_receipts`, `procurement_invoices`, `procurement_supplier_payments` | 5 files, 75 operations | [Page](../../workflows/15-stock-and-purchasing.md) | Built |
-| M22 | [Stores](stores.md) | Keeps general (non-medicine) stock: receipt, inspection, issue, returns, counts and adjustments. | 5, `/workforce/stores` | operations-core | `stock_balances`, `stock_movements`, `stock_lots`, `stock_requests`, `stock_counts` | 3 files, 147 operations | [Page](../../workflows/15-stock-and-purchasing.md) | Built |
-| M23 | [Assets and maintenance](assets-and-maintenance.md) | Registers equipment and buildings, plans preventive maintenance, records repairs and blocks unsafe equipment. | 5, `/workforce/maintenance` | operations-core | `maintenance_orders`, `pm_plans`, `pm_occurrences`, `pm_calibrations` | 1 file, 25 operations | — | Built |
-| M24 | [Human resources and payroll](human-resources-and-payroll.md) | Keeps staff records, issues staff IDs, runs rosters, attendance and leave, and calculates and approves payroll. | 6, `/workforce/human-resources` | hr-payroll-core | `staff`, `contracts`, `rosters`, `leave_requests`, `payroll_runs` | 3 files, 250 operations | [Page](../../workflows/17-payroll.md) | Built. Shortest rest between shifts has no starting value |
-| M25 | [Transport and ambulances](transport-and-ambulances.md) | Handles transport and ambulance requests, assigns vehicles and drivers, tracks trips and records handover. | 5, `/workforce/transport` | operations-core | `transport_assignments`, `transport_vehicles`, `transport_trip_events` | 3 files, 27 operations | — | Built |
-| M26 | [Catering and diets](catering-and-diets.md) | Takes diet orders, checks them against allergies and fasting, plans meals, and records delivery to the ward. | 4, `/workforce/nutrition` | nutrition-core | `dietary_orders`, `meal_services`, `trays`, `delivery_incidents` | 1 file, 47 operations | — | Built. Two limits have no starting value |
-| M27 | [Mortuary](mortuary.md) | Receives the deceased, confirms identity, keeps custody and storage records, and releases the body with documented approval. | 5, `/workforce/mortuary` | operations-core | `mortuary_cases`, `mortuary_custody_events`, `mortuary_release_reviews` | 3 files, 23 operations | [Page](../../workflows/13-death-and-mortuary.md) | Built |
-| M28 | [Operations and analytics](operations-and-analytics.md) | Produces hospital statistics, monthly activity reports for the ministry and management dashboards, with freshness and access controls. | 12, `/workforce/analytics` and `/workforce/statistics` | analytics-core, analytics-feed | `facts`, `metric_definitions`, `report_runs`, `stat_reports`, `exports` | 3 files, 126 operations | — | Built |
-| M29 | [Facility configuration](facility-configuration.md) | Holds the hospital profile (name, seal, logo, address, currency, language, time zone), departments, wards and locations, and the settings dashboard. | 4, `/workforce/facility` | operations-core | `facility_profile_versions`, `facility_settings`, `facility_setting_history` | 6 files, 17 operations | [Page](../../workflows/23-administrator-settings.md) | Built |
-| M30 | [Terminology and clinical content](terminology-and-clinical-content.md) | Holds formularies, terminologies and clinical rule packages with versions, approval and rollback, and hosts the Issue #71 governance service. | 5, `/workforce/clinical-content` | clinical-content-core | `code_systems`, `concepts`, `formulary_entries`, `rule_packages`, `approvals` | 1 file, 59 operations | — | Built. Clinical content must be approved by the hospital |
-| M31 | [Forms and documents](forms-and-documents.md) | Holds document templates, prints, electronic signatures and countersignatures, and the hospital's print library. | 6, `/workforce/documents` | operations-core | `document_versions`, `document_renditions`, `template_definitions`, `stored_documents` | 7 files, 44 operations | [Page](../../workflows/20-printing.md) | Built |
-| M32 | [Consent and privacy](consent-and-privacy.md) | Records consent and other legal authority for care and disclosure, enforces restrictions and handles privacy requests and retention. | 5, `/workforce/privacy` | privacy-core | `directives`, `consent_followups`, `disclosures`, `privacy_cases`, `legal_holds` | 3 files, 53 operations | [Page](../../workflows/21-privacy-and-activity-log.md) | Built |
-| M33 | [Identity and access](identity-and-access.md) | Signs staff in with their staff ID and password or PIN, assigns jobs, grants and revokes access, handles emergency (break-glass) access, and provides the shared workspace screens. | 7, `/workforce/access` | staff-signin, identity database, web app | `credentials`, `one_time_password_issues`, `workforce_grants` | 2 files, 44 operations | [Page](../../workflows/16-staff-accounts-and-leaving.md) | Built. Administration of jobs still runs in the web app |
-| M34 | [Audit and provenance](audit-and-provenance.md) | Captures who did what, to which record and why, keeps the evidence tamper-evident, and gives the privacy and audit officer an advanced audit log. | 5, `/workforce/audit` | audit-core, audit-relay | `evidence_events`, `stream_heads`, `export_requests`, `retention_holds` | 1 file, 24 operations | [Page](../../workflows/21-privacy-and-activity-log.md) | Built |
-| M35 | [Interoperability](interoperability.md) | Connects Medicuria to partners (OHN, payers, laboratories) with scoped credentials, contracts and controlled replay; later offers a FHIR facade. | 6, `/workforce/integrations` | integration-management-core | `partners`, `mapping_versions`, `messages`, `dead_letters`, `replay_requests` | 2 files, 27 operations | — | Built. No partner connected; no FHIR server |
-| M36 | [Devices and gateways](devices-and-gateways.md) | Enrols analysers, monitors and bedside devices, maps them to patients and checks clock quality before data reaches the chart. | 5, `/workforce/devices` | operations-core | `m36_devices`, `m36_gateways`, `m36_mappings`, `m36_readings` | None | — | Built, gated. No contract file. Not tried with a real machine |
-| M37 | [Notifications](notifications.md) | Delivers messages and alerts to staff and patients, tracks acknowledgement separately from delivery, and escalates. | 4, `/workforce/notifications` | operations-core | `notification_jobs`, `notification_templates`, `notification_attempts`, `notification_role_routes` | 2 files, 47 operations | [Page](../../workflows/18-alerts.md) | Built. No SMS provider connected |
-| M38 | [Offline synchronization](offline-synchronization.md) | Lets devices and the hospital keep working when the internet or the server is unreachable, then synchronises with explicit conflicts. | 5, `/workforce/offline` | offline-sync-core | `devices`, `commands`, `conflicts`, `ownership_transfers` | 1 file, 36 operations | [Page](../../workflows/22-offline-and-phones.md) | Built. Offline work not proven end to end |
-| M39 | [Tenant and cell fleet](tenant-and-cell-fleet.md) | Installs, upgrades and moves Medicuria installations, and holds the deployment manager (installer). | 6, `/workforce/fleet` | cell-lifecycle-core | `tenants`, `cells`, `routes`, `release_manifests`, `rollouts` | 1 file, 40 operations | — | Built. For many sites; one hospital does not need it |
-| M40 | [Reliability and recovery](reliability-and-recovery.md) | Monitors service health, runs backups, restores in isolation and records incidents. | 7, `/workforce/reliability` | reliability-core | `backups`, `backup_verifications`, `restore_requests`, `incidents`, `health_signals` | 2 files, 56 operations | [Page](../../workflows/24-backup-release-and-going-back.md) | Built. Restore on a spare machine not done |
-| — | [Health programmes](health-programmes.md) | Links hospital care to national health programmes (malaria, health coverage (CSU), health financing, disease surveillance) so data is entered once and reported to OHN. | 58 pages, `/workforce/programmes` | programmes-core | `applications`, `outbox_messages`, `health_id_requests`, `sur_cases`, `uhc_tariffs`, `followup_enrolments` | 2 files, 138 operations | — | Built. OHN not connected |
-
-Every module page has the same parts: what it is for, who uses it, how the work goes, screens, settings, connections, not built or not proven, and traceability. Screens and settings come from the registers. A contract file shared by two modules is counted for both.
-
-## Platform-wide items
-
-These items of `registers/acceptance/specifications/platform.json` belong to no single module. They are met through the top-level files named here. Platform items that do belong to a module are listed in that module's traceability table.
-
-| Item | Subject | Where it is met |
+| Stage | Meaning | Modules now |
 |---|---|---|
-| PLATFORM-T02 | Retry after a lost reply | 02-api (retries), 06 (done means tested) |
-| PLATFORM-T03 | Same retry key, different request | 02-api (retries) |
-| PLATFORM-T04 | Forged tenant or routing identifier | 01-architecture (isolation) |
-| PLATFORM-T06 | Failure between state and outbox | 01-architecture (outbox) |
-| PLATFORM-T07 | Event delivery outage and restart | 01-architecture (events). Re-scoped: no Kafka or CDC; applies to the PostgreSQL outbox relays |
-| PLATFORM-T08 | Duplicate or out-of-order events | 01-architecture (events) |
-| PLATFORM-T09 | Projection replay | 01-architecture (read models) |
-| PLATFORM-T10 | Cache lost at peak | 01-architecture. Re-scoped: no Redis in the stack; applies to any in-memory cache |
-| PLATFORM-T13 | Read after a successful write | 02-api (versions) |
-| PLATFORM-T19 | 72-hour soak and surge | 06-quality-and-release |
-| PLATFORM-T20 | API and FHIR validation | 02-api |
-| PLATFORM-UX01 | Screen scope | 03-ui, 06 |
-| PLATFORM-UX02 | Contracts behind each screen | 02-api, 03-ui |
-| PLATFORM-UX03 | Visual check | 03-ui |
-| PLATFORM-UX04 | Responsive check | 03-ui |
-| PLATFORM-UX05 | Accessibility check | 03-ui |
-| PLATFORM-UX06 | English and French | 03-ui |
-| PLATFORM-UX07 | Workflow paths (cancel, retry, offline) | 03-ui, 06 |
-| PLATFORM-UX08 | Security on screens | 01-architecture, 03-ui |
-| PLATFORM-UX09 | Clinical safety review | 06-quality-and-release |
-| PLATFORM-UX10 | Real API, performance, recovery | 06-quality-and-release |
-| PLATFORM-H09 | Alert overload or hidden pending action | 03-ui (one critical alert, explicit pending states) |
+| 0 Not built | No working service or page | 0 |
+| 1 Written | A main step is missing or not connected | 8 |
+| 2 Built | Every main step works in the code | 8 |
+| 3 Checked | Automatic tests with a real database cover the main steps, and it is on the demo | 25 |
+| 4 Tried by staff | A member of the hospital's staff did the main work without help | 0 |
+| 5 In daily use | A full week at the hospital without paper beside it | 0 |
+| 6 Done | The head of the department ticked every box of "Done when" | 0 |
+
+In doubt, the lower stage counts. Only the hospital gives stages 4 to 6. No stage is a clinical, legal or production approval. The full rule: [quality and release](../06-quality-and-release.md), section 2. What is missing: [not built, not proven](../12-not-built-not-proven.md).
+
+## The modules
+
+"Alone" means: by the hospital's own staff, without help. The codes are for developers and are never shown to staff.
+
+| Code | Module | What staff do with it | Stage | Next step | Needed |
+|---|---|---|---|---|---|
+| M01 | [Patient registration](patient-registration.md) | Register a patient, find them again, print the card. | 3 Checked | Receptionist registers ten patients alone | First days |
+| M02 | [Appointments and scheduling](appointments-and-scheduling.md) | Book, move and cancel appointments, and mark arrivals. | 2 Built | Test the step from arrival to queue number | After the first week |
+| M03 | [Triage and emergency intake](triage-and-emergency-intake.md) | Set the priority and send the patient to the doctor's queue. | 3 Checked | Hospital approves its priorities; a nurse receives two patients alone | First days |
+| M04 | [Encounters, admission and beds](encounters-admission-and-beds.md) | Admit, give a bed, transfer and discharge. | 3 Checked | Staff take one invented patient from admission to a freed bed | After the first week |
+| M05 | [Clinical notes and diagnoses](clinical-notes-and-diagnoses.md) | Write and sign the consultation and the diagnosis. | 3 Checked | Doctor writes, signs and prints one consultation alone | First days |
+| M06 | [Observations and vitals](observations-and-vitals.md) | Record vital signs and show them to the doctor. | 3 Checked | Nurse records and doctor reads one set alone | First days. Without critical limits no alert comes by itself |
+| M07 | [Allergies](allergies.md) | Record allergies, or that there are none. | 3 Checked | Nurse and doctor each record one patient alone | First days |
+| M08 | [Medication prescribing](medication-prescribing.md) | Prescribe, with safety checks, straight to the pharmacy. | 3 Checked | Medicines list and rules in force; doctor prescribes alone | First days |
+| M09 | [Medication administration](medication-administration.md) | Give the doses due on the ward and record each one. | 3 Checked | Rules for giving medicines in force; nurse does one round alone | After the first week |
+| M10 | [Nursing care](nursing-care.md) | Plan care, do ward tasks, hand over the shift, record births. | 2 Built | Test labour, birth, newborn and vaccines | After the first week |
+| M11 | [Laboratory](laboratory.md) | Take samples, enter and validate results, print the report. | 3 Checked | Tests, ranges and limits entered; one real order done alone | Second place to open |
+| M12 | [Imaging and radiology](imaging-and-radiology.md) | Do the examination, then write and print the report. | 3 Checked | Rooms, examinations and templates entered; one request done alone | After the first week |
+| M13 | [Pharmacy dispensing](pharmacy-dispensing.md) | Prepare and hand over medicines; the stock goes down. | 3 Checked | Rule and counted stock for each medicine; pharmacist serves one patient alone | Third place to open. On day one only its queue is looked at |
+| M14 | [Surgery and theatre](surgery-and-theatre.md) | Book an operation, do the checks, record it, hand over. | 3 Checked | Rooms, operations and checklist approved; one operation done alone | After the first week |
+| M15 | [Blood bank](blood-bank.md) | Test, store, match and issue blood, and follow the transfusion. | 3 Checked | Blood rules entered; one bag followed from donor to bedside | After the first week |
+| M16 | [Referrals and transitions](referrals-and-transitions.md) | Refer a patient to another hospital and record the answer. | 3 Checked | Doctor refers one invented patient alone | After the first week |
+| M17 | [Specialty clinical packages](specialty-clinical-packages.md) | Follow a patient in one of eight specialty clinics. | 2 Built | Switch on one clinic on the demo and follow one patient to the bill | Not needed |
+| M18 | [Patient portal](patient-portal.md) | Open an account for a patient, release documents, answer messages. | 1 Written | Give patients a sign-in of their own and connect the bills | Not needed |
+| M19 | [Billing and cashier](billing-and-cashier.md) | Take payments, print receipts, refund, close the shift. | 3 Checked | Billing setup approved; cashier does one full day alone | First days |
+| M20 | [Insurance and claims](insurance-and-claims.md) | Check cover, send claims, record the insurer's answer. | 1 Written | Make a payment at the insurance desk settle the bill | After the first week |
+| M21 | [Procurement and suppliers](procurement-and-suppliers.md) | Request, approve, order, receive and pay a purchase. | 3 Checked | Staff take one purchase from request to payment alone | After the first week |
+| M22 | [Stores](stores.md) | Receive, issue and count general stock. | 3 Checked | First items and shelves entered; storekeeper handles one item alone | After the first week |
+| M23 | [Assets and maintenance](assets-and-maintenance.md) | Report, repair and check equipment. | 3 Checked | Ten machines entered; one fault reported and closed alone | After the first week |
+| M24 | [Human resources and payroll](human-resources-and-payroll.md) | Keep staff files, rosters and leave, and pay salaries. | 3 Checked | One staff file, roster and leave request, and one month's pay, done alone | After the first week. Staff files behind the accounts: before day one |
+| M25 | [Transport and ambulances](transport-and-ambulances.md) | Ask for a vehicle, send it, record arrival and handover. | 1 Written | Show these trips on the driver's phone | After the first week |
+| M26 | [Catering and diets](catering-and-diets.md) | Order diets, cook, check and deliver trays. | 2 Built | Let the ward nurse confirm a tray | Not needed |
+| M27 | [Mortuary](mortuary.md) | Receive a body, record its place, release it to the family. | 2 Built | Send the storage fee to the bill, then follow one case on the demo | After the first week |
+| M28 | [Operations and analytics](operations-and-analytics.md) | Read the figures and make the monthly report. | 2 Built | Put the ministry's form in force and make one report on the demo | After the first week |
+| M29 | [Facility configuration](facility-configuration.md) | Enter the hospital's name and seal, and change settings. | 2 Built | Connect the published plan of departments to the modules, or remove it | First days |
+| M30 | [Terminology and clinical content](terminology-and-clinical-content.md) | Keep the medicines list and the clinical rules. | 3 Checked | Pharmacist adds one medicine and a colleague approves it | First days |
+| M31 | [Forms and documents](forms-and-documents.md) | Print papers, and write and sign certificates. | 2 Built | Signing keys on the demo; sign, print and amend one document | First days for printing. Signing: after the first week |
+| M32 | [Consent and privacy](consent-and-privacy.md) | Record consent and answer privacy requests. | 3 Checked | Five consents and one request done alone | First days for consent. Privacy office: after the first week |
+| M33 | [Identity and access](identity-and-access.md) | Sign in, get a job, lose access on leaving. | 3 Checked | One new colleague added, approved and signed in alone | First days |
+| M34 | [Audit and provenance](audit-and-provenance.md) | See who did what and who opened a record. | 3 Checked | Privacy officer finds one opening of a record alone | After the first week. It records from day one |
+| M35 | [Interoperability](interoperability.md) | Register partners and approve how data is matched. | 1 Written | Give outgoing messages their content | Not needed |
+| M36 | [Devices and gateways](devices-and-gateways.md) | Enrol machines and link them to patients. | 1 Written | Bring accepted readings into vital signs and laboratory | Not needed |
+| M37 | [Notifications](notifications.md) | Receive, open and acknowledge alerts. | 3 Checked | Doctor and nurse answer one test alert alone | First days |
+| M38 | [Offline synchronization](offline-synchronization.md) | Register phones and decide conflicts. | 1 Written | One service confirms a change sent from a real phone | Not needed |
+| M39 | [Tenant and cell fleet](tenant-and-cell-fleet.md) | Record installations and releases. | 1 Written | Decide whether one hospital needs it | Not needed |
+| M40 | [Reliability and recovery](reliability-and-recovery.md) | Watch the services, make backups, restore. | 3 Checked | Hospital's IT person checks a backup and restores alone | First days, for the IT administrator |
+| — | [Integrated health programmes](health-programmes.md) | Report diseases and link care to national programmes. | 1 Written | Connect OHN on trial and send one weekly report | After the first week. Until then telephone and paper |
+
+## The order in which places open
+
+The next place opens only when the one before has worked for a full day ([the goal](../../GOAL-2026-12-30.md), section 6).
+
+1. Reception and cashier, triage and doctor
+2. Laboratory
+3. Pharmacy
+4. Wards and medicines given to patients
+5. Imaging
+6. Insurance, human resources, stock and the offices
+7. Theatre and blood bank, when their people, lists and rules are in the system

@@ -17,7 +17,7 @@ import org.medicuria.security.TrustedAccessContext;
  * <li>It must throw (any RuntimeException) when it cannot answer; the guard then refuses with {@code unavailable} (fail closed).</li>
  * </ul>
  * {@link #FAIL_CLOSED} is the default: with no gateway wired, no guarded placement is ever allowed. {@link CaseStateGateway} is the real adapter over a
- * snapshot loader; wiring that loader to LongitudinalJdbcPersistence is the integration lead's work (see docs/program/mega600/M04_ADT_WORKFLOW_2026-11-08.md).
+ * snapshot loader; wiring that loader to LongitudinalJdbcPersistence is a separate step.
  */
 @FunctionalInterface
 public interface EncounterAdmissionGateway {

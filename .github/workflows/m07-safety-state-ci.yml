@@ -25,8 +25,6 @@ on:
       - 'apps/web/lib/allergies/**'
       - 'apps/web/app/api/allergies/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/mega600/allergies.json'
-      - 'registers/acceptance/modules/allergies.json'
       - '.github/workflows/m07-safety-state-ci.yml'
   push:
     branches: [main]
@@ -64,7 +62,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install pyyaml==6.0.2
-      - run: python -m unittest tests.test_m07_allergy_contract tests.test_mega600_registers -v
+      - run: python -m unittest tests.test_m07_allergy_contract -v
       - run: python -m pip install pytest==8.3.3 && python -m pytest tests/test_pg_skip_inventory.py -q
   web:
     name: M07 BFF (503 module_not_authorized / cell_not_integrated), screens EN/FR, route wiring (node 26)

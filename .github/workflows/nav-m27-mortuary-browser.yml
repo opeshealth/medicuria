@@ -9,7 +9,6 @@ on:
       - '.github/workflows/nav-m27-mortuary-browser.yml'
       - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'apps/web/lib/mortuary-screen-catalog.json'
-      - 'registers/acceptance/modules/mortuary.json'
 permissions:
   contents: read
 concurrency:

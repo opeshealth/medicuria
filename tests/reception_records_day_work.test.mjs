@@ -291,6 +291,11 @@ test("the desk asks for Health ID links only when the job holds the right",async
  assert.equal((src.match(/health-id-links\?patientRef=/g)??[]).length,2);
  assert.match(src,/may\?"\/api\/programmes\/proxy\/identity\/health-id-links/);assert.match(src,/if\(!idKey\|\|!mayHid\)return;/);
 });
+test("the hospital's clock is known, as on every signed-in page",()=>{   // the next two tests count in hospital time, whatever the clock of the computer that runs them
+ const facility=load(web+"lib/facility-profile.ts");
+ facility.seedFacilityClock({timeZone:ZONE,values:{dateFormat:"",timeFormat:""}});
+ assert.equal(facility.facilityZone(),ZONE);
+});
 test("the waiting list adds a patient once, gives a free time and removes with a reason",async()=>{
  const service=id(3,1),slot=id(4,1),sent=[];let lost=true;
  const place=(n,status)=>({id:id(6,n),status,version:2,patient_ref:A.patient,resource_id:service,priority:5,preferred_from:new Date().toISOString(),preferred_until:new Date(Date.now()+9*86400000).toISOString()});

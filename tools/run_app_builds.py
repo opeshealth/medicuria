@@ -4,7 +4,7 @@ import pathlib,subprocess,json,datetime,sys
 from dependency_compatibility import audit as pin_audit
 from verify_lock_integrity import audit as lock_audit
 from probe_application_builds import audit as installed_audit
-from attest_app_builds import attest
+from attest_app_builds import attest,RESULT
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 COMMANDS=[('ux-core-build',['npm','run','build','--workspace','@medicuria/ux-core'],'.'),('next-build',['npm','run','build','--workspace','@medicuria/web'],'.'),('staff-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/staff-mobile'),('patient-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/patient-mobile')]
 def execute(root=ROOT,timeout=240,commands=COMMANDS):
@@ -23,5 +23,5 @@ def execute(root=ROOT,timeout=240,commands=COMMANDS):
  return result
 if __name__=='__main__':
  result=execute();result['executed_utc']=datetime.datetime.now(datetime.timezone.utc).isoformat()
- out=ROOT/'evidence/batches/v280-actual-build-attempt.json';out.write_text(json.dumps(result,indent=2)+'\n')
+ RESULT.write_text(json.dumps(result,indent=2)+'\n')
  print(json.dumps({'status':result['status'],'blockers':result['blockers'],'builds_passed':result['builds_passed']}));sys.exit(0 if result['status']=='PASSED' else 4)

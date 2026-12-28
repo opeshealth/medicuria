@@ -10,7 +10,7 @@ import org.medicuria.safety.ModuleGate;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * DoseOrderPort over M08's MedicationDoses, per docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * DoseOrderPort over M08's MedicationDoses, per docs/architecture/contracts/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * MedicationDoses checks the M08 gate on every call, so M09 cannot read a dose unless M08 is also authorized. No capability is checked here: M09 has already checked its own.
  * Only AUTHORIZED maps to ACTIVE; HELD, COMPLETED, DISCONTINUED and CANCELLED pass through and M09 refuses them; STOPPED_BY_DEATH passes through and M09 accepts only a dose given before the death. This class decides nothing clinical.
  */

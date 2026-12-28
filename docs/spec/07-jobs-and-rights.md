@@ -1,6 +1,6 @@
 # Jobs and rights
 
-Checked against the code on 24 December 2026. Who may do what, how a person gets it, and where it is written.
+Checked against the code on 28 December 2026. Who may do what, how a person gets it, and where it is written.
 
 ## The idea
 
@@ -58,20 +58,21 @@ Counted in `deploy/synthetic/init/job-access.catalog`.
 | Triage nurse / Infirmier ou infirmière de triage | [Triage and emergency intake](05-modules/triage-and-emergency-intake.md) | professional registration |
 | Ward manager / Responsable de service | [Encounters, admission and beds](05-modules/encounters-admission-and-beds.md) | professional registration, placement on a ward |
 
-The approved list in [SPEC-job-roles.md](../specs/SPEC-job-roles.md) also names a Midwife and a Chief nursing officer. The installation does not start with these two jobs. Nurse covers midwife work today.
+The approved list in [SPEC-job-roles.md](features/SPEC-job-roles.md) also names a Midwife and a Chief nursing officer. The installation does not start with these two jobs. Nurse covers midwife work today.
 
 ## From the job to the right
 
 ```mermaid
 flowchart LR
-  A[IT administrator prepares the person and the job] --> B[Human Resources approve]
+  S[Human Resources create the staff file] --> A[IT administrator prepares the account and the job]
+  A --> B[Human Resources approve]
   B --> C[One-time password]
   C --> D[Person chooses a password and a PIN]
   D --> E[Sign-in gives a token with the rights]
   E --> F[The service checks the token on every request]
 ```
 
-1. The IT administrator adds the person. Human Resources approve. Who approves is a setting (`m33.staff.accountApprover`).
+1. Human Resources create the staff file. The IT administrator prepares the account and the job. Human Resources approve. Who approves is a setting (`m33.staff.accountApprover`).
 2. The approved job is stored in the identity database (`services/identity/db`). A worker copies it to operations-core.
 3. At sign-in the token carries the rights. A right is a short code with an area and an action, for example `m37:create` or `lab:verify`.
 4. A changed job applies at the next sign-in or renewal of the session.
@@ -95,7 +96,7 @@ Step by step: [staff accounts and leaving](../workflows/16-staff-accounts-and-le
 
 ## Emergency access
 
-A clinician who is not on the patient's team can open the record with a reason. It lasts 30 minutes by default, shows a banner, is written in the log, and another person reviews it afterwards. The review is never optional. Details: [SPEC-emergency-access.md](../specs/SPEC-emergency-access.md).
+A clinician who is not on the patient's team can open the record with a reason. It lasts 30 minutes by default, shows a banner, is written in the log, and another person reviews it afterwards. The review is never optional. Details: [SPEC-emergency-access.md](features/SPEC-emergency-access.md).
 
 ## Settings
 

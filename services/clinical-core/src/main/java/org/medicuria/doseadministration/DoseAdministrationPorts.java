@@ -17,7 +17,7 @@ import org.medicuria.security.TrustedAccessContext;
  * {@link #unintegrated()} is used whenever the M30 and M36 connections are not configured: every call refuses or answers UNKNOWN. {@link #configured} supplies the real adapters.
  *
  * DEPENDENCY ON M08 (orders). dose_id is minted by the order/schedule owner, never by M09 and never at click time; this port is the only way a dose_id enters M09.
- * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
+ * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/architecture/contracts/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
  */
 public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary,WitnessPinPort witnessPin){
  public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);Objects.requireNonNull(witnessPin);}

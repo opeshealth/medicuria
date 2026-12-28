@@ -1,10 +1,8 @@
-name: M01 registration - Java25 / PostgreSQL18.6 / FORCE RLS / checkpoint register (engineering, not hospital acceptance)
+name: M01 registration - Java25 / PostgreSQL18.6 / FORCE RLS (engineering, not hospital acceptance)
 on:
   pull_request:
     paths:
       - 'services/clinical-core/**'
-      - 'registers/mega600/**'
-      - 'tests/test_mega600_registers.py'
       - 'tests/test_m01_registry_contract.py'
       - 'tools/assert_surefire_ran.py'
       - 'tests/test_assert_surefire_ran.py'
@@ -15,8 +13,6 @@ on:
     branches: [main]
     paths:
       - 'services/clinical-core/**'
-      - 'registers/mega600/**'
-      - 'tests/test_mega600_registers.py'
       - 'tests/test_m01_registry_contract.py'
       - 'contracts/openapi/medicuria-m01-patient-registry-v1.json'
       - 'tools/prepare_clinical_m24_test_peer.sh'
@@ -27,8 +23,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
-  register:
-    name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
+  contract:
+    name: M01 contract against the service
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,7 +32,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -m unittest tests.test_mega600_registers tests.test_m01_registry_contract tests.test_m01_attributes_contract -v
+      - run: python -m unittest tests.test_m01_registry_contract tests.test_m01_attributes_contract -v
       - run: python -m pip install 'pytest==9.0.2' && python -m pytest -q tests/test_assert_surefire_ran.py
   java25-pg18:
     name: M01 Java25 + PostgreSQL18.6 registration integration (restricted runtime role, FORCE RLS)

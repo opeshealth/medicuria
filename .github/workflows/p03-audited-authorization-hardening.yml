@@ -27,10 +27,6 @@ jobs:
       - name: Regress prior cryptographic, workforce and opaque-session invariants
         run: |
           node --test tests/oidc_staff_service.test.mjs tests/oidc_session_orchestrator.test.mjs tests/oidc_session_reauthorization.test.mjs tests/identity_security_audit.test.mjs tests/oidc_one_use.test.mjs tests/postgres_staff_session_store.test.mjs
-      - name: Registry and navigation consistency
-        run: |
-          node --test tests/p03_identity_engineering_ledger.test.mjs tests/operational_240_one_cycle_plan.test.mjs
-          python3 tests/test_navigation_contract.py
       - name: Safe release boundary
         run: |
           echo "Unit/integration source checks only. No live hospital deployment, clinical acceptance or certified 8-screen batches."

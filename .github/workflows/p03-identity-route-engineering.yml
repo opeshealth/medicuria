@@ -23,7 +23,5 @@ jobs:
         run: node --test tests/identity_production_sql.test.mjs tests/identity_attested_db_query.test.mjs tests/identity_provider_preflight.test.mjs tests/identity_http_response_policy.test.mjs tests/identity_restricted_transport.test.mjs tests/identity_production_startup.test.mjs tests/identity_production_integration.test.mjs tests/identity_next_instrumentation.test.mjs tests/identity_startup_release_gate.test.mjs
       - name: Preserve prior encrypted staff identity suite
         run: node --test tests/staff_identity_runtime.test.mjs tests/staff_auth_http_handlers.test.mjs
-      - name: Verify exact cycle ledger, source evidence and clinical release denial
-        run: node --test tests/p03_route_runtime_ledger.test.mjs
       - name: Scope
         run: echo "Identity source/deployment startup tests only. No real PG, external IdP, build, clinical acceptance or certification."

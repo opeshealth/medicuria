@@ -1,3 +1,3 @@
-# contracts/openapi
+# API contracts
 
-Planned deployment ownership boundary. **No app/service code implemented or certified in baseline v0.1.0.** Continue under `docs/program/PHASES.md` with a real, tested build.
+The OpenAPI 3.1 contracts of the services. The contract is written before the handler and the screen. Rules: [API](../../docs/spec/02-api.md). Reference for reading: [docs/api](../../docs/api/README.md).

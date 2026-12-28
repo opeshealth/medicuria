@@ -29,6 +29,9 @@ on:
       - 'apps/web/app/workforce/programmes/**'
       - 'apps/web/app/api/programmes/**'
       - 'registers/health-programmes.json'
+      - 'docs/spec/health-programmes/**'
+      - 'tools/verify_health_programmes.py'
+      - 'tests/test_health_programmes_register.py'
       - 'tests/programmes_exchange_web.test.mjs'
       - 'tools/gen_programmes_openapi.py'
       - '.github/workflows/programmes-exchange-ci.yml'
@@ -91,6 +94,8 @@ jobs:
       - name: Programmes API contract matches the controller
         run: python tools/gen_programmes_openapi.py --check
       - name: Programme register
-        run: python tools/verify_health_programmes.py
+        run: |
+          python tools/verify_health_programmes.py
+          python tests/test_health_programmes_register.py
       - name: Proxy policy, pages and EN/FR text
         run: node --test tests/programmes_exchange_web.test.mjs

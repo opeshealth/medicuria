@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob 7d65b5fd803d3a21edca4025a54bc3da939158f0. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "scope-echo"]
-exit_code=0
-stdout:
-PASS JDBC scope-echo (11 assertions, simulated PostgreSQL protocol only)
-
-stderr:

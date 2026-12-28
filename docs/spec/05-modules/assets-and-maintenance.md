@@ -1,6 +1,10 @@
 # Assets and maintenance
 
-**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
+**Stage: 3 Checked.** A nurse or technician reports a faulty machine on a computer; the technician repairs it, a second person checks it, and it returns to service.  
+**Next step to the following stage:** the technician enters ten real machines, and a nurse reports one fault that the technician closes, without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week.
+
+All modules: [module table](README.md).
 
 ## What it is for
 
@@ -8,7 +12,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 
 ## Who uses it
 
-- Biomedical and facilities technicians. Departments report faults. Directors and finance read.
+- Biomedical and facilities technicians. Nurses, triage nurses, theatre nurses, midwives and ward managers report faults. Directors and finance read.
 - Jobs with its pages in their menu: Biomedical and facilities technician, Driver / ambulance crew, Finance manager, Hospital director, Radiographer, Radiologist, Receptionist, Statistician, Transport officer.
 - The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
@@ -38,7 +42,7 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 
 ## Settings
 
-9 settings, from the settings register.
+13 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -51,12 +55,16 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 | `commissioning_proof_by_records_office` | The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does) | `0` | on a page |
 | `repair_proof_by_records_office` | The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does) | `0` | on a page |
 | `service_document_kinds` | Service document types | `[{"code": "SUPPLIER_REPORT", "en": "Supplier report", "fr...` | on a page |
+| `maintenance_plan_needs_second_person` | A maintenance plan or interval is approved by another person than the one who wrote it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `planned_work_needs_second_person` | Planned maintenance is closed by another person than the one who started or did the work (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `safety_hold_needs_second_person` | A safety hold on equipment is released by another person than the one who placed it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `repair_check_needs_second_person` | A repair is verified by another person than the one who did or opened it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 1 file, 25 operations.
+- Service: operations-core. Contract: 1 file, 26 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (13, in the database of operations-core, schema `medicuria_operations`): `maintenance_*`, `pm_*`.
 - Sends: own outbox, only counted by analytics-feed.
@@ -66,13 +74,25 @@ How settings work: [configuration](../04-configuration.md).
 - Shares one service with stores (M22), procurement (M21) and devices (M36).
 - The records office can confirm an inspection when that setting is on.
 
+## Done when
+
+- [ ] The technician registers a machine, records its first tests, and it is put into service.
+- [ ] A nurse reports a fault on a computer, and it stands in the technician's work orders.
+- [ ] A machine marked unsafe is shown as blocked and cannot return to service without a passed inspection.
+- [ ] The technician records work, parts and cost; another person checks the repair before the machine is used again.
+- [ ] A maintenance plan shows its next date, and late work is shown as late.
+- [ ] The equipment list is printed and readable.
+- [ ] A cashier who opens the maintenance pages is refused.
+- [ ] The same work is done once in French, and the technician's part once on a phone.
+
 ## Not built or not proven
 
 - The hospital must enter its equipment and maintenance plans.
-- An automatic request for spare parts to the stores was not found or checked.
-- None of the 40 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- A fault reported with "Report a fault" on the phone goes to the incident list, not to the technician. The phone says so. Tell the technician yourself.
+- Parts written on a repair do not lower the stock of the stores. The technician asks the stores for parts with a normal stock request.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -80,7 +100,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | assets-and-maintenance |
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m23-maintenance-v1.yaml` |
-| Screens | M23-S01, M23-S02, M23-S03, M23-S04, M23-S05 |
-| Requirement IDs (`registers/acceptance/specifications/assets-and-maintenance.json`) | M23-SPEC-LIFECYCLE, M23-UX-PERSONAS, M23-UX-WORKFLOW, M23-S01-FIELDS, M23-S01-ACTION, M23-S02-FIELDS, M23-S02-ACTION, M23-S03-FIELDS, M23-S03-ACTION, M23-S04-FIELDS, M23-S04-ACTION, M23-S05-FIELDS, M23-S05-ACTION, M23-UX01, M23-UX02, M23-UX03, M23-UX04, M23-UX05, M23-UX06, M23-UX07, M23-UX08, M23-UX09, M23-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/assets-and-maintenance.json`) | M23-LIFECYCLE, M23-GATE-FUNCTIONAL, M23-GATE-API, M23-GATE-DATABASE, M23-GATE-WEB, M23-GATE-NATIVE, M23-GATE-SECURITY, M23-GATE-RELIABILITY, M23-GATE-INTEGRATION, M23-GATE-REPORTS, M23-GATE-OPERATIONS, M23-GATE-CLINICAL |

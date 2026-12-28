@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob b98acd54bcc45d65937842ec89f6e4466830de84. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJDBCWireLoopbackTest"]
-exit_code=0
-stdout:
-PASS trusted loopback JDBC protocol wiring (7 assertions; no live DB)
-
-stderr:

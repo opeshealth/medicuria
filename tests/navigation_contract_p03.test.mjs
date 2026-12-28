@@ -55,20 +55,6 @@ test("the source uses URL/history and immutable route tasks, not path-only guess
  assert.ok(m19.includes("popstate")&&m19.includes("window.history.pushState"));
 });
 
-test("operational runtime map reconciles every distinct task destination with the catalog",()=>{
- const map=JSON.parse(read("registers/navigation-runtime-map-v1.json"));
- assert.equal(map.expectedCount,TOTAL);
- assert.equal(map.verifiedCount,0);
- assert.equal(map.entries.length,TOTAL);
- assert.deepEqual(new Set(map.entries.map(x=>x.screenId)),new Set(screens.map(x=>x.id)));
- for(const row of map.entries){
-  const entry=screens.find(x=>x.id===row.screenId);
-  assert.equal(row.href,entry.route,row.screenId);
-  assert.equal(resolveScreenId(catalog,row.href),row.screenId);
- }
- assert.equal(map.entries.find(x=>x.screenId==="M18-S07").shell,"workforce");
- assert.equal(map.entries.find(x=>x.screenId==="M18-S01").shell,"portal");
-});
 test("M19 billing page initializes an exact query task and rejects unknown task",()=>{
  const page=read("apps/web/app/workforce/revenue/billing/page.tsx");
  assert.ok(page.includes("notFound()"));

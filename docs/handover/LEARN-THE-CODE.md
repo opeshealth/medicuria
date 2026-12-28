@@ -179,7 +179,7 @@ Practise with one sentence: `Every list prints on the hospital's letterhead` in 
 5. If the page needs a new address of a service, change the contract, the service and the web gate too.
 6. Run the tests of that part and `npm run lint`.
 7. Look at it signed in, on a computer and at phone width, in both languages. Save, reload, and try with a job that must be refused.
-8. Update the module's file in `registers/acceptance/modules`, then commit, open a pull request and wait for green checks.
+8. Correct the module's page in `docs/spec/05-modules` (stage, next step, gaps, settings), then commit, open a pull request and wait for green checks.
 
 A failed read must say that it failed. It must never look like an empty list or a zero.
 
@@ -198,7 +198,7 @@ Principle: back up, rehearse on a copy, change one group of services after anoth
 
 ## 10. The ten mistakes made most often here
 
-From the [handovers](HANDOVER-2026-12-13.md), the release notes and [how to change something](../spec/10-how-to-change.md). The order is not a count.
+From earlier handovers, the release notes and [how to change something](../spec/10-how-to-change.md). The order is not a count.
 
 | # | Mistake | What you see | Do this |
 |---|---|---|---|
@@ -221,7 +221,7 @@ About half of each day is reading, half is trying. Use only an installation for 
 
 | Day | Learn | Do | You are ready when you can |
 |---|---|---|---|
-| 1 | [Product](../spec/00-product.md), AGENTS.md, section 1 here | Open ten folders and say what each holds | Say what Medicuria is and is not |
+| 1 | [Product requirements](../PRD.md), AGENTS.md, section 1 here | Open ten folders and say what each holds | Say what Medicuria is and is not |
 | 2 | [Study guide](STUDY-GUIDE.md), parts 1 to 5 | Follow one invented outpatient on the screens | Tell the visit in the hospital's words |
 | 3 | Section 2, up to the database | Open all the files of the order | Draw the seven steps without looking |
 | 4 | Section 2, back to the doctor; section 6 | Follow one event from the outbox to its receiver | Explain why a retry makes no second order |
@@ -247,7 +247,7 @@ Answers: sections 2, 3, 5, 10 and 9.
 
 ## 12. Before you change real things
 
-- Read the current state in [HANDOVER-2026-12-13.md](HANDOVER-2026-12-13.md), [what is not built and not proven](../spec/12-not-built-not-proven.md) and the [testing guide](TESTING-GUIDE-2026-12-26.md).
+- Read [the goal](../GOAL-2026-12-30.md), [what is not built and not proven](../spec/12-not-built-not-proven.md) and the [testing guide](TESTING-GUIDE-2026-12-26.md).
 - The repository is public. No passwords, keys, server addresses, patient data or staff names in code, commits or reports.
 - Modules behind Issue #71 stay behind their two installation values. Never invent an authorisation reference.
 - Money, messages to outside people and deleting hospital data need the clear yes of the person responsible.

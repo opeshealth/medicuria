@@ -1,6 +1,10 @@
 # Human resources and payroll
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/17-payroll.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** Human resources can take a person from staff file to staff ID, contract, roster, attendance, leave, monthly pay, payslip and leaving.  
+**Next step to the following stage:** the HR officer creates one staff file, one ward roster and one leave request, and the payroll officer runs one month beside the present payroll, without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. The staff files behind the accounts are needed before the first day.
+
+Step by step: [workflow page](../../workflows/17-payroll.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,110 +23,120 @@ Keeps staff records, gives staff IDs, runs rosters, attendance and leave, and ca
 - **Leaving:** human resources enters it and a second person approves (`leaving_second_person_required`, on). Set steps are confirmed one by one: open tasks, rosters, head role, clinical work, finance and others (`leaving_required_steps`). Access ends on the last working day (`leaving_access_end_hour`).
 - Rosters are planned, approved (`department_roster_approver`) and published.
 - Attendance shows lateness. Nobody approves their own leave, overtime or attendance.
-- Payroll is calculated, checked, approved and paid. A pay line of the person who approves is held for another approver. Pay can be held, and continues across a renewed contract.
+- Payroll is calculated, approved and paid. Two people agree, or three when the hospital wants the accountant's check (`pay_run_approval_steps`). The person who prepares the pay never approves it. A pay line of the person who approves is held for another approver. Pay can be held, and continues across a renewed contract.
 - Recruitment, training, discipline and licences have their own pages. The hospital director decides vacancies, posts, the staffing plan and job offers (`recruitment_approver`); payroll makes the finance check of the plan.
 - The hospital director reads every staff file, also a confidential one, and decides lost cards, clock corrections and pay questions, never an own one. Occupational health entries stay closed.
 - The leave of a head or assistant is decided by the director or human resources (`head_leave_approver`).
 - The leave of other staff is decided by the head of the department; where none is named, by the hospital director or human resources (`staff_leave_approver`). Nobody decides about themselves.
-- A person asks for overtime, a shift swap, a transfer, a resignation, a badge or a clock correction in My profile, My requests; one other person approves and the service carries it out (V1560). A badge is then printed at the staff file.
+- A person asks for overtime, a shift swap, a transfer, a resignation, a badge or a clock correction in My profile, My requests; one other person approves and the service carries it out. A badge is then printed at the staff file.
 - Approved leave can be ended early or cancelled, with a reason, by whoever may decide it and never by the person on leave. The days not taken come back.
 - Whoever may decide is told that a request waits, and the asker is told the answer (leave, posts, vacancy, plan, offer, payroll run). After a transfer the administrators are asked to check the person's job.
 - A pay run takes the month's part of advances, court orders, dues and loans. The payment of an approved final settlement is recorded beside it, never by the person who entered it or for oneself.
 
-## Screens
+## Pages
 
-Main pages:
+The home of human resources is `/workforce/hr`. Payroll is under `/workforce/hr/payroll`, what waits for a decision under `/workforce/hr/waiting`, and a person's own requests under `/workforce/my-profile`.
 
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Staff directory | `/workforce/human-resources/staff-directory` | Staff ID, department, role, employment status and contacts | Open staff profile |
-| Employment record | `/workforce/human-resources/employment-record` | Contract, assignment, dates, confidential documents and HR access scope | Save employment change |
-| Staff roster | `/workforce/human-resources/staff-roster` | Shift, staff, coverage, leave and conflicts | Publish reviewed roster |
-| Attendance and leave review | `/workforce/human-resources/attendance-and-leave-review` | Recorded time, leave, exceptions, corrections and approver | Approve attendance |
-| Payroll preparation | `/workforce/human-resources/payroll-preparation` | Period, approved inputs, earnings, deductions, currency and exceptions | Submit payroll batch |
-| Payroll approval and payment reconciliation | `/workforce/human-resources/payroll-approval-and-payment-reconciliation` | Totals, variances, authorizations, payment references and failures | Approve payroll release |
+Older addresses under `/workforce/human-resources` (staff directory, employment record, staff roster, attendance and leave review, payroll preparation, payroll approval) still open.
 
-Other pages in the menus: Waiting for me, Staff, Recruitment, Contracts and letters, Time and rosters, Leave, Pay and benefits, Training and performance, Conduct and relations, Health and safety, Exit, Access and requests, Reports, Monthly payroll, Approvals, Staff pay files, Salary structures, Allowances, Overtime, Changes this month, Advances and court, Statutory deductions, Payment files, Account changes, Payslips, Declarations and entries, Settings, Pay questions, Part-month pay, Final settlement calculation, Bank file layouts.
+Menu lines: Waiting for me, Staff, Recruitment, Contracts and letters, Time and rosters, Leave, Pay and benefits, Training and performance, Conduct and relations, Health and safety, Exit, Access and requests, Reports, and the payroll pages (monthly payroll, approvals, staff pay files, salary structures, allowances, overtime, changes, advances, deductions, payment files, account changes, payslips, declarations, pay questions, part-month pay, final settlement, bank layouts).
 
 ## Settings
 
-64 settings, from the settings register.
+84 settings, from the settings register. All are changed on a page. Two are lists with a page of their own and are not in the table: shift templates (`m24.shiftTemplates`) and payroll rule sets (`m24.payrollRuleSets`).
 
-| Setting | Meaning | Default | Changed |
-|---|---|---|---|
-| `acct_employer_charges` | Account for employer social charges (SYSCOHADA) | `664` | on a page |
-| `acct_salaries` | Account for gross salaries (SYSCOHADA) | `661` | on a page |
-| `acct_social_bodies` | Account for CNPS owed (SYSCOHADA) | `431` | on a page |
-| `acct_staff_payable` | Account for net pay owed to staff (SYSCOHADA) | `422` | on a page |
-| `acct_tax_withheld` | Account for taxes withheld on pay (SYSCOHADA) | `447` | on a page |
-| `advance_max_months` | Longest repayment of an advance or deduction, in months | `12` | on a page |
-| `advance_max_percent_of_base` | Most that may be taken each month for an advance or deduction, as a percentage of the monthly base salary | `33` | on a page |
-| `bank_layout_requires_bank_test` | A bank file layout can be put into use only after it was tested with the bank (1 = yes, 0 = no) | `1` | on a page |
-| `cash_payment_allowed` | Staff may be paid in cash (1 = yes, 0 = no) | `1` | on a page |
-| `cnps_accident_employer_bp` | CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant) | `175` | on a page |
-| `cnps_ceiling` | Monthly salary ceiling for CNPS pension contributions | `750000` | on a page |
-| `cnps_component_codes` | Payslip codes counted on the CNPS return (comma separated) | `CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT` | on a page |
-| `cnps_family_employer_bp` | CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant) | `700` | on a page |
-| `cnps_pension_employee_bp` | CNPS pension, employee share, in hundredths of a percent (confirm with your accountant) | `420` | on a page |
-| `cnps_pension_employer_bp` | CNPS pension, employer share, in hundredths of a percent (confirm with your accountant) | `420` | on a page |
-| `declaration_filing_two_person` | A second person must record the filing of a CNPS or tax declaration (1 = yes, 0 = no) | `0` | on a page |
-| `department_assistant_acts_for_head` | The assistant acts as head while the head is on approved leave or marked absent (1 = yes, 0 = no) | `1` | on a page |
-| `department_assistant_prepares_roster` | The assistant head may prepare and submit the department roster (1 = yes, 0 = no) | `1` | on a page |
-| `department_head_decides_swaps` | The head may approve shift swaps in the own department after publication, never their own swap (1 = yes, 0 = no) | `1` | on a page |
-| `department_head_two_person` | A second person must approve a new head of department or assistant (1 = yes, 0 = no) | `0` | on a page |
-| `department_roster_approver` | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `DIRECTOR` | on a page |
-| `department_roster_needs_assistant` | A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no) | `0` | on a page |
-| `head_leave_approver` | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `EITHER` | on a page |
-| `staff_leave_approver` | Who decides the leave of other staff: HEAD (the head of the department; where there is none, the hospital director or human resources) or HR | `HEAD` | on a page |
-| `hr_expiry_warning_days` | Days ahead the HR home warns of contracts ending and licences expiring | `90` | on a page |
-| `hr_occupational_health_visible_to_hr` | HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited | `1` | on a page |
-| `leave_days_earned_per_year` | Days earned a year | `18` | on a page |
-| `leave_min_on_duty_per_shift` | Minimum on duty per shift (the roster warns below this) | `1` | on a page |
-| `leave_notice_days` | Notice before leave (days) | `15` | on a page |
-| `leaving_access_end_hour` | Hour the sign-in closes on the last working day (24 = end of the day, hospital time) | `24` | on a page |
-| `leaving_required_steps` | Steps that must be confirmed before a leaving can be completed (codes separated by commas: TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS) | `TASKS,ROSTER,HEAD_ROLE,CLINICAL_WORK,FINAL_PAY,EQUIPMENT,...` | on a page |
-| `leaving_second_person_required` | A second person must approve that somebody leaves (1 = yes, 0 = no) | `1` | on a page |
-| `m24.facilityTimeZone` | HR time zone (from M02) | none (the hospital enters it) | on a page |
-| `m24.payrollRuleSets` | Payroll rule sets | none (the hospital enters it) | on a page |
-| `m24.shiftTemplates` | Shift templates | none (the hospital enters it) | on a page |
-| `min_rest_hours` | Minimum rest between two shifts of one person, in hours | none (the hospital enters it) | on a page |
-| `overtime_first_band_hours` | Overtime hours a week paid at the first band rate | `8` | on a page |
-| `overtime_next_band_hours` | Overtime hours a week paid at the next band rate | `8` | on a page |
-| `overtime_night_end_hour` | Hour night overtime ends (0-23, hospital time) | `6` | on a page |
-| `overtime_night_start_hour` | Hour night overtime starts (0-23, hospital time) | `22` | on a page |
-| `pay_attachment_kinds` | Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY | `JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV` | on a page |
-| `pay_attachment_max_bytes` | Largest file attached to a pay record, in bytes | `5242880` | on a page |
-| `pay_bank_transfer_enabled` | Pay by bank transfer file (1 = yes, 0 = no) | `1` | on a page |
-| `pay_currency` | Payroll currency (ISO code) (not in use yet) | `XAF` | on a page |
-| `pay_day_of_month` | Day of the month salaries are paid (not in use yet) | `28` | on a page |
-| `pay_grade_max_step` | Highest step in a salary grade | `12` | on a page |
-| `pay_hours_per_month` | Hours in a working month (not in use yet) | `173` | on a page |
-| `pay_mobile_money_enabled` | Pay by mobile money file (1 = yes, 0 = no); a file only, no live link | `1` | on a page |
-| `pay_register_rounding_scale` | Decimals kept in part-month and settlement amounts (0 for whole francs) | `0` | on a page |
-| `pay_run_approval_steps` | Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director) | `3` | on a page |
-| `payroll_cutoff_day` | Last day of the month on which changes are taken into that month's pay (not in use yet) | `20` | on a page |
-| `payslip_language` | Payslip language: EN, FR or BOTH | `BOTH` | on a page |
-| `recruitment_approver` | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `DIRECTOR` | on a page |
-| `settlement_day_divisor` | Days a monthly salary is divided by for one day's pay | `30` | on a page |
-| `settlement_notice_months` | Notice pay owed on dismissal when notice is not worked, in months | `1` | on a page |
-| `severance_min_years` | Years of service before end-of-service pay is owed on dismissal | `2` | on a page |
-| `severance_percent_years_1_5` | End-of-service pay per year, years 1 to 5, % of monthly salary (to be set by the hospital) | none (the hospital enters it) | on a page |
-| `severance_percent_years_6_10` | End-of-service pay per year, years 6 to 10, % of monthly salary (to be set by the hospital) | none (the hospital enters it) | on a page |
-| `severance_percent_years_over_10` | End-of-service pay per year beyond 10 years, % of monthly salary (to be set by the hospital) | none (the hospital enters it) | on a page |
-| `shift_template_minutes` | Length suggested for a new shift template, in minutes | `480` | on a page |
-| `staff_id_department_letters` | Letters of each department at the start of a new staff ID: department code=letters, separated by commas; a department not listed uses the first three letters of its code. HOSPITAL gives everybody the hospital's letters | `EMERGENCY=EMG,RECEPTION=RCP,BLOOD_BANK=BLB,HUMAN_RESOURCE...` | on a page |
-| `staff_id_prefix` | Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters) | `STF` | on a page |
-| `staff_work_phone_in_directory` | Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown | `1` | on a page |
-| `tax_component_codes` | Payslip codes counted on the tax return, DIPE (comma separated) | `IRPP,CAC,CFC,FNE,RAV,TDL` | on a page |
-| `thirteenth_month_enabled` | Pay a 13th month (1 = yes, 0 = no) (not in use yet) | `0` | on a page |
+| Setting | Meaning | Default |
+|---|---|---|
+| `acct_employer_charges` | Account for employer social charges (SYSCOHADA) | `664` |
+| `acct_salaries` | Account for gross salaries (SYSCOHADA) | `661` |
+| `acct_social_bodies` | Account for CNPS owed (SYSCOHADA) | `431` |
+| `acct_staff_payable` | Account for net pay owed to staff (SYSCOHADA) | `422` |
+| `acct_tax_withheld` | Account for taxes withheld on pay (SYSCOHADA) | `447` |
+| `advance_max_months` | Longest repayment of an advance or deduction, in months | `12` |
+| `advance_max_percent_of_base` | Most that may be taken each month for an advance or deduction, as a percentage of the monthly base salary | `33` |
+| `attendance_late_tolerance_minutes` | Minutes after the start of a shift before an arrival counts as late | `0` |
+| `bank_layout_requires_bank_test` | A bank file layout can be put into use only after it was tested with the bank (1 = yes, 0 = no) | `1` |
+| `cash_payment_allowed` | Staff may be paid in cash (1 = yes, 0 = no) | `1` |
+| `cnps_accident_employer_bp` | CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant) | `175` |
+| `cnps_ceiling` | Monthly salary ceiling for CNPS pension contributions | `750000` |
+| `cnps_component_codes` | Payslip lines counted on the CNPS return | `CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT` |
+| `cnps_family_employer_bp` | CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant) | `700` |
+| `cnps_pension_employee_bp` | CNPS pension, employee share, in hundredths of a percent (confirm with your accountant) | `420` |
+| `cnps_pension_employer_bp` | CNPS pension, employer share, in hundredths of a percent (confirm with your accountant) | `420` |
+| `contract_second_person_required` | A second person must approve a contract (1 = yes, 0 = no) | `1` |
+| `declaration_filing_two_person` | A second person must record the filing of a CNPS or tax declaration (1 = yes, 0 = no) | `0` |
+| `department_assistant_acts_for_head` | The assistant acts as head while the head is on approved leave or marked absent (1 = yes, 0 = no) | `1` |
+| `department_assistant_prepares_roster` | The assistant head may prepare and submit the department roster (1 = yes, 0 = no) | `1` |
+| `department_head_decides_swaps` | The head may approve shift swaps in the own department after publication, never their own swap (1 = yes, 0 = no) | `1` |
+| `department_head_two_person` | A second person must approve a new head of department or assistant (1 = yes, 0 = no) | `0` |
+| `department_roster_approver` | Who approves a department roster | `DIRECTOR` |
+| `department_roster_needs_assistant` | A department must have an assistant head before its roster can be submitted (1 = yes, 0 = no) | `0` |
+| `exposure_report_reader` | Who reads and treats blood exposure reports of staff | `MEDICAL_DIRECTOR` |
+| `head_leave_approver` | Who decides the leave of a head of department or assistant | `EITHER` |
+| `hr_expiry_warning_days` | Days ahead the HR home warns of contracts ending and licences expiring | `90` |
+| `hr_occupational_health_visible_to_hr` | HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited | `1` |
+| `leave_days_earned_per_year` | Days earned a year | `18` |
+| `leave_min_on_duty_per_shift` | Minimum on duty per shift (the roster warns below this) | `1` |
+| `leave_notice_days` | Notice before leave (days) | `15` |
+| `leaving_access_end_hour` | Hour the sign-in closes on the last working day (24 = end of the day, hospital time) | `24` |
+| `leaving_required_steps` | Steps that must be confirmed before a leaving can be completed | `TASKS,ROSTER,HEAD_ROLE,CLINICAL_WORK,FINAL_PAY,EQUIPMENT,...` |
+| `leaving_second_person_required` | A second person must approve that somebody leaves (1 = yes, 0 = no) | `1` |
+| `m24.facilityTimeZone` | Human resources time zone (follows the hospital's) | none (the hospital enters it) |
+| `min_rest_hours` | Minimum rest between two shifts of one person, in hours | none (the hospital enters it) |
+| `on_duty_window_hours` | Hours after which somebody who never clocked out is no longer counted as on duty | `24` |
+| `overtime_first_band_hours` | Overtime hours a week paid at the first band rate | `8` |
+| `overtime_next_band_hours` | Overtime hours a week paid at the next band rate | `8` |
+| `overtime_night_end_hour` | Hour night overtime ends (0-23, hospital time) | `6` |
+| `overtime_night_start_hour` | Hour night overtime starts (0-23, hospital time) | `22` |
+| `pay_attachment_kinds` | Kinds of file accepted on a pay record | `JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV` |
+| `pay_attachment_max_bytes` | Largest file attached to a pay record, in bytes | `5242880` |
+| `pay_bank_transfer_enabled` | Pay by bank transfer file (1 = yes, 0 = no) | `1` |
+| `pay_currency` | Payroll currency (ISO code) (not in use yet) | `XAF` |
+| `pay_day_of_month` | Day of the month salaries are paid (not in use yet) | `28` |
+| `pay_grade_max_step` | Highest step in a salary grade | `12` |
+| `pay_hours_per_month` | Hours in a working month (not in use yet) | `173` |
+| `pay_mobile_money_enabled` | Pay by mobile money file (1 = yes, 0 = no); a file only, no live link | `1` |
+| `pay_register_rounding_scale` | Decimals kept in part-month and settlement amounts (0 for whole francs) | `0` |
+| `pay_run_approval_steps` | Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director) | `2` |
+| `pay_second_person_required` | A second person must approve salary grades, allowance types, overtime rates and bank file layouts, and confirm that salaries were paid (1 = yes, 0 = no) | `1` |
+| `payroll_cutoff_day` | Last day of the month on which changes are taken into that month's pay (not in use yet) | `20` |
+| `payslip_language` | Payslip language | `BOTH` |
+| `people_second_person_required` | A second person must approve a planned headcount, the end of a contract, the closing of a department and a finished onboarding checklist (1 = yes, 0 = no) | `1` |
+| `qualification_second_person_required` | A second person must check a licence or qualification that Human Resources entered (1 = yes, 0 = no) | `1` |
+| `recruitment_approver` | Who decides vacancies, posts, the staffing plan and job offers | `DIRECTOR` |
+| `roster_max_days` | Longest roster, in days | `63` |
+| `roster_second_person_required` | A second person must approve rosters and worked hours (1 = yes, 0 = no) | `1` |
+| `settlement_day_divisor` | Days a monthly salary is divided by for one day's pay | `30` |
+| `settlement_notice_months` | Notice pay owed on dismissal when notice is not worked, in months | `1` |
+| `severance_min_years` | Years of service before end-of-service pay is owed on dismissal | `2` |
+| `severance_percent_years_1_5` | End-of-service pay per year, years 1 to 5, % of monthly salary (to be set by the hospital) | none (the hospital enters it) |
+| `severance_percent_years_6_10` | End-of-service pay per year, years 6 to 10, % of monthly salary (to be set by the hospital) | none (the hospital enters it) |
+| `severance_percent_years_over_10` | End-of-service pay per year beyond 10 years, % of monthly salary (to be set by the hospital) | none (the hospital enters it) |
+| `shift_clock_in_window_hours` | How long before a shift an arrival still counts for that shift, in hours | `12` |
+| `shift_max_minutes` | Longest shift, in minutes | `960` |
+| `shift_min_minutes` | Shortest shift, in minutes | `30` |
+| `shift_template_minutes` | Length suggested for a new shift template, in minutes | `480` |
+| `staff_date_max_days_ahead` | How far ahead a hire date or a change of employment may be, in days | `366` |
+| `staff_id_department_letters` | Letters at the start of a new staff ID, for each department | `EMERGENCY=EMG,RECEPTION=RCP,BLOOD_BANK=BLB,HUMAN_RESOURCE...` |
+| `staff_id_prefix` | Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters) | `STF` |
+| `staff_leave_approver` | Who decides the leave of staff | `HEAD` |
+| `staff_work_phone_in_directory` | Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown | `1` |
+| `start_work_second_person_required` | A second person must approve that somebody starts work or comes back (1 = yes, 0 = no) | `1` |
+| `suspension_second_person_required` | A second person must approve a suspension and its end (1 = yes, 0 = no) | `1` |
+| `tax_component_codes` | Payslip lines counted on the tax return (DIPE) | `IRPP,CAC,CFC,FNE,RAV,TDL` |
+| `thirteenth_month_enabled` | Pay a 13th month (1 = yes, 0 = no) (not in use yet) | `0` |
+| `transfer_second_person_required` | A second person must approve a move to another department or post (1 = yes, 0 = no) | `1` |
+| `visitor_pass_max_days_ahead` | How far ahead a visitor pass may start, in days | `30` |
+| `visitor_pass_max_hours` | Longest validity of a visitor pass, in hours | `24` |
+| `visitor_pass_max_hours_back` | How far back a visitor pass may start, in hours | `24` |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: hr-payroll-core. Contract: 3 files, 250 operations.
+- Service: hr-payroll-core.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (68, in the database of hr-payroll-core, schema `medicuria_hr`): every table.
+- Tables (in the database of hr-payroll-core, schema `medicuria_hr`): every table.
 - Sends: shifts read by M02, M37 and clinical-core; leavers and new accounts to staff-signin.
 - Receives: no event.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
@@ -131,23 +145,26 @@ How settings work: [configuration](../04-configuration.md).
 - Leaving closes the sign-in in identity and access (M33).
 - Clinical privileges are approved in M33, not here.
 
+## Done when
+
+- [ ] The HR officer creates a staff file. The person gets a staff ID and an account, and finds their own roster, leave and pay in My profile.
+- [ ] A head of department prepares a roster, the approver publishes it, and the ward sees who is on duty.
+- [ ] A person asks for leave, the head decides, and the asker is told the answer.
+- [ ] The payroll officer calculates a month. Its totals agree with the hospital's own payroll of that month.
+- [ ] The payslip and the payment list are printed and are right, in French and in English.
+- [ ] The finance manager receives the list of accounting entries of the month, and the payments are confirmed person by person.
+- [ ] Refused, really: a nurse opening another person's pay, and a person approving their own leave or pay.
+- [ ] My profile and the leave request work on a phone.
+
 ## Not built or not proven
 
 - The shortest rest between two shifts has no starting value (`min_rest_hours`).
 - The hospital must enter its salary rules. Tax and social security rules have no legal approval from this project.
-- No bank or social security service is connected.
+- No bank or social security service is connected. The accounting entries of a pay run are a list for finance.
 - Five pay settings are kept but not used yet: currency, pay day, hours in a month, last day for changes and 13th month. Their names say so.
-- None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## Files
 
-| Item | Values |
-|---|---|
-| Module ID | M24 |
-| File stem | human-resources-and-payroll |
-| Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m24-hr-v1.yaml`, `medicuria-m24-leaving-v1.yaml`, `medicuria-m24-self-requests-v1.json` |
-| Screens | M24-S01, M24-S02, M24-S03, M24-S04, M24-S05, M24-S06 |
-| Requirement IDs (`registers/acceptance/specifications/human-resources-and-payroll.json`) | M24-SPEC-LIFECYCLE, M24-UX-PERSONAS, M24-UX-WORKFLOW, M24-S01-FIELDS, M24-S01-ACTION, M24-S02-FIELDS, M24-S02-ACTION, M24-S03-FIELDS, M24-S03-ACTION, M24-S04-FIELDS, M24-S04-ACTION, M24-S05-FIELDS, M24-S05-ACTION, M24-S06-FIELDS, M24-S06-ACTION, M24-UX01, M24-UX02, M24-UX03, M24-UX04, M24-UX05, M24-UX06, M24-UX07, M24-UX08, M24-UX09, M24-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/human-resources-and-payroll.json`) | M24-LIFECYCLE, M24-GATE-FUNCTIONAL, M24-GATE-API, M24-GATE-DATABASE, M24-GATE-WEB, M24-GATE-NATIVE, M24-GATE-SECURITY, M24-GATE-RELIABILITY, M24-GATE-INTEGRATION, M24-GATE-REPORTS, M24-GATE-OPERATIONS, M24-GATE-CLINICAL |
+|---|---|
+| Module number | M24 |

@@ -16,7 +16,7 @@ import org.medicuria.pharmacy.Domain.Violation;
  * Consumer-side port for the M08 one-use release ticket (architecture v2.1 section 22.2; M07 safety-state contract section "M13: snapshot under lock when issuing and
  * consuming a one-use release ticket bound to revision and order version").
  *
- * M08 owns eligibility and release decisions and is implemented in clinical-core. The interface is docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md (contract v1).
+ * M08 owns eligibility and release decisions and is implemented in clinical-core. The interface is docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md (contract v1).
  * This port mirrors it: issue 4.1, consume 4.2 (Outcome.AUTHORIZED is AUTHORIZED_FOR_HANDOVER), query 4.3, confirmation 4.4, stop resolution 4.5, reservation release 4.6.
  * {@link HttpReleaseAuthority} is the HTTP adapter. It is selected only by configuration; with none, {@link Unavailable} refuses every call, so nothing can be released or handed over.
  * Implementations are never called while a database transaction is open. M13 never issues, evaluates or fabricates a decision itself.
