@@ -69,6 +69,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const alerts:Task[]=[
   ...(emergencies?[{key:"emergency",icon:TriangleAlert,title:plural(t.emergencyWaitingOne,t.emergencyWaiting,emergencies),sub:t.treatFirst,href:nextPay,tone:"urg" as const}]:[]),
   ...(src.shifts?.phase==="ready"&&!myShift?[{key:"shift",icon:Lock,title:t.shiftClosed,sub:t.shiftClosedSub,href:shiftHref,tone:"warn" as const}]:[]),
+  ...(myShift?.openPastDay===true?[{key:"late",icon:Clock,title:t.shiftLate,sub:t.shiftLateSub,href:shiftHref,tone:"warn" as const}]:[]),
   ...(toCheck?[{key:"check",icon:Smartphone,title:plural(t.toCheckOne,t.toCheck,toCheck),sub:t.toCheckSub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(toPayBack?[{key:"payback",icon:Undo2,title:plural(t.refundToPay,t.refundsToPay,toPayBack),sub:t.refundToPaySub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(mine?[{key:"mine",icon:Clock,title:plural(t.requestWaiting,t.requestsWaiting,mine),sub:t.withSupervisor,href:refundHref}]:[])];
@@ -85,7 +86,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    {key:"resume",label:t.resumePayment,icon:History,href:toCheck?receiptHref:undefined,title:toCheck?undefined:t.nothingToResume}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?(cut?patients+"+":patients):null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
-   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"received",label:t.receivedTodayAll,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?(cut?t.atLeast+" ":"")+money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,cut?patients+"+":patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
   <Card id="quick" title={t.quick} t={t}>

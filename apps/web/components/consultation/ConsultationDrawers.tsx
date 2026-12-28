@@ -24,7 +24,7 @@ import {prescribeAgain} from "../../lib/medication/prescribe-again.mjs";
 import {imaging} from "../../lib/imaging/client";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions,SCREEN_OUTCOMES} from "../../lib/imaging/screening";
 import {intentIds,uuidV4} from "../../lib/uuid";
-import {draftStillOpen,fromResult,idFrom,notSavedMessage,type Outcome} from "./drawer-commands";
+import {draftStillOpen,fromResult,idFrom,notSavedMessage,notSetUp,type Outcome} from "./drawer-commands";
 import {showDate} from "../../lib/facility-profile";
 import {printDocument} from "../print/PrintPreview";
 import {paperAllergy,paperMedicines} from "./prescription-doc";
@@ -38,6 +38,7 @@ import {FormularyPicker} from "../medication/FormularyPicker";
 import {TerminologyPicker} from "../medication/TerminologyPicker";
 import {MoreDetails} from "../lab/MoreDetails";
 import {RoutePicker} from "../medication/RoutePicker";
+import {errorText} from "../medication/medication-i18n";
 import {AllergyMatchNotice,AllergyReading,type AllergyChoice} from "../medication/AllergyReading";
 import {StopReason} from "../medication/StopReason";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -499,6 +500,8 @@ export function ConsultationDrawers({
    }
    // invalid_order: the value is on the published list, but the hospital's active medicine rules do not name it yet. "Check the entries" would send the prescriber looking for a mistake that is not theirs.
    if(o.kind==="refused"&&o.code==="invalid_order"){setFeedback({ok:false,msg:fr?"Les règles de médicaments de l’hôpital n’acceptent pas encore cette fréquence, cette unité ou cette voie. Rien n’a été enregistré. Choisissez-en une autre, ou demandez au responsable des listes de l’hôpital de l’ajouter aux règles.":"The hospital's medicine rules do not accept this frequency, unit or route yet. Nothing was saved. Choose another one, or ask the person who keeps the hospital's lists to add it to the rules."});return;}
+   // No prescribing rules in force: the words name who puts them in force, and on which page.
+   if(o.kind==="refused"&&notSetUp(o.code)){setFeedback({ok:false,msg:errorText(locale,o.code)+(fr?" Rien n’a été enregistré.":" Nothing was saved.")});return;}
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
    const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,

@@ -11,7 +11,7 @@ import Link from "next/link";
 import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Check,X} from "lucide-react";
 import {Chips,SearchBox,cx,type Chip,type Icon} from "./DrawnWork";
-import {tooLong} from "../../lib/clinical/kept-text.mjs";
+import {leftNear,tooLong} from "../../lib/clinical/kept-text.mjs";
 import {numberUnread} from "../../lib/typed-amount";
 
 export type L="en"|"fr";
@@ -104,6 +104,8 @@ export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:
 /** One drawn form (.cx-form): labels over controls, required stars, one error line, one submit. */
 export function DrawnForm(p:FormProps){
   const [err,setErr]=useState("");const [busy,setBusy]=useState(false);
+  /** Lengths typed so far in the boxes that have a limit, for the words shown near it. */
+  const [typed,setTyped]=useState<Record<string,number>>({});
   const off=!p.onSubmit||!!p.notConnected;
   const submit=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault();if(off||busy)return;
@@ -126,10 +128,12 @@ export function DrawnForm(p:FormProps){
     {p.fields.map(f=>{
       const star=f.required?" *":"";const dis={disabled:off};
       if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} defaultChecked={f.value==="1"||f.value==="true"} {...dis}/> {f.label}</label>;
+      const count=f.keep?{onInput:(e:FormEvent<HTMLInputElement|HTMLTextAreaElement>)=>{const n=e.currentTarget.value.trim().length;setTyped(x=>({...x,[f.name]:n}));}}:{},left=f.keep?leftNear(p.lang,typed[f.name]??(f.value??"").trim().length,f.keep):"";
       return <label key={f.name}><span><WordIcon words={f.label}/>{f.label+star}</span>
         {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
-         :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...dis}/>
-         :<DateInput name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...dis}/>}
+         :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...count} {...dis}/>
+         :<DateInput name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...count} {...dis}/>}
+        {left?<small role="status">{left}</small>:null}
         {f.hint?<small>{f.hint}</small>:null}</label>;
     })}
     {p.notConnected?<NotConnected lang={p.lang} why={p.notConnected}/>:null}

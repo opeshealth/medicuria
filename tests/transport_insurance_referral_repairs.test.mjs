@@ -246,6 +246,30 @@ test("a refused dispatch says what to do in both languages, not a support code",
  assert.equal(refusedWords("something_else","en"),null);
 });
 
+test("a vehicle or a crew member still on a trip is refused with the number of that trip, and the handover check has its own words",async()=>{
+ const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
+ for(const who of ["vehicle","crew"])for(const lang of ["en","fr"]){
+  const said=refusedWords(who+"_on_other_trip_1A2B3C4D",lang);
+  assert.match(said,/ 1A2B3C4D\./,who+" "+lang);assert.doesNotMatch(said,/\{trip\}/);
+ }
+ assert.notEqual(refusedWords("crew_on_other_trip_1A2B3C4D","en"),refusedWords("crew_on_other_trip_1A2B3C4D","fr"));
+ for(const code of ["patient_transfer_consent_required","receiving_facility_acceptance_required"])assert.notEqual(refusedWords(code,"en"),refusedWords(code,"fr"));
+ // A refusal about the vehicle or the trip is not said as "your job does not include this".
+ const before=globalThis.fetch;
+ try{
+  for(const [connector,step,code] of [["assign","a1","vehicle_on_other_trip_1A2B3C4D"],["assign","a1","crew_on_other_trip_1A2B3C4D"],["trips","a2","patient_transfer_consent_required"]]){
+   globalThis.fetch=async()=>Response.json({error:code},{status:code.endsWith("required")?403:409});
+   const r=await TRANSPORT[connector].act[step](row(connector==="assign"?assignment:trip),{h1:"Nurse B",h2:"15:10"});
+   assert.equal(r.ok,false);assert.equal(r.error,code);assert.equal(r.status,422,code);
+  }
+ }finally{globalThis.fetch=before;}
+ const O="../services/operations-core/",read=f=>readFileSync(new URL(O+f,import.meta.url),"utf8");
+ const sql=read("db/migration/V1850__m25_one_vehicle_one_trip_and_the_handover_check_on_the_pages.sql"),service=read("src/main/java/org/medicuria/operations/TransportRegisterService.java");
+ assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/BEFORE INSERT ON medicuria_operations\.transport_register_cases/);assert.match(sql,/BEFORE INSERT ON medicuria_operations\.transport_register_steps/);
+ assert.match(service,/if\(leaves\)noOtherTrip\(a,id\)/);assert.match(service,/"a2"\.equals\(r\.step\(\)\)\)handoverProofs\(a,id,creator\)/);
+ assert.ok(read("db/undo/U1850__m25_one_vehicle_one_trip_and_the_handover_check_on_the_pages.sql").includes("DROP COLUMN handover_check_required"));
+});
+
 test("the history of a transport or insurance record names the person, and a list of numbers names the patient first",async()=>{
  const WHO="44444444-4444-4444-8444-444444444444",before=globalThis.fetch;
  globalThis.fetch=async(url,init)=>String(url).includes("practitioners/all")?Response.json({practitioners:[{practitionerId:WHO,displayName:"Driver A"}]}):before(url,init);

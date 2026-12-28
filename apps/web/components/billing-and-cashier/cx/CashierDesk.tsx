@@ -28,7 +28,7 @@ import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {search} from "../../../lib/billing-and-cashier/client";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useTenders} from "./data";
+import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useTenders,lineName} from "./data";
 import type {Cat,Row} from "./data";
 import {PriceMissing,QuantityMissing,usePriceMissing} from "./BillingGaps";
 import {missingFor} from "../../../lib/billing-and-cashier/price-missing";
@@ -118,10 +118,11 @@ export function CashierDesk(){
   <Kpis items={[
    {t:w("Waiting to pay"),v:(unpaid.loading||unpaid.failure)&&!unpaid.items.length?"—":String(patients??unpaid.total),icon:<Users/>},
    {t:w("Total outstanding"),v:outstanding===null?"—":f.money(outstanding,cur||only),icon:<Coins/>},
-   {t:w("Received today"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),sub:back>0?w("Given back")+": "+f.money(back,todayCur):undefined,icon:<Banknote/>,tone:"ok"},
+   {t:w("Received today, all cashiers"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),sub:back>0?w("Given back")+": "+f.money(back,todayCur):undefined,icon:<Banknote/>,tone:"ok"},
    {t:w("Shift"),v:myShift?w("Open since")+" "+f.when(myShift.openedAt):shiftRead?w("Closed"):"—",icon:<Clock/>,tone:myShift?"ok":shiftRead?"urg":undefined}]}/>
   <ReadFailed failure={unpaid.failure??shifts.failure} reload={()=>{unpaid.reload();shifts.reload();}}/>
   <MoneySetup tenders={tenders}/>
+  {myShift?.openPastDay===true&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("This shift was opened on an earlier day and is still open. Hand the drawer over to be counted, then open a new shift.")}</Note>}
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
@@ -312,7 +313,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   {r.insuranceChecked===true&&<Note tone="ok" icon={<ShieldCheck aria-hidden="true"/>}>{w("Insurance card checked at reception.")}</Note>}
   <Amount label={w("Balance to pay")}><span className={belowZero(due)}>{f.money(due,cur)}</span></Amount>
   {groups.map(([k,v])=><div key={k} className="cx-group"><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(groups.length>1?v:lines.length?lineSum("netMinor")+discount:d.totalMinor??due,cur)}</b></div>)}
-  {lines.map(l=><div key={str(l.lineNo)||str(l.chargeId)} className="cx-line"><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(numv(l.netMinor)+numv(l.discountMinor),cur)}</b></div>)}
+  {lines.map(l=><div key={str(l.lineNo)||str(l.chargeId)} className="cx-line"><span>{lineName(l,lang)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(numv(l.netMinor)+numv(l.discountMinor),cur)}</b></div>)}
   {tax>0&&<div className="cx-line"><span>{w("Tax")}</span><b>{f.money(tax,cur)}</b></div>}
   {numv(d.payerAllocatedMinor)>0&&<div className="cx-line"><span>{w("Insurance pays")}</span><b>− {f.money(d.payerAllocatedMinor,cur)}</b></div>}
   {discount>0&&<div className="cx-line"><span>{w("Approved discount")}</span><b>− {f.money(discount,cur)}</b></div>}

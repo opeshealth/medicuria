@@ -11,6 +11,8 @@ import {isEncounterNavigation} from "../../../encounters/encounter-context";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
+import {showTime} from "../../../../lib/facility-profile";
+import {isHospitalToday} from "../../../../lib/triage/hospital-today";
 import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {byUrgency,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
@@ -53,6 +55,9 @@ export const DOCTOR_STAGES=new Set(["PRIORITIZED","ASSIGNED"]);
 /** Everyone whose triage is signed and who waits for the doctor; DOCTOR_STAGES are those the hand-over screen can already take. */
 export const WAITING_DOCTOR=new Set(WAITS_DOCTOR);
 export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
+
+/** Came today, or something was recorded today, by the hospital's day. The others are visits left open from an earlier day: listed with their date, counted apart. */
+export const ofToday=(r:QueueRow,c:EdCaseState|undefined,now:Date):boolean=>isHospitalToday(r.arrivedAt,now)||!!c?.lastAt&&isHospitalToday(c.lastAt,now);
 
 /** Gone from the department: handed over with no emergency step since, closed, or the outcome confirmed and handed on. */
 export function hasLeft(r:QueueRow,c:EdCaseState|undefined):boolean{
@@ -156,7 +161,7 @@ export function StagePill({r}:{r:QueueRow}){
 }
 export function Wait({r}:{r:QueueRow}){
  const ed=useEd();const m=waitMinutes(r.arrivedAt,ed.now);
- return <span className={m!==null&&m>=60?"wait-urg":m!==null&&m>=30?"wait-warn":undefined}>{durationText(m,ed.L)}</span>;
+ return <span className={m!==null&&m>=60?"wait-urg":m!==null&&m>=30?"wait-warn":undefined}>{durationText(m,ed.L)}{isHospitalToday(r.arrivedAt,ed.now)?null:<small data-earlier-day=""> {ed.L==="fr"?"depuis le ":"since "}{showTime(r.arrivedAt,{part:"date"})}</small>}</span>;
 }
 export function Who({r}:{r:QueueRow}){const ed=useEd();return <><b>{ed.nameOf(r.patientId)}</b><small>{ed.labelOf(r)}</small></>;}
 export const useTrEd=()=>{const {L}=useDw();return (en:string,fr:string)=>L==="fr"?fr:en;};

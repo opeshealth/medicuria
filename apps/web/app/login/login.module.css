@@ -117,14 +117,20 @@
 @media(min-width:901px) and (max-width:1340px){
  .page :global(.dw-2 #gate.gx .gbrand){--panel-w:calc(var(--window-w) - 468px);--vitals:104px}
 }
-@media(max-width:900px){.page :global(.dw-2 #gate.gx .gbrand){--logo:128px;gap:var(--space-4)}}
+@media(max-width:900px){
+ .page :global(.dw-2 #gate.gx .gbrand){--logo:128px;gap:var(--space-4)}
+ /* One column (phones and small tablets): the form comes first and the hospital's panel follows it. The figure and its sample numbers are decoration and are not shown.
+    The drawing had them above the form, so staff scrolled past them at every sign-in (launch test, 28 December 2026). */
+ .page :global(.dw-2 #gate.gx .gform){order:-1}
+ .page :global(.dw-2 #gate.gx .ganat){display:none}
+ /* The server line and the clock stand in the page above the form, so they never lie over it. */
+ .page :global(.dw-2 #gate.gx .gtop){order:-2;position:static;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:var(--space-1) var(--space-4)}
+}
 @media(max-width:600px){
  .page :global(.dw-2 #gate.gx .gbrand){--logo:104px}
  /* The longest French line is wider than a small phone: the form keeps the width of the screen and the line wraps, so its right edge is never cut. */
  .page :global(.dw-2 #gate.gx .gbrand),.page :global(.dw-2 #gate.gx .gform){min-width:0}
  .page :global(.dw-2 #gate.gx .gform a.sm.gx-forgot){white-space:normal;text-align:center}
- /* On a phone the server line and the clock stand above the centred seal instead of beside it, where they would meet it. */
- .page :global(.dw-2 #gate.gx .gtop){position:static;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:var(--space-1) var(--space-4)}
 }
 
 /* Staff app: the code to scan on a computer or tablet, the button alone on a phone, which cannot scan its own screen. */

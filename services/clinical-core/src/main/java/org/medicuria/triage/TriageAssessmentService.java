@@ -1,4 +1,5 @@
 package org.medicuria.triage;
+import org.medicuria.observation.api.PossibleValues;
 import org.medicuria.security.*;
 import java.time.Instant;
 import java.util.*;
@@ -28,10 +29,15 @@ public final class TriageAssessmentService {
   boolean reassessing=d.metadata.containsKey("reassessmentStartedAt")&&(d.stage==TriageCase.Stage.ASSESSED||d.stage==TriageCase.Stage.PRIORITIZED||d.stage==TriageCase.Stage.ASSIGNED);
   if(d.stage!=TriageCase.Stage.ASSESSING&&!reassessing)throw new IllegalStateException("triage action invalid in current stage");
   if(obs==null||!obs.recordedBy().equals(a.actorId())||obs.takenAt().isAfter(q.trustedNow())||obs.takenAt().isBefore(c.arrivedAt())||obs.replaces()!=null||d.observations.containsKey(obs.id()))throw new IllegalArgumentException("observation rejected");
+  possible(obs);
   d.observations.put(obs.id(),obs);
  }
+ /** Checked when a reading is written, never when a stored case is read: a value saved before this rule still opens. */
+ private static void possible(TriageCase.Observation obs){
+  if(PossibleValues.impossible(obs.code(),obs.unit(),obs.value()))throw new IllegalArgumentException("impossible value");
+ }
  public TriageCase correctObservation(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriageCase.Observation correction){
-  return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_CORRECTION",d->{d.require(TriageCase.Stage.ASSESSING);if(correction==null||correction.replaces()==null||!d.observations.containsKey(correction.replaces())||d.observations.containsKey(correction.id())||!correction.recordedBy().equals(a.actorId())||correction.takenAt().isAfter(q.trustedNow()))throw new IllegalArgumentException("invalid correction lineage");var original=d.observations.get(correction.replaces());if(!original.code().equals(correction.code())||!original.unit().equals(correction.unit()))throw new IllegalArgumentException("correction changes measurement type");d.observations.put(correction.id(),correction);});
+  return TriageMutation.change(a,e,c,q,"triage:assess","OBSERVATION_CORRECTION",d->{d.require(TriageCase.Stage.ASSESSING);if(correction==null||correction.replaces()==null||!d.observations.containsKey(correction.replaces())||d.observations.containsKey(correction.id())||!correction.recordedBy().equals(a.actorId())||correction.takenAt().isAfter(q.trustedNow()))throw new IllegalArgumentException("invalid correction lineage");var original=d.observations.get(correction.replaces());if(!original.code().equals(correction.code())||!original.unit().equals(correction.unit()))throw new IllegalArgumentException("correction changes measurement type");possible(correction);d.observations.put(correction.id(),correction);});
  }
  public TriageCase recordFreeText(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String narrative){
   return TriageMutation.change(a,e,c,q,"triage:assess","ASSESSMENT_NARRATIVE",d->{d.require(TriageCase.Stage.ASSESSING);d.metadata("assessmentNarrative",narrative,4000);});

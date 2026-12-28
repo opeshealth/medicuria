@@ -75,8 +75,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On: no patient result can be entered from a machine whose control failed. Off: results can be entered although the control failed.",
-  "helpFr": "Activé : aucun résultat ne peut être saisi depuis un appareil dont le contrôle a échoué. Désactivé : les résultats peuvent être saisis malgré l’échec du contrôle.",
+  "helpEn": "On: no patient result can be entered from a machine whose control failed, and a result typed without its analyser must give the analyser or the manual method. Off: results can be entered although the control failed.",
+  "helpFr": "Activé : aucun résultat ne peut être saisi depuis un appareil dont le contrôle a échoué, et un résultat saisi sans automate doit indiquer l’automate ou la méthode manuelle. Désactivé : les résultats peuvent être saisis malgré l’échec du contrôle.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "qcStopOnFail",

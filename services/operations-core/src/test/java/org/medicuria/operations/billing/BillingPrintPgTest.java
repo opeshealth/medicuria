@@ -114,6 +114,26 @@ final class BillingPrintPgTest {
   assertTrue(fr.contains("Centre de test"));assertFalse(fr.contains("Test Hospital"));
   assertTrue(en.contains("Test Hospital"));assertFalse(en.contains("Centre de test"));
  }
+ /** The patient's receipt: the cashier by name, one hospital name, the service in the language of the paper, and no accounting lines unless the hospital asks. */
+ @Test void thePatientsReceiptReadsAsThePatientNeedsIt(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  host.admin().update("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,default_language,date_format,time_format,change_reason,command_id,request_digest,changed_fields,changed_by) "+
+   "VALUES(?,?,1,'Test Hospital','XTS','en','DD/MM/YYYY','24H','Test',?,repeat('a',64),ARRAY['hospital_name'],?)",f.cell,f.fac,UUID.randomUUID(),UUID.randomUUID());
+  template(f,s,"P11","en","Other Spelling Hospital");
+  UUID pid=f.id(f.pay(f.cashierA,f.issuedInvoice(),"BANK",1000,"R-9","externalRef","transfer-99"),"paymentId");
+  var request=new org.springframework.web.context.request.ServletRequestAttributes(new org.springframework.mock.web.MockHttpServletRequest());
+  request.setAttribute(org.medicuria.operations.api.StaffNames.class.getName(),Map.of(f.cashierA.actor(),"Test Cashier"),0);
+  org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(request);
+  try{
+   var d=s.printReceipt(f.c(p),pid,"en");String html=(String)d.get("html");
+   assertTrue(html.contains("Test Cashier"));assertFalse(html.contains(f.cashierA.actor().toString().substring(0,8)));
+   assertTrue(html.contains("Test Hospital"));assertFalse(html.contains("Other Spelling Hospital"));
+   assertFalse(html.contains("Ledger journal")||html.contains("Debit")||html.contains("Credit"));
+   host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','receipt_show_accounting_lines','1'::jsonb,?)",f.cell,f.fac,UUID.randomUUID());
+   String shown=(String)s.printReceipt(f.c(p),pid,"en").get("html");
+   assertTrue(shown.contains("Ledger journal")&&shown.contains("Debit"));
+  }finally{org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();}
+ }
  /** The closing paper names the cashier, the person who closed and the shift number; without the staff register the paper says so in words. */
  @Test void aPaperNamesTheStaffAndTheShiftNumber(){
   ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");

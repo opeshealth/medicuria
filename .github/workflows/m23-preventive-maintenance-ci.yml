@@ -8,7 +8,6 @@ on:
       - 'tests/m23_maintenance_frontend.test.mjs'
       - 'apps/web/components/maintenance/**'
       - 'apps/web/app/api/operations/proxy/**'
-      - 'docs/program/handoffs/M23_*'
       - '.github/workflows/m23-preventive-maintenance-ci.yml'
   push:
     branches: [main]

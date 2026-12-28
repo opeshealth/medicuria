@@ -1,6 +1,6 @@
 # Hazard log skeleton (ISO 14971 style) - NOT a risk management file
 
-Source hazards: `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md` section 22.3 (controls, evidence and residual limitations are referenced, not amended). Validation recipes: section 28 (R01-R18). Severity, probability and risk acceptability are **intentionally blank**: they must be assigned by qualified clinical-safety and risk-management staff. Nothing below states that a hazard is controlled.
+The hazards and their main controls are in [quality and release](../spec/06-quality-and-release.md), section 6. Severity, probability and risk acceptability are **intentionally blank**: they must be assigned by qualified clinical-safety and risk-management staff. Nothing below states that a hazard is controlled.
 
 ## Detailed skeleton (H03, H04, H05)
 
@@ -8,9 +8,8 @@ Source hazards: `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md` section
 |---|---|---|---|
 | Control (architecture) | M09/M13/M19 stable business IDs and idempotency | M30 versioned content, unit validation, pharmacist approval | M11/M37 acknowledgement owner and escalation |
 | Verification recipes | R03 atomic rollback, R06 delivery disorder (duplicate x10, reorder, restart); crash-position and response-loss tests | R18 standards/contracts (pinned packages, valid and invalid schemas, units); golden cases, boundary tests, rule rollback | R14 critical result (disable SMS, remove first recipient, cross shift boundary); delivery-failure, shift-change and non-response drills |
-| Repo artefacts that exist | Generic idempotency and transactional outbox/inbox in clinical-core (V002, V026), operations-core command uniqueness (V003), `docs/program/mega600/M09_*` and `M13_*` dossiers. No dispensing / dosing / payment behaviour is implemented (gated) | `services/clinical-content-core`, `contracts/openapi/medicuria-m30-content-v1.yaml`; M22 medication boundary guard (operations-core V027) | M37 notification delivery reliability (operations-core V014-V016, `NotificationDeliveryService`, `NotificationRetryPolicy`); M11 is gated (`docs/program/mega600/M11_*`) |
-| Not implemented / missing | Dispense, dose and payment execution (M09/M13/M19) pending Issue #71 authorisation; crash-position tests for those flows | Clinical rule content and thresholds need independent clinical validation; no dose-checking engine is claimed | Result acknowledgement (M11) pending authorisation; staffed escalation roster is an operational fact |
-| Verification status | read from `registers/mega600/medication-administration.json`, `pharmacy-dispensing.json` and `registers/acceptance/modules/medication-administration.json` via TRACEABILITY_MATRIX | read from `registers/acceptance/modules/terminology-and-clinical-content.json` (outside the 20-module matrix) and M22 rows | read from `registers/mega600/laboratory.json`, `registers/acceptance/modules/laboratory.json` and M37 |
+| Where it is in the program | [Giving medicines](../spec/05-modules/medication-administration.md), [dispensing](../spec/05-modules/pharmacy-dispensing.md), [billing](../spec/05-modules/billing-and-cashier.md) | [Prescribing](../spec/05-modules/medication-prescribing.md), [clinical content](../spec/05-modules/terminology-and-clinical-content.md) | [Laboratory](../spec/05-modules/laboratory.md), [notifications](../spec/05-modules/notifications.md) |
+| Still needed | Independent review (Issue #71); a test that cuts the connection at every step | Clinical content and limits approved by the hospital | Critical limits entered by the hospital; people on duty to receive the alert |
 | Residual limitation (architecture) | Physical action without confirmation requires review | Clinical content must be independently validated | Escalation recipients must remain staffed |
 | Hazardous situation / harm | _to be written by clinical safety officer_ | _to be written_ | _to be written_ |
 | Severity / probability / risk / acceptability | _unassigned_ | _unassigned_ | _unassigned_ |
@@ -22,5 +21,4 @@ H01 Wrong patient/action (M01/M36); H02 Stale allergy/order (M07/M08); H06 Confl
 
 ## Process notes
 
-- Attach a requirement id from `registers/acceptance/modules/*.json` to each control so `tools/certification/traceability.py` can later emit hazard -> requirement -> test rows (not implemented yet).
 - Any severity or probability value must be signed by a named human; it must not be inferred from the code.

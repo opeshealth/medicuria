@@ -102,3 +102,16 @@ test("a second job as medical director finds the set-up on the doctor's home; no
  assert.match(read("apps/web/components/facility-configuration/FirstDayLink.tsx"),/\["read\.rulesInForce"\]==="available"\?<FirstDayLink/);
  assert.match(read("apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),/<RulesInForceLink lang=\{lang\}\/>/);
 });
+test("the page does not say that allergies wait for an approval: their lists come with Medicuria (V1402)",()=>{
+ const leads=[...read("apps/web/components/facility-configuration/FirstDaySetup.tsx").matchAll(/lead:"([^"]*)"/g)].map(m=>m[1]);
+ assert.equal(leads.length,2);
+ assert.doesNotMatch(leads[0],/before staff can record allergies/);assert.match(leads[0],/Allergies can be recorded from the first day/);
+ assert.doesNotMatch(leads[1],/puisse enregistrer les allergies/);assert.match(leads[1],/allergies peuvent être enregistrées dès le premier jour/);
+});
+test("the installation page lists what to fill in before opening, and every address in it is a page",()=>{
+ const doc=readFileSync(new URL("../docs/deployment-manager/operations/INSTALL-HOSPITAL.md",import.meta.url),"utf8"),part=doc.split("## 5.")[1].split("## 6.")[0];
+ const routes=new Set(JSON.parse(readFileSync(new URL("../registers/screen-routes.json",import.meta.url),"utf8")).screens.map(s=>s.route));
+ const asked=[...part.matchAll(/`(\/workforce[^`]*)`/g)].map(m=>m[1].split("?")[0]);assert.ok(asked.length>=9);
+ for(const path of asked)assert.ok(routes.has(path)||["/workforce","/workforce/clinical/first-day-setup"].includes(path),path);
+ for(const word of ["PATIENT_RECEIVABLE","Consultation points","Currency","Ways to pay","Consultation price","Hospital name","Triage priority list","prescribing rules","72 hours"])assert.ok(part.includes(word),word);
+});

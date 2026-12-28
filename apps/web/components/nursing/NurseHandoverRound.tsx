@@ -15,6 +15,7 @@
 import {useEffect,useRef,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {uuidV4} from "../../lib/uuid";
+import {shortCopy} from "../../lib/clinical/kept-text.mjs";
 import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {Pencil,Send} from "lucide-react";
@@ -114,7 +115,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
   const rec=extra.trim().slice(0,1000)||t.defaultRec;
   // One sentence for the whole ward goes once: written again for each patient, a full ward would be larger than the service accepts.
   const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),recommendation:rec,...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
-   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000)}))};
+   patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:shortCopy(lang==="fr"?"fr":"en",line(b),1000,"round")}))};
   setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST","handovers/ward",{commandId:cmds.id("ward-handover",body),...body});

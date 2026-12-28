@@ -70,6 +70,8 @@ public final class LabEquipmentService {
     var events = query(c, "SELECT event_id, event_kind, usable, note, performed_by, performed_at FROM lab_equipment_events WHERE analyzer_id = ? ORDER BY performed_at DESC, event_id DESC LIMIT 5",
      LabRows.map("eventId", "eventKind", "usable", "note", "performedBy", "performedAt"), UUID.fromString(String.valueOf(row.get("analyzerId"))));
     row.put("events", events);
+    // Which control to run again: a machine stays stopped until each of these levels has a later pass.
+    row.put("qcFailedLevels", Boolean.TRUE.equals(row.get("qcFailed")) ? List.copyOf(LabQcService.openLevels(c, String.valueOf(row.get("analyzerCode")))) : List.of());
    }
    return rows;
   });

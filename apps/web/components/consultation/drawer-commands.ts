@@ -9,15 +9,19 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]
 const obj=(v:unknown)=>(v&&typeof v==="object"&&!Array.isArray(v)?v:{}) as Record<string,unknown>;
 const errCode=(body:unknown)=>{const b=obj(body);return typeof b.code==="string"?b.code:typeof b.error==="string"?b.error:"";};
 
+/** The service answered that the hospital has not set something up yet (503 with a code ending in _unconfigured). Nothing was recorded and trying again does not help. */
+export const notSetUp=(code:string)=>code.endsWith("_unconfigured");
+const answeredNo=(status:number,code:string)=>status>=400&&status<500||code==="module_not_authorized"||notSetUp(code);
+
 /** One answer of the service read against the expected success body. 0 = no answer (network), 5xx = not confirmed: retry with the same key. */
 export function outcome<T>(status:number,body:unknown,read:(body:Record<string,unknown>)=>T|null):Outcome<T>{
  if(status>=200&&status<300){const v=read(obj(body));return v===null?{kind:"unknown",status}:{kind:"saved",value:v};}
- if(status>=400&&status<500||errCode(body)==="module_not_authorized")return {kind:"refused",status,code:errCode(body)};
+ if(answeredNo(status,errCode(body)))return {kind:"refused",status,code:errCode(body)};
  return {kind:"unknown",status};
 }
 /** Same, for clients that already split ok / error (lab, diagnoses, medication, imaging BFF clients). */
 export function fromResult<T>(r:{ok:true;data:unknown;status:number}|{ok:false;error:string;status:number},read:(body:Record<string,unknown>)=>T|null):Outcome<T>{
- return r.ok?outcome(r.status,r.data,read):r.status>=400&&r.status<500||r.error==="module_not_authorized"?{kind:"refused",status:r.status,code:r.error}:{kind:"unknown",status:r.status};
+ return r.ok?outcome(r.status,r.data,read):answeredNo(r.status,r.error)?{kind:"refused",status:r.status,code:r.error}:{kind:"unknown",status:r.status};
 }
 
 /** A service id in the answer, or null: a missing id is never replaced by one made up here. */
@@ -43,6 +47,7 @@ const WORDS={
   422:"The service refused these details. Nothing was saved. Check the entries and try again.",
   400:"The service refused these details. Nothing was saved. Check the entries and try again.",
   module:"This service is not switched on in this hospital yet. Nothing was saved.",
+  unconfigured:"The hospital has not finished setting this up, so it cannot be done yet. Nothing was saved. Tell the head of the department or the IT administrator.",
   screening_incomplete:"Every safety-screening question must be answered. Nothing was sent.",
   signing_authority_missing:"The note is saved but not signed: your right to sign notes is not confirmed. Human Resources can record your registration and your right to sign; the hospital director can allow signing by approved job. Then sign again.",
  },
@@ -55,6 +60,7 @@ const WORDS={
   422:"Le service a refusé ces informations. Rien n’a été enregistré. Vérifiez les saisies et réessayez.",
   400:"Le service a refusé ces informations. Rien n’a été enregistré. Vérifiez les saisies et réessayez.",
   module:"Ce service n’est pas encore activé dans cet hôpital. Rien n’a été enregistré.",
+  unconfigured:"L’hôpital n’a pas terminé la configuration nécessaire : cette action n’est pas encore possible. Rien n’a été enregistré. Prévenez le responsable du service ou l’administrateur informatique.",
   screening_incomplete:"Chaque question de sécurité doit avoir une réponse. Rien n’a été envoyé.",
   signing_authority_missing:"La note est enregistrée mais pas signée\u00a0: votre droit de signer les notes n’est pas confirmé. Les ressources humaines peuvent enregistrer votre inscription et votre droit de signer\u00a0; la direction de l’hôpital peut autoriser la signature selon le poste approuvé. Signez ensuite de nouveau.",
  },
@@ -65,6 +71,7 @@ export function notSavedMessage(o:Outcome<unknown>,locale:"en"|"fr"):string{
  if(o.kind==="saved")return "";
  if(o.kind==="unknown")return w.unknown;
  if(o.code==="module_not_authorized")return w.module;
+ if(notSetUp(o.code))return w.unconfigured;
  if(o.code==="screening_incomplete")return w.screening_incomplete;
  if(o.code===SIGNING_RIGHT_MISSING)return w.signing_authority_missing;
  const k=String(o.status) as keyof typeof w;

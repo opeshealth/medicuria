@@ -120,9 +120,10 @@ export function MyShift(){
   {!current&&shifts.data===undefined?!shifts.failure&&<Card><p style={{color:"var(--muted)"}}>{w("Loading…")}</p></Card>
   :!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
+   {current.openPastDay===true&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{current.mine===true?w("This shift was opened on an earlier day and is still open. Hand the drawer over to be counted, then open a new shift."):w("This shift was opened on an earlier day and is still open. Count the drawer and close it.")}</Note>}
    <Line a={w("Opened")} b={f.when(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>
-   <Line a={w("Cash taken, less cash refunds")} b={current.openingFloatMinor==null?"—":f.money(exp-numv(current.openingFloatMinor),cur)}/>
+   <Line a={w("Cash taken in this shift, less cash refunds")} b={current.openingFloatMinor==null?"—":f.money(exp-numv(current.openingFloatMinor),cur)}/>
    {otherWays.map(x=><Line key={str(x.code)} a={tenders.name(x.code)} b={byTender?f.money(byTender.filter(t=>str(t.tenderCode)===str(x.code)).reduce((s,t)=>s+numv(t.amountMinor),0),cur):"—"}/>)}
    <Line a={w("Receipts")} b={current.receiptsCount==null?"—":String(numv(current.receiptsCount))}/>
    {str(current.status)==="SUBMITTED"?<>

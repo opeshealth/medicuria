@@ -12,6 +12,7 @@ import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuid} from "../../lib/clinical-bff";
+import {notSetUp} from "../consultation/drawer-commands";
 import {refusalText,type Lang} from "./medication-i18n";
 import {publishedNames} from "./TerminologyPicker";
 import actions from "../shared-pickers/actions.module.css";
@@ -55,7 +56,9 @@ export function RoutePicker({id,lang,entry,version,system,code,onChange,invalid,
    </select></Field>
   {/* Said only when the service says so; a rule that exists is applied on sending. */}
   {now?.routes?.doseLimit===false&&<div className="field-wide" data-no-dose-limit=""><StateMessage kind="unavailable" message={t.noLimit}/></div>}
-  {now?.fail&&<div className="field-wide"><StateMessage kind="error" message={t.failed+" "+refusalText(lang,now.fail,serverMessage)} action={<button type="button" className={actions.secondary} onClick={()=>setAgain(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
+  {/* Rules the hospital has not set up yet: the sentence says who does it. Asking again changes nothing, so no button offers it. */}
+  {now?.fail&&notSetUp(now.fail)&&<div className="field-wide"><StateMessage kind="unavailable" message={refusalText(lang,now.fail,serverMessage)}/></div>}
+  {now?.fail&&!notSetUp(now.fail)&&<div className="field-wide"><StateMessage kind="error" message={t.failed+" "+refusalText(lang,now.fail,serverMessage)} action={<button type="button" className={actions.secondary} onClick={()=>setAgain(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
   {now?.routes&&!choices.length&&<div className="field-wide"><StateMessage kind="unavailable" message={t.empty(routeWords(now.routes.entryRoute,lang))}/></div>}
  </>;
 }

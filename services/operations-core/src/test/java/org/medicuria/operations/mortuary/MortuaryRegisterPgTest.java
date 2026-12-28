@@ -66,6 +66,41 @@ final class MortuaryRegisterPgTest {
   var i=s.step(a,in.recordId(),new MortuaryRegisterStore.Step(UUID.randomUUID(),3,"IDENTIFY",null,"Synthetic Six","Brother, CNI 0000"));
   assertEquals("Synthetic Six",i.identifiedName());assertEquals("Central police station informed",i.decisionReason());
  }
+ private MortuaryRegisterStore.NewRecord cleared(String name){
+  var f=new HashMap<>(release(name,null).fields());f.put("policeClearance","PV 12, Central police station");
+  return new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",f,null);
+ }
+ /** V1860: a body reported to the police leaves only with the clearance, whenever the police were told. */
+ @Test void aPoliceCaseLeavesOnlyWithTheClearance(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);
+  String need="mortuary_police_clearance_required";
+  java.util.function.Function<String,MortuaryRegisterStore.NewRecord> hand=ref->new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"HANDOVER",
+   Map.of("name","Synthetic Police","releaseReference",ref,"recipient","C","belongingsReturned","None","witness","Nurse","time","14:00"),null);
+  // Told before the release was asked for.
+  var known=body(s,a,"Synthetic Police One");s.step(a,known.recordId(),step(2,"POLICE_NOTIFIED",null));
+  assertEquals(need,code(()->s.create(a,release("Synthetic Police One",null))));
+  assertEquals("PENDING",s.create(a,cleared("Synthetic Police One")).status());
+  // Told between the request and the authorisation; the database refuses too.
+  var second=body(s,a,"Synthetic Police Two");var r=s.create(a,release("Synthetic Police Two",null));s.step(c,r.recordId(),step(1,"CHECK",null));
+  s.step(a,second.recordId(),step(2,"POLICE_NOTIFIED",null));
+  assertEquals(need,code(()->s.step(dir,r.recordId(),step(2,"AUTHORISE",null))));
+  var ex=assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='OK',decided_by=?,version=version+1 WHERE record_id=?",director,r.recordId()));
+  assertTrue(ex.getMessage().contains(need),ex.getMessage());
+  assertEquals("REJECTED",s.step(dir,r.recordId(),step(2,"REFUSE","Clearance missing")).status(),"it can still be refused");
+  // Told after the authorisation: no handover is written, and one already written is not signed.
+  var third=body(s,a,"Synthetic Police Three");
+  var one=s.create(a,release("Synthetic Police Three",null));var two=s.create(a,release(third.recordRef(),null));
+  for(var x:List.of(one,two)){s.step(c,x.recordId(),step(1,"CHECK",null));s.step(dir,x.recordId(),step(2,"AUTHORISE",null));}
+  var waiting=s.create(a,hand.apply(one.recordRef()));
+  s.step(a,third.recordId(),step(2,"POLICE_NOTIFIED",null));
+  assertEquals(need,code(()->s.create(a,hand.apply(two.recordRef()))));
+  assertEquals(need,code(()->s.step(a,waiting.recordId(),step(1,"SIGN",null))));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='DONE',decided_by=created_by,version=version+1 WHERE record_id=?",waiting.recordId()));
+  // The way out: a release with the clearance.
+  var good=s.create(a,cleared("Synthetic Police Three"));s.step(c,good.recordId(),step(1,"CHECK",null));s.step(dir,good.recordId(),step(2,"AUTHORISE",null));
+  var h=s.create(a,hand.apply(good.recordRef()));assertEquals("DONE",s.step(a,h.recordId(),step(1,"SIGN",null)).status());
+  assertNotNull(s.get(a,third.recordId()).handedOverAt());
+ }
  @Test void aBodyThatLeftIsShownAsLeftAndCannotLeaveAgain(){
   pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);
   var in=body(s,a,"Synthetic Four");

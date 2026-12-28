@@ -99,6 +99,15 @@ test("the hospital seal is large, keeps its place while loading, and the words a
  assert.match(service,/#gate\.gx \.gseal\{width:168px;height:168px;/);
  assert.match(service,/^\.in\{width:100%/m,"the generated sheet still carries the drawing's field and button rules");
 });
+// Launch test S1, 28 December 2026: on a phone the form stood below the seal, the picture and the sample numbers.
+test("on a small screen the form comes first and the picture with its sample numbers is not shown, on both sign-in pages",()=>{
+ const small=text=>[...text.matchAll(/@media\(max-width:900px\)\{([\s\S]*?\})\s*\}/g)].map(m=>m[1]).join("\n");
+ assert.match(small(css),/#gate\.gx \.gform\)\{order:-1\}/);
+ assert.match(small(css),/#gate\.gx \.ganat\)\{display:none\}/);
+ assert.match(small(css),/#gate\.gx \.gtop\)\{order:-2;position:static/,"the server line and the clock stay above the form and never lie over it");
+ const service=readFileSync(path.join(root,"services/staff-signin/src/main/resources/drawn-gate.css"),"utf8");
+ assert.match(small(service),/#gate\.gx \.gform\{order:-1\}/);
+});
 test("the demo picker is flat and uses shared control tokens",async()=>{
  assert.doesNotMatch(picker,/role="tab"|<details|isExtra/);
  assert.match(css,/\.job\{[^}]*min-height:var\(--control-height\)/);assert.match(css,/\.searchBox input\{[^}]*min-height:var\(--control-height\)/);

@@ -238,7 +238,7 @@ export function sectionPayload(section: Section, status: ManagerStatus | null, i
   return entries.length ? visiblePayload(Object.fromEntries(entries)) : null;
 }
 
-/** One headline fact of a dashboard section (USER_SPECIFICATION section 17). value null = the agent or inventory did not report it;
+/** One headline fact of a dashboard section. value null = the agent or inventory did not report it;
  * it is shown as "Not reported", never as a guess. tone marks a state that needs attention; the text always says it too. */
 export interface SectionFact {key: FactKey; value: string | number | boolean | null; tone?: "good" | "warning" | "danger"}
 export type FactKey = "factComponents" | "factCapabilities" | "factMissing" | "factCpus" | "factMemoryTotal" | "factMemoryFree" | "factOs" | "factArchitecture"

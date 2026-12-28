@@ -160,9 +160,22 @@ export function Row({children,end}:{children:ReactNode;end?:boolean}){
 export function FormCard({title,info,children,actions,data}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string}){
  return <UnsavedScope><div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div></UnsavedScope>;
 }
-/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). */
-export function Field({label,children,wide,check}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean}){
+/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). `id` is the control's: the words of `error`
+ * then stand under it, and the control takes {@link wrongField} so that they are read out with it. */
+export function Field({label,children,wide,check,id,error}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean;id?:string;error?:string}){
+ if(id)return <label className={wide?"w":undefined}><span id={id+"-label"}>{label}</span>{children}{error&&<small id={id+"-error"} className="rc-wrong" data-reception-wrong={id}>{error}</small>}</label>;
  return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<>{label}{children}</>}</label>;
+}
+/** What a control of a {@link Field} with an id carries: its name without the words of the error, and the error when there is one. */
+export const wrongField=(id:string,error?:string)=>({"aria-labelledby":id+"-label","aria-invalid":error?true as const:undefined,"aria-describedby":error?id+"-error":undefined});
+/** Said once near the button when fields are marked: how many, whatever part of the page is in view. */
+export const wrongCount=(lang:Lang,n:number)=>lang==="fr"?(n===1?"Un champ est à corriger : il est marqué en rouge.":n+" champs sont à corriger : ils sont marqués en rouge.")
+ :n===1?"One field needs attention: it is marked in red.":n+" fields need attention: they are marked in red.";
+/** Moves to the first field marked wrong inside `box` (a selector), once the marks are on the page. */
+export function useFirstWrong(box:string):()=>void{
+ const [turn,setTurn]=useState(0);
+ useEffect(()=>{if(turn)document.querySelector<HTMLElement>(box+' .cx-fields [aria-invalid="true"]')?.focus();},[turn,box]);
+ return useCallback(()=>setTurn(n=>n+1),[]);
 }
 export function Who({name,sub}:{name:string;sub:string}){
  return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
@@ -201,7 +214,8 @@ export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
 const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",nothing:"Nothing here",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
  fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",nothing:"Rien ici",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
 /** One column: its heading, its cell and, when the drawing sorts by it, the sort key. */
-export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
+/** inPanel: the open panel shows this too, so the list leaves the column out while the panel stands beside it (reception-overrides.css). */
+export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string;inPanel?:boolean};
 /**
  * The drawing's list(): search over the rows, chips with counts, column headings that sort, the patient-list table, pages of `per` rows and,
  * when `panel` is given, the chosen row's panel beside the list (Close puts it away). `onSearch` hands the search words to a server search
@@ -231,11 +245,11 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,empty
     <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
    {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);onChip?.(c);}}>{label}<em>{n(c)}</em></button>)}</div>}
    {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?noMatch??t.noMatch:empty||(q||chip!=="all"?t.noMatch:t.nothing)}</b>{!emptyIsState&&(q||chip!=="all")&&<span>{t.changeSearch}</span>}</div>
-    :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
+    :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" data-in-panel={picked&&c.inPanel||undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
      <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel||rowIds?rowKey(r):undefined} tabIndex={panel?0:undefined} aria-label={panel?t.openRow+": "+search(r).replace(/\s+/g," ").trim():undefined}
       onClick={panel?e=>{if(!(e.target as HTMLElement).closest("a,button,input,select,label"))open(r);}:undefined} onKeyDown={panel?e=>key(e,r):undefined}>
-      {cols.map(c=><td key={c.t} data-label={c.t}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
+      {cols.map(c=><td key={c.t} data-label={c.t} data-in-panel={picked&&c.inPanel||undefined}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
    {pages>1&&<div className="cx-pages"><button type="button" className="button-secondary" disabled={at===0} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/><span>{t.prev}</span></button>
     <span>{t.page} {at+1} {t.of} {pages}</span><button type="button" className="button-secondary" disabled={at>=pages-1} onClick={()=>setPage(at+1)}><ChevronRight aria-hidden="true"/><span>{t.next}</span></button></div>}
   </div>
@@ -390,13 +404,37 @@ export function withFrenchWording<T extends Record<string,unknown>>(dict:T,lang:
 
 /**
  * The arrival's stage for reception: the shared arrivalStage, except that an arrival whose own payment hold says AWAITING_PAYMENT
- * is at the cashier even before its queue entry shows it. Without paymentState on the arrival this is arrivalStage unchanged.
+ * is at the cashier even before its queue entry shows it. PAYMENT_UNREAD while billing has not said yet whether there is something to pay
+ * ({@link paymentUnread}). Without paymentState and payment choice on the arrival this is arrivalStage unchanged.
  */
 export function receptionStage(a:Arrival):string{
  const base=String(arrivalStage(a));
  // The arrival's own hold (paymentState, or admission AWAITING_PAYMENT) puts it at the cashier; older data falls back to the queue entry.
  const held=a.paymentState==="AWAITING_PAYMENT"||(a as {admission?:string|null}).admission==="AWAITING_PAYMENT";
- return held&&!["IDENTITY","CANCELLED","REMOVED","COMPLETED","IN_CONSULTATION"].includes(base)?"AWAITING_PAYMENT":base;
+ const stage=held&&!["IDENTITY","CANCELLED","REMOVED","COMPLETED","IN_CONSULTATION"].includes(base)?"AWAITING_PAYMENT":base;
+ return paymentUnread(a)?"PAYMENT_UNREAD":stage;
+}
+/**
+ * Billing opens the bill some seconds after a person is sent on. Until then the arrivals say nothing about payment, which is also what they say
+ * once the bill is paid, so an unpaid person stood as "Waiting" (28 December 2026). The page therefore remembers what it saw: a person who has
+ * just been sent on and about whom billing has said nothing is "being checked", for one minute at most. After that the service's own answer
+ * stands, so a billing service that is down never keeps anybody here. "told": billing has answered once, and silence then means paid.
+ */
+const PAYMENT_ANSWER_MS=60_000,paymentWatch=new Map<string,"new"|"told"|number>();
+/** This desk has just sent the person on: their payment is not known yet. */
+export function expectPayment(arrivalId:string){if(!paymentWatch.has(arrivalId))paymentWatch.set(arrivalId,"new");}
+export function paymentUnread(a:Arrival,now=Date.now()):boolean{
+ if(a.state==="AWAITING_IDENTITY"){paymentWatch.set(a.arrivalId,"new");return false;}
+ if(a.paymentState||a.admission==="AWAITING_PAYMENT"){paymentWatch.set(a.arrivalId,"told");return false;}
+ // Nothing is asked first of an emergency, or of a person who may pay later; a person already in a queue was let through by the gate.
+ if(a.state!=="REGISTERED"||a.queueState||a.paymentDeferred||!a.paymentIntent||a.paymentIntent==="EMERGENCY_PAY_LATER"||a.visitType==="EMERGENCY")return false;
+ if(a.admission&&a.admission!=="AWAITING_TRIAGE")return false;
+ const seen=paymentWatch.get(a.arrivalId);
+ if(seen==="told")return false;
+ if(typeof seen==="number"){if(now-seen<PAYMENT_ANSWER_MS)return true;paymentWatch.set(a.arrivalId,"told");return false;}
+ // Never seen before by this page: only somebody who came in the last minute can still be waiting for billing.
+ if(!seen&&!(Math.abs(now-Date.parse(a.recordedAt))<PAYMENT_ANSWER_MS)){paymentWatch.set(a.arrivalId,"told");return false;}
+ paymentWatch.set(a.arrivalId,now);return true;
 }
 
 /**

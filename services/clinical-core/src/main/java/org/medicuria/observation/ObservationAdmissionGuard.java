@@ -5,9 +5,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.observation.ObservationPorts.*;
+import org.medicuria.observation.api.PossibleValues;
 
 /**
  * Pre-admission check for observation commands. It never classifies, interprets or diagnoses: it only
+ *  - refuses a value no living person can have (PossibleValues); a hospital policy cannot allow it,
  *  - refuses unknown codes/units WHEN a terminology source is configured. When that source or the policy store cannot answer, the measurement is still admitted and marked
  *    as not interpreted: a missing answer is never read as a normal one, and never a reason to lose the measurement (decision 22),
  *  - refuses an unregistered/revoked device WHEN a device registry is configured (fail closed when unavailable),
@@ -96,6 +98,7 @@ public final class ObservationAdmissionGuard {
   }
   String code=in.get("code"),unit=in.get("unit"),value=in.get("value"),measured=in.get("measuredAt");
   if(code==null||unit==null||value==null||measured==null)return Decision.ADMIT; // the aggregate rejects malformed inputs itself
+  if(!operation.equals("observation.capture_text")&&PossibleValues.impossible(code,unit,value))return Decision.reject("IMPOSSIBLE_VALUE");
   String reference=null,down=null;
   if(terminology!=null){
    try{

@@ -1,6 +1,10 @@
 # Patient registration
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/01-registration-and-consent.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** Reception can search for a patient, register a new one with a patient number, record the consent, print the patient card and send the patient to the cashier or to triage.
+**Next step to the following stage:** a receptionist of the hospital registers ten patients, one of them already on file, without help.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes.
+
+Step by step: [workflow page](../../workflows/01-registration-and-consent.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,15 +23,23 @@ Registers each patient once, finds them again, keeps their identifiers and merge
 - The database gives every patient a hospital number such as `SPH-0000123`. Prefix and length are settings. The number is unique, never reused and never changed; a repeated registration gives the same number. Search accepts it without zeros or dash.
 - Identity is proved and kept for a set time (`m01.identityProof.verifiedDays`, 90 days). By default the person who registered may prove it alone (`m01.identityProof.registrarMayProve`).
 - An emergency patient without a name is registered at once and identified later. A child can be linked to a parent.
-- Two records of one person are merged after a review by another person. Both histories stay, the other number still finds the patient, and the chart shows both.
+- Two records of one person are merged after a review, by another person unless the hospital allows one person to do both (`workflowRules.registration.merge_second_person`). Both histories stay, the other number still finds the patient, and the chart shows both.
 - Before a merge the page shows how much appointments, billing, insurance and pharmacy still hold under the record that will be closed. A service that does not answer is shown as "Not read".
 - A patient may check in by phone with the QR code of a check-in point and gets a queue number.
 - When a death is recorded, new orders stop and the record is marked.
-- Printed here: patient identity card.
+- Printed here: patient card and registration form.
 
 ## Screens
 
-Main pages:
+Reception works on these pages:
+
+| Page | Address |
+|---|---|
+| Register patient | `/workforce?desk=register` |
+| Arrivals | `/workforce?desk=arrivals` |
+| Patient documents | `/workforce?desk=documents` |
+
+Pages of the module:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -43,7 +55,7 @@ Other pages in the menus: Arrivals, Register patient, Appointments, Today's queu
 
 ## Settings
 
-38 settings, from the settings register.
+41 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -84,12 +96,16 @@ Other pages in the menus: Arrivals, Register patient, Appointments, Today's queu
 | `m01.registration.patientNumberDigits` | Digits in the patient number | `7` | on a page |
 | `m01.registration.patientNumberPrefix` | Letters in front of the patient number | `SPH` | on a page |
 | `m01.registration.patientSearchesPerMinute` | Patient searches one person may make in a minute | `120` | on a page |
+| `workflowRules.registration.merge_second_person` | Another person decides whether two patient records are joined | on | on a page |
+| `workflowRules.registration.unmerge_second_person` | Another person decides that joined records are separated again | on | on a page |
+| `workflowRules.registration.identity_second_person` | Another person than the registrar verifies the patient's identity | on | on a page |
+| `workflowRules.registration.codes_second_person` | Another person approves the hospital's own codes for identifiers and contacts | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 6 files, 47 operations.
+- Service: clinical-core. The contract files are named under Reference. The two `medicuria-registration-*` files hold no operation, and nothing in the identity extensions file is built (guardian, Health ID and other-facility search routes).
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (29, in the database of clinical-core, schema `public`): `patient_*`.
 - Sends: `patient.merged`, `patient.unmerged` to programmes; `patient.identity.proofs_revoked`, `patient.death_marked` to M02; deaths also to M18.
@@ -106,17 +122,25 @@ How settings work: [configuration](../04-configuration.md).
 
 - OHN is not connected, so no real Health ID has been linked.
 - QR self check-in answers only when the installation gives it an account and a facility. These are installation values, not settings on a page.
-- None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- The registration form does not check the phone number: letters are kept as typed.
+- The check for a similar patient runs only when Save is pressed.
+- Automatic tests use invented patients; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] A receptionist registers a new patient, gets the patient number, reloads the page and finds the same record by name, phone and number.
+- [ ] The same person registered a second time brings up the first record, and no second one is made without a decision.
+- [ ] An emergency patient without a name is registered at once; the name is added later on the same record.
+- [ ] The patient card and the registration form are printed, and carry the same name, birth date and number as the screen.
+- [ ] The new patient is seen by the cashier or by triage without being typed again.
+- [ ] The records officer joins two records; the old number still finds the patient, and both histories are there.
+- [ ] A job without the right cannot register or join records, also when it opens the address directly.
+- [ ] The whole work is done once in French, and once at phone width.
+
+## Reference
 
 | Item | Values |
 |---|---|
 | Module ID | M01 |
-| File stem | patient-registration |
-| Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m01-identity-extensions-fail-closed-v1.json`, `medicuria-m01-patient-attributes-v1.json`, `medicuria-m01-patient-registry-v1.json`, `medicuria-merge-check-v1.yaml`, `medicuria-registration-draft.yaml`, `medicuria-registration-release-gate.yaml` |
 | Screens | M01-S01, M01-S02, M01-S03, M01-S04, M01-S05, M01-S06, G-S05 |
-| Requirement IDs (`registers/acceptance/specifications/patient-registration.json`) | M01-SPEC-LIFECYCLE, M01-UX-PERSONAS, M01-UX-WORKFLOW, M01-S01-FIELDS, M01-S01-ACTION, M01-S02-FIELDS, M01-S02-ACTION, M01-S03-FIELDS, M01-S03-ACTION, M01-S04-FIELDS, M01-S04-ACTION, M01-S05-FIELDS, M01-S05-ACTION, M01-S06-FIELDS, M01-S06-ACTION, M01-FLOW-W01, M01-PRINT-P01, M01-SAFETY-H01, M01-UX01, M01-UX02, M01-UX03, M01-UX04, M01-UX05, M01-UX06, M01-UX07, M01-UX08, M01-UX09, M01-UX10, M01-ARCH-001 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W01, PLATFORM-P01, PLATFORM-H01 |
-| Other acceptance items (`registers/acceptance/modules/patient-registration.json`) | M01-LIFECYCLE, M01-GATE-FUNCTIONAL, M01-GATE-API, M01-GATE-DATABASE, M01-GATE-WEB, M01-GATE-NATIVE, M01-GATE-SECURITY, M01-GATE-RELIABILITY, M01-GATE-INTEGRATION, M01-GATE-REPORTS, M01-GATE-OPERATIONS, M01-GATE-CLINICAL |

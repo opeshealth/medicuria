@@ -19,11 +19,12 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Card,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders,lineName} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {givenBack,oneList,receiptState} from "../../../lib/billing-and-cashier/receipt-state";
+import {useSetting} from "./Books";
 import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
 import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
@@ -129,24 +130,27 @@ function ReceiptQr({no,kind="RC"}:{no:string;kind?:"RC"|"DEP"}){
 
 /** The chosen deposit: its receipt as drawn, what is used, given back and still held, then its steps. */
 function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const pr=usePrint();const [err,setErr]=useState("");
+ const w=useW();const setting=useSetting();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const pr=usePrint();const [err,setErr]=useState("");
  const cur=str(d.currency).trim();const dec=decimalsFor(digits,cur);const no=str(d.receiptNumber);const id=str(d.depositId);
  const folio=useGet<R>(d.accountId?"folios/"+str(d.accountId):null).data;
  const jr=useGet<unknown>("ledger/journals",{kind:"DEPOSIT",sourceId:id});const entry=journalItems(jr.data).flatMap(j=>journalLines(j.lines));
  const words=dec===null?"":frenchWords(Math.round(numv(d.amountMinor)/Math.pow(10,dec)));const left=numv(d.availableMinor);
  const inWords=cur==="XAF"||cur==="XOF"?"francs CFA":currencyName(cur)||cur;
  const common={w,money:f.money,digits,can:flow.can,done:()=>undefined};
+ // On the patient's receipt only when the hospital asks for it (setting receipt_show_accounting_lines, default 0); otherwise the staff read it under the receipt.
+ const accounts=entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
+    <tbody>{entry.map((l,k)=><tr key={k}><td>{l.accountCode}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}</tbody></table>;const onReceipt=numv(setting("receipt_show_accounting_lines"))===1;
  return <>
   <div className="rsheet cx-receipt">
    <Brand title="REÇU DE CAUTION · DEPOSIT RECEIPT" no={receiptNo(no,true)} at={f.day(d.issuedAt)+" "+f.time(d.issuedAt)}/>
    <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(d.tenderCode)}{str(d.externalRef)?" · "+str(d.externalRef):""}</b></div>
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(d.amountMinor,cur)}</b></div>
    {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>.</p>}
-   {entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
-    <tbody>{entry.map((l,k)=><tr key={k}><td>{l.accountCode}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}</tbody></table>}
+   {onReceipt&&accounts}
    <div className="cx-foot">{no&&<ReceiptQr no={no} kind="DEP"/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
+  {!onReceipt&&accounts}
   {numv(d.appliedMinor)>0&&<Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/>}
   {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
@@ -181,7 +185,7 @@ function WaitingPanel({p,name,done}:{p:R;name:string;done:(m:string)=>void}){
 
 /** One receipt with the bill it paid and its journal entry in the ledger. */
 function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:string;/** True once, for the payment just taken at the desk. */printNow:()=>boolean;back:ReturnType<typeof givenBack>;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
+ const w=useW();const setting=useSetting();const f=useFmt();const {digits,currencyName,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
  const refund=back.open??back.last;
  const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();
  // The items are those of the bill this receipt paid; the entry is the payment's own journal in the ledger.
@@ -212,21 +216,24 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
  // The amount in words names the franc in full, as drawn; any other currency keeps the hospital's own name for it.
  const inWords=cur==="XAF"||cur==="XOF"?"francs CFA":currencyName(cur)||cur;
  const taxed=lines.some(l=>numv(l.taxMinor)>0);
+ // On the patient's receipt only when the hospital asks for it (setting receipt_show_accounting_lines, default 0); otherwise the staff read it under the receipt.
+ const accounts=entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
+    <tbody>{entry.map((l,k)=><tr key={k}><td>{acct(l.accountCode)}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}
+     <tr className="g"><th>Total</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.debitMinor,0),cur)}</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.creditMinor,0),cur)}</th></tr></tbody></table>;const onReceipt=numv(setting("receipt_show_accounting_lines"))===1;
  return <>
   <div className="rsheet cx-receipt">
    <Brand title="REÇU DE CAISSE · RECEIPT" no={receiptNo(no)} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
    <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
-   {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
+   {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:lineName(l,lang),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
    {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}{lines.length>0&&!taxed?"TVA : exonérée (soins médicaux).":""}</p>}
    {r.balanceAfterMinor!==undefined&&<p className="cx-words">Solde restant · Balance after payment: <b>{f.money(r.balanceAfterMinor,cur)}</b></p>}
-   {entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
-    <tbody>{entry.map((l,k)=><tr key={k}><td>{acct(l.accountCode)}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}
-     <tr className="g"><th>Total</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.debitMinor,0),cur)}</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.creditMinor,0),cur)}</th></tr></tbody></table>}
+   {onReceipt&&accounts}
    <div className="cx-foot">{no&&<ReceiptQr no={no}/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
    <p className="c"><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
+  {!onReceipt&&accounts}
   {back.back>0&&<Line a={w("Refunded")} b={f.money(back.back,cur)}/>}
   <Actions items={[(state==="Paid"||state==="Partly refunded")&&back.left>0&&ask,state==="Refund approved"&&settle,...(state==="Paid"&&p.verified===false&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:p.paymentId,externalRef:p.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
   <Row>

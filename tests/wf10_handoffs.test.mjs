@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {eventName,handOffReason,linkName} from "../apps/web/lib/service-links.mjs";
+import {linkState} from "../apps/web/lib/pharmacy/link-state.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replaceAll("\r\n","\n");
 const J="services/clinical-core/src/main/java/org/medicuria/";
@@ -93,4 +94,27 @@ test("a retry on the phone is the same command; the full or old queue is never e
  // The next person's press never repeats it: the author is part of the key.
  assert.match(intents,/const key = `\$\{author\?\.by \?\? ''\}\|\$\{author\?\.scope \?\? ''\}\|\$\{intent\}`/);
  assert.match(offline,/opes\.sync\.item\./);assert.doesNotMatch(offline,/\.shift\(\)|slice\(-200\)/);
+});
+
+test("an empty pharmacy queue is never shown without a warning while the link that brings prescriptions does not work",()=>{
+ const now=Date.parse("2026-12-28T10:00:00Z"),at=(lastCheckedAt,checkError=null)=>linkState({lateAfterMinutes:15,lastCheckedAt,checkError},now);
+ assert.equal(at("2026-12-28T09:59:00Z"),"working");
+ assert.equal(at("2026-12-28T09:40:00Z"),"still");
+ assert.equal(at("2026-12-28T09:59:00Z","SOURCE_CAPTURE_FAILED"),"failed","the last check failed, however short ago the one before was");
+ for(const never of [null,undefined,"","not a date"])assert.equal(at(never),"never",String(never));
+ assert.equal(at(null,"SOURCE_CAPTURE_FAILED"),"never","it failed from the first day");
+ const page=read("apps/web/components/pharmacy/drawn/NotReceived.tsx");
+ assert.match(page,/const link=linkState\(shown,Date\.now\(\)\)/);assert.match(page,/link==="working"\)return null;/,"nothing is hidden while the link does not work");
+ for(const words of ["No prescription has ever been fetched","Aucune ordonnance n’a jamais été cherchée","The last check for new prescriptions failed","La dernière recherche de nouvelles ordonnances a échoué"])assert.ok(page.includes(words),words);
+ assert.match(page,/link!=="working"&&<Note tone="danger"/);
+});
+
+test("a prescription without a quantity stays on the pharmacy's list until it is completed or stopped",()=>{
+ const service=read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/OrderDeliveryService.java");
+ assert.doesNotMatch(service,/interval '7 days'/);
+ assert.match(service,/n\.order_version>d\.order_version/,"a newer version (completed, stopped) ends it");
+ assert.match(service,/LIMIT "\+MOST_LISTED/);assert.match(service,/AS quantity_missing_total"\+WITHOUT_QUANTITY/,"what is beyond the page is counted, never left out silently");
+ assert.match(read("services/pharmacy-core/db/migration/V1583__m13_newest_version_of_a_prescription.sql"),/ON medicuria_pharmacy\.feed_deliveries\(cell_id, facility_id, order_ref, order_version\)/);
+ assert.match(read("contracts/openapi/medicuria-m13-pharmacy-order-deliveries-v1.yaml"),/quantityMissingTotal:/);
+ assert.match(read("apps/web/components/pharmacy/drawn/NotReceived.tsx"),/quantityMissingTotal/);
 });

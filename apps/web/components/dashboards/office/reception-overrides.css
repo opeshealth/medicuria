@@ -291,6 +291,11 @@
    - home: a card's "View all" stays beside its title in French (16); the "new window" mark before an open point (13). */
 .dw-4 .rc-line{white-space:nowrap}
 .dw-4 .cx-split.two .cx-tbwrap{overflow-x:auto}
+/* The columns the open panel shows too (Col.inPanel) leave the list, so the State is never cut off. Up to 1100px the panel stands under the list, which
+   then has the whole width and keeps them. */
+@media(min-width:1101px){
+ .dw-4 .cx-split.two [data-in-panel]{display:none}
+}
 @media(min-width:901px){
  .dw-4 .rc-row-acts{flex-wrap:nowrap}
  .dw-4 [data-reception-list] .cx-tbwrap:has(.rc-row-acts){overflow-x:auto}
@@ -321,3 +326,21 @@
 }
 /* The last row of a list stands clear of the card's bottom edge, as the sides do. */
 .dw-4 .cx-list>.cx-tbwrap{padding-bottom:8px}
+
+/* Forms of the desk, 28 December 2026. Label, box and message of one row share their lines, so a label on two lines no longer pushes its box down. */
+.dw-4 .rc-wrong{color:var(--danger);font-weight:400}
+.dw-4 .cx-fields .in[aria-invalid="true"]{border-color:var(--danger)}
+.dw-4 .rc-done:focus{outline:none}
+.dw-4 .rc-done:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.dw-4 .cx-fields>:is(.cx-note,.rc-sex,[data-reception-no-point]){grid-column:1/-1;margin:0}
+.dw-4 .cx-fields>.rc-sex:empty{position:absolute}
+.dw-4 .rc-sex .cx-note{margin:0}
+.dw-4 [data-reception-register] [data-patient-picker]{margin-top:16px}
+@supports(grid-template-rows:subgrid){
+.dw-4 :is([data-reception-register],[data-reception-identify-page],[data-reception-card="visit-today"],[data-reception-form="walk-in"]) .cx-fields>label:not(.c){display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:4px;align-items:end}
+.dw-4 .cx-fields>label>.rc-wrong{align-self:start}
+}
+.dw-4 .cx-fields>.rc-line-break{grid-column:1/-1;height:0}
+.dw-4 .rc-pick-field [aria-invalid="true"]{border-color:var(--danger)}
+.dw-4 .rc-staff summary{cursor:pointer;min-height:32px;display:flex;align-items:center;color:var(--navy);text-decoration:underline}
+@media(max-width:767px){.dw-4 .rc-staff summary{min-height:48px}}

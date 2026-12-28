@@ -3,6 +3,7 @@ package org.medicuria.medication;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.medicuria.medication.MedicationModel.Coding;
+import org.medicuria.safety.SafetyRefused;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The routes an order may carry come from the reviewed package. The hospital's list says PARENTERAL: the prescriber then says IV, IM or SC. */
@@ -17,6 +18,13 @@ class MedicationRoutesTest {
  }
  private static List<String> choices(Object groups,String entryRoute){return MedicationRoutes.choices(definition(groups),entryRoute).stream().map(Coding::code).toList();}
 
+ /** Something the hospital must set up is never said as something out of reach: the first needs a person, the second another try. */
+ @Test void noRulesInForceIsNotAnOutage(){
+  var empty=new M30MedicationContent(new M30Content((a,path)->Optional.of(Map.of("items",List.of())),"SYNTH-RULES",java.time.Clock.systemUTC()));
+  assertEquals("rule_package_unconfigured",assertThrows(SafetyRefused.class,()->empty.routes(null,UUID.randomUUID(),1)).getMessage());
+  var down=new M30MedicationContent(new M30Content((a,path)->{throw new SafetyRefused("unavailable");},"SYNTH-RULES",java.time.Clock.systemUTC()));
+  assertEquals("formulary_unavailable",assertThrows(SafetyRefused.class,()->down.routes(null,UUID.randomUUID(),1)).getMessage());
+ }
  @Test void anEntryWithOneRouteTakesOnlyThatRoute(){
   assertEquals(List.of("RECTAL"),choices(null,"RECTAL"));
   assertEquals(Set.of("RECTAL"),MedicationRoutes.codes(definition(null),"RECTAL"));

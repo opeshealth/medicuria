@@ -16,7 +16,7 @@ const {chromium}=(()=>{try{return require("playwright");}
 const screens=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"];
 const widths=[320,375,768,1024,1440,1920];
 const host="http://127.0.0.1:3107";
-const output=path.join(root,"evidence","ops001","browser");
+const output=path.join(process.env.RUNNER_TEMP||require("node:os").tmpdir(),"ops001-browser");
 fs.mkdirSync(output,{recursive:true});
 let serverOutput="";
 const server=spawn(process.execPath,[path.join(root,"node_modules","next","dist","bin","next"),"start","-p","3107"],{

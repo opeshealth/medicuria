@@ -5,7 +5,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
  * The cash of a cashier's drawer, in one place: which drawer is the person's own, how much it should hold, and whether an amount can leave it.
- * Used by {@link CashierService}, {@link ExpenseService} (a supplier bill paid in cash) and {@link LedgerReportService} (money moved between accounts).
+ * Used by {@link CashierService}, {@link DepositService} (a deposit given back in cash), {@link ExpenseService} (a supplier bill paid in cash) and {@link LedgerReportService} (money moved between accounts).
  * Every method runs inside the caller's scoped transaction.
  */
 final class CashDrawer {

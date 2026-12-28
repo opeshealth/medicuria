@@ -7,7 +7,8 @@ import {newsApplies,noteWithPregnancy,pregnancyAsked,pregnancyInNote,triageNews}
 import {limitsForAge,outsideLimits} from "../apps/web/lib/triage/limit-reminder.mjs";
 import {sameComing,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
 import {parsePolicyProposal} from "../apps/web/lib/observation-governance.mjs";
-import {saveTriageAllergy,triageAllergyStep} from "../apps/web/lib/triage/allergy-answer.mjs";
+import {buildObservations,canConfirm,impossible} from "../apps/web/lib/triage-vitals.mjs";
+import {allergyNote,saveTriageAllergy,triageAllergyStep} from "../apps/web/lib/triage/allergy-answer.mjs";
 import {parseBody} from "../apps/web/lib/allergies/allergy-bff.mjs";
 import {ARRIVAL_MODES} from "../apps/web/lib/triage-emergency-intake.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -80,6 +81,26 @@ test("every added setting is registered with the name and the default of the ser
 test("the relay knows each message it is given, and the database lets the service write them",()=>{
  const relay=read(J+"triage/TriageEscalationRelay.java"),grants=read("services/clinical-core/db/runtime-authority/R1237__m01_m03_registration_and_triage_repairs_runtime_scope.sql");
  for(const type of ["triage.critical.signed","triage.emergency.arrived"]){assert.ok(relay.includes('"'+type+'"'));assert.ok(grants.includes("'"+type+"'"));}
+});
+test("a value no living person can have is never confirmed; an unusual one still is",()=>{
+ for(const [k,v] of [["temperature","55"],["temperature","45,1"],["spo2","150"],["spo2","101"]]){assert.ok(impossible(k,v),k+" "+v);assert.equal(canConfirm(k,v),false,k+" "+v);
+  assert.equal(buildObservations({[k]:v,oxygen:"ROOM_AIR"},new Date("2026-12-28T09:00:00Z"),()=>"x",null,{confirmed:[k]}).errors[k],"range",k+" "+v);}
+ for(const [k,v] of [["temperature","28"],["spo2","40"],["heartRate","0"]]){assert.equal(impossible(k,v),false);assert.equal(canConfirm(k,v),true,k+" "+v);}
+ for(const [k,v] of [["temperature","45"],["spo2","100"],["temperature",""]])assert.equal(impossible(k,v),false,k+" "+v);
+ const java=read(J+"observation/api/PossibleValues.java");assert.match(java,/BigDecimal\.valueOf\(45\),WHOLE=BigDecimal\.valueOf\(100\)/,"the service refuses the same values");
+ assert.match(read(J+"observation/ObservationAdmissionGuard.java"),/PossibleValues\.impossible\(code,unit,value\)\)return Decision\.reject\("IMPOSSIBLE_VALUE"\)/);
+});
+test("the allergy note follows the nurse's answer, and an allergy found in the lists goes to the record with its code",()=>{
+ const id="11111111-1111-4111-8111-111111111111",never={status:"unknown",why:"not-assessed"},latex={system:"urn:medicuria:allergy-substances",code:"LATEX",display:"Latex",text:""},words={system:"",code:"",display:"",text:"Groundnuts"};
+ assert.deepEqual(allergyNote(never,""),{has:"",none:false,gap:true});assert.deepEqual(allergyNote(never,"none"),{has:"",none:true,gap:false});
+ assert.deepEqual(allergyNote(never,"penicillin","Penicillin"),{has:"Penicillin",none:false,gap:false});assert.equal(allergyNote(never,"other","").gap,true,"no name yet");
+ assert.equal(allergyNote({status:"unknown",why:"unread"},"none").gap,true,"a record that could not be read stays said");
+ assert.deepEqual(allergyNote({status:"present",summary:"Latex"},"none"),{has:"Latex",none:false,gap:false},"the record is never hidden by an answer");
+ assert.equal(allergyNote({status:"present",summary:"Latex"},"penicillin","Penicillin").has,"Latex, Penicillin");
+ for(const [other,substance] of [[latex,{system:latex.system,code:"LATEX",display:"Latex"}],[words,{text:"Groundnuts"}]]){
+  const step=triageAllergyStep("other",{status:"unknown"},id,false,other);assert.equal(step.verb,"record");assert.deepEqual(step.body.substance,substance);assert.ok(parseBody(step.verb,step.body),"the web service accepts it");}
+ assert.equal(triageAllergyStep("other",{status:"present",summary:"Latex (!)"},id,false,latex),"nothing");
+ for(const f of ["NurseTriage","NurseTriageAgain"]){const s=read("apps/web/components/nursing/"+f+".tsx");assert.match(s,/<AllergyNote record=\{allergy\} answer=\{form\.al\}/,f);assert.match(s,/form\.al==="other"\?<OtherAllergy/,f);assert.match(s,/child,other,call:allergyCall/,f);}
 });
 test("the allergy answer of a triage card reaches the allergy record and never replaces what is there",async()=>{
  const id="11111111-1111-4111-8111-111111111111";

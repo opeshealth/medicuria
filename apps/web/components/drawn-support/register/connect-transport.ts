@@ -159,7 +159,7 @@ const tripcost:Connector={classic,
  },
  reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 
-const VEHICLE_REFUSALS=["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started"];
+const VEHICLE_REFUSALS=["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_on_other_trip","crew_on_other_trip","patient_transfer_consent_required","receiving_facility_acceptance_required"];
 /** Drawn register cases (V920): what the drawn forms record when the trip workflow needs a trip identifier and coded values. */
 async function caseCall(path:string,payload?:Record<string,unknown>):Promise<CaseAnswer>{
  try{
@@ -170,7 +170,7 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
   if(res.ok)return {ok:true,data:body};
   const error=body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed";
   // These refusals are about the vehicle or the trip, not about the person's role: the form then shows their own words.
-  return {ok:false,error:payload?lost(error):error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$/,""))?422:res.status};
+  return {ok:false,error:payload?lost(error):error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$|_[0-9A-F]{8}$/,""))?422:res.status};
  }catch{return {ok:false,error:payload?lost("operations_unavailable"):"operations_unavailable",status:0};}
 }
 /** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */

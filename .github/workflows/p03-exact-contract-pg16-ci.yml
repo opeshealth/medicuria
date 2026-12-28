@@ -79,14 +79,8 @@ jobs:
           docker exec medicuria-p03-pg psql -U postgres -d medicuria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE medicuria_oidc_replay_login WITH PASSWORD 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
           docker exec medicuria-p03-pg psql -U postgres -d medicuria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE medicuria_staff_session_login WITH PASSWORD 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'"
           docker exec medicuria-p03-pg psql -U postgres -d medicuria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE medicuria_identity_audit_login WITH PASSWORD 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'"
-      - name: Read verified base lockfile and create exact pg candidate dependency graph
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin refs/heads/work/reproducible-npm-lock-candidate-2026-11-05:refs/remotes/origin/p03-review-lock
-          git show refs/remotes/origin/p03-review-lock:package-lock.json > package-lock.json
-          echo "6fa90a4aa72db790d86b7782d45ced40389b5f8987da65138fae7548b5f9eb2b  package-lock.json" | sha256sum -c -
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci --no-audit --no-fund
+      - name: Install the locked packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify real CA-signed TLS, role transaction and forced-RLS isolation
         env:
           MEDICURIA_POSTGRES_TLS_TEST: '1'

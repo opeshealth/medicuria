@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {billingBody,billingFields,secondPersonWords} from "../apps/web/lib/facility-configuration/money-lists.ts";
+import {itemName} from "../apps/web/lib/billing-and-cashier/price-list.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const java=f=>read("services/operations-core/src/main/java/org/medicuria/operations/"+f);
 const cx=f=>read("apps/web/components/billing-and-cashier/cx/"+f);
@@ -45,4 +46,24 @@ test("the second collector follows the pace of the hospital, and what is switche
  assert.equal(w.split("ChargeCaptureWorker.skipTo(core,s,").length,3,"doses and ward rounds both move their mark");
  assert.match(help("m19-charge-capture-pacing","charge_capture_interval_seconds").helpEn,/30 seconds/);
  const dose=help("inpatient-billing","emar_dose_billing");assert.match(dose.helpEn,/charged twice/);assert.match(dose.helpFr,/facturé deux fois/);
+});
+/** Cashier part of the launch test of 28 December 2026 (C2, C3, C4). */
+test("the patient's receipt carries the accounting lines only when the hospital asks for them",()=>{
+ const s=help("m19-drawn-pages","receipt_show_accounting_lines"),page=cx("ReceiptsRefunds.tsx");
+ assert.equal(s.default,0);assert.match(java("FacilitySettings.java"),/"receipt_show_accounting_lines"[\s\S]{0,160},0,0,1\)/);
+ assert.equal(page.split("{onReceipt&&accounts}").length,3,"on the payment receipt and the deposit receipt");
+ assert.equal(page.split("{!onReceipt&&accounts}").length,3,"the staff keep the entry under the receipt");
+});
+test("a billed service is named in the language of the page",()=>{
+ const line={description:"PRENATALE",descriptionEn:"Antenatal",descriptionFr:"PRENATALE"};
+ assert.equal(itemName(line,"en"),"Antenatal");assert.equal(itemName(line,"fr"),"PRENATALE");
+ assert.equal(itemName({description:"Scan",descriptionFr:""},"fr"),"Scan");assert.equal(itemName({description:"Scan"},"en"),"Scan");
+ for(const f of ["CashierDesk.tsx","ReceiptsRefunds.tsx","Accounts.tsx"])assert.match(cx(f),/lineName\(l,lang\)/,f);
+});
+test("a shift left open past its day is said, and the day's money is not taken for the shift's",()=>{
+ const home=read("apps/web/components/dashboards/cashier/CashierHome.tsx"),words=cx("words.ts");
+ for(const p of [cx("CashierDesk.tsx"),cx("MyShift.tsx"),home])assert.match(p,/openPastDay===true/);
+ assert.match(home,/t\.receivedTodayAll/);
+ for(const k of ["Received today, all cashiers","Cash taken in this shift, less cash refunds"])assert.ok(words.includes('"'+k+'":"'),k);
+ assert.equal(help("m19-drawn-pages","shift_open_warning_hours").default,14);
 });

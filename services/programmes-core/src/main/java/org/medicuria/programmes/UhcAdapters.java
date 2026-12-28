@@ -17,7 +17,7 @@ import org.medicuria.programmes.Db.Reply;
  * (UHC-F-P05). Each one is an HTTPS connector that one person drafts and a second person activates, and each is also behind its facility setting; nothing is
  * shipped, so all four start off. The payer, registry or authority stays the source of truth: an answer is kept once per command as a dated reference and is
  * never turned into membership, a liability or a price that M19 or M20 did not record. A timeout, a refusal or an unreadable answer is UNKNOWN, never
- * "not covered". No outside call is made inside a database transaction. The wire contract is in docs/program/health-programmes/OHN_CONTRACT.md.
+ * "not covered". No outside call is made inside a database transaction. The wire contract is in docs/spec/health-programmes/OHN_CONTRACT.md.
  */
 @Service
 public class UhcAdapters {

@@ -78,7 +78,7 @@ final class TransportRegisterPgTest {
    Map<String,String> f=new HashMap<>(Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B"));if(said!=null)f.put("f6",said);
    UUID request=id(s.create(as(ward,"m25:read"),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",f,UUID.randomUUID())));
    s.step(as(dispatcher,ALL),request,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null));
-   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT 1","f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
+   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT "+said,"f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
    if("NEW".equals(given.get("status")))given=s.step(as(crew,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a0",null));
    s.step(as(dispatcher,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a1",null));
   }
@@ -118,6 +118,78 @@ final class TransportRegisterPgTest {
    assertEquals(emergency?"NO_ERROR":"vehicle_out_of_service",code(()->s.step(as(dispatcher,ALL),trip,anyway)));
    if(emergency){var last=s.steps(as(dispatcher,ALL),trip).getLast();assertEquals("vehicle_out_of_service",last.get("vehicle_refusal"));assertEquals("No other vehicle",last.get("vehicle_override_reason"));}
   }
+ }
+
+ /** An assignment whose equipment was checked: the next step is Dispatch, at version 2. */
+ private UUID ready(TransportRegisterService s,String vehicle,String people){
+  UUID given=id(s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0","REQ-1","f1",vehicle,"f2",people,"f3","Ward B - Regional hospital","f4","Regional hospital"),null)));
+  s.step(as(crew,ALL),given,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null));
+  return given;
+ }
+ private String send(TransportRegisterService s,UUID given,String reason){
+  return code(()->s.step(as(dispatcher,ALL),given,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1",null,null,reason)));
+ }
+ private UUID tripOf(UUID given){return admin().queryForObject("SELECT id FROM medicuria_operations.transport_register_cases WHERE source_case=? AND screen='trips'",UUID.class,given);}
+ private static String number(UUID id){return id.toString().substring(0,8).toUpperCase(Locale.ROOT);}
+ /** V1850: one vehicle and one crew member, one open trip, as on the dispatch board; the refusal names the other trip and no reason opens the way. */
+ @Test void aVehicleOrACrewMemberOnAnOpenTripIsNotSentAgain(){
+  ready();var s=svc();
+  UUID first=ready(s,"LT 100 AB","Eyenga, Ndongo");
+  assertEquals("NO_ERROR",send(s,first,null));
+  UUID trip=tripOf(first),sameVehicle=ready(s,"lt  100 ab","Mballa"),sameDriver=ready(s,"LT 200 AB","Nurse B and EYENGA"),free=ready(s,"LT 300 AB","Driver, Fotso");
+  assertEquals("vehicle_on_other_trip_"+number(trip),send(s,sameVehicle,null));
+  assertEquals("vehicle_on_other_trip_"+number(trip),send(s,sameVehicle,"No other vehicle"),"a written reason does not open the way");
+  assertEquals("crew_on_other_trip_"+number(trip),send(s,sameDriver,null));
+  assertEquals("vehicle_on_other_trip_"+number(trip),code(()->s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trips",Map.of("f0",sameVehicle.toString(),"f1","14:40"),null))));
+  assertEquals("OK",s.get(as(dispatcher,ALL),sameVehicle).get("status"),"nothing of a refused dispatch is kept");
+  assertEquals("NO_ERROR",send(s,free,null));
+  assertEquals("NO_ERROR",send(s,ready(s,"LT 400 AB","Driver, Talla"),null),"a word that names a job is nobody's name");
+  // PostgreSQL refuses the same trip when the service is passed by.
+  var refused=assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.transport_register_cases(id,cell_id,facility_id,screen,status,fields,created_by,command_id,last_actor,source_case) VALUES(?,?,?,'trips','SENT','{}'::jsonb,?,?,?,?)",
+   UUID.randomUUID(),cell,facility,crew,UUID.randomUUID(),crew,sameVehicle));
+  assertTrue(refused.getMessage().contains("m25_vehicle_on_other_trip_"));
+  s.step(as(crew,ALL),trip,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  assertEquals("vehicle_on_other_trip_"+number(trip),send(s,sameVehicle,null),"arrived is not yet back");
+  s.step(as(crew,ALL),trip,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Received by / Reçu par : Nurse B, 15:10"));
+  assertEquals("NO_ERROR",send(s,sameVehicle,null));assertEquals("NO_ERROR",send(s,sameDriver,null));
+ }
+ /** A vehicle kept for an open trip of the dispatch board is not sent from the pages either. */
+ @Test void aVehicleOnATripOfTheDispatchBoardIsNotSentFromThePages(){
+  ready();var s=svc();UUID vehicle=UUID.randomUUID(),trip=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','VEHICLE','ACTIVE',1,?,?,'{\"plate\":\"LT 500 AB\"}'::jsonb)",vehicle,cell,facility,dispatcher,dispatcher);
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','TRIP','REQUESTED',1,?,?,'{}'::jsonb)",trip,cell,facility,dispatcher,dispatcher);
+  admin().update("INSERT INTO medicuria_operations.transport_assignments(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref) VALUES(?,?,?,?,?,?,?)",cell,facility,trip,vehicle.toString(),crew.toString(),"Ward B","Regional");
+  UUID given=ready(s,"LT 500 AB","Eyenga");
+  assertEquals("vehicle_on_other_trip_"+number(trip),send(s,given,null));
+  admin().update("UPDATE medicuria_operations.transport_assignments SET active=false,state='CANCELLED',ended_at=clock_timestamp() WHERE item_id=?",trip);
+  assertEquals("NO_ERROR",send(s,given,null));
+ }
+ /** V1850: transport_handover_check holds for the trips of the pages too, in the service and in PostgreSQL, and is stamped on the step. */
+ @Test void theHandoverOfAPageTripFollowsTheHandoverCheck(){
+  ready();var s=svc();UUID issuer=UUID.randomUUID();
+  UUID before=ready(s,"LT 600 AB","Eyenga");send(s,before,null);UUID first=tripOf(before);
+  s.step(as(crew,ALL),first,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  assertEquals("DONE",s.step(as(crew,ALL),first,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Nurse B, 15:10")).get("status"),"off, as shipped");
+  assertEquals(false,admin().queryForObject("SELECT handover_check_required FROM medicuria_operations.transport_register_steps WHERE case_id=? AND step='a2'",Boolean.class,first));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','transport_handover_check','1'::jsonb,?)",cell,facility,issuer);
+  UUID given=ready(s,"LT 600 AB","Eyenga");send(s,given,null);UUID trip=tripOf(given);
+  s.step(as(crew,ALL),trip,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  var handover=new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Nurse B, 15:10");
+  assertEquals("patient_transfer_consent_required",code(()->s.step(as(crew,ALL),trip,handover)));
+  proof(trip,"PATIENT_TRANSFER_CONSENT",issuer);
+  assertEquals("receiving_facility_acceptance_required",code(()->s.step(as(crew,ALL),trip,handover)));
+  proof(trip,"RECEIVING_FACILITY_ACCEPTANCE",crew);
+  assertEquals("receiving_facility_acceptance_required",code(()->s.step(as(crew,ALL),trip,handover)),"nobody confirms for themselves");
+  var refused=assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.transport_register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,handover_check_required) "
+   +"VALUES(?,?,?,?,'trips','a2','PROGRESS','DONE',?,?,?,false,false,'x',3,false)",UUID.randomUUID(),cell,facility,trip,crew,dispatcher,crew));
+  assertTrue(refused.getMessage().contains("m25_receiving_facility_acceptance_required"));
+  proof(trip,"RECEIVING_FACILITY_ACCEPTANCE",issuer);
+  assertEquals("DONE",s.step(as(crew,ALL),trip,handover).get("status"));
+  assertEquals(true,admin().queryForObject("SELECT handover_check_required FROM medicuria_operations.transport_register_steps WHERE case_id=? AND step='a2'",Boolean.class,trip));
+ }
+ private void proof(UUID trip,String kind,UUID approver){
+  admin().update("INSERT INTO medicuria_operations.transport_transfer_proofs(proof_id,cell_id,facility_id,trip_ref,proof_kind,expected_version,external_ref,issuer_ref,approver_id,valid_from,valid_until,digest_sha256) "
+   +"VALUES(?,?,?,?,?,1,?,'consent-system-synthetic',?,clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',repeat('c',64))",UUID.randomUUID(),cell,facility,trip,kind,"REF-"+UUID.randomUUID(),approver);
  }
 
  @Test void anEscalatedDelayIsResolvedByOnePersonUnlessTheHospitalAsksForASecond(){

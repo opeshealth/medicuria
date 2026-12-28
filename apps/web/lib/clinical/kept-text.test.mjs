@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DISCHARGE_PLAN_MAX,dischargePlan,dischargeSummaryRoom,leftWords,linesTooLong,tooLong} from "./kept-text.mjs";
+import {DISCHARGE_PLAN_MAX,STAY_REASON_MAX,dischargePlan,dischargeSummaryRoom,leftNear,leftWords,linesTooLong,shortCopy,tooLong,wholeLines} from "./kept-text.mjs";
 
 const parts={summaryLabel:"Summary for the patient",conditionLabel:"Condition",condition:"Improved",followLabel:"Follow-up date",follow:"2026-12-31"};
 test("a summary as long as the room is kept whole, and one more character is refused",()=>{
@@ -34,4 +34,25 @@ test("the discharge form of the doctor cuts nothing and refuses before it asks f
  assert.ok(!/\.slice\(0/.test(sign));
  assert.ok(sign.indexOf("tooLong(")>0&&sign.indexOf("tooLong(")<sign.indexOf("confirmAccessible("));
  assert.ok(src.includes('id="ip-ds-left"'));
+});
+test("the counter appears near the limit and after it, not before",()=>{
+ assert.equal(leftNear("en",3000,DISCHARGE_PLAN_MAX),"");
+ assert.equal(leftNear("en",4086,DISCHARGE_PLAN_MAX),"10 characters left");
+ assert.match(leftNear("fr",4098,DISCHARGE_PLAN_MAX),/^2 caractères de trop/);
+});
+test("a copy that does not fit says where the whole text is, in both languages, and never shows half a word",()=>{
+ assert.equal(shortCopy("en"," Improved: well ",STAY_REASON_MAX,"plan"),"Improved: well");
+ const whole="x".repeat(STAY_REASON_MAX);assert.equal(shortCopy("en",whole,STAY_REASON_MAX,"plan"),whole);
+ const text="Amoxicillin 500 mg ".repeat(60),en=shortCopy("en",text,STAY_REASON_MAX,"plan"),fr=shortCopy("fr",text,STAY_REASON_MAX,"note");
+ assert.ok(en.length<=STAY_REASON_MAX&&fr.length<=STAY_REASON_MAX);
+ assert.match(en,/ (Amoxicillin|500|mg) … \[whole text in the discharge plan\]$/);
+ assert.match(fr,/ (Amoxicillin|500|mg) … \[texte entier dans la note de sortie\]$/);
+});
+test("proposed handover lines are whole, and the last line says how many are missing",()=>{
+ assert.equal(wholeLines("en",["- a","- b"],50),"- a\n- b");
+ const lines=Array.from({length:30},(_,i)=>"- task "+i+" "+"y".repeat(60)),out=wholeLines("en",lines,950),rows=out.split("\n");
+ assert.ok(out.length<=950);
+ assert.deepEqual(rows.slice(0,-1),lines.slice(0,rows.length-1));
+ assert.equal(rows.at(-1),`… and ${30-(rows.length-1)} more: see the task list.`);
+ assert.match(wholeLines("fr",lines,950),/ de plus : voir la liste des tâches\.$/);
 });

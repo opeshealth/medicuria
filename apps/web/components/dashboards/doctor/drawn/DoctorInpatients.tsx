@@ -30,7 +30,7 @@ import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {latestReading,vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
 import {fewAtOnce} from "../../../../lib/clinical/few-at-once.mjs";
-import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
+import {STAY_REASON_MAX,dischargePlan,dischargeSummaryRoom,leftWords,shortCopy,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../../lib/clinical/server-message";
@@ -222,6 +222,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const taskCmds=useRef(commandIds(uuidV4)).current;
  /** Follow-ups already booked by a discharge on this page: pressing Sign discharge again for the ward makes no second one. */
  const followsBooked=useRef(new Set<string>()).current;
+ /** Discharge plans sent from this page (visit and text): the summary is whole in them, so the ward's one line may be a marked copy. */
+ const plansSent=useRef(new Set<string>()).current;
  useEffect(()=>{setNoteText("");setDrawerMsg("");setDrawerError("");setShowTask(false);setTaskWhat("");setTaskTo("");setTaskDue("");setDisSummary("");setDisFollow("");setDisAuthority("");setTransferWard("");},[drawer]);
  useEffect(()=>{let live=true;void readTwice(()=>nursingCall("GET","policies"),{stopped:()=>!live}).then(r=>{if(!live)return;const p=r.ok?r.data.policies:null;
   setPolicies(Array.isArray(p)?{rows:p.filter(x=>x&&typeof x==="object"&&(x as Record<string,unknown>).status==="ACTIVE") as Record<string,unknown>[],failed:false}:{rows:[],failed:true});});
@@ -295,14 +297,19 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
   const summary=await readEncounterSummary(v.patientId,v.encounterId);
   if(!("revision" in summary)){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(summary.code,lang));return;}
-  const against=disCondition==="Against advice",why=condWord+": "+disSummary.trim();
+  const against=disCondition==="Against advice",full=condWord+": "+disSummary.trim(),why=shortCopy(lang,full,STAY_REASON_MAX,"plan");
+  const plan=dischargePlan({...planParts,summary:disSummary}),planKey=v.encounterId+"|"+plan;
+  // The visit already has a plan written elsewhere: this summary would be kept only as the reason, so it must fit there whole.
+  if(summary.stage!=="ACTIVE"&&!plansSent.has(planKey)){const over=tooLong(lang,t.summary,full,STAY_REASON_MAX);if(over){setDrawerBusy(false);setDrawerError(over);document.getElementById("ip-ds")?.focus();return;}}
   // Leaving against advice is proposed while the visit is still open (the bed service refuses it on a closed one).
   if(against&&summary.stage!=="DISCHARGED"){
    const left=await proposeStayOutcome(v,"LEFT_AGAINST_ADVICE",why,encounters);
    if(!left.ok){setDrawerBusy(false);setDrawerError(refusedWith(t.refused,left.code,refusedWords(left.code,lang)));return;}
   }
   if(summary.stage==="ACTIVE"){
-   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan:dischargePlan({...planParts,summary:disSummary})},encounters);
+   plansSent.add(planKey);
+   const planned=await adtCommand(v.patientId,v.encounterId,"encounter.submit_discharge_plan",{plan},encounters);
+   if(!planned.ok&&planned.status>=400&&planned.status<500)plansSent.delete(planKey);
    if(!planned.ok){setDrawerBusy(false);setDrawerError(refusedWith(t.refused,planned.code,refusedWords(planned.code,lang)));return;}
   }
   if(summary.stage!=="DISCHARGED"){

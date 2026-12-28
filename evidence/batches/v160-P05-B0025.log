@@ -1,5 +1,0 @@
-Historical transcription. Original Git blob 2cbe4625b772603cb43ae5cc6be5befc8b3a0eed. See evidence/ARCHIVE.md.
-$ java -ea -cp /tmp/former-product-security-classes org.former-product.registration.V160ReviewSafetyTest P05-B0025
-PASS P05-B0025 6 assertions (Java unit; production write LOCKED)
-
-exit=0

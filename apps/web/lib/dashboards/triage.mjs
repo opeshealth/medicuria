@@ -1,5 +1,6 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {readHandoffState} from "../triage-handoff.mjs";
+import {waitText} from "../wait-text.ts";
 import {consentUnanswered} from "../triage/consent-unanswered.mjs";
 // Triage station home (spec R05, "Triage station / Poste de triage") for work area M03.
 // Every figure comes from the existing M03 facility-queue BFF read (/api/clinical/triage/facility-queue) and its server views.
@@ -161,6 +162,17 @@ export function priorityBars(rows,labels,nameOf,unranked){
  return none?[...bars,[unranked,none]]:bars;
 }
 
+/** Before the signature of the triage: whatever was proposed, no priority is in force yet. */
+const UNSIGNED=new Set(["ARRIVED","WAITING","CALLED","ASSESSING"]);
+/** The same bars counted from signed triages only; everybody else is "not triaged", as the list beside it says. everyLevel: each level of the hospital has
+ *  its bar, also with nobody in it, as drawn on the emergency home. */
+export function signedPriorityBars(rows,labels,nameOf,unranked,everyLevel=false){
+ const bars=priorityBars((rows??[]).map(r=>UNSIGNED.has(r.stage)?{...r,priorityCode:null}:r),labels,nameOf,unranked);
+ if(!everyLevel||!bars.length)return bars;
+ const levels=(labels??[]).map(l=>nameOf(l.code)??l.code);
+ return [...levels.map(n=>bars.find(b=>b[0]===n)??[n,0]),...bars.filter(b=>!levels.includes(b[0]))];
+}
+
 /** Patients who have left triage (handed over or closed) are not on the board. */
 const LEFT_TRIAGE=new Set(["HANDED_OVER","CLOSED"]);
 export const ED_ROWS=8;
@@ -213,8 +225,7 @@ export function failedReads(loaded){
 export const waitMinutes=(iso,now=new Date())=>{const t=Date.parse(iso??"");return Number.isFinite(t)?Math.max(0,Math.floor((now.getTime()-t)/60000)):null;};
 export function durationText(minutes,lang){
  if(minutes===null||minutes===undefined)return "—";
- const h=Math.floor(minutes/60),r=minutes%60;
- return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
+ return waitText(minutes,lang);
 }
 /** Position in the server's order; the only row label (the queue read carries no name, ticket or provisional ID). */
 export const queueLabel=(index,lang)=>(lang==="fr"?"N° ":"No. ")+(index+1);

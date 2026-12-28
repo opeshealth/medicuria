@@ -322,7 +322,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   assertEquals(1L,records(dose));
  }
 
- /** M08's conservative rule, now applied by M09 too. This test used to assert that M09 still administered the second dose, which was the defect. Whether an administration should advance the revision at all stays an open clinical decision: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md, "Decision needed before enablement". */
+ /** M08's conservative rule, now applied by M09 too. This test used to assert that M09 still administered the second dose, which was the defect. Whether an administration should advance the revision at all stays an open clinical decision: docs/architecture/contracts/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md, "Decision needed before enablement". */
  @Test void aRecordedDoseQueuesOrderReviewOnlyWhenTheRegistryListsTheM09Input()throws Exception{
   ready();setup(true);var o=authorized();UUID first=issue(o,0),second=issue(o,10);var a=m.nurse();long before=rev(o.patient());
   assertEquals("ADMINISTERED",administerFresh(a,first,o).outcome());

@@ -21,7 +21,7 @@ import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triag
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,cameAt,mergeByArrival,ticketOf,saidAtReception,saidEmergencyIn} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
 import {consentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
@@ -55,15 +55,16 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const known=useMemo(()=>loaded.queue&&loaded.queue.phase!=="loading"&&!loaded.queue.waiting?new Set(triageRows.map(r=>r.caseId)):null,[loaded.queue]); // eslint-disable-line react-hooks/exhaustive-deps
  const boardRows=useBoardRows(states,known),cut=boardRowsCut(states,known);
  // Registered at reception and waiting for triage, with no case yet: the triage queue does not list them, so they are added here for the jobs that triage.
- const triages=useMayRead("arrivals")&&(role==="triage"||role==="nurse"||role==="charge"),mayArrive=useMayRead("emergencyIntake");
- const fromReception=useWaitingArrivals(triageRows,triages&&hasRows(loaded.queue)),w=WAITING_TEXT[L];
- const arrivals=useMemo(()=>new Map(fromReception.waiting.map(a=>[a.caseId,a])),[fromReception.waiting]);
- const arrivalRows=fromReception.waiting.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,saidEmergency:a.saidEmergency,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
+ // Everybody who may read the arrivals reads them: the ticket number and the arrival time are those of reception on every screen.
+ const mayArrivals=useMayRead("arrivals"),triages=mayArrivals&&(role==="triage"||role==="nurse"||role==="charge"),mayArrive=useMayRead("emergencyIntake");
+ const fromReception=useWaitingArrivals(triageRows,mayArrivals&&hasRows(loaded.queue)),toOpen=useMemo(()=>triages?fromReception.waiting:[],[triages,fromReception.waiting]),w=WAITING_TEXT[L];
+ const arrivals=useMemo(()=>new Map(toOpen.map(a=>[a.caseId,a])),[toOpen]);
+ const arrivalRows=toOpen.map((a):QueueRow=>({caseId:a.caseId,patientId:a.patientId,stage:"ARRIVED",arrivedAt:a.arrivedAt,emergency:false,saidEmergency:a.saidEmergency,firstLook:null,paymentState:null,paymentCheckedAt:null,...(a.owes?{paymentCleared:false}:{}),
   safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null,concern:a.said[L]}));
  // A case opened from an arrival carries no words of its own until the nurse writes some: what reception wrote is shown.
  const withSaid=triageRows.map((r):QueueRow=>({...r,concern:r.concern||saidAtReception(fromReception.arrivals,r.caseId)[L],saidEmergency:saidEmergencyIn(fromReception.arrivals,r.caseId)&&BEFORE_CALL.has(r.stage)}));
  // One order for the home, every list, the resuscitation page and what is printed: most urgent first, in the hospital's own order of priorities.
- const present=[...mergeByArrival(withSaid,arrivalRows),...boardRows],queue=byUrgency(present,labels,r=>hasLeft(r,states.get(r.caseId)),r=>beingTreated(r,states.get(r.caseId)));
+ const present=[...mergeByArrival(withSaid,arrivalRows),...boardRows].map(r=>({...r,arrivedAt:cameAt(fromReception.arrivals,r)})),queue=byUrgency(present,labels,r=>hasLeft(r,states.get(r.caseId)),r=>beingTreated(r,states.get(r.caseId)));
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
  // A name for every row, however long the list is; asked in the order of the service, so a change of place does not start the read again.
  const named=[...present,...handovers].map(r=>r.patientId),names=usePatientNames(named,named.length,t.nameUnknown);
@@ -80,11 +81,11 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   role,L,t,loaded,labels,queue,handovers,
   queueState:phaseState(loaded.queue,t,L,reads.reload),handoverState:phaseState(loaded.handovers,t,L,reads.reload),
   nameOf:(id:string)=>names(id),
-  labelOf:(r:QueueRow)=>{const n=arrivals.get(r.caseId)?.queueNumber;return n?w.ticket.replace("{n}",String(n)):queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L);},
+  labelOf:(r:QueueRow)=>ticketOf(fromReception.arrivals,r.caseId)??queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L),
   priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):priorityWords(code,L);},
   now,params,go,reload:()=>{reads.reload();void fromReception.reload();},person,board,states,arrivals,openArrival:fromReception.open,
   // eslint-disable-next-line react-hooks/exhaustive-deps
- }),[role,L,loaded,labels,queue,handovers,names,now,zone,params.toString(),reads.reload,person,board.value,arrivals]);
+ }),[role,L,loaded,labels,queue,handovers,names,now,zone,params.toString(),reads.reload,person,board.value,arrivals,fromReception.arrivals]);
 
  const key=params.get("key");
  const allowed=MENUS[role].includes(view)&&(view!=="arrival"||mayArrive)||(!!caseId&&MENUS[role].includes("patients"));

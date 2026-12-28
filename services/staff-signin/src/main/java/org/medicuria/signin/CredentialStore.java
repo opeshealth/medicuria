@@ -39,9 +39,9 @@ public final class CredentialStore {
 
   public enum Method { PASSWORD, PIN }
 
-  public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED, /** Not checked and not counted: earlier tries of this staff ID still wait. */ BUSY }
+  public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, /** The right one-time password, after its end. Never answered for a wrong one, and not counted as a wrong try. */ ONE_TIME_PASSWORD_ENDED, LOCKED, PIN_NOT_ALLOWED, /** Not checked and not counted: earlier tries of this staff ID still wait. */ BUSY }
 
-  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED, BUSY }
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, ONE_TIME_PASSWORD_ENDED, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED, BUSY }
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
@@ -294,17 +294,18 @@ public final class CredentialStore {
           c.commit();
           return refused();
         }
-        if (row.oneTimePasswordExpired(now)) {
-          // Right one-time password, but too late: the same refusal as any other, audited with why. A new one is issued by an administrator.
-          audit(c, cell, row.staffId, "ONE_TIME_PASSWORD_EXPIRED", method.name(), null, null, now);
-          c.commit();
-          return refused();
-        }
         if (barred(cell, row.userRef)) {
           // Right secret, but the workforce account is suspended or closed: the same refusal as any other, audited with why.
           audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", method.name(), null, null, now);
           c.commit();
           return refused();
+        }
+        if (row.oneTimePasswordExpired(now)) {
+          // Right one-time password, but too late. Only whoever holds it learns this; the count of wrong tries stays as it was. After the account
+          // status, so a suspended or closed account keeps the ordinary refusal.
+          audit(c, cell, row.staffId, "ONE_TIME_PASSWORD_EXPIRED", method.name(), null, null, now);
+          c.commit();
+          return new Result(Outcome.ONE_TIME_PASSWORD_ENDED, null, null);
         }
         saveState(c, cell, row.staffId, SignInLimiter.State.FRESH);
         Outcome outcome = row.mustSetPassword ? Outcome.MUST_SET_PASSWORD_AND_PIN : row.mustSetPin ? Outcome.MUST_SET_PIN : Outcome.GRANTED;
@@ -328,7 +329,7 @@ public final class CredentialStore {
         if (row.oneTimePasswordExpired(now)) {
           audit(c, cell, staffId, "ONE_TIME_PASSWORD_EXPIRED", null, null, null, now);
           c.commit();
-          return SetResult.WRONG_CURRENT_SECRET;
+          return SetResult.ONE_TIME_PASSWORD_ENDED;
         }
         if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
         if (CommonPasswords.refuses(newPassword, staffId)) return SetResult.PASSWORD_TOO_COMMON;

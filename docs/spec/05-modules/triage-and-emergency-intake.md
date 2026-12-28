@@ -1,6 +1,10 @@
 # Triage and emergency intake
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A nurse can take a waiting patient, record the complaint, allergies, vital signs and priority, sign, and send the patient to the doctor's queue; an emergency goes ahead of payment, even without a name.
+**Next step to the following stage:** the hospital approves its list of priorities, then a triage nurse receives one routine and one emergency patient without help.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes.
+
+Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -17,7 +21,8 @@ Receives walk-in and emergency patients, records the triage assessment and prior
 - Reception sends the patient to a consultation point. The nurse sees the patient waiting and opens the card.
 - The consultation fee is asked when the card opens. A routine patient pays before being called (`workflowRules.triage.payment_before_consultation`, on).
 - The nurse records vital signs, chooses the priority from the hospital's approved levels and signs. A second check of the priority is off by default (`orderFlow.triageSecondCheck`).
-- The patient enters the doctor's queue. Call next, missed call and call again are recorded.
+- Without an approved list of priorities, the priority stays in the triage note and does not reach the doctor's queue. The page says so, and the nurse tells the doctor.
+- The patient enters the doctor's queue: emergencies first, then by priority, then by waiting time. Call next, missed call and call again are recorded.
 - An emergency patient never waits for payment. Care opens at once, even without a name. The doctor on duty is alerted (`m03.emergency.arrivalAlert`).
 - An emergency patient pays later: at the longest after 72 hours (`m03.emergency.paysLaterHours`), and pays first again 12 hours after the doctor finished (`m03.emergency.endsAfterFinishHours`).
 - If billing does not answer, the patient goes on and this is recorded (`m03.payment.whenBillingDoesNotAnswer`).
@@ -25,7 +30,9 @@ Receives walk-in and emergency patients, records the triage assessment and prior
 
 ## Screens
 
-Main pages:
+The emergency room works on `/workforce/emergency`. Reception follows the queue on `/workforce?desk=queue`.
+
+Pages of the module:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -39,7 +46,7 @@ Other pages in the menus: Emergency patients, Resuscitation, Observation beds, L
 
 ## Settings
 
-32 settings, from the settings register.
+42 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -75,12 +82,22 @@ Other pages in the menus: Emergency patients, Resuscitation, Observation beds, L
 | `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | on | on a page |
 | `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | on | on a page |
 | `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | on | on a page |
+| `workflowRules.triage.priority_policy_second_person` | Another person approves the triage priorities | on | on a page |
+| `m03.triage.waitAttentionMinutes` | Minutes of waiting before the triage page asks for attention | `30` | on a page |
+| `m03.triage.waitLateMinutes` | Minutes of waiting before the triage page shows it as late | `60` | on a page |
+| `m03.queue.oldTicketHours` | Hours after which a waiting patient of an earlier day is passed over | `6` | on a page |
+| `m03.queue.ownRemoveReasons` | The hospital's own reasons for taking a patient off the queue | `[]` | on a page |
+| `m03.queueDisplay.callShownMinutes` | Minutes a call stays on the waiting-room screen | `15` | on a page |
+| `m03.checkIn.selfPerMinute` | Self check-ins one check-in point takes in a minute | `20` | on a page |
+| `m03.consultation.visitReuseHours` | Hours an open visit is continued when the patient sees a doctor again | none (the hospital enters it) | on a page |
+| `m02.followUps.reasonLookbackDays` | Days the doctor's home and own report look back for the reason of a follow-up | `90` | on a page |
+| `m02.followUps.lookbackDays` | Days the Missed and Done lists of the doctor's follow-ups go back | `365` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 13 files, 67 operations.
+- Service: clinical-core. The contract files are named under Reference.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (32, in the database of clinical-core, schema `public`): `triage_*`, `consultation_*`, `m03_*`, `medicuria_triage_open_patients`, `emergency_resuscitation_events`, `emergency_shift_handover*`, `emergency_case_events`, `emergency_settings`, `emergency_settings_*`, `emergency_pre_alert*`.
 - Sends: `triage.escalation.raised`, `triage.reassessment.due`, `consultation.queue.called` to M37; `emergency.consent.not_possible` to M32.
@@ -93,19 +110,26 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The priority levels are hospital content: the hospital enters and approves them.
-- The path from triage to consultation is tested in a browser with fictional patients. It is not proven in hospital use.
-- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- The priority levels are hospital content: none is supplied.
+- The usual ranges and critical limits of vital signs are hospital content too. Until they are entered, no alert comes from a reading by itself.
+- Ticket calls by SMS cannot leave the hospital: no SMS provider is connected.
+- Automatic tests use invented patients; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] The hospital has entered and approved its list of priorities, and every nurse on duty sees it in the triage card.
+- [ ] A triage nurse takes a patient who has paid, records the readings, signs, and the doctor sees the patient with the readings, the allergy and the priority.
+- [ ] A routine patient who has not paid cannot be called; the cashier takes the fee and the patient can then be called.
+- [ ] An emergency patient without a name is received at once, nobody asks for money, and the doctor on duty gets the alert.
+- [ ] A waiting patient who gets worse is assessed again and moves up in the doctor's queue.
+- [ ] The queue ticket and the emergency register are printed and agree with the screen.
+- [ ] Reception does not see the complaint or the vital signs, and a job without the right cannot sign a triage.
+- [ ] The whole work is done once in French, and once at phone width.
+
+## Reference
 
 | Item | Values |
 |---|---|
 | Module ID | M03 |
-| File stem | triage-and-emergency-intake |
-| Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-clinical-workflow-rules-v1.json`, `medicuria-consultation-point-places-v1.json`, `medicuria-m03-acuity-policy-v1.yaml`, `medicuria-m03-arrival-identify-v1.yaml`, `medicuria-m03-doctor-home-v1.json`, `medicuria-m03-emergency-case-events-v1.yaml`, `medicuria-m03-emergency-intake-v1.yaml`, `medicuria-m03-emergency-pre-alerts-v1.yaml`, `medicuria-m03-emergency-resuscitation-v1.yaml`, `medicuria-m03-emergency-shift-handover-v1.yaml`, `medicuria-m03-queue-annotations-v1.yaml`, `medicuria-m03-triage-restricted-v1.yaml`, `medicuria-triage-to-consultation-v1.json` |
 | Screens | M03-S01, M03-S02, M03-S03, M03-S04, M03-S05 |
-| Requirement IDs (`registers/acceptance/specifications/triage-and-emergency-intake.json`) | M03-SPEC-LIFECYCLE, M03-UX-PERSONAS, M03-UX-WORKFLOW, M03-S01-FIELDS, M03-S01-ACTION, M03-S02-FIELDS, M03-S02-ACTION, M03-S03-FIELDS, M03-S03-ACTION, M03-S04-FIELDS, M03-S04-ACTION, M03-S05-FIELDS, M03-S05-ACTION, M03-FLOW-W01, M03-UX01, M03-UX02, M03-UX03, M03-UX04, M03-UX05, M03-UX06, M03-UX07, M03-UX08, M03-UX09, M03-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/triage-and-emergency-intake.json`) | M03-LIFECYCLE, M03-GATE-FUNCTIONAL, M03-GATE-API, M03-GATE-DATABASE, M03-GATE-WEB, M03-GATE-NATIVE, M03-GATE-SECURITY, M03-GATE-RELIABILITY, M03-GATE-INTEGRATION, M03-GATE-REPORTS, M03-GATE-OPERATIONS, M03-GATE-CLINICAL |

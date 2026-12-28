@@ -101,7 +101,7 @@ final class MedicationContentBindingPgIntegrationTest {
  @Test void everyWithdrawnUnreviewedOrUnreachablePackageRefusesAndLeavesTheDraft()throws Exception{
   ready();setup();UUID p=assessed(),o=draft(p);
   peers.entryStatus="WITHDRAWN";refused("formulary_entry_not_active",()->call(()->authorize(o,p,null)));refused("formulary_entry_not_active",()->draft(p));peers.entryStatus="APPROVED";
-  peers.packageStatus="REVOKED";refused("rule_evaluator_unconfigured",()->call(()->authorize(o,p,null)));refused("formulary_unavailable",()->draft(p));peers.packageStatus="APPROVED";
+  peers.packageStatus="REVOKED";refused("rule_evaluator_unconfigured",()->call(()->authorize(o,p,null)));refused("rule_package_unconfigured",()->draft(p));peers.packageStatus="APPROVED";
   peers.approvalExpires=fx.now;refused("rule_evaluator_unconfigured",()->call(()->authorize(o,p,null)));peers.approvalExpires=fx.now.plusSeconds(86400);
   peers.hashOverride="b".repeat(64);refused("formulary_unavailable",()->call(()->authorize(o,p,null)));peers.hashOverride=null;
   peers.down=true;refused("formulary_unavailable",()->call(()->authorize(o,p,null)));peers.down=false;

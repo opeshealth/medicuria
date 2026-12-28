@@ -1237,8 +1237,9 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    var b=FacilityBranding.read(core.jdbc,a.cell(),a.facility());
    String tName=txt(t.get("issuer_name")),tTax=txt(t.get("issuer_tax_id")),tAddr=txt(t.get("issuer_address"));
    String name=b.nameIn(locale);
-   // A copy in both languages has the French name under the first; another copy keeps the issuer of its template there when it is a different name.
-   String alt="bi".equals(locale)&&b.nameFr()!=null&&!b.nameFr().equals(name)?b.nameFr():name!=null&&tName!=null&&!tName.equals(name)&&!tName.equals(b.name())&&!tName.equals(b.nameFr())?tName:null;
+   // One hospital name on a paper, the one of the hospital profile; a copy in both languages has the French name under it. The issuer of the template
+   // is printed only while the profile has no name (launch test, 28 December 2026: a receipt carried two spellings of the hospital).
+   String alt="bi".equals(locale)&&name!=null&&b.nameFr()!=null&&!b.nameFr().equals(name)?b.nameFr():null;
    return new PrintRender.Letterhead(name!=null?name:tName,alt,b.address()!=null?b.address():tAddr,b.phone(),b.email(),b.taxNumber()!=null?b.taxNumber():tTax,b.authorisationNumber(),txt(t.get("series_label")),b.emblem());
   }
  private static String txt(Object o){if(o==null)return null;String s=String.valueOf(o).strip();return s.isEmpty()?null:s;}
@@ -1263,7 +1264,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   String vcode=printedCode(id,docCode,sourceType,sourceId,copy);
   ZoneId zone=zoneOf.getOrDefault(a.facility(),ZoneOffset.UTC);
   String paper=paperOf(a,docCode);
-  String html=PrintRender.html(docCode,locale,t,printed(a,snapshot,zone),copy,digits,currency,names,letterhead(a,t,locale),new PrintRender.Verification(id.toString(),vcode),other,bi,new PrintRender.Options(paper,zone,webOrigin));
+  String html=PrintRender.html(docCode,locale,t,printed(a,snapshot,zone,locale),copy,digits,currency,names,letterhead(a,t,locale),new PrintRender.Verification(id.toString(),vcode),other,bi,new PrintRender.Options(paper,zone,webOrigin,accountingLines(a,docCode)));
   String digest=BillingCore.sha(html);
   core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,official,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,dbLocale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());
@@ -1286,6 +1287,12 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
  private Set<String> paperSetting(OperationWorkflow.Actor a,String key,Set<String> drawn){
   try{return FacilitySettingValues.codes(core.jdbc,a.cell(),a.facility(),"M19",key);}
   catch(WorkflowViolation notInCatalogue){return drawn;}
+ }
+ /** Whether the patient's receipt prints its journal, debit and credit. The snapshot keeps the entry either way, and the shift and finance reports are unchanged. */
+ private boolean accountingLines(OperationWorkflow.Actor a,String docCode){
+  if(!Set.of("P11","DOC-M19-10").contains(docCode))return false;
+  try{return FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19","receipt_show_accounting_lines")==1;}
+  catch(WorkflowViolation notInCatalogue){return false;}
  }
  /** Snapshot fields that hold a person's sign-in identity, and those that hold a cashier shift. */
  private static final Set<String> STAFF_FIELDS=Set.of("cashierRef","closedByRef","requestedByRef","decidedByRef","settledByRef","movedByRef","createdBy","approvedBy","paidBy","cashier_id","printedByRef"),
@@ -1310,9 +1317,10 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    (org.springframework.jdbc.core.RowCallbackHandler)r->{String n=r.getString("n");out.put(r.getObject("shift_id",UUID.class),"SH-"+"0".repeat(Math.max(0,4-n.length()))+n);},a.cell(),a.facility());
   return out;
  }
- /** The snapshot as it reads on paper: the patient's name with the hospital patient number, staff names, shift numbers, and every time in the hospital's own zone. The stored snapshot is unchanged. */
- private Map<String,Object> printed(OperationWorkflow.Actor a,Map<String,Object> snapshot,ZoneId zone){
+ /** The snapshot as it reads on paper: the patient's name with the hospital patient number, staff names, shift numbers, the services in the language of the paper, and every time in the hospital's own zone. The stored snapshot is unchanged. */
+ private Map<String,Object> printed(OperationWorkflow.Actor a,Map<String,Object> snapshot,ZoneId zone,String locale){
   Map<String,Object> d=PrintRender.localTimes(snapshot,zone);
+  for(String k:List.of("lines","charges"))if(d.get(k) instanceof List<?>)d.put(k,ServiceNames.onPaper(core,a,PrintRender.rows(d.get(k)),locale));
   if(d.get("patientRef")!=null){
    String ref=String.valueOf(d.get("patientRef")),name=patientName(a,ref);
    if(name!=null){String number=patientNumber(a,ref);d.put("patientRef",number==null?name:name+" · "+number);}
@@ -1446,10 +1454,10 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    }
    static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur){return html(code,loc,t,s,copy,dg,cur,Map.of());}
   static String html(String code,String loc,Map<String,Object> t,Map<String,Object> s,int copy,int dg,String cur,Map<String,String> names){
-    return html(code,loc,t,s,copy,dg,cur,names,Letterhead.fromTemplate(t),null,Map.of(),"bi".equals(loc),new Options(WIDE.contains(code)?"A4 landscape":"A4",ZoneOffset.UTC,""));
+    return html(code,loc,t,s,copy,dg,cur,names,Letterhead.fromTemplate(t),null,Map.of(),"bi".equals(loc),new Options(WIDE.contains(code)?"A4 landscape":"A4",ZoneOffset.UTC,"",false));
    }
-  /** How one copy is printed: its paper, the hospital's time zone and the address of its web app (empty when not configured). */
-  record Options(String paper,ZoneId zone,String origin){}
+  /** How one copy is printed: its paper, the hospital's time zone, the address of its web app (empty when not configured) and whether a patient's receipt shows its accounting entry. */
+  record Options(String paper,ZoneId zone,String origin,boolean accounting){}
   /** The number a person reads on the paper: a receipt's own number on receipts, the invoice, credit note or voucher number elsewhere; null when there is none. */
   static String numberOf(String code,Map<String,Object> s){
    String[] keys=List.of("P11","DOC-M19-05","DOC-M19-10").contains(code)?new String[]{"receiptNumber","invoiceNumber"}:new String[]{"creditNoteNumber","voucherNumber","invoiceNumber","receiptNumber"};
@@ -1638,8 +1646,8 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"change",money(s.get("changeMinor"),dg,cur));kv(h,l,"balanceAfter",money(s.get("balanceAfterMinor"),dg,cur));kv(h,l,"reference",s.get("reference"));
      for(Map<String,Object> r:rows(s.get("refunds")))h.append("<p>").append("NOT_RECEIVED".equals(r.get("kind"))?l.apply("notReceived")+":":l.apply("refunds")+": "+esc(r.get("status"))).append(" ").append(esc(money(r.get("amount_minor"),dg,cur))).append("</p>");
      h.append("</section><section><h2>").append(l.apply("accountability")).append("</h2>");
-     kv(h,l,"cashier",s.get("cashierRef"));kv(h,l,"shift",s.get("shiftRef"));kv(h,l,"journal",s.get("ledgerJournalId"));
-     if(!rows(s.get("journalLines")).isEmpty()){
+     kv(h,l,"cashier",s.get("cashierRef"));kv(h,l,"shift",s.get("shiftRef"));if(o.accounting())kv(h,l,"journal",s.get("ledgerJournalId"));
+     if(o.accounting()&&!rows(s.get("journalLines")).isEmpty()){
       h.append("<table><thead><tr>");
       for(String k:new String[]{"account","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
       h.append("</tr></thead><tbody>");
@@ -1743,7 +1751,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"reference",s.get("reference"));kv(h,l,"note",s.get("note"));
      kv(h,l,"confirmed",s.get("confirmedAt"));
      h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
-     kv(h,l,"cashier",s.get("cashierRef"));kv(h,l,"shift",s.get("shiftRef"));kv(h,l,"journal",s.get("ledgerJournalId"));h.append("</section>");
+     kv(h,l,"cashier",s.get("cashierRef"));kv(h,l,"shift",s.get("shiftRef"));if(o.accounting())kv(h,l,"journal",s.get("ledgerJournalId"));h.append("</section>");
     }
     case "DOC-M19-11","DOC-M19-12","DOC-M19-15","DOC-M19-16"->{
      if(Boolean.TRUE.equals(s.get("notFinal")))h.append("<p data-not-final=\"true\" style=\"border:2px solid #000;padding:4px;text-align:center;font-weight:bold\">").append(l.apply("notFinal")).append("</p>");

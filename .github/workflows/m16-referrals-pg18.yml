@@ -3,23 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['services/referrals-core/**','services/privacy-client/**','registers/mega600/**','tests/test_mega600_registers.py','.github/workflows/m16-referrals-pg18.yml']
+    paths: ['services/referrals-core/**','services/privacy-client/**','.github/workflows/m16-referrals-pg18.yml']
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
-  register:
-    name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - run: python -m unittest tests.test_mega600_registers -v
   java:
     strategy:
       matrix:

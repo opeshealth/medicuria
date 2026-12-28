@@ -13,6 +13,15 @@ test("the accounts list is sorted by name on request and shown page by page; the
   assert.match(list, /at\.rows\.map\(a=>/); assert.match(list, /rows:shown\.map\(a=>/);
   assert.match(list, /pickable=at\.rows\.filter\(useful\)/, "nobody is selected on a page that is not shown");
 });
+test("the page counts the first passwords that ended or end soon, and one button selects them all for the existing bulk action", () => {
+  const list = read("StaffAccounts.tsx");
+  assert.match(list, /First passwords that have ended: \$\{ended\.length\}/); assert.match(list, /ending within 24 hours: \$\{ending\.length\}/);
+  assert.match(list, /setPicked\(new Set\(again\.map\(a=>a\.account_id\)\)\)/);
+  assert.equal(list.match(/givePasswords\(issue,/g).length, 1, "one bulk action");
+});
+test("the slip says until when it is valid, on the hospital's clock", () => {
+  assert.match(read("OneTimeSlips.tsx"), /\{en:"Works until",fr:"Valable jusqu’au"\},showTime\(p\.expires_at\)/);
+});
 test("the onboarding list is exported and printed whole", () => {
   const list = read("StaffOnboarding.tsx");
   assert.match(list, /csvText\(/); assert.match(list, /printRegister\(/); assert.match(list, /rows:shown\.map\(p=>/);

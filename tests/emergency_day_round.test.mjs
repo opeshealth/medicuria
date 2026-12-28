@@ -67,6 +67,19 @@ test("the plan of an observation is the last one written with a bed since it beg
  assert.equal(observationPlan([stage("OBSERVATION"),bed("old"),stage("TREATMENT"),stage("OBSERVATION"),bed(null)]),null);
  assert.match(read(ED.slice(9)+"EdCase.tsx"),/\[tr\("Plan","Plan"\),evs\?observationPlan\(evs\)/);
 });
+test("By priority of the emergency home counts signed triages only; every level keeps its bar",()=>{
+ const rows=[["P2","ASSESSED"],["P1","ASSESSING"],[null,"ARRIVED"],["P2","HANDED_OVER"]].map(([priorityCode,stage])=>({priorityCode,stage})),name=c=>({P1:"Immediate",P2:"Urgent"})[c]??null,levels=[{code:"P1"},{code:"P2"}];
+ assert.deepEqual(triage.signedPriorityBars(rows,levels,name,"Not triaged",true),[["Immediate",0],["Urgent",2],["Not triaged",2]]);
+ assert.deepEqual(triage.signedPriorityBars(rows,levels,name,"Not triaged"),[["Urgent",2],["Not triaged",2]]);
+ assert.deepEqual(triage.signedPriorityBars([],levels,name,"Not triaged",true),[]);
+ assert.match(read(ED.slice(9)+"EdScreens.tsx"),/signedPriorityBars\(inDept,/,"the same patients as the list beside it");
+});
+test("In the department counts today's visits; a visit left open from an earlier day stays listed and is counted apart",()=>{
+ const s=read(ED.slice(9)+"EdScreens.tsx");
+ assert.match(s,/label:t\.kInDept,value:laterWaiting\?"—":q4\(today\(inDept\)\),hint:laterWaiting\?undefined:older\(inDept\)/);
+ assert.match(s,/label:t\.kTriage,value:q4\(today\(toTriage\)\),hint:older\(toTriage\)/);
+ assert.match(read(ED.slice(9)+"ed-context.tsx"),/ofToday=.*isHospitalToday\(r\.arrivedAt,now\)\|\|!!c\?\.lastAt&&isHospitalToday\(c\.lastAt,now\)/);
+});
 test("By priority counts every row, also while the names of the priorities are not read",()=>{
  const rows=["P2","P1","P2",null].map(priorityCode=>({priorityCode})),name=c=>({P1:"Immediate"})[c]??null;
  assert.deepEqual(triage.priorityBars(rows,null,name,"No priority yet"),[["Immediate",1],["P2",2],["No priority yet",1]]);

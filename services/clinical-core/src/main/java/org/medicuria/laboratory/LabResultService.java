@@ -47,7 +47,7 @@ public final class LabResultService {
   public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode) {
    this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, analyzerCode, null);
   }
-  /** Entry without an analyzer (the older callers): no analyzer stop-check applies. */
+  /** Entry without an analyzer: while a control is failed, a person who types it is asked how it was measured (askSource). */
   public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt) {
    this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, null);
   }
@@ -174,6 +174,18 @@ public final class LabResultService {
   return one(c, "SELECT 1 FROM lab_critical_notifications WHERE result_id = ?", r -> 1, resultId) != null;
  }
 
+ /** Neither an analyser nor a method is named, so nobody can tell whether the value came from a stopped machine. A test not done was measured on nothing. */
+ static boolean sourceMissing(Entry e) { return e.analyzerCode() == null && e.methodCode() == null && !"NOT_PERFORMED".equals(e.valueKind()); }
+ /**
+  * A person types a value without its analyser while a registered machine is stopped by a failed control: the analyser or the manual method is asked for,
+  * so the stop cannot be passed by leaving the field empty. The register does not say which tests a machine runs, so any stopped machine asks. Follows
+  * lab.qcStopOnFail, and a laboratory without a registered machine is never asked. Messages of a machine do not come here.
+  */
+ private static void askSource(Connection c, Entry e) throws SQLException {
+  if (sourceMissing(e) && one(c, "SELECT 1 FROM lab_analyzers WHERE qc_failed LIMIT 1", r -> 1) != null && LabSettingsService.current(c).qcStopOnFail())
+   throw new Refused("analyzer_or_method_required");
+ }
+
  /** A result typed by a person. Needs lab:result_enter. */
  public Result enter(TrustedAccessContext a, UUID command, UUID specimenId, Entry e, Instant now) {
   String ref = k.guard(a, "lab:result_enter");
@@ -182,6 +194,7 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.result.enter", d);
    if (done != null) return new Result(done, true);
+   askSource(c, e);
    UUID id = insertResult(c, a, command, specimenId, e, "MANUAL_ENTRY", null, null, null, null, null, null, now);
    k.audit(c, a, ref, command, "lab.result.enter", "lab_result", id, id, d);
    return new Result(id, false);
@@ -230,6 +243,7 @@ public final class LabResultService {
    if (o == null) throw new Refused("not_found");
    if (!"ENTERED".equals(o[0])) throw new Refused("result_state");
    if (!o[2].equals(e.testCode()) || !o[3].equals(e.analyteCode())) throw new Refused("invalid_result");
+   askSource(c, e);
    exec(c, "UPDATE lab_results SET status='SUPERSEDED', closed_by=?, closed_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), now, resultId);
    UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, null, resultId, null, null, now);
    k.outbox(c, a, "lab_result", resultId, 2, "lab.result.superseded", command, Map.of("resultId", resultId.toString()));
@@ -341,6 +355,7 @@ public final class LabResultService {
    if (!"VERIFIED".equals(o[0])) throw new Refused("result_state");
    if (!o[2].equals(e.testCode()) || !o[3].equals(e.analyteCode())) throw new Refused("invalid_result");
    if (one(c, "SELECT 1 FROM lab_results WHERE amends_result_id = ? AND status IN ('ENTERED','VERIFIED')", r -> 1, resultId) != null) throw new Refused("amendment_pending");
+   askSource(c, e);
    UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, null, null, resultId, reasonCode, now);
    // "Withdraw, not valid": the doctor may already have acted on the released value, so the message leaves now and not with the corrected report.
    if ("NOT_PERFORMED".equals(e.valueKind())) tellWithdrawn(c, k, a, resultId, orderId, command);

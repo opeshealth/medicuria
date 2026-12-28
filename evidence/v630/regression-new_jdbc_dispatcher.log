@@ -1,5 +1,0 @@
-Historical transcription. Original Git blob fd9118946e4d94c79594d74b7b6f0c20360d018f. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.LongitudinalOutboxJdbcContractTest", "all"]
-exit_code=0
-PASS JDBC outbox all (175 synthetic assertions)
-

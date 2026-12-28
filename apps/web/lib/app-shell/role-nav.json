@@ -8325,6 +8325,16 @@
        "area": "M03"
       },
       {
+       "en": "Triage queue",
+       "fr": "File de triage",
+       "icon": "ClipboardList",
+       "ids": [
+        "M03-S01",
+        "M03-S03",
+        "M03-S04"
+       ]
+      },
+      {
        "en": "Emergency patients",
        "fr": "Patients des urgences",
        "icon": "Users",

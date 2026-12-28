@@ -236,7 +236,7 @@ async function book(page, lang, s) {
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).selectOption("10:00");
-  await form.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E follow-up");
+  await form.locator("#rx-book-reason").fill("SYNTHETIC-E2E follow-up");
   const booked = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/appointments$/));
   await form.locator("[data-reception-run]").click();
   const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);

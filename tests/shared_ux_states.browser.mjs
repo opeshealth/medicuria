@@ -82,6 +82,8 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
   const seen={},empty=lang==="fr"?/Rien à afficher/:/Nothing to show/;
   for(const [name,status,body] of [["unavailable",503,{error:"pharmacy_unavailable"}],["denied",403,{error:"permission_denied"}],["empty",200,[]]]){
    reply=[status,body];await open("M13-S06");
+   // A read that got no answer is asked once more after a moment (lib/read-again.mjs); what the page says counts after that.
+   await page.waitForFunction(()=>{const c=document.querySelector("#app-content");return c&&!c.querySelector('[data-list-read="reading"]');},undefined,{timeout:8000});await page.waitForLoadState("networkidle");
    seen[name]={unread:await content.locator("[data-list-read]").evaluateAll(list=>list.map(e=>e.dataset.listRead)),alerts:await content.getByRole("alert").count(),alert:(await content.getByRole("alert").allInnerTexts()).join(" "),retry:await content.getByRole("button",{name:x.retry}).count(),text:await content.innerText()};
    await fits("M13-S06 "+name);
   }

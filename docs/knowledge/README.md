@@ -1,6 +1,6 @@
 # Medicuria knowledge base
 
-Background knowledge for people and agents. It explains; it does not set requirements. Requirements and precedence are in [What we are building](../WHAT-WE-ARE-BUILDING.md).
+Background knowledge for people and agents. It explains; it does not set requirements. Requirements are in the [specification](../spec/README.md).
 
 | Page | What it holds |
 |---|---|

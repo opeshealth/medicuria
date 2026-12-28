@@ -28,14 +28,14 @@ export type EncounterRow={patientId:string;encounterId:string;stage:string;revis
 export type WardRow={wardId:string;ward:string;name:string;free?:number};
 export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 const text={
- en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",choose:"Choose",find:"Name, phone or record number",findHint:"Search for the patient by name, phone or record number. Add a date of birth (day/month/year) after the name to narrow the list.",searching:"Searching…",found:(n:number)=>n===1?"1 patient in the list":n+" patients in the list",
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",choose:"Choose",find:"Name, phone or record number",typeFirst:"Type at least 2 letters of the name, a phone or a record number.",findHint:"Search for the patient by name, phone or record number. Add a date of birth (day/month/year) after the name to narrow the list.",searching:"Searching…",found:(n:number)=>n===1?"1 patient in the list":n+" patients in the list",
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",
   firstShown:(n:number)=>"Only the first "+n+" patients of the hospital are shown. Search to find another patient.",firstOnly:(n:number)=>"Only the first "+n+" patients of the hospital are shown, and this list cannot reach the others. Ask the reception to help.",selected:"Selected",
   encPick:"Select a patient first.",encEmpty:"No open visit for this patient, or the patient is not in your care. A doctor opens the visit first, in the consultation.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
- fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",searching:"Recherche en cours…",found:(n:number)=>n<2?n+" patient dans la liste":n+" patients dans la liste",
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",typeFirst:"Tapez au moins 2 lettres du nom, un téléphone ou un numéro de dossier.",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",searching:"Recherche en cours…",found:(n:number)=>n<2?n+" patient dans la liste":n+" patients dans la liste",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",
   firstShown:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés. Faites une recherche pour trouver un autre patient.",firstOnly:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés, et cette liste ne donne pas accès aux autres. Demandez l’aide de la réception.",selected:"Sélection",
@@ -54,8 +54,9 @@ function compactSearch(raw:string):Record<string,string>|null{
  const born=/^(.*\D) (\d{2})\/(\d{2})\/(\d{4})$/.exec(words),q=classifyQuery(born?born[1]:words);
  return q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName,...(born?{dateOfBirth:born[4]+"-"+born[3]+"-"+born[2]}:{})}:null;
 }
-/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
-export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
+/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. `searchFirst`: nobody is listed before a
+ *  search, so a stranger never stands under "Matching patients"; who may not search still gets the facility list. */
+export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,searchFirst=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;searchFirst?:boolean;"aria-describedby"?:string}){
  const t=text[lang];
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
  const [listNote,setListNote]=useState("");
@@ -65,19 +66,20 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const [more,setMore]=useState(false),[refused,setRefused]=useState(false);
  const noRight=!useMayRead("patientSearch");
  const mayList=useMayRead("patients");
- useEffect(()=>{let live=true;if(!mayList){setListNote(t.listDenied);return;}void (async()=>{
+ const [searched,setSearched]=useState(false),listed=!searchFirst||noRight||refused;
+ useEffect(()=>{let live=true;if(!listed)return;if(!mayList){setListNote(t.listDenied);return;}void (async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(!live)return;
   if(r.ok){setRows(r.data.items);setMore(!!r.data.nextCursor);setListNote(r.data.items.length?"":t.listEmpty);}
   else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
- })();return()=>{live=false;};},[t,mayList]);
+ })();return()=>{live=false;};},[t,mayList,listed]);
  useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail({patient:value,data:r.data});})();return()=>{live=false;};},[value]);
  const search=async()=>{
   if(!name.trim()||busy)return;
   setBusy(true);setNote("");
   try{
    const r=await bff<Search>("registry","POST","search",{body:{legalName:name.trim(),...(dob?{dateOfBirth:dob}:{})}});
-   if(r.ok){setRows(r.data.items);setMore(false);setNote(r.data.items.length?"":t.noResults);}
+   if(r.ok){setRows(r.data.items);setSearched(true);setMore(false);setNote(r.data.items.length?"":t.noResults);}
    else{setRefused(r.error==="search_not_configured"||r.status===403||r.status===404);setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);}
   }finally{setBusy(false);}
  };
@@ -94,12 +96,12 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
    <button type="button" className="button-secondary" disabled={noRight||busy||!name.trim()} aria-busy={busy||undefined} onClick={()=>void search()}><SearchIcon aria-hidden="true"/>{t.search}</button>
   </div>
   {(note||noRight)&&<p className={css.note} role="status" aria-live="polite">{note||t.cannotSearch}</p>}
-  <label htmlFor={id} className={css.label}>{t.list}
+  {(listed||searched||!!value)&&<label htmlFor={id} className={css.label}>{t.list}
    <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+dayFirst(detail.data.dateOfBirth)+" · ":""}{recordNumber(value)}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{rowLabel(r.patientId)}</option>)}
-   </select></label>
+   </select></label>}
   {listNote&&<p className={css.note} role="status">{listNote}</p>}
   {more&&<p className={css.note} data-more-patients="">{(noRight||refused?t.firstOnly:t.firstShown)(rows.length)}</p>}
   {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+dayFirst(detail.data.dateOfBirth):""}</p>}
@@ -110,8 +112,9 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  *  Entries read "name · record number"; the empty field reads "Choose". Nothing is read until the list opens. What the box shows is always what is
  *  chosen: typing takes the choice away, and leaving the box without choosing empties it, so a form can never save another patient than the one shown.
  *  Keys: Down or Up opens and moves, Enter chooses (or searches at once), Escape closes, then empties; Tab leaves without choosing.
+ *  searchFirst: nobody is listed before two letters are typed; who may not search still gets the facility list. error: the words under a box left empty.
  *  id is a hidden field holding the chosen patient id; id+"-name" is the box; each entry carries data-patient-id. */
-export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string}){
+export function PatientCombobox({id,value,onChange,lang="en",label,searchFirst=false,error}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;searchFirst?:boolean;error?:string}){
  const t=text[lang],list=id+"-list";
  const [open,setOpen]=useState(false),[active,setActive]=useState("");
  /** The words being typed; null while the box shows the chosen patient. */
@@ -128,7 +131,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
 
  // The facility list, read when the field is first opened. A refused read is asked again at the next opening.
  useEffect(()=>{
-  if(!open||facility)return;
+  if(!open||facility||searchFirst&&!noRight&&!refused)return;
   let live=true;
   void (async()=>{
    const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
@@ -137,7 +140,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
    else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
   })();
   return()=>{live=false;};
- },[open,facility,t]);
+ },[open,facility,t,searchFirst,noRight,refused]);
  // Search while typing, after a short pause; Enter searches at once. An answer to earlier words is dropped.
  useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
  const search=(raw:string,wait:number)=>{
@@ -188,6 +191,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
  };
  const current=options.some(r=>r.patientId===active)?active:"";
  const nobody=open&&!busy&&!note&&!found&&!!typed&&!!facility?.length&&!options.length?t.noResults:"";
+ const early=searchFirst&&open&&!value&&!noRight&&!refused&&!busy&&!note&&!found&&typed.length<2?t.typeFirst:"";
  const count=open&&options.length?t.found(options.length):"";
  const first=open&&!busy&&!found&&more&&facility?(noRight||refused?t.firstOnly:t.firstShown)(facility.length):"";
  return <div className={css.picker} data-patient-picker={id}>
@@ -195,7 +199,7 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
   <input type="hidden" id={id} value={value} readOnly/>
   <div className={css.combo}>
    <input ref={box} id={id+"-name"} type="text" className="in" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={list} aria-required="true"
-    aria-activedescendant={current?id+"-opt-"+current:undefined} aria-describedby={id+"-status"} aria-description={t.findHint} title={t.findHint}
+    aria-activedescendant={current?id+"-opt-"+current:undefined} aria-invalid={error?true:undefined} aria-describedby={id+"-status"+(error?" "+id+"-error":"")} aria-description={t.findHint} title={t.findHint}
     value={words??(value?entry(value):"")} maxLength={200} autoComplete="off" spellCheck={false} placeholder={t.choose}
     onClick={()=>setOpen(true)} onFocus={e=>{if(value)e.currentTarget.select();}}
     onChange={e=>{const raw=e.target.value,next=shown&&raw.length>shown.length&&raw.startsWith(shown)?raw.slice(shown.length).trimStart():raw; /* typed behind a chosen patient: only what was typed counts */
@@ -213,7 +217,8 @@ export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;v
      aria-selected={r.patientId===value} aria-disabled={!ready||undefined} onClick={()=>pick(r.patientId)}>{entry(r.patientId)}</li>;})}
    </ul>
   </div>
-  <p id={id+"-status"} className={busy||note||nobody||(open&&listNote)?css.note:"visually-hidden"} role="status">{busy?t.searching:note||nobody||(open&&listNote)||count}</p>
+  {error&&<p id={id+"-error"} className={css.note} data-reception-wrong={id}>{error}</p>}
+  <p id={id+"-status"} className={busy||note||nobody||early||(open&&listNote)?css.note:"visually-hidden"} role="status">{busy?t.searching:note||nobody||early||(open&&listNote)||count}</p>
   {first&&<p className={css.note} data-more-patients="">{noRight&&!note?t.cannotSearch+" ":""}{first}</p>}
  </div>;
 }

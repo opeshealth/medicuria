@@ -240,6 +240,11 @@ public final class FacilitySettings {
     "Jours de validité d'un crédit ou d'une exonération demandé à la caisse sans date de fin",30,1,366),
    SettingSpec.number("shift_show_move_money","Show Move money on My shift as well as in the ledger",
     "Afficher Virement interne sur Mon poste en plus du grand livre",0,0,1),
+   // The patient's receipt carries no journal, debit or credit unless the hospital asks for them, as drawing 1 shows them (launch test, 28 December 2026).
+   SettingSpec.number("receipt_show_accounting_lines","Accounting lines on the patient's receipt",
+    "Lignes comptables sur le reçu du patient",0,0,1),
+   SettingSpec.number("shift_open_warning_hours","Hours a shift may stay open past its day before the cashier is warned",
+    "Heures pendant lesquelles un poste peut rester ouvert après son jour avant d'avertir le caissier",14,0,72),
    // Drawn "Move money" fee: the ledger account (SYSCOHADA 631 "Frais bancaires" ships) that takes a bank or mobile-money fee charged on a transfer.
    SettingSpec.number("bank_charges_account","Ledger account number that takes bank and mobile-money fees on a transfer",
     "Numéro du compte qui reçoit les frais bancaires et de mobile money d'un transfert",631,1,99_999_999),

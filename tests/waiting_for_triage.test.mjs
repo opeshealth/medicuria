@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {WAITING_TEXT,caseIdOf,commandIdOf,mergeByArrival,openWaitingArrival,parseWaitingArrivals,saidEmergencyIn,showsEmergency,emergencyFirst,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,cameAt,ticketOf,caseIdOf,commandIdOf,mergeByArrival,openWaitingArrival,parseWaitingArrivals,saidEmergencyIn,showsEmergency,emergencyFirst,withoutQueued} from "../apps/web/lib/triage/waiting-arrivals.mjs";
 import {nextForTriage,waitsForPayment} from "../apps/web/lib/triage/next-patient.mjs";
 import {parseArrival} from "../apps/web/lib/triage-arrival.mjs";
 
@@ -59,6 +59,16 @@ test("the mark stays on the case opened from the arrival, until the nurse's own 
  assert.equal(showsEmergency({emergency:false,firstLook:"NO_EMERGENCY_SIGNS",saidEmergency:true}),false,"the nurse has looked");
  assert.equal(showsEmergency({emergency:false,firstLook:"EMERGENCY"}),true);assert.equal(showsEmergency({emergency:true}),true);assert.equal(showsEmergency({emergency:false}),false);
 });
+test("one ticket number and one waiting time on every triage screen: those of reception, before and after the case is opened",()=>{
+ const arrivals=[arrival({queueNumber:1})],opened={caseId:A.toUpperCase(),arrivedAt:"2026-12-22T08:20:00Z"};
+ assert.equal(ticketOf(arrivals,opened.caseId),"G-001","written as reception writes it");
+ assert.equal(ticketOf(arrivals,Q),null);assert.equal(ticketOf(null,A),null);assert.equal(ticketOf([arrival({queueNumber:null})],A),null);
+ assert.equal(cameAt(arrivals,opened),"2026-12-22T08:00:00Z","the arrival at reception, not the opening of the case");
+ assert.equal(cameAt(arrivals,{caseId:A,arrivedAt:"2026-12-22T07:40:00Z"}),"2026-12-22T07:40:00Z","taken in first and registered later: the first time stands");
+ assert.equal(cameAt([],opened),opened.arrivedAt);
+ for(const f of ["components/nursing/NurseTriage.tsx","components/dashboards/triage/emergency/EmergencyWorkspace.tsx"]){const s=read("apps/web/"+f);assert.match(s,/ticketOf\(/,f);assert.match(s,/cameAt\(/,f);}
+ assert.match(read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"),/ticketNo\(a\.queueNumber\)/);
+});
 test("every triage list uses the mark for what it shows, never for the start steps",()=>{
  const nurse=read("apps/web/components/nursing/NurseTriage.tsx");
  assert.match(nurse,/const canStart=.*urgent\(r\)/);assert.doesNotMatch(nurse.match(/const canStart=.*/)[0],/said|shows/);
@@ -111,4 +121,9 @@ test("the list rests on the admission, never on who registered the patient; the 
  const java=read("services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivalHttpHandler.java");
  const body=java.slice(java.indexOf("private String channel(TrustedAccessContext a)"));
  assert.ok(body.indexOf('return "GATE"')<body.indexOf('return "TRIAGE"'),"reception holds both rights");
+});
+test("a payment policy that is not set up is not said as a patient who has not paid",()=>{
+ const src=readFileSync(new URL("../apps/web/components/nursing/NurseTriage.tsx",import.meta.url),"utf8");
+ assert.match(src,/"payment_policy_not_configured"\)setToast\(t\.policyMissing\)/);assert.match(src,/"payment_not_cleared"\)setToast\(t\.payment\)/);
+ assert.match(src,/policyMissing:"The hospital payment policy is not set up/);assert.match(src,/policyMissing:"La politique de paiement de l’hôpital n’est pas configurée/);
 });

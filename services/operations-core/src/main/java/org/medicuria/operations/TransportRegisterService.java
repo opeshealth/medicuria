@@ -169,11 +169,13 @@ public final class TransportRegisterService {
    var source="assign".equals(sc)?named(jdbc,a,"trequest",f.get("f0")):"trips".equals(sc)?named(jdbc,a,"assign",f.get("f0")):null;
    if("trips".equals(sc)&&source!=null&&!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen='trips' AND source_case=?",
      a.cell(),a.facility(),source.get("id")).isEmpty())throw new WorkflowViolation("trip_already_started");
+   if("trips".equals(sc)&&source!=null)noOtherTrip(a,(UUID)source.get("id"));
    UUID patient=r.patientRef()!=null||source==null?r.patientRef():(UUID)source.get("patient_ref");
    UUID id=UUID.randomUUID();String start=(String)d.getFirst().get("start_status");
    jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
     id,a.cell(),a.facility(),sc,start,json.writeValueAsString(f),patient,a.actor(),r.commandId(),a.actor(),source==null?null:source.get("id"));
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_CREATED",r.commandId(),"case|"+id);
+   if("trips".equals(sc))proofSubject(a,id);
    // The crew hears of an emergency at once, in this transaction; a repeated request was answered above and rings nobody twice. No patient in the message.
    if("trequest".equals(sc)&&!PLANNED.equals(f.get(EMERGENCY))&&messages!=null)
     messages.alertRole(a,derived(r.commandId(),"emergency-alert"),"TRANSPORT_TEAM","Emergency ambulance request / Demande d’ambulance en urgence",
@@ -183,7 +185,8 @@ public final class TransportRegisterService {
  }
  /**
   * Takes one step of a case. The table of transitions decides the right, the next state, the reason and the second person. Sending a vehicle
-  * also asks for the vehicle check and the payment when the facility wants them, and starts the trip.
+  * also asks for the vehicle check and the payment when the facility wants them, refuses a vehicle or a crew member still on another trip, and starts
+  * the trip. Handing a patient over follows transport_handover_check, as on the dispatch board.
   */
  public Map<String,Object> step(OperationWorkflow.Actor a,UUID id,StepRequest r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
@@ -218,6 +221,9 @@ public final class TransportRegisterService {
    // The vehicle itself: the same check as a trip of the working screen or the phone.
    var vehicle=leaves?TransportVehicleDeparture.ask(jdbc,a.cell(),a.facility(),registration(c),!planned(a,(UUID)c.get("source_case")),note,r.vehicleOverrideReason())
     :new TransportVehicleDeparture.Ground(null,null,null);
+   if(leaves)noOtherTrip(a,id);
+   if("trips".equals(sc)&&"a2".equals(r.step()))handoverProofs(a,id,creator);
+   else if("trips".equals(sc))proofSubject(a,id);
    String stepNote=vehicle.reference()==null?note:vehicle.reference();
    // Only a trip somebody said is not an emergency waits. Paid before the vehicle leaves (V1336). The charge belongs to the request, or to the assignment when nobody wrote a request.
    var paid="assign".equals(sc)&&"a1".equals(r.step())?payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.AMBULANCE,
@@ -230,6 +236,25 @@ public final class TransportRegisterService {
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_"+r.step().toUpperCase(Locale.ROOT),r.commandId(),"case|"+id+"|"+v+"|"+to+(paid.reason()==null?"":"|without payment|"+paid.reason())+(vehicle.reason()==null?"":"|"+vehicle.refusal()+"|"+vehicle.reason()));
    return one(a,id);
   });
+ }
+ /**
+  * One vehicle and one crew member, one open trip (V1850; the dispatch board keeps the same for its vehicles, without a way out). The refusal ends with the
+  * number of the other trip. PostgreSQL holds the rule and repeats it when the trip is written; its lock makes a second dispatcher wait for the first.
+  */
+ private void noOtherTrip(OperationWorkflow.Actor a,UUID assignment){
+  String refusal=jdbc.queryForObject("SELECT medicuria_operations.m25_other_open_trip(?,?,?)",String.class,a.cell(),a.facility(),assignment);
+  if(refusal!=null)throw new WorkflowViolation(refusal);
+ }
+ /** While the hospital asks for it (transport_handover_check): the patient's consent and the receiving hospital's acceptance. PostgreSQL repeats and stamps it (V1850). */
+ private void handoverProofs(OperationWorkflow.Actor a,UUID trip,UUID creator){
+  String refusal=jdbc.queryForObject("SELECT medicuria_operations.m25_register_handover_refusal(?,?,?,?,?)",String.class,a.cell(),a.facility(),trip,creator,a.actor());
+  if(refusal!=null)throw new WorkflowViolation(refusal);
+ }
+ /** The outside system writes its two proofs against an item (V035). While the hospital asks for them, a trip of the pages gets one with its own id, once. */
+ private void proofSubject(OperationWorkflow.Actor a,UUID trip){
+  if(FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25",TransportHandoverGuard.SETTING)!=1)return;
+  jdbc.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
+   +" VALUES(?,?,?,'M25','TRANSPORT_REGISTER','REGISTERED',1,?,?,'{\"title\":\"Drawn trip (handover proofs)\"}'::jsonb) ON CONFLICT DO NOTHING",trip,a.cell(),a.facility(),a.actor(),a.actor());
  }
  /** The registration written on the assignment. */
  private String registration(Map<String,Object> c){
@@ -251,5 +276,6 @@ public final class TransportRegisterService {
    +"SELECT ?,?,?,'trips',start_status,?::jsonb,?,?,?,?,? FROM "+S+"screens WHERE screen='trips'",
    id,a.cell(),a.facility(),json.writeValueAsString(t),c.get("patient_ref"),a.actor(),key,a.actor(),assignment);
   audit(a,"REGISTER_TRIPS_CREATED",key,"case|"+id);
+  proofSubject(a,id);
  }
 }

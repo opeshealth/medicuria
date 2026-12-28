@@ -1,8 +1,0 @@
-Historical transcription. Original Git blob 4fe254bad5a0eca7775e91e8318c280780fc3757. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v20_build/classes", "org.former-product.security.V200OidcFoundationsTest", "P03-B0029"]
-exit=0 P03-B0029
-STDOUT:
-PASS P03-B0029 11 assertions; no production identity admission
-
-STDERR:
-

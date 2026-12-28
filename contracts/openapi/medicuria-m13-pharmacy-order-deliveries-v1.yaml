@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M13 pharmacy order deliveries
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Prescriptions a doctor sent that the pharmacy has not received: refused by the pharmacy service, or waiting longer than the installation setting
     MEDICURIA_HAND_OFF_LATE_MINUTES (default 15). A prescription the pharmacy has since received in a newer version is not listed.
@@ -14,7 +14,7 @@ paths:
       description: Read with pharmacy.read, or pharmacy.admin_request.handle (the hospital administrator, who gets no patient name).
       responses:
         '200':
-          description: The state of the link and at most 200 prescriptions not received
+          description: The state of the link, at most 200 prescriptions not received and at most 200 without a quantity
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrderDeliveries'}
@@ -43,8 +43,8 @@ components:
       required: [lateAfterMinutes, waiting, refused, items]
       properties:
         lateAfterMinutes: {type: integer, minimum: 1, maximum: 1440}
-        lastCheckedAt: {type: [string, 'null'], format: date-time, description: When the link last read the medication service}
-        checkError: {type: [string, 'null']}
+        lastCheckedAt: {type: [string, 'null'], format: date-time, description: 'When the link last read the medication service; null: it never has, so no prescription was ever fetched'}
+        checkError: {type: [string, 'null'], description: 'Error code of the last reading when it failed; null when it succeeded'}
         lastDeliveredAt: {type: [string, 'null'], format: date-time}
         waiting: {type: integer}
         oldestWaitingAt: {type: [string, 'null'], format: date-time}
@@ -53,7 +53,7 @@ components:
         quantityMissing:
           type: array
           maxItems: 200
-          description: Only for a reader with pharmacy.read. Prescriptions of the last 7 days whose newest version has no quantity to give (V572). The prescriber writes it; the new version then arrives as any other.
+          description: "Only for a reader with pharmacy.read. Prescriptions whose newest version has no quantity to give (V572), newest first and however old. One leaves the list only when a newer version exists: the prescriber wrote the quantity, or the prescription was stopped or finished."
           items:
             type: object
             properties:
@@ -63,6 +63,7 @@ components:
               patientLabel: {type: [string, 'null']}
               productCode: {type: [string, 'null']}
               occurredAt: {type: string, format: date-time}
+        quantityMissingTotal: {type: integer, minimum: 0, description: 'Only for a reader with pharmacy.read. How many there are in all; more than quantityMissing holds when there are over 200'}
     OrderDelivery:
       type: object
       required: [deliveryId, kind, occurredAt, status, attempts, canSendAgain]

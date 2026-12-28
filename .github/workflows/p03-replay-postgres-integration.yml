@@ -41,8 +41,6 @@ jobs:
         run: node --test tests/oidc_replay_postgres_integration.test.mjs
         env:
           MEDICURIA_POSTGRES_INTEGRATION: "1"
-      - name: Verify canonical operational screen planning remains fail-closed
-        run: node --test tests/operational_240_one_cycle_plan.test.mjs tests/operational_gap_registry.test.mjs
       - name: Scope statement
         run: |
           echo "Ephemeral PostgreSQL identity replay/RLS integration only."

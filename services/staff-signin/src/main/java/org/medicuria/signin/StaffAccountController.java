@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -273,6 +274,7 @@ class StaffAccountController {
       more.put("one_time_password", oneTimePassword(s, now));
       more.put("sign_in_locked", s != null && s.locked());
       more.put("one_time_password_expires_at", s == null || s.ownPasswordSet() || s.oneTimePasswordExpiresAt() == null ? null : s.oneTimePasswordExpiresAt().toString());
+      more.put("one_time_password_ends_soon", endsSoon(s, now));
       more.put("still_needed", k.steps().stream().map(StaffAccountController::step).toList());
       // Both halves are JSON objects: the first loses its closing brace, the second its opening one.
       out.add(new AdminSettingsStore.RawJson(k.json().substring(0, k.json().length() - 1) + "," + EmergencyAccessOverviewController.json(more).substring(1)));
@@ -290,6 +292,10 @@ class StaffAccountController {
       case "ACTIVE" -> !jobRunning ? (jobWaiting ? "not_started" : "no_current_job") : s != null && s.ownPasswordSet() ? "active" : "ready_for_first_sign_in";
       default -> "closed";
     };
+  }
+  /** Given, not used, and over within a day: the staff accounts page warns before the person is refused. */
+  static boolean endsSoon(CredentialStore.FirstSignIn s, Instant now) {
+    return "issued".equals(oneTimePassword(s, now)) && s.oneTimePasswordExpiresAt() != null && !s.oneTimePasswordExpiresAt().isAfter(now.plus(Duration.ofHours(24)));
   }
   static String oneTimePassword(CredentialStore.FirstSignIn s, Instant now) {
     if (s == null) return "none";

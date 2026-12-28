@@ -16,7 +16,7 @@ flowchart TD
 1. **Hospital settings**, `/workforce/facility/facility-hierarchy?view=settings`: find the setting by its name.
 2. Write the new value and the reason. Save.
 3. If a second person is needed, the other administrator approves it.
-4. Departments, wards and beds: **Facility hierarchy**, `/workforce/facility/facility-hierarchy`. Rooms and services: **Locations**, `/workforce/facility/location-and-service-editor`.
+4. Wards and beds: a person with the right to manage beds creates them on the **Bed board**, `/workforce/admissions/bed-board`. Departments are kept by human resources. **Facility hierarchy**, `/workforce/facility/facility-hierarchy`, shows the plan of departments and places. Rooms and services: **Locations**, `/workforce/facility/location-and-service-editor`.
 5. Rights of the jobs: **Roles and permissions**, `/workforce/access/role-and-permission-policy`. For example: whether the hospital director may decide refunds, discounts, credit and exemptions (yes when installed).
 6. Document models: **Forms and document templates**, `/workforce/documents/template-catalogue`.
 

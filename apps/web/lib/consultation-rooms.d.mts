@@ -6,3 +6,4 @@ export function withRoomStaff<R extends {pointId:string}>(rooms:readonly R[],poi
 export function usualRoom(rooms:readonly Room[]|null|undefined,asked?:string|null,emergency?:boolean):string;
 export function roomLabel(room:Room,lang:string):string;
 export function roomWarning(rooms:readonly Room[]|null|undefined,chosen:string|null|undefined,lang:string):string;
+export function sexWarning(rooms:readonly Room[]|null|undefined,chosen:string|null|undefined,sex:string|null|undefined,lang:string):string;

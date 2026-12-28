@@ -2,6 +2,7 @@
 export const OBSERVATION_REASONS=Object.freeze({
  unknown_code:{en:"This observation code is not in the reviewed terminology.",fr:"Ce code d’observation n’est pas dans la terminologie validée."},
  unknown_unit:{en:"This unit is not reviewed for this observation code.",fr:"Cette unité n’est pas validée pour ce code d’observation."},
+ impossible_value:{en:"No living person can have this value. Measure again and retype it.",fr:"Cette valeur est impossible chez une personne vivante. Mesurez à nouveau et ressaisissez-la."},
  unregistered_device:{en:"This device is not registered and active. Record the value as a manual entry.",fr:"Cet appareil n’est pas enregistré et actif. Enregistrez la valeur en saisie manuelle."},
  device_mapping_not_reviewed:{en:"This device has no reviewed mapping for this code and unit. Record the value as a manual entry.",fr:"Cet appareil n’a pas de correspondance validée pour ce code et cette unité. Enregistrez la valeur en saisie manuelle."},
  device_not_associated_with_patient:{en:"This device has no verified association with this patient for this measurement time. Record the value as a manual entry.",fr:"Cet appareil n’a pas d’association vérifiée avec ce patient à l’heure de la mesure. Enregistrez la valeur en saisie manuelle."},

@@ -18,6 +18,7 @@ public final class TriageReassessmentObservationTest {
  static void yes(boolean ok,String message){if(!ok)throw new AssertionError(message);}
  static void refused(Runnable task,String message){try{task.run();}catch(IllegalStateException|IllegalArgumentException expected){return;}throw new AssertionError(message);}
  static TriageCase.Observation reading(){return new TriageCase.Observation(UUID.randomUUID(),"HEART_RATE","80","/min",NOW.minusSeconds(60),A,null);}
+ static TriageCase.Observation of(String[] x,UUID replaces){return new TriageCase.Observation(UUID.randomUUID(),x[0],x[1],x[2],NOW.minusSeconds(60),A,replaces);}
  public static void main(String[] args){
   var started=Map.of("reassessmentRequestedAt",NOW.minusSeconds(300).toString(),"reassessmentStartedAt",NOW.minusSeconds(120).toString());
   // 1) While the repeat triage is in progress, a reading is appended; stage and signature do not move.
@@ -64,6 +65,17 @@ public final class TriageReassessmentObservationTest {
   refused(()->TriageStrictJson.parse("{\"observations\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"an empty set was read");
   refused(()->TriageStrictJson.parse("{\"observations\":[\"x\"]}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"a set of texts was read");
   yes("triage:assess".equals(TriageAuthenticatedCommandGateway.capability("OBSERVATION_SET")),"a set needs another right than a reading");
+  // 8) What no living person can have is refused, alone, in a set and as a correction; what is unusual but possible is recorded.
+  for(String[] bad:new String[][]{{"BODY_TEMPERATURE","55","°C"},{"BODY_TEMPERATURE","45,1","°C"},{"SPO2_ROOM_AIR","150","%"},{"SPO2_ON_OXYGEN","100.5","%"}}){
+   refused(()->assessment.recordObservation(a,e,open,cmd(open),of(bad,null)),"an impossible reading was recorded: "+bad[0]+" "+bad[1]);
+   refused(()->assessment.recordObservationSet(a,e,open,cmd(open),List.of(reading(),of(bad,null))),"a set with an impossible reading was recorded: "+bad[0]+" "+bad[1]);
+  }
+  for(String[] rare:new String[][]{{"BODY_TEMPERATURE","45","°C"},{"BODY_TEMPERATURE","24","°C"},{"SPO2_ROOM_AIR","100","%"},{"SPO2_ROOM_AIR","0","%"},{"HEART_RATE","0","/min"},{"BP_SYSTOLIC","310","mmHg"}})
+   yes(assessment.recordObservation(a,e,open,cmd(open),of(rare,null)).observations().size()==1,"an unusual but possible reading was refused: "+rare[0]+" "+rare[1]);
+  var warm=of(new String[]{"BODY_TEMPERATURE","37","°C"},null);
+  TriageCase warmed=assessment.recordObservation(a,e,open,cmd(open),warm);
+  refused(()->assessment.correctObservation(a,e,warmed,cmd(warmed),of(new String[]{"BODY_TEMPERATURE","55","°C"},warm.id())),"a correction to an impossible value was recorded");
+  yes(assessment.correctObservation(a,e,warmed,cmd(warmed),of(new String[]{"BODY_TEMPERATURE","38","°C"},warm.id())).observations().size()==2,"a possible correction was refused");
   System.out.println("TriageReassessmentObservationTest PASS repeat-triage readings append only while a reassessment is in progress");
  }
 }

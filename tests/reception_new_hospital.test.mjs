@@ -43,3 +43,15 @@ test("the state of the payment is in French on a French page",()=>{
  const {payWords,CLEARED_PAY}=load(office+"ReceptionPages.tsx");
  assert.equal(payWords("AWAITING_PAYMENT","fr"),"À la caisse");assert.ok(CLEARED_PAY.has("PAYMENT_NOT_REQUIRED"));
 });
+// Launch test R9, 28 December 2026: beside an open patient record the State column was cut off.
+test("beside an open panel the list marks the columns that panel already shows; without a panel nothing is marked",async()=>{
+ const {List}=load(office+"reception-kit.tsx");
+ const cols=[{t:"Patient",f:r=>r.name},{t:"Phone",f:r=>r.phone,inPanel:true},{t:"State",f:()=>"Verified"}];
+ const props={rows:[{id:"a",name:"Test One",phone:"600"}],cols,rowKey:r=>r.id,search:r=>r.name,lang:"en",panel:()=>h("p",null,"600")};
+ for(const [sel,marked] of [[null,0],["a",2]]){
+  const m=await mount(h(List,{...props,sel,onSel:()=>{}}));
+  assert.equal(m.host.querySelectorAll("[data-in-panel]").length,marked);
+ }
+ const {readFileSync}=await import("node:fs");
+ assert.match(readFileSync(office+"reception-overrides.css","utf8"),/@media\(min-width:1101px\)\{\s*\.dw-4 \.cx-split\.two \[data-in-panel\]\{display:none\}/);
+});

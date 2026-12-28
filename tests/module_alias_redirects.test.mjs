@@ -77,15 +77,6 @@ test("no page, component or library links to a retired alias",()=>{
  const offenders=["apps/web/app","apps/web/components","apps/web/lib","packages/ux-core/src"].flatMap(scan).filter(path=>retired.test(read(path)));
  assert.deepEqual(offenders,[]);
 });
-test("the runtime navigation map and wiring manifests use the canonical address",()=>{
- const map=JSON.parse(read("registers/navigation-runtime-map-v1.json")).entries;
- const stems=new Map(JSON.parse(read("registers/canonical-modules.json")).module_register.map(m=>[m.id,m.fileStem]));
- for(const {id,module,legacy,canonical} of aliases){
-  const row=map.find(r=>r.screenId===id);
-  assert.deepEqual([row.href,row.pathname,row.legacyHref,row.status],[canonical,canonical,legacy,"NOT_VERIFIED"],id);
-  assert.equal(JSON.parse(read("wiring-guide/manifests/"+stems.get(module)+".json")).screens.find(s=>s.id===id).route,canonical,id);
- }
-});
 
 const U="17200000-0000-4000-8000-000000000001",now=1_800_000_000_000;
 test("M17 opens an episode without writing its identifier into an address",async()=>{

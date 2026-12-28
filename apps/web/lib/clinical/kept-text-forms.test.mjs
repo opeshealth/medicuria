@@ -53,3 +53,34 @@ test("blood bank: reaction signs, action taken and indication are whole or refus
  assert.ok(!/\.slice\(0,(500|1000)\)/.test(src));
  for(const n of [300,500,1000]){assert.ok(src.includes("text_over_"+n));assert.match(words,new RegExp("text_over_"+n+":\\{en:.+fr:"));}
 });
+test("discharge plan: the medicines to take home are proposed and sent whole, or refused, with a counter",()=>{
+ const code=part(read("dashboards/doctor/drawn/DoctorAdtForms.tsx"),"export function DischargePlanningDrawn","export default ");
+ assert.ok(!/\.slice\(0,/.test(code)&&code.includes("useState(medicines)"));
+ // A box with maxLength cuts what is pasted into it without a word.
+ for(const id of ["dp-follow","dp-needs","dp-meds","da-summary"])assert.ok(!/maxLength/.test(part(code,'<Field id="'+id+'"',"</Field>")),id);
+ assert.ok(code.indexOf("tooLong(lang,t.planningTitle,folded,DISCHARGE_PLAN_MAX)")<code.indexOf('"encounter.submit_discharge_plan"'));
+ assert.ok(code.indexOf("tooLong(lang,t.summary,summary.trim(),summaryRoom)")<code.indexOf("createNoteDraft("));
+ assert.match(code,/<Left id="dp-left"/);assert.match(code,/<Left id="da-summary-left"/);
+});
+test("the reason of a stay's outcome is whole, refused, or a marked copy of a text kept whole",()=>{
+ assert.ok(!/\.slice\(0,/.test(read("dashboards/doctor/drawn/ward-handoffs.ts")));
+ const ward=read("wards-maternity/InpatientRecord.tsx"),propose=part(ward,"const propose=","const settle="),plan=part(ward,'if(k==="dcplan")','if(k==="ama")');
+ assert.ok(!propose.includes(".slice(")&&propose.indexOf("tooLong(")<propose.indexOf('"outcome/"'));
+ assert.ok(!/\.slice\(0,\d{3,4}\)/.test(plan.replace('(v.type??"").slice(0,120)',""/* a choice from a list */)));
+ // A plan written by somebody else does not hold this summary: refused before the discharge is authorised.
+ assert.ok(plan.indexOf("!t.planSent&&summary.length>STAY_REASON_MAX")<plan.indexOf('"encounter.authorize_discharge"'));
+ const doctor=part(read("dashboards/doctor/drawn/DoctorInpatients.tsx"),"const signDischarge=","setDrawerMsg((end.ok");
+ assert.ok(doctor.indexOf("!plansSent.has(planKey)")<doctor.indexOf("proposeStayOutcome("));
+});
+test("an allergy name that is too long is refused before the stay is saved",()=>{
+ const care=read("wards-maternity/InpatientRecord.tsx");
+ assert.ok(care.indexOf('"One allergy"')>0&&care.indexOf('"One allergy"')<care.indexOf('"stay-details/"+e,{idempotencyKey:cmd'));
+});
+test("handover, reminders, triage again and theatre keep the text or say what is missing",()=>{
+ assert.ok(read("nursing/NurseHandoverRound.tsx").includes('line(b),1000,"round")'));
+ assert.match(read("nursing/NursingWorkbench.tsx"),/wholeLines\(/);
+ for(const f of ["nursing/NurseTaskPanel.tsx","dashboards/doctor/drawn/DoctorTasks.tsx"])assert.ok(!read(f).includes("words.slice(0,500)"),f);
+ const again=read("nursing/NurseTriageAgain.tsx");assert.ok(!again.includes(".slice(0,2000)")&&again.includes("text,2000)"));
+ assert.ok(read("surgery-and-theatre/PeriopCards.tsx").includes('2000,"operation")'));
+ assert.match(read("drawn-work/DrawnKit.tsx"),/leftNear\(p\.lang/);
+});

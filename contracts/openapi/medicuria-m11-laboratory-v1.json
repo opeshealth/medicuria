@@ -1765,7 +1765,7 @@
    },
    "post": {
     "operationId": "recordQcRun",
-    "summary": "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given",
+    "summary": "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given. A failed control stops the analyser until a control of the same level passes, measured later (then recorded later)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.qc.recorded"
@@ -1880,7 +1880,7 @@
   "/api/v1/clinical/lab/analyzers": {
    "get": {
     "operationId": "listAnalyzers",
-    "summary": "Registered analyzers with their latest QC outcome and recent equipment events (V512)",
+    "summary": "Registered analyzers with their latest QC outcome and recent equipment events (V512). qcFailedLevels: the control levels that must pass before a stopped analyser is used again",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -4339,7 +4339,7 @@
   "/api/v1/clinical/lab/specimens/{id}/results": {
    "post": {
     "operationId": "enterLabResult",
-    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246)",
+    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246). While a registered analyser is stopped by a failed control and lab.qcStopOnFail is on, a value with neither analyzerCode nor methodCode is refused: 409 analyzer_or_method_required",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.result.entered",
@@ -4627,7 +4627,7 @@
   "/api/v1/clinical/lab/results/{id}/supersede": {
    "post": {
     "operationId": "supersedeLabResult",
-    "summary": "Correct an unverified entry; a doctor already alerted about the first value is told (V1246)",
+    "summary": "Correct an unverified entry; a doctor already alerted about the first value is told (V1246). While a registered analyser is stopped by a failed control and lab.qcStopOnFail is on, a value with neither analyzerCode nor methodCode is refused: 409 analyzer_or_method_required",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.critical.created",
@@ -5004,7 +5004,7 @@
   "/api/v1/clinical/lab/results/{id}/amendments": {
    "post": {
     "operationId": "amendLabResult",
-    "summary": "Amend a verified result with a new entry that must itself be verified. valueKind NOT_PERFORMED withdraws the value: the doctor is told at once (V1246)",
+    "summary": "Amend a verified result with a new entry that must itself be verified. valueKind NOT_PERFORMED withdraws the value: the doctor is told at once (V1246). While a registered analyser is stopped by a failed control and lab.qcStopOnFail is on, a value with neither analyzerCode nor methodCode is refused: 409 analyzer_or_method_required",
     "x-required-capability": "lab:amend",
     "x-outbox-events": [
      "lab.critical.created",

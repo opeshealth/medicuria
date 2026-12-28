@@ -30,6 +30,7 @@ paths:
       responses:
         '201': {description: Recorded, or the first answer replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {description: 'A trip whose vehicle or crew is still on another open trip: vehicle_on_other_trip_{number} or crew_on_other_trip_{number}', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M25/transport/registers/cases/{id}:
     get:
@@ -49,8 +50,8 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StepRequest'}}}}
       responses:
         '200': {description: The case after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
-        '403': {description: Permission missing or the same person took a second-person step, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '409': {description: 'Stale version, a step not drawn from this state, a trip not paid or a vehicle that may not leave', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'Permission missing or the same person took a second-person step. V1850: patient_transfer_consent_required or receiving_facility_acceptance_required at Hand over patient (trips a2) while the setting transport_handover_check is 1 and that proof is missing', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'Stale version, a step not drawn from this state, a trip not paid or a vehicle that may not leave. V1850: vehicle_on_other_trip_{number} or crew_on_other_trip_{number} at Dispatch while the vehicle or a named crew member is still on another open trip; {number} is the first 8 characters of that trip and no reason opens the way', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M25/transport/registers/cases/{id}/steps:
     get:

@@ -1,6 +1,10 @@
 # Pharmacy dispensing
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** The pharmacist finds the signed prescription in the queue, reserves a batch, sees whether it is paid, hands it over with a label, and the stock goes down.  
+**Next step to the following stage:** every medicine on the shelf has its dispensing rule and its counted stock, and a pharmacist of the hospital serves an invented patient on the demo without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** no. The pharmacy opens after the laboratory; from day one its queue is opened once to see that a prescription arrives.
+
+It runs only when its Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)). All modules: [module table](README.md). Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md).
 
 ## What it is for
 
@@ -14,8 +18,11 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 
 ## How the work goes
 
-- The prescription arrives by itself. The pharmacist checks it, prepares it and releases it.
-- An outpatient pays before the medicine is handed over (`m13.dispensing.medicinesWaitForPayment`, on). Admitted and emergency patients never wait.
+- The prescription arrives by itself, paid or not. The queue reads itself again every 30 seconds and shows the payment beside each prescription.
+- Above the queue stand the prescriptions that did not arrive, with the reason and "Send again", and those without a quantity. One without a quantity stays there, however old, until the doctor completes it or the prescription is stopped or finished.
+- A red note stands there when no prescription has ever been fetched, when the last check failed, or when the last check is longer ago than the hospital's limit (`MEDICURIA_HAND_OFF_LATE_MINUTES`, 15 minutes): the pharmacist telephones the doctors and tells the administrator. An empty list without that note means that nothing is waiting.
+- The pharmacist checks it, prepares it and releases it.
+- An outpatient pays before the medicine is handed over (`m13.dispensing.medicinesWaitForPayment`, on). Admitted, emergency and urgent prescriptions never wait. Another case goes on with a written reason. When billing does not answer, the medicine is given and marked so.
 - A part supply leaves the rest owed. A medicine given in error is recorded as such.
 - A controlled medicine needs a second person before release and a witness at handover.
 - Returns wait in quarantine. Counts and corrections keep their reason.
@@ -25,23 +32,19 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 
 ## Screens
 
-Main pages:
-
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Dispensing queue | `/workforce/pharmacy/dispensing-queue` | Patient, authorized prescription, priority, reservation and release status | Open dispensing workbench |
-| Dispensing workbench | `/workforce/pharmacy/dispensing-workbench` | Order, quantity, batch, expiry, substitution approval, preparation checks | Reserve selected stock |
-| Clinical release review | `/workforce/pharmacy/clinical-release-review` | Dispense ID, order version, safety review, ticket expiry and current decision | Consume release authorization |
-| Dispensing handover | `/workforce/pharmacy/dispensing-handover` | Durable authorization, patient or recipient check, quantity and instructions | Confirm physical handover |
-| Dispensing exceptions | `/workforce/pharmacy/dispensing-exceptions` | Unknown response, consumed ticket, actual handover evidence, stock discrepancy | Submit reconciled outcome |
-| Medication stock and expiry | `/workforce/pharmacy/medication-stock-and-expiry` | Product, batch, location, available and reserved quantity, expiry | Open batch record |
-| Medication receipt return and adjustment | `/workforce/pharmacy/medication-receipt-return-and-adjustment` | Movement type, batch, quantity, source, reason and approval | Submit stock movement |
+| Screen | Address |
+|---|---|
+| Prescription Queue | `/workforce/pharmacy/dispensing-queue` |
+| Dispensing | `/workforce/pharmacy/dispensing-workbench` |
+| Medication Review | `/workforce/pharmacy/clinical-release-review` |
+| Counselling | `/workforce/pharmacy/dispensing-handover` |
+| Dispensing, problems | `/workforce/pharmacy/dispensing-exceptions` |
+| Stock & Expiry | `/workforce/pharmacy/medication-stock-and-expiry` |
+| Returns & Waste | `/workforce/pharmacy/medication-receipt-return-and-adjustment` |
 
 Other pages in the menus: Inventory, Reports, Settings.
 
 ## Settings
-
-16 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -51,22 +54,28 @@ Other pages in the menus: Inventory, Reports, Settings.
 | `m13.dispensing.notSuppliedReasons` | Reasons for not supplying a prescription | `["BOUGHT_OUTSIDE", "NO_MONEY", "PATIENT_REFUSED", "OUT_OF...` | on a page |
 | `m13.dispensing.partialReasonRequired` | Giving less than ordered needs a reason | on | on a page |
 | `m13.dispensing.partialReasons` | Reasons allowed for giving less than ordered | `["LOW_STOCK", "PATIENT_ASKED_PART", "DOCTOR_CHANGED", "AL...` | on a page |
-| `m13.dispensing.quarantinePlaces` | Places that may receive expired or recalled stock | `[]` | on a page |
+| `m13.dispensing.quarantinePlaces` | Places that may receive expired or recalled stock | `["QUARANTINE"]` | on a page |
 | `m13.dispensing.recipientNameRequired` | Name of the person who collects the medicine | `CONTROLLED` | on a page |
 | `m13.dispensing.returnDefault` | A medicine brought back by a patient | `DESTROY` | on a page |
 | `m13.dispensing.secondCheckScope` | Medicines that need a second person before release | `["CONTROLLED"]` | on a page |
 | `m13.dispensing.substitutionSecondPerson` | A change of medicine needs a second person | `NOT_APPROVED_SUBSTITUTE` | on a page |
 | `m13.dispensing.technicianMayDispense` | Pharmacy technicians may dispense ordinary medicines | on | on a page |
-| `m13.facilityTimeZone` | Pharmacy time zone (from M02) | none (the hospital enters it) | on a page |
+| `m13.facilityTimeZone` | Pharmacy time zone | follows the hospital's | on a page |
 | `m13.governedConfig` | Controlled medicine rules, reasons and checks | none (the hospital enters it) | on a page |
-| `m13.handover.witnessJobs` | Jobs that may witness a controlled medicine at the pharmacy | `["jobnurse", "jobtriagenurse", "jobtheatrenurse", "jobwar...` | at installation |
+| `m13.handover.witnessJobs` | Jobs that may witness a controlled medicine at the pharmacy | anaesthetist, doctor, nurse, pharmacist, specialist doctor, surgeon, theatre nurse, triage nurse, ward manager | on a page |
 | `m13.queue.prescriptionGroupMinutes` | Minutes apart medicines of one patient may arrive and share a prescription number | `60` | on a page |
+| `m13.secondPerson.stock` | A second person approves stock changes | on | on a page |
+| `m13.secondPerson.settings` | A second person approves rules and lists of reasons | on | on a page |
+| `m13.secondPerson.problems` | A second person closes problems and supplies | on | on a page |
+| `m13.secondPerson.supplier` | A second person approves claims to a supplier | on | on a page |
+| `m13.secondPerson.reference` | A second person approves the facts of a medicine | on | on a page |
+| `m13.stock.expiryWarningDays` | Days before expiry when a medicine is shown as expiring soon | `90` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: pharmacy-core. Contract: 5 files, 101 operations.
+- Service: pharmacy-core. Contract: 5 files, 105 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (37, in the database of pharmacy-core, schema `medicuria_pharmacy`): every table.
 - Sends: own outbox, read by nobody yet.
@@ -77,12 +86,25 @@ How settings work: [configuration](../04-configuration.md).
 - Billing (M19) charges the medicine once, when the prescription reaches the pharmacy, and says whether it is paid.
 - New stock comes from stores (M22) and procurement (M21).
 
+## Done when
+
+- [ ] A prescription the doctor signs appears in the queue by itself, with the right name, medicine and quantity.
+- [ ] An unpaid outpatient's medicine is held; after the cashier takes the money the page shows "Paid" and it can be handed over.
+- [ ] A medicine for an admitted or emergency patient is handed over without waiting for payment.
+- [ ] The printed label shows the patient, the medicine and how to take it, on the pharmacy's own printer.
+- [ ] The stock of the batch is lower by exactly what was given.
+- [ ] A controlled medicine cannot be handed over without the second person and the witness.
+- [ ] A receptionist who tries to dispense is refused.
+- [ ] The same work is done once in French.
+
 ## Not built or not proven
 
-- Each medicine needs a control rule (controlled or not, largest quantity). Without one, dispensing is refused. The first-day clinical set-up page lists the medicines without a rule.
-- None of the 50 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Each medicine needs a control rule (controlled or not, largest quantity). Without one it stands in the queue but cannot be reserved. The first-day clinical set-up page lists the medicines without a rule.
+- The hospital's lists of preparation checks and recipient checks must be in force, or preparing and handing over are refused.
+- Paying first needs a price for each medicine. Without one the hand-over waits.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -90,7 +112,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | pharmacy-dispensing |
 | Issue #71 gate | `MEDICURIA_M13_ENABLED` and `MEDICURIA_M13_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-m13-pharmacy-admin-requests-v1.yaml`, `medicuria-m13-pharmacy-medicine-reference-v1.yaml`, `medicuria-m13-pharmacy-order-deliveries-v1.yaml`, `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`, `medicuria-m13-pharmacy-v1.json` |
-| Screens | M13-S01, M13-S02, M13-S03, M13-S04, M13-S05, M13-S06, M13-S07 |
-| Requirement IDs (`registers/acceptance/specifications/pharmacy-dispensing.json`) | M13-SPEC-LIFECYCLE, M13-UX-PERSONAS, M13-UX-WORKFLOW, M13-S01-FIELDS, M13-S01-ACTION, M13-S02-FIELDS, M13-S02-ACTION, M13-S03-FIELDS, M13-S03-ACTION, M13-S04-FIELDS, M13-S04-ACTION, M13-S05-FIELDS, M13-S05-ACTION, M13-S06-FIELDS, M13-S06-ACTION, M13-S07-FIELDS, M13-S07-ACTION, M13-FLOW-W05, M13-PRINT-P06, M13-SAFETY-H03, M13-UX01, M13-UX02, M13-UX03, M13-UX04, M13-UX05, M13-UX06, M13-UX07, M13-UX08, M13-UX09, M13-UX10, M13-ARCH-001 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/pharmacy-dispensing.json`) | M13-LIFECYCLE, M13-GATE-FUNCTIONAL, M13-GATE-API, M13-GATE-DATABASE, M13-GATE-WEB, M13-GATE-NATIVE, M13-GATE-SECURITY, M13-GATE-RELIABILITY, M13-GATE-INTEGRATION, M13-GATE-REPORTS, M13-GATE-OPERATIONS, M13-GATE-CLINICAL |

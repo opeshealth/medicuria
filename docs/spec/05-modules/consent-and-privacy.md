@@ -1,6 +1,10 @@
 # Consent and privacy
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/21-privacy-and-activity-log.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** Reception records consent for care, and the privacy officer takes a patient's request from opening to answer.  
+**Next step to the following stage:** a receptionist records consent for five patients, one of them a child, and the privacy officer answers one request, without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes, for consent at reception. The privacy office itself: after the first week.
+
+Step by step: [workflow page](../../workflows/21-privacy-and-activity-log.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -20,51 +24,55 @@ Records consent and other legal authority for care and disclosure, enforces rest
 - A parent or guardian signs for a child.
 - A restriction set by the patient works at once.
 - A request for a copy, a correction or an erasure opens a case with a date. Retention lists are prepared as drafts.
-- The release of a legal hold and an erasure always need two people.
+- An erasure and a disclosure always need two people. So does the release of a legal hold, unless the hospital chose otherwise (`hold_release_needs_second_person`).
+- An approved erasure does not delete clinical data by itself. The department does it and records the proof.
 - Printed here: consent copy.
 
-## Screens
+## Pages
 
-Main pages:
-
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Consent and privacy overview | `/workforce/privacy/consent-and-privacy-overview` | Directives, legal basis metadata, purpose, recipients, proxies, expiry and restrictions | Open directive |
-| Consent directive capture | `/workforce/privacy/consent-directive-capture` | Subject, scope, purpose, recipient, dates, evidence, interpreter and withdrawal information | Submit directive |
-| Consent verification and revocation | `/workforce/privacy/consent-verification-and-revocation` | Authority evidence, active scope, conflicts, proposed revocation and consequences | Record directive decision |
-| Disclosure request review | `/workforce/privacy/disclosure-request-review` | Requester, requested records, purpose, authority, redactions, approvals and expiry | Authorize scoped disclosure |
-| Privacy requests and incidents | `/workforce/privacy/privacy-requests-and-incidents` | Access or correction requests, complaints, deadlines, incidents and accountable owner | Open privacy case |
+| Page | Address |
+|---|---|
+| Consent and privacy overview | `/workforce/privacy/consent-and-privacy-overview` |
+| Consent directive capture | `/workforce/privacy/consent-directive-capture` |
+| Consent verification and revocation | `/workforce/privacy/consent-verification-and-revocation` |
+| Disclosure request review | `/workforce/privacy/disclosure-request-review` |
+| Privacy requests and incidents | `/workforce/privacy/privacy-requests-and-incidents` |
 
 Other pages in the menus: Data erasure requests.
 
 ## Settings
 
-14 settings, from the settings register.
+20 settings, from the settings register. One is a list and is not in the table: record retention policies (`m32.retentionPolicies`). Chosen at installation: `privacy.clinicalConsentCheck`. The others are changed on a page.
 
-| Setting | Meaning | Default | Changed |
-|---|---|---|---|
-| `m32.consentFollowup.dueHours` | Hours after registration before a pending consent ("Not possible now") is due | `24` | on a page |
-| `m32.evidence.issuers` | Authorities accepted as issuers of consent and privacy attestations | `[]` | on a page |
-| `m32.evidence.maxValidityDays` | Longest validity of issued consent and privacy attestations (days) | none (the hospital enters it) | on a page |
-| `m32.retentionPolicies` | Record retention policies | none (the hospital enters it) | on a page |
-| `privacy.careConsentApproval` | How consent for care counts: at the desk at once (AT_DESK), or after a second and a third person approve it (SECOND_PERSON) | `AT_DESK` | on a page |
-| `privacy.careConsentEmergencyHours` | Hours of care allowed while consent is not possible (emergency or unable to answer) | `72` | on a page |
-| `privacy.careConsentRequired` | A patient's record opens only once consent for care is recorded | off | on a page |
-| `privacy.careConsentValidDays` | Days a consent for care stays valid | `365` | on a page |
-| `privacy.caseDueDays` | Days to answer a patient's privacy request | `30` | on a page |
-| `privacy.clinicalConsentCheck` | Ask the privacy service before each chart, triage or encounter request | off | at installation |
-| `privacy.guardianUnderAge` | Below this age a consent is given by a named parent or guardian (0: not asked) | `18` | on a page |
-| `privacy.noticeText` | The hospital's own privacy notice, in English and French | empty | at installation |
-| `restrictedRecords.askReason` | Ask for a reason when a marked record is opened | on | on a page |
-| `restrictedRecords.reasonHours` | Hours one reason lasts for a marked record | `12` | on a page |
+| Setting | Meaning | Default |
+|---|---|---|
+| `case_closing_needs_second_person` | A patient's privacy request is answered by another person than the one who opened it (if not, the same person may) | `1` |
+| `consent_steps_need_second_person` | A consent taken outside the desk is verified and activated by other people than the one who recorded it (if not, the same person may) | `1` |
+| `evidence_issue_needs_second_person` | A proof for somebody outside is issued by another person than the one who asked for it (if not, the same person may) | `1` |
+| `evidence_settings_need_second_person` | The rules for issuing proofs are approved by another person than the one who proposed them (if not, the same person may) | `1` |
+| `hold_release_needs_second_person` | A legal hold is ended by another person than the one who placed it (if not, the same person may) | `1` |
+| `m32.consentFollowup.dueHours` | Hours after registration before a pending consent ("Not possible now") is due | `24` |
+| `m32.evidence.issuers` | Authorities accepted as issuers of consent and privacy attestations | empty list |
+| `m32.evidence.maxValidityDays` | Longest validity of issued consent and privacy attestations (days) | none (the hospital enters it) |
+| `privacy.careConsentApproval` | When a patient's consent for care counts | `AT_DESK` |
+| `privacy.careConsentEmergencyHours` | Hours of care allowed while consent is not possible (emergency or unable to answer) | `72` |
+| `privacy.careConsentRequired` | A patient's record opens only once consent for care is recorded | off |
+| `privacy.careConsentValidDays` | Days a consent for care stays valid | `365` |
+| `privacy.caseDueDays` | Days to answer a patient's privacy request | `30` |
+| `privacy.clinicalConsentCheck` | Ask the privacy service before each chart, triage or encounter request | off |
+| `privacy.guardianUnderAge` | Below this age a consent is given by a named parent or guardian (0: not asked) | `18` |
+| `privacy.noticeText` | The hospital's own privacy notice, in English | empty |
+| `privacy.noticeTextFr` | The hospital's own privacy notice, in French | empty |
+| `restrictedRecords.askReason` | Ask for a reason when a marked record is opened | on |
+| `restrictedRecords.reasonHours` | Hours one reason lasts for a marked record | `12` |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: privacy-core. Contract: 3 files, 53 operations.
+- Service: privacy-core.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (17, in the database of privacy-core, schema `medicuria_privacy`): every table.
+- Tables (in the database of privacy-core, schema `medicuria_privacy`): every table.
 - Sends: own outbox, only counted by analytics-feed; consent is asked through privacy-client.
 - Receives: consent follow-ups from M03; copy requests from M18.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
@@ -73,21 +81,23 @@ How settings work: [configuration](../04-configuration.md).
 - Referrals (M16) and catering (M26) ask here before sharing.
 - Who opened a record is shown by audit (M34).
 
+## Done when
+
+- [ ] Reception records consent for care of an adult, and of a child through a parent or guardian.
+- [ ] A consent that could not be taken appears in the follow-up list and is completed later.
+- [ ] A patient who refuses is still cared for, and the doctor sees the refusal.
+- [ ] The privacy officer opens a request for a copy, answers it before its date and closes it.
+- [ ] The consent copy is printed and is right, in French and in English.
+- [ ] Refused, really: a job without the right opening a privacy request, and one person alone carrying out an erasure.
+- [ ] A marked record asks the reader for a reason, and the reason is in the activity log.
+
 ## Not built or not proven
 
 - Consent texts, retention times and the privacy notice have no legal approval from this project. The hospital approves its own.
-- The privacy notice text is given at installation (`privacy.noticeText`).
-- None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- The hospital writes its own privacy notice on a page, in both languages (`privacy.noticeText`, `privacy.noticeTextFr`). Until then a neutral standard text shows.
 
-## Traceability
+## Files
 
-| Item | Values |
-|---|---|
-| Module ID | M32 |
-| File stem | consent-and-privacy |
-| Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-clinical-restricted-records-v1.json`, `medicuria-m32-privacy-v1.yaml`, `medicuria-operations-evidence-issuance-v1.json` |
-| Screens | M32-S01, M32-S02, M32-S03, M32-S04, M32-S05 |
-| Requirement IDs (`registers/acceptance/specifications/consent-and-privacy.json`) | M32-SPEC-LIFECYCLE, M32-UX-PERSONAS, M32-UX-WORKFLOW, M32-S01-FIELDS, M32-S01-ACTION, M32-S02-FIELDS, M32-S02-ACTION, M32-S03-FIELDS, M32-S03-ACTION, M32-S04-FIELDS, M32-S04-ACTION, M32-S05-FIELDS, M32-S05-ACTION, M32-FLOW-W13, M32-PRINT-P12, M32-SAFETY-H07, M32-UX01, M32-UX02, M32-UX03, M32-UX04, M32-UX05, M32-UX06, M32-UX07, M32-UX08, M32-UX09, M32-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P12, PLATFORM-H07 |
-| Other acceptance items (`registers/acceptance/modules/consent-and-privacy.json`) | M32-LIFECYCLE, M32-GATE-FUNCTIONAL, M32-GATE-API, M32-GATE-DATABASE, M32-GATE-WEB, M32-GATE-NATIVE, M32-GATE-SECURITY, M32-GATE-RELIABILITY, M32-GATE-INTEGRATION, M32-GATE-REPORTS, M32-GATE-OPERATIONS, M32-GATE-CLINICAL |
+|---|---|
+| Module number | M32 |

@@ -5925,15 +5925,7 @@
    "text": "interval '7 days'",
    "count": 1,
    "category": "validation_bound",
-   "reason": "Read bound of the cashier's list of prescriptions without a quantity: the last 7 days, at most 200 rows, the same as the pharmacy list (OrderDeliveryService); nothing is kept or removed by it."
-  },
-  {
-   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/OrderDeliveryService.java",
-   "kind": "duration",
-   "text": "interval '7 days'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Read bound of the pharmacy's list of prescriptions without a quantity: the last 7 days, at most 200 rows, so the page stays bounded; nothing is kept or removed by it."
+   "reason": "Read bound of the cashier's list of prescriptions without a quantity: the last 7 days, at most 200 rows; the pharmacy list (OrderDeliveryService) keeps the older ones until they are completed or stopped. Nothing is kept or removed by it."
   },
   {
    "file": "services/reliability-core/src/main/resources/application.yml",
@@ -6478,6 +6470,14 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How long an open page keeps the picked colours before it reads them again."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffAccountController.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long before its end a first password is counted as ending soon on the staff accounts page. It changes no right; how long the password works is a setting."
   }
  ]
 }

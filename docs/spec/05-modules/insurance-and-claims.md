@@ -1,6 +1,20 @@
 # Insurance and claims
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+**Stage: 1 Written.** The insurance officer checks the cover, asks for permission, prepares, sends and follows a claim, and records the insurer's answer and payment; the exchange with the insurer itself is on paper.
+**Next step to the following stage:** join the insurance desk to the bill, so that a payment recorded there settles the insurer's share; today only the Claims page does it.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. Until then billing enters the insurer's share on the invoice.
+
+Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+
+## Done when
+
+- [ ] The insurance officer adds an insurer with its terms, and another person puts it in use.
+- [ ] The officer records a patient's cover, and the cashier sees it and collects only the patient's part.
+- [ ] A claim is prepared from a real bill, checked by another person, sent, and its answer recorded, from start to end.
+- [ ] The money the insurer paid settles its share on the invoice; a refused part goes back to the patient's bill.
+- [ ] The claim form and the permission request are printed, and the insurer accepts them.
+- [ ] The officer who asked for a permission is refused when they try to record the insurer's answer to it.
+- [ ] The insurance pages and papers are right in French.
 
 ## What it is for
 
@@ -15,12 +29,13 @@ Checks insurance cover, asks for prior authorisation, prepares and submits claim
 
 ## How the work goes
 
-- Payers, plans and agreements are entered on the insurance desk.
-- The officer checks the patient's cover and asks for authorisation when the plan needs it. The approved limit is written once, with the payer's answer.
-- A claim is built from the invoice, checked and sent.
+- There are two sets of pages. The **insurance desk** (`/workforce/insurance/desk/...`, in the officer's menu) is a register of what was asked, sent and answered. The **working pages** (Cover & permission, Claims, Insurers & rules) hold the coded claim, which follows the bill.
+- An insurer is added with its terms. Another person puts it in use. An insurer needs its codes and one `CURRENCY` code before it can be used for a permission request.
+- The officer checks the patient's cover and asks for authorisation when the plan needs it. The approved limit is written once, with the payer's answer. Who records that answer is a setting (`insurer_answer_recorder`).
+- A claim is built from the charges on the bill, never from typed amounts. If the bill changes, the claim is prepared again before it is sent. The same bill is not claimed twice unless the reason is written.
 - When billing does not answer while a claim is sent, the insurer's share waits and is tried again.
 - The insurer's answer is recorded: paid, part paid or refused. A refused claim can be corrected or appealed. Every version is kept.
-- Payments are matched to claims.
+- A settlement on the Claims page is booked on the bill. An amount paid that is recorded on the insurance desk is not: billing settles the share on the invoice.
 
 ## Screens
 
@@ -40,7 +55,7 @@ Other pages in the menus: Payers and plans, Eligibility, Authorisation requests,
 
 ## Settings
 
-4 settings, from the settings register.
+From the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -52,13 +67,14 @@ Other pages in the menus: Payers and plans, Eligibility, Authorisation requests,
 | `claim_payment_answer_second_person` | Another person confirms the insurer’s payment answer | on | on a page |
 | `claim_write_off_second_person` | Another person decides that a refused claim is given up | on | on a page |
 | `claim_second_person_required` | A second person approves claims | off | on a page |
+| `insurer_answer_recorder` | Who records the insurer's answer to a request: finance manager, insurance officer or either | `FINANCE_MANAGER` | on a page |
 | `payer_chase_days` | Chase a payer after (days) | `30` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: insurance-core. Contract: 2 files, 47 operations.
+- Service: insurance-core. Contracts: 2 files.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (27, in the database of insurance-core, schema `medicuria_insurance`): every table.
 - Sends: `claims.claim.submitted.v1` to programmes; settlements to M19; reminders to M37.
@@ -71,19 +87,16 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - No insurer is connected. Claims, papers and answers are handled by hand.
+- A payment recorded on the insurance desk does not settle the insurer's share on the invoice.
+- The main contract does not describe the answers of its operations.
 - The insurer and claim pages have five settings of their own, all on as shipped (V1301, stamped on the row): `insurer_setup_second_person`, `insurer_agreement_second_person`, `claim_check_second_person`, `claim_payment_answer_second_person` and `claim_write_off_second_person`. Switching one off takes a reason and a second person; one person doing both steps has its own audit line.
 - The write-off of an appeal asks for a second person unless `m20_register_single_person_allowed` is switched on. The approval of a claim asks for one only when `claim_second_person_required` is on.
-- None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use fictional data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
-| Module ID | M20 |
-| File stem | insurance-and-claims |
-| Issue #71 gate | `MEDICURIA_M20_ENABLED` and `MEDICURIA_M20_AUTHORIZATION_REF` |
+| Module code | M20 |
+| Switch | Runs only with `MEDICURIA_M20_ENABLED=true` and `MEDICURIA_M20_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-insurance-registers-v1.yaml`, `medicuria-m20-insurance-v1.json` |
-| Screens | M20-S01, M20-S02, M20-S03, M20-S04, M20-S05, M20-S06, M20-S07 |
-| Requirement IDs (`registers/acceptance/specifications/insurance-and-claims.json`) | M20-SPEC-LIFECYCLE, M20-UX-PERSONAS, M20-UX-WORKFLOW, M20-S01-FIELDS, M20-S01-ACTION, M20-S02-FIELDS, M20-S02-ACTION, M20-S03-FIELDS, M20-S03-ACTION, M20-S04-FIELDS, M20-S04-ACTION, M20-S05-FIELDS, M20-S05-ACTION, M20-S06-FIELDS, M20-S06-ACTION, M20-S07-FIELDS, M20-S07-ACTION, M20-FLOW-W07, M20-UX01, M20-UX02, M20-UX03, M20-UX04, M20-UX05, M20-UX06, M20-UX07, M20-UX08, M20-UX09, M20-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/insurance-and-claims.json`) | M20-LIFECYCLE, M20-GATE-FUNCTIONAL, M20-GATE-API, M20-GATE-DATABASE, M20-GATE-WEB, M20-GATE-NATIVE, M20-GATE-SECURITY, M20-GATE-RELIABILITY, M20-GATE-INTEGRATION, M20-GATE-REPORTS, M20-GATE-OPERATIONS, M20-GATE-CLINICAL |

@@ -744,7 +744,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "Every charge has description, as written on the bill, and descriptionEn and descriptionFr, the same service in each language (the hospital's own French name when the price list has one)."
    }
   },
   "/api/v1/operations/M19/billing/accounts/{id}/clearance": {
@@ -4073,7 +4074,7 @@
   "/api/v1/operations/M19/billing/invoices/{id}": {
    "get": {
     "operationId": "BillingApi_get_invoices_id",
-    "description": "One invoice with its lines, payer shares and payments. draftedByMe: the caller drafted it; ownDecisionAllowed: the hospital lets the drafter issue it (M19 invoice_issue_needs_second_person = 0).",
+    "description": "One invoice with its lines, payer shares and payments. draftedByMe: the caller drafted it; ownDecisionAllowed: the hospital lets the drafter issue it (M19 invoice_issue_needs_second_person = 0). Every line has description, as written on the bill, and descriptionEn and descriptionFr, the same service in each language (the hospital's own French name when the price list has one).",
     "tags": [
      "BillingApi"
     ],
@@ -6986,7 +6987,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "The paper shows the journal, debit and credit only when the setting receipt_show_accounting_lines is 1; the stored snapshot always keeps them."
    }
   },
   "/api/v1/operations/M19/billing/print/shifts/{id}": {
@@ -7734,7 +7736,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "Pays out an APPROVED refund the way the money came. Cash leaves the cashier's own open drawer: 409 open_shift_required without one, 409 cash_exceeds_drawer when the drawer holds less than the refund."
    }
   },
   "/api/v1/operations/M19/billing/shifts": {
@@ -7806,7 +7809,7 @@
     }
    },
    "get": {
-    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits). Every shift also has the cash that passed through its drawer: cashReceivedMinor (payments and deposits; cashDepositsMinor is the deposit part), cashPaidOutMinor (cashRefundsMinor plus cashBillsMinor, supplier bills), cashMovedMinor (handed on; cashToBankMinor is the part taken to the bank) and closingDay, the hospital day of the closing. Opening float + received - paid out - moved = expected cash. Without from and to: the last 100 shifts. With them: every shift closed in the period, status=CLOSED only (400 period_needs_closed_shifts); above 5000 shifts 409 period_too_long, never a cut list.",
+    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits). Every shift also has the cash that passed through its drawer: cashReceivedMinor (payments and deposits; cashDepositsMinor is the deposit part), cashPaidOutMinor (cashRefundsMinor plus cashBillsMinor, supplier bills), cashMovedMinor (handed on; cashToBankMinor is the part taken to the bank) and closingDay, the hospital day of the closing. Opening float + received - paid out - moved = expected cash. Without from and to: the last 100 shifts. With them: every shift closed in the period, status=CLOSED only (400 period_needs_closed_shifts); above 5000 shifts 409 period_too_long, never a cut list. openPastDay: the shift is OPEN, was opened on an earlier hospital day and has been open for at least the hours of the setting shift_open_warning_hours.",
     "operationId": "BillingApi_get_shifts",
     "tags": [
      "BillingApi"
@@ -10484,7 +10487,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Pays out an APPROVED deposit refund through the deposit's own payment method: Dr PATIENT_DEPOSITS, Cr the tender account. Cash leaves the cashier's own open drawer (409 open_shift_required)."
+    "description": "Pays out an APPROVED deposit refund through the deposit's own payment method: Dr PATIENT_DEPOSITS, Cr the tender account. Cash leaves the cashier's own open drawer (409 open_shift_required; 409 cash_exceeds_drawer when the drawer holds less than the refund)."
    }
   },
   "/api/v1/operations/M19/billing/accounts/{id}/discount-requests": {

@@ -1,6 +1,0 @@
-$ python tests/test_v240_browser.py P02-B0079
-exit_code=0
-stdout:
-PASS P02-B0079 5 Chromium assertions (static interactive specimen; NOT compiled Next.js)
-
-stderr:

@@ -204,10 +204,8 @@ public class DepositService {
    String cur=r.get("currency").toString().trim();
    UUID shift=null;
    if("CASH".equals(t.get("kind"))){
-    List<Map<String,Object>> s=core.jdbc.queryForList("SELECT shift_id,currency FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),a.actor());
-    if(s.isEmpty())throw BillingException.conflict("open_shift_required");
-    if(!cur.equals(s.getFirst().get("currency").toString().trim()))throw BillingException.conflict("shift_currency_mismatch");
-    shift=(UUID)s.getFirst().get("shift_id");
+    // The cashier's own open drawer, which must hold the amount (409 cash_exceeds_drawer).
+    shift=CashDrawer.takeOut(core,a,cur,amount);
    }
    UUID journal=core.post(a,"DEPOSIT_REFUND","DEPOSIT_REFUND",refundId,cur,null,
     List.of(new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),amount,0),new Line((String)t.get("ledger_account_code"),0,amount)));

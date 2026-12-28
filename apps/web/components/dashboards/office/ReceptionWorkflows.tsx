@@ -22,7 +22,7 @@ import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
-import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
+import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useFirstWrong,useReceptionSettings,wrongCount,type ReceptionOption} from "./reception-kit";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -98,12 +98,15 @@ function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:L
 /* id: optional stable field id (test hook and label target).
    aria-label: the wrapping <label> would otherwise name the list "<label> <chosen option>" (e.g. "Service Choose"); screen readers
    and getByLabel(label,{exact:true}) need the field name alone. */
-function Sel({t,label,value,onChange,options,off,offWhy,id}:{id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
- return <Field label={label}><select id={id} aria-label={label} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
-  <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
+/** A field that must be filled in carries a *; `error` stands under it. Its name for a screen reader stays the plain label. */
+const marks=(id:string|undefined,needed?:boolean,error?:string)=>({"aria-required":needed||undefined,"aria-invalid":error?true as const:undefined,"aria-describedby":error&&id?id+"-error":undefined});
+const Wrong=({id,error}:{id?:string;error?:string})=>error?<small id={id+"-error"} className="rc-wrong" data-reception-wrong={id}>{error}</small>:null;
+function Sel({t,label,value,onChange,options,off,offWhy,id,needed,error}:{needed?:boolean;error?:string;id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
+ return <Field label={label+(needed?" *":"")}><select id={id} aria-label={label} {...marks(id,needed,error)} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+  <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select><Wrong id={id} error={error}/></Field>;
 }
-function Text({label,value,onChange,type="text",off,offWhy,id,field}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
- return <Field label={label}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+function Text({label,value,onChange,type="text",off,offWhy,id,field,needed,error}:{needed?:boolean;error?:string;id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
+ return <Field label={label+(needed?" *":"")}><DateInput id={id} data-point-field={field} aria-label={needed?label:undefined} {...marks(id,needed,error)} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/><Wrong id={id} error={error}/></Field>;
 }
 function Error({text}:{text:string}){return text?<p className="cx-note urg" role="alert">{text}</p>:null;}
 
@@ -140,7 +143,7 @@ async function slotAt(resourceId:string,date:string,time:string,t:WT,timeZone?:s
  return hit?{id:hit.slotId}:{problem:t.taken};
 }
 /** The free times of the chosen service and day. A time chosen for another day is dropped when this day does not offer it. */
-function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void}){
+function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange,needed,error}:{needed?:boolean;error?:string;t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void}){
  const [times,setTimes]=useState<string[]|null|"loading">("loading"),[again,setAgain]=useState(0);
  const now=useRef({value,onChange});now.current={value,onChange};
  const ready=!!resourceId&&/^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -151,9 +154,9 @@ function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;la
   return()=>{live=false;};},[ready,resourceId,date,timeZone,again]);
  const list=ready&&Array.isArray(times)?times:[];
  const said=!ready?t.timesFirst:times==="loading"?t.timesLoading:times===null?t.timesFailed:list.length?"":t.noTimes;
- return <Field label={label}><select id={id} aria-label={label} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
+ return <Field label={label+(needed?" *":"")}><select id={id} aria-label={label} {...marks(id,needed,error)} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
    <option value="">{t.choose}</option>{list.map(x=><option key={x} value={x}>{x}</option>)}</select>
-  {said&&<small role="status">{said}</small>}
+  {said&&<small role="status">{said}</small>}<Wrong id={id} error={error}/>
   {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
 }
 type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string;/** No definite answer (none came, or the session ended): an earlier press may be recorded. */lost:boolean};
@@ -212,17 +215,28 @@ async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofIn
  if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+t.unknown};
  return {ok:true,proofId:r.data.proofId};
 }
-function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;onChange:(v:ProofInput)=>void}){
+/** What an identity check may be made with here, and the kinds of number a card carries. */
+function useProofRules(){
  const [rules,setRules]=useState<ProofSettings|null>(null),[codes,setCodes]=useState<GovernedCode[]>([]);
  useEffect(()=>{let live=true;
   void bff<ProofSettings>("registry","GET","identity-proof-settings").then(r=>{if(live&&r.ok)setRules(r.data);});
   void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live&&r.ok&&Array.isArray(r.data?.items))setCodes(r.data.items);});
   return()=>{live=false;};},[]);
- const accepted=rules?.evidenceKinds?.split(",");
+ return {rules,codes};
+}
+type ProofPart={t:WT;lang:Lang;value:ProofInput;onChange:(v:ProofInput)=>void;known:ReturnType<typeof useProofRules>;needed?:boolean;error?:string};
+/** "Identity checked with": the drawn list. */
+function ProofChoice({t,value,onChange,known,needed,error}:ProofPart){
+ const accepted=known.rules?.evidenceKinds?.split(",");
+ return <Sel id="rx-proof" needed={needed} error={error} t={t} label={t.proof} value={value.proof} onChange={v=>onChange({...NO_PROOF,proof:v})} options={t.proofs.map((p,k)=>[String(k),p,!!accepted&&!accepted.includes(PROOF_KINDS[k])] as [string,string,boolean])}/>;
+}
+/** What the chosen kind of check still asks, on a line of its own after the drawn fields: it never pushes Service, Date and Time along. */
+function ProofDetail({t,lang,value,onChange,known}:ProofPart){
+ const {rules,codes}=known;
  const set=(k:keyof ProofInput)=>(v:string)=>onChange({...value,[k]:v});
  const kind=value.proof?PROOF_KINDS[Number(value.proof)]:null;
  return <>
-  <Sel t={t} label={t.proof} value={value.proof} onChange={v=>onChange({...NO_PROOF,proof:v})} options={t.proofs.map((p,k)=>[String(k),p,!!accepted&&!accepted.includes(PROOF_KINDS[k])] as [string,string,boolean])}/>
+  {kind&&<span className="rc-line-break" style={{gridColumn:"1/-1"}} aria-hidden="true"/>}
   {kind==="DEMOGRAPHICS"&&<Text label={t.proofDob} type="date" value={value.dob} onChange={set("dob")}/>}
   {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
   {kind==="MRN"&&<><Sel t={t} label={t.numType} value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} value={value.value} onChange={set("value")}/></>}
@@ -242,19 +256,22 @@ const plusDays=(d:string,n:number)=>new Date(Date.parse(d+"T00:00:00Z")+n*864000
 
 /** New appointment, as drawn: Patient, Identity checked with, Service, Date, Time, Reason; Book. */
 export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void;/** The new appointment's id, given before onDone: the caller links it to what asked for it. */onBooked?:(appointmentId:string)=>void}){
- const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody(),known=useProofRules(),toWrong=useFirstWrong("[data-reception-form=book]");
+ const [wrong,setWrong]=useState<Partial<Record<"an"|"proof"|"as"|"ad"|"at"|"aw",string>>>({}),fixed=(k:keyof typeof wrong)=>setWrong(x=>x[k]?{...x,[k]:undefined}:x);
  const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
- const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");fixed(k);};
  // A hospital with one bookable service is not asked which.
  const services=resourceOptions(res,lang),only=services.length===1?services[0][0]:"";
  useEffect(()=>{if(only)setF(s=>s.as?s:{...s,as:only});},[only]);
  async function run(){
-  if(f.an&&!proof.proof){setError(t.need+t.proof);return;}
-  const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time],["aw",t.reason]].find(([k])=>!f[k as keyof typeof f].trim());
-  if(miss){setError(t.need+miss[1]);return;}
-  if(f.ad<todayIn(timeZone)){setError(t.past);return;}
-  // Every drawn field is needed, the reason too; the scheduling contract (Booking.reason) takes 2 to 500 characters.
-  const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
+  // Every field that is missing is said at once. The reason may stay empty: the contract (Booking.reason) takes none, or 2 to 500 characters.
+  const bad:typeof wrong={},why=f.aw.trim();
+  for(const [k,label] of [["an",t.patient],["as",t.service],["ad",t.date],["at",t.time]] as const)if(!f[k].trim())bad[k]=t.need+label;
+  if(!proof.proof)bad.proof=t.need+t.proof;
+  if(f.ad&&f.ad<todayIn(timeZone))bad.ad=t.past;
+  if(why&&(why.length<2||why.length>500))bad.aw=t.reasonLen;
+  setWrong(bad);
+  const n=Object.keys(bad).length;if(n){setError(wrongCount(lang,n));toWrong();return;}
   setBusy(true);setError("");
   try{
    let body=lost.of([f,proof]);
@@ -269,13 +286,15 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
    markSaved();onDone(true);
   }finally{setBusy(false);}
  }
+ const proofPart={t,lang,value:proof,known,onChange:(v:ProofInput)=>{setProof(v);setError("");fixed("proof");}};
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <div className="rc-pick-field"><PatientCombobox id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
-  <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
-  <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
-  <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
-  <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
+  <div className="rc-pick-field"><PatientCombobox searchFirst error={wrong.an} id="rx-book-patient" lang={lang} label={t.patient+" *"} value={f.an} onChange={set("an")}/></div>
+  <ProofChoice needed error={wrong.proof} {...proofPart}/>
+  <Sel needed error={wrong.as} id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
+  <Text needed error={wrong.ad} id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
+  <FreeTimes needed error={wrong.at} id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
+  <Text error={wrong.aw} id="rx-book-reason" label={t.reason+(lang==="fr"?" (facultatif)":" (optional)")} value={f.aw} onChange={set("aw")}/>
+  <ProofDetail {...proofPart}/>
  </FormCard><Error text={error}/></>;
 }
 export type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:string;patient_ref?:string;resource_id?:string;resource_code?:string};
@@ -325,7 +344,7 @@ export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:strin
 /** Add to the waiting list, as drawn: Patient, Service, Priority, Wanted from, Wanted until; Save. The service needs an identity proof
  *  (CONFLICTS: the booking form's "Identity checked with" field is added). */
 export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody(),known=useProofRules();
  const [f,setF]=useState({an:"",as:"",pri:"",from:plusDays(todayIn(timeZone),3),to:plusDays(todayIn(timeZone),14)}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
@@ -340,12 +359,14 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
    const x=await cmd("waitlist",body);lost.keep([f,proof],body,x);
    if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
+ const proofPart={t,lang,value:proof,known,onChange:(v:ProofInput)=>{setProof(v);setError("");}};
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <div className="rc-pick-field"><PatientCombobox id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
-  <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
+  <div className="rc-pick-field"><PatientCombobox searchFirst id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
+  <ProofChoice {...proofPart}/>
   <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Sel id="rx-wait-priority" t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
   <Text id="rx-wait-from" label={t.from} type="date" value={f.from} onChange={set("from")}/><Text id="rx-wait-until" label={t.until} type="date" value={f.to} onChange={set("to")}/>
+  <ProofDetail {...proofPart}/>
  </FormCard><Error text={error}/></>;
 }
 /** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */

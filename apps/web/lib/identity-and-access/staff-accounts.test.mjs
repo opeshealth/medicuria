@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,decideJob,issuePassword,mayPrepare,noAnswer,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";
+import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,decideJob,endedPasswords,endingPasswords,issuePassword,mayPrepare,noAnswer,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";
 import {readFileSync} from "node:fs";
 
 const job=(code,name_en,name_fr)=>({code,name_en,name_fr,category:"CLINICAL",has_head_rights:false,password_only:false,clinical_steps:[]});
@@ -53,6 +53,15 @@ test("a job that may prescribe or runs accounts, or whose rights were not read, 
  assert.equal(openedAlone(ask("JOB_DOCTOR",false,"REJECTED"),jobs),false,"a refused job asks for nothing");
  assert.equal(openedAlone({key:"j",at:"",account:account({}),job:{code:"JOB_DOCTOR",status:"PENDING"}},jobs),true,"another job for an open account");
  assert.equal(openedAlone(ask("JOB_CASHIER"),[]),true,"no rights read yet: nothing in a group");
+});
+test("first passwords to give again: ended, or ending within a day by the clock of the service",()=>{
+ const a=(account_id,state,one_time_password,one_time_password_ends_soon=false)=>account({account_id,state,one_time_password,one_time_password_ends_soon});
+ const list=[a("ended","ready_for_first_sign_in","expired"),a("later","not_started","expired"),a("soon","ready_for_first_sign_in","issued",true),a("fine","ready_for_first_sign_in","issued"),
+  a("none","ready_for_first_sign_in","none"),a("used","active","used"),a("off","suspended","expired"),a("jobless","no_current_job","issued",true)];
+ assert.deepEqual(endedPasswords(list).map(x=>x.account_id),["ended","later"]);
+ assert.deepEqual(endingPasswords(list).map(x=>x.account_id),["soon"]);
+ const yaml=readFileSync(new URL("../../../../contracts/openapi/medicuria-staff-signin-v1.yaml",import.meta.url),"utf8");
+ assert.match(yaml,/one_time_password_ends_soon: \{type: boolean/);
 });
 test("who waits for a one-time password: approved, and none given or it ended unused",()=>{
  const w=(state,one_time_password)=>waitsForPassword(account({state,one_time_password}));

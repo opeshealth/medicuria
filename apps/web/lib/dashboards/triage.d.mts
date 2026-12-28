@@ -54,4 +54,6 @@ export const ED_ROWS:number;
 export function queueRowTone(row:QueueRow):"urgent"|"warning"|undefined;
 export function parseAcuityLabels(body:unknown):AcuityLabel[]|null;
 export function priorityBars(rows:readonly {priorityCode:string|null}[]|undefined,labels:readonly {code:string}[]|null|undefined,nameOf:(code:string)=>string|null,unranked:string):[string,number][];
+/** The same bars counted from signed triages only; everybody else is "not triaged". */
+export function signedPriorityBars(rows:readonly {priorityCode:string|null;stage:string}[]|undefined,labels:readonly {code:string}[]|null|undefined,nameOf:(code:string)=>string|null,unranked:string,everyLevel?:boolean):[string,number][];
 export function edBoard(read:Read|undefined,opts?:{labels?:AcuityLabel[]|null;lang?:Lang;now?:Date;unrankedLabel?:string}):EdBoard|null;

@@ -16,7 +16,7 @@ import org.medicuria.content.domain.Domain.*;
  */
 @Service
 public class GovernanceService {
- /** Modules under the open independent review (Issue #71, registers/production-completion-ownership-40-v1.json). */
+ /** Modules under the open independent review (Issue #71). */
  public static final List<String> GATED=List.of("M07","M08","M09","M10","M11","M12","M13","M14","M15","M17","M18","M19","M20","M36");
  public record CompetencyRequest(UUID reviewerId,String moduleId,String qualification,String registrationRef,String evidenceRef,int validForDays){}
  public record SubmissionRequest(String moduleId,String workflow,String versionLabel,String materialDigest,String changeSummary,String riskAssessmentRef,List<String> evidenceRefs){}

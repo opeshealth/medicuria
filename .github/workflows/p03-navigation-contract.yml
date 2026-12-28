@@ -1,4 +1,4 @@
-name: P03 Unified 261-Screen Navigation
+name: Menu and address contract
 on:
   pull_request:
     paths:

@@ -78,7 +78,7 @@ The current SPI also requires extractable AES-256 bytes in application memory. A
 
 ## Executed integration evidence
 
-`acceptance.json` records the exact commands, supplier digests, current source hashes and artifact digest. Three Java build/protocol test functions passed, including byte-identical two-build JAR checks. All JAR timestamps use the fixed UTC value `2020-01-01T00:00:00Z` on the pinned Java 25 toolchain.
+Three Java build/protocol test functions passed, including byte-identical two-build JAR checks. All JAR timestamps use the fixed UTC value `2020-01-01T00:00:00Z` on the pinned Java 25 toolchain.
 
 The actual OpenBao 2.7.3 managed-transit integration passed with generated synthetic credentials. The Java adapter resolved a provider-generated AES-256 DEK over verified mTLS, refused a revoked scoped workload token and verified the provider's HMAC-protected audit path. Provider, administrator client and Java client ran on a dedicated internal Docker network with no published host ports or external egress. The harness uses supported declarative audit configuration with raw logging disabled. It cleans its dedicated server, credential volume and network.
 

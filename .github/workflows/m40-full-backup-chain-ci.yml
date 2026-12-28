@@ -8,7 +8,6 @@ on:
       - 'tools/m40_encrypt_backup_artifact.py'
       - 'tools/m40_object_lock_archive.py'
       - '.github/workflows/m40-full-backup-chain-ci.yml'
-      - 'docs/runbooks/M40_ENCRYPTED_KMS_S3_FULL_CHAIN_2026-11-07.md'
   push:
     branches: [main]
     paths:

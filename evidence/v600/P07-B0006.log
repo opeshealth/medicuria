@@ -1,8 +1,0 @@
-Historical transcription. Original Git blob fc4c9091a250a47e5506bbc3d174e9ea7a459a65. See evidence/ARCHIVE.md.
-command: java -ea -cp /mnt/data/former-product_v60_work/.v600-classes org.former-product.longitudinal.ClinicalVerticalBatchTest P07-B0006
-exit_code: 0
-STDOUT:
-PASS P07-B0006 encounter.change_responsible
-
-STDERR:
-

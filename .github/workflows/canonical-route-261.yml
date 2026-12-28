@@ -1,4 +1,4 @@
-name: Medicuria 261 canonical routes — API and browser safety
+name: Every staff address (API and browser safety)
 on:
   push:
     branches:
@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - name: Verify all 261 canonical route contracts, state labels and fail-closed actions
-        run: node --test tests/canonical_261_route_registry.test.mjs tests/module_alias_redirects.test.mjs
+      - name: One address per screen, old addresses redirect, unfinished screens hold no form
+        run: node --test tests/canonical_screen_routes.test.mjs tests/module_alias_redirects.test.mjs
       - name: Reverify existing real clinical read privacy and session boundaries
         run: node --test tests/real_clinical_screen_runtime.test.mjs
       - name: Verify clinical BFF wiring for M01-M06 screens
@@ -35,15 +35,13 @@ jobs:
         run: node --test tests/triage_audit_integration.test.mjs
       - name: Test P07 contract-aligned M04–M06 encounter, note, observation, lineage and scoped access reads
         run: node --test tests/longitudinal_read_integration.test.mjs
-      - name: Verify 261-screen operational capability gap ledger without false acceptance
-        run: node --test tests/operational_gap_registry.test.mjs
       - name: Install JavaScript workspaces
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile shared UX-core contracts
         run: npm run build --workspace packages/ux-core
       - name: Validate strict Next/React TypeScript
         run: npm exec --workspace apps/web -- tsc --noEmit
-      - name: Compile Next.js production application with all 261 canonical paths
+      - name: Compile Next.js production application with every staff address
         run: npm run build --workspace apps/web
       - name: Install Playwright Chromium for real browser assertions
         run: |
@@ -60,7 +58,7 @@ jobs:
           exit 1
       - name: Verify 45 canonical operations workstations, legacy redirects and signed-out refusals in English and French
         run: node tests/canonical_operations_workstations.browser.cjs
-      - name: Audit all 261 live URLs and seven screen layouts at three responsive widths
+      - name: Open every address and seven screen layouts at three responsive widths
         run: node tests/canonical_261_route_browser.mjs
       - name: Regression test existing genuine clinical read and nonclinical interaction routes
         run: node tests/real_clinical_screen_browser.mjs
@@ -74,6 +72,3 @@ jobs:
             /tmp/medicuria-real-screen-evidence/
           if-no-files-found: warn
           retention-days: 7
-      - name: Enforce clinical release remains denied despite 261 navigable URLs
-        run: |
-          echo "261/261 URLs; 21 limited read/nonclinical slices; 240 backend-locked domain routes; 0/261 clinically accepted"

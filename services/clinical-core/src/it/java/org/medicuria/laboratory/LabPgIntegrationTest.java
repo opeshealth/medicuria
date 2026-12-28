@@ -1682,6 +1682,49 @@ final class LabPgIntegrationTest {
   new LabQcService(fx.kernel(there)).record(there, UUID.randomUUID(), control("FAILED"), Instant.now());
   assertEquals("ONLINE|false", machine(machine));
  }
+ /** Only a later passed control of the same level clears a failed one; the time of the measurement decides, not the time of typing. */
+ @Test void aFailedControlIsClearedOnlyByALaterPassOfTheSameLevel() throws Exception {
+  ready();
+  var ta = fx.ctx(tech);
+  var machines = new LabEquipmentService(fx.kernel(ta));
+  var qc = new LabQcService(fx.kernel(ta));
+  UUID machine = machines.register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  Instant t = Instant.now().minusSeconds(3600);
+  qc.record(ta, UUID.randomUUID(), control("L1", "FAILED", t), Instant.now());
+  qc.record(ta, UUID.randomUUID(), control("L2", "PASSED", t.plusSeconds(60)), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "another level clears nothing");
+  qc.record(ta, UUID.randomUUID(), control("L1", "PASSED", t.minusSeconds(60)), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a pass measured before the failure clears nothing");
+  qc.record(ta, UUID.randomUUID(), control("L1", "WARNING", t.plusSeconds(60)), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a warning is no pass");
+  assertEquals(List.of("L1"), machines.list(ta).get(0).get("qcFailedLevels"), "the page can say which control to repeat");
+  qc.record(ta, UUID.randomUUID(), control("L2", "FAILED", t.plusSeconds(120)), Instant.now());
+  qc.record(ta, UUID.randomUUID(), control("L1", "PASSED", t.plusSeconds(180)), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "the second failed level is still open");
+  qc.record(ta, UUID.randomUUID(), control("L2", "PASSED", t.plusSeconds(180)), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+  assertEquals(List.of(), machines.list(ta).get(0).get("qcFailedLevels"));
+  qc.record(ta, UUID.randomUUID(), control("L1", "FAILED", t.plusSeconds(30)), Instant.now());
+  assertEquals("ONLINE|false", machine(machine), "an old failure typed late was already followed by a pass");
+ }
+ /** A typed result that names neither the analyser nor a method no longer passes beside a failed control. */
+ @Test void aResultWithoutAnalyserIsAskedForItsSourceWhileAControlIsFailed() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ta = fx.ctx(tech);
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  Instant at = Instant.now().minusSeconds(1);
+  var bare = new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", null, at);
+  UUID first = results(tech).enter(ta, UUID.randomUUID(), r.specimen(), bare, Instant.now()).id(); // no analyser is registered: nothing is asked
+  new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now());
+  UUID second = results(tech).supersede(ta, UUID.randomUUID(), first, bare, Instant.now()).id(); // registered and in order: nothing is asked
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  UUID command = UUID.randomUUID();
+  assertEquals("analyzer_or_method_required", refusal(() -> results(tech).supersede(ta, command, second, bare, Instant.now())));
+  assertEquals("ENTERED", scalar("SELECT status FROM lab_results WHERE result_id=?", second), "the first value is untouched");
+  var byHand = new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", "MANUAL", at);
+  assertEquals("NO_REFUSAL", refusal(() -> results(tech).supersede(ta, command, second, byHand, Instant.now())), "a manual method goes on, with the same command");
+ }
  /** A machine that cannot be blocked refuses the failed control, instead of keeping it while the machine stays in use. */
  @Test void aFailedControlThatCannotBlockTheMachineIsRefused() throws Exception {
   ready();
@@ -1702,6 +1745,9 @@ final class LabPgIntegrationTest {
  }
  private static LabQcService.Run control(String outcome) {
   return new LabQcService.Run("SYN-M1", "L1", null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
+ }
+ private static LabQcService.Run control(String level, String outcome, Instant measured) {
+  return new LabQcService.Run("SYN-M1", level, null, null, null, null, null, outcome, measured, null);
  }
  private static String machine(UUID id) throws Exception { return scalar("SELECT status||'|'||qc_failed::text FROM lab_analyzers WHERE analyzer_id=?", id); }
 }

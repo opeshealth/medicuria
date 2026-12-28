@@ -120,6 +120,7 @@ const KNOWN:Record<string,Pair>={
  mortuary_body_not_matched:p("No single body in the mortuary has this name. Write the mortuary number (MIN-…) with the name.","Aucun corps unique à la morgue ne porte ce nom. Écrivez le numéro de morgue (MIN-…) avec le nom."),
  mortuary_head_doctor_authorises:p("Another person has the right to authorise this release. The director does it only when nobody else can.","Une autre personne a le droit d’autoriser cette sortie. Le directeur ne le fait que si personne d’autre ne le peut."),
  mortuary_identity_required:p("This body is not identified. Record the identification first, or write why it may leave unidentified.","Ce corps n’est pas identifié. Enregistrez d’abord l’identification, ou écrivez pourquoi il peut sortir sans identité."),
+ mortuary_police_clearance_required:p("This body was reported to the police. Ask for the release again and write the police or court clearance on it. Without it the body stays.","Ce corps a été signalé à la police. Redemandez la sortie en y inscrivant l’autorisation de la police ou du tribunal. Sans elle, le corps reste."),
  mortuary_release_not_authorised:p("No authorised release has this reference.","Aucune sortie autorisée ne porte cette référence."),
  mortuary_handover_exists:p("A handover is already recorded for this release.","Une remise est déjà enregistrée pour cette sortie."),
  death_confirmation_not_found:p("No signed death has this reference. Check the number. Nothing was saved.","Aucun décès signé ne porte cette référence. Vérifiez le numéro. Rien n’a été enregistré."),

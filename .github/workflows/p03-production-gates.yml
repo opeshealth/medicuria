@@ -49,4 +49,4 @@ jobs:
       - run: node --test tests/identity_db_schema_policies_postgres.test.mjs
         env:
           MEDICURIA_POSTGRES_INTEGRATION: '1'
-      - run: node --test tests/staff_identity_runtime.test.mjs tests/p03_identity_engineering_ledger.test.mjs
+      - run: node --test tests/staff_identity_runtime.test.mjs

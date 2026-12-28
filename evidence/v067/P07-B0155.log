@@ -1,8 +1,0 @@
-Historical transcription. Original Git blob e4634bf2696ea232f66dc8e89c96f4f726b50dc7. See evidence/ARCHIVE.md.
-P07-B0155 | PrivacySafeTelemetry
-INDIVIDUAL_TEST_CMD: java -cp .classes/155 org.former-product.longitudinal.inboxops.InboxPrivacySafeTelemetryTest
-EXIT_CODE: 0
-PASS P07-B0155 PrivacySafeTelemetry assertions=5
-TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification
-SOURCE_SHA256: 07888208a3b28a7f84b1f4005b2bdb086ece761b6e8d3fad5885d18ca4cc9237
-TEST_SHA256: 81922fea59878227b02b895ee9bae3fe25f9e34e8a22efeee89072b8d689faf7

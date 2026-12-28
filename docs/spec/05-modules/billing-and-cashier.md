@@ -1,6 +1,21 @@
 # Billing and cashier
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** The cashier opens a shift, finds the patient's bill, takes the money, prints the receipt, pays back an approved refund, and counts and closes the shift.
+**Next step to the following stage:** enter and approve the hospital's own billing setup, then let a cashier do one full day alone.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes.
+
+Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+
+## Done when
+
+- [ ] A cashier opens the shift, finds a patient sent by reception, takes cash and prints the receipt, without help.
+- [ ] After the payment, triage, the laboratory and the pharmacy see the patient as paid without a telephone call.
+- [ ] A refund asked by the cashier is decided by another person, paid out of the drawer, and the bill is right afterwards.
+- [ ] The cashier counts the drawer, writes the reason for a difference, closes the shift and prints the shift report. The total agrees with the receipts.
+- [ ] The receipt, the invoice and the refund slip carry the hospital's name, the right amounts and no "not official" mark.
+- [ ] A cashier who tries to approve their own refund or a price is refused.
+- [ ] The cashier's pages and papers are right in French.
+- [ ] The cashier pages on the staff phone can be read and used at phone width.
 
 ## What it is for
 
@@ -8,7 +23,7 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 
 ## Who uses it
 
-- Cashiers, billing officers and the finance manager. The hospital director decides refunds, discounts, credit and exemptions.
+- Cashiers, billing officers and the finance manager. The hospital director, the finance manager and the billing officer decide refunds, discounts, credit and exemptions.
 - Jobs with its pages in their menu: Billing officer, Cashier, Finance manager, Hospital director, IT administrator, Insurance officer, Laboratory manager, Medical director, Medical records officer, Statistician.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
@@ -18,14 +33,30 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 - The cashier takes cash, mobile money, card or bank payment and gives a receipt. One transaction number belongs to one receipt.
 - **Outpatients pay before the service:** consultation, laboratory test, scan, medicine, planned operation, transfusion and planned trip. Admitted, emergency and urgent patients never wait. A newborn of an admitted mother does not wait either. A written reason can let a patient through; it is recorded.
 - If billing does not answer, the service goes on and this is recorded.
-- **The hospital director decides refunds, discounts, credit and exemptions** (owner, 24 December 2026). Nobody decides their own request. The administrator can take this right away on Roles and permissions; a later release does not give it back.
+- **The hospital director decides refunds, discounts, credit and exemptions.** The finance manager and the billing officer hold the same right. Nobody decides their own request, unless the hospital switches that rule off (settings below). The administrator can take the right away on Roles and permissions; a later release does not give it back.
 - An insurer's share must be the agreed one (`insurer_share_follows_agreement`, on).
+- A cash refund is paid from the open shift of the cashier who pays it. Money goes back the way it came.
 - The cashier closes the day by payment way. A second person for the count is a setting (`shift_close_second_person`, off).
 - Payments and ledger entries are only ever added to. A correction is a reversal or a credit note.
 - A supplier bill can be refused with a reason; it is then never paid. Above the hospital's limit it needs two signatures (`two_signatures_above_minor`, the same setting as for purchases, off).
-- A price change is decided by another person. A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
+- A price change is decided by another person (`price_needs_second_person`, on). A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
 - The ledger gives SYSCOHADA statements.
-- Printed here: invoice; payment receipt.
+- Printed here: invoice, payment receipt, refund slip, shift report, daily cashier report and the other billing papers. A receipt without an approved template prints and is marked "not official". Every other paper is refused until its template is approved.
+
+## Before the first patient
+
+Nothing is filled in on a new hospital. In this order, on **Prices and billing setup**. One person proposes and another approves; the approver needs the right to approve billing setup (hospital director, finance manager or IT administrator).
+
+1. The currency.
+2. The ledger accounts: at least cash, patients owing and income.
+3. The system account "patients owing" (`PATIENT_RECEIVABLE`). For deposits also `PATIENT_DEPOSITS`; for taxed services also `TAX_PAYABLE` and the tax rate; for insurers also the payer accounts.
+4. The ways to pay: at least cash, on the cash account.
+5. The price-list items, their prices, and the link from each service (consultation, test, scan, medicine) to its item.
+6. The paper templates: **Prepare the missing papers**, then **Second person: approve all**. The hospital name must be in the hospital profile first.
+
+Steps 1, 2 and 3 and the tax rates always need two people. For the items, ways to pay, service links and papers, `billing_setup_needs_second_person` at 0 lets one person do both; for prices, `price_needs_second_person`.
+
+Also needed: each cashier has working time in the roster, and the automatic charge capture is configured on the server (`MEDICURIA_M19_CAPTURE_*`).
 
 ## Screens
 
@@ -46,7 +77,7 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 
 ## Settings
 
-88 settings, from the settings register.
+From the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -67,7 +98,7 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
-| `services_accept_unverified_transfer` | The same for the laboratory, imaging, the pharmacy and the procedures; 0: they show "Not paid" until the check is done | `1` | on a page |
+| `services_accept_unverified_transfer` | The laboratory, imaging, the pharmacy and the procedures accept a transfer or mobile payment before a second person has checked it (1 = yes, 0 = no: they show "Not paid" until the check is done) | `1` | on a page |
 | `transaction_number_min_length` | Shortest transaction number accepted for a payment that is not cash | `6` | on a page |
 | `consultation_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no) | `1` | on a page |
 | `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `RECEPTION` | on a page |
@@ -134,6 +165,11 @@ Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledg
 | `shift_show_move_money` | Show Move money on My shift as well as in the ledger (1 = yes, 0 = no) | `0` | on a page |
 | `specialty_sessions_wait_for_payment` | A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no) | `0` | on a page |
 | `statistics_ageing_days` | Upper limits, in days since issue, of the age bands of what is still owed | `[30, 60, 90]` | on a page |
+| `billing_setup_needs_second_person` | Price-list items, ways to pay, automatic services and paper wording are approved by another person than the one who proposed them (1 = yes, 0 = no) | `1` | on a page |
+| `price_needs_second_person` | A new price is approved by another person than the one who proposed it (1 = yes, 0 = no) | `1` | on a page |
+| `discount_needs_second_person` | A discount is decided by another person than the one who asked for it or recorded the charge (1 = yes, 0 = no) | `1` | on a page |
+| `invoice_issue_needs_second_person` | An invoice is issued by another person than the one who drafted it (1 = yes, 0 = no) | `1` | on a page |
+| `cashier_may_change_settings` | A cashier may change the billing settings (1 = yes, 0 = no) | `0` | on a page |
 | `refund_needs_second_person` | A refund is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `invoice_cancellation_needs_second_person` | The cancellation of an invoice is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `transfer_check_needs_second_person` | A payment that did not come in cash is checked by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
@@ -153,7 +189,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 182 operations.
+- Service: operations-core. Contracts: 3 files.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (61, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
 - Sends: own outbox with a relay (RelayService); no receiver is shipped.
@@ -167,21 +203,18 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The hospital must enter its currency, prices, charge codes, payment ways and accounts. Nothing can be charged until then.
+- Billing setup starts empty (see "Before the first patient"). The cashier desk warns when the currency or the way to pay is missing. A missing "patients owing" account is only said when the cashier takes the money.
+- A patient whose consultation fee has no price goes on without paying (`missing_consultation_fee_holds_patient`, off).
+- Paying back a refund or a deposit in cash does not check that the drawer holds enough. A supplier bill paid in cash is checked.
 - The accounts for recoverable VAT are read by their number (445) in the code. This is not a setting yet.
 - No mobile-money or bank provider is connected: the cashier types the transaction number.
 - Most operations in the contract do not describe their answer.
-- None of the 53 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use fictional data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
-| Module ID | M19 |
-| File stem | billing-and-cashier |
-| Issue #71 gate | `MEDICURIA_M19_ENABLED` and `MEDICURIA_M19_AUTHORIZATION_REF` |
+| Module code | M19 |
+| Switch | On. Off only with `MEDICURIA_M19_ENABLED=false` |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m19-batch-cost-v1.yaml`, `medicuria-operations-m19-billing-v1.json`, `medicuria-operations-m19-pharmacy-cover-v1.yaml` |
-| Screens | M19-S01, M19-S02, M19-S03, M19-S04, M19-S05, M19-S06, M19-S07, M19-S08 |
-| Requirement IDs (`registers/acceptance/specifications/billing-and-cashier.json`) | M19-SPEC-LIFECYCLE, M19-UX-PERSONAS, M19-UX-WORKFLOW, M19-S01-FIELDS, M19-S01-ACTION, M19-S02-FIELDS, M19-S02-ACTION, M19-S03-FIELDS, M19-S03-ACTION, M19-S04-FIELDS, M19-S04-ACTION, M19-S05-FIELDS, M19-S05-ACTION, M19-S06-FIELDS, M19-S06-ACTION, M19-S07-FIELDS, M19-S07-ACTION, M19-S08-FIELDS, M19-S08-ACTION, M19-FLOW-W07, M19-PRINT-P10, M19-PRINT-P11, M19-SAFETY-H03, M19-UX01, M19-UX02, M19-UX03, M19-UX04, M19-UX05, M19-UX06, M19-UX07, M19-UX08, M19-UX09, M19-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W07, PLATFORM-P10, PLATFORM-P11 |
-| Other acceptance items (`registers/acceptance/modules/billing-and-cashier.json`) | M19-LIFECYCLE, M19-GATE-FUNCTIONAL, M19-GATE-API, M19-GATE-DATABASE, M19-GATE-WEB, M19-GATE-NATIVE, M19-GATE-SECURITY, M19-GATE-RELIABILITY, M19-GATE-INTEGRATION, M19-GATE-REPORTS, M19-GATE-OPERATIONS, M19-GATE-CLINICAL |

@@ -442,6 +442,21 @@ final class BillingPgTest {
   code("gateway_refund_not_configured",()->g.cashier.settleRefund(g.c(g.cashierA),g.id(gr,"refundId"),g.m("settlementRef","x")));
  }
 
+ @Test void aCashRefundIsNeverMoreThanTheDrawerHolds(){
+  ready();Fx f=new Fx(false).configured();
+  UUID inv=f.issuedInvoice(),first=f.openShift(f.cashierA,0);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",2200,"DR-1","receivedMinor",2200),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","synthetic overcharge")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  f.cashier.closeShift(f.c(f.supervisor),first,f.m("countedCashMinor",2200));
+  UUID small=f.openShift(f.cashierA,699);
+  var cmd=f.c(f.cashierA);
+  code("cash_exceeds_drawer",()->f.cashier.settleRefund(cmd,rid,f.m("settlementRef","p")));
+  assertEquals(699L,expected(f,f.cashierA),"nothing left the drawer");
+  f.cashier.closeShift(f.c(f.supervisor),small,f.m("countedCashMinor",699));f.openShift(f.cashierA,700);
+  assertEquals("SETTLED",f.cashier.settleRefund(cmd,rid,f.m("settlementRef","p")).get("status"),"the refund stayed approved, and the drawer may be emptied to the last coin");
+  assertEquals(0L,expected(f,f.cashierA));f.balancedLedger();
+ }
  private static long expected(Fx f,OperationWorkflow.Actor cashier){
   return f.cashier.shifts(cashier,"OPEN").stream().filter(s->cashier.actor().equals(s.get("cashierId"))).map(s->((Number)s.get("expectedCashMinor")).longValue()).findFirst().orElseThrow();
  }

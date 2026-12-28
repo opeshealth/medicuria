@@ -219,12 +219,15 @@ const enter: FormWire = {
     { l: 'Result value|Valeur du résultat', ty: 'text', req: true, hint: 'For a test not done, write why.|Pour un examen non fait, écrivez pourquoi.' },
     { l: 'Unit|Unité', ty: 'text', when: (v) => v[1] === 'A number', hint: 'Leave empty to use the unit shown beside the test.|Laissez vide pour utiliser l’unité indiquée à côté de l’examen.' },
     { l: 'Measured at|Mesuré à', ty: 'datetime', req: true },
+    // The service asks for it while a machine of the laboratory is stopped by a failed control.
+    { l: 'Method, if done by hand|Méthode, si fait à la main', ty: 'text', when: (v) => v[1] !== 'Not done' },
   ],
   initial: async (_, row) => { const o = await missingLines(row).catch(() => []); return { ...(o.length === 1 ? { 0: o[0].value } : {}), 1: 'A number', 4: nowTyped() }; },
   check: (v) => [
     ...(v[1] === 'Not done' && !reasonCode(v[2] ?? '') ? [REASON_CHECK] : []), ...(v[1] === 'Words' && (v[2] ?? '').length > 400 ? [LONG] : []),
     ...(v[1] === 'A number' && !/^-?\d+(\.\d+)?$/.test(digits(v[2] ?? '')) ? ['Write the value as a number, or choose “Words”.|Écrivez la valeur en chiffres, ou choisissez « Du texte ».'] : []),
     ...(v[1] === 'A number' && !v[3]?.trim() && !unpack(v[0])[2] ? ['Write the unit of the value.|Écrivez l’unité de la valeur.'] : []), ...notFuture(v[4] ?? ''),
+    ...(v[1] !== 'Not done' && v[5]?.trim() && !reasonCode(v[5]) ? ['Write the method in a few words.|Écrivez la méthode en quelques mots.'] : []),
   ],
   async submit({ values: v, row, key, ctx }) {
     const [testCode, analyteCode, usual] = unpack(v[0]);
@@ -232,6 +235,7 @@ const enter: FormWire = {
     await labPost(`specimens/${seg(s(rawOf(row).specimenId))}/results`, {
       testCode, analyteCode, valueKind: isNo ? 'QUANTITY' : v[1] === 'Words' ? 'TEXT' : 'NOT_PERFORMED', value: isNo ? digits(v[2]) : v[1] === 'Words' ? v[2] : reasonCode(v[2]), observedAt: instant(v[4], ctx.lang),
       ...(isNo ? { unit: (v[3] || usual).replace(/\s+/g, '') } : {}),
+      ...(v[1] !== 'Not done' && v[5]?.trim() ? { methodCode: reasonCode(v[5]) } : {}),
     }, key);
     return sent('Result saved. It waits to be validated.|Résultat enregistré. Il attend la validation.');
   },

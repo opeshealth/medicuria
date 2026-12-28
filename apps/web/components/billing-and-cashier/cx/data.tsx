@@ -6,7 +6,7 @@ import {Baby,Bandage,Bed,Ellipsis,FlaskConical,Pill,Radiation,Scissors,Siren,Ste
 import {call,search} from "../../../lib/billing-and-cashier/client";
 import type {Failure,Result} from "../../../lib/billing-and-cashier/client";
 import type {SearchedList} from "../../../lib/billing-and-cashier/proxy-policy";
-import type {Page} from "../../../lib/billing-and-cashier/price-list";
+import {itemName,type Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
 import {everyRow} from "../../../lib/billing-and-cashier/every-row";
 import type {EveryRow} from "../../../lib/billing-and-cashier/every-row";
@@ -28,6 +28,8 @@ const FALLBACK_ZONE = "Africa/Douala"; // until the hospital profile, which hold
 
 export type Row={[k:string]:unknown};
 export const str=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
+/** The name of one line of a bill in the language of the page. */
+export const lineName=(l:Row,lang:string)=>itemName({description:str(l.description),descriptionEn:str(l.descriptionEn),descriptionFr:str(l.descriptionFr)},lang);
 export const numv=(x:unknown)=>{const n=Number(x);return Number.isFinite(n)?n:0;};
 
 /** The drawn categories and their rule are in lib/billing-and-cashier/categories.ts; here only their drawn icons. */

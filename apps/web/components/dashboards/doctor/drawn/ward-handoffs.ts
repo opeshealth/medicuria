@@ -22,7 +22,7 @@ const settle=(ledger:CommandLedger,key:string,r:{ok:boolean;status:number;error?
 
 /** The ward asked and the reason, sent after encounter.request_admission was accepted. */
 export async function sendAdmissionDetails(stay:Stay,wardId:string,reason:string,ledger:CommandLedger):Promise<HandOff>{
- const body={patientId:stay.patientId.toLowerCase(),reason:reason.trim().slice(0,1000),...(wardId?{wardId:wardId.toLowerCase()}:{})};
+ const body={patientId:stay.patientId.toLowerCase(),reason:reason.trim(),...(wardId?{wardId:wardId.toLowerCase()}:{})};
  const key="admission-details|"+stay.encounterId+"|"+JSON.stringify(body),id=ledger.id(key);
  return settle(ledger,key,await bff("beds","POST","admission-request/"+stay.encounterId.toLowerCase(),{body:{commandId:id,...body},idempotencyKey:id}));
 }
@@ -47,8 +47,8 @@ export async function wardKnowsAdmission(stay:Stay):Promise<"told"|"not-told"|"u
 /** Proposes how the stay ended. The same outcome already proposed or confirmed counts as sent; a different one is a refusal. */
 export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AGAINST_ADVICE",reason:string,ledger:CommandLedger):Promise<HandOff>{
  const encounter=stay.encounterId.toLowerCase();
- // The service reads one line of at most 400 characters.
- const body={patientId:stay.patientId.toLowerCase(),outcome,reason:reason.replace(/\s+/g," ").trim().slice(0,400)};
+ // One line of at most 500 characters (STAY_REASON_MAX). The caller refuses or marks a longer one; it is never cut here.
+ const body={patientId:stay.patientId.toLowerCase(),outcome,reason:reason.replace(/\s+/g," ").trim()};
  const key="outcome|"+encounter+"|"+JSON.stringify(body),id=ledger.id(key);
  const r=await bff("beds","POST","outcome/"+encounter,{body:{commandId:id,...body},idempotencyKey:id});
  if(!r.ok&&r.error==="outcome_exists"){

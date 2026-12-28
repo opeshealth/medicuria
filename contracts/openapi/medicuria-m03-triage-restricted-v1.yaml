@@ -281,6 +281,9 @@ components:
           type: string
           minLength: 1
           maxLength: 256
+          description: >-
+            As measured. A value no living person can have is refused with 422 and nothing is recorded: a body temperature above
+            45 °C, an oxygen saturation above 100 %. These are not danger limits; an unusual but possible value is accepted.
         unit:
           type: string
           minLength: 1

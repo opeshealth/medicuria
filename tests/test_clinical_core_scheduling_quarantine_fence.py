@@ -1,6 +1,6 @@
 """Fence for the quarantined clinical-core appointment slice (V012-V014 + org.medicuria.scheduling).
 
-Decision record: docs/program/mega600/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md
+Decision record: docs/architecture/contracts/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md
 scheduling-core is the only M02 implementation. The older clinical-core slice stays in the tree (its
 migrations are part of applied history and it is unit-tested), but it must remain unreachable: no
 production wiring, no grants, no policies, no overlay, no BFF route. If any assertion here must change,
@@ -85,6 +85,6 @@ def test_scheduling_core_owns_the_live_appointment_tables():
 
 
 def test_decision_record_exists_and_names_the_slice():
-    d = _text(ROOT / "docs/program/mega600/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md")
+    d = _text(ROOT / "docs/architecture/contracts/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md")
     for token in ("V012", "V013", "V014", "scheduling-core", "org.medicuria.scheduling"):
         assert token in d

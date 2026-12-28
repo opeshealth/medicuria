@@ -1,6 +1,10 @@
 # Surgery and theatre
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/11-theatre.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** The surgeon can book an operation; the team can check readiness, do the safety checks and counts, record the operation and the anaesthesia, and hand the patient over from recovery to a named person who accepts.
+**Next step to the following stage:** the head of theatre enters the rooms, operations and checklist and approves them, then a theatre team takes one real operation from booking to the ward without help.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. Until then an operation is written on paper.
+
+Runs only when its two installation values are set (see [quality and release](../06-quality-and-release.md)). Step by step: [workflow page](../../workflows/11-theatre.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,11 +23,11 @@ Books theatre, runs the pre-operative checks, records the procedure and anaesthe
 - A planned operation waits until the patient has paid (`procedures_wait_for_payment`, on). An emergency never waits.
 - The doctor named as surgeon of an operation schedules, starts and cancels it, also without the surgeon's job (`theatre_operating_doctor_runs_case`, on).
 - An emergency may take a room held for a planned operation (`theatre_emergency_may_displace`, on).
-- The WHO safety checklist and the instrument counts are always done. They are not settings.
+- The three parts of the WHO safety checklist and the final instrument count are always done. They are not settings. The hospital enters the checklist items; whether every first count comes before the incision is a setting.
 - The team records the operation, the anaesthesia, specimens and implants.
 - The outcome is recovery, ward, intensive care or death. Recovery hands the patient over.
 - Instrument sets and steriliser cycles have their own pages.
-- Printed here: operative summary.
+- Printed here: operative summary, signed by the responsible surgeon.
 
 ## Screens
 
@@ -42,16 +46,18 @@ Other pages in the menus: Instrument sets, Steriliser cycles, Registers and repo
 
 ## Settings
 
-20 settings, from the settings register.
+23 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `cssd_daily_test_required` | A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no) | `1` | on a page |
 | `cssd_programmes` | Steriliser programmes offered when a cycle is started | `["PREVAC_134", "PREVAC_121", "GRAVITY_121"]` | on a page |
+| `cssd_release_needs_second_person` | A steriliser load is released by another person than the one who started the cycle (1 = yes, 0 = no) | `1` | on a page |
 | `cssd_set_max_pieces` | Most pieces an instrument set may hold | `500` | on a page |
 | `cssd_sterile_shelf_life_days` | Days a wrapped set stays usable after its cycle is released | `30` | on a page |
 | `m14.config` | Theatre procedures, rooms, checklist and criteria | none (the hospital enters it) | on a page |
 | `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | on a page |
+| `recovery_handover_needs_second_person` | The patient is received from recovery by another person than the one who hands over (1 = yes, 0 = no) | `1` | on a page |
 | `settings_second_person` | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `0` | on a page |
 | `theatre_consent_exception_confirm_hours` | Hours within which a second person confirms an emergency consent exception | `24` | on a page |
 | `theatre_operating_doctor_runs_case` | The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no) | `1` | on a page |
@@ -72,7 +78,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 7 files, 57 operations.
+- Service: operations-core. Contract: 7 files, 60 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (32, in the database of operations-core, schema `medicuria_operations`): `m14_*`.
 - Sends: own outbox, only counted by analytics-feed.
@@ -81,23 +87,31 @@ How settings work: [configuration](../04-configuration.md).
 <!-- END FROM MODULE-MAP -->
 - Patient and bed come from M04. A caesarean decided in maternity (M10) arrives as a request.
 - Billing (M19) says whether the operation is paid.
-- Leads this path across modules: surgery.
+
+## Done when
+
+- [ ] The surgeon books an operation with side, room and time, and theatre sees it on the schedule, without help.
+- [ ] A planned operation waits until the cashier has taken the payment. An emergency goes on at once.
+- [ ] With the consent missing, the patient cannot be made ready and the page says what is missing.
+- [ ] The team does the three safety checks and the counts. With a final count that does not match, the operation cannot be closed.
+- [ ] The anaesthetist's chart, the medicines given and the operation note are still there after the page is opened again.
+- [ ] The operative summary is signed by the surgeon and printed with the right hospital, patient, operation and side.
+- [ ] Recovery hands over to a named ward nurse. The patient leaves theatre's list only when that nurse accepts.
+- [ ] A receptionist who opens the address of the operation record is refused. The same work is done once in French, and the readiness check once on a phone.
 
 ## Not built or not proven
 
 - The hospital must enter its theatre rooms and procedure list. Theatre refuses to book until then.
+- The operative summary has no contract yet.
+- No readings come from the anaesthesia machine; they are typed.
 - A whole operation day is not proven in hospital use.
-- None of the 45 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## In the code
 
 | Item | Values |
 |---|---|
 | Module ID | M14 |
 | File stem | surgery-and-theatre |
-| Issue #71 gate | `MEDICURIA_M14_ENABLED` and `MEDICURIA_M14_AUTHORIZATION_REF` |
+| Installation values | `MEDICURIA_M14_ENABLED` and `MEDICURIA_M14_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-m14-case-records-v1.json`, `medicuria-m14-cases-list-v1.json`, `medicuria-m14-cssd-v1.json`, `medicuria-m14-drawn-rules-v1.json`, `medicuria-m14-periop-v1.json`, `medicuria-m14-recovery-handover-v1.json`, `medicuria-m14-ward-links-v1.json` |
-| Screens | M14-S01, M14-S02, M14-S03, M14-S04, M14-S05, M14-S06 |
-| Requirement IDs (`registers/acceptance/specifications/surgery-and-theatre.json`) | M14-SPEC-LIFECYCLE, M14-UX-PERSONAS, M14-UX-WORKFLOW, M14-S01-FIELDS, M14-S01-ACTION, M14-S02-FIELDS, M14-S02-ACTION, M14-S03-FIELDS, M14-S03-ACTION, M14-S04-FIELDS, M14-S04-ACTION, M14-S05-FIELDS, M14-S05-ACTION, M14-S06-FIELDS, M14-S06-ACTION, M14-FLOW-W10, M14-PRINT-P13, M14-UX01, M14-UX02, M14-UX03, M14-UX04, M14-UX05, M14-UX06, M14-UX07, M14-UX08, M14-UX09, M14-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W10, PLATFORM-P13 |
-| Other acceptance items (`registers/acceptance/modules/surgery-and-theatre.json`) | M14-LIFECYCLE, M14-GATE-FUNCTIONAL, M14-GATE-API, M14-GATE-DATABASE, M14-GATE-WEB, M14-GATE-NATIVE, M14-GATE-SECURITY, M14-GATE-RELIABILITY, M14-GATE-INTEGRATION, M14-GATE-REPORTS, M14-GATE-OPERATIONS, M14-GATE-CLINICAL |

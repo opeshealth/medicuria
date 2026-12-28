@@ -31,6 +31,7 @@ import {colleague,useStaffNames} from "../../../notes/use-staff-names";
 import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {oneLine} from "../../../../lib/one-line.mjs";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
+import {DISCHARGE_PLAN_MAX,STAY_REASON_MAX,leftNear,shortCopy,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
 import {readTwice} from "../../../../lib/read-again.mjs";
 import {answerLostText,refusedWith,serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
@@ -256,20 +257,26 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
  </form>;
 }
 
+/** Under a box, near its limit or past it: how much is left, or how much is too much. */
+function Left({id,lang,length,max}:{id:string;lang:Lang;length:number;max:number}){return <small id={id} role="status">{leftNear(lang,length,max)}</small>;}
+/** What a note keeps (the same as a doctor document). */
+const NOTE_MAX=8000;
+
 /* ---------- Discharge planning ---------- */
 export function DischargePlanningDrawn({lang:asked,start,medicines="",onPlanned}:{lang?:Lang;start?:Start;/** Proposed text of the medicines to take home. */medicines?:string;/** The plan was recorded. */onPlanned?:()=>void}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");},start),t=e.t;
- const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState(medicines.slice(0,1800));
- // The service keeps one plan of 4096 characters; the boxes are short enough that nothing written in them is ever cut.
+ const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState(medicines);
+ // The service keeps one plan of 4096 characters for all the boxes together. A longer one is refused and stays in the boxes: no medicine is ever cut off.
  const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
- return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved).then(ok=>{if(ok)onPlanned?.();});}}>
+ return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}const long=tooLong(lang,t.planningTitle,folded,DISCHARGE_PLAN_MAX);if(long){e.setMessage("");e.setError(long);document.getElementById("dp-meds")?.focus();return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved).then(ok=>{if(ok)onPlanned?.();});}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <Field id="dp-date" label={t.expectedDate}><DateInput id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
-   <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} maxLength={300} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
-   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} maxLength={1800} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
-   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} maxLength={1800} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
+   <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
+   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} value={meds} aria-describedby="dp-left" aria-invalid={folded.length>DISCHARGE_PLAN_MAX||undefined} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
   </div>
+  <Left id="dp-left" lang={lang} length={folded.length} max={DISCHARGE_PLAN_MAX}/>
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts><Btn primary icon={Send} type="submit" busy={e.busy}>{t.savePlan}</Btn></Acts>
  </form>;
@@ -285,22 +292,23 @@ export function DischargeAuthorisationDrawn({lang:asked,start}:{lang?:Lang;start
  // Opened from the chart, the person signed in is proposed once as the one who authorises; the field stays theirs to change.
  useEffect(()=>{if(start&&mine&&!named.current){named.current=true;setAuthority(a=>a||mine);}},[start,mine]);
  const condWord=condition==="Improved"?t.improved:condition==="Unchanged"?t.unchanged:t.against;
- const planned=e.summary?.stage==="DISCHARGE_PLANNED";
+ const planned=e.summary?.stage==="DISCHARGE_PLANNED",summaryRoom=NOTE_MAX-(t.dischargeCondition+": "+condWord+"\n").length;
  const submit=async()=>{
   if(!e.patient||!e.encounter){e.setError(t.choosePatient);return;}
   if(!summary.trim()){e.setError(t.needSummary);return;}
+  const long=tooLong(lang,t.summary,summary.trim(),summaryRoom);if(long){e.setMessage("");e.setError(long);document.getElementById("da-summary")?.focus();return;}
   if(!authority.trim()){e.setError(t.needAuthority);return;}
   if(!planned){e.setError(t.planFirst);return;}
   if(!(await confirmAccessible(t.confirmAuthorise,lang,{title:t.authorise,confirmLabel:t.authorise,tone:"danger"})))return;
   e.setError("");e.setMessage("");
-  const text=t.dischargeCondition+": "+condWord+"\n"+summary.trim().slice(0,4000),written=e.encounter+"|"+text;
+  const text=t.dischargeCondition+": "+condWord+"\n"+summary.trim(),written=e.encounter+"|"+text;
   if(noted.current!==written){
    const note=await createNoteDraft(e.patient,e.encounter,text,e.ledger);
    if(!note.ok){e.setError(refusedWords(note.code,lang));return;}
    noted.current=written;
   }
   // The ward's "To authorise" list shows a proposed outcome: against advice is proposed while the visit is open, otherwise after the authorisation.
-  const stay={patientId:e.patient,encounterId:e.encounter},why=condWord+": "+summary.trim(),against=condition==="Against advice";
+  const stay={patientId:e.patient,encounterId:e.encounter},why=shortCopy(lang,condWord+": "+summary.trim(),STAY_REASON_MAX,"note"),against=condition==="Against advice";
   if(against){const left=await proposeStayOutcome(stay,"LEFT_AGAINST_ADVICE",why,e.ledger);if(!left.ok){e.setError(refusedWords(left.code,lang));return;}}
   const ok=await e.run("encounter.authorize_discharge",{authority:authority.trim()},t.noteSaved+" "+t.authorised);
   if(!ok)return;
@@ -314,7 +322,7 @@ export function DischargeAuthorisationDrawn({lang:asked,start}:{lang?:Lang;start
  return <form className={cx.card} aria-label={t.authorTitle} onSubmit={ev=>{ev.preventDefault();void submit();}} noValidate>
   {e.pickers}
   <div className={cx.formGrid}>
-   <div className={cx.full}><Field id="da-summary" label={t.summary}><textarea id="da-summary" className={cx.in} maxLength={4000} value={summary} onChange={ev=>setSummary(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="da-summary" label={t.summary}><textarea id="da-summary" className={cx.in} value={summary} aria-describedby="da-summary-left" aria-invalid={summary.trim().length>summaryRoom||undefined} onChange={ev=>setSummary(ev.target.value)}/><Left id="da-summary-left" lang={lang} length={summary.trim().length} max={summaryRoom}/></Field></div>
    <Field id="da-condition" label={t.dischargeCondition}><select id="da-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Improved">{t.improved}</option><option value="Unchanged">{t.unchanged}</option><option value="Against advice">{t.against}</option></select></Field>
    <Field id="da-authority" label={t.authority}><input id="da-authority" className={cx.in} maxLength={256} autoComplete="off" value={authority} onChange={ev=>setAuthority(ev.target.value)}/></Field>
   </div>

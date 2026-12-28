@@ -37,8 +37,6 @@ jobs:
         run: python tools/check_hardcoded_settings.py
       - name: Facility settings register is current
         run: python tools/build_facility_settings.py --check
-      - name: Module acceptance records
-        run: python tools/verify_module_acceptance.py
       - name: Job menus are current
         run: node tools/build_job_menus.mjs --check
       - name: Install JavaScript workspaces

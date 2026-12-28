@@ -20,6 +20,10 @@ const REFUSED:Record<string,Record<Lang,string>>={
  vehicles_unavailable:{en:"The fleet could not be read. Try again.",fr:"Le parc n’a pas pu être lu. Réessayez."},
  trips_unavailable:{en:"The trips could not be read. Try again.",fr:"Les trajets n’ont pas pu être lus. Réessayez."},
  trip_already_started:{en:"The trip of this assignment has already started. Open it in the list.",fr:"Le trajet de cette affectation a déjà commencé. Ouvrez-le dans la liste."},
+ vehicle_on_other_trip:{en:"This vehicle is still on trip {trip}. Choose another one, or finish that trip first.",fr:"Ce véhicule est encore sur le trajet {trip}. Choisissez-en un autre, ou terminez d’abord ce trajet."},
+ crew_on_other_trip:{en:"A person of this crew is still on trip {trip}. Make a new assignment with another crew, or finish that trip first.",fr:"Une personne de cet équipage est encore sur le trajet {trip}. Faites une nouvelle affectation avec un autre équipage, ou terminez d’abord ce trajet."},
+ patient_transfer_consent_required:{en:"This hospital asks for the patient’s consent to the transfer before the handover, and none is confirmed for this trip. Ask the transport office.",fr:"Cet hôpital demande le consentement du patient au transfert avant la remise, et aucun n’est confirmé pour ce trajet. Demandez au bureau des transports."},
+ receiving_facility_acceptance_required:{en:"This hospital asks for the acceptance of the receiving hospital before the handover, and none is confirmed for this trip. Ask the transport office.",fr:"Cet hôpital demande l’acceptation de l’hôpital receveur avant la remise, et aucune n’est confirmée pour ce trajet. Demandez au bureau des transports."},
  trip_not_found:{en:"No trip has this number. Choose it from the list.",fr:"Aucun trajet ne porte ce numéro. Choisissez-le dans la liste."},
  trip_reference_ambiguous:{en:"More than one trip has this number. Write its full reference.",fr:"Plusieurs trajets portent ce numéro. Écrivez sa référence complète."},
  cost_already_recorded:{en:"This cost is already recorded for this trip. For a second one of the same kind, write its receipt number.",fr:"Ce coût est déjà enregistré pour ce trajet. Pour un second du même type, écrivez le numéro de son reçu."},
@@ -44,7 +48,11 @@ const REFUSED:Record<string,Record<Lang,string>>={
 /** An emergency may go on with a written reason after one of these refusals (setting emergency_leaves_with_reason). */
 export const mayStillLeave=(code:string)=>/^vehicle_\w+_reason$/.test(code);
 export const UNFIT_WHY:Record<Lang,string>={en:"Emergency: why it leaves anyway (your name is kept with it)",fr:"Urgence : pourquoi il part quand même (votre nom est gardé avec)"};
-export const refusedWords=(code:string,lang:Lang):string|null=>Object.hasOwn(REFUSED,code)?REFUSED[code][lang]:null;
+/** The number of the other trip stands at the end of the code: it is written into the sentence. */
+export const refusedWords=(code:string,lang:Lang):string|null=>{
+ const [,base,trip]=/^((?:vehicle|crew)_on_other_trip)_([0-9A-F]{8})$/.exec(code)??[null,code,""];
+ return Object.hasOwn(REFUSED,base)?REFUSED[base][lang].replace("{trip}",trip):null;
+};
 
 export const R={
  en:{

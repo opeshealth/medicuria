@@ -193,3 +193,6 @@ test("nothing can be typed into the prescription or reconciliation form before t
  assert.match(editor,/const \[seeded,setSeeded\]=useState\(false\)/);
  assert.match(editor,/ setSeeded\(true\);\r?\n \/\/ eslint-disable-next-line react-hooks\/exhaustive-deps\r?\n \},\[\]\);/);
 });
+test("rules that are not set up name the page and the job that go on with it",()=>{
+ for(const code of ["rule_package_unconfigured","rule_evaluator_unconfigured"]){assert.match(errorText("en",code),/pharmacist.*First-day clinical set-up/i,code);assert.match(errorText("fr",code),/pharmacien.*Mise en service clinique/i,code);}
+});

@@ -25,7 +25,7 @@ import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentP
 import {identityCardPrintPath} from "../../../lib/print-bound/source-links";
 import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
 import {byDueDay,readPages} from "../../../lib/scheduling/pages";
-import {doctorRoomsFirst,roomLabel,roomWarning,usualRoom,withRoomStaff,type RoomStaff} from "../../../lib/consultation-rooms.mjs";
+import {doctorRoomsFirst,roomLabel,roomWarning,sexWarning,usualRoom,withRoomStaff,type RoomStaff} from "../../../lib/consultation-rooms.mjs";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {noticeRef,noticeSender,ownWords} from "../../../lib/app-shell/notice-words";
 import {readNamesTogether} from "../../../lib/registry/names-together";
@@ -36,11 +36,12 @@ import {useHospitalWords} from "../../../lib/triage/use-hospital-words";
 import {hospitalLabel,type HospitalWord} from "../../../lib/triage/hospital-words";
 import {sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {PatientPicker,WardPicker} from "../../shared-pickers/pickers";
+import {looksLikeTelephone,telephoneWords} from "../../../lib/registry/telephone.mjs";
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,wrongField,useFirstWrong,wrongCount,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {sendVisit,type VisitJob} from "./visit-job";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
@@ -91,7 +92,7 @@ const P={
  en:{retry:"Retry",total:"total",nothing:"Nothing yet",notYet:"Not connected: no service for this yet",loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",
   cancel:"Cancel",save:"Save",choose:"Choose",open:"Open",print:"Print",
   number:"Number",person:"Person",cameBy:"Came by",arrived:"Arrived",state:"State",action:"Action",service:"Service",payment:"Payment",patient:"Patient",born:"Born",phone:"Phone",
-  SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",toConfirm:"To confirm",atCashier:"At cashier",waiting:"Waiting",called:"Called",seen:"Seen",removed:"Removed",
+  SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",toConfirm:"To confirm",atCashier:"At cashier",checkingPay:"Payment being checked",waiting:"Waiting",called:"Called",seen:"Seen",removed:"Removed",
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
   cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Pay later needs an emergency visit and a reason",choosePay:"Choose how this visit is paid",chooseService:"Choose the service",sentCashier:"Sent to cashier",joinedQueue:"{n} joined the triage queue",
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
@@ -160,7 +161,7 @@ const P={
  fr:{retry:"Réessayer",total:"total",nothing:"Rien pour l’instant",notYet:"Non relié : pas encore de service pour cela",loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",
   cancel:"Annuler",save:"Enregistrer",choose:"Choisir",open:"Ouvrir",print:"Imprimer",
   number:"Numéro",person:"Personne",cameBy:"Venu par",arrived:"Arrivée",state:"État",action:"Action",service:"Service",payment:"Paiement",patient:"Patient",born:"Né(e) le",phone:"Téléphone",
-  SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",toConfirm:"À confirmer",atCashier:"À la caisse",waiting:"En attente",called:"Appelé",seen:"Vu",removed:"Retiré",
+  SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",toConfirm:"À confirmer",atCashier:"À la caisse",checkingPay:"Paiement en cours de vérification",waiting:"En attente",called:"Appelé",seen:"Vu",removed:"Retiré",
   arrivals:"Arrivées",arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
   cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Le paiement différé exige une visite d’urgence et un motif",choosePay:"Choisissez comment cette visite est payée",chooseService:"Choisissez le service",sentCashier:"Envoyé à la caisse",joinedQueue:"{n} est dans la file du triage",
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
@@ -288,17 +289,18 @@ function refusal(t:T,r:{status:number;error:string}){
 }
 
 /* Arrival steps, in the drawing's words. */
-type Step="toConfirm"|"atCashier"|"waiting"|"called"|"seen"|"removed";
+type Step="toConfirm"|"atCashier"|"checkingPay"|"waiting"|"called"|"seen"|"removed";
 export function stepOf(a:Arrival):Step{
  const s=receptionStage(a);   // arrival paymentState first, then the queue entry (arrivalStage)
- return s==="IDENTITY"?"toConfirm":s==="AWAITING_PAYMENT"?"atCashier":s==="CALLED"?"called":s==="COMPLETED"||s==="IN_CONSULTATION"?"seen":s==="CANCELLED"||s==="REMOVED"?"removed":"waiting";
+ return s==="IDENTITY"?"toConfirm":s==="AWAITING_PAYMENT"?"atCashier":s==="PAYMENT_UNREAD"?"checkingPay":s==="CALLED"?"called":s==="COMPLETED"||s==="IN_CONSULTATION"?"seen":s==="CANCELLED"||s==="REMOVED"?"removed":"waiting";
 }
 const STEPS:Step[]=["toConfirm","atCashier","waiting","called","seen","removed"];
 /* The drawing's badge(): Called and Seen are green, Removed is red, every other step is amber. */
 const toneOf=(s:Step):"ok"|"warn"|"urg"=>s==="seen"||s==="called"?"ok":s==="removed"?"urg":"warn";
 const arrivalsOf=(day:DayState)=>day.kind==="ready"?day.day.arrivals:[];
-/** The consultation that stands chosen: an emergency room is never the usual answer (the list is in alphabetical order, so it often comes first). */
-const usualPoint=(points:(ActivePoint&RoomStaff)[])=>usualRoom(points);
+/** The consultation that stands chosen: only the one a hospital has when it has a single one. With several the desk chooses: the first of the list stood
+ * ready and a man was sent to antenatal care (28 December 2026). */
+const onlyPoint=(points:(ActivePoint&RoomStaff)[])=>points.length===1?usualRoom(points):"";
 /** The rooms to choose from, those with a doctor first; the staff of a room is known only where this job may read the consultation points. */
 const pointsOf=(ctx:DeskCtx):(ActivePoint&RoomStaff)[]=>ctx.day.kind==="ready"?doctorRoomsFirst(withRoomStaff(ctx.day.day.points??[],ctx.points.kind==="ready"?ctx.points.points:null)):[];
 /** Said where a consultation must be chosen and none is open. Only when the service named the points: an older one that does not is not "none". */
@@ -307,6 +309,8 @@ function NeedPoint({ctx}:{ctx:DeskCtx}){
 }
 /** Said under the list when no doctor will see the patient in the chosen room. */
 const RoomNote=({rooms,chosen,lang}:{rooms:(ActivePoint&RoomStaff)[];chosen:string;lang:Lang})=>{const said=roomWarning(rooms,chosen,lang);return said?<p className="cx-note urg" role="status" data-room-without-doctor="">{said}</p>:null;};
+/** Asked under the list when the patient's sex and the service do not fit. A question, never a stop. */
+const SexNote=({rooms,chosen,sex,lang}:{rooms:ActivePoint[];chosen:string;sex?:string|null;lang:Lang})=>{const said=sexWarning(rooms,chosen,sex,lang);return <div role="status" className="rc-sex">{said&&<Note icon={TriangleAlert} tone="warn"><span data-reception-sex-service="">{said}</span></Note>}</div>;};
 /** "No connection" is said only when the computer has no network; a service that did not answer is a page that could not be read. */
 const noNetwork=()=>typeof navigator!=="undefined"&&navigator.onLine===false;
 function DayProblem({ctx,t}:{ctx:DeskCtx;t:T}){
@@ -488,6 +492,8 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
    :s==="toConfirm"?(canIdentify?<Go href={deskHref("identify","arrival="+encodeURIComponent(a.arrivalId))} icon={IdCard} primary data="identify">{t.confirm}</Go>
     :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
    :s==="atCashier"?<CashierState paymentState={a.paymentState??e?.paymentState} deferred={a.paymentDeferred===true} t={t} lang={ctx.lang}/>
+   /* Billing has not answered yet: nobody is called before it is known whether they must pay first. */
+   :s==="checkingPay"?<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button>
    :s==="waiting"?<>{qb("CALL",t.call,Bell,true)}<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button></>
    :s==="called"?<>{qb("CALL_AGAIN",t.callAgain,Bell)}{noAnswerButton&&qb("NO_ANSWER",t.noAnswer,UserX)}{qb("SENT_IN",t.goneIn,Check,true)}</>
    :<TicketButton a={a} label={t.ticket} lang={ctx.lang}/>}
@@ -544,11 +550,13 @@ type Question={questionId:string;pointId:string|null;answerKind:string;active:bo
 /** Gives a queue number to a person at the desk. A patient whose ticket at this point is still open keeps it instead of getting a second one. */
 function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|null,said?:string)=>void}){
  const lang=ctx.lang,points=pointsOf(ctx),patient=ctx.params.get("patient");
- const [name,setName]=useState(""),[phone,setPhone]=useState(""),[picked,setPoint]=useState<string|null>(null),point=picked??usualPoint(points),[why,setWhy]=useState("");
- const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [name,setName]=useState(""),[phone,setPhone]=useState(""),[picked,setPoint]=useState<string|null>(null),point=picked??onlyPoint(points),[why,setWhy]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[sex,setSex]=useState<string|null>(null);
+ const [wrong,setWrong]=useState<Partial<Record<"name"|"phone"|"point"|"why",string>>>({}),toWrong=useFirstWrong("[data-reception-card=walk-in]");
+ const fixed=(k:keyof typeof wrong)=>setWrong(x=>({...x,[k]:undefined}));
  const command=useRef<{key:string;id:string}|null>(null);
  // A registered patient comes by the record id alone: the name is read from the registry and never travels in the address.
- useEffect(()=>{if(!patient)return;let live=true;void readMatch(patient).then(m=>{if(live)setName(m.name??"");});return()=>{live=false;};},[patient]);
+ useEffect(()=>{if(!patient)return;let live=true;void readMatch(patient).then(m=>{if(live){setName(m.name??"");setSex(m.sex);}});return()=>{live=false;};},[patient]);
  // The reason is the answer to the point's first written question. Without such a question there is no place to keep it, so it is not asked for:
  // what a person types is never dropped in silence. While the questions could not be read it is asked, and nothing is sent until they are.
  const [questions,setQuestions]=useState<Question[]|null>(null);
@@ -557,9 +565,12 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  const asks=questions===null||!!written(questions);
  /** Checks for an open ticket, then asks for the number. The same details keep their command id, so a lost answer never gives two numbers. */
  async function add(){
-  if(!patient&&!name.trim()||!point||asks&&!why.trim()){setError(asks?t.walkNeed:t.walkNeedShort);return;}
+  const bad:typeof wrong={...(!patient&&!name.trim()?{name:t.needNames}:{}),...(phone.trim()&&!looksLikeTelephone(phone)?{phone:telephoneWords(lang)}:{}),
+   ...(!point?{point:t.chooseService}:{}),...(asks&&!why.trim()?{why:VISIT_WORD[lang].needWhy}:{})};
+  setWrong(bad);
+  if(Object.keys(bad).length){setError(!bad.name&&!bad.point&&!bad.why?"":asks?t.walkNeed:t.walkNeedShort);toWrong();return;}
   // Someone whose visit is still open keeps that ticket; one whose visit today has ended is given a new number.
-  const open=patient?arrivalsOf(ctx.day).find(a=>a.patientId===patient&&a.pointId===point&&["atCashier","waiting","called"].includes(stepOf(a))):undefined;
+  const open=patient?arrivalsOf(ctx.day).find(a=>a.patientId===patient&&a.pointId===point&&["atCashier","checkingPay","waiting","called"].includes(stepOf(a))):undefined;
   if(open){onDone(null,fill(t.hadTicket,{n:ticketNo(open.queueNumber)}));return;}
   setBusy(true);setError("");
   let all=questions;
@@ -577,20 +588,20 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  }
  return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
-  <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
-  <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
-  <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
-  <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
-  {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
+  <Field id="rx-walk-name" error={wrong.name} label={t.fullName}><input {...wrongField("rx-walk-name",wrong.name)} className="in" value={name} onChange={e=>{setName(e.target.value);fixed("name");}} autoComplete="off" aria-required readOnly={!!patient}/></Field>
+  <Field id="rx-walk-phone" error={wrong.phone} label={t.phoneOpt}><input {...wrongField("rx-walk-phone",wrong.phone)} className="in" type="tel" value={phone} onChange={e=>{setPhone(e.target.value);fixed("phone");}} autoComplete="off"/></Field>
+  <Field id="rx-walk-point" error={wrong.point} label={t.service}><select {...wrongField("rx-walk-point",wrong.point)} className="in" value={point} aria-required onChange={e=>{setPoint(e.target.value);fixed("point");}}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
+  <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/><SexNote rooms={points} chosen={point} sex={sex} lang={lang}/>
+  {asks?<Field id="rx-walk-why" error={wrong.why} label={t.visitReason}><input {...wrongField("rx-walk-why",wrong.why)} className="in" value={why} aria-required onChange={e=>{setWhy(e.target.value);fixed("why");}} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
 /* ---------------- Visit today: service, reason, visit type and payment, and one press ---------------- */
 const VISIT_WORD={
  en:{title:"Visit today",saveSend:"Save and send",saveOnly:"Save only",needWhy:"Write the reason for the visit",signs:"Write the reason without the signs < and >: they cannot be recorded.",finish:"Finish the rest",saveOnlySaid:" No visit was opened today.",
-  cashier:"{p} was sent to the cashier. Queue number {n}.",triage:"{p} is in the triage queue. Queue number {n}.",left:"The record is kept. Still missing: {m}. Press Finish the rest: nothing is recorded twice.",visit:"today's visit ({w})",consent:"the consent ({w})",
+  cashier:"{p} was sent to the cashier. Queue number {n}.",triage:"{p} is in the triage queue. Queue number {n}.",registered:"{p} is registered. Queue number {n}. The list shows where to go next.",left:"The record is kept. Still missing: {m}. Press Finish the rest: nothing is recorded twice.",visit:"today's visit ({w})",consent:"the consent ({w})",
   noAnswer:"no answer came",questions:"The questions of the consultation could not be read. Try again.",openRecord:"Open the record",next:"Next patient"},
  fr:{title:"Visite du jour",saveSend:"Enregistrer et envoyer",saveOnly:"Enregistrer seulement",needWhy:"Écrivez le motif de la visite",signs:"Écrivez le motif sans les signes < et > : ils ne peuvent pas être enregistrés.",finish:"Terminer le reste",saveOnlySaid:" Aucune visite n’a été ouverte aujourd’hui.",
-  cashier:"{p} a été envoyé à la caisse. Numéro {n}.",triage:"{p} est dans la file du triage. Numéro {n}.",left:"Le dossier est gardé. Il manque : {m}. Appuyez sur Terminer le reste : rien n’est enregistré deux fois.",visit:"la visite du jour ({w})",consent:"le consentement ({w})",
+  cashier:"{p} a été envoyé à la caisse. Numéro {n}.",triage:"{p} est dans la file du triage. Numéro {n}.",registered:"{p} est enregistré(e). Numéro {n}. La liste indique où aller ensuite.",left:"Le dossier est gardé. Il manque : {m}. Appuyez sur Terminer le reste : rien n’est enregistré deux fois.",visit:"la visite du jour ({w})",consent:"le consentement ({w})",
   noAnswer:"aucune réponse reçue",questions:"Les questions de la consultation n’ont pas pu être lues. Réessayez.",openRecord:"Ouvrir le dossier",next:"Patient suivant"}} as const;
 /** The phone as the arrival accepts it. The register also keeps two numbers or a word beside the number; the arrival refuses those, and there is no field to
  * correct them, so the visit then goes without a phone and the number stays in the record. */
@@ -598,20 +609,19 @@ const arrivalPhone=(raw:string)=>{const p=raw.replace(/[-./()]/g," ").replace(/ 
 /** Whether this job may open an arrival and send it on, now that the day is read. */
 const canSendVisit=(ctx:DeskCtx)=>ctx.day.kind==="ready"&&ctx.day.day.canRegister&&ctx.day.day.canIdentify;
 /** An open ticket of this patient at this consultation: nobody gets a second number. */
-const openTicket=(ctx:DeskCtx,patient:string,point?:string)=>arrivalsOf(ctx.day).find(a=>a.patientId===patient&&(!point||a.pointId===point)&&["atCashier","waiting","called"].includes(stepOf(a)));
+const openTicket=(ctx:DeskCtx,patient:string,point?:string)=>arrivalsOf(ctx.day).find(a=>a.patientId===patient&&(!point||a.pointId===point)&&["atCashier","checkingPay","waiting","called"].includes(stepOf(a)));
 /** The ways that lead from here, in one line: where the patient goes and the number. */
-/** The service says where the person went; only when it did not say does the choice made at the desk stand. */
-const toCashier=(pay:string,to?:"cashier"|"triage")=>to?to==="cashier":pay==="SEND_TO_CASHIER";
-const sentLine=(lang:Lang,name:string,pay:string,n:number,to?:"cashier"|"triage")=>fill(toCashier(pay,to)?VISIT_WORD[lang].cashier:VISIT_WORD[lang].triage,{p:name||"—",n:ticketNo(n)});
+/** The service says where the person went. When it did not say, the line does not guess: the list shows it. */
+const sentLine=(lang:Lang,name:string,n:number,to?:"cashier"|"triage")=>fill(VISIT_WORD[lang][to??"registered"],{p:name||"—",n:ticketNo(n)});
 /**
- * The choices of one visit. The usual answers stand ready (the first consultation, a new problem, the cashier); the reason is the patient's own words
- * and is never filled in. `ticket`: the arrival that already exists; its reason was asked when it was made.
+ * The choices of one visit. The usual answers stand ready (a new problem, the cashier); the service is chosen by the desk, and the reason is the patient's
+ * own words: neither is filled in. `ticket`: the arrival that already exists; its reason was asked when it was made.
  */
 function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
  const lang=ctx.lang,t=PL(lang),points=pointsOf(ctx);
  const [pick,setPoint]=useState<string|null>(null),[why,setWhy]=useState(""),[type,setType]=useState<string>(VISIT_CODES[0]),[pay,setPay]=useState<string>(PAY_CODES[0]),[later,setLater]=useState("");
  // A ticket already made for a room that has no doctor moves to one that has; when none has, it stays and the note says so.
- const point=pick??(ticket?points.some(p=>p.pointId===ticket.pointId)?usualRoom(points,ticket.pointId)||ticket.pointId:ticket.pointId:usualPoint(points));
+ const point=pick??(ticket?points.some(p=>p.pointId===ticket.pointId)?usualRoom(points,ticket.pointId)||ticket.pointId:ticket.pointId:onlyPoint(points));
  // The reason is the answer to the point's first written question. Without such a question there is no place to keep it, so it is not asked for:
  // what a person types is never dropped in silence. While the questions could not be read it is asked, and nothing is sent until they are.
  const [questions,setQuestions]=useState<Question[]|null>(null),read=useRef<Question[]|null>(null);
@@ -620,16 +630,19 @@ function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
  useEffect(()=>{if(wants)void readQuestions();},[wants]);
  const written=(all:Question[])=>all.filter(x=>x.active&&x.answerKind==="TEXT"&&(!x.pointId||x.pointId===point)).sort((a,b)=>a.position-b.position)[0];
  const asks=!ticket&&(questions===null||!!written(questions));
- /** What still stops the visit, in words; "" when it can be sent. Asked before anything is recorded. */
- async function problem():Promise<string>{
-  if(!point)return t.chooseService;
-  if(pay==="EMERGENCY_PAY_LATER"&&(type!=="EMERGENCY"||!later.trim()))return t.payLaterNeed;
+ const [wrong,setWrong]=useState<VisitWrong>({}),fixed=(k:keyof VisitWrong)=>setWrong(x=>x[k]?{...x,[k]:undefined}:x);
+ /** Everything that still stops the visit, each beside its own field; empty when it can be sent. Asked before anything is recorded. */
+ async function problems():Promise<VisitWrong>{
+  const w=VISIT_WORD[lang],bad:VisitWrong={};
+  if(!point)bad.point=t.chooseService;
   // The service refuses these signs ("fever > 39"). Said before anything is recorded.
-  if(/[<>]/.test(why+later))return VISIT_WORD[lang].signs;
-  if(ticket)return "";
-  const all=read.current??await readQuestions();
-  if(!all)return VISIT_WORD[lang].questions;
-  return written(all)&&!why.trim()?VISIT_WORD[lang].needWhy:"";
+  if(pay==="EMERGENCY_PAY_LATER"){if(type!=="EMERGENCY"||!later.trim())bad.later=t.payLaterNeed;else if(/[<>]/.test(later))bad.later=w.signs;}
+  if(!ticket){
+   const all=read.current??await readQuestions();
+   if(!all)bad.unread=w.questions;
+   if(/[<>]/.test(why))bad.why=w.signs;else if(all&&written(all)&&!why.trim())bad.why=w.needWhy;
+  }
+  setWrong(bad);return bad;
  }
  /** The visit as one piece of work for this patient. */
  function job(patientId:string,name:string,phone:string,language:string):VisitJob{
@@ -637,26 +650,31 @@ function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
   return {patientId,pointId:point,type,pay,later:later.trim(),arrival:ticket?{id:ticket.arrivalId,revision:ticket.revision,number:ticket.queueNumber,pointId:ticket.pointId}:null,
    ticket:ticket?null:{commandId:uuidV4(),pointId:point,name:name.trim()||"—",...(arrivalPhone(phone)?{phone:arrivalPhone(phone)}:{}),language,...(q?{answers:[{questionId:q.questionId,value:why.trim()}]}:{})}};
  }
- const clear=()=>{setPoint(null);setWhy("");setType(VISIT_CODES[0]);setPay(PAY_CODES[0]);setLater("");};
+ const clear=()=>{setWrong({});setPoint(null);setWhy("");setType(VISIT_CODES[0]);setPay(PAY_CODES[0]);setLater("");};
  /** "Emergency: pay later" exists only for an emergency, so choosing it says the visit is one. */
- const choosePay=(x:string)=>{setPay(x);if(x==="EMERGENCY_PAY_LATER")setType("EMERGENCY");};
- return {point,setPoint,why,setWhy,type,setType,pay,choosePay,later,setLater,asks,problem,job,clear,ticket};
+ const choosePay=(x:string)=>{setPay(x);fixed("later");if(x==="EMERGENCY_PAY_LATER")setType("EMERGENCY");};
+ return {point,setPoint:(x:string)=>{setPoint(x);fixed("point");},why,setWhy:(x:string)=>{setWhy(x);fixed("why");},type,setType:(x:string)=>{setType(x);fixed("later");},pay,choosePay,
+  later,setLater:(x:string)=>{setLater(x);fixed("later");},asks,problems,wrong,job,clear,ticket};
 }
+/** What stops a visit, by field; `unread` belongs to no field (the questions could not be read). */
+type VisitWrong=Partial<Record<"point"|"why"|"later"|"unread",string>>;
+/** The words near the button for a visit that cannot be sent yet; "" when it can. */
+const visitStop=(lang:Lang,bad:VisitWrong)=>{const n=[bad.point,bad.why,bad.later].filter(Boolean).length;return bad.unread??(n?wrongCount(lang,n):"");};
 type VisitChoice=ReturnType<typeof useVisitChoice>;
 /** The fields of a visit. A list with one entry is not asked; the reason for paying later shows only when that is chosen. */
-function VisitFields({ctx,t,visit:v,patient}:{ctx:DeskCtx;t:T;visit:VisitChoice;patient:string|null}){
+function VisitFields({ctx,t,visit:v,patient,sex}:{ctx:DeskCtx;t:T;visit:VisitChoice;patient:string|null;sex?:string|null}){
  const lang=ctx.lang,points=pointsOf(ctx),{asks}=v,own=v.ticket&&!points.some(p=>p.pointId===v.ticket!.pointId)?v.ticket:null;
  const earlier=useEarlierVisits(patient),seen=earlier?.visits.find(x=>x.pointId===v.point)??null;
  return <>
   <div className="cx-fields">
-   {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service}><select className="in" value={v.point} onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
+   {(points.length+(own?1:0)>1||!v.point)&&<Field id="rx-visit-point" error={v.wrong.point} label={t.service+" *"}><select id="rx-visit-point" {...wrongField("rx-visit-point",v.wrong.point)} className="in" value={v.point} aria-required onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{(!v.point||!own&&!v.ticket)&&<option value="">{t.choose}</option>}
     {own&&<option value={own.pointId}>{(lang==="fr"?own.pointNameFr:own.pointNameEn)||"—"}</option>}
     {points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>}
-   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={v.point} lang={lang}/>
-   {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
+   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={v.point} lang={lang}/><SexNote rooms={points} chosen={v.point} sex={sex} lang={lang}/>
+   {asks?<Field id="rx-visit-why" error={v.wrong.why} label={t.visitReason+" *"}><input id="rx-visit-why" {...wrongField("rx-visit-why",v.wrong.why)} aria-required className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
    <Field label={t.visitType}><select className="in" value={v.type} onChange={e=>v.setType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
    <Field label={t.payment}><select className="in" value={v.pay} onChange={e=>v.choosePay(e.target.value)} data-reception-payment-intent>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
-   {v.pay==="EMERGENCY_PAY_LATER"&&<Field label={t.payLater}><input className="in" maxLength={200} value={v.later} onChange={e=>v.setLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>}
+   {v.pay==="EMERGENCY_PAY_LATER"&&<Field id="rx-visit-later" error={v.wrong.later} label={t.payLater}><input {...wrongField("rx-visit-later",v.wrong.later)} aria-required className="in" maxLength={200} value={v.later} onChange={e=>v.setLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>}
   </div>
   {!asks&&!v.ticket&&<p className="cx-note">{t.reasonAtTriage}</p>}
   {seen&&earlier&&v.type!=="EMERGENCY"&&<div data-reception-seen-before=""><Note icon={Clock}>{fill(t.seenBefore,{d:showTime(seen.endedAt),p:seen.paymentState?payWords(seen.paymentState,lang):t.payUnknown,n:String(earlier.followUpDays)})}
@@ -671,28 +689,28 @@ function VisitToday({ctx,t,patient,name="",phone="",onDone,onClose}:{ctx:DeskCtx
  // An appointment of today that already names this patient is their arrival: no second one is made.
  const booked=arrivalsOf(ctx.day).find(a=>a.state==="AWAITING_IDENTITY"&&a.appointmentPatientId===patient)??null;
  const lang=ctx.lang,w=VISIT_WORD[lang],visit=useVisitChoice(ctx,booked);
- const [who,setWho]=useState({name,phone}),[busy,setBusy]=useState(false),[error,setError]=useState(""),kept=useRef<{key:string;job:VisitJob}|null>(null);
+ const [who,setWho]=useState<{name:string;phone:string;sex?:string|null}>({name,phone}),toWrong=useFirstWrong("[data-reception-card=visit-today]"),[busy,setBusy]=useState(false),[error,setError]=useState(""),kept=useRef<{key:string;job:VisitJob}|null>(null);
  // A registered patient comes by the record id alone: the name is read from the registry and never travels in the address.
- useEffect(()=>{if(name)return;let live=true;void readMatch(patient).then(m=>{if(live)setWho({name:m.name??"",phone:m.phone??""});});return()=>{live=false;};},[patient,name]);
+ useEffect(()=>{if(name)return;let live=true;void readMatch(patient).then(m=>{if(live)setWho({name:m.name??"",phone:m.phone??"",sex:m.sex});});return()=>{live=false;};},[patient,name]);
  const open=openTicket(ctx,patient);
  async function send(){
   if(busy)return;setBusy(true);setError("");
   try{
    const at=openTicket(ctx,patient,visit.point);
    if(at){onDone(fill(t.hadTicket,{n:ticketNo(at.queueNumber)}));return;}
-   const stop=await visit.problem();if(stop){setError(stop);return;}
+   const stop=visitStop(lang,await visit.problems());if(stop){setError(stop);toWrong();return;}
    // The arrival keeps its command until it is answered; the type and the payment may still be changed before the second step.
    const fresh=visit.job(patient,who.name,who.phone,lang),key=JSON.stringify([fresh.ticket?.pointId,fresh.ticket?.name,fresh.ticket?.answers]);
    if(kept.current&&(kept.current.job.arrival||kept.current.key===key)){const j=kept.current.job;j.pointId=fresh.pointId;j.type=fresh.type;j.pay=fresh.pay;j.later=fresh.later;}else kept.current={key,job:fresh};
    const r=await sendVisit(kept.current.job);
    if(!r.ok){setError(refusal(t,r.reply));return;}
-   kept.current=null;markSaved();forgetHalfDone();const text=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,who.name,fresh.pay,r.number,r.to);await ctx.read();onDone(text);
+   kept.current=null;markSaved();forgetHalfDone();const text=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,who.name,r.number,r.to);await ctx.read();onDone(text);
   }finally{setBusy(false);}
  }
  return <Card data="visit-today"><h2>{w.title}{who.name?" · "+who.name:""}</h2>
   {open&&<Note icon={Clock}>{fill(t.hadTicket,{n:ticketNo(open.queueNumber)})}</Note>}
   <Note>{t.askId}</Note>
-  <VisitFields ctx={ctx} t={t} visit={visit} patient={patient}/>
+  <VisitFields ctx={ctx} t={t} visit={visit} patient={patient} sex={who.sex}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   <Row end>{onClose&&<button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>}
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></Card>;
@@ -744,7 +762,10 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // "G-012 joined the triage queue" or "Sent to cashier", left by Confirm identity.
  const say=q.setSaid;
  useEffect(()=>{if(saidNext){say(saidNext);saidNext="";}},[say]);
- const todo=list.filter(a=>["toConfirm","atCashier"].includes(stepOf(a))).length;
+ const todo=list.filter(a=>["toConfirm","atCashier","checkingPay"].includes(stepOf(a))).length;
+ // While billing has not answered about somebody, the list is read again soon instead of at the next quarter of a minute.
+ const unread=list.some(a=>stepOf(a)==="checkingPay"),again=ctx.read;
+ useEffect(()=>{if(!unread)return;const timer=setTimeout(()=>void again(),4000);return()=>clearTimeout(timer);},[unread,ctx.day,again]);
  // As drawn, a day that cannot be shown replaces the whole page by its one card; the page name stays for screen readers.
  if(ctx.day.kind!=="ready")return <><h1 className="visually-hidden">{t.arrivals}</h1><DayProblem ctx={ctx} t={t}/><Said text={q.said}/></>;
  return <>
@@ -861,11 +882,12 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [matches,setMatches]=useState<Match[]|null|"loading"|"failed">(null);
  const [linked,setLinked]=useState<string|null>(ctx.params.get("patient")),[other,setOther]=useState(false),[picked,setPicked]=useState("");
  // Step 2 as drawn (V521), with the usual answers ready: a new problem, sent to the cashier.
- const visit=useVisitChoice(ctx,a),paymentIntent=visit.pay;
+ const visit=useVisitChoice(ctx,a);
  // An appointment, or a patient chosen on the page before, already says whose arrival this is: nobody is searched for and one press sends.
  const known=ctx.params.get("patient")??a?.appointmentPatientId??null,settled=!!linked&&linked===known,took=useRef(!!linked);
  useEffect(()=>{if(known&&!took.current){took.current=true;setLinked(known);}},[known]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false),[went,setWent]=useState<"cashier"|"triage"|undefined>();
+ const toWrong=useFirstWrong("[data-reception-identify-page]");
  const name=a?.declaredName?.trim()??"",phone=a?.declaredPhone?.trim()??"";
  // As drawn: records with the same name or the same phone number, each once, never a merged record.
  useEffect(()=>{let live=true;
@@ -887,14 +909,14 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  /** Confirms who the patient is and how the visit is paid. Paying later is accepted only for an emergency, with a reason. */
  async function send(){
   if(!linked)return;
-  const stop=await visit.problem();if(stop){setError(stop);return;}
+  const stop=visitStop(lang,await visit.problems());if(stop){setError(stop);toWrong();return;}
   setBusy(true);setError("");
   const r=await sendVisit(visit.job(linked,"","",lang));
   setBusy(false);
   if(r.ok){
    markSaved();forgetHalfDone();setDone(true);setWent(r.to);await ctx.read();
    // Back to Arrivals, which says where the person went (drawn).
-   saidNext=toCashier(paymentIntent,r.to)?t.sentCashier:fill(t.joinedQueue,{n:ticketNo(arrival.queueNumber)});
+   saidNext=r.to==="cashier"?t.sentCashier:r.to?fill(t.joinedQueue,{n:ticketNo(arrival.queueNumber)}):sentLine(lang,arrival.declaredName??"",arrival.queueNumber);
    ctx.go(deskHref("arrivals"));return;
   }
   setError(refusal(t,r.reply));if(r.reply.error==="stale_revision"||r.reply.error==="state_conflict")await ctx.read();
@@ -924,13 +946,13 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
     :<Note icon={UserRoundSearch} tone="warn">{t.noMatch}</Note>}
    {!linked&&<Row><Go href={register} icon={UserPlus}>{t.newPatient}</Go>
     <button type="button" className="button-secondary" aria-expanded={other} onClick={()=>setOther(!other)}><Search aria-hidden="true"/><span>{t.other}</span></button></Row>}
-   {!linked&&other&&<div className="rc-id-other"><PatientPicker id={"rx-identify-"+arrival.arrivalId} lang={lang} label={t.other} value={picked} onChange={v=>{setPicked(v);if(v)setLinked(v);}}/></div>}
+   {!linked&&other&&<div className="rc-id-other"><PatientPicker searchFirst id={"rx-identify-"+arrival.arrivalId} lang={lang} label={t.other} value={picked} onChange={v=>{setPicked(v);if(v)setLinked(v);}}/></div>}
   </Card>
   {linked&&<Card data="identify-2">
    <h2>{t.step2}</h2>
    <Note icon={Check} tone="ok" role="status">{t.record} {recordNumber(linked)}</Note>
-   {done?<Note icon={CircleCheck} tone="ok" role="status">{toCashier(paymentIntent,went)?t.sentCashier:t.joined}</Note>:<>
-    <VisitFields ctx={ctx} t={t} visit={visit} patient={linked}/>
+   {done?<Note icon={CircleCheck} tone="ok" role="status">{went==="cashier"?t.sentCashier:went?t.joined:sentLine(lang,arrival.declaredName??"",arrival.queueNumber)}</Note>:<>
+    <VisitFields ctx={ctx} t={t} visit={visit} patient={linked} sex={Array.isArray(matches)?matches.find(m=>m.patientId===linked)?.sex:null}/>
     <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void left()}><X aria-hidden="true"/><span>{t.patientLeft}</span></button>
      <button type="button" className="button-primary" disabled={busy} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></>}
   </Card>}
@@ -1005,6 +1027,12 @@ type Rest={id:string;name:string;phone:string;language:string;/** Today's visit,
  /** Whether a visit was asked for, and the line that says where the patient went. */visit:boolean;said:string;arrivalId:string};
 /** The arrivals page with today's visit open for this patient. The address carries the record id, never the name. */
 const walkInHref=(id:string)=>deskHref("arrivals","walkin=1&patient="+id);
+/** What is wrong in the registration form, by field. */
+type RegWrong=Partial<Record<"fn"|"gn"|"bk"|"dob"|"age"|"sex"|"lg"|"ph"|"kin"|"rel"|"kph"|"idt"|"idn"|"iss"|"cs",string>>;
+const DOCUMENT_FIELD={type:"idt",number:"idn",issuer:"iss"} as const;
+/** Asked once when the consent was left open. The same button then saves: care is never held up by it. */
+const CONSENT_OPEN={en:"Does the patient agree that this record is kept? Choose the answer, or press the same button again to save without it.",
+ fr:"Le patient accepte-t-il la tenue de ce dossier ? Choisissez la réponse, ou appuyez de nouveau sur le même bouton pour enregistrer sans elle."} as const;
 /** Registers a new patient. The registry is searched for the same person first; a possible match must be ruled out by the person at the desk. */
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
@@ -1016,12 +1044,21 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  useEffect(()=>{if(!touchedLg.current)setV(x=>({...x,lg:regSettings.registrationLanguage}));},[regSettings.registrationLanguage]);
  const [codes,setCodes]=useState<GovernedCode[]|null>(null),[msg,setMsg]=useState(""),[error,setError]=useState(""),[ok,setOk]=useState(""),[busy,setBusy]=useState(false);
  const [alike,setAlike]=useState<Match[]>([]);   // the records the duplicate check found, shown until the person at the desk decides
+ const [early,setEarly]=useState(false);        // those records were found while typing, by the name alone: they show beside the name
  const [waiting,setWaiting]=useState(false);     // the search limit was reached: the check is tried again by itself
- const typed=useRef(v),here=useRef(true);typed.current=v;
+ const typed=useRef(v),saving=useRef(false),here=useRef(true);typed.current=v;
  useEffect(()=>{here.current=true;return()=>{here.current=false;};},[]);
+ const [wrong,setWrong]=useState<RegWrong>({}),toWrong=useFirstWrong("[data-reception-register]");
+ const [consentAsked,setConsentAsked]=useState(false),consentBox=useRef<HTMLSelectElement>(null);
+ useEffect(()=>{if(consentAsked)consentBox.current?.focus();},[consentAsked]);
+ // Once saved, the top of the page says so with the queue number and the ticket: it is brought into view and takes the focus.
+ const [told,setTold]=useState(0),doneBox=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(!told)return;doneBox.current?.focus({preventScroll:true});doneBox.current?.scrollIntoView?.({block:"center"});},[told]);
  const command=useRef<{key:string;id:string}|null>(null);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
- const set=<K extends keyof Reg>(k:K)=>(x:Reg[K])=>{setV(s=>({...s,[k]:x,...(k==="fn"||k==="gn"||k==="dob"||k==="ph"?{notSame:false}:{})}));if(k==="fn"||k==="gn"||k==="dob"||k==="ph")setMsg("");setError("");};
+ const set=<K extends keyof Reg>(k:K)=>(x:Reg[K])=>{setV(s=>({...s,[k]:x,...(k==="fn"||k==="gn"||k==="dob"||k==="ph"?{notSame:false}:{})}));if(k==="fn"||k==="gn"||k==="dob"||k==="ph")setMsg("");setError("");
+  // A corrected field loses its mark at once, with the ones its answer settles: one name is enough, and how the birth is known decides date or age.
+  setWrong(x=>({...x,[k]:undefined,...(k==="fn"||k==="gn"?{fn:undefined,gn:undefined}:k==="bk"?{dob:undefined,age:undefined}:k==="idt"?{idn:undefined,iss:undefined}:k==="cs"?{kin:undefined,rel:undefined}:{})}));};
  // Register as a new patient (Confirm identity): the name and the phone the person gave. Read from the arrival, never from the address.
  const from=arrivalsOf(ctx.day).find(a=>a.arrivalId===arrival),given=from?.declaredPhone?.trim()??"",phoneFilled=useRef(false);
  const said=from?.declaredName?.trim()??"",nameFilled=useRef(false);
@@ -1047,7 +1084,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const left:string[]=[],saved=fill(t.saved,{m:recordNumber(p.id)});
   if(p.job){
    const job=p.job,r=await sendVisit(job);
-   if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,job.pay,r.number,r.to);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
+   if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,r.number,r.to);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
    else{
     left.push(fill(w.visit,{w:r.reply.status&&!LOST_CODE.test(r.reply.error)?refusal(t,r.reply):w.noAnswer}));
     // Refused before any arrival was made: the corrected choices go with a new command. Without an answer the same command is sent again.
@@ -1069,13 +1106,13 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const text=saved+(p.said?" "+p.said:p.visit?"":w.saveOnlySaid)+p.note+(p.missed.length?" "+t.partial+p.missed.join(", "):"");
   setOk(text);if(p.arrivalId)setSent({id:p.arrivalId,patient:p.id});
   if(p.said)void ctx.read();
-  if(left.length){setRest({...p,left});return;}
+  if(left.length){setRest({...p,left});setTold(n=>n+1);return;}
   setRest(null);
   // The arrival the person came with is finished on its own page when only the record was wanted, and the arrivals list goes on after "Save and send".
   if(arrival&&p.said&&!p.missed.length){saidNext=text;ctx.go(deskHref("arrivals"));}
   else if(arrival&&!p.visit){savedNotice={arrival,text};ctx.go(deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+p.id));}
   else if(!arrival&&!p.visit&&!withVisit&&!p.missed.length){saidNext=text;ctx.go(walkInHref(p.id));}
-  else document.getElementById("rx-reg-fn")?.focus();
+  else setTold(n=>n+1);
  }
  /** "Finish the rest": the visit takes the choices as they stand now; an arrival already made, or one whose answer was lost, is not made again. */
  async function goOn(){
@@ -1083,39 +1120,60 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setError("");
   const p:Rest={...rest};
   if(p.job){
-   const stop=p.again?await visit.problem():"";if(stop){setError(stop);return;}
+   const stop=p.again?visitStop(lang,await visit.problems()):"";if(stop){setError(stop);toWrong();return;}
    if(p.again){const now=visit.job(p.id,p.name,p.phone,p.language);p.job=p.job.arrival?{...now,arrival:p.job.arrival,ticket:null}:now;}
   }
   // An emptied detail is left out. A refused one goes with a new command, because its text may be another one now.
   p.parts=p.parts.flatMap(x=>{const f=x.refused?typedField(x):null,v=f?x.body[f].trim():"";return !x.refused?[x]:f&&!v?[]:[{label:x.label,body:{...x.body,...(f?{[f]:v}:{}),commandId:uuidV4()}}];});
   setBusy(true);try{await finishRest(p);}finally{setBusy(false);}
  }
+ // The same person is looked for as soon as the name and the date of birth are typed, not after the whole form is filled. Quiet when the search
+ // cannot answer: saving always makes the full check.
+ const wholeName=v.fn.trim()&&v.gn.trim()?(v.gn.trim()+" "+v.fn.trim()):"",bornOn=v.bk==="KNOWN"?isoOf(v.dob):null,resting=!!rest;
+ useEffect(()=>{
+  if(!wholeName||!bornOn||resting)return;let live=true;
+  const timer=setTimeout(()=>void searchRegistry(wholeName).then(found=>{
+   const same=(found??[]).filter(m=>m.status!=="MERGED"&&nameWords(m.name??"")===nameWords(wholeName));
+   // Saving, or an answer already given at the desk, goes first.
+   if(!live||!same.length||saving.current||typed.current.notSame)return;
+   setAlike(same);setEarly(true);setMsg(same.length>1?t.dupMany:fill(t.dupFound,{n:same[0].name||"—",m:recordNumber(same[0].patientId),d:dmy(same[0].dob)}));}),700);
+  return()=>{live=false;clearTimeout(timer);};
+ },[wholeName,bornOn,resting]);   // eslint-disable-line react-hooks/exhaustive-deps
  /** Checks the form, searches for duplicates, then registers. A failed search stops the save. Only an emergency goes on when the search limit is
   * reached, and the message then asks for a later check. */
  async function save(send:boolean){
   setError("");setOk("");setSent(null);
   const full=(v.gn.trim()+" "+v.fn.trim()).trim();
-  if(!full){setError(t.needNames);return;}
+  // Every wrong field is said at once, beside the field, so that the form is corrected in one go.
+  const bad:RegWrong={};
+  if(!full){bad.fn=t.needNames;bad.gn=t.needNames;}
   const dob=v.bk==="KNOWN"?isoOf(v.dob):null;
-  if(!v.sex){setError(t.needSex);return;}
-  if(!v.lg){setError(t.needLg);return;}
-  if(v.bk==="KNOWN"&&!dob){setError(t.badDob);return;}
-  if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130)){setError(t.badAge);return;}
-  if(!v.bk){setError(t.needBk);return;}
-  if(!v.cs&&consentRequired){setError(t.consentNeeded);return;}
+  if(!v.sex)bad.sex=t.needSex;
+  if(!v.lg)bad.lg=t.needLg;
+  if(v.bk==="KNOWN"&&!dob)bad.dob=t.badDob;
+  if(v.bk==="ESTIMATED_AGE"&&!(/^\d{1,3}$/.test(v.age.trim())&&Number(v.age)<=130))bad.age=t.badAge;
+  if(!v.bk)bad.bk=t.needBk;
+  if(v.ph.trim()&&!looksLikeTelephone(v.ph))bad.ph=telephoneWords(lang);
+  if(v.kph.trim()&&!looksLikeTelephone(v.kph))bad.kph=telephoneWords(lang);
+  if(!v.cs&&consentRequired)bad.cs=t.consentNeeded;
   // A child's consent names the parent or guardian (next of kin above). "Not possible now" or no answer is always accepted, so the desk never stops.
   const giver={ageYears:dob?ageFrom(dob):v.bk==="ESTIMATED_AGE"?Number(v.age):null,relativeName:v.kin,relationship:v.rel};
   const guardian=guardianProblem(v.cs,{...giver,underAge:guardianUnderAge},lang);
-  if(guardian){setError(guardian);return;}
+  if(guardian){if(v.cs==="given")bad.cs=guardian;else{if(!v.kin.trim())bad.kin=guardian;if(!v.rel.trim())bad.rel=guardian;}}
   const missing=documentProblem(docForm,{required:docRequired,later:docLater,issuerRequired:!!idCodes.find(c=>c.code===v.idt)?.issuerRequired});
-  if(missing){setError(problemText(missing,lang));document.getElementById(missing==="type"?"rx-reg-idt":missing==="number"?"rx-reg-idn":"rx-reg-iss")?.focus();return;}
+  if(missing)bad[DOCUMENT_FIELD[missing]]=problemText(missing,lang);
   // Asked before anything is recorded, so a missing reason never leaves a record without its visit.
-  const stop=send?await visit.problem():"";
-  if(stop){setError(stop);if(stop===w.needWhy)document.getElementById("rx-visit-why")?.focus();return;}
-  setBusy(true);let unchecked=false;
+  const visitBad:VisitWrong=send?await visit.problems():{};
+  setWrong(bad);
+  const n=Object.keys(bad).length+[visitBad.point,visitBad.why,visitBad.later].filter(Boolean).length;
+  if(n||visitBad.unread){setError([visitBad.unread,n?wrongCount(lang,n):""].filter(Boolean).join(" "));toWrong();return;}
+  // Consent left open is asked about once, and never in an emergency; a second press saves without it.
+  if(!v.cs&&!consentAsked&&!emergencyNow&&from?.visitType!=="EMERGENCY"){setConsentAsked(true);return;}
+  setBusy(true);saving.current=true;let unchecked=false;
   try{
    // The duplicate check reads the register before anything is created; a found record must be ruled out by the person at the desk.
-   if(!v.notSame){
+   // "A different person" said while typing was about the records shown then: the full check is still made, and only a record not shown yet stops.
+   if(!v.notSame||early){
     // The same name (same words, whatever the order, case or accents) or the same phone, as drawn: a date of birth is not needed, so an
     // age-only or unknown-birth registration is checked and saved too. The phone search reads six digits or more.
     // A search refused by the limit per minute is asked again for a few seconds; an emergency does not wait for it.
@@ -1136,18 +1194,20 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>ask(r=>searchRegistry(w,undefined,r)))):[];
     const near=nearRead.includes(null)?null:nearRead.flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full));
     const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await ask(r=>postSearch({phone:v.ph.trim()},r)):[];
-    const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
+    const ruledOut=v.notSame?alike.map(m=>m.patientId):[];
+    const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&!ruledOut.includes(m.patientId)&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
     setWaiting(false);
     if(!here.current)return;   // the page was left during the wait: nothing is saved behind the person's back
     if(typed.current!==v){setError(t.changedWhileChecking);return;}
     // An emergency is registered whatever the search limit says; the message asks to look for a second record later.
     unchecked=found===null&&limited&&emergency;
     if(found===null&&!unchecked){setError(limited?t.searchLimited:t.searchFailed);return;}
-    if(found?.length){const m=found[0];setAlike(found);setMsg(found.length>1?t.dupMany:fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
+    if(found?.length){const m=found[0];setEarly(false);setV(x=>({...x,notSame:false}));setAlike(found);setMsg(found.length>1?t.dupMany:fill(t.dupFound,{n:m.name||"—",m:recordNumber(m.patientId),d:dmy(m.dob)}));return;}
    }
    const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};
    const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
    const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
+   const about=r.ok?null:documentRefusal(r.error,lang);if(about)setWrong({[DOCUMENT_FIELD[about.field]]:about.text});
    if(!r.ok){setError(refusedWith(t.refused,r.error,documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
    const id=r.data.patientId;command.current=null;
    const extras:[string,Record<string,string>|null][]=[];
@@ -1168,56 +1228,63 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const job=send?visit.job(id,full,v.ph,v.lg):null;
    // The record exists from here on: the form is empty for the next person, and whatever fails below is finished with one button.
    if(!send||!job)visit.clear();
-   setV(reg0);setMsg("");setAlike([]);
+   setV(reg0);setMsg("");setAlike([]);setEarly(false);setWrong({});setConsentAsked(false);
    forgetHalfDone();
    markSaved();  // the patient is registered (2xx); parts that missed are reported, not left as unsaved edits
    setOk(fill(t.saved,{m:recordNumber(id)}));
    await finishRest({id,name:full,phone:v.ph,language:v.lg,job,parts,consent:request?{key:uuidV4(),request}:null,missed,note:unchecked?t.notChecked:"",visit:send,said:"",arrivalId:"",again:false});
-  }finally{setBusy(false);setWaiting(false);}
+  }finally{saving.current=false;setBusy(false);setWaiting(false);}
  }
+ const wrongIn=(k:string)=>wrong[k as keyof RegWrong];
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"rel"|"kph"|"old"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
-  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+  <Field id={"rx-reg-"+k} error={wrongIn(k)} label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} {...wrongField("rx-reg-"+k,wrongIn(k))} className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} {...(extra?.disabled?{"aria-describedby":"rx-reg-"+k+"-why"}:{})}/></Field>;
+ const consentOpen=consentAsked&&!v.cs&&!consentRequired&&!busy;
  /** The arrival just sent, once the list of the day shows it: its ticket can be printed here. */
  const sentTicket=sent&&arrivalsOf(ctx.day).find(a=>a.arrivalId===sent.id)||null;
- return <UnsavedScope lang={ctx.lang}><div data-reception-register>
-  <Head icon={UserPlus} title={t.register} sub={t.registerSub} acts={<Go href="/workforce/triage/emergency-intake" icon={AlertOctagon} data="unknown-patient">{t.unknownPatient}</Go>}/>
-  <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
-   {text("fn",t.family)}{text("gn",t.given)}{text("al",t.aka)}
-   <Field label={t.dobIs}><select className="in" value={v.bk} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="">{t.choose}</option><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
-   {text("dob",t.dob)}{text("age",t.age,"number")}
-   <Field label={t.sex}><select className="in" value={v.sex} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
-   <Field label={t.language}><select className="in" value={v.lg} onChange={e=>{touchedLg.current=true;set("lg")(e.target.value as Reg["lg"]);}}><option value="">{t.choose}</option><option value="en">{t.english}</option><option value="fr">Français</option></select></Field>
-  </div></Card>
-  <Card data="contact"><h2>{t.contact}</h2><div className="cx-fields">
-   {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("rel",t.relation)}{text("kph",t.kinPhone,"tel")}
-  </div>
-  <PatientPicker id="rx-reg-parent" lang={lang} label={PARENT_WORD[lang].label} value={v.parent} onChange={x=>set("parent")(x)}/></Card>
-  <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
-   <Field label={t.idDoc+(docRequired?" *":"")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
-   {text("old",t.oldFile)}
-   {v.idt!==NO_DOCUMENT&&<>{text("idn",t.docNumber+(isDocument(v.idt)?" *":""))}{text("iss",t.issuedBy)}</>}
-   <Field label={t.consent+(consentRequired?" *":"")}><select className="in" value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
-  </div></Card>
-  {withVisit&&<Card data="visit-today"><h2>{w.title}</h2><VisitFields ctx={ctx} t={t} visit={visit} patient={null}/></Card>}
-  <Note icon={IdCard}>{t.ohnNote}</Note>
-  {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
+ /** The records that may be the same person, with the way to use one or to say that it is somebody else. */
+ const likely=msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
    <label className="rc-tick"><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label>
    {alike.length>0&&<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th scope="col">{t.record}</th><th scope="col">{t.born}</th><th scope="col">{t.phone}</th><th scope="col">{t.action}</th></tr></thead>
     <tbody>{alike.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
      <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?"≈ "+m.age:"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
-     <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>}</div>}
-  {waiting&&<Note icon={Clock} tone="warn" role="status">{t.searchWaiting}</Note>}
-  {error&&<p className="cx-note urg" role="alert">{error}</p>}
+     <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>}</div>;
+ return <UnsavedScope lang={ctx.lang}><div data-reception-register>
+  <Head icon={UserPlus} title={t.register} sub={t.registerSub} acts={<Go href="/workforce/triage/emergency-intake" icon={AlertOctagon} data="unknown-patient">{t.unknownPatient}</Go>}/>
+  {/* What was saved stands at the top, with the queue number and the ticket: under the emptied form nobody saw it. */}
+  <div ref={doneBox} tabIndex={-1} className="rc-done" data-reception-done="">
   {ok&&<Note icon={CircleCheck} tone="ok" role="status">{ok}</Note>}
   {sentTicket&&<Row><TicketButton a={sentTicket} label={t.printTicket} lang={lang}/></Row>}
   {rest&&<div role="alert" data-reception-rest={rest.id}><Note icon={TriangleAlert} tone="urg">{fill(w.left,{m:rest.left.join("; ")})}</Note>
    {rest.parts.some(p=>p.refused&&typedField(p))&&<div className="cx-fields">{rest.parts.map((p,i)=>{const f=p.refused?typedField(p):null;return f&&<Field key={i} label={p.label}><input className="in" value={p.body[f]} autoComplete="off" spellCheck={false} disabled={busy} data-reception-rest-part={p.body.kind}
      onChange={e=>{const v=e.target.value;setRest(x=>x&&{...x,parts:x.parts.map((q,n)=>n===i?{...q,body:{...q.body,[f]:v}}:q)});}}/></Field>;})}</div>}
-   <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>{setRest(null);setOk("");setError("");visit.clear();}}><UserPlus aria-hidden="true"/><span>{w.next}</span></button>
+   <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>{setRest(null);setOk("");setError("");setWrong({});visit.clear();}}><UserPlus aria-hidden="true"/><span>{w.next}</span></button>
     <Go href={deskHref("patients","patient="+encodeURIComponent(rest.id))} icon={Folder}>{w.openRecord}</Go>
     <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void goOn()} data-reception-consent-retry data-reception-finish-rest><RotateCcw aria-hidden="true"/><span>{w.finish}</span></button></Row></div>}
-  <Row end><button type="button" className="button-secondary" disabled={!!rest} onClick={()=>{setV(reg0);setMsg("");setError("");setOk("");visit.clear();}}><Eraser aria-hidden="true"/><span>{t.clear}</span></button>
+  </div>
+  <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
+   {text("fn",t.family)}{text("gn",t.given)}{text("al",t.aka)}
+   <Field id="rx-reg-bk" error={wrong.bk} label={t.dobIs}><select {...wrongField("rx-reg-bk",wrong.bk)} className="in" aria-required value={v.bk} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="">{t.choose}</option><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
+   {text("dob",t.dob)}{text("age",t.age,"number")}
+   <Field id="rx-reg-sex" error={wrong.sex} label={t.sex}><select {...wrongField("rx-reg-sex",wrong.sex)} className="in" aria-required value={v.sex} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
+   <Field id="rx-reg-lg" error={wrong.lg} label={t.language}><select {...wrongField("rx-reg-lg",wrong.lg)} className="in" aria-required value={v.lg} onChange={e=>{touchedLg.current=true;set("lg")(e.target.value as Reg["lg"]);}}><option value="">{t.choose}</option><option value="en">{t.english}</option><option value="fr">Français</option></select></Field>
+  </div>{early&&likely}</Card>
+  <Card data="contact"><h2>{t.contact}</h2><div className="cx-fields">
+   {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("rel",t.relation)}{text("kph",t.kinPhone,"tel")}
+  </div>
+  <PatientPicker searchFirst id="rx-reg-parent" lang={lang} label={PARENT_WORD[lang].label} value={v.parent} onChange={x=>set("parent")(x)}/></Card>
+  <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
+   <Field id="rx-reg-idt" error={wrong.idt} label={t.idDoc+(docRequired?" *":"")}><select id="rx-reg-idt" {...wrongField("rx-reg-idt",wrong.idt)} className="in" value={v.idt} aria-required={docRequired} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
+   {text("old",t.oldFile)}
+   {v.idt!==NO_DOCUMENT&&<>{text("idn",t.docNumber+(isDocument(v.idt)?" *":""))}{text("iss",t.issuedBy)}</>}
+   <Field id="rx-reg-cs" error={wrong.cs} label={t.consent+(consentRequired?" *":"")}><select ref={consentBox} {...wrongField("rx-reg-cs",wrong.cs)} {...(consentOpen?{"aria-describedby":"rx-reg-cs-open"}:{})} className="in" aria-required={consentRequired||undefined} value={v.cs} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
+  </div>{consentOpen&&<div id="rx-reg-cs-open" data-reception-consent-open=""><Note tone="warn">{CONSENT_OPEN[lang]}</Note></div>}</Card>
+  {withVisit&&<Card data="visit-today"><h2>{w.title}</h2><VisitFields ctx={ctx} t={t} visit={visit} patient={null} sex={v.sex}/></Card>}
+  <Note icon={IdCard}>{t.ohnNote}</Note>
+  {!early&&likely}
+  {waiting&&<Note icon={Clock} tone="warn" role="status">{t.searchWaiting}</Note>}
+  {error&&<p className="cx-note urg" role="alert">{error}</p>}
+  <Row end><button type="button" className="button-secondary" disabled={!!rest} onClick={()=>{setV(reg0);setMsg("");setError("");setOk("");setWrong({});setConsentAsked(false);visit.clear();}}><Eraser aria-hidden="true"/><span>{t.clear}</span></button>
    <button type="button" className={withVisit?"button-secondary":"button-primary"} disabled={busy||!!rest} onClick={()=>void save(false)} data-reception-save-patient><Check aria-hidden="true"/><span>{withVisit?w.saveOnly:t.savePatient}</span></button>
    {withVisit&&<button type="button" className="button-primary" disabled={busy||!!rest} aria-busy={busy||undefined} onClick={()=>void save(true)} data-reception-save-send><Send aria-hidden="true"/><span>{w.saveSend}</span></button>}</Row>
  </div></UnsavedScope>;
@@ -1772,10 +1839,10 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   return()=>{live=false;};},[idKey,mayHid]);
  const cols:Col<Match>[]=[
   {t:t.patient,f:p=><Who name={p.name||"—"} sub={[recordNumber(p.patientId),sexShort(p.sex,lang)].filter(Boolean).join(" · ")}/>,sort:p=>p.name??""},
-  {t:t.born,f:p=><span className="rc-line">{bornText(t,p)}</span>,sort:p=>p.dob??""},
-  {t:t.phone,f:p=><span className="rc-line">{p.phone||"—"}</span>},
+  {t:t.born,f:p=><span className="rc-line">{bornText(t,p)}</span>,sort:p=>p.dob??"",inPanel:true},
+  {t:t.phone,f:p=><span className="rc-line">{p.phone||"—"}</span>,inPanel:true},
   // The drawn pill; the number OHN issued stays under it. A number whose link still waits for its second person is "proposed", not "Linked". "?" is an answer that could not be read: a dash, never "Not linked".
-  {t:t.healthId,f:p=>{const h=hid[p.patientId];return <span data-patient-health-id>{h===undefined||h==="?"?"—":h?<>{hidWaits[p.patientId]?<Pill tone="warn">{t.proposed}</Pill>:<Pill tone="ok">{t.linkedOhn}</Pill>}<small>{h}</small></>:<Pill tone="warn">{t.notLinkedOhn}</Pill>}</span>;}},
+  {t:t.healthId,f:p=>{const h=hid[p.patientId];return <span data-patient-health-id>{h===undefined||h==="?"?"—":h?<>{hidWaits[p.patientId]?<Pill tone="warn">{t.proposed}</Pill>:<Pill tone="ok">{t.linkedOhn}</Pill>}<small>{h}</small></>:<Pill tone="warn">{t.notLinkedOhn}</Pill>}</span>;},inPanel:true},
   {t:t.state,f:p=><><Pill tone={statusTone(p.status)}>{STATUS_WORD(t,p.status)}</Pill>{follow?.bySubject[p.patientId]&&<> <FollowPill f={follow.bySubject[p.patientId]} t={t}/></>}</>,sort:p=>p.status??""},
   {t:t.action,f:p=><button type="button" className="button-secondary" onClick={()=>setSel(p.patientId)}><Folder aria-hidden="true"/><span>{t.openRecord}</span></button>}];
  return <>
@@ -2310,7 +2377,11 @@ function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const prov=ctx.loaded?.provisional;
  // The server's uncapped total (the list is one page); a body without it falls back to the rows read.
  const provBody=prov?.phase==="ready"?prov.body as {items?:unknown;total?:unknown}:null;
- const provItems=provBody&&Array.isArray(provBody.items)?(Number.isSafeInteger(provBody.total)?provBody.total as number:provBody.items.length):null;
+ const provListed=provBody&&Array.isArray(provBody.items)?(Number.isSafeInteger(provBody.total)?provBody.total as number:provBody.items.length):null;
+ // That list holds only the records registered with a reason for being provisional. The Patients page counts every provisional record: the task
+ // says the same number, or it stood as Done while two records were still provisional (28 December 2026).
+ const recs=useRead<RecordCounts>(prov||ctx.can?.("M01")?"/api/registry/proxy/counts":null,0,isRecordCounts).state;
+ const provItems=recs.phase==="ready"?Math.max(recs.data.byState.PROVISIONAL??0,provListed??0):provListed||null;
  const [addOpen,setAddOpen]=useState(false),[wardId,setWardId]=useState(""),[deptTick,setDeptTick]=useState(0),[added,setAdded]=useState<string[]>([]);
  const {said,setSaid}=useSaid(),desk=useDeskTasks(ctx,t,deptTick,setSaid);
  // m01.reception.consentRemindersOnTasks: the drawing shows no consent reminders here; the follow-ups themselves stay open and the Patients list marks them.
@@ -2420,7 +2491,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <SheetButton label={t.printHandover} lang={ctx.lang} disabled={!read} make={(l):DeskSheet=>{const x=PL(l),head=[x.time,x.noteSheet,x.byCol,x.state],lines=rows.map(n=>[time(n.createdAt),n.body,nameOf(n.senderId),wordOf(n,x)]);
     return {title:x.handoverSheet,file:slug("handover"),period:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
      // The drawn sheet prints the table and, under it, the two figures of the desk.
-     facts:[[x.waitingDesk,nowAt("toConfirm","atCashier")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
+     facts:[[x.waitingDesk,nowAt("toConfirm","atCashier","checkingPay")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
   <Said text={said}/>
   {showForm&&<div data-reception-card="handover-add"><FormCard title={t.addNoteTitle} data="handover-add"
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>

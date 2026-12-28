@@ -32,3 +32,16 @@ export function roomWarning(rooms,chosen,lang){
  if(all.length&&all.every(r=>hasDoctor(r)===false))return w.nowhere;
  return hasDoctor(all.find(r=>r.pointId===chosen))===false?w.here:"";
 }
+/* What a room is for, read from its names: pregnancy and women's care, or men's care. A hospital names its rooms itself, so this only ever asks. */
+const FOR_WOMEN=/ant[eé]-?natal|pr[eé]-?natal|matern|obst[eé]t|gyna?[eé]co|\bANC\b|\bCPN\b/i,FOR_MEN=/androlog|prostat/i;
+/** The question under the list when the patient's sex and the chosen room do not fit (a man in antenatal care), or "". It never stops anybody. */
+export function sexWarning(rooms,chosen,sex,lang){
+ const room=(rooms??[]).find(r=>r.pointId===chosen);
+ if(!room)return "";
+ const names=[room.nameEn,room.nameFr].join(" "),fr=lang==="fr",name=fr?room.nameFr:room.nameEn;
+ if(sex==="male"&&FOR_WOMEN.test(names))return fr?`Ce patient est de sexe masculin et « ${name} » reçoit d’habitude des femmes. Vérifiez le sexe et le service ; vous pouvez quand même continuer.`
+  :`This patient is male, and ${name} is usually for women. Check the sex and the service; you can still continue.`;
+ if(sex==="female"&&FOR_MEN.test(names))return fr?`Cette patiente est de sexe féminin et « ${name} » reçoit d’habitude des hommes. Vérifiez le sexe et le service ; vous pouvez quand même continuer.`
+  :`This patient is female, and ${name} is usually for men. Check the sex and the service; you can still continue.`;
+ return "";
+}

@@ -538,6 +538,15 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
   <PointWizard key={mode.edit?.pointId??"new"} point={mode.edit} waiting={mode.edit?waitingAt(mode.edit.pointId):0} points={points.kind==="ready"?points.points:[]} lang={lang} t={w} onDone={m=>{setMode(null);if(m)setSaved(m);void load();}}/>
  </Home>;
  const staffOf=(p:Point,doctor:boolean)=>(p.staff??[]).filter(s=>(s.role==="DOCTOR")===doctor).map(s=>s.displayName).join(", ");
+ /** One doctor and one nurse read as drawn. A room with more says how many, and the names open under it: written out they ran off the page. */
+ const staffCell=(p:Point)=>{
+  const all=p.staff??[],doctors=all.filter(s=>s.role==="DOCTOR").length,nurses=all.length-doctors;
+  if(!doctors)return <Pill tone="warn">{t.noDoctor}</Pill>;
+  const names=<><b>{staffOf(p,true)}</b><small>{staffOf(p,false)||t.noStaff}</small></>;
+  if(doctors<2&&nurses<2)return names;
+  const n=(k:number,one:string)=>k+" "+one+(k===1?"":"s"),words=[n(doctors,lang==="fr"?"médecin":"doctor"),nurses?n(nurses,lang==="fr"?"infirmier":"nurse"):""].filter(Boolean).join(" · ");
+  return <details className="rc-staff" data-point-staff={p.pointId}><summary>{words}</summary>{names}</details>;
+ };
  /** Poster, Door card, Edit and Close/Open. A closed point prints too, as drawn; only a point without a QR code cannot. */
  const acts=(p:Point)=>{const printable=!!p.qrToken;return <div className="rc-row-acts" data-point={p.pointId}>
   <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:t.noQr} onClick={()=>setPrint({point:p,sheet:"poster"})} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span>{!printable&&<span className="visually-hidden"> ({t.noQr})</span>}</button>
@@ -550,7 +559,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
  const cols:Col<Point>[]=[
   {t:t.point,f:p=><><b>{nameOf(p)}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,deptOf(p)].filter(Boolean).join(" · ")}</small></>,sort:nameOf},
   {t:t.place,f:p=>placeOf(p)||t.notSet,sort:placeOf},
-  {t:t.doctorNurse,f:p=>staffOf(p,true)?<><b>{staffOf(p,true)}</b><small>{staffOf(p,false)||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>},
+  {t:t.doctorNurse,f:staffCell},
   {t:t.state,f:p=><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill>},
   {t:t.action,f:acts}];
  return <Home data-reception-home data-reception-view="points">

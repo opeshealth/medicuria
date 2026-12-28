@@ -139,9 +139,10 @@ function orderBody(e:Editor):Record<string,unknown>|null{
  if(!e.diagnosis.trim()&&!e.indication.trim())return null;
  if(![e.routeSystem,e.routeCode,e.freqSystem,e.freqCode].every(x=>x.trim()))return null;
  const dose=quantityBody(e.dose,e.unitSystem,e.unitCode),duration=quantityBody(e.duration,e.durationSystem,e.durationUnit),dispense=quantityBody(e.dispense,e.dispenseSystem,e.dispenseUnit),weight=quantityBody(e.weight,e.weightSystem,e.weightUnit);
- if(!dose||duration===undefined||dispense===undefined||weight===undefined)return null;
+ // The pharmacy counts out and charges a quantity: without one the prescription never reaches its queue.
+ if(!dose||!dispense||duration===undefined||weight===undefined)return null;
  return {patientId:e.patient.trim(),encounterId:e.encounter.trim(),formularyEntryId:e.entry.trim(),formularyVersion:Number(e.entryVersion),priority:e.priority,dose,route:{system:e.routeSystem.trim(),code:e.routeCode.trim()},frequency:{system:e.freqSystem.trim(),code:e.freqCode.trim()},asNeeded:e.asNeeded,
-  ...(duration?{duration}:{}),...(dispense?{dispenseQuantity:dispense}:{}),...(e.diagnosis.trim()?{indicationDiagnosisId:e.diagnosis.trim()}:{}),...(e.indication.trim()?{indicationText:e.indication.trim()}:{}),...(weight?{weight}:{})};
+  ...(duration?{duration}:{}),dispenseQuantity:dispense,...(e.diagnosis.trim()?{indicationDiagnosisId:e.diagnosis.trim()}:{}),...(e.indication.trim()?{indicationText:e.indication.trim()}:{}),...(weight?{weight}:{})};
 }
 function lineBody(l:Line):Record<string,unknown>|null{
  const ref=l.formularyEntryId.trim(),rep=l.reportedText.trim();
@@ -169,8 +170,6 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [doseTimes,setDoseTimes]=useState<string[]>([""]);
  const [override,setOverride]=useState("");const [action,setAction]=useState("HOLD");const [reasonCode,setReasonCode]=useState("");const [effectiveAt,setEffectiveAt]=useState("");const [rejectReason,setRejectReason]=useState("");
  // A command id survives a lost response, so a retry replays instead of acting twice (architecture T02).
- /** The prescription the doctor was told will not reach the pharmacy (no quantity to dispense); pressing again saves it all the same. */
- const withoutPharmacy=useRef("");
  const pending=useRef<Record<string,string>>({});
  const router=useRouter();
  const [autoOrder,setAutoOrder]=useState("");
@@ -469,7 +468,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     onChange={next=>{if(next.patient!==editor.patient){setCreated(null);setEditor({...blankEditor(),patient:next.patient,encounter:next.encounter});}else setEditor(x=>({...x,encounter:next.encounter}));}}/>}
    {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div className={styles.notice} role="status" aria-live="polite"><strong>{W.summary[lang]}</strong>
     <p style={wrap}>{[editor.dose&&(editor.dose+" "+editor.unitCode).trim(),editor.routeCode&&t("routeCode")+": "+routeWords(editor.routeCode,lang),editor.freqCode&&t("freqCode")+": "+editor.freqCode,editor.asNeeded?t("asNeeded"):null,editor.duration&&(W.forDuration[lang]+" "+editor.duration+" "+editor.durationUnit).trim(),editor.indication].filter(Boolean).join(" · ")}</p></div>}
-   <form className="form-stack" noValidate inert={!seeded} onSubmit={e=>{e.preventDefault();void run(async()=>{const unclear=askClearNumber(editor.dose,lang==="fr")??askClearNumber(editor.dispense,lang==="fr");if(unclear)return setError(unclear);const b=orderBody(editor);if(!b)return setError(t("invalid"));if(!editor.dispense.trim()&&withoutPharmacy.current!==JSON.stringify(editor)){withoutPharmacy.current=JSON.stringify(editor);return setError(lang==="fr"?"Il n’y a pas de quantité à délivrer : la pharmacie ne recevra pas cette ordonnance. Ajoutez la quantité, ou appuyez de nouveau sur Enregistrer pour la garder sans la pharmacie.":"There is no quantity to dispense: the pharmacy will not receive this prescription. Add the quantity, or press Save again to keep it without the pharmacy.");}const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));
+   <form className="form-stack" noValidate inert={!seeded} onSubmit={e=>{e.preventDefault();void run(async()=>{const unclear=askClearNumber(editor.dose,lang==="fr")??askClearNumber(editor.dispense,lang==="fr");if(unclear)return setError(unclear);if(!editor.dispense.trim())return setError(t("needsQuantity"));const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));
     // The same press asks for the safety check and opens the signing page with this order. A check that could not run leaves the draft here with its reason.
     const checked=await send<{outcome:string}>("assess","assess/"+z.orderId,{ifVersion:z.version});if(checked){handOff({order:z.orderId});router.push(here("M08-S04"));}}});}}><RequiredNote lang={lang}/>
     <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version,pack="")=>{setFormulation(pack);setEditor(x=>({...x,entry,entryVersion:version,routeSystem:"",routeCode:""}));}}/>
@@ -483,7 +482,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {inBed!==false&&!editor.asNeeded&&<FirstDoseChoice id="e-first" lang={lang} frequency={editor.freqCode} priority={editor.priority} onPriority={set("priority")}/>}
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
      <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker kind="duration" id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
-     <Field id="e-q" lang={lang} numeric wide label={(editor.dispenseUnit===""||editor.dispenseUnit===PACK_UNIT)&&packFieldLabel(formulation,lang)||t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} preset={editor.dispense.trim()?PACK_UNIT:undefined} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/>
+     <Field id="e-q" lang={lang} required numeric wide label={(editor.dispenseUnit===""||editor.dispenseUnit===PACK_UNIT)&&packFieldLabel(formulation,lang)||t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} required preset={editor.dispense.trim()?PACK_UNIT:undefined} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/>
      <PackQuantity id="e-q-packs" quantity={editor.dispense} unit={editor.dispenseUnit} formulation={formulation} lang={lang} onChange={set("dispense")}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
      <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/>

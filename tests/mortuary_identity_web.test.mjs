@@ -14,7 +14,7 @@ test("an unidentified body leaves only with a reason, and the second person read
  assert.match(mortuary,/createFields:\[UNIDENTIFIED\]/);assert.match(mortuary,/\{unidentifiedReason:str\(i\.unidentifiedReason\)\.trim\(\)\}/);
  assert.match(mortuary,/facts:\[[\s\S]*unidentifiedReason/);assert.match(app,/dialog\.row\.facts\?\?\[\]/);
  const words=read("lib/clinical/server-message.ts");
- for(const code of ["mortuary_body_not_matched","mortuary_identity_required"])assert.ok(words.includes(" "+code+":p("),code);
+ for(const code of ["mortuary_body_not_matched","mortuary_identity_required","mortuary_police_clearance_required"])assert.ok(words.includes(" "+code+":p("),code);
 });
 test("a body handed over is closed in the register, and a cut list says so",()=>{
  assert.match(mortuary,/str\(r\.handedOverAt\)\?"DONE"/);assert.match(mortuary,/reg\.rows\.length>=PAGE\?\{warn:FULL\}/);assert.match(mortuary,/Number\(r\.data\.notShown\)>0/);

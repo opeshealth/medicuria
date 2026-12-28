@@ -55,3 +55,11 @@ test("the insurance registers give a time with its zone",()=>{
  const s=read("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java");
  assert.match(s,/toInstant\(\)\.toString\(\)/);assert.doesNotMatch(s,/String\.valueOf\(r\.get\("(created|updated)_at"\)\)/);
 });
+test("the older prescription form asks for the quantity and its unit, as the consultation form does",()=>{
+ const w=read("apps/web/components/medication/MedicationWorkbench.tsx");
+ assert.match(w,/if\(!dose\|\|!dispense\|\|duration===undefined\|\|weight===undefined\)return null;/);
+ assert.match(w,/if\(!editor\.dispense\.trim\(\)\)return setError\(t\("needsQuantity"\)\);/);
+ assert.doesNotMatch(w,/withoutPharmacy/,"no second press saves it without a quantity");
+ assert.match(w,/<Field id="e-q" lang=\{lang\} required /);assert.match(w,/id="e-q2" lang=\{lang\} required /);
+ assert.equal(read("apps/web/components/medication/medication-i18n.ts").match(/needsQuantity:/g)?.length,2,"English and French");
+});

@@ -1,6 +1,6 @@
 # Medicuria production deployment assets
 
-The Helm chart defines the services, web tier, migration jobs and network policies for one hospital cell. Engineering evidence covers chart rendering, manifest checks and selected recovery tooling on disposable infrastructure. A hospital installation, its identity and key providers, and its recovery objectives still require site verification. **Hospital production release is denied.** [Current deployment status](../../docs/program/STATUS.md) · [Chart and operations evidence](../../docs/deployment-manager/operations/evidence.json)
+The Helm chart defines the services, web tier, migration jobs and network policies for one hospital cell. Engineering evidence covers chart rendering, manifest checks and selected recovery tooling on disposable infrastructure. A hospital installation, its identity and key providers, and its recovery objectives still require site verification. **Hospital production release is denied.** [What is not built and not proven](../../docs/spec/12-not-built-not-proven.md) · [Operations](../../docs/spec/09-operations.md)
 
 | Document | Purpose |
 | --- | --- |

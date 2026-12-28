@@ -32,7 +32,7 @@ import {NOT_FOR_PREGNANCY,NO_RANGE,PREGNANT_ROUTINE,ageInMonths,judgeVitals} fro
 import {emergencyCodes,routineCodes} from "../../lib/triage/next-patient.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
+import {AllergyNote,NO_SUBSTANCE,OtherAllergy,allergyWordsOf} from "./AllergyAnswer";
 import {allergyCall} from "../../lib/allergies/client";
 import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
@@ -102,6 +102,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
    if(live)setPoints(doctorRoomsFirst((v.points??[]).filter(p=>p&&p.active&&typeof p.pointId==="string")));}}).catch(()=>{});return()=>{live=false;};},[]);
  // <<< enable-nurse-2
  const [form,setForm]=useState<Form>(blank()),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
+ const [other,setOther]=useState(NO_SUBSTANCE);
  const [why,setWhy]=useState<NotMeasured>({}),[sure,setSure]=useState<string[]>([]);
  const measuredForm=()=>({...form,...Object.fromEntries(Object.keys(why).map(id=>[id,""]))}) as Form;
  const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null),measured=useRef(new Map<string,Record<string,string>>());
@@ -156,11 +157,12 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   const problem=check();
   if(problem){const i=problem.indexOf(":");setBad(problem.slice(0,i));setToast(problem.slice(i+1));requestAnimationFrame(()=>document.getElementById("na-"+problem.slice(0,i))?.focus());return;}
   const n=t.narrative,danger=form.ds==="none"?t.none:t.dangerOpts[DANGER.indexOf(form.ds as typeof DANGER[number])];
-  const al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
+  const al=allergyWordsOf(form.al,other,t);
   const readings=VIT.map(v=>t[v.label]+" "+form[v.id].trim()).join(", ")+(form.pain.trim()?", "+t.pain+" "+form.pain.trim():"")+", "+t.oxygen+" "+(form.oxygen==="ROOM_AIR"?t.air:t.onOxygen)+(form.wt.trim()?", "+t.weight+" "+form.wt.trim():"")+(news?", NEWS2 "+news.total:"");
   const text=[[n.arrived,form.arr&&t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,danger],[n.allergies,al],
    [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
-   [n.priority,priorities.find(p=>p.value===form.ac)?.label??""]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,2000);
+   [n.priority,priorities.find(p=>p.value===form.ac)?.label??""]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n");
+  const long=tooLong(L,[t.main,t.since,t.notes].join(" + "),text,2000);if(long){setBad("tn");setToast(long);requestAnimationFrame(()=>document.getElementById("na-tn")?.focus());return;}
   const m=measuredForm(),keys=(ids:string[])=>ids.map(id=>VITAL_KEY[id]);
   const built=buildObservations({temperature:m.t,systolic:m.sys,diastolic:m.dia,heartRate:m.hr,respRate:m.rr,spo2:m.o2,oxygen:m.oxygen,pain:m.pain,weight:m.wt},serviceNow(),()=>uuidV4(),null,{confirmed:keys(sure),notMeasured:keys(Object.keys(why))}) as {errors:Record<string,string>;observations:Record<string,string>[]};
   if(Object.keys(built.errors).length){const k=Object.keys(built.errors)[0];const idOf:Record<string,string>={temperature:"t",systolic:"sys",diastolic:"dia",heartRate:"hr",respRate:"rr",spo2:"o2",pain:"pain",weight:"wt"};
@@ -194,7 +196,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
     steps:[priority===null?{action:"CLINICIAN_PRIORITY_SET",extra:{text:form.ac}}:{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
    const lost=p!==null&&p.kind!=="done",checker=p?.kind==="refused"&&p.code==="maker_checker_required";
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
-   void saveTriageAllergy({patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,call:allergyCall}).then(r=>{if(r==="todo")onAllergyTodo?.({patientId,said:al});});
+   void saveTriageAllergy({patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,other,call:allergyCall}).then(r=>{if(r==="todo")onAllergyTodo?.({patientId,said:al});});
    onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?p?.kind==="unreachable"?t.priorityUnsure:a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
   }finally{setBusy(false);}
  }
@@ -222,8 +224,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   <DrawnHead icon={Users} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
    <b className={s.who}>{name}</b>{demo?<div className={s.g}>{demo}</div>:null}
-   {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
-    :allergy.status==="unknown"?<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>:null}
+   <AllergyNote record={allergy} answer={form.al} other={other} t={t} lang={L}/>
   </section>
   {revision==="unreadable"?<section className={s.card}><p className={s.g} role="alert">{a.unreadable}</p><div className={s.end}><button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")}><ArrowLeft aria-hidden="true"/>{t.cancel}</button></div></section>:
   <form className={s.card} onSubmit={e=>{e.preventDefault();void save();}} noValidate data-nurse-triage-card="again">
@@ -235,6 +236,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
     {opt("pg",t.pregnant,KidIcon,pregnancyAsked?[["",t.choose],["no",t.no],["yes",t.yes],["unknown",t.notKnown]]:[["",t.notApplicable]])}
     {vital("wt",t.weight,ScaleIcon)}
    </div>
+   {form.al==="other"?<OtherAllergy id="na-al-other" lang={L} value={other} onChange={setOther}/>:null}
    <div className={s.row+" "+s.vitals}>{VITALS.map(v=>vital(v.id as VitalId,t[v.label],v.icon))}{fld("pain",t.pain,SadIcon,{inputMode:"numeric"})}</div>
    <p className={s.g} role="note">{a.readingsNote}</p>
    <div role="alert" aria-live="polite">

@@ -128,6 +128,20 @@ final class DepositPgTest {
   f.balancedLedger();
  }
 
+ @Test void aDepositGivenBackInCashIsNeverMoreThanTheDrawerHolds(){
+  ready();var d=new Desk();var f=d.f;
+  UUID acct=f.account(),first=f.openShift(f.cashierA,0),dep=d.deposit(acct,3000);
+  UUID r=f.id(d.deposits.requestRefund(f.c(f.cashierA),dep,f.m("amountMinor",3000,"reason","Test")),"refundId");
+  d.deposits.decideRefund(f.c(f.supervisor),r,f.m("decision","APPROVE"));
+  f.cashier.closeShift(f.c(f.supervisor),first,f.m("countedCashMinor",3000));
+  UUID small=f.openShift(f.cashierA,2999);var cmd=f.c(f.cashierA);
+  code("cash_exceeds_drawer",()->d.deposits.settleRefund(cmd,r,f.m("settlementRef","TEST-CASH")));
+  assertEquals(0L,((Number)d.row(dep).get("refunded_minor")).longValue());
+  f.cashier.closeShift(f.c(f.supervisor),small,f.m("countedCashMinor",2999));f.openShift(f.cashierA,3000);
+  d.deposits.settleRefund(cmd,r,f.m("settlementRef","TEST-CASH"));
+  assertEquals(3000L,((Number)d.row(dep).get("refunded_minor")).longValue());f.balancedLedger();
+ }
+
  @Test void aTransferredDepositIsConfirmedMoneyOnlyAfterASecondPersonsCheck(){
   ready();var d=new Desk();var f=d.f;var checker=f.actor("m19:payment_verify","m19:read");
   UUID acct=f.account();f.postedCharge(acct,"CC1",2);

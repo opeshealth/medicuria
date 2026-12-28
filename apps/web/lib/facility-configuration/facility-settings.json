@@ -17350,8 +17350,8 @@
   "table": "lab_settings_versions",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On: no patient result can be entered from a machine whose control failed. Off: results can be entered although the control failed.",
-  "helpFr": "Activé : aucun résultat ne peut être saisi depuis un appareil dont le contrôle a échoué. Désactivé : les résultats peuvent être saisis malgré l’échec du contrôle.",
+  "helpEn": "On: no patient result can be entered from a machine whose control failed, and a result typed without its analyser must give the analyser or the manual method. Off: results can be entered although the control failed.",
+  "helpFr": "Activé : aucun résultat ne peut être saisi depuis un appareil dont le contrôle a échoué, et un résultat saisi sans automate doit indiquer l’automate ou la méthode manuelle. Désactivé : les résultats peuvent être saisis malgré l’échec du contrôle.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "qcStopOnFail",
@@ -27383,6 +27383,82 @@
   ]
  },
  {
+  "key": "receipt_show_accounting_lines",
+  "module": "M19",
+  "labelEn": "Accounting lines on the patient's receipt (1 = yes, 0 = no)",
+  "labelFr": "Lignes comptables sur le reçu du patient (1 = oui, 0 = non)",
+  "helpEn": "On: the receipt shows its journal, debit and credit. Off: the patient's receipt does not; the cashier still sees them beside it, and the ledger and finance reports keep them.",
+  "helpFr": "Activé : le reçu montre son journal, le débit et le crédit. Désactivé : le reçu du patient ne les montre pas ; le caissier les voit encore à côté, et le grand livre et les rapports financiers les gardent.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 1 shows the SYSCOHADA entry on the receipt; the launch test of 28 December 2026 (C2) asks for a patient's receipt without it. Off by default.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=receipt_show_accounting_lines.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "receipt_show_accounting_lines"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Accounts and supplier bills",
+   "Comptabilité et factures des fournisseurs",
+   7
+  ]
+ },
+ {
+  "key": "shift_open_warning_hours",
+  "module": "M19",
+  "labelEn": "Hours a shift may stay open past its day before the cashier is warned",
+  "labelFr": "Heures pendant lesquelles un poste peut rester ouvert après son jour avant d'avertir le caissier",
+  "helpEn": "Counted from the opening. The warning comes only when the day has changed, so a night shift at work is not disturbed. 0 = as soon as the day changes.",
+  "helpFr": "Comptées depuis l'ouverture. L'avertissement ne vient que si le jour a changé : un poste de nuit en cours n'est pas dérangé. 0 = dès que le jour change.",
+  "type": "INTEGER",
+  "default": 14,
+  "min": 0,
+  "max": 72,
+  "allowed": "0 to 72 hours",
+  "allowedFr": "0 à 72 heures",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Launch test of 28 December 2026 (C4): a shift stayed open for days without a word. 14 hours covers a 12-hour night shift and its handover.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=shift_open_warning_hours.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "shift_open_warning_hours"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Cashier and shifts",
+   "Caisse et tours de caisse",
+   4
+  ]
+ },
+ {
   "key": "reports_show_print_shortcuts",
   "module": "M19",
   "labelEn": "Reports shows a button for every document that is printed from a record (1 = yes, 0 = no)",
@@ -36906,7 +36982,7 @@
   "screenId": "M25-S01",
   "permission": "m25:configure",
   "effect": "immediate",
-  "basis": "Owner decision of 22 December 2026: the check is the hospital's choice. The default is 0. The two proofs (the patient's consent to the transfer and the receiving hospital's acceptance, V035) can only come from an outside system; staff cannot enter them in Medicuria. With 1 and no such system, nobody can hand a patient over. Switch it on only once an outside system sends both proofs. 0: the crew hands the patient over without the two references; the handover is recorded with their name. Stamped on the trip (handover_check_required) and checked by the database against this setting (V1329). Applies to trips on the dispatch screens; the drawn Trips and handover register has never asked for these references.",
+  "basis": "Owner decision of 22 December 2026: the check is the hospital's choice. The default is 0. The two proofs (the patient's consent to the transfer and the receiving hospital's acceptance, V035) can only come from an outside system; staff cannot enter them in Medicuria. With 1 and no such system, nobody can hand a patient over. Switch it on only once an outside system sends both proofs. 0: the crew hands the patient over without the two references; the handover is recorded with their name. Stamped on the trip (handover_check_required) and checked by the database against this setting (V1329). Applies to the trips of the dispatch screens and, since V1850, to those of the page Trips and handover, where every trip counts as a patient trip.",
   "table": "facility_settings",
   "state": "working",
   "helpEn": "Off: the crew hands over alone, and their name is recorded. On: a patient trip is handed over only with two confirmed references. Both can only come from an outside system; without one, nobody can hand a patient over.",
@@ -45959,12 +46035,12 @@
   "screenId": "M33-S04",
   "permission": "authority:grant",
   "effect": "immediate",
-  "basis": "This check protects patients, so it stays on (0) until the hospital decides (AGENTS.md section 4). Signing a note no longer waits for it: that has its own rule, workflowRules.note.registration_before_signing, off by default (V1219). 0: validating a laboratory result, and checking, giving, witnessing or correcting a dose need the person's own register entry with a credential a second person verified (V046, V092, V177). 1: for a person about whom the register says nothing, the rights of the job approved by Human Resources are enough; each act is listed as JOB_REGISTRATION_NOT_VERIFIED and the setting version is stamped on the row. A withdrawn, expired or rejected entry still refuses, a witness who types a PIN at the bedside still needs the entry, a person whose own job would gain cannot switch it on, and the second person, the witness of a controlled medicine and the allergy, interaction and dose checks do not change. Changed with authority:grant, or with authority:work_by_job, which changes only this setting (hospital director). Enforced by the database (V1214).",
+  "basis": "This check protects patients, so it stays on (0) until the hospital decides (AGENTS.md section 4). Signing a note has its own rule, workflowRules.note.registration_before_signing, off by default (V1219): while nobody has recorded a choice here, a doctor signs by the approved job. A recorded 0 also stops the signature of a doctor without a register entry. 0: validating a laboratory result, and checking, giving, witnessing or correcting a dose need the person's own register entry with a credential a second person verified (V046, V092, V177). 1: for a person about whom the register says nothing, the rights of the job approved by Human Resources are enough; each act is listed as JOB_REGISTRATION_NOT_VERIFIED and the setting version is stamped on the row. A withdrawn, expired or rejected entry still refuses, a witness who types a PIN at the bedside still needs the entry, a person whose own job would gain cannot switch it on, and the second person, the witness of a controlled medicine and the allergy, interaction and dose checks do not change. Changed with authority:grant, or with authority:work_by_job, which changes only this setting (hospital director). Enforced by the database (V1214).",
   "table": "professional_authority_settings",
   "state": "working",
   "clinical": true,
-  "helpEn": "On: nobody's licence is checked by this. Acts are listed as done by job, registration not yet verified, until Human Resources record each registration. Off: only registered staff sign notes, validate results and give medicines.",
-  "helpFr": "Activé : aucune autorisation d’exercer n’est vérifiée pour autant. Les actes sont listés comme faits selon le poste, inscription non encore vérifiée, jusqu’à ce que les ressources humaines enregistrent chaque inscription. Désactivé : seul le personnel inscrit signe les notes, valide les résultats et administre les médicaments.",
+  "helpEn": "On: nobody's licence is checked by this. Acts are listed as done by job, registration not yet verified, until Human Resources record each registration. Off: only registered staff validate results and give medicines. Signing notes has its own rule, \"A doctor's professional registration must be recorded before they can sign notes\" (note.registration_before_signing): while that rule is off, a doctor signs by their job, unless a person switched this setting off here.",
+  "helpFr": "Activé : aucune autorisation d’exercer n’est vérifiée pour autant. Les actes sont listés comme faits selon le poste, inscription non encore vérifiée, jusqu’à ce que les ressources humaines enregistrent chaque inscription. Désactivé : seul le personnel inscrit valide les résultats et administre les médicaments. La signature des notes a sa propre règle, « L'inscription professionnelle du médecin doit être enregistrée avant qu'il puisse signer des notes » (note.registration_before_signing) : tant que cette règle est désactivée, un médecin signe selon son poste, sauf si une personne a désactivé ici le présent paramètre.",
   "web": {
    "read": "/api/diagnoses/proxy/settings/work-by-job",
    "valuePath": "workByJobAllowed",

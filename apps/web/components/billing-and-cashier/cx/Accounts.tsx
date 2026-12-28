@@ -24,7 +24,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useSeek,useStartView,useTenders} from "./data";
+import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useSeek,useStartView,useTenders,lineName} from "./data";
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
@@ -227,7 +227,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
   <Who n={name} sub={[shownPatientNumber(str(a.patientRef)),short(id),kind?w(kind):""].filter(Boolean).join(" · ")}/>
   <Amount label={w("Balance")}><span className={belowZero(bal)}>{bal===null?"—":f.money(bal,cur)}</span></Amount>
   <div className="rsheet"><Brand title="RELEVÉ DE COMPTE · STATEMENT" no={short(id)} at={f.day(new Date().toISOString())}/>
-   <Items rows={posted.map(x=>({key:str(x.chargeId),n:str(x.description)||str(x.chargeCode),q:str(x.quantity),p:f.bare(Math.round((numv(x.netMinor)+numv(x.discountMinor))/(numv(x.quantity)||1)),cur),amt:f.bare(numv(x.netMinor)+numv(x.discountMinor)+numv(x.taxMinor),cur)}))}/>
+   <Items rows={posted.map(x=>({key:str(x.chargeId),n:lineName(x,lang)||str(x.chargeCode),q:str(x.quantity),p:f.bare(Math.round((numv(x.netMinor)+numv(x.discountMinor))/(numv(x.quantity)||1)),cur),amt:f.bare(numv(x.netMinor)+numv(x.discountMinor)+numv(x.taxMinor),cur)}))}/>
    <Line a={w("Charges")} b={f.money(numv(a.chargedMinor)+discount,cur)} t/>
    {waiting>0&&<Line a={w("Recorded, not yet posted")} b={f.money(waiting,cur)}/>}
    {numv(folio?.insuredMinor)>0&&<Line a={w("Insurance")} b={"− "+f.money(folio?.insuredMinor,cur)}/>}
@@ -343,7 +343,7 @@ export function Invoices(){
 function invoiceState(i:R){const s=str(i.status);return i.disputeOpen===true&&s!=="CANCELLED"?"Disputed":s==="SETTLED"?"Paid":stateWord(s);}
 /** One invoice with its disputes and credit notes, and the steps its state allows. */
 function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<typeof usePayers>;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const pr=usePrint();const dir=useStaffDirectory();const setting=useSetting();const [tick,setTick]=useState(0);const settles=flow.can("m19:payer");const [chosenAction,setAllocAction]=useState("SETTLE");const [splitPayer,setSplitPayer]=useState("");const allocAction=settles||chosenAction!=="SETTLE"?chosenAction:"RELEASE";
+ const w=useW();const f=useFmt();const {digits,currencyName,lang}=useBilling();const flow=useBillingFlow();const pr=usePrint();const dir=useStaffDirectory();const setting=useSetting();const [tick,setTick]=useState(0);const settles=flow.can("m19:payer");const [chosenAction,setAllocAction]=useState("SETTLE");const [splitPayer,setSplitPayer]=useState("");const allocAction=settles||chosenAction!=="SETTLE"?chosenAction:"RELEASE";
  const id=str(i.invoiceId);const d=useGet<R>("invoices/"+id,undefined,[tick]).data??i;const disputes=listOf(useGet<R[]>("disputes",{invoiceId:id},[tick]).data);
  const systems=useGet<R[]>("config/system-accounts");
  const creditNotes=listOf(useGet<R[]>("invoices/"+id+"/credit-notes",undefined,[tick]).data);
@@ -419,7 +419,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
   <Who n={name} sub={str(d.invoiceNumber)}/>
   <div className={"rsheet cx-receipt"}><Brand title="FACTURE · INVOICE" no={str(d.invoiceNumber)||short(id)} at={f.day(d.issuedAt??d.createdAt)}/>
    <div className="cx-meta"><span>Patient</span><b>{name}</b><span>Payeur</span><b>{billedTo}</b></div>
-   <Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:str(l.quantity),p:f.bare(numv(l.quantity)?Math.round(numv(l.netMinor)/numv(l.quantity)):l.netMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>
+   <Items rows={lines.map(l=>({key:str(l.lineNo),n:lineName(l,lang),q:str(l.quantity),p:f.bare(numv(l.quantity)?Math.round(numv(l.netMinor)/numv(l.quantity)):l.netMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>
    <div className="cx-total"><span>TOTAL ({cur})</span><b>{f.bare(d.totalMinor,cur)}</b></div>
    {major!==null&&Number.isInteger(major)&&<p className="cx-words">Arrêtée à la somme de <b>{frenchWords(major)} {currencyName(cur)||cur}</b>. TVA : {numv(d.taxMinor)>0?f.money(d.taxMinor,cur):"exonérée (soins médicaux)"}.{receivable?" Compte client "+receivable+".":""}</p>}</div>
   <Amount label={w("Patient")}>{f.money(d.patientDueMinor,cur)}</Amount>

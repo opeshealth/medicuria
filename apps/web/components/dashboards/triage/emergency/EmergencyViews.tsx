@@ -23,7 +23,7 @@ import {FigureTable} from "../../../statistics/FigureTable";
 import {PeriodPicker,chosenRange,type PeriodChoice} from "../../../statistics/PeriodPicker";
 import {useAreaData} from "../../../statistics/useAreaData";
 import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
-import {durationText,priorityBars,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {durationText,signedPriorityBars,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {useMeasureAgain} from "../../../../lib/triage/use-measure-again";
 import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,readBoard,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
@@ -193,7 +193,7 @@ function ReportsBody(){
  const mayStats=useMayRead("statistics");
  const data=useAreaData(["triage"],mayStats?range:null,zone);
  const rows=useMemo(()=>flatRows(data.responses,facility,lang),[data.responses,facility,lang]);
- const byPrio=priorityBars(queue,labels,priorityName,t.notTriaged);
+ const byPrio=signedPriorityBars(queue,labels,priorityName,t.notTriaged);
  // A list that is still read, or could not be read, is said; it never looks like a list with nobody on it.
  const ofQueue=(bars:React.ReactNode)=>ed.queueState?<StateMessage {...ed.queueState}/>:bars;
  const stages=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"].map(s=>[t[("st"+s) as keyof typeof t] as string,queue.filter(r=>r.stage===s).length] as [string,number]).filter(x=>x[1]);

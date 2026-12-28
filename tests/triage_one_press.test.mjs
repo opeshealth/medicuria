@@ -56,6 +56,17 @@ test("from Arrived to signed and in the doctor's queue: one form, one press",asy
  assert.equal(s.done.filter(a=>a.startsWith("OBSERVATION")).length,1,"all vital signs go in one command");assert.equal(s.vitals.length,6);
  assert.match(p.host.textContent,/Patient is in the doctor's queue/);
 });
+test("a temperature of 55 or a saturation of 150 is refused on the form, without a confirm button",async()=>{
+ globalThis.requestAnimationFrame??=f=>setTimeout(f,0);
+ const s=triageService(),p=await open(s);await fill(p);
+ for(const [id,bad,good] of [["t","55","37"],["o2","150","98"]]){
+  await change(p.host.querySelector("#nt-"+id),bad);
+  assert.match(p.host.querySelector(`[data-impossible="${id}"]`).textContent,/cannot be above/);assert.equal(p.host.querySelector(`[data-confirm-value="${id}"]`),null);
+  await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();assert.notEqual(s.doctor,POINT,id+": nothing is signed");assert.equal(s.vitals,undefined);
+  await change(p.host.querySelector("#nt-"+id),good);assert.equal(p.host.querySelector(`[data-impossible="${id}"]`),null);
+ }
+ await p.close();
+});
 test("how the patient arrived is asked once; the second press signs without it",async()=>{
  // The stand-in browser of this test has no animation frames; the page uses one to move to the question.
  globalThis.requestAnimationFrame??=f=>setTimeout(f,0);

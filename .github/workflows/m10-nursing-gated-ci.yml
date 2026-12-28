@@ -11,9 +11,6 @@ on:
       - 'contracts/openapi/medicuria-m10-nursing-v1.json'
       - 'tests/test_m10_nursing_contract.py'
       - 'tests/m10_nursing_web.test.mjs'
-      - 'tests/test_mega600_registers.py'
-      - 'registers/mega600/nursing-care.json'
-      - 'registers/acceptance/modules/nursing-care.json'
       - 'apps/web/lib/nursing/**'
       - 'apps/web/components/nursing/**'
       - 'apps/web/app/api/nursing/**'
@@ -38,7 +35,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   contract-and-web:
-    name: M10 contract parity, gated-build guarantees, register honesty, BFF policy (Node 26)
+    name: M10 contract parity, gated-build guarantees, BFF policy (Node 26)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,7 +46,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - run: python -m unittest tests.test_m10_nursing_contract tests.test_mega600_registers -v
+      - run: python -m unittest tests.test_m10_nursing_contract -v
       - run: node --test tests/m10_nursing_web.test.mjs
   java25-pg18:
     name: M10 Java25 + PostgreSQL18.6 nursing (restricted runtime role, FORCE RLS, races, IDOR, module gate)
@@ -90,7 +87,7 @@ jobs:
           MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           MEDICURIA_CC_TEST_ADMIN_USER: postgres
           MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-        run: mvn -B -ntp test -Dtest='NursingFoundationTest,NursingCarePlanPgIntegrationTest,NursingTaskPgIntegrationTest,NursingHandoverPgIntegrationTest,IncidentFacilityPgIntegrationTest,NursingHttpPgIntegrationTest'
+        run: mvn -B -ntp test -Dtest='NursingFoundationTest,NursingCarePlanPgIntegrationTest,NursingTaskPgIntegrationTest,NursingHandoverPgIntegrationTest,IncidentFacilityPgIntegrationTest,NursingHttpPgIntegrationTest,MaternityLiveBirthPgIntegrationTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m10-nursing.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence

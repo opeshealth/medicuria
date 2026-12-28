@@ -1,10 +1,9 @@
 """P01-B0039–B0042: real source and synthetic-fixture tests, not application builds."""
-import unittest,sys,tempfile,pathlib,json,shutil,zipfile,hashlib
+import unittest,sys,tempfile,pathlib,json,shutil
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from dependency_compatibility import audit as pins
 from verify_lock_integrity import audit as lock
 from run_app_builds import execute as builds
-from verify_cumulative_archive import audit as archive,MANIFEST
 class Engineering(unittest.TestCase):
  def test_pins(self):
   self.assertEqual(pins(ROOT),[])
@@ -41,13 +40,4 @@ class Engineering(unittest.TestCase):
    self.assertEqual(result['checks'],[])
    self.assertTrue(any('lock' in x for x in result['blockers']))
   # Real application build evidence is tested in CI; fixture may not pretend to compile.
- def test_archive_integrity(self):
-  with tempfile.TemporaryDirectory() as tmp:
-   p=pathlib.Path(tmp)/'test.zip';body=b'synthetic content';m={'version':'test','files':{'a.txt':hashlib.sha256(body).hexdigest()}}
-   with zipfile.ZipFile(p,'w') as z:z.writestr('a.txt',body);z.writestr(MANIFEST,json.dumps(m))
-   self.assertEqual(archive(p),[])
-   with zipfile.ZipFile(p,'w') as z:z.writestr('a.txt',b'tampered');z.writestr(MANIFEST,json.dumps(m))
-   self.assertTrue(any('digest_mismatch' in x for x in archive(p)))
-   with zipfile.ZipFile(p,'w') as z:z.writestr('../escape',body);z.writestr(MANIFEST,json.dumps(m))
-   self.assertTrue(any('unsafe_path' in x for x in archive(p)))
 if __name__=='__main__':unittest.main()

@@ -118,7 +118,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const remindTask=async(x:Task)=>{const to=s(x.assignedTo);if(!UUID.test(to)){sayFailed(t.remindFailed);return;}
   const words=(s(x.description)||s(x.categoryDisplay)||t.task)+(s(x.dueAt)?" — "+showTime(s(x.dueAt)):"");
   const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
-  try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+  try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words,severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
    if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);}catch{sayFailed(t.remindFailed);}};
  /** One task as drawn, with its patient, due time and the late warning in words. */
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
@@ -199,7 +199,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
  const remindNow=async()=>{const to=s(detail.assignedTo);if(!UUID.test(to)){setError(t.remindFailed);return;}
    const words=(s(detail.description)||s(detail.categoryDisplay)||t.task)+(s(detail.dueAt)?" — "+showTime(s(detail.dueAt)):"");
    const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
-   try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+   try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words,severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
     if(r.ok)onDone(fill(t.remindSent,{n:name(detail.assignedTo)??"—"}));else setError(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);}catch{setError(t.remindFailed);}};
   const markDone=()=>{const words=[result.trim()&&t.result+": "+result.trim(),note.trim()].filter(Boolean).join(". ");
   if(!words){setError(t.writeFirst);return;}const long=tooLong(lang,t.result+" + "+t.note,words,500);if(long){setError(long);return;}void send("perform",{note:words},t.recorded);};

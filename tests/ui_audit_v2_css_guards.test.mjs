@@ -1,5 +1,5 @@
 // UI/UX audit report v2 (2026-12-08), section 10 (CSS-10..17) and section 12.2 (L-10, L-11, L-15): guards for the shared kit, the specialty,
-// operations and sign-in stylesheets, the global base styles and the role menus. Authority: docs/authority/MEDICURIA_Master_Styling_v3.0.md.
+// operations and sign-in stylesheets, the global base styles and the role menus. Authority: docs/spec/styling.md.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

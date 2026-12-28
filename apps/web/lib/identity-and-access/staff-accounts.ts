@@ -14,7 +14,7 @@ export type AccountJob={assignment_id:string;code:string;name_en:string;name_fr:
  status:string;requested_by_name?:string|null;requested_at?:string;decision_note?:string|null;can_be_decided_by_you?:boolean;decision_block?:string|null};
 export type StaffAccount={account_id:string;user_ref:string;staff_id:string;given_name:string;family_name:string;account_status:string;state:string;created_at?:string;decided_at?:string|null;
  decision_note?:string|null;approver?:Approver;created_by_name?:string|null;decided_by_name?:string|null;can_be_decided_by_you:boolean;decision_block?:string|null;jobs:AccountJob[];
- sign_in_locked?:boolean;one_time_password:"none"|"issued"|"expired"|"used";one_time_password_expires_at?:string|null;still_needed:{code:string}[]};
+ sign_in_locked?:boolean;one_time_password:"none"|"issued"|"expired"|"used";one_time_password_expires_at?:string|null;/** Given, not used, ends within 24 hours: the service says it, by its own clock. */one_time_password_ends_soon?:boolean;still_needed:{code:string}[]};
 export type AccountList={accounts:StaffAccount[];approver:Approver;approvers:number;limit:number};
 export type OneTimePassword={staff_id:string;one_time_password:string;expires_at:string};
 
@@ -194,6 +194,9 @@ export function openedAlone(r:Request,jobs:readonly StaffJob[]):boolean{
 export const alone=(l:Lang)=>say(["May prescribe or manage accounts: open it and decide it on its own.","Peut prescrire ou gérer les comptes : ouvrez la demande et décidez-la séparément."],l);
 /** Approved, and nobody has handed over a password that still works: the administrator's next step. */
 export const waitsForPassword=(a:Pick<StaffAccount,"state"|"one_time_password">)=>["ready_for_first_sign_in","not_started"].includes(a.state)&&(a.one_time_password==="none"||a.one_time_password==="expired");
+/** First passwords to give again: ended before use, or given and over within 24 hours. Only accounts that may be given one now. */
+export const endedPasswords=(list:readonly StaffAccount[])=>list.filter(a=>waitsForPassword(a)&&a.one_time_password==="expired");
+export const endingPasswords=(list:readonly StaffAccount[])=>list.filter(a=>["ready_for_first_sign_in","not_started"].includes(a.state)&&a.one_time_password==="issued"&&a.one_time_password_ends_soon===true);
 /** One request after the other, each its own audited command. Nothing stops at a refusal; every refusal is reported by person. */
 export async function oneByOne<T,R>(items:readonly T[],step:(x:T)=>Promise<Result<R>>,progress?:(done:number)=>void):Promise<{item:T;result:Result<R>}[]>{
  const out:{item:T;result:Result<R>}[]=[];

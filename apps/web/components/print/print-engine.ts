@@ -77,7 +77,7 @@ export const PRINT_CSS=LETTERHEAD_CSS+"\n"+[
  // A5: the same head, one step smaller, so that half a sheet still holds a prescription.
  ".mc-lh-paper[data-size=A5] .mc-lh-emblem{width:60px;height:60px}.mc-lh-paper[data-size=A5] .mc-lh-name{font-size:17px;line-height:1.25}.mc-lh-paper[data-size=A5] .mc-lh-head{gap:12px;padding-bottom:8px}.mc-lh-paper[data-size=A5] .mc-lh-ct{font-size:10px}.mc-lh-paper[data-size=A5] .mc-lh-title{margin:8px 0;padding:8px 12px}.mc-lh-paper[data-size=A5] .mc-lh-title-text{font-size:16px!important}.mc-lh-paper[data-size=A5] .mp-sign{min-height:68px}.mc-lh-paper[data-size=A5] .mp-t :is(th,td){padding-top:4px;padding-bottom:4px}.mc-lh-paper[data-size=A5] .mc-lh-foot{font-size:10px}",
  // Footer.
- ".mp-page .mc-lh-foot{padding-top:7px;gap:12px}.mp-page .mc-lh-band{margin-top:7px;padding:4px 12px}.mp-page .mc-lh-line{min-height:0}.mp-page .mc-lh-pg{align-self:center}.mp-page .mc-lh-band span:last-child{flex:none}.mp-off .mc-lh-qr,.mp-off .mp-scan,.mp-off [data-release-slot]{display:none!important}.mp-foot .mc-lh-qr-box{border-style:solid;font-weight:600}",
+ ".mp-page .mc-lh-foot{padding-top:7px;gap:12px}.mp-page .mc-lh-band{margin-top:7px;padding:4px 12px}.mp-page .mc-lh-line{min-height:0}.mp-page .mc-lh-pg{align-self:center}.mp-page .mc-lh-band span:last-child{flex:none}.mp-off .mc-lh-qr,.mp-off .mp-scan,.mp-off [data-release-slot]{display:none!important}.mp-wait{visibility:hidden}.mp-foot .mc-lh-qr-box{border-style:solid;font-weight:600}",
  // Rolls and labels.
  ".mp-roll{--fs:11.5px;overflow:visible}.mp-roll .mp-body{flex:none}.mp-roll .mc-lh-emblem{width:52px!important;height:52px!important}.mp-roll .mc-lh-name{font-size:15px;line-height:1.25}.mp-roll .mc-lh-ids{min-height:0}.mp-roll .mc-lh-title{border-left:0;border-right:0;padding:5px 0;margin:8px 0}.mp-roll .mc-lh-title-text{font-size:14px!important}.mp-roll .mc-lh-ct>span{max-width:none;justify-content:center}.mp-roll .mc-lh-ct svg{display:none}",
  ".mp-roll .mp-t :is(th,td){padding:3px 2px!important}.mp-roll .mp-box{border-left:0;border-right:0;border-top:0}.mp-roll .mp-kv td{text-align:right}.mp-roll .mp-sum dl{width:100%}.mp-roll .mp-h{padding:8px 0 3px}.mp-roll .mp-t tr.o td{border-bottom:0;padding-bottom:0!important;font-weight:600}.mp-roll .mc-lh-foot{flex-direction:column;text-align:center;gap:5px}.mp-roll .mc-lh-pg{align-self:auto;text-align:center}.mp-roll .mc-lh-band{flex-direction:column;align-items:center;gap:0;padding:0;text-align:center;background:none;color:var(--print-ink)}.mp-roll .mp-signs{grid-template-columns:1fr!important;gap:8px}.mp-roll .mp-sign{min-height:64px;border-left:0;border-right:0;padding:6px 0}",
@@ -195,11 +195,12 @@ function footHtml(job:PrintJob,letter:Paper):string{
  const {doc,lang,settings:s,hospital:h}=job,m=(html:string)=>`<p class="mc-lh-line">${html}</p>`;
  const stored=typeof doc.record==="string",qr=doc.verifyUrl?qrDataUrl(doc.verifyUrl):null;
  const code=!s.checkCode||stored&&!qr&&!doc.checkCode?"":qr?`<div class="mc-lh-qr" data-verification-code="${esc(doc.checkCode??"")}"><img class="mc-lh-qr-img" src="${qr}" alt="${esc(own("scan",lang))}" width="58" height="58"></div>`:
-  `<div class="mc-lh-qr" data-scan="${esc(own("scan",lang))}"><span class="mc-lh-qr-box">${doc.checkCode?esc(doc.checkCode):"QR"}</span></div>`;
+  // The code exists once the print is recorded. Until then its room is kept, without an empty box and without "Scan to verify" beside nothing.
+  `<div class="mc-lh-qr${doc.checkCode?"":" mp-wait"}" data-scan="${esc(own("scan",lang))}"><span class="mc-lh-qr-box">${doc.checkCode?esc(doc.checkCode):""}</span></div>`;
  const by=doc.printedBy??job.printedBy,copy=typeof doc.copyNumber==="number"?" · "+esc(own("copy",lang))+" "+doc.copyNumber:stored?"":`<span data-release-slot> · ${esc(own("copy",lang))} <span data-release-copy>—</span></span>`;
  const footer=h.footer?`<p class="mc-lh-line mc-lh-pre">${esc(h.footer)}</p>`:"",band=[h.name,h.address].filter(Boolean).join(" · ");
  const page=s.pageNumbers&&!letter.startsWith("receipt")?`<b><span data-page></span></b>`:"";
- return `<div class="mc-lh mc-lh-${letter} mp-foot">${doc.mark?`<div class="mp-void">${esc(doc.mark)}</div>`:""}<footer class="mc-lh-foot">${code}<div class="mc-lh-m">${code?`<b class="mp-scan">${esc(own(doc.checkCode&&!qr?"code":"scan",lang))}<span data-release-code>${qr&&doc.checkCode&&!(doc.footLines??[]).some(x=>x.includes(doc.checkCode!))?" · "+esc(doc.checkCode):""}</span></b>`:""}${footer}${doc.business||doc.record==="stored"?"":m(esc(h.confidentiality??own("confidential",lang)))}${(doc.footLines??[]).map(x=>m(esc(x))).join("")}${s.printedBy?m(esc(by?own("printedBy",lang)+" "+by+" · ":own("printed",lang)+" ")+esc(job.printedAt)+copy):copy?m(copy.replace(" · ","")):""}</div><div class="mc-lh-pg">${page}<span>Medicuria</span></div></footer>${doc.plain||!(band||h.phone)?"":`<div class="mc-lh-band"><span>${esc(band)}</span><span>${esc(h.phone??"")}</span></div>`}</div>`;
+ return `<div class="mc-lh mc-lh-${letter} mp-foot">${doc.mark?`<div class="mp-void">${esc(doc.mark)}</div>`:""}<footer class="mc-lh-foot">${code}<div class="mc-lh-m">${code?`<b class="mp-scan${qr||doc.checkCode?"":" mp-wait"}" data-code-words="${esc(own("code",lang))}">${esc(own(doc.checkCode&&!qr?"code":"scan",lang))}<span data-release-code>${qr&&doc.checkCode&&!(doc.footLines??[]).some(x=>x.includes(doc.checkCode!))?" · "+esc(doc.checkCode):""}</span></b>`:""}${footer}${doc.business||doc.record==="stored"?"":m(esc(h.confidentiality??own("confidential",lang)))}${(doc.footLines??[]).map(x=>m(esc(x))).join("")}${s.printedBy?m(esc(by?own("printedBy",lang)+" "+by+" · ":own("printed",lang)+" ")+esc(job.printedAt)+copy):copy?m(copy.replace(" · ","")):""}</div><div class="mc-lh-pg">${page}<span>Medicuria</span></div></footer>${doc.plain||!(band||h.phone)?"":`<div class="mc-lh-band"><span>${esc(band)}</span><span>${esc(h.phone??"")}</span></div>`}</div>`;
 }
 /** Head of the second and following sheets: whose hospital, which paper, which patient. */
 function runningHtml({doc,lang,hospital:h}:PrintJob,letter:Paper,withName:boolean):string{
@@ -435,8 +436,11 @@ export function stampSheets(root:HTMLElement,rel:{copyNumber:number;verification
  root.querySelectorAll(".mp-mark[data-second]").forEach(x=>x.remove());
  if(!rel)return;
  const src=verifyUrl?qrDataUrl(verifyUrl):null,d=root.ownerDocument;
+ root.querySelectorAll(".mp-wait").forEach(x=>x.classList.remove("mp-wait"));
  root.querySelectorAll("[data-release-copy]").forEach(x=>{x.textContent=String(rel.copyNumber);});
  // Beside the QR the code stands in letters too, for a reader without a phone; without a QR it stands in the box.
+ // Without a QR there is nothing to scan: the words name the code.
+ if(!src)root.querySelectorAll<HTMLElement>(".mp-scan[data-code-words]").forEach(x=>{if(x.firstChild)x.firstChild.textContent=x.dataset.codeWords??"";});
  if(src)root.querySelectorAll("[data-release-code]").forEach(x=>{x.textContent=" · "+rel.verificationCode;});
  root.querySelectorAll<HTMLElement>(".mc-lh-qr[data-scan]").forEach(q=>{
   q.dataset.verificationCode=rel.verificationCode;

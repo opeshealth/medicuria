@@ -568,7 +568,7 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
   {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{analyzersFailed?say("The analysers could not be read. Choose Manual, or close and open this order again to choose one.","Les automates n’ont pas pu être lus. Choisissez Manuel, ou fermez puis rouvrez cette demande pour en choisir un."):say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   {/* The time is now, the method and the paper sheet are rarely needed: one press away. */}
-  <MoreDetails lang={lang} show={!!err&&(!!method.trim()&&!asKeptCode(method)||!fromLocal(at))||refusedFor(problem,t.errors.invalid_observed_time)}>
+  <MoreDetails lang={lang} show={!!err&&(!!method.trim()&&!asKeptCode(method)||!fromLocal(at))||refusedFor(problem,t.errors.invalid_observed_time)||refusedFor(problem,t.errors.analyzer_or_method_required)}>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
   <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><DateInput id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
   {sheet?<PaperKept line={paperLine(sheet,at,lang)} onClear={()=>setSheet("")}/>:<PaperSheetLine beside lang={lang} onAdd={(_line,real,no)=>{setSheet(no);setAt(toLocal(real));}}/>}
@@ -799,6 +799,8 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
  const [paperRead,setPaperRead]=useState(false);
  const may=useLabRights();
  const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
+ // Asked only after the service refused: while a control is failed a value must say how it was measured, and an older one may carry no method.
+ const [how,setHow]=useState(""),askHow=!withdraw&&(!!how||refusedFor(problem,t.errors.analyzer_or_method_required));
  useEffect(()=>{let live=true;
   // An older service has no list by order: the hospital's own list serves.
   const calls=get<{notifications:Row[]}>("orders/"+s(order.orderId)+"/critical",true).then(r=>r??get<{notifications:Row[]}>("critical",true)).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
@@ -818,9 +820,10 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
     .then(ok=>ok&&toast(say("Result withdrawn. The doctor is told; the withdrawal waits for validation","Résultat retiré. Le médecin est prévenu ; le retrait attend la validation")));
    return;
   }
+  if(how.trim()&&!asKeptCode(how))return setErr(say("Write the method in a few words.","Écrivez la méthode en quelques mots."));
   if(r.valueKind==="QUANTITY"&&!unit)return setErr(say("Give the unit of the number.","Indiquez l’unité du nombre."));if(!reason.test(reasonCode))return setErr(t.needReason);
   setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:value.trim(),observedAt:s(r.observedAt)||new Date().toISOString(),
-   ...(r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit}:{})}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
+   ...(how.trim()?{methodCode:asKeptCode(how)}:r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit}:{})}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
  };
  if(fixing)return <><Head title={say("Correct a released report","Corriger un compte rendu libéré")} now={6} order={order}/>
   {verified.length>1&&<><label htmlFor="la-which">{say("Result","Résultat")}</label><select id="la-which" className={f.in} value={which} onChange={e=>{setWhich(e.target.value);setNewUnit(null);}}>{verified.map(x=><option key={s(x.resultId)} value={s(x.resultId)}>{resultLine(x,testNames,lang)}</option>)}</select></>}
@@ -828,6 +831,7 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
   {withdraw&&<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("The doctor is told at once. The first value stays in the history. For a new sample, the doctor sends a new request.","Le médecin est prévenu aussitôt. La première valeur reste dans l’historique. Pour un nouvel échantillon, le médecin envoie une nouvelle demande.")}</W>}
   {!withdraw&&<><label htmlFor="la-new">{say("New result","Nouveau résultat")}</label><input id="la-new" className={f.in} value={value} onChange={e=>setValue(e.target.value)}/></>}
   {!withdraw&&r?.valueKind==="QUANTITY"&&<><label htmlFor="la-unit">{say("Unit","Unité")}</label><input id="la-unit" className={f.in} maxLength={64} autoComplete="off" spellCheck={false} value={newUnit??s(r.unit)} onChange={e=>setNewUnit(e.target.value)}/></>}
+  {askHow&&<><label htmlFor="la-how">{say("Method","Méthode")}</label><input id="la-how" className={f.in} maxLength={64} autoComplete="off" value={how} onChange={e=>setHow(e.target.value)}/></>}
   <label htmlFor="la-why">{say("Reason","Motif")}</label><select id="la-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{AMEND.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}<option value="OTHER">{say("Another reason","Autre motif")}</option></select>
   {why==="OTHER"&&<><label htmlFor="la-other">{say("The reason in a few words","Le motif en quelques mots")}</label><input id="la-other" className={f.in} maxLength={64} autoComplete="off" value={otherWhy} onChange={e=>setOtherWhy(e.target.value)}/></>}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>

@@ -25,7 +25,7 @@ public class BillingGaps {
   new Catalogue("IMAGING",false,1,"SELECT procedure_code,min(procedure_display) FROM imaging_requests WHERE tenant_id=? AND facility_id=? AND procedure_code IS NOT NULL GROUP BY procedure_code"),
   // The medicines the pharmacy can give (a usable batch) or has been asked for.
   new Catalogue("DISPENSE",true,2,"SELECT product_code,NULL::text FROM "+P+"batches WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND expiry_date>=current_setting('medicuria.hospital_day')::date UNION SELECT product_code,NULL FROM "+P+"order_feed WHERE cell_id=? AND facility_id=? AND status='ACTIVE'"));
- /** The newest message of a prescription says "no quantity". A week: an older one is no longer waited for at the counter. The pharmacy lists the same ones. */
+ /** The newest message of a prescription says "no quantity". A week: an older one is no longer waited for at the counter. The pharmacy lists the older ones too, until they are completed or stopped. */
  private static final String WITHOUT_QUANTITY="SELECT d.order_ref,d.patient_ref,d.product_code,d.occurred_at FROM "+P+"feed_deliveries d WHERE d.cell_id=? AND d.facility_id=? AND d.status='SKIPPED' AND d.last_error='NO_DISPENSE_QUANTITY' "+
   "AND d.occurred_at>now()-interval '7 days' AND NOT EXISTS(SELECT 1 FROM "+P+"feed_deliveries n WHERE n.cell_id=d.cell_id AND n.facility_id=d.facility_id AND n.order_ref=d.order_ref AND n.order_version>d.order_version) "+
   "ORDER BY d.occurred_at DESC,d.source_event_id LIMIT 200";

@@ -1,6 +1,10 @@
 # Transport and ambulances
 
-**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
+**Stage: 1 Written.** A ward or reception asks for a vehicle, the transport officer assigns and sends it, and the crew records arrival and handover, all on a computer.  
+**Next step to the following stage:** show the trips sent from the computer pages on the driver's phone.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week.
+
+All modules: [module table](README.md).
 
 ## What it is for
 
@@ -8,17 +12,19 @@ Handles transport and ambulance requests, assigns vehicles and drivers, tracks t
 
 ## Who uses it
 
-- Transport officers and drivers. Wards, reception and the emergency room ask for trips.
+- Transport officers and drivers. Doctors, nurses, triage nurses, midwives and reception ask for trips and see only their own requests.
 - Jobs with its pages in their menu: Driver / ambulance crew, Transport officer.
 - The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
 
-- A ward or reception asks for a trip. An urgent one is marked.
-- The transport officer gives a vehicle and a driver, and sends it.
+- A ward or reception asks for a trip. An emergency alerts the transport team at once. A request that does not say "no emergency" counts as one.
+- The transport officer gives a vehicle and a crew, and sends it. The trip then opens by itself on the page Trips and handover.
+- A vehicle or a crew member who is still on another open trip is not sent again. The page names that trip: finish it first, or choose another vehicle or crew. A written reason does not open the way. The crew is compared by the names written on the assignment.
 - A planned trip leaves once the patient has paid (`trips_wait_for_payment`, on). Emergencies never wait.
 - The driver records departure, arrival and handover.
+- While `transport_handover_check` is on, a patient is handed over only with their consent and the acceptance of the receiving hospital. Both come from an outside system. On the page Trips and handover every trip counts as a patient trip.
 - An old vehicle position is shown as old.
 
 ## Screens
@@ -37,7 +43,7 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 
 ## Settings
 
-9 settings, from the settings register.
+11 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -50,6 +56,8 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 | `transport_handover_check` | A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no) | `0` | on a page |
 | `vehicle_check_before_dispatch` | Vehicle check needed before dispatch (1 = yes, 0 = no) | `0` | on a page |
 | `vehicle_check_valid_hours` | Hours a signed vehicle check stays valid for dispatch | `24` | on a page |
+| `emergency_leaves_with_reason` | In an emergency, a vehicle that is not fit may leave with a written reason (1 = yes, 0 = no: it never leaves) | `1` | on a page |
+| `trip_cost_needs_second_person` | The cost of a trip is approved by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -65,14 +73,29 @@ How settings work: [configuration](../04-configuration.md).
 - Billing (M19) says whether the trip is paid.
 - The driver's reference points to staff records (M24).
 
+## Done when
+
+- [ ] A nurse asks for an ambulance; an emergency rings at the transport desk at once.
+- [ ] The transport officer assigns vehicle and crew and sends it; nothing is typed twice.
+- [ ] The driver sees this trip on the phone and records arrival and handover there, with the name of the person who received the patient.
+- [ ] A planned trip that is not paid does not leave; an emergency leaves without payment.
+- [ ] A vehicle out of service or with an open fault does not leave, except in an emergency with a written reason.
+- [ ] The trip is printed and readable.
+- [ ] A nurse sees only the requests they made, and a cashier is refused.
+- [ ] The same work is done once in French.
+
 ## Not built or not proven
 
+- There are two kinds of trips: those of the pages Transport requests, Dispatch assignment and Trips and handover, and those of the earlier dispatch board. The driver's phone and the vehicle use report read only the second kind.
+- The dispatch board does not look at the trips of the pages: it can still take a vehicle that the pages have sent. The pages do look at the board.
+- A trip of the pages cannot be cancelled. A trip that nobody finished keeps its vehicle and its crew from leaving again until it is handed over.
+- The database rules for one vehicle, one trip and for the handover check of the pages (V1850) have not run on a real database yet.
 - No vehicle tracker is connected.
-- It was not checked that the list of drivers follows staff records by itself.
+- The crew is written by hand; it is not chosen from the staff records.
 - The hospital must enter its vehicles.
-- None of the 40 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -80,7 +103,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | transport-and-ambulances |
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m25-fleet-v1.yaml`, `medicuria-operations-m25-registers-v1.yaml`, `medicuria-operations-m25-transport-v1.json` |
-| Screens | M25-S01, M25-S02, M25-S03, M25-S04, M25-S05 |
-| Requirement IDs (`registers/acceptance/specifications/transport-and-ambulances.json`) | M25-SPEC-LIFECYCLE, M25-UX-PERSONAS, M25-UX-WORKFLOW, M25-S01-FIELDS, M25-S01-ACTION, M25-S02-FIELDS, M25-S02-ACTION, M25-S03-FIELDS, M25-S03-ACTION, M25-S04-FIELDS, M25-S04-ACTION, M25-S05-FIELDS, M25-S05-ACTION, M25-UX01, M25-UX02, M25-UX03, M25-UX04, M25-UX05, M25-UX06, M25-UX07, M25-UX08, M25-UX09, M25-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/transport-and-ambulances.json`) | M25-LIFECYCLE, M25-GATE-FUNCTIONAL, M25-GATE-API, M25-GATE-DATABASE, M25-GATE-WEB, M25-GATE-NATIVE, M25-GATE-SECURITY, M25-GATE-RELIABILITY, M25-GATE-INTEGRATION, M25-GATE-REPORTS, M25-GATE-OPERATIONS, M25-GATE-CLINICAL |

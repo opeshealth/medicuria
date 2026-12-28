@@ -3,7 +3,7 @@
  "info": {
   "title": "Medicuria M08 Medication prescribing and reconciliation",
   "version": "1.0.0",
-  "description": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every route answers 503 module_not_authorized unless MEDICURIA_M08_ENABLED=true and MEDICURIA_M08_AUTHORIZATION_REF are set. Order shape follows HL7 FHIR R4 MedicationRequest. Release ticket routes are specified in docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md."
+  "description": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every route answers 503 module_not_authorized unless MEDICURIA_M08_ENABLED=true and MEDICURIA_M08_AUTHORIZATION_REF are set. Order shape follows HL7 FHIR R4 MedicationRequest. Release ticket routes are specified in docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md."
  },
  "paths": {
   "/api/v1/medication/worklists/orders": {
@@ -3842,7 +3842,7 @@
       }
      }
     ],
-    "description": "The routes a prescriber may choose for one formulary entry, from the ACTIVE reviewed rule package: its ROUTE codeRefs and its routeGroups (for example PARENTERAL allows IV, IM and SC). The service never picks one: the prescriber always chooses, and the choice is stored on the order. A group name is never a route of an order. The rule check on assess and authorize applies the same list."
+    "description": "The routes a prescriber may choose for one formulary entry, from the ACTIVE reviewed rule package: its ROUTE codeRefs and its routeGroups (for example PARENTERAL allows IV, IM and SC). The service never picks one: the prescriber always chooses, and the choice is stored on the order. A group name is never a route of an order. The rule check on assess and authorize applies the same list. 503 rule_package_unconfigured: the content service answered and the hospital has no approved rule package in force; asking again does not help, a person must put one in force. 503 formulary_unavailable: the content service did not answer; ask again. A new or revised order answers the same two codes."
    }
   },
   "/api/v1/medication/patients/{patientId}/allergy-check": {

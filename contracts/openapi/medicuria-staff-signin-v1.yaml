@@ -1504,6 +1504,7 @@ components:
               decided_by: {type: [string, 'null'], format: uuid}
         one_time_password: {type: string, enum: [none, issued, expired, used]}
         one_time_password_expires_at: {type: [string, 'null'], format: date-time}
+        one_time_password_ends_soon: {type: boolean, description: 'issued, not used, and it ends within 24 hours by the clock of the service'}
         still_needed:
           type: array
           description: 'Steps of the clinical service for the jobs held. This service cannot see whether they are done.'

@@ -9,6 +9,7 @@ import "../drawn/Dw3";
 import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
 import {answerCode,sameCommand} from "../../lib/answer-lost";
+import {wholeLines} from "../../lib/clinical/kept-text.mjs";
 import {serverMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {refusal} from "../../lib/nursing/task-direction";
 import {handoverRefusal} from "./handover-records.mjs";
@@ -231,6 +232,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
  useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
  const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
+ const [taskPressed,setTaskPressed]=useState(false); // New task was pressed: only then does the form take the focus
  useEffect(()=>{const sync=()=>{const id=screenIdForHref(fullAddress().pathname+fullAddress().search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The list of incidents is not a page of every job here (the ward manager): the report is then written on this page.
@@ -443,7 +445,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
-   {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
+   {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>{setTaskPressed(true);setNewTask(true);}}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
     :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
    {(view==="M10-S01"||view==="M10-S03")&&incidentsOn&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={drawnOnly?NURSE_INCIDENTS:screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
@@ -639,7 +641,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   </div>}
 
   {/* Drawn Tasks (3-nurse.html): figures, tabs, the list with its chips and the charts. A task opened from the list opens in the task panel below. */}
-  {drawnOnly&&view==="M10-S03"&&!locked&&newTask&&<NurseNewTask onClose={()=>setNewTask(false)} onSaved={message=>{setNewTask(false);setNotice(message);setListRound(n=>n+1);}}/>}
+  {drawnOnly&&view==="M10-S03"&&!locked&&newTask&&<NurseNewTask takeFocus={taskPressed} onClose={()=>setNewTask(false)} onSaved={message=>{setNewTask(false);setNotice(message);setListRound(n=>n+1);}}/>}
   {view==="M10-S03"&&!locked&&<NurseTasksList key={listRound} lang={lang} onOpen={drawnOnly?undefined:row=>openContext(row,"M10-S03")} onChanged={()=>setTick(n=>n+1)}/>}
   {!drawnOnly&&view==="M10-S03"&&!locked&&<div className={styles.panel}>
    <form className="form-stack" noValidate onSubmit={noSubmit}>
@@ -759,7 +761,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
        situation:prev.situation.trim()?prev.situation:(lang==="fr"?`${patientName(f.patient)} — Relève de poste. ${allergyLine}.`:`${patientName(f.patient)} — Shift handover. ${allergyLine}.`),
        background:prev.background.trim()?prev.background:(activePlans.length?(lang==="fr"?`Plans de soins actifs (${activePlans.length}) : ${activePlans.map(p=>str(p.title)||display(p.status)).join("; ")}.`:`Active care plans (${activePlans.length}): ${activePlans.map(p=>str(p.title)||display(p.status)).join("; ")}.`):(lang==="fr"?"Aucun plan de soins actif enregistré pour ce séjour.":"No active care plan recorded for this stay.")),
        assessment:prev.assessment.trim()?prev.assessment:(lang==="fr"?`${open.length} tâche(s) infirmière(s) ouverte(s)${overdueCount?`, dont ${overdueCount} en retard`:""}${criticalCount?` et ${criticalCount} critique(s)`:""}. Constantes / NEWS2 à vérifier selon protocole.`:`${open.length} open nursing task(s)${overdueCount?` (${overdueCount} overdue)`:""}${criticalCount?`, ${criticalCount} critical`:""}. Review latest vitals/NEWS2 per ward protocol.`),
-       recommendation:prev.recommendation.trim()?prev.recommendation:(open.length?open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950):(lang==="fr"?"Poursuivre la surveillance habituelle du service.":"Continue routine ward monitoring and scheduled MAR round.")),
+       recommendation:prev.recommendation.trim()?prev.recommendation:(open.length?wholeLines(lang==="fr"?"fr":"en",open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`),950):(lang==="fr"?"Poursuivre la surveillance habituelle du service.":"Continue routine ward monitoring and scheduled MAR round.")),
        outstanding:prev.outstanding.trim()?prev.outstanding:open.map(r=>str(r.taskId)).filter(Boolean).join(","),
       }));
      }}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Pré-remplir le SBAR":"Draft SBAR from stay"}</button>

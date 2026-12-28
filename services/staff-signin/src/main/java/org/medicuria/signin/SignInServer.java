@@ -228,7 +228,7 @@ public final class SignInServer {
 
   /**
    * Checks staff ID and secret. A granted sign-in goes back to the issuer; a person who must still set a password or PIN gets that page first. Every
-   * refusal shows the same words.
+   * refusal shows the same words, except for the right one-time password after its end: only its holder can get that answer.
    */
   void signIn(Exchange x) throws Exception {
     Map<String, String> p = body(x);
@@ -252,6 +252,8 @@ public final class SignInServer {
       case MUST_SET_PIN -> { f.stage = Stage.PIN; f.staffId = r.staffId(); f.userRef = r.userRef();
         html(x, 200, Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
       case BUSY -> html(x, 429, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "busy"), method == CredentialStore.Method.PIN));
+      case ONE_TIME_PASSWORD_ENDED -> { event(x, null, typed, false);
+        html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "ONE_TIME_PASSWORD_ENDED"), method == CredentialStore.Method.PIN)); }
       default -> { event(x, null, typed, false);
         html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"), method == CredentialStore.Method.PIN)); }
     }
@@ -743,7 +745,7 @@ public final class SignInServer {
 
   private static String field(CredentialStore.SetResult r) {
     return switch (r) {
-      case WRONG_CURRENT_SECRET -> "current";
+      case WRONG_CURRENT_SECRET, ONE_TIME_PASSWORD_ENDED -> "current";
       case PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON -> "new_password";
       default -> "new_pin";
     };

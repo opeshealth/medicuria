@@ -12,6 +12,7 @@ import {useRef,useState} from "react";
 import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../lib/facility-profile";
 import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {shortCopy} from "../../lib/clinical/kept-text.mjs";
 import {w13} from "../drawn-work/words13";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
@@ -161,7 +162,7 @@ export function FinishOperation({caseId,lang,counted,off,words,confirm,finish}:{
      if(err)return setMsg(refusal(lang,err));
      await list.reload();
     }
-    await finish(at,(done+". "+findings).slice(0,2000));
+    await finish(at,shortCopy(lang,done+". "+findings,2000,"operation"));
    }finally{setBusy(false);}
   });
  };

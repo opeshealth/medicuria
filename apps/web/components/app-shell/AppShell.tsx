@@ -36,6 +36,7 @@ import {newPerson} from "../../lib/ui/forget-on-new-person";
 import {forgetSearchWords,searchAddress} from "../../lib/app-shell/search-words.ts";
 import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
+import {keepTabTitle,menuTabTitle,type KeptTitle} from "../../lib/app-shell/tab-title.ts";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
@@ -465,13 +466,18 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const noticesHref=director||isAdministrator(designed)?drawnSections.flatMap(section=>section.items).find(item=>item.key==="Notifications")?.href:undefined;
  // Items drawn below Help, shown by the same rule (hidden when this session may open none of their pages).
  const drawnAfter=drawn?.after?.flatMap(drawnItem)??[];
- // French sessions: the browser tab names the open drawn menu item in French when the page's own title is still English (handover 18 December).
- const drawnActiveLabel=[...drawnSections.flatMap(section=>section.items),...drawnAfter].find(item=>item.active)?.label??null;
+ const drawnActive=[...drawnSections.flatMap(section=>section.items),...drawnAfter].find(item=>item.active)??null,drawnActiveLabel=drawnActive?.label??null;
+ // The browser tab carries the name of the open page, in both languages (lib/app-shell/tab-title.ts).
+ const tabTitle=state.signedIn?menuTabTitle(currentHref,drawnActive,lang):null,keptTitle=useRef<KeptTitle>({own:null,given:null});
  useEffect(()=>{
-  if(lang!=="fr"||!drawnActiveLabel)return;
-  const timer=window.setTimeout(()=>{if(!document.title.includes(drawnActiveLabel))document.title=drawnActiveLabel+" · Medicuria";},0);
-  return()=>window.clearTimeout(timer);
- },[lang,drawnActiveLabel,currentHref]);
+  const write=()=>keepTabTitle(document,tabTitle,keptTitle.current);
+  write();
+  if(!tabTitle)return;
+  // The server's title can arrive after the page: the name is written again then. A print that borrows the title gives it back before this is told.
+  const late=new MutationObserver(write);
+  late.observe(document.head,{childList:true,subtree:true,characterData:true});
+  return()=>late.disconnect();
+ },[tabTitle,currentHref]);
  // Count on the menu item of the critical-result acknowledgement page, read only when that page is on this session's menu.
  /** What the bell counts, for the menu line Notifications; the bell reads the inbox, the menu asks nothing itself. */
  const [noticeCount,setNoticeCount]=useState<number|null>(null);

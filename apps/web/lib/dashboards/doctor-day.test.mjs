@@ -48,8 +48,8 @@ const page=f=>readFileSync(new URL("../../components/dashboards/doctor/"+f,impor
 test("the transfer reason goes to the ward on one line, and no discharge plan is cut after it was written",()=>{
  const forms=page("drawn/DoctorAdtForms.tsx");
  assert.match(forms,/const body=\{reason:oneLine\(reason\)/);
- const limits=["dp-follow","dp-needs","dp-meds"].map(id=>Number(new RegExp('id="'+id+'" className=\\{cx\\.in\\} maxLength=\\{(\\d+)\\}').exec(forms)?.[1]));
- assert.ok(limits.reduce((a,b)=>a+b,0)<=3900,"the boxes leave room for the four labels and the date");
+ // The boxes share the 4096 characters of the plan: a longer plan is refused before it is sent, and stays in the boxes.
+ assert.match(forms,/tooLong\(lang,t\.planningTitle,folded,DISCHARGE_PLAN_MAX\);if\(long\)\{[^}]*return;\}void e\.run\("encounter\.submit_discharge_plan"/);
  assert.doesNotMatch(forms,/folded\.slice/);
 });
 test("the consents of the chosen patient are asked for, not the first hundred of the hospital",()=>{

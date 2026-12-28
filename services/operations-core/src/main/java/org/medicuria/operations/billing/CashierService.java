@@ -5,6 +5,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.billing.BillingCore.Line;
 import org.medicuria.operations.domain.OperationWorkflow;
@@ -145,7 +146,7 @@ public class CashierService {
  public List<Map<String,Object>> shifts(OperationWorkflow.Actor a,String status,String from,String to){
   requireShiftRead(a,status);
   // The time zone may come from another service: read before the transaction.
-  LedgerSpan span=billing.span(a,from,to);String zone=billing.zone(a).getId();
+  LedgerSpan span=billing.span(a,from,to);java.time.ZoneId day=billing.zone(a);String zone=day.getId();
   boolean period=span.from()!=null||span.until()!=null;
   if(period&&!"CLOSED".equals(status))throw BillingException.bad("period_needs_closed_shifts");
   return core.scoped(a,()->{
@@ -167,6 +168,8 @@ public class CashierService {
    if(rows.size()>PERIOD_SHIFTS)throw BillingException.conflict("period_too_long");
    Map<UUID,List<Map<String,Object>>> taken=taken(a,rows.stream().filter(r->!"CLOSED".equals(r.get("status"))).map(r->r.get("shiftId").toString()).toList());
    boolean second=secondPersonCloses(a);
+   long hours=rows.stream().anyMatch(r->"OPEN".equals(r.get("status")))?FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19","shift_open_warning_hours"):0;
+   java.time.Instant now=java.time.Instant.now();
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
@@ -181,12 +184,21 @@ public class CashierService {
     // a different person with the approval grant counts it and closes it, or the owner when the hospital asks for no second person.
     boolean mine=a.actor().equals(r.get("cashierId"));
     m.put("mine",mine);
+    m.put("openPastDay","OPEN".equals(st)&&openPastDay(((java.sql.Timestamp)r.get("openedAt")).toInstant(),now,day,hours));
     m.put("canSubmit",mine&&"OPEN".equals(st)&&a.permissions().contains("m19:cashier"));
     m.put("canClose",!"CLOSED".equals(st)&&(mine?!second:a.permissions().contains("m19:shift_approve")));
     out.add(m);
    }
    return out;
   });
+ }
+
+ /**
+  * A shift that should have been closed: it was opened on an earlier day of the hospital and has been open for at least the hours the hospital
+  * chose (setting shift_open_warning_hours), so a night shift that passes midnight is not warned about while it is still at work.
+  */
+ static boolean openPastDay(java.time.Instant opened,java.time.Instant now,java.time.ZoneId zone,long hours){
+  return opened.atZone(zone).toLocalDate().isBefore(now.atZone(zone).toLocalDate())&&!opened.plus(java.time.Duration.ofHours(hours)).isAfter(now);
  }
 
  // ------------------------------------------------------------------ payments
@@ -646,8 +658,9 @@ public class CashierService {
    Map<String,Object> p=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?",a,r.get("payment_id"));
    Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
    if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.notConfigured("gateway_refund_not_configured");
-   UUID shift="CASH".equals(t.get("kind"))?cashDrawer(a,r.get("currency")):null;
    long amt=((Number)r.get("amount_minor")).longValue();
+   // Cash is given back only when the drawer holds it (409 cash_exceeds_drawer), as for a supplier bill or money moved.
+   UUID shift="CASH".equals(t.get("kind"))?CashDrawer.takeOut(core,a,r.get("currency"),amt):null;
    core.post(a,"REFUND","REFUND",refundId,r.get("currency").toString(),null,
     List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line((String)t.get("ledger_account_code"),0,amt)));
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='SETTLED',shift_id=?,settled_by=?,settled_at=clock_timestamp(),settlement_ref=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",

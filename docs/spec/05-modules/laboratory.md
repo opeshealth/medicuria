@@ -1,6 +1,10 @@
 # Laboratory
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/05-laboratory.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** Laboratory staff can take a doctor's order, check that it is paid, take and receive the sample, enter the result, have it validated by a second person and release a printed report that the doctor sees.
+**Next step to the following stage:** the laboratory manager enters the hospital's tests, normal ranges and critical limits, then one scientist and one colleague take a real order from sample to printed report without help.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** no. It opens second, when those four places have worked for a full day.
+
+Runs only when its two installation values are set (see [quality and release](../06-quality-and-release.md)). Step by step: [workflow page](../../workflows/05-laboratory.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -20,7 +24,7 @@ Takes laboratory orders straight from the doctor, tracks specimens, records and 
 - One person enters the result and another validates it. A setting for one-person validation exists and is off.
 - A critical value alerts at entry and is followed until acknowledged. The doctor who asked is always told. The doctor now responsible and the ward nurses on duty are told too; these two are settings, both on.
 - When the last value of an order is validated, the ordering doctor is told once, with a link. For a patient in a bed the ward is told too. A corrected or withdrawn result is told again.
-- A failed quality control blocks the analyser until it is solved.
+- A failed quality control blocks the analyser until a control passes.
 - Paper requests from outside doctors, sent-out tests, registers and stock have their own pages.
 - Printed here: specimen label; laboratory report.
 
@@ -44,7 +48,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 
 ## Settings
 
-29 settings, from the settings register.
+30 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -53,6 +57,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 | `lab.criticalPhoneAcknowledgement` | Laboratory may record a critical result read back by telephone | on | on a page |
 | `lab.emptyResultLinesAllowed` | Result lines may be left empty (at least one line filled) | `1` | on a page |
 | `lab.managerMayApproveOwnProposal` | The laboratory manager may approve their own proposal | `1` | on a page |
+| `lab.outsideLabSecondPerson` | Another person must approve an outside laboratory | `1` | on a page |
 | `lab.ownResultValidationAllowed` | One person may validate the result they entered | `0` | on a page |
 | `lab.paperRequestCallSecondPerson` | Another person must record the call to the doctor of a paper request | `0` | on a page |
 | `lab.qcStopOnFail` | Stop patient results when a control fails | on | on a page |
@@ -82,7 +87,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 1 file, 94 operations.
+- Service: clinical-core. Contract: 1 file, 95 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (31, in the database of clinical-core, schema `public`): `lab_*`.
 - Sends: `lab.notice.results_ready`, `lab.report.amended`, `lab.critical.created` and other notices to M37; `lab.result.verified`, `lab.result.amended` to programmes.
@@ -92,24 +97,32 @@ How settings work: [configuration](../04-configuration.md).
 - Orders come from the consultation (M05), triage (M03) and the ward.
 - Billing (M19) says whether a test is paid. Results go to the chart, the portal (M18) and, as evidence, to the health programmes.
 - Analysers would connect through devices (M36).
-- Leads this path across modules: laboratory.
+
+## Done when
+
+- [ ] A laboratory scientist finds a doctor's order in Samples, takes the sample, prints the label and receives the sample, without help.
+- [ ] The result is entered by one person and validated by another. The person who entered it is refused when they try to validate it.
+- [ ] The laboratory report is printed on the hospital's printer with the right hospital name, patient, units and normal ranges.
+- [ ] The doctor who ordered gets the message and opens the released result in the patient's record.
+- [ ] An unpaid outpatient is stopped before the sample is taken. After payment at the cashier the same order goes on. An emergency patient is never stopped.
+- [ ] A value beyond the hospital's critical limit reaches the doctor at once, and the read-back by telephone is recorded.
+- [ ] A receptionist who opens the address of result entry is refused.
+- [ ] The same work is done once in French. On a phone, a sample is received and a critical call is recorded.
 
 ## Not built or not proven
 
-- The hospital must enter its normal ranges and critical limits.
+- The hospital must enter its tests, normal ranges and critical limits. **Without a critical limit no alert comes by itself:** the scientist marks the result as critical and telephones.
 - No analyser is connected; results are typed.
+- A control that passes on one level puts a machine back in use even when another level failed. Until this is repaired, repeat every failed level before using the machine.
+- Results typed without naming the analyser are not stopped by a failed control.
 - The contract lists all operations but describes no answers.
-- None of the 57 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## In the code
 
 | Item | Values |
 |---|---|
 | Module ID | M11 |
 | File stem | laboratory |
-| Issue #71 gate | `MEDICURIA_M11_ENABLED` and `MEDICURIA_M11_AUTHORIZATION_REF` |
+| Installation values | `MEDICURIA_M11_ENABLED` and `MEDICURIA_M11_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-m11-laboratory-v1.json` |
-| Screens | M11-S01, M11-S02, M11-S03, M11-S04, M11-S05, M11-S06, M11-S07, M11-S08, M11-S09 |
-| Requirement IDs (`registers/acceptance/specifications/laboratory.json`) | M11-SPEC-LIFECYCLE, M11-UX-PERSONAS, M11-UX-WORKFLOW, M11-S01-FIELDS, M11-S01-ACTION, M11-S02-FIELDS, M11-S02-ACTION, M11-S03-FIELDS, M11-S03-ACTION, M11-S04-FIELDS, M11-S04-ACTION, M11-S05-FIELDS, M11-S05-ACTION, M11-S06-FIELDS, M11-S06-ACTION, M11-S07-FIELDS, M11-S07-ACTION, M11-S08-FIELDS, M11-S08-ACTION, M11-S09-FIELDS, M11-S09-ACTION, M11-FLOW-W03, M11-PRINT-P03, M11-PRINT-P04, M11-SAFETY-H05, M11-UX01, M11-UX02, M11-UX03, M11-UX04, M11-UX05, M11-UX06, M11-UX07, M11-UX08, M11-UX09, M11-UX10, M11-ARCH-001 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T17, PLATFORM-W03, PLATFORM-P03, PLATFORM-P04, PLATFORM-H05 |
-| Other acceptance items (`registers/acceptance/modules/laboratory.json`) | M11-LIFECYCLE, M11-GATE-FUNCTIONAL, M11-GATE-API, M11-GATE-DATABASE, M11-GATE-WEB, M11-GATE-NATIVE, M11-GATE-SECURITY, M11-GATE-RELIABILITY, M11-GATE-INTEGRATION, M11-GATE-REPORTS, M11-GATE-OPERATIONS, M11-GATE-CLINICAL |

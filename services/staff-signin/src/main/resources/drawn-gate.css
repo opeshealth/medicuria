@@ -194,7 +194,8 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
 #gate.gx .gform .gsub,#gate.gx .gform .gnote{display:block;text-align:center}
 #gate.gx .gform .glang{justify-content:center!important}
 @media(min-width:901px){#gate.gx .gbrand{align-self:start;min-height:calc(100dvh - 96px)}}
-@media(max-width:900px){#gate.gx .gbrand{gap:var(--space-4)}#gate.gx .gseal{width:128px;height:128px}}
+/* one column: the form first, the hospital's panel after it, as on /login */
+@media(max-width:900px){#gate.gx .gform{order:-1}#gate.gx .gbrand{gap:var(--space-4)}#gate.gx .gseal{width:128px;height:128px}}
 @media(max-width:600px){#gate.gx .gseal{width:104px;height:104px}}
 #gate .gform .help{margin-top:var(--space-3)}
 #gate .gform .hint a{color:#fff}

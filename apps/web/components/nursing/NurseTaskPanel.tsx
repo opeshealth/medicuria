@@ -121,7 +121,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
  const skipRound=async()=>{
   const words=note.trim();if(!words){setError(t.skipNeedsNote);return;}
   const inputs={task:id,version:Number(detail.version),note:words};setBusy("skip");setError("");
-  const r=await nursingCall("POST","tasks/"+id+"/skip-round",{commandId:cmds.id("skip",inputs),expectedVersion:Number(detail.version),reasonCode:"NURSE_SKIPPED_ROUND",note:words.slice(0,500)});
+  const r=await nursingCall("POST","tasks/"+id+"/skip-round",{commandId:cmds.id("skip",inputs),expectedVersion:Number(detail.version),reasonCode:"NURSE_SKIPPED_ROUND",note:words});
   setBusy("");
   if(!r.ok){fail(r.error);return;}
   cmds.done("skip",inputs);onChanged(t.skipped);
@@ -147,7 +147,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   const words=(str(detail.description)||str(detail.categoryDisplay)||t.title)+(str(detail.dueAt)?" — "+showTime(str(detail.dueAt)):"");
   const intent=target+"|"+lang+"|"+words,key=reminderIds.id(intent);setBusy("remind");setError("");
   try{
-   const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+   const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words,severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
    if(r.ok)onChanged(fill(t.remindSent,{n:name(detail.assignedTo)}));else setError(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);
   }catch{setError(t.remindFailed);}
   setBusy("");

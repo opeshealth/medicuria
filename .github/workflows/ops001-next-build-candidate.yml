@@ -51,7 +51,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ops001-responsive-browser-screenshots
-          path: evidence/ops001/browser
+          path: ${{ runner.temp }}/ops001-browser
           if-no-files-found: warn
       - name: Scope note
         run: echo "Canonical committed dependency lock tested. Browser smoke alone is NOT clinical acceptance, deployment or certification."

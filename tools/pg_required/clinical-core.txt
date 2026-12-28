@@ -124,3 +124,4 @@ LabFollowersPgIntegrationTest
 StayOpenWorkPgIntegrationTest
 DirectorNotesPgIntegrationTest
 TheatreChangeRelayTest
+MaternityLiveBirthPgIntegrationTest

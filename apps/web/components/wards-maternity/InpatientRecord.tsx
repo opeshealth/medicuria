@@ -29,6 +29,7 @@ import {WardShell} from "./WardShell";
 import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft,type VitalSetResult} from "../../lib/observations/vital-set.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
+import {STAY_REASON_MAX,shortCopy,tooLong} from "../../lib/clinical/kept-text.mjs";
 import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {nursingCall} from "../../lib/nursing/client";
@@ -66,7 +67,9 @@ const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";}
  * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
  * answer is not recorded twice.
  */
-type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;/** The vital signs sent and not yet answered. */vitals?:VitalSetDraft;
+/** The allergies typed in one box, one name each. */
+const allergyNames=(typed:string)=>[...new Set(typed.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))];
+type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;/** This summary went into the visit's discharge plan. */planSent?:boolean;/** The vital signs sent and not yet answered. */vitals?:VitalSetDraft;
  /** What the first press read and sent, repeated by the next one: the revision of the discharge plan, and the alert that was escalated (null: a message instead). */revision?:number;alert?:{id:string;version:number}|null};
 /** The service takes these from a nurse or a prescriber only. The ward manager uses "Open the bed board" on this page instead, which moves the patient at once. */
 const STAY_WRITE=["transfer","dcplan","care"];
@@ -135,7 +138,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // M04 outcomes (same calls as the ADT panel): a proposal is confirmed or withdrawn by the server's rules (another person confirms).
   const e=encounter!.toLowerCase(),p=patientId!.toLowerCase();
   const propose=(outcome:string,reason:(v:Record<string,string>)=>string,more:Record<string,string>={})=>async(v:Record<string,string>)=>{
-   const why=reason(v).trim().slice(0,500);if(why.length<3)return tr(l,["Enter a reason of at least 3 characters.","Saisissez un motif d’au moins 3 caractères."]);
+   const why=reason(v).trim();if(why.length<3)return tr(l,["Enter a reason of at least 3 characters.","Saisissez un motif d’au moins 3 caractères."]);
+   const long=tooLong(l==="fr"?"fr":"en",tr(l,["Reason","Motif"]),why,STAY_REASON_MAX);if(long)return long;
    const r=await bff("beds","POST","outcome/"+e,{body:{commandId:cmd,patientId:p,outcome,reason:why,...more},idempotencyKey:cmd});
    return r.ok?done():r.error==="discharge_not_authorized"?serverMessage(r.error,l==="fr"?"fr":"en"):unsaved(r);};
   /** The form stays open: what follows the decision (a note to somebody) may still fail, and that must be seen. The caller closes it. */
@@ -155,7 +159,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     if(!cur.ok||typeof cur.data?.revision!=="number")return refused(cur.status);
     t.revision=cur.data.revision;}
    const d=await bff("beds","POST","discharge-plan/"+e,{idempotencyKey:t.base,body:{commandId:t.base,expectedRevision:t.revision,plannedDate:/^\d{4}-\d{2}-\d{2}$/.test(v.when??"")?v.when:null,
-    goingTo:(v.type??"").slice(0,120),medicines:(v.meds??"").trim().slice(0,2000),followUp:(v.followup??"").trim().slice(0,1000),awaitedResults:(v.pending??"").trim().slice(0,1000)}});
+    goingTo:(v.type??"").slice(0,120),medicines:(v.meds??"").trim(),followUp:(v.followup??"").trim(),awaitedResults:(v.pending??"").trim()}});
    if(!d.ok){if(!mayBeSaved({status:d.status,code:d.error}))t.revision=undefined;return unsaved(d);}
    // The visit keeps the plan and the doctor's authority (encounter.discharge.authorize, checked by the server); only then may the outcome be
    //  proposed, which puts the patient under "To authorise" for another person. Each step is skipped when a first try already did it.
@@ -165,14 +169,18 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    // The visit was read just now, so 404 here is the service's quiet refusal of somebody who may not send the plan, not a patient who left.
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
-    const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
+    const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n");t.planSent=true;
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(t.base,900));
+    if(!r.ok&&!mayBeSaved({status:r.status,code:r.code}))t.planSent=false;
     if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);
     rev=r.revision;stage="DISCHARGE_PLANNED";}
+   const fl=l==="fr"?"fr":"en",summary=(v.summary??"").trim();
+   // Planned before by somebody else: this summary is kept only as the reason, so it must fit there whole. Otherwise the plan just sent holds all of it.
+   if(!t.planSent&&summary.length>STAY_REASON_MAX)return tr(l,[`The visit already has a discharge plan, so this summary is kept only as the reason: ${summary.length-STAY_REASON_MAX} characters too many (${STAY_REASON_MAX} at most). Shorten it and press again.`,`La visite a déjà un plan de sortie : ce résumé n’est gardé que comme motif, ${summary.length-STAY_REASON_MAX} caractères de trop (${STAY_REASON_MAX} au plus). Raccourcissez-le et appuyez de nouveau.`]);
    if(stage==="DISCHARGE_PLANNED"){
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.authorize_discharge",{authority:tr(l,["Discharge planned on the ward","Sortie préparée dans le service"])},rev,uuidV5ish(cmd,901));
     if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);}
-   return propose("DISCHARGED",x=>(x.summary??"").trim()||[x.when,x.type].filter(Boolean).join(" · "))(v);};
+   return propose("DISCHARGED",x=>shortCopy(fl,summary,STAY_REASON_MAX,"plan")||[x.when,x.type].filter(Boolean).join(" · "))(v);};
   if(k==="ama")return propose("LEFT_AGAINST_ADVICE",v=>v.risks??"");
   if(k==="gone")return async v=>{
    const at=facilityInputToIso((v.seenDate??"")+"T"+(v.seenTime??""),profile.timeZone||undefined);
@@ -246,6 +254,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const m={evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:"",...(stay.bed.meta??{})};
    const code=v.code==="Full treatment"?"FULL_TREATMENT":v.code?"LIMITED_TREATMENT":"";
    if(!code)return tr(l,["Choose the resuscitation status.","Choisissez le statut de réanimation."]);
+   // The allergy list keeps 200 characters for each name: said before anything is saved, never cut.
+   for(const name of allergyNames((v.allergy??"").trim())){const long=tooLong(l==="fr"?"fr":"en",tr(l,["One allergy","Une allergie"]),name,200);if(long)return long;}
    if(sd==="unavailable"||sd===null)return tr(l,["The stay details could not be read; try again.","Les détails du séjour n’ont pas pu être lus ; réessayez."]);
    const cur=sd.details;
    // V820: diet, allergies and resuscitation status as a new revision (only a prescriber changes the status; the server refuses others).
@@ -259,7 +269,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    //  reads. Unconfirmed until a doctor assesses it. An allergy already on the list is left as it is.
    const typed=(v.allergy??"").trim();
    if(typed&&!NONE_WORDS.test(typed)&&typed!==(cur?.allergies??"").trim()){
-    const names=[...new Set(typed.split(/[,;\n]+/).map(x=>x.trim().slice(0,200)).filter(Boolean))];const failed:string[]=[];
+    const names=allergyNames(typed);const failed:string[]=[];
     for(const [i,text] of names.entries()){
      const a=await allergyCall<unknown>("POST","record/"+p,{body:{commandId:uuidV5ish(cmd,300+i),type:"allergy",verificationStatus:"unconfirmed",sourceType:"CLINICIAN",substance:{text}}});
      if(!a.ok&&a.error!=="duplicate_active_entry")failed.push(text);

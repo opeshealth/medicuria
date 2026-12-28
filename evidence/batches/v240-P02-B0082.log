@@ -1,6 +1,0 @@
-$ python tests/test_v240_browser.py P02-B0082
-exit_code=0
-stdout:
-PASS P02-B0082 20 Chromium assertions (static interactive specimen; NOT compiled Next.js)
-
-stderr:

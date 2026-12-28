@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {draftStillOpen,fromResult,idFrom,notSavedMessage,outcome} from "./drawer-commands.ts";
+import {draftStillOpen,fromResult,idFrom,notSavedMessage,notSetUp,outcome} from "./drawer-commands.ts";
 
 const ID="4d1c2b3a-1111-4222-8333-444455556666";
 
@@ -46,4 +46,16 @@ test("the priority of one request is not carried to the next",()=>{
 });
 test("a confidential draft is never signed and sent to another hospital by the referral's one press",()=>{
  assert.match(readFileSync(new URL("./ConsultationOverview.tsx",import.meta.url),"utf8"),/const signForReferral=written\.created&&!written\.confidential&&/);
+});
+test("a hospital without prescribing rules is a refusal with its own words, never an unconfirmed save",()=>{
+ const o=fromResult({ok:false,error:"rule_package_unconfigured",status:503},idFrom("orderId"));
+ assert.deepEqual(o,{kind:"refused",status:503,code:"rule_package_unconfigured"});
+ assert.equal(outcome(503,{code:"rule_package_unconfigured"},idFrom("orderId")).kind,"refused");
+ assert.equal(fromResult({ok:false,error:"formulary_unavailable",status:503},idFrom("orderId")).kind,"unknown","an outage is still tried again");
+ assert.ok(notSetUp("rule_evaluator_unconfigured")&&!notSetUp("formulary_unavailable"));
+ assert.match(notSavedMessage(o,"en"),/not finished setting this up.*Nothing was saved/);assert.match(notSavedMessage(o,"fr"),/configuration.*Rien n’a été enregistré/);
+ const src=readFileSync(new URL("./ConsultationDrawers.tsx",import.meta.url),"utf8"),picker=readFileSync(new URL("../medication/RoutePicker.tsx",import.meta.url),"utf8");
+ assert.match(src,/notSetUp\(o\.code\)\)\{setFeedback\(\{ok:false,msg:errorText\(locale,o\.code\)/,"the drawer names who puts the rules in force");
+ const shown=picker.split("\n").find(l=>l.includes("now?.fail&&notSetUp(now.fail)"));assert.ok(shown&&!/setAgain|t\.failed/.test(shown),"no useless Try again");
+ assert.match(picker,/now\?\.fail&&!notSetUp\(now\.fail\)&&.*setAgain/,"an outage keeps Try again");
 });

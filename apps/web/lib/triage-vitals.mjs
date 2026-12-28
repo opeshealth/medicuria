@@ -24,6 +24,17 @@ export function bodyMassIndex(weight,height){
  const w=read(weight,"weight"),h=read(height,"height");
  return w===null||h===null?null:Math.round(w/(h/100)**2*10)/10;
 }
+/**
+ * What no living person can have: such a value is refused and cannot be confirmed. Oxygen above 100 % is impossible by definition; 45 °C is the upper
+ * bound of this file and of the check after birth in clinical-core. Not danger limits. There is no lower bound for the temperature: deep cold is real, so
+ * it stays "unusual, confirm". clinical-core refuses the same (observation/api/PossibleValues.java).
+ */
+export const HIGHEST_POSSIBLE=Object.freeze({spo2:100,temperature:45});
+/** Whether the typed value is above what is possible for this sign. */
+export function impossible(key,raw){
+ const top=HIGHEST_POSSIBLE[key],s=String(raw??"").trim().replace(",",".");
+ return top!==undefined&&/^\d+(\.\d+)?$/.test(s)&&Number(s)>top;
+}
 export const AVPU=Object.freeze(["A","V","P","U"]);
 export const OXYGEN=Object.freeze(["ROOM_AIR","SUPPLEMENTAL_OXYGEN"]);
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -38,12 +49,12 @@ const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 /** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
 /** The signs whose value may lie outside the typing-error range when the person confirms it: a patient in arrest has a pulse of 0. */
 export const CONFIRMABLE=Object.freeze(["systolic","diastolic","heartRate","respRate","spo2","temperature"]);
-/** Whether "Confirm this value" is offered: a whole reading, 0 or more, outside the typing-error range; a saturation never above 100. */
+/** Whether "Confirm this value" is offered: a whole reading, 0 or more, outside the typing-error range, and possible in a living person. */
 export function canConfirm(key,raw){
  const f=VITAL_FIELDS.find(x=>x.key===key),s=String(raw??"").trim();
  if(!f||!CONFIRMABLE.includes(key)||!NUM.test(s))return false;
  const n=Number(s.replace(",","."));
- return (f.step!==1||Number.isInteger(n))&&(n<f.min||n>f.max)&&!(key==="spo2"&&n>100);
+ return (f.step!==1||Number.isInteger(n))&&(n<f.min||n>f.max)&&!impossible(key,s);
 }
 /** Why a sign was not measured: the reason is stored in words with the triage (MEASUREMENT_DECLINED); a value is never invented. */
 export const NOT_MEASURED=Object.freeze([

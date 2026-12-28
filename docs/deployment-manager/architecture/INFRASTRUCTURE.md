@@ -1,6 +1,6 @@
 # SEDM infrastructure integration
 
-Baseline source is the production chart at `deploy/production/chart/medicuria`. SEDM preserves that chart, its ExternalSecret references, image digest validation, default-deny network policies, clinical activation gates, restricted runtime identities and privileged migration hooks. The clinical workstation register remains the authority for the existing 261 screens. Infrastructure management is a separate administrative surface.
+Baseline source is the production chart at `deploy/production/chart/medicuria`. SEDM preserves that chart, its ExternalSecret references, image digest validation, default-deny network policies, clinical activation gates, restricted runtime identities and privileged migration hooks. Infrastructure management is a separate administrative surface.
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ flowchart TD
 | Migrations | `deploy/production/images/migrator/migrate.sh` | Preserve migration checksum ledger and advisory lock |
 | Encrypted backup and PITR | `tools/m40_*`, `deploy/production/BACKUP_RESTORE_RUNBOOK.md` | Keep existing M40 tooling and evidence contracts |
 | Clinical key custody | `deploy/production/KMS_PROVIDER_INTERFACE.md` | Require a compatible managed provider and active/retired key availability |
-| Production authorization | `registers/acceptance/`, Issue #71 | Installation cannot approve clinical or institutional release |
+| Production authorization | `registers/acceptance/platform.json`, Issue #71 | Installation cannot approve clinical or institutional release |
 
 The identity database still requires its independently reviewed DBA application process. The existing production deployment documentation records that it has no ordered migration manifest. SEDM cannot silently treat an unordered or quarantined SQL file as an approved migration.
 
@@ -58,4 +58,4 @@ Infrastructure roles confer no access to clinical records. Host/root, hypervisor
 
 ## Qualification boundaries
 
-The local package verifier proves only byte integrity against a supplied manifest. Unit tests prove parsing, bounds and failure behavior. Ansible syntax/check-mode output proves only what that execution actually inspects. A rendered Helm chart proves chart construction. Hospital readiness requires the real Linux baseline, cluster, restricted PostgreSQL roles, local identity, KMS, backup restore, failure injection and egress-blocked workflows described in the master requirement.
+The local package verifier proves only byte integrity against a supplied manifest. Unit tests prove parsing, bounds and failure behavior. Ansible syntax/check-mode output proves only what that execution actually inspects. A rendered Helm chart proves chart construction. Hospital readiness requires the real Linux baseline, cluster, restricted PostgreSQL roles, local identity, KMS, backup restore, failure injection and egress-blocked workflows described in this folder.

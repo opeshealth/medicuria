@@ -10,8 +10,8 @@ export type Query=Record<string,string|number|undefined>;
 type Read=<T>(path:string,query:Query)=>Promise<{ok:true;data:T}|Failure>;
 const viaProxy:Read=(path,query)=>call("GET",path,{query});
 
-/** The name in the reader's language: the French one when the hospital recorded it. */
-export const itemName=(r:{description?:string|null;descriptionFr?:string|null},lang:string)=>(lang==="fr"&&r.descriptionFr?.trim())||r.description||"";
+/** The name in the reader's language: the French one when the hospital recorded it. The lines of a bill also carry their English name (descriptionEn). */
+export const itemName=(r:{description?:string|null;descriptionEn?:string|null;descriptionFr?:string|null},lang:string)=>(lang==="fr"?r.descriptionFr:r.descriptionEn)?.trim()||r.description||"";
 
 /** Every row of a paged list, 200 at a time. All of it or the failure: a list that stopped part-way is never returned as if it were whole. */
 export async function everyPage<T>(path:string,query:Query={},read:Read=viaProxy):Promise<{ok:true;items:T[]}|Failure>{

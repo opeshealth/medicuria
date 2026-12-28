@@ -326,12 +326,12 @@ public class BillingService implements BillingLedgerPort {
  /** Every charge of an account (at most 1000), with its discount request and whether the caller asked for it. Needs m19:read. */
  public List<Map<String,Object>> charges(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT charge_id AS \"chargeId\",charge_code AS \"chargeCode\",description,quantity,currency,unit_price_minor AS \"unitPriceMinor\","+
+  return core.scoped(a,()->ServiceNames.both(core,a,core.jdbc.queryForList("SELECT charge_id AS \"chargeId\",charge_code AS \"chargeCode\",description,quantity,currency,unit_price_minor AS \"unitPriceMinor\","+
    "discount_minor AS \"discountMinor\",discount_basis_ref AS \"discountBasisRef\",tax_code AS \"taxCode\",tax_rate_bp AS \"taxRateBp\",net_minor AS \"netMinor\",tax_minor AS \"taxMinor\","+
    "source_kind AS \"sourceKind\",source_ref AS \"sourceRef\",notes,status,invoice_id AS \"invoiceId\",version,created_at AS \"createdAt\","+
    "discount_request_status AS \"discountRequestStatus\",discount_requested_minor AS \"discountRequestedMinor\",discount_request_basis AS \"discountRequestBasis\","+
    "discount_decision_note AS \"discountDecisionNote\",(discount_requested_by=?) AS \"discountRequestedByMe\",(created_by=?) AS \"capturedByMe\" "+
-   "FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at,charge_id LIMIT 1000",a.actor(),a.actor(),a.cell(),a.facility(),accountId));
+   "FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at,charge_id LIMIT 1000",a.actor(),a.actor(),a.cell(),a.facility(),accountId)));
  }
 
  // ------------------------------------------------------------------ invoices
@@ -513,9 +513,9 @@ public class BillingService implements BillingLedgerPort {
    if(r.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> out=new LinkedHashMap<>(r.getFirst());
    out.put("draftedByMe",a.actor().equals(out.get("draftedBy")));out.put("ownDecisionAllowed",drafterMayIssue(a));
-   out.put("lines",core.jdbc.queryForList("SELECT line_no AS \"lineNo\",charge_id AS \"chargeId\",description,quantity,unit_price_minor AS \"unitPriceMinor\",discount_minor AS \"discountMinor\","+
+   out.put("lines",ServiceNames.both(core,a,core.jdbc.queryForList("SELECT line_no AS \"lineNo\",charge_id AS \"chargeId\",description,quantity,unit_price_minor AS \"unitPriceMinor\",discount_minor AS \"discountMinor\","+
     "tax_code AS \"taxCode\",tax_rate_bp AS \"taxRateBp\",net_minor AS \"netMinor\",tax_minor AS \"taxMinor\" FROM medicuria_operations.m19_invoice_lines WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY line_no",
-    a.cell(),a.facility(),invoiceId));
+    a.cell(),a.facility(),invoiceId)));
    out.put("allocations",core.jdbc.queryForList("SELECT allocation_id AS \"allocationId\",payer_ref AS \"payerRef\",claim_ref AS \"claimRef\",amount_minor AS \"amountMinor\",status FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY allocated_at",
     a.cell(),a.facility(),invoiceId));
    out.put("payments",core.jdbc.queryForList("SELECT payment_id AS \"paymentId\",tender_code AS \"tenderCode\",amount_minor AS \"amountMinor\",status,receipt_number AS \"receiptNumber\" FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY created_at",

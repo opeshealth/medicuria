@@ -1,6 +1,6 @@
 # Installation, release, going back, backup and restore
 
-For the hospital's IT person. This page is the map; the commands are in the linked pages. All commands run on the server in `deploy/synthetic`. The word "synthetic" is an old name and does not mean test data.
+For the hospital's IT person. **One installation serves one hospital, on its own server.** This page is the map; the commands are in the linked pages. All commands run on the server in `deploy/synthetic`. The word "synthetic" is an old name and does not mean test data.
 
 ## Which page do I need?
 
@@ -49,7 +49,7 @@ Choose a quiet hour for live. What the server must have ready is written at the 
 
 **Backup.** Every night, and before each release: all databases, the keys, the documents and the settings, encrypted. It is copied to a second place when one is set. A set is complete only when its `.sha256` file exists. **A set cannot be opened without the passphrase.** Two people keep it away from the server.
 
-**Restore.** One database: from the Backups screen; one person asks, another approves. The whole server: `restore-server.sh`, first with `--check`. Work done after the backup is entered again from paper.
+**Restore.** One database: from the Backups screen; one person asks, another approves. It goes into a separate empty database, so the working one is not changed. The whole server: `restore-server.sh`, first with `--check`. Work done after the backup is entered again from paper.
 
 **When the system is down.** Staff write on the paper sheets printed beforehand and enter them later: [offline work](../workflows/22-offline-and-phones.md).
 
@@ -62,6 +62,6 @@ Choose a quiet hour for live. What the server must have ready is written at the 
 
 ## Not proven yet
 
-Releases with rehearsal have been done. Installing on an empty machine, restoring a whole server on a spare machine, and going back after a finished release have not been done for real. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
+Installing on an empty machine, restoring a whole server on a spare machine, and going back after a finished release. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
 
 Step by step for the people involved: [backup, release and going back](../workflows/24-backup-release-and-going-back.md).

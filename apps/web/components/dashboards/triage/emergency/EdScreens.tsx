@@ -14,7 +14,7 @@ import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
 import {nextForTriage,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,signedPriorityBars,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {failure,getRequest,listRequests,type Failure,type StockRequest,type StockRequestSummary} from "../../../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE} from "../../../../lib/stock-requests/labels";
 import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench";
@@ -27,7 +27,7 @@ import {RESULT_WORDS,reloadResusList,useResusList,type ResusRecord} from "./ed-r
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
 import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,ownOutcome,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
-import {NotShown,BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
+import {NotShown,BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,ofToday,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
 import {sessionMemory} from "../../../../lib/ui/session-memory";
 import {stepHref} from "../../../stock-office/open-step";
@@ -69,6 +69,9 @@ export function HomeView(){
  // The doctor's "Take next" opens the record of the first one. For the others it opens the hand-over screen, which needs a priority.
  const ready=forDoctor.filter(r=>DOCTOR_STAGES.has(r.stage));
  const main=role==="triage"?toTriage:role==="doctor"?forDoctor:role==="director"?[]:inDept;
+ // Counted by the hospital's day; what is still open from an earlier day is said under the figure.
+ const today=(rows:typeof queue)=>rows.filter(r=>ofToday(r,states.get(r.caseId),now)).length;
+ const older=(rows:typeof queue)=>{const n=rows.length-today(rows);return n&&!queueState?"+"+n+tr(" still open from an earlier day"," encore ouvert(s) d’un autre jour"):undefined;};
  const orderNote=useOrderNote(main);
  // To triage: an emergency first, then the longest wait of today, then who is left from an earlier day.
  const triageNext=nextForTriage(toTriage,facilityToday(),facilityDayOf);
@@ -124,8 +127,8 @@ export function HomeView(){
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
   </div>
   <Kpis items={[
-   {label:t.kInDept,value:laterWaiting?"—":q4(inDept.length),icon:Users,go:()=>go("patients")},
-   {label:t.kTriage,value:q4(toTriage.length),icon:ClipboardList,tone:toTriage.length?"warn":undefined,go:()=>go("patients")},
+   {label:t.kInDept,value:laterWaiting?"—":q4(today(inDept)),hint:laterWaiting?undefined:older(inDept),icon:Users,go:()=>go("patients")},
+   {label:t.kTriage,value:q4(today(toTriage)),hint:older(toTriage),icon:ClipboardList,tone:toTriage.length?"warn":undefined,go:()=>go("patients")},
    {label:t.kResus,value:resusRunning===undefined?"—":resusRunning,icon:HeartPulse,tone:resusRunning===undefined?"off":resusRunning?"warn":undefined,hint:resusRunning!==undefined?undefined:!(clinical||role==="triage")||resusList==="denied"?tr("Shown to the care team","Visible par l’équipe de soins"):resusList==="unavailable"?tr("Could not be read","Lecture impossible"):t.loading,go:clinical?()=>go("resus"):undefined},
    {label:t.kObs,value:obsBoard.value&&typeof obsBoard.value==="object"?obsBoard.value.observationBedsInUse:"—",icon:BedDouble,tone:obsBoard.value&&typeof obsBoard.value==="object"?undefined:"off",hint:obsBoard.value&&typeof obsBoard.value==="object"?undefined:obsBoard.value===undefined?t.loading:t.unavailable,go:clinical?()=>go("obs"):undefined},
   ]}/>
@@ -163,7 +166,7 @@ export function HomeView(){
      {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+(resusRunning===1?tr("resuscitation running","réanimation en cours"):tr("resuscitations running","réanimations en cours"))} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>
     <Card title={t.byPriority} id="em-prio">
-     {ed2?<Bars items={ed2.segments.map(g=>[g.label,g.value] as [string,number])} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
+     {ed2?<Bars items={signedPriorityBars(inDept,labels,ed.priorityName,t.notTriaged,true)} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
      {ed2?.more&&!loaded.queue?.unanswered&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.truncated}</p>}
     </Card>
    </div>

@@ -30,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  * checked by the database, V1650). The director is bound by the second-person setting like everyone.
  * The body (V1425): a release names one body held here and needs its identity. A body nobody could identify leaves only by its own route: the release
  * carries unidentifiedReason. Who may authorise is told once the documents are checked.
+ * The police (V1860): a body reported to them leaves only by a release that carries policeClearance. Asked again at the authorisation and at the handover.
  * One transaction writes the record, an append-only event and an outbox row with opaque ids only. One command id per intent.
  */
 @Service
@@ -219,11 +220,12 @@ public final class MortuaryRegisterStore {
        a.cell(),a.facility(),release).isEmpty())throw new WorkflowViolation("mortuary_handover_exists");
      // Two releases may name the same body: it leaves once.
      if(leftAlready(a,release))throw new WorkflowViolation("mortuary_handover_exists");
+     clearedForHandover(a,release);
     }
     default->{}
    }
    UUID intake=Set.of("MOVE","RELEASE").contains(kind)?intakeOf(a,fields.get("name")):null;
-   if("RELEASE".equals(kind))releasable(a,intake,fields.get("unidentifiedReason"));
+   if("RELEASE".equals(kind))releasable(a,intake,fields.get("unidentifiedReason"),fields.get("policeClearance"));
    UUID id=UUID.randomUUID();
    String ref=PREFIX.get(kind)+"-"+id.toString().substring(0,8).toUpperCase(Locale.ROOT);
    jdbc.update("INSERT INTO medicuria_operations.mortuary_register_records(record_id,cell_id,facility_id,kind,record_ref,fields,status,identification,release_record_id,"
@@ -291,7 +293,7 @@ public final class MortuaryRegisterStore {
      boolean director=decidesAsDirector(a,r);need(st,"PROGRESS");
      alone=a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy());
      if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
-     releasable(a,r.intakeRecordId(),(String)r.fields().get("unidentifiedReason"));
+     releasable(a,r.intakeRecordId(),(String)r.fields().get("unidentifiedReason"),(String)r.fields().get("policeClearance"));
      sql="status='OK',decided_by=?,authorised_as_director=?";args=new Object[]{a.actor(),director};
     }
     case "RELEASE:REFUSE"->{
@@ -301,7 +303,7 @@ public final class MortuaryRegisterStore {
      if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
      sql="status='REJECTED',decided_by=?,decision_reason=?,authorised_as_director=?";args=new Object[]{a.actor(),text(s.reason(),3,500),director};
     }
-    case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
+    case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");clearedForHandover(a,r.releaseRecordId());sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
     default->throw new WorkflowViolation("invalid_mortuary_action");
    }
    var all=new ArrayList<Object>(Arrays.asList(args));
@@ -329,11 +331,23 @@ public final class MortuaryRegisterStore {
   return FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M27","body_release_needs_second_person")==1;
  }
  /** The body a release is about must be one body held here, and identified; without an identity the release must say why the body leaves. */
- private void releasable(OperationWorkflow.Actor a,UUID intake,String unidentifiedReason){
+ private void releasable(OperationWorkflow.Actor a,UUID intake,String unidentifiedReason,String policeClearance){
   if(intake==null)throw new WorkflowViolation("mortuary_body_not_matched");
   boolean known="IDENTIFIED".equals(jdbc.queryForObject("SELECT identification FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND record_id=?",
    String.class,a.cell(),a.facility(),intake));
   if(!known&&unidentifiedReason==null)throw new WorkflowViolation("mortuary_identity_required");
+  policeCleared(a,intake,policeClearance);
+ }
+ /** A body reported to the police leaves only with their clearance, or the court's. The database checks it again under a lock (V1860), for a police notice saved at this very moment. */
+ private void policeCleared(OperationWorkflow.Actor a,UUID intake,String clearance){
+  if(intake==null||clearance!=null&&!clearance.isBlank())return;
+  if(!jdbc.queryForList("SELECT 1 FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND record_id=? AND police_notified_at IS NOT NULL",
+    a.cell(),a.facility(),intake).isEmpty())throw new WorkflowViolation("mortuary_police_clearance_required");
+ }
+ /** The police may be told after the release was authorised: the handover asks for the clearance of its release again. */
+ private void clearedForHandover(OperationWorkflow.Actor a,UUID release){
+  RecordView r=one(a,release);
+  policeCleared(a,r.intakeRecordId(),(String)r.fields().get("policeClearance"));
  }
  private boolean leftAlready(OperationWorkflow.Actor a,UUID release){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records x JOIN medicuria_operations.mortuary_register_records r"

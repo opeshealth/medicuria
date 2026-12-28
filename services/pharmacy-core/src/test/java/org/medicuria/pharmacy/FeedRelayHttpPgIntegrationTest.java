@@ -263,6 +263,23 @@ class FeedRelayHttpPgIntegrationTest {
   assertTrue(FeedRelay.healthy(relay().status(),Instant.now(),Duration.ofMinutes(15)),"a skipped order is not a failure");
  }
 
+ /** A prescription without a quantity stays listed however old it is; only a newer version (completed or stopped) ends it. */
+ @Test void anUnfinishedPrescriptionStaysListedUntilItIsCompletedOrStopped()throws Exception{
+  var lists=new OrderDeliveryService(db,"");Instant longAgo=Instant.now().minus(Duration.ofDays(30));
+  UUID completed=UUID.randomUUID(),stopped=UUID.randomUUID(),waiting=UUID.randomUUID(),patient=UUID.randomUUID(),formulary=UUID.randomUUID();
+  for(UUID order:List.of(completed,stopped,waiting))orderVersion(order,patient,formulary,1,"AUTHORIZED",null,longAgo);
+  relay().runOnce();
+  var before=lists.list(pharm);
+  assertEquals(3,((List<?>)before.get("quantityMissing")).size());assertEquals(3L,((Number)before.get("quantityMissingTotal")).longValue());
+  orderVersion(completed,patient,formulary,2,"AUTHORIZED","5",Instant.now());orderVersion(stopped,patient,formulary,2,"CANCELLED",null,Instant.now());
+  relay().runOnce();
+  var after=lists.list(pharm);
+  assertEquals(1,((List<?>)after.get("quantityMissing")).size());assertEquals(1L,((Number)after.get("quantityMissingTotal")).longValue());
+  assertEquals(waiting.toString(),String.valueOf(((Map<?,?>)((List<?>)after.get("quantityMissing")).getFirst()).get("orderRef")));
+  var administrator=lists.list(actor(UUID.randomUUID(),Set.of(Perm.ADMIN_REQUEST_HANDLE)));
+  assertFalse(administrator.containsKey("quantityMissing"));assertFalse(administrator.containsKey("quantityMissingTotal"));
+ }
+
  @Test void aQuantityM13CannotHoldExactlyIsBlockedNeverRoundedAndHoldsNothingElseBack()throws Exception{
   UUID order=UUID.randomUUID();
   UUID bad=orderVersion(order,UUID.randomUUID(),UUID.randomUUID(),1,"AUTHORIZED","1.23456",Instant.now());

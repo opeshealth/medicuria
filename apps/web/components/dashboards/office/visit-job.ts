@@ -2,7 +2,7 @@
  * "Visit today" in one press: the arrival, then who it is and how it is paid. The service sends the person to the cashier or to the triage queue.
  * A job keeps what it already did: pressed again after a lost answer it goes on from there, so there is never a second arrival.
  */
-import {call,ticketNo,type Arrival} from "./reception-kit";
+import {call,expectPayment,ticketNo,type Arrival} from "./reception-kit";
 export type VisitJob={
  patientId:string;
  /** What the arrival is made with. The command id stays with these exact words until the service has answered. */
@@ -47,7 +47,7 @@ export async function sendVisit(job:VisitJob):Promise<VisitResult>{
   const r=await call("/"+at.id+"/identify",{expectedRevision:at.revision,patientId:job.patientId,visitType:job.type,...(job.pointId!==at.pointId?{pointId:job.pointId}:{}),
    paymentIntent:job.pay,...(job.pay==="EMERGENCY_PAY_LATER"?{payLaterReason:job.later}:{})});
   // Read back so that the desk says where the person really went. A read that fails changes nothing: the visit is already sent.
-  if(r.ok)return {ok:true,number:at.number,to:sentTo(await readArrival(at.id))};
+  if(r.ok){expectPayment(at.id);return {ok:true,number:at.number,to:sentTo(await readArrival(at.id))};}
   // A colleague registered the same person a moment before. Their ticket stays; the one made here is taken away, so the person holds one number.
   if(r.error==="already_arrived"&&made){
    const first=await otherTicket(job,at.id);
@@ -60,7 +60,7 @@ export async function sendVisit(job:VisitJob):Promise<VisitResult>{
   // The record of the arrival moved: either our own earlier press was kept and its answer lost, or a colleague changed it.
   if(r.error!=="stale_revision"&&r.error!=="state_conflict")return said(r);
   const now=await readArrival(at.id);
-  if(now?.state==="REGISTERED"&&same(now.patientId,job.patientId))return {ok:true,number:now.queueNumber};
+  if(now?.state==="REGISTERED"&&same(now.patientId,job.patientId))return {ok:true,number:now.queueNumber,to:sentTo(now)};
   // Our own earlier press took this ticket away and the answer was lost: the kept ticket is said.
   if(made&&now?.state==="CANCELLED"){const first=await otherTicket(job,at.id);if(first)return {ok:true,number:first.queueNumber,had:true};}
   if(turn||now?.state!=="AWAITING_IDENTITY"||typeof now.revision!=="number")return said(r);

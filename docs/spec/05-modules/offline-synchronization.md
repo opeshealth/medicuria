@@ -1,42 +1,39 @@
 # Offline synchronization
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/22-offline-and-phones.md). All modules: [module table](README.md).
+**Stage: 1 Written.** IT can register a phone, see waiting changes and decide conflicts; but a change sent through this module stays "Received, not yet confirmed as saved", because no department's service confirms it.
+
+**Next step to the following stage:** make one owning service, for example nursing, record such a change and confirm it (`/commands/{id}/domain-confirmation`), and try it from a real phone.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** no. When the system is down, staff write on the printed paper sheets.
+
+Step by step: [offline work and phones](../../workflows/22-offline-and-phones.md).
 
 ## What it is for
 
-Lets devices and the hospital keep working when the internet or the server cannot be reached, then puts the records together with visible conflicts.
-
-## Who uses it
-
-- All staff on phones and workstations. The IT administrator and hospital director solve problems.
-- Jobs with its pages in their menu: Hospital director, IT administrator.
-- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
-- A person sees only what their job and rights allow. The server checks this at every request.
+Lets work go on when the internet or the server cannot be reached, then brings the entries together with visible conflicts. Staff use it on phones; the IT administrator solves problems, and the hospital director reads.
 
 ## How the work goes
 
-- The hospital's server is on site, so work goes on without the internet.
-- On a device, an entry waits and is shown as waiting, never as saved on the server.
-- When the server is back, entries are sent in order and checked. An entry stays bound to the person who made it.
-- Two different versions become a conflict for a person to solve. Clinical data is never silently overwritten.
-- A phone session has a time limit and stops when it is reached.
+- **Internet lost:** the hospital's server is on site, so work goes on.
+- **Server lost, on a computer:** nothing is kept on the computer. Staff write on paper sheets and enter them later.
+- **Server lost, on a staff phone:** there are two separate ways.
+  1. The daily pages of the app keep only certain steps on the phone and send them later straight to the department's service, once each, under the name of their author. The vital signs form is **not** kept: it must be sent again while it is open. An entry older than 3 days is not sent by itself.
+  2. The page **Offline synchronization** of the app uses this module: a registered phone, a locked waiting list, and changes checked against the current version.
+- Two different versions become a conflict that a person solves. Nothing is silently overwritten.
+- A phone session has a time limit. A lost phone is revoked and its waiting list is erased when it next connects.
 
 ## Screens
 
-Main pages:
-
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Offline synchronization status | `/workforce/offline/offline-synchronization-status` | Local availability, owner cell, last successful sync, queued items and limits | Inspect pending changes |
-| Pending changes queue | `/workforce/offline/pending-changes-queue` | Record, action, local timestamp, idempotency key, status and reason | Open pending change |
-| Synchronization conflict review | `/workforce/offline/synchronization-conflict-review` | Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions | Submit reviewed resolution |
-| Ownership transfer review | `/workforce/offline/ownership-transfer-review` | Source, destination, freeze state, positive fencing evidence, epoch and reconciliation | Authorize qualified transfer |
-| Reconciliation history | `/workforce/offline/reconciliation-history` | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |
-| Connectivity and service interruption | `/workforce/workspace/connectivity-and-service-interruption` | Affected services, local capability, pending work, timestamps and approved downtime procedure | Open available local workflow |
+| Screen | Address |
+|---|---|
+| Status and phones | `/workforce/offline/offline-synchronization-status` |
+| Waiting changes | `/workforce/offline/pending-changes-queue` |
+| Conflicts | `/workforce/offline/synchronization-conflict-review` |
+| Change of owner of a record | `/workforce/offline/ownership-transfer-review` |
+| History | `/workforce/offline/reconciliation-history` |
+| Connection and interruptions | `/workforce/workspace/connectivity-and-service-interruption` |
 
 ## Settings
-
-6 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -51,32 +48,35 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: offline-sync-core. Contract: 1 file, 36 operations.
+- Service: offline-sync-core. Contract: 37 operations. Phone part: `packages/offline-device-sdk` and `apps/workforce-mobile`.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (13, in the database of offline-sync-core, schema `medicuria_offline`): every table.
 - Sends: own outbox, only counted by analytics-feed.
 - Receives: entries sent by the phone apps.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
-- Works with every module that accepts offline entries.
-- Blank paper sheets for a full power cut are in M31.
-- Leads this path across modules: offline continuity.
+- The paper sheets are in **Print lists**, `/workforce/print-lists`.
 
 ## Not built or not proven
 
-- Offline work is not proven from end to end, on any device.
-- The phone apps have never been proven on real phones.
-- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Confirmation by the departments' services. Until then, no change sent through this module is in a patient's record.
+- Saving in the web pages without the server.
+- Work without a connection, from start to end, on a real phone.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] A nurse with a registered phone loses the network, makes an entry, and sees it as waiting, not as saved.
+- [ ] When the network is back, the entry is in the patient's record once, with the nurse's name and the real time.
+- [ ] Two people change the same record; the conflict is shown and another person decides it.
+- [ ] IT revokes a phone: it can send nothing more and its waiting list is erased.
+- [ ] A second person on the same phone cannot see or send the first person's entries.
+- [ ] The paper sheets are printed, filled in during an exercise and entered afterwards.
+- [ ] French is correct, on a phone and on a computer.
+
+## Reference
 
 | Item | Values |
 |---|---|
-| Module ID | M38 |
-| File stem | offline-synchronization |
-| Issue #71 gate | not gated |
+| Module | M38, `offline-synchronization` |
 | Contracts (`contracts/openapi/`) | `medicuria-m38-offline-v1.yaml` |
-| Screens | M38-S01, M38-S02, M38-S03, M38-S04, M38-S05, G-S10 |
-| Requirement IDs (`registers/acceptance/specifications/offline-synchronization.json`) | M38-SPEC-LIFECYCLE, M38-UX-PERSONAS, M38-UX-WORKFLOW, M38-S01-FIELDS, M38-S01-ACTION, M38-S02-FIELDS, M38-S02-ACTION, M38-S03-FIELDS, M38-S03-ACTION, M38-S04-FIELDS, M38-S04-ACTION, M38-S05-FIELDS, M38-S05-ACTION, M38-FLOW-W12, M38-SAFETY-H06, M38-UX01, M38-UX02, M38-UX03, M38-UX04, M38-UX05, M38-UX06, M38-UX07, M38-UX08, M38-UX09, M38-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T15, PLATFORM-W12, PLATFORM-H06 |
-| Other acceptance items (`registers/acceptance/modules/offline-synchronization.json`) | M38-LIFECYCLE, M38-GATE-FUNCTIONAL, M38-GATE-API, M38-GATE-DATABASE, M38-GATE-WEB, M38-GATE-NATIVE, M38-GATE-SECURITY, M38-GATE-RELIABILITY, M38-GATE-INTEGRATION, M38-GATE-REPORTS, M38-GATE-OPERATIONS, M38-GATE-CLINICAL |

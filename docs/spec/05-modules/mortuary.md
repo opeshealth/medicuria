@@ -1,6 +1,10 @@
 # Mortuary
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/13-death-and-mortuary.md). All modules: [module table](README.md).
+**Stage: 2 Built.** The mortuary attendant can receive a body, record who it is and where it lies, record each move, and hand it to the family after the release was checked and authorised.
+**Next step to the following stage:** send the storage fee to the cashier's bill, then follow one invented body from intake to handover on the demo.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. Until then a death is written in the paper mortuary register.
+
+Step by step: [workflow page](../../workflows/13-death-and-mortuary.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,12 +23,11 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 - The attendant receives the body, confirms identity and gives a place. If the sex was not recorded, the attendant may enter it from the examination.
 - Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
 - Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
-- A release is checked, then authorised by a person who did not ask for it or check it. This is not a setting.
-- Another person than who asked for a release, or checked its documents, authorises it (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
+- A release is asked for, its documents are checked, then it is authorised by another person than who asked or checked (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
 - When nobody else may authorise a release, the hospital director does (`release_by_director`, on). The release says so.
-- The family or the undertaker signs at handover. Police cases are marked.
-- The storage fee is a setting (`daily_storage_fee`).
-- Printed here: custody/release record.
+- The family or the undertaker signs at handover. A body reported to the police leaves only when the police or court clearance is written on its release. This is asked when the release is requested, when it is authorised and at the handover; the database checks it too. When the police were told after the request, the release is asked for again with the clearance.
+- The storage fee is a setting (`daily_storage_fee`). The release shows the days and the amount owed.
+- Printed here: the record of each intake, move, release and handover, and the registers. The older custody and release record prints as a sample only.
 
 ## Screens
 
@@ -42,7 +45,7 @@ Other pages in the menus: Reports.
 
 ## Settings
 
-6 settings, from the settings register.
+8 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -66,24 +69,34 @@ How settings work: [configuration](../04-configuration.md).
 - Receives: death confirmation and identity asked from M04 and M01, where that link is set up.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
-- The death comes from M04. Fees go to billing (M19).
+- The death comes from M04. Billing (M19) charges one mortuary admission for a death that the ward sent to the mortuary, or for a body recorded in the older case file.
 - The release paper prints on the letterhead (M31).
+
+## Done when
+
+- [ ] A death signed on the ward is seen by the mortuary, and the attendant records the intake with place and belongings, without help.
+- [ ] When every cold place is taken, the next intake is refused and the page says why.
+- [ ] A body without a recorded identity cannot be released, unless the written reason is given.
+- [ ] The person who asked for a release is refused when they try to authorise it. Another person authorises it.
+- [ ] The storage fee shown on the release is on the cashier's bill, and the receipt is on the release.
+- [ ] A police case leaves only with the clearance written on the release.
+- [ ] The handover is signed and printed with the right name, reference, recipient and belongings. The same body cannot leave twice.
+- [ ] A receptionist who opens the register is refused. The same work is done once in French.
 
 ## Not built or not proven
 
 - The hospital must enter its cold places and confirm the storage fee (a starting value is set).
+- **The daily storage fee does not reach the bill by itself.** The cashier must add it, and the release does not check that it is paid. The receipt number is optional.
+- **A body recorded in the staff phone app goes into the older case file, not into the register of the web pages.** The web pages show it to read only. Use the web pages for the whole path.
+- A body received on the web pages from outside the hospital is not charged by itself.
+- The program checks that a clearance is written for a police case, not that it is genuine: the person who authorises must read the paper.
 - Whether the death certificate uses the general template rules of M31 or its own is still an open decision.
-- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## In the code
 
 | Item | Values |
 |---|---|
 | Module ID | M27 |
 | File stem | mortuary |
-| Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m27-mortuary-registers-v1.yaml`, `medicuria-m27-mortuary-v1.yaml`, `medicuria-operations-evidence-issuance-v1.json` |
-| Screens | M27-S01, M27-S02, M27-S03, M27-S04, M27-S05 |
-| Requirement IDs (`registers/acceptance/specifications/mortuary.json`) | M27-SPEC-LIFECYCLE, M27-UX-PERSONAS, M27-UX-WORKFLOW, M27-S01-FIELDS, M27-S01-ACTION, M27-S02-FIELDS, M27-S02-ACTION, M27-S03-FIELDS, M27-S03-ACTION, M27-S04-FIELDS, M27-S04-ACTION, M27-S05-FIELDS, M27-S05-ACTION, M27-PRINT-P17, M27-UX01, M27-UX02, M27-UX03, M27-UX04, M27-UX05, M27-UX06, M27-UX07, M27-UX08, M27-UX09, M27-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-P17 |
-| Other acceptance items (`registers/acceptance/modules/mortuary.json`) | M27-LIFECYCLE, M27-GATE-FUNCTIONAL, M27-GATE-API, M27-GATE-DATABASE, M27-GATE-WEB, M27-GATE-NATIVE, M27-GATE-SECURITY, M27-GATE-RELIABILITY, M27-GATE-INTEGRATION, M27-GATE-REPORTS, M27-GATE-OPERATIONS, M27-GATE-CLINICAL |

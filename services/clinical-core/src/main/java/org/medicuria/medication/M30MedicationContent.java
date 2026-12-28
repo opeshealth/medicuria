@@ -21,7 +21,8 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
  @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){forDecision(a).validateCoding(a,kind,system,code);}
  @Override public EntryRoutes routes(TrustedAccessContext a,UUID id,long version){return forDecision(a).routes(a,id,version);}
  @Override public DrugReferencePort forDecision(TrustedAccessContext a){
-  var session=content.open(a);var rules=session.rules().orElseThrow(()->new SafetyRefused("formulary_unavailable"));
+  // The content service answered and no approved package is in force: the hospital has something to set up, nothing is out of reach.
+  var session=content.open(a);var rules=session.rules().orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
   return new DrugReferencePort(){
    @Override public ResolvedDrug resolve(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));

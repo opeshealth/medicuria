@@ -410,6 +410,8 @@
 {"key":"coverage_ask_limit_and_end_date","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"coverage_ask_limit_and_end_date"}}},
 {"key":"coverage_default_days","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"coverage_default_days"}}},
 {"key":"shift_show_move_money","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"shift_show_move_money"}}},
+{"key":"receipt_show_accounting_lines","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"receipt_show_accounting_lines"}}},
+{"key":"shift_open_warning_hours","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"shift_open_warning_hours"}}},
 {"key":"reports_show_print_shortcuts","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"reports_show_print_shortcuts"}}},
 {"key":"tariff_basis_reference_required","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"tariff_basis_reference_required"}}},
 {"key":"insurance_not_connected_note","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"insurance_not_connected_note"}}},

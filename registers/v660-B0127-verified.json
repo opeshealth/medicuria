@@ -1,8 +1,0 @@
-{
-  "batch": "P07-B0127",
-  "tests": 5,
-  "unitTestsPassed": true,
-  "java21": true,
-  "production": false,
-  "clinicalRelease": "DENIED"
-}

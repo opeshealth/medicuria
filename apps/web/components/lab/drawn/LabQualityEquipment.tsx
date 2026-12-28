@@ -9,7 +9,7 @@
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CalendarCheck,ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
-import {useLab,rows,s,when,type Row,whenDay} from "../lab-kit";
+import {useLab,rows,s,when,words,type Row,whenDay} from "../lab-kit";
 import {staffName as registeredName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {plainCode} from "../lab-text";
@@ -177,7 +177,7 @@ export function QualityControl({t}:{t:LabPageText}){
   {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);
     return <DrawnRow key={code} c="240px 1fr 100px 100px 260px" children={[
-     <b key="n">{reg?s(reg.display):nameOf(code)}<small>{code}{reg?.qcFailed===true?" · "+t.qcFailed:""}</small></b>,
+     <b key="n">{reg?s(reg.display):nameOf(code)}<small>{code}{reg?.qcFailed===true?" · "+t.qcFailed+(words(reg.qcFailedLevels).length?" ("+(lang==="fr"?"à refaire : ":"run again: ")+words(reg.qcFailedLevels).map(x=>plainCode(x,lang)).join(", ")+")":""):""}</small></b>,
      <span key="l">{last?`${plainCode(s(last.controlLevel),lang)}${s(last.controlLot)?" · "+s(last.controlLot):""}${s(last.measuredValue)?" · "+s(last.measuredValue)+(s(last.unit)?" "+s(last.unit):""):""}`:<span className={css.muted}>{t.qcNoRunToday}</span>}</span>,
      <span key="w">{ranToday?showTime(s(last?.recordedAt),{part:"time"}):"—"}</span>,
      <OutcomePill key="o" t={t} o={ranToday?s(last?.outcome):""}/>,

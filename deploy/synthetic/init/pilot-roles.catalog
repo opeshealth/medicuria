@@ -167,6 +167,9 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read,m26:dispatch_approve,m26:order_approve,m26:plan_release,m26:incident_resolve
 # The kitchen releases a plan too when the dietitian is away; nutrition-core with m26:settings_manage must run first (before it, this right opened the settings).
 kitchenstaff|nutrition||m26:plan_release
+# The ward confirms the tray (drawing 18, Meal delivery: "Confirm delivered" by the nurse or the kitchen). Only to see the trays and to confirm: loading,
+# sending and delivering stay with the kitchen, so the second person of tray_acknowledgement_people is somebody of the ward.
+wardnurse|nutrition||m26:delivery_read,m26:ack_record
 # The nutrition settings have their own right, so releasing a meal plan does not open them. Only who could change them before keeps them: the head of dietetics.
 dietchecker|nutrition||m26:settings_manage
 nutritionapprover|nutrition||m26:settings_manage

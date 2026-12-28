@@ -1,6 +1,10 @@
 # Nursing care
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
+**Stage: 2 Built.** A nurse can write a care plan, do the ward round and the tasks, and hand the ward over to a colleague who accepts it; every job can report an incident, and pregnancy, labour, birth and the newborn are recorded.
+**Next step to the following stage:** an automatic test with a real PostgreSQL database for labour readings, a live birth, the newborn's record and vaccines.
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week.
+
+Runs only when its two installation values are set (see [quality and release](../06-quality-and-release.md)). Step by step: [inpatient stay](../../workflows/09-inpatient-stay.md) and [maternity](../../workflows/10-maternity-and-newborn.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -19,7 +23,7 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 - At the end of the shift the nurse hands over. The handover is complete when the next nurse accepts it.
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
-- An incident is reported, reviewed and closed.
+- An incident is reported, reviewed and closed by another person (`workflowRules.incident.close_second_person`, on).
 
 ## Screens
 
@@ -37,7 +41,7 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 
 ## Settings
 
-32 settings, from the settings register.
+38 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -52,11 +56,13 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `m10.doctorReport.doseNotGiven` | Doses not given that are told to the doctor | `ALL` | on a page |
 | `m10.doctorReport.lateLimit` | Hours after which an old dose event is no longer sent to the doctor | `24` | on a page |
 | `m10.doctorReport.receiver` | Who receives what a nurse reports to the doctor | `ON_DUTY` | on a page |
+| `m10.newborn.ownCare` | The hospital's own steps of the care of a newborn | empty | on a page |
 | `m10.nurseScreens.dayChooser` | Nurse Reports show a day chooser | off | on a page |
 | `m10.nurseScreens.homeExtras` | Nurse My work shows Start medication round and the day chooser | off | on a page |
 | `m10.nurseScreens.rowExtras` | Nurse lists show extra row actions (Patient record, All readings) | off | on a page |
 | `m10.taskPolicies` | Nursing task policies | none (the hospital enters it) | on a page |
 | `m10.taskReopen.allowedBy` | Who may reopen a nursing task already marked done | `OUTCOME_AUTHOR_OR_SUPERVISOR` | on a page |
+| `m10.tasks.overdueAlertHours` | Hours during which an overdue critical task is still announced | `24` | on a page |
 | `m10.tasks.reminderLeadMinutes` | Minutes before a task is due that its assignee is reminded | `15` | on a page |
 | `m10.tasks.reminderSweepSeconds` | How often due nursing tasks are looked for, in seconds | `60` | at installation |
 | `maternity.birth.blood_loss_alert_ml` | After birth: blood loss that alerts 'Check the mother now' (mL) | `500` | on a page |
@@ -70,16 +76,19 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `maternity.vaccine_calendar` | Vaccine calendar for children (one dose at a time) | `0` | on a page |
 | `nursingWardRound.diagnosisChecks` | Checks each diagnosis brings to the ward round | `{"*": ["VITALS"]}` | on a page |
 | `nursingWardRound.worryingAnswers` | Ward round answers that are worrying | `[{"kind": "WOUND", "field": "look", "anyOf": ["RED_SWOLLE...` | on a page |
+| `workflowRules.incident.close_second_person` | Another person closes an incident report | on | on a page |
 | `workflowRules.maternity.payment_before_planned_birth` | A planned birth is paid before the woman is received for it | off | on a page |
 | `workflowRules.maternity.payment_before_visit` | An antenatal visit is paid before it starts | off | on a page |
+| `workflowRules.nursing.handover_withdrawn_by_colleague` | A colleague may withdraw a handover nobody has accepted | on | on a page |
 | `workflowRules.nursing.handover_without_verified_shift` | A handover goes on without a published shift | on | on a page |
+| `workflowRules.nursing.task_rules_second_person` | Another person activates the nursing task rules | on | on a page |
 | `workflowRules.nursing.task_without_verified_shift` | A nursing task goes on without a published shift | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 3 files, 157 operations.
+- Service: clinical-core. Contract: 3 files, 158 operations. Most nursing operations do not describe their answers yet.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (60, in the database of clinical-core, schema `public`): `nursing_*`, `nurse_*`, `incident_*`, `maternity_*`.
 - Sends: `nursing_task.reminder_due`, `nursing_incident.reported`, `nursing_report.raised`, `nursing_theatre.case_changed` to M37; `nursing_maternity.caesarean_called` to M14.
@@ -90,21 +99,31 @@ How settings work: [configuration](../04-configuration.md).
 - A caesarean decided in labour is sent to theatre (M14).
 - Reminders and reports to the doctor go through notifications (M37). The published shift comes from human resources (M24).
 
+## Done when
+
+- [ ] A nurse opens a patient of the ward, writes a care plan and records a task as done and another as not done with its reason.
+- [ ] At the end of a shift the nurse hands the ward over. The colleague of the next shift accepts it and sees the open tasks and the doses still to give.
+- [ ] A nurse who is not the named receiver is refused when they try to accept the handover.
+- [ ] The patient wristband and the care plan are printed on the hospital's printer with the right name.
+- [ ] A midwife records a pregnancy, labour readings and a birth. The baby has its own record, and the birth notification and the baby wristband are printed.
+- [ ] A caesarean asked for on the labour page appears in theatre, and a labour reading outside the limits reaches the doctor.
+- [ ] An incident is reported by one person and closed by another. The person who reported it cannot close it.
+- [ ] The same work is done once in French. On a phone, a nurse records a task and accepts a handover.
+
 ## Not built or not proven
 
 - The vaccine calendar must be entered by the hospital.
-- The partograph lines need a clinical decision by the hospital.
-- None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- The limits for labour, blood pressure and blood loss are starting values. The hospital's clinical lead must confirm them.
+- Nobody has the job "midwife": midwives use the Nurse job.
+- The maternity pages are not in the side menu. They open from "All my pages".
+- Growth reference curves for children and live monitor readings are not built.
+- Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## In the code
 
 | Item | Values |
 |---|---|
 | Module ID | M10 |
 | File stem | nursing-care |
-| Issue #71 gate | `MEDICURIA_M10_ENABLED` and `MEDICURIA_M10_AUTHORIZATION_REF` |
+| Installation values | `MEDICURIA_M10_ENABLED` and `MEDICURIA_M10_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-incidents-v1.json`, `medicuria-m10-nursing-v1.json`, `medicuria-maternity-v1.json` |
-| Screens | M10-S01, M10-S02, M10-S03, M10-S04, M10-S05 |
-| Requirement IDs (`registers/acceptance/specifications/nursing-care.json`) | M10-SPEC-LIFECYCLE, M10-UX-PERSONAS, M10-UX-WORKFLOW, M10-S01-FIELDS, M10-S01-ACTION, M10-S02-FIELDS, M10-S02-ACTION, M10-S03-FIELDS, M10-S03-ACTION, M10-S04-FIELDS, M10-S04-ACTION, M10-S05-FIELDS, M10-S05-ACTION, M10-FLOW-W06, M10-UX01, M10-UX02, M10-UX03, M10-UX04, M10-UX05, M10-UX06, M10-UX07, M10-UX08, M10-UX09, M10-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/nursing-care.json`) | M10-LIFECYCLE, M10-GATE-FUNCTIONAL, M10-GATE-API, M10-GATE-DATABASE, M10-GATE-WEB, M10-GATE-NATIVE, M10-GATE-SECURITY, M10-GATE-RELIABILITY, M10-GATE-INTEGRATION, M10-GATE-REPORTS, M10-GATE-OPERATIONS, M10-GATE-CLINICAL, M10-TASK-REOPEN, M10-INCIDENT-PRIVACY |

@@ -292,8 +292,12 @@ class StaffAccountPgTest {
     String first = field(ok(api.oneTimePassword(form(maker, command), n[0])), "one_time_password");
     refusal(409, "already_issued", api.oneTimePassword(form(maker, command), n[0]));
     Instant after = Instant.now().plus(Duration.ofHours(73));
-    assertEquals(CredentialStore.Outcome.REFUSED, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, first.toCharArray(), true, after).outcome(), "expired after 72 hours");
-    assertEquals(CredentialStore.SetResult.WRONG_CURRENT_SECRET, store.completeFirstSignIn(cell, n[2], first.toCharArray(), "a long own password".toCharArray(), "402917".toCharArray(), after));
+    assertEquals(CredentialStore.Outcome.REFUSED, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, "not-the-password".toCharArray(), true, after).outcome(), "a wrong password gets no hint");
+    assertEquals(CredentialStore.Outcome.ONE_TIME_PASSWORD_ENDED, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, first.toCharArray(), true, after).outcome(), "ended after 72 hours");
+    try (var c = CredentialStore.scoped(this::signIn, cell).open(); var s = c.createStatement(); var r = s.executeQuery("SELECT failures FROM medicuria_signin.credentials WHERE staff_id='" + n[2] + "'")) {
+      assertTrue(r.next()); assertEquals(1, r.getInt(1), "only the wrong password was counted, and the ended one cleared nothing");
+    }
+    assertEquals(CredentialStore.SetResult.ONE_TIME_PASSWORD_ENDED, store.completeFirstSignIn(cell, n[2], first.toCharArray(), "a long own password".toCharArray(), "402917".toCharArray(), after));
     String second = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID()), n[0])), "one_time_password");
     assertNotEquals(first, second);
     Instant now = Instant.now();

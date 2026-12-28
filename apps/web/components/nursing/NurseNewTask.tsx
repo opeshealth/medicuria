@@ -66,7 +66,7 @@ const nextHour=(zone?:string)=>isoToFacilityInput(new Date(Math.floor(Date.now()
  * initialTo: the account of the colleague already chosen (Team & roster > Assign task). initialWard and initialEncounter: the patient of the row
  * that was pressed. The nurse in charge of the chosen patient now is chosen beforehand, when there is exactly one.
  */
-export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initialEncounter=""}:{onClose:()=>void;onSaved:(message:string)=>void;initialTo?:string;initialWard?:string;initialEncounter?:string}){
+export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initialEncounter="",takeFocus=true}:{onClose:()=>void;onSaved:(message:string)=>void;initialTo?:string;initialWard?:string;initialEncounter?:string;/** False when the page opened the form by itself (its own address): nobody pressed New task, so the focus is not moved. */takeFocus?:boolean}){
  const [lang]=useShellLanguage();const t=NEW_TASK_TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
@@ -116,8 +116,9 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
   });
   return()=>{live=false;};
  },[f.encounter,initialTo]);
- // The form opens ready to write: patient, nurse and time are there; what to do is the one thing to say.
- useEffect(()=>{document.getElementById("nt-new-what")?.focus();},[]);
+ // After a press on New task the form is ready to write: patient, nurse and time are there; what to do is the one thing to say.
+ // A form that came with the page appears late, when the person may already be moving with the keyboard: it leaves the focus alone.
+ useEffect(()=>{if(takeFocus)document.getElementById("nt-new-what")?.focus();},[takeFocus]);
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const set=(k:keyof typeof f)=>(v:string)=>{setError("");setF(p=>({...p,[k]:v}));};
  const bed=(beds.rows??[]).find(r=>r.encounterId===f.encounter);

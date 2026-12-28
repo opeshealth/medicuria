@@ -251,6 +251,24 @@ class SignInHttpPgTest {
     assertTrue(garbage.body().contains("&lt;b&gt;x&lt;/b&gt;"), "the typed ID is kept, escaped");
   }
 
+  @Test void onlyTheRightFirstPasswordIsToldThatItHasEnded() throws Exception {
+    String id = StaffId.format("PPH", ++seq);
+    UUID person = UUID.randomUUID();
+    String given = store.issueOneTimePassword(cell, id, person, false, admin, UUID.randomUUID(), Instant.parse("2026-12-01T08:00:00Z")).value();
+    String words = "This first password has ended. Ask the person who manages staff accounts for a new one.";
+    Page wrong = signIn(begin(), id, "PASSWORD", "not-the-password"), unknown = signIn(begin(), StaffId.format("PPH", 901), "PASSWORD", given);
+    for (Page p : new Page[] {wrong, unknown}) {
+      assertEquals(401, p.status());
+      assertTrue(p.body().contains("We could not sign you in.") && !p.body().contains(words), "no hint");
+    }
+    Page ended = signIn(begin(), id, "PASSWORD", given);
+    assertEquals(401, ended.status());
+    assertTrue(ended.body().contains(words), ended.body());
+    assertFalse(ended.body().contains(given), "the password is never echoed");
+    store.withAccountStatus((c, who) -> java.util.Optional.of("SUSPENDED"));
+    assertFalse(signIn(begin(), id, "PASSWORD", given).body().contains(words), "a suspended account keeps the ordinary refusal");
+  }
+
   @Test void passwordOnlyAccountCannotUseAPin() throws Exception {
     String id = ready("402917");
     store.adminSetPasswordOnly(cell, id, true, admin, "holds administrator powers");
