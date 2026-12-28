@@ -11,7 +11,8 @@ import {readFileSync} from "node:fs";
 import {APGAR_LOW,apgarLow,babyNeedsLook,dueDateFromLastPeriod,latestVisit} from "../apps/web/lib/maternity/birth-reading.ts";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const page=read("apps/web/components/wards-maternity/MaternityDrawn.tsx");
+// Line ends differ between a Windows checkout and the build machine: the page is read with plain line ends.
+const page=read("apps/web/components/wards-maternity/MaternityDrawn.tsx").replace(/\r\n/g,"\n");
 const NOW=Date.parse("2026-12-28T12:00:00Z"),born=(h)=>new Date(NOW-h*3600_000).toISOString();
 
 test("MA9: a live baby with an Apgar score under 7 at five minutes needs a look during the first day",()=>{
@@ -34,7 +35,7 @@ test("MA9: after Save the page says the birth is recorded and leads on to the ne
  assert.match(page,/why\("Birth recorded\.","Naissance enregistrée\."\)/);
  assert.match(page,/<p className="fnote" role="status">\{saved\.text\}\{saved\.birth!==undefined&&<> <Link className="lnk" href=\{tab\("births"\)/);
  assert.match(page,/\{w\("Newborn care"\)\}<\/Link>/);
- for(const at of ['{view==="labour"&&<>\r\n    {savedNote}','{view==="births"&&<>\r\n    {savedNote}'])assert.ok(page.includes(at),at);
+ for(const at of ['{view==="labour"&&<>\n    {savedNote}','{view==="births"&&<>\n    {savedNote}'])assert.ok(page.includes(at),at);
 });
 test("MA10: a labour reading outside the hospital's limits is a red critical alert, not a yellow remark",()=>{
  assert.match(page,/const labourAlerts=activeLabours\.filter\(x=>x\.lastAlert\);/);
