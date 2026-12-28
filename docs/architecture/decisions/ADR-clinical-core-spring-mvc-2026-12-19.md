@@ -2,7 +2,7 @@
 
 - Date: 2026-12-19
 - Status: accepted
-- Builds on: [ADR-backend-shape-2026-12-13](ADR-backend-shape-2026-12-13.md), `docs/engineering/clinical-core-spring-boot-migration.md`
+- Builds on: [ADR-backend-shape-2026-12-13](ADR-backend-shape-2026-12-13.md)
 
 ## Context
 

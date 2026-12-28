@@ -12,7 +12,7 @@ on:
       - 'services/clinical-core/src/it/java/org/medicuria/doseadministration/MedicationContent*'
       - 'services/clinical-core/pom.xml'
       - 'contracts/openapi/medicuria-m08-medication-v1.json'
-      - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
+      - 'docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
       - 'tests/test_m08_medication_contract.py'
       - 'tests/m08_medication_web.test.mjs'
       - 'tools/pg_required/**'
@@ -20,7 +20,6 @@ on:
       - 'apps/web/lib/medication/**'
       - 'apps/web/app/api/medication/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/acceptance/modules/medication-prescribing.json'
       - '.github/workflows/m08-medication-ci.yml'
   push:
     branches: [main]
@@ -35,7 +34,7 @@ on:
       - 'services/clinical-core/src/it/java/org/medicuria/doseadministration/MedicationContent*'
       - 'services/clinical-core/pom.xml'
       - 'contracts/openapi/medicuria-m08-medication-v1.json'
-      - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
+      - 'docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
       - 'tests/test_m08_medication_contract.py'
       - 'tests/m08_medication_web.test.mjs'
       - 'tools/pg_required/**'
@@ -43,7 +42,6 @@ on:
       - 'apps/web/lib/medication/**'
       - 'apps/web/app/api/medication/**'
       - 'apps/web/app/workforce/clinical/**'
-      - 'registers/acceptance/modules/medication-prescribing.json'
       - '.github/workflows/m08-medication-ci.yml'
 permissions:
   contents: read
@@ -60,7 +58,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -m unittest tests.test_m08_medication_contract tests.test_mega600_registers -v
+      - run: python -m unittest tests.test_m08_medication_contract -v
       - run: python -m pip install pytest==8.3.3 && python -m pytest tests/test_pg_skip_inventory.py -q
   web:
     name: M08 BFF (503 module_not_authorized / cell_not_integrated), screens EN/FR, route wiring (node 26)

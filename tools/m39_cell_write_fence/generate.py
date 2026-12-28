@@ -37,7 +37,7 @@ SERVICES = {
     'specialty-core': ('V103', 'medicuria_specialty', 'org.medicuria.specialty', True),
 }
 CLINICAL_DELIVERY = 'V158'
-# Databases that are not fenced. Each reason is repeated in docs/program/handoffs/M39_CELL_WRITE_FENCE_2026-12-03.md.
+# Databases that are not fenced.
 NOT_FENCED = {
     'cell-lifecycle-core': 'the management plane that performs the move; it holds no hospital data and must keep writing while a cell is fenced',
     'identity': 'sign-out, grant revocation and emergency access must keep working in a fenced cell; its schema is applied by a database administrator, not by the migrator',

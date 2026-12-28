@@ -1,16 +1,10 @@
-# The runner of offline checks, the check of locked package versions, and the build workflow that uses them.
+# The check of locked package versions, and the build workflow that uses them.
 # Needs the installed npm packages; no database, browser or running service.
 import unittest, pathlib, json, tempfile, shutil, sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from offline_build_evidence import execute
 from dependency_release_gate import audit
 class Foundation(unittest.TestCase):
- def test_runner(self):
-  result=execute([('true',[sys.executable,'-c','print(7)']),('fail',[sys.executable,'-c','import sys;sys.exit(9)'])],ROOT)
-  self.assertFalse(result['passed']);self.assertEqual([r['exit_code'] for r in result['checks']],[0,9]);self.assertIn('7',result['checks'][0]['stdout'])
-  self.assertTrue(execute([('pass',[sys.executable,'-c','pass'])],ROOT)['passed'])
-  self.assertEqual(execute([('missing',['/no/such/command'])],ROOT)['checks'][0]['exit_code'],127)
  def test_lock(self):
   self.assertEqual(audit(ROOT),[], 'Merged production workspace must have a verified pinned lock')
   with tempfile.TemporaryDirectory() as d:

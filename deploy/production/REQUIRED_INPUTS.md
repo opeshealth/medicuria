@@ -24,7 +24,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
 | `grantSync.feed.database`, `grantSync.feed.username`, `grantSync.operations.username` | Two separate logins of the M33 grant sync worker, plus one DBA script. Required while `grantSync.enabled` and operations-core are on (default). `intervalSeconds` (15) and `maxAgeSeconds` (120) have safe defaults. `deactivateRowsNotInFeed` is off. [Details](M33_GRANT_SYNC.md) |
 | `identityProof.*` | Optional local identity proofs for M02 booking: key id and public keys. Without it, M01 refuses to issue a proof |
-| `imaging.facilityIds`, `imaging.scheduling.*`, `imaging.pacs.*` | Optional M12 connections to M02 and the facility PACS; see `docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md` |
+| `imaging.facilityIds`, `imaging.scheduling.*`, `imaging.pacs.*` | Optional M12 connections to M02 and the facility PACS; see `docs/architecture/contracts/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md` |
 
 The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners. Keep `log_statement` below `ddl` while the provision job runs.
 

@@ -21,7 +21,7 @@ deps="$(cat "$deps_file")"
 javac --release 25 -encoding UTF-8 -proc:none -cp "$deps" -d "$classes" "@$source_list"
 run_cp="${classes_cp}${sep}${deps}"
 # Full-project compilation is mandatory after HTTP/security adapters depend on sibling packages.
-# Re-run the historical 60 domain scenarios without overwriting their original v600 evidence.
+# The 60 domain scenarios of the longitudinal record.
 for i in $(seq 1 60); do
   batch="$(printf 'P07-B%04d' "$i")"
   result="$(java -ea -cp "$run_cp" org.medicuria.longitudinal.ClinicalVerticalBatchTest "$batch")"
@@ -39,7 +39,3 @@ echo "PASS 8 LongitudinalHttpHandler loopback boundary batches (synthetic OIDC/s
 # M05: note lifecycle / amendment / role / forged-scope / IDOR / replay-race at the HTTP boundary (synthetic OIDC, in-memory store)
 java -ea -cp "$run_cp" org.medicuria.longitudinal.LongitudinalNoteHttpTest all
 java -ea -cp "$run_cp" org.medicuria.longitudinal.LongitudinalDurabilityTest all
-python3 tests/test_baseline.py
-python3 tests/test_navigation_contract.py
-python3 tests/test_v240_checkpoint.py
-python3 tools/verify_status_matrix.py

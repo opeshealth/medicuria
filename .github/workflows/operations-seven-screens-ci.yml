@@ -1,4 +1,4 @@
-name: Medicuria 35 operations screen contract previews
+name: Operations screens (fields, actions and safety text)
 on:
   push:
     branches: [main]
@@ -8,9 +8,8 @@ on:
       - 'apps/web/app/workforce/operations/**'
       - 'apps/web/lib/operations-screen-*.json'
       - 'registers/canonical-screens.json'
-      - 'registers/operations-seven-delivery-2026-11-06.json'
       - 'tests/operations_screen_catalog.test.mjs'
-      - 'tests/operations_delivery_ledger.test.mjs'
+      - 'tests/operations_workbench_safety_text.test.mjs'
       - '.github/workflows/operations-seven-screens-ci.yml'
 permissions:
   contents: read
@@ -27,6 +26,4 @@ jobs:
         with:
           node-version: '26'
       - name: Match 35 screen contracts against canonical source and assert real screen safety text
-        run: node --test tests/operations_screen_catalog.test.mjs tests/operations_delivery_ledger.test.mjs
-      - name: No clinical acceptance claim
-        run: echo "The 35 screens are LOCKED PREVIEWS, not user-accepted production workstations."
+        run: node --test tests/operations_screen_catalog.test.mjs tests/operations_workbench_safety_text.test.mjs

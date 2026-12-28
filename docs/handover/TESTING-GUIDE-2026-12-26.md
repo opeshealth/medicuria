@@ -2,7 +2,7 @@
 
 For 24 and 25 December 2026, before the hospital starts on 26 December. It describes the second release of 24 December. First five journeys across departments, then one table for each job.
 
-Longer sheets, one page for each job: [HUMAN-TEST-SHEETS.md](HUMAN-TEST-SHEETS.md). They were written before this release: steps marked "not live yet" there are now in the system. Report faults on the [bug sheet](BUG-SHEET.md).
+Report faults on the [bug sheet](BUG-SHEET.md).
 
 ## Before you start
 
@@ -245,7 +245,7 @@ Start page: `/workforce/blood-bank/donors-and-collection`
 | 3 | **Blood requests**: open the doctor's request | Right patient, group and number of bags | ☐ / ☐ |
 | 4 | **Compatibility and reservation**: record the cross-match | Another person must check it | ☐ / ☐ |
 | 5 | **Issue and return**: issue for an outpatient who has not paid | Refused, except an emergency | ☐ / ☐ |
-| 6 | **Discard register**: discard a bag | It asks for a reason and a witness | ☐ / ☐ |
+| 6 | **Discard register**: discard a bag | It asks for a reason. It does not ask for a witness | ☐ / ☐ |
 
 ## Imaging
 

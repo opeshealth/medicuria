@@ -10,7 +10,7 @@ HANDLER = (ROOT / "services/clinical-core/src/main/java/org/medicuria/medication
 BFF = (ROOT / "apps/web/lib/medication/medication-bff.mjs").read_text(encoding="utf-8")
 JAVA_DIR = ROOT / "services/clinical-core/src/main/java/org/medicuria/medication"
 DB = ROOT / "services/clinical-core/db"
-TICKET_DOC = ROOT / "docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md"
+TICKET_DOC = ROOT / "docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md"
 
 
 def migrations():

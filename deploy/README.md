@@ -1,19 +1,19 @@
 # Deployment guide
 
-The desktop Docker installation is available for a synthetic walkthrough. The deployment manager and hospital-cell chart are available for engineering evaluation. Hospital production release is denied. The [dated readiness report](../docs/program/STATUS.md) identifies the installed and reviewed builds, workflow evidence and outstanding approvals.
+The desktop Docker installation is available for a synthetic walkthrough. The deployment manager and hospital-cell chart are available for engineering evaluation. Hospital production release is denied. [What is not built and not proven](../docs/spec/12-not-built-not-proven.md) lists what is still open. How to install, release and back up is in [operations](../docs/spec/09-operations.md).
 
 ## Open the installed desktop demo
 
-On the configured demo computer, open the [workforce login](https://web-synthetic.test:13443/login) and choose a synthetic role. The hostname must resolve to the local TLS edge and the browser must trust the local demo certificate authority. The address is local to that setup. Workforce pages apply the role, facility and active-shift grants for the selected identity.
+Open the [staff sign-in](https://medicuria.hospital:13443/login) from a computer on the same network. The hostname must resolve to the local TLS edge and the browser must trust the local demo certificate authority. The address is local to that setup. Workforce pages apply the role, facility and active-shift grants for the selected identity.
 
 To verify the running web build on that desktop, use the following read-only commands.
 
 ```sh
-docker ps -a --filter name=medicuria-local --format "{{.Names}} {{.Status}}"
-docker exec medicuria-local-web-1 cat /app/apps/web/.next/BUILD_ID
+docker ps -a --filter name=medicuria-synthetic --format "{{.Names}} {{.Status}}"
+docker exec medicuria-synthetic-web-1 cat /app/apps/web/.next/BUILD_ID
 ```
 
-Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. A healthy web container can hide services that have stopped. The following read-only command checks every required service and initializer, and exits 0 only when all are ready. Set `MEDICURIA_SYNTHETIC_PROJECT` if the Compose project has another name.
+Health checks and a successful sign-in cover different parts of the system. A healthy web container can hide services that have stopped. The following read-only command checks every required service and initializer, and exits 0 only when all are ready. Set `MEDICURIA_SYNTHETIC_PROJECT` if the Compose project has another name.
 
 ```sh
 bash deploy/synthetic/readiness.sh

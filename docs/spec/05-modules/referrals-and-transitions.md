@@ -1,6 +1,12 @@
 # Referrals and transitions
 
-**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
+**Stage: 3 Checked.** A doctor writes a referral to another hospital, sends it and prints the letter, then writes down the answer that hospital gives and closes the referral.
+
+**Next step to the following stage:** a doctor of the hospital refers an invented patient, prints the letter and records the answer, without help.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. Until then a letter on paper is enough.
+
+All modules: [module table](README.md).
 
 ## What it is for
 
@@ -16,10 +22,13 @@ Prepares referrals to other hospitals or services, records acceptance and handov
 ## How the work goes
 
 - The doctor writes the referral and chooses the receiving hospital from a list. The letter names it.
-- The patient's consent to share is required.
+- A recorded consent of the patient is not asked by default (`referral_consent_required`, off). A consent that is given is kept, and what the privacy module refuses is never sent.
 - A second person to authorise sending is off by default (`referral_second_person`).
-- The answer is recorded. A refused referral returns to the doctor who sent it.
-- Attendance and the reply letter close the referral. Referrals from other hospitals are recorded too.
+- A hospital without Medicuria receives only the paper letter. The doctor writes its answer in the referral and closes it.
+- Between two hospitals with Medicuria the answer, the handover and the attendance each need a recorded proof. The hospital first enters who may issue proofs and how long they are valid. A refused referral returns to the doctor who sent it.
+- Nobody answers a referral they wrote themselves.
+- Referrals from other hospitals are recorded too.
+- A departure handover asks the transport desk for a vehicle (`handover_requests_transport`, on).
 - Printed here: referral letter.
 
 ## Screens
@@ -38,17 +47,22 @@ Other pages in the menus: Reports.
 
 ## Settings
 
-8 settings, from the settings register.
+15 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `handover_requests_transport` | A departure handover asks the transport desk for a vehicle | on | on a page |
 | `m16.doctor.mayEscalateAnswerClose` | A doctor may make a referral urgent, answer a received referral and close a referral | `1` | on a page |
 | `m16.evidence.issuers` | Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence | `[]` | on a page |
 | `m16.evidence.maxValidityDays` | Longest validity of issued referral consent, receiving decision, handover and follow-up evidence (days) | none (the hospital enters it) | on a page |
 | `m16_register_single_person_allowed` | Let one person take the second-person steps of the drawn referral registers | off | on a page |
 | `referral_consent_required` | A referral needs the recorded consent proof of the patient | `0` | on a page |
+| `referral_escalation_second_person` | Another person confirms that an urgent referral alert was seen | `1` | on a page |
+| `referral_form_consent_required` | Refuse the "New referral" form without the patient's recorded consent | `0` | on a page |
 | `referral_letter_on_each_row` | Print letter on each row of the doctor's referral lists | off | on a page |
+| `referral_reply_days_1`, `referral_reply_days_2`, `referral_reply_days_3` | The three choices of "answer wanted in" (days) | `1`, `3`, `7` | on a page |
 | `referral_second_person` | Another person must authorise a referral before it is sent, and close it | `0` | on a page |
+| `referral_settings_second_person` | A second person approves a change of the referral settings | `1` | on a page |
 | `urgent_referral_answer_hours` | Urgent referral answered within (hours) | `2` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
@@ -70,9 +84,19 @@ How settings work: [configuration](../04-configuration.md).
 
 - No other hospital is connected: letters are printed and answers are typed in.
 - Drawn registers still ask for a second person unless `m16_register_single_person_allowed` is switched on.
-- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] The receiving hospitals the hospital works with are on the list.
+- [ ] A doctor writes a referral, chooses the hospital, and sends it.
+- [ ] The referral letter prints with the hospital's letterhead, the patient, the reason and the treatment.
+- [ ] The transport desk sees the request when the patient leaves by ambulance.
+- [ ] The answer of the other hospital is written down, and the referral closes with it.
+- [ ] An urgent referral without an answer reminds the doctor after the hours set.
+- [ ] A cashier who opens the address is refused.
+- [ ] The referral and its letter are done once in French.
+
+## Codes and contracts
 
 | Item | Values |
 |---|---|
@@ -81,6 +105,3 @@ How settings work: [configuration](../04-configuration.md).
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m16-referrals-v1.yaml`, `medicuria-operations-evidence-issuance-v1.json`, `medicuria-referrals-registers-v1.yaml` |
 | Screens | M16-S01, M16-S02, M16-S03, M16-S04, M16-S05 |
-| Requirement IDs (`registers/acceptance/specifications/referrals-and-transitions.json`) | M16-SPEC-LIFECYCLE, M16-UX-PERSONAS, M16-UX-WORKFLOW, M16-S01-FIELDS, M16-S01-ACTION, M16-S02-FIELDS, M16-S02-ACTION, M16-S03-FIELDS, M16-S03-ACTION, M16-S04-FIELDS, M16-S04-ACTION, M16-S05-FIELDS, M16-S05-ACTION, M16-FLOW-W08, M16-PRINT-P09, M16-UX01, M16-UX02, M16-UX03, M16-UX04, M16-UX05, M16-UX06, M16-UX07, M16-UX08, M16-UX09, M16-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W08, PLATFORM-P09 |
-| Other acceptance items (`registers/acceptance/modules/referrals-and-transitions.json`) | M16-LIFECYCLE, M16-GATE-FUNCTIONAL, M16-GATE-API, M16-GATE-DATABASE, M16-GATE-WEB, M16-GATE-NATIVE, M16-GATE-SECURITY, M16-GATE-RELIABILITY, M16-GATE-INTEGRATION, M16-GATE-REPORTS, M16-GATE-OPERATIONS, M16-GATE-CLINICAL |

@@ -1,5 +1,0 @@
-Historical transcription. Original Git blob cbde416bfe42f1b44b30bc3cde36b3709a927cfd. See evidence/ARCHIVE.md.
-COMMAND: java -cp <classes> org.former-product.triage.TriageV56WorklistHttpTest SAFETY_HOLDS
-EXIT: 0
-STDOUT:
-TRIAGE_V56_WORKLIST_HTTP PASS view=SAFETY_HOLDS assertions=16

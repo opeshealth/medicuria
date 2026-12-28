@@ -8,7 +8,7 @@ Medicuria is the information system of a hospital: patients, care, laboratory, p
 
 | # | Question | Page |
 |---|---|---|
-| 1 | What is it, for whom, what did the owner decide? | [Product](00-product.md) |
+| 1 | What is it, for whom, what did the owner decide? | [Product requirements](../PRD.md) |
 | 2 | Which programs run, and who calls whom? | [Platform](../architecture/PLATFORM.md), then [architecture](01-architecture.md) |
 | 3 | Which modules are there? | [All modules in one table](05-modules/README.md). Each has a page: what it does, who uses it, screens, tables, contracts, messages, settings, gaps |
 | 4 | How does one department's work reach the next? | [How the modules talk](../architecture/HOW-MODULES-TALK.md) |
@@ -22,7 +22,7 @@ Medicuria is the information system of a hospital: patients, care, laboratory, p
 
 | I want to | Page |
 |---|---|
-| Work here: folder, order of steps, tracker | [How to work here](13-how-to-work-here.md) |
+| Work here: folder, order of steps | [How to work here](13-how-to-work-here.md) |
 | Change the program | [How to change](10-how-to-change.md), [contracts](02-api.md), [tour of the code](../handover/LEARN-THE-CODE.md) |
 | Find the code, the tables or the first tests of a module | [Module map](../architecture/MODULE-MAP.md) |
 | Test, and know when work is done | [Quality and release](06-quality-and-release.md) |
@@ -32,9 +32,6 @@ Medicuria is the information system of a hospital: patients, care, laboratory, p
 
 ## Where are we now?
 
-- **What is done and what comes next:** the [finish list](../handover/FINISH-LIST-2026-12-24.md). It is the only list.
-- **What runs where, last decisions:** the [handover](../handover/HANDOVER-2026-12-13.md).
-
-These two change every day. The pages above change only with the program.
+**The goal, the plan and the checklist are on one page: [the goal for 30 December](../GOAL-2026-12-30.md).** It is the only list of open work. What the program cannot do yet, and what nobody has seen working, is in [not built, not proven](12-not-built-not-proven.md).
 
 The rules for everyone who works here are in [AGENTS.md](../../AGENTS.md). They win over these pages, and the owner's own words win over everything. Nothing here is a clinical, legal or production approval.

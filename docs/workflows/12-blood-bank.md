@@ -23,7 +23,7 @@ flowchart TD
 6. **Issue and return**, `/workforce/blood-bank/blood-unit-issue-and-return`: hand the unit to the ward, or take it back unused.
 7. At the bed, two people check the patient, the unit and the order. Record observations before, during and after.
 8. A reaction: stop, then report it on **Transfusion reactions**, `/workforce/blood-bank/transfusion-reactions`.
-9. **Discard register**, `/workforce/blood-bank/discard-register`: each destroyed unit with a reason and a witness.
+9. **Discard register**, `/workforce/blood-bank/discard-register`: each discarded unit with its reason. The system does not ask for a witness.
 
 ## What the system does by itself
 

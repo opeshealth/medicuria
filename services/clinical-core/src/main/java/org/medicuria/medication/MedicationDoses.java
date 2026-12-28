@@ -9,7 +9,7 @@ import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * Order-owned dose issuance and the read side M09 needs. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md.
+ * Order-owned dose issuance and the read side M09 needs. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Contract: docs/architecture/contracts/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md.
  * dose_id is minted here, when the times are issued, never at administration. The times come from the hospital's round times (DoseTimes) when a ward order is signed, or from a person.
  */
 public final class MedicationDoses extends MedicationSupport {

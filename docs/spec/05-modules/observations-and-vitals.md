@@ -1,6 +1,12 @@
 # Observations and vitals
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A nurse records the vital signs at triage or on the ward, the doctor sees them in the record and as a chart, and a value beyond the hospital's limits raises an alert that somebody must acknowledge.
+
+**Next step to the following stage:** a triage nurse of the hospital records the vital signs of an invented patient and the doctor reads them, without help.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes, at triage. Until the critical limits are in force no alert comes by itself: the nurse calls the doctor.
+
+Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -15,8 +21,8 @@ Captures vital signs and other measurements with units, time and source, flags i
 ## How the work goes
 
 - The nurse enters the values at triage, on the ward or from a paper sheet filled during a power cut.
-- Implausible values are refused or held. Critical limits can differ by age.
-- A critical value raises an alert that somebody must acknowledge.
+- A value beyond the limits of what is possible is held back, once the hospital has entered those limits. Somebody else then releases or discards it (`workflowRules.observation.held_second_person`, on).
+- A critical value raises an alert that somebody must acknowledge, once the hospital has entered its critical limits. They can differ by age. None are supplied.
 - A correction keeps the first value and says who changed it.
 - A second person for checking or for limits is off by default (`workflowRules.observation.verification_second_person`, `workflowRules.observation.policy_second_person`).
 - Trends are shown as charts in the patient's record.
@@ -35,11 +41,12 @@ Main pages:
 
 ## Settings
 
-10 settings, from the settings register.
+12 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `m06.alertTemplate` | M37 message template | `M06_CRITICAL_OBSERVATION` | on a page |
+| `m06.alerts.ownAnswers` | Your own answers to "What was done?" after an alert on a measurement | `[]` | on a page |
 | `m06.observationPolicy` | Observation plausibility policy | none (the hospital enters it) | on a page |
 | `m06.onDutyRole` | On-duty team (M37 role) | `M06_ON_DUTY_TEAM` | on a page |
 | `m06.reminderMinutes` | Minutes before an open alert is sent again | `15` | on a page |
@@ -47,6 +54,7 @@ Main pages:
 | `observation.device_readings_must_be_verified` | Device readings must be verified | off | on a page |
 | `observation.device_verification.second_person` | A change of the device-reading rule needs a second person | off | on a page |
 | `workflowRules.observation.alert_second_person` | Another person must acknowledge a critical measurement | off | on a page |
+| `workflowRules.observation.held_second_person` | Another person decides about a measurement that was held back | on | on a page |
 | `workflowRules.observation.policy_second_person` | Another person must approve a critical limit | off | on a page |
 | `workflowRules.observation.verification_second_person` | Another person must verify a measurement | off | on a page |
 
@@ -67,12 +75,22 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The hospital must enter its critical limits.
+- The medical director must enter the critical limits. Until then no measurement raises an alert.
 - A device reading can be held until it is verified (`observation.device_readings_must_be_verified`, off). The service supports this, but the bedside and device screens do not send the device yet (`BLK-M06-DEVICE-HOLD-AT-CAPTURE` in `registers/blockers.json`).
 - No real monitor has been connected.
-- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] A triage nurse records blood pressure, pulse, temperature, breathing, oxygen and weight, and the doctor sees them in the consultation.
+- [ ] The medical director has put the critical limits in force.
+- [ ] A value beyond a limit raises an alert, the right person is told, and the alert stays until it is acknowledged.
+- [ ] An impossible value, such as a temperature of 370, does not reach the record unnoticed.
+- [ ] A wrong value is corrected; the first value, the reason and the name stay readable.
+- [ ] The vital signs chart prints from the ward record with the patient's name and the times.
+- [ ] A cashier who opens the address is refused.
+- [ ] A nurse records a full set in French on a phone.
+
+## Codes and contracts
 
 | Item | Values |
 |---|---|
@@ -81,6 +99,3 @@ How settings work: [configuration](../04-configuration.md).
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m040506-restricted-v1.json`, `medicuria-m06-observation-governance-v1.json` |
 | Screens | M06-S01, M06-S02, M06-S03, M06-S04, M06-S05 |
-| Requirement IDs (`registers/acceptance/specifications/observations-and-vitals.json`) | M06-SPEC-LIFECYCLE, M06-UX-PERSONAS, M06-UX-WORKFLOW, M06-S01-FIELDS, M06-S01-ACTION, M06-S02-FIELDS, M06-S02-ACTION, M06-S03-FIELDS, M06-S03-ACTION, M06-S04-FIELDS, M06-S04-ACTION, M06-S05-FIELDS, M06-S05-ACTION, M06-UX01, M06-UX02, M06-UX03, M06-UX04, M06-UX05, M06-UX06, M06-UX07, M06-UX08, M06-UX09, M06-UX10, M06-ARCH-001 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/observations-and-vitals.json`) | M06-LIFECYCLE, M06-GATE-FUNCTIONAL, M06-GATE-API, M06-GATE-DATABASE, M06-GATE-WEB, M06-GATE-NATIVE, M06-GATE-SECURITY, M06-GATE-RELIABILITY, M06-GATE-INTEGRATION, M06-GATE-REPORTS, M06-GATE-OPERATIONS, M06-GATE-CLINICAL |

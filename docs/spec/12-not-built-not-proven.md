@@ -1,10 +1,10 @@
 # What is not built, and what is not proven
 
-State of the code on 24 December 2026. "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
+State of the code on 24 December 2026, faults of 26 December added. This page describes the program. What must be done, and by whom, is only in [the goal](../GOAL-2026-12-30.md). "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
 
 ## Not approved
 
-- No module is accepted: 0 of 1,857 points in the acceptance registers are verified.
+- No module has clinical approval.
 - The fourteen modules behind [Issue #71](06-quality-and-release.md) wait for an independent clinical review.
 - The French texts wait for a native speaker, and the clinical ones for a clinician.
 
@@ -19,7 +19,7 @@ State of the code on 24 December 2026. "Built" means it is in the code. "Proven"
 | A second step at sign-in for administrators | Not decided |
 | Who may read a ward's handover, as a setting | Not built. All ward nurses may read it |
 | General immunisation register | Child vaccines are recorded with the birth record only |
-| Settings without a form | 25 of 712. They are chosen at installation ([configuration](04-configuration.md)) |
+| Settings without a form | 15 of 941. They are chosen at installation ([configuration](04-configuration.md)) |
 | Staff phone app: staying signed in | The person signs in again after 15 minutes |
 | Staff phone app: some buttons | No service behind them yet. The button says so ([list](../../apps/workforce-mobile/SERVICE-NEEDS.md)) |
 | Alerts to a phone whose app is closed | Not built |
@@ -53,14 +53,37 @@ State of the code on 24 December 2026. "Built" means it is in the code. "Proven"
 - Failover to a second server.
 - Many people at once: a full day at peak, and 72 hours without a stop.
 - Printing on the hospital's own printers.
+- Taking a payment, the hand-over after it, the settled bill, and the bed becoming free after discharge, seen on the screens.
+- The second person approving a supplier bill.
+- Signing and amending documents. This needs signing keys and an approved list of signers.
+- New defaults in a hospital that had saved its own value, or never saved one.
+
+## Known faults
+
+Written down with the version of 26 December. Most were not tried again on a later version. Whoever sees one repaired takes it out.
+
+- **Consult from the patients' queue page:** when the start fails, the chart can open without a message, and "Sign and finish" is missing. Go back and press Consult again.
+- **Consult, page left while it is still searching:** the next chart opened within two minutes can show this patient, with the name on it. Read the name before writing.
+- **Discharge:** the reason sent with the discharge keeps only the first 500 characters of the summary, and the page does not say so. The plan keeps the text.
+- **"Request an admission"** on an existing request overwrites ward and reason and can empty the responsible doctor. Earlier versions are kept.
+- **Warning score:** a reading held for a second person already counts in the score on the bed board.
+- **Emergency, pay later:** if the arrival cannot be read and triage did not mark an emergency, the visit is held for the cashier.
+- **Laboratory:** a passed control of another level puts a stopped machine back in use. With "stop on failed control" switched off, a machine with a failed control and a reported fault still takes results. The dispatch paper can list samples already sent. The sent-out list shows the newest 300. A French cancel question can have two buttons "Annuler".
+- **Imaging:** when finance cannot be told of a missing price, only the log says so. After a failed last step, "Book" finishes the first time chosen.
+- **Theatre:** operations booked before the version of 26 December may have to be cancelled and booked again before the surgeon can sign the summary.
+- **Approvals:** after a lost answer, a second press on a stock disposal answers "already decided". The decision is saved once.
+- **Kitchen:** a replacement meal is refused when an allergy is only written in words. This is wanted.
+- **Papers:** receipts can show codes instead of the cashier's name.
+- **Menus:** some lines open only a refusal (gate attendant: Staff directory; IT administrator: privacy pages, laboratory settings).
+- **Undo files:** some delete data, for example insurance U1289 and nutrition U015. Read one before running it, and remove its line from `medicuria_migrator.applied` afterwards.
 
 ## Target, not reached everywhere
 
-- 951 of the 2,472 operations in the contracts have no described answer ([how counted](02-api.md)). Devices have no contract; specialty packages have one for planned sessions only.
-- 240 places cross a module boundary (`registers/module-boundaries-baseline.json`). The list may only get shorter.
+- 959 of the 2,552 operations in the contracts have no described answer ([how counted](02-api.md)). Devices have no contract; specialty packages have one for planned sessions only.
+- 239 places cross a module boundary (`registers/module-boundaries-baseline.json`). The list may only get shorter.
 - 67 exceptions to the Spring Boot rule (`registers/backend-runtimes-baseline.json`).
-- Parity with the drawings, compared as text and not on the screen (`registers/drawing-parity/`, figures in the [handover](../handover/HANDOVER-2026-12-13.md)): some drawn items are not connected or not found.
+- Parity with the drawings, compared as text and not on the screen (`registers/drawing-parity/`): some drawn items are not connected or not found.
 
 ## Keep this page true
 
-Whoever proves or builds a line takes it out in the same change, and writes the proof in the acceptance register. An open security fault is never written here: the repository is public.
+Whoever proves or builds a line takes it out in the same change. An open security fault is never written here: the repository is public.

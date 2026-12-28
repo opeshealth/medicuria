@@ -12,7 +12,9 @@ What one department records must reach the next one. This page says, chain by ch
 | Live question | One service asks another at the moment the answer is needed | The page says what could not be read, or a hospital setting decides whether work goes on |
 | Page refresh | An open list reads itself again every 30 seconds unless the table says otherwise | The last list stays and the page goes on asking |
 
-Three rules hold everywhere. A repeated message makes no duplicate. A module never reads the tables of another one. "Could not be read" is never shown as "none".
+Two rules hold everywhere. A repeated message makes no duplicate. "Could not be read" is never shown as "none".
+
+A third rule is the target and is not reached yet: a module never uses the tables or inner code of another one. On 28 December 2026, `registers/module-boundaries-baseline.json` still lists 239 breaches: 139 where a module uses another module's tables, 97 where it uses its inner code, and 3 database rights across services. The automatic check refuses a new one, so the list can only get shorter.
 
 ## Laboratory
 

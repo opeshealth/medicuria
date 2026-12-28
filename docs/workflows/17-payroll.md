@@ -1,12 +1,13 @@
 # 17. Payroll
 
-**Who:** payroll officer (prepares), head of HR (checks), hospital director (approves).
+**Who:** payroll officer (prepares), hospital director (approves). A hospital can add a check by a third person.
 
 ```mermaid
 flowchart TD
   A[Changes of the month: overtime, advances, absences] --> B[Pay run calculated]
-  B --> C[Sent for approval] --> D[Checked] --> E[Director approves]
-  D -->|Wrong| A
+  B --> C[Sent for approval] --> E[Director approves]
+  C -.->|Only with 3 steps| D[Checked by another person] -.-> E
+  E -->|Wrong| A
   E --> F[Payment files or cash] --> G[Payslips]
   E --> H[Social security and tax declarations]
   E --> I[Accounts]
@@ -17,7 +18,7 @@ flowchart TD
 1. **Staff pay files**, `/workforce/hr/payroll/staff`: base salary, grade and bank details of each person.
 2. **Overtime**, `/workforce/hr/payroll/overtime`, **Advances**, `/workforce/hr/payroll/advances`, and **Deductions**, `/workforce/hr/payroll/deductions`: record and approve the changes.
 3. **Monthly payroll**, `/workforce/hr/payroll/runs`: calculate the month and read the differences.
-4. **Approvals**, `/workforce/hr/payroll/approvals`: the head of HR checks the run, then the hospital director approves it.
+4. **Approvals**, `/workforce/hr/payroll/approvals`: the hospital director approves the run, or sends it back with a reason. With 3 steps, another person who may approve payroll checks it first. The person who prepared the run never checks or approves it.
 5. **Payment files**, `/workforce/hr/payroll/payments`: make the bank or mobile money file, or the cash list.
 6. **Payslips**, `/workforce/hr/payroll/payslips`: print them. Each person can also read their own approved payslips.
 7. **Declarations**, `/workforce/hr/payroll/declarations`: record the filing.
@@ -46,7 +47,7 @@ People who start or leave during the month: `/workforce/hr/payroll/part-month`. 
 | --- | --- |
 | `pay_day_of_month`, `payroll_cutoff_day` | 28, 20 |
 | `thirteenth_month_enabled` | 0 (no) |
-| `pay_run_approval_steps` | 3 |
+| `pay_run_approval_steps` | 2 (officer, director). 3 adds a check in between |
 | `advance_max_months`, `advance_max_percent_of_base` | 12, 33 |
 | `bank_layout_requires_bank_test` | 1 (yes) |
 | `cash_payment_allowed` | 1 (yes) |

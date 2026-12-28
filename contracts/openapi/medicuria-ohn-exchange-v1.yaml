@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >-
     Contract for OHN to build. OHN does not serve it at commit db73e020c1. Medicuria is the client and opens no port for OHN.
-    Rules, canonical JSON and signature are in docs/program/health-programmes/OHN_CONTRACT.md. Not a legal or clinical approval.
+    Rules, canonical JSON and signature are in docs/spec/health-programmes/OHN_CONTRACT.md. Not a legal or clinical approval.
 servers:
 - url: https://ohn.example.org/api/health-exchange/v1
   description: Placeholder. The address is a two-person setting of each hospital.

@@ -1,6 +1,8 @@
 # Medicuria: instructions for every agent
 
-**Replaces all earlier AGENTS.md sections (decision of the owner, 12 December 2026).** Older rosters, module ownership splits, checkpoint counts and archive checks no longer apply. Product scope and priorities are in [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md).
+**The goal: the first hospital works with Medicuria on 30 December 2026.** Plan, checklist and the meaning of "done": [docs/GOAL-2026-12-30.md](docs/GOAL-2026-12-30.md). It is the only list of work. What the product must do: [docs/PRD.md](docs/PRD.md). How it is made, and the stage of every module: [docs/spec](docs/spec/README.md).
+
+The first specification (architecture v2.1, UI/UX v1.1, 261 or 273 screens, batches, checkpoints, 1,857 acceptance items) was rejected by the owner and removed on 28 December 2026. Do not bring it back from the history and do not measure anything against it. The owner's words, the approved drawings and this file decide.
 
 ## 1. What Medicuria is
 - A hospital information system (EMR) for on-premises hospitals in Africa, in English and French: staff web workstation, staff and patient phone apps, backend services, installer.
@@ -27,14 +29,14 @@
 - Do not build features nobody asked for. Do not add process rules that slow development.
 - Never roll back or overwrite the owner's work. When two versions clash, merge them by enhancing. Ask before changing how one of the owner's screens looks.
 - Never replace real code with placeholders or stubs. Nothing that exists today (screen, form, report, printout, workflow) may disappear in a merge or cleanup.
-- Use industry-standard defaults and keep building. Record the choice and its basis in the module document. Do not list blockers in chat; put them in the tracker.
+- Use industry-standard defaults and keep building. Record the choice and its basis in the module document. Do not list blockers in chat; put them in the goal page, or in the owner's private notes when they concern the hospital.
 - Prefer GitHub Actions for checks. Run at most one local CI job at a time. Remove images, volumes and logs that a local build leaves.
 - Sub-agents: 4 by default, more only when the owner asks. Each owns its own files. Sub-agents never build, run Docker, commit or push; the main session does.
 - When the owner says to work alone, do not stop to ask about demo changes. Back up, apply, note it, continue.
 
-**Every pull request** that changes a module's source also updates `registers/acceptance/modules/<fileStem>.json` (see `docs/quality/MODULE_ACCEPTANCE_POLICY.md`; CI checks it). Migration numbers are unique per service, and a merged migration is never edited: add a new one.
+**Every pull request** that changes what a module does also corrects its page in `docs/spec/05-modules/`: the stage, the next step, the gaps. Migration numbers are unique per service, and a merged migration is never edited: add a new one.
 
-**Done means tested:** signed-in browser, real API and PostgreSQL; save and reload; a retry after a lost reply makes no duplicate; the wrong role or facility is refused; queues update; English and French; desktop and phone widths. UI work also needs screenshots and accessibility evidence. Report the commit, changed endpoints and screens, exact test results, and what is still not proven.
+**Words we use honestly.** *Written*: the code exists. *Checked*: automatic checks with a real database pass, and it was seen working on the demo, in English and French, wide and narrow, with save and reload, a repeated request that makes no double, and a wrong role refused. *Done*: a member of staff did the work with it. Never say "finished", "tested by hand" or "live" for less. Report the commit, what changed for the user, exact results, and what is not proven. All stages: [quality and release](docs/spec/06-quality-and-release.md).
 
 ## 4. Configurable, never hardcoded
 - Every blocker, check, approval and hospital value is a setting. It gets an industry-standard default, is chosen at installation and can be changed later by administrators.
@@ -58,7 +60,7 @@
 - Money, messages to outside people and deletion of institutional data always need the owner's clear yes.
 
 ## 6. UI rules
-- One design system: [Styling v3.0](docs/authority/MEDICURIA_Master_Styling_v3.0.md) and the tokens in `apps/web/app/globals.css`. No second component library.
+- One design system: [Styling](docs/spec/styling.md) and the tokens in `apps/web/app/globals.css`. No second component library. A screen follows its approved drawing in `docs/drawings/`.
 - Flat: 1px borders, no shadows, bevels, gradients or glow. No 3D edge on a card when it is clicked.
 - Every navigation item and action has an icon (Lucide, one stroke width). Icon and card sizes follow one scale.
 - Page actions never repeat the sidebar, and the sidebar never repeats page actions.
@@ -81,5 +83,8 @@
 - End every PR description with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 - Repository: https://github.com/opeshealth/medicuria. Branch from `main`, PRs target `main`.
 
-## 9. Reference, not orders
-The current specification set starts at [docs/spec/README.md](docs/spec/README.md). Older documents (`docs/authority/` architecture v2.1 and UI/UX v1.1, the 5 December UI/UX package, the 12 December backend plan) are reference only; CI still reads some of them, so they are not edited. Where anything conflicts with this file or with the owner's own words, this file and the owner win.
+## 9. One of each
+- One goal and list: `docs/GOAL-2026-12-30.md`. One product document: `docs/PRD.md`. One specification: `docs/spec/`. One set of drawings: `docs/drawings/`.
+- Replace a page, never add a second one beside it. No status files, trackers, handovers per day, evidence folders or plans in the repository. What ran and what was tried stands in the pull request.
+- The repository is public: what the hospital still lacks, its lists and the state of the live system stay in the owner's private notes.
+- Where anything conflicts with this file or with the owner's own words, this file and the owner win.

@@ -1,10 +1,14 @@
 # Medication prescribing
 
-**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A doctor can choose a medicine, answer the safety checks, sign, print the prescription, and the pharmacy receives it without another step.  
+**Next step to the following stage:** the hospital's medicines list and prescribing rules are in force, and a doctor of the hospital prescribes for an invented patient on the demo without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes.
+
+It runs only when its Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)). All modules: [module table](README.md). Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md).
 
 ## What it is for
 
-Lets the doctor prescribe, checks the order against allergies, interactions and dose rules, and sends it straight to the pharmacy queue.
+Lets the doctor prescribe, checks the order against allergies, interactions and dose rules, and sends it to the pharmacy queue.
 
 ## Who uses it
 
@@ -14,8 +18,12 @@ Lets the doctor prescribe, checks the order against allergies, interactions and 
 
 ## How the work goes
 
-- The doctor chooses the medicine, dose, route, times and length, and signs. The pharmacy sees it at once. No other person authorises it by default.
-- Allergy, interaction and dose checks run before signing. A match asks for a written reason.
+- The doctor chooses the medicine, dose, route, times, length and **the quantity to give**, and signs. No other person authorises it by default.
+- Allergy, interaction and dose checks run at the signature. When one asks for an answer, the page says "Not sent yet" or "Saved as a draft, not sent" and why. **A draft never reaches the pharmacy.**
+- A signed prescription appears in the pharmacy queue by itself, normally within half a minute.
+- A signed prescription without a quantity is not in the queue. The pharmacy sees it under "Quantity missing", and the doctor writes the quantity.
+- If the pharmacy's service refuses a prescription, the prescriber gets a message.
+- Payment does not hold back the prescription. It holds back the hand-over at the pharmacy.
 - Doses fall at round times. If the first dose was missed, one new time can be set.
 - A medicine can be prescribed again, changed, held or stopped. Stops reach the pharmacy and the ward.
 - A second check of high-alert prescriptions is a setting (`workflowRules.medication.high_alert_second_check`, off).
@@ -23,21 +31,19 @@ Lets the doctor prescribe, checks the order against allergies, interactions and 
 
 ## Screens
 
-Main pages:
+Doctors usually prescribe from the consultation. The pages of the module:
 
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Medication worklist | `/workforce/prescriptions/medication-worklist` | Active orders, review-required flags, status, prescriber and fulfilment | Open medication order |
-| Medication reconciliation | `/workforce/prescriptions/medication-reconciliation` | Reported, prescribed and external medications, source, last dose, discrepancies | Confirm reconciliation |
-| Prescription editor | `/workforce/prescriptions/prescription-editor` | Drug and formulation, dose and unit, route, frequency, duration, indication, weight when required | Request safety assessment |
-| Medication safety review | `/workforce/prescriptions/medication-safety-review` | Input freshness, allergy and interaction findings, missing facts, rule version, approved override fields | Authorize reviewed order |
-| Medication order detail | `/workforce/prescriptions/medication-order-detail` | Signed prescription, safety revision, fulfilment, administrations, changes | Request order change |
-| Medication hold and cancellation | `/workforce/prescriptions/medication-hold-and-cancellation` | Reason, effective time, pending dispensing, already released doses | Submit hold or cancellation |
-| Medication reassessment queue | `/workforce/prescriptions/medication-reassessment-queue` | Changed inputs, affected active orders, priority and responsible prescriber | Reassess affected order |
+| Screen | Address |
+|---|---|
+| Medication worklist | `/workforce/prescriptions/medication-worklist` |
+| Medication reconciliation | `/workforce/prescriptions/medication-reconciliation` |
+| Prescription editor | `/workforce/prescriptions/prescription-editor` |
+| Medication safety review | `/workforce/prescriptions/medication-safety-review` |
+| Medication order detail | `/workforce/prescriptions/medication-order-detail` |
+| Medication hold and cancellation | `/workforce/prescriptions/medication-hold-and-cancellation` |
+| Medication reassessment queue | `/workforce/prescriptions/medication-reassessment-queue` |
 
 ## Settings
-
-12 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -53,12 +59,13 @@ Main pages:
 | `workflowRules.medication.reconciliation_second_person` | Another person must confirm a medicines reconciliation | off | on a page |
 | `workflowRules.prescription.allergies_read_before_signing` | The prescriber confirms having read the allergies before signing a prescription | on | on a page |
 | `workflowRules.prescription.unknown_inputs_doctor_may_proceed` | The prescriber may go on when safety information cannot be known | on | on a page |
+| `workflowRules.medication.lists_second_person` | Another person approves the prescribing rules and the interaction list | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 2 files, 40 operations.
+- Service: clinical-core. Contract: 2 files, 44 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (26, in the database of clinical-core, schema `public`): `medication_*`.
 - Sends: `medication.order.changed`, `medication.release.stop_requested` to M13; `medication.question.asked`, `medication.order.allergy_stopped`, `medication.order.pharmacy_refused` to M37.
@@ -67,15 +74,26 @@ How settings work: [configuration](../04-configuration.md).
 <!-- END FROM MODULE-MAP -->
 - Prescriptions, changes and stops go to pharmacy (M13) and to the ward's dose list (M09).
 - Uses allergies (M07) and the formulary and rules of clinical content (M30).
-- Leads this path across modules: medication.
+
+## Done when
+
+- [ ] A doctor prescribes two medicines in one consultation and signs without help.
+- [ ] Both stand in the pharmacy queue within a minute, with the patient's name and the right quantity.
+- [ ] A medicine that matches a recorded allergy is not sent before the doctor writes a reason.
+- [ ] The doctor stops a prescription, and the pharmacy sees "Stop requested" and cannot hand it over.
+- [ ] The printed prescription shows the hospital, the patient, the medicine, the dose, the length and the prescriber.
+- [ ] A receptionist who tries to prescribe is refused.
+- [ ] The same work is done once in French.
+- [ ] A doctor prescribes on a phone without a cut-off field.
 
 ## Not built or not proven
 
-- A new hospital must load its formulary and approve a rule package and a release time. Until then prescribing is refused. The first-day clinical set-up page shows what is missing and who approves it.
+- A new hospital must load its medicines list and approve a rule package. Until then a prescription stays a draft and the page says so. Without an approved release time the pharmacy cannot release. The first-day clinical set-up page shows what is missing and who approves it.
+- Without a hospital interaction list nothing is compared. The doctor ticks that they checked the interactions themselves.
 - The clinical rules have no clinical approval from this project. The hospital approves its own.
-- None of the 51 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -83,7 +101,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | medication-prescribing |
 | Issue #71 gate | `MEDICURIA_M08_ENABLED` and `MEDICURIA_M08_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-m08-medication-v1.json`, `medicuria-m08-pharmacy-prescription-v1.yaml` |
-| Screens | M08-S01, M08-S02, M08-S03, M08-S04, M08-S05, M08-S06, M08-S07 |
-| Requirement IDs (`registers/acceptance/specifications/medication-prescribing.json`) | M08-SPEC-LIFECYCLE, M08-UX-PERSONAS, M08-UX-WORKFLOW, M08-S01-FIELDS, M08-S01-ACTION, M08-S02-FIELDS, M08-S02-ACTION, M08-S03-FIELDS, M08-S03-ACTION, M08-S04-FIELDS, M08-S04-ACTION, M08-S05-FIELDS, M08-S05-ACTION, M08-S06-FIELDS, M08-S06-ACTION, M08-S07-FIELDS, M08-S07-ACTION, M08-FLOW-W05, M08-PRINT-P06, M08-SAFETY-H02, M08-UX01, M08-UX02, M08-UX03, M08-UX04, M08-UX05, M08-UX06, M08-UX07, M08-UX08, M08-UX09, M08-UX10, M08-ARCH-001, M08-ARCH-002 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T01, PLATFORM-W05, PLATFORM-P06 |
-| Other acceptance items (`registers/acceptance/modules/medication-prescribing.json`) | M08-LIFECYCLE, M08-GATE-FUNCTIONAL, M08-GATE-API, M08-GATE-DATABASE, M08-GATE-WEB, M08-GATE-NATIVE, M08-GATE-SECURITY, M08-GATE-RELIABILITY, M08-GATE-INTEGRATION, M08-GATE-REPORTS, M08-GATE-OPERATIONS, M08-GATE-CLINICAL |

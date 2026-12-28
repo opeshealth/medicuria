@@ -11,7 +11,7 @@ import org.medicuria.security.TrustedAccessContext;
  * The integration seams of M12. Each has a REFUSING default, used whenever the facility has not configured the adapter: no endpoint or credential exists in this repository.
  * Adapters: {@link M02AppointmentReader} (M02 appointment read) and {@link IhePacsViewer} (DICOMweb and IHE Invoke Image Display), {@link DicomModalityWorklist} (scheduled procedure steps).
  * The interface contract for the real adapters (M02 scheduling read, M35 PACS launch and modality worklist) is
- * docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. DICOM/IHE identifiers cross these seams by REFERENCE only
+ * docs/architecture/contracts/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. DICOM/IHE identifiers cross these seams by REFERENCE only
  * (Accession Number, Study Instance UID): never pixel data, never study bytes.
  */
 public final class ImagingPorts {

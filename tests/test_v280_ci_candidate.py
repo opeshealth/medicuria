@@ -18,5 +18,5 @@ assert 'upload-artifact' in proposal
 assert "cache: 'npm'" not in ci, 'missing lock must not break setup-node before prerequisite gate'
 assert 'python3 tools/dependency_release_gate.py' in ci
 assert 'npm ci --ignore-scripts' in ci
-assert 'v280-actual-build-attempt.json' in ci
+assert 'medicuria-app-builds.json' in ci
 print('PASS P01-B0044: manual candidate, no unreviewed lock adoption, CI fail-closed')

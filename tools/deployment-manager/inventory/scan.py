@@ -348,10 +348,10 @@ def scan_repository(root: Path | str) -> dict:
     deployables, libraries = components(paths, texts, chart)
     acceptance_name = "registers/acceptance/platform.json"
     acceptance = json.loads(texts.get(acceptance_name, "{}"))
-    stack_name = "registers/stack-stable-2026-11-06.json"
-    stack = json.loads(texts.get(stack_name, "{}"))
+    stack_name = "services/operations-core/pom.xml"
+    jdk = re.search(r"<java\.version>(\d+)</java\.version>", texts.get(stack_name, ""))
     evidence = []
-    for path in ("docs/authority/MEDICURIA_Platform_Architecture_v2.1.md", "docs/authority/MEDICURIA_UIUX_Master_v1.1.md", "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md", "deploy/production/README.md", "deploy/production/REQUIRED_INPUTS.md", "deploy/production/KMS_PROVIDER_INTERFACE.md", "deploy/production/BACKUP_RESTORE_RUNBOOK.md"):
+    for path in ("docs/PRD.md", "docs/spec/01-architecture.md", "docs/spec/03-ui.md", "deploy/production/README.md", "deploy/production/REQUIRED_INPUTS.md", "deploy/production/KMS_PROVIDER_INTERFACE.md", "deploy/production/BACKUP_RESTORE_RUNBOOK.md"):
         if path in texts:
             evidence.append({"path": path, "sha256": hashlib.sha256((root / path).read_bytes()).hexdigest()})
     gaps = []
@@ -402,7 +402,7 @@ def scan_repository(root: Path | str) -> dict:
         "deploymentCapabilities": capabilities,
         "productionReleaseGates": {"authority": acceptance_name, "hospitalProductionRelease": acceptance.get("hospitalProductionRelease", "UNKNOWN"), "gates": acceptance.get("gates", []), "issue71Modules": sorted(GATED_MODULES), "inventoryMayAuthorizeRelease": False},
         "securityRequirements": {"runtimeRoles": "restricted_non_owner_NOBYPASSRLS", "rls": "FORCE_RLS_actual_database_verification_required", "identity": "approved_local_OIDC_with_MFA_and_revocation", "keyCustody": "production_grade_KMS_required", "secrets": "references_only", "migrationExecution": "separate_reviewed_migrator_identity", "clinicalActivation": "independent_authorization_required"},
-        "stackAuthority": {"path": stack_name, "productionJavaJdk": stack.get("productionJavaJdk"), "components": [{"component": item.get("component"), "version": item.get("version"), "status": item.get("status")} for item in stack.get("versions", [])]},
+        "stackAuthority": {"path": stack_name, "productionJavaJdk": jdk.group(1) if jdk else None},
     }
 
 

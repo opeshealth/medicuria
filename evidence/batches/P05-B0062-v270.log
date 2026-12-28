@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob e3631fb91b843feeb6d5eb1d9d9cb64a76fad4bd. See evidence/ARCHIVE.md.
-COMMAND ['java', '-ea', '-cp', '/tmp/former-product-v27-classes', 'org.former-product.registration.V270EvidenceReconciliationTest', 'P05-B0062']
-EXIT 0
-STDOUT
-PASS P05-B0062 mock JDBC assertions; NO live PostgreSQL or clinical authority
-
-STDERR

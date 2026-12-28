@@ -1,40 +1,36 @@
 # Interoperability
 
-**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
+**Stage: 1 Written.** The IT administrator can register a partner, propose field mappings, and the hospital director can check and approve them, but no message can leave the hospital.
+
+**Next step to the following stage:** give the sending part its message content: no class supplies it (`OutboundPayloadSource`), so the FHIR and HL7 senders cannot be switched on.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** no.
 
 ## What it is for
 
-Connects Medicuria to partners such as OHN, payers and laboratories, with limited credentials, contracts and controlled resending.
-
-## Who uses it
-
-- The IT administrator and hospital director.
-- Jobs with its pages in their menu: Hospital director, IT administrator.
-- A person sees only what their job and rights allow. The server checks this at every request.
+Connects Medicuria to other organisations, such as insurers and laboratories, with checked partners, agreed field mappings and controlled resending. For the IT administrator and the hospital director.
 
 ## How the work goes
 
-- A partner is added, tested and then switched on. No data leaves before that.
-- Messages are sent with retries. A message that keeps failing is put aside.
-- Resending is asked for and approved after a check of its effect.
-- Partners can be paused or ended.
+1. The IT administrator registers a partner. The hospital director verifies it and switches it on. It can be suspended or retired.
+2. A data service and the mapping of its fields are approved by a second person.
+3. A message that is doubtful is held for review. Sending it again needs a request and an approval.
+4. A message that is due is sent when a person presses **Run due deliveries now**; nothing sends by itself on a timer. After the last try it stops and waits for a person.
+
+Without a sender switched on, every delivery is recorded as not configured. It is never shown as delivered. Approving an application issues no access key.
 
 ## Screens
 
-Main pages:
-
-| Screen | Address | What it holds | Main action |
-|---|---|---|---|
-| Partner integration directory | `/workforce/integrations/partner-integration-directory` | Partner, contracts, scopes, environment, status and owner | Open partner integration |
-| Developer API catalogue | `/workforce/integrations/developer-api-catalogue` | Versioned contracts, examples, authentication, quotas, changelog and deprecation | Open endpoint documentation |
-| Developer application and credentials | `/workforce/integrations/developer-application-and-credentials` | Application, environment, approved scopes, credential expiry and callback domains | Request scoped credentials |
-| Integration message monitor | `/workforce/integrations/integration-message-monitor` | Correlation ID, source, destination, contract, processing status and redacted error | Open message trace |
-| Mapping and contract validation | `/workforce/integrations/mapping-and-contract-validation` | Source fields, target fields, terminology mappings, fixture results and version | Approve mapping version |
-| Quarantine and replay review | `/workforce/integrations/quarantine-and-replay-review` | Failure, original event, deduplication, external effects, proposed replay scope | Authorize controlled replay |
+| Screen | Address |
+|---|---|
+| Partners | `/workforce/integrations/partner-integration-directory` |
+| Data services | `/workforce/integrations/developer-api-catalogue` |
+| Partner applications | `/workforce/integrations/developer-application-and-credentials` |
+| Messages | `/workforce/integrations/integration-message-monitor` |
+| Field mappings | `/workforce/integrations/mapping-and-contract-validation` |
+| Held messages and resending | `/workforce/integrations/quarantine-and-replay-review` |
 
 ## Settings
-
-4 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -42,36 +38,39 @@ Main pages:
 | `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` | on a page |
 | `retry_base_seconds` | Seconds before the first delivery retry | `30` | on a page |
 | `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` | on a page |
+| `delivery_max_attempts` | Tries before a message stops and waits for a person | `3` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: integration-management-core. Contract: 2 files, 27 operations.
+- Service: integration-management-core. Contract: 23 operations. The exchange with OHN has its own contract and belongs to the [health programmes](health-programmes.md).
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (17, in the database of integration-management-core, schema `medicuria_integration`): every table.
 - Sends: own outbox, only counted by analytics-feed.
 - Receives: no event.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
-- FHIR R4 and HL7 messages can be sent out by adapters that exist in the code and are off.
-- The OHN exchange of the [health programmes](health-programmes.md) uses its own contract.
 
 ## Not built or not proven
 
+- The content of outgoing messages, automatic sending, and keys for partners.
+- A FHIR server: other systems cannot read from Medicuria by FHIR.
 - No partner is connected.
-- There is no FHIR server: other systems cannot read from Medicuria by FHIR.
-- None of the 44 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## Done when
+
+- [ ] The IT administrator registers a partner, and the hospital director verifies it and switches it on.
+- [ ] A real message reaches the partner, and the partner confirms the right patient and values.
+- [ ] A message that fails is tried again, then stops and is shown to a person; sending it again makes no duplicate at the partner.
+- [ ] A suspended partner receives nothing.
+- [ ] The person who proposed a partner or mapping cannot approve it; a nurse or cashier is refused the pages.
+- [ ] All pages are correct in French.
+
+## Reference
 
 | Item | Values |
 |---|---|
-| Module ID | M35 |
-| File stem | interoperability |
-| Issue #71 gate | not gated |
+| Module | M35, `interoperability` |
 | Contracts (`contracts/openapi/`) | `medicuria-m35-integrations-v1.yaml`, `medicuria-ohn-exchange-v1.yaml` |
-| Screens | M35-S01, M35-S02, M35-S03, M35-S04, M35-S05, M35-S06 |
-| Requirement IDs (`registers/acceptance/specifications/interoperability.json`) | M35-SPEC-LIFECYCLE, M35-UX-PERSONAS, M35-UX-WORKFLOW, M35-S01-FIELDS, M35-S01-ACTION, M35-S02-FIELDS, M35-S02-ACTION, M35-S03-FIELDS, M35-S03-ACTION, M35-S04-FIELDS, M35-S04-ACTION, M35-S05-FIELDS, M35-S05-ACTION, M35-S06-FIELDS, M35-S06-ACTION, M35-SAFETY-H10, M35-UX01, M35-UX02, M35-UX03, M35-UX04, M35-UX05, M35-UX06, M35-UX07, M35-UX08, M35-UX09, M35-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-H10 |
-| Other acceptance items (`registers/acceptance/modules/interoperability.json`) | M35-LIFECYCLE, M35-GATE-FUNCTIONAL, M35-GATE-API, M35-GATE-DATABASE, M35-GATE-WEB, M35-GATE-NATIVE, M35-GATE-SECURITY, M35-GATE-RELIABILITY, M35-GATE-INTEGRATION, M35-GATE-REPORTS, M35-GATE-OPERATIONS, M35-GATE-CLINICAL |

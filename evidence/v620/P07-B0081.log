@@ -1,7 +1,0 @@
-Historical transcription. Original Git blob 928ee3778fb202f0ea2c88eeda3aa24b2fd0c68a. See evidence/ARCHIVE.md.
-command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "cas-conflict"]
-exit_code=0
-stdout:
-PASS JDBC cas-conflict (14 assertions, simulated PostgreSQL protocol only)
-
-stderr:

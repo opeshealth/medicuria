@@ -1,6 +1,6 @@
 # Security and privacy
 
-What the platform is designed to do, checked against the code on 24 December 2026. This page is about the design. It says nothing about how one installation is set up, and it is not a security approval. **Never write an open security fault in this repository: it is public.** Tell the owner directly.
+What the platform is designed to do, checked against the code on 28 December 2026. This page is about the design. It says nothing about how one installation is set up, and it is not a security approval. **Never write an open security fault in this repository: it is public.** Tell the owner directly.
 
 ## The main rules
 
@@ -28,7 +28,7 @@ These and the other rules that no hospital can switch off (nobody approves for t
 
 ## The log
 
-- Who may read: administration, directors and IT see all. A head of department sees that department.
+- Who may read: the privacy and audit officer, directors and IT see all. A head of department sees that department.
 - The page: **Activity log**. How to use it: [privacy and activity log](../workflows/21-privacy-and-activity-log.md).
 - New tables with audit rows are added to `services/audit-relay/config/sources.json`. `tools/verify_audit_coverage.py` checks the list in `registers/audit-trail-coverage.json`.
 
@@ -39,7 +39,7 @@ These and the other rules that no hospital can switch off (nobody approves for t
 - For a person under 18, a parent or guardian gives consent. The age is a setting.
 - The privacy officer can **mark a record**. The reader must then give a reason. Nobody is refused.
 - A patient may ask for a copy, a correction or a deletion. The officer answers within the period set by the hospital (30 days by default).
-- A **legal hold** stops deletion. Two different people release a hold and carry out a deletion.
+- A **legal hold** stops deletion. Another person than the one who placed it ends it, unless the hospital chose otherwise. A deletion always needs two people. The program does not delete clinical data by itself: the department does it and records the proof.
 - The hospital's privacy notice is its own text. Without one, a neutral standard text shows.
 - Exports write a log record first. Without it, nothing leaves.
 

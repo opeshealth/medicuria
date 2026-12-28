@@ -6,8 +6,13 @@ This is an integrity inventory, not a signature, independent review or clinical 
 import hashlib
 import json
 import pathlib
+import os
 import sys
 import re
+import tempfile
+
+# Written by run_app_builds.py and read here. A temporary file, never part of the repository.
+RESULT = pathlib.Path(os.environ.get('RUNNER_TEMP') or tempfile.gettempdir()) / 'medicuria-app-builds.json'
 
 REQUIRED = {
     'next-build': ('apps/web/.next', 'BUILD_ID'),
@@ -92,9 +97,8 @@ def attest(root, checks):
 
 if __name__ == '__main__':
     root = pathlib.Path(__file__).resolve().parents[1]
-    evidence = root / 'evidence/batches/v280-actual-build-attempt.json'
     try:
-        attempt = json.loads(evidence.read_text())
+        attempt = json.loads(RESULT.read_text())
     except (OSError, ValueError):
         print(json.dumps({'status': 'BLOCKED', 'issues': ['no_actual_build_evidence']}))
         sys.exit(4)

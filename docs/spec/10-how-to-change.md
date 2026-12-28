@@ -6,7 +6,7 @@ For developers. Rules: [AGENTS.md](../../AGENTS.md). First tour of the code: [LE
 
 1. Look whether it exists. Search the words on the screen, the table and the contract. Extend; do not build twice.
 2. Order of work: **contract, migration, service, web proxy, screen, tests, module page.**
-3. Every change to a module also changes `registers/acceptance/modules/<module>.json`, then `python tools/refresh_acceptance_status.py --write`.
+3. Every change to what a module does also corrects its page in `docs/spec/05-modules/`: the stage, the next step, the gaps, the settings.
 
 ## A migration
 
@@ -41,7 +41,7 @@ python tools/check_module_boundaries.py
 
 1. Is there a drawing in `docs/drawings/`? Then the screen follows it exactly. Otherwise use the shared parts in `apps/web/components/dashboards/kit` and the rules in [03-ui.md](03-ui.md).
 2. The page goes in `apps/web/app/workforce/<area>/`, its parts in `apps/web/components/<area>/`. The address is plain words, without codes or long numbers.
-3. A screen of the official list is also in `registers/canonical-screens.json`. The menu catalogue is generated from it:
+3. A screen of the menu is also in `registers/canonical-screens.json`. The menu catalogue is generated from it:
 
    ```sh
    python tools/generate_app_shell_catalog.py
@@ -80,6 +80,5 @@ Put it in `tests/` or in the service's test folder, and name it in a workflow: t
 ## Before the pull request
 
 - [ ] The tests of the change pass, and fail without the change
-- [ ] `python tools/verify_module_acceptance.py`
 - [ ] The module page in [05-modules](05-modules/README.md) and the workflow page still tell the truth
 - [ ] No name, key, address or patient data

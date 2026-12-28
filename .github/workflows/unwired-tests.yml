@@ -39,8 +39,6 @@ jobs:
         run: python3 tests/test_every_test_wired.py
       - name: A low migration number passes only by name and with a reason
         run: python3 tests/test_migration_order_exceptions.py
-      - name: Recovery DDL checks
-        run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
       - name: Install web dependencies (tests import modules that use qrcode-generator)
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
@@ -606,7 +604,6 @@ jobs:
             test_m12_local_pacs_profile.py \
             test_m05_practitioner_registry_contract.py \
             test_m12_printable_id_map.py \
-            test_merge_ledger.py \
             test_production_chart_release_wiring.py test_sql_policy_audit.py \
             test_shell_sources.py \
             test_sql_new_migrations.py \
@@ -619,37 +616,23 @@ jobs:
             test_triage_secure_migration_v520.py \
             test_triage_v570_read_contract.py \
             test_v065_inbox_schema.py \
-            test_v090_batches.py \
             test_v090_jdbc_schema.py \
             test_v100_audit_schema.py \
-            test_v100_batches.py \
-            test_v110_batches.py \
             test_v110_mobile_source.py \
-            test_v120_batches.py \
             test_v120_registration_source.py \
-            test_v130_batches.py \
             test_v130_registration_contract.py \
             test_v130_registration_source.py \
             test_v140_source_contract.py \
             test_v150_review_events.py \
-            test_v170_checkpoint.py \
             test_v170_native_integration.py \
-            test_v180_checkpoint.py \
             test_v180_native_source.py \
-            test_v190_checkpoint.py \
-            test_v200_checkpoint.py \
             test_v200_native_sources.py \
-            test_v210_checkpoint.py \
             test_v210_native_integration.py \
-            test_v220_checkpoint.py \
             test_v220_native_source.py \
             test_v220_sql_contract.py \
-            test_v230_checkpoint.py \
             test_v230_native_source.py \
-            test_v250_checkpoint.py \
             test_v300_appointment_contract.py \
             test_v300_appointment_quarantine.py \
-            test_v410_archive_integrity.py \
             test_v410_idempotency_sql.py \
             test_v410_schema_alignment.py \
             test_v560_triage_contract.py \
@@ -665,9 +648,7 @@ jobs:
             test_gapc_identity_manifest.py \
             test_gapc_cm_reference_loads.py \
             test_api_reference_current.py \
-            test_triage_to_consultation_contract.py \
-            test_acceptance_validators.py \
-            test_batch3_ci_validator_holes.py ; do
+            test_triage_to_consultation_contract.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
           done
   postgres:
@@ -715,17 +696,4 @@ jobs:
       - name: Browser tests
         run: |
           set -e
-          python3 tests/test_i18n_preview_browser.py
-          python3 tests/test_preview_browser.py
-          python3 tests/test_v120_registration_browser.py
-          python3 tests/test_v240_browser.py P02-B0078
-          python3 tests/test_v240_browser.py P02-B0079
-          python3 tests/test_v240_browser.py P02-B0080
-          python3 tests/test_v240_browser.py P02-B0081
-          python3 tests/test_v240_browser.py P02-B0082
-          python3 tests/test_v250_web_shell.py P02-B0084
-          python3 tests/test_v250_web_shell.py P02-B0085
-          python3 tests/test_v270_browser.py P02-B0090
-          python3 tests/test_v270_browser.py P02-B0092
           python3 tests/test_v280_more_focus.py
-          python3 tests/test_v280_short_viewport.py

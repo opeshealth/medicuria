@@ -1,8 +1,6 @@
 # Architecture
 
-How Medicuria is built, checked against the code on 24 December 2026. Section 2 says what runs today, section 2a where it is going. Rules that are a target and not yet reached everywhere are marked "target".
-
-The engineering plan behind the target is in `docs/engineering/backend-target-architecture-plan-2026-12-12.md`. Architecture v2.1 (frozen) is the reference for detail not repeated here, except where this file decides otherwise.
+How Medicuria is built, checked against the code on 28 December 2026. **Section 2 is what runs today, section 2a is where it is going.** What is not reached yet is marked "target".
 
 ## The parts in one picture
 
@@ -29,7 +27,7 @@ flowchart TB
   end
   A["audit-relay, then audit-core"]
   F["analytics-feed, then analytics-core"]
-  D[("PostgreSQL 18: one database per service")]
+  D[("PostgreSQL 18.6: one database per service")]
   B & P & Q --> E --> W
   E --> I
   I --> L
@@ -47,16 +45,16 @@ Every action takes the same road: **screen, web proxy, service (checks the right
 
 | Part | Choice | Version pin |
 |---|---|---|
-| Backend | Java with Spring Boot: Spring MVC controllers, Spring Security resource server, Spring JDBC on HikariCP | Java 25 LTS, Spring Boot 4.1.2 |
+| Backend | Java with Spring Boot: Spring MVC, Spring Security resource server, Spring JDBC on HikariCP. Exceptions: end of section 2 | Java 25 LTS, Spring Boot 4.1.2 |
 | Database | PostgreSQL, one database per service, plain SQL migrations (`V###` versioned, `R###` runtime role files) | 18.6 |
 | Web | Next.js and TypeScript; a front end and backend-for-frontend (pages, session, proxies) with no business rules and no SQL in new code | Next 16.4.5, React 19.3.1; Node 24 in the web image; the checks use 22, 24 and 26 |
 | Phone apps | Expo and React Native. `apps/workforce-mobile` is the staff app for every job; `apps/staff-mobile` is an older small app (gate attendance, offline queue); `apps/patient-mobile` is the patient app | Staff app: Expo 58, React Native 0.88. The two others: Expo 54, React Native 0.81 |
 | Durable hand-offs | Transactional outbox in PostgreSQL, delivered by a relay; consumer inbox for deduplication | — |
 | Sign-in | Staff ID plus password or PIN through the staff sign-in service and the platform's own OIDC issuer | — |
 
-Version pins come from the frozen stable release policy (`docs/authority/MEDICURIA_STABLE_RELEASE_POLICY_2026-11-06.md`). That policy also lists Kafka, Keycloak, Redis and a gateway as targets; **those are not used** (owner decisions of 12 December).
+The versions in use are the ones in the build files (`pom.xml`, `package.json`, the Dockerfiles). A pin changes only together with its tests.
 
-**Not used, unless a real, measured need is shown and the owner agrees:** Kafka and Debezium, Redis, Kong or another API gateway product, Keycloak, Kubernetes as the default, service splits, event sourcing, a command bus, CQRS outside the few read models named below, separate read databases.
+**Not used, unless a real, measured need is shown and the owner agrees:** Kafka and Debezium, Redis, Kong or another API gateway product, Keycloak, Kubernetes as the default, service splits, event sourcing, a command bus, CQRS, separate read databases.
 
 ## 2. Services
 
@@ -97,41 +95,43 @@ Each service has its own folder in `services/`, its own database, and a login th
 
 `content-client` and `privacy-client` are small shared libraries. `services/identity` holds the SQL of the identity database (jobs, rights, emergency access) and the grant sync; the web app reads and writes that database for the access pages.
 
-**Not at the target yet.** `registers/backend-runtimes-baseline.json` lists 67 exceptions to the Spring Boot rule (`python tools/check_backend_runtimes.py` counts them). The list may only get shorter.
+**Not at the target yet.** `registers/backend-runtimes-baseline.json` lists 67 exceptions to the Spring Boot rule. The list may only get shorter. In it:
 
-- 48 of the 67 are clinical-core files that still use an older request interface behind Spring Boot. New ones use Spring MVC ([decision](../architecture/decisions/ADR-clinical-core-spring-mvc-2026-12-19.md)).
-- analytics-feed and audit-relay start as plain Java programs.
-- The administration of rights and the storage of sign-in sessions still run in the web app, with their own SQL (four files). Steps on staff accounts have moved to staff-signin, as the owner decided on 19 December.
-- The worker that copies approved jobs (m33-grant-sync) is written in JavaScript.
-- The token issuer used by the compose installation (`deploy/synthetic/oidc-issuer`) is plain Java.
+- clinical-core: 48 files still use an older request interface behind Spring Boot. New endpoints use Spring MVC ([decision](../architecture/decisions/ADR-clinical-core-spring-mvc-2026-12-19.md)). The nutrition delivery worker is a plain Java program from the same code.
+- analytics-feed and audit-relay start as plain Java programs. So does the small gate listener of hr-payroll-core (`GateWitness`), which also uses the older interface.
+- The administration of rights and the storage of sign-in sessions still run in the web app, with their own SQL (four files). Steps on staff accounts have moved to staff-signin.
+- m33-grant-sync is written in JavaScript.
+
+Not in the list: clinical-core and staff-signin check tokens with their own code, not with Spring Security. The token issuer of the compose installation (`deploy/synthetic/oidc-issuer`) is plain Java.
 
 No new backend in another language, and no new business rule or SQL in the web app.
 
 ## 2a. Target shape and enforcement (owner decision, 13 December 2026)
 
-Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. The services above are grouped into **six Spring Boot deployables**, each a modular monolith with one database and a schema per module:
+[Decision record](../architecture/decisions/ADR-backend-shape-2026-12-13.md). The services above will become **six Spring Boot programs**, each a modular monolith:
 
-| | Today | Decided |
+| | Today | Target |
 |---|---|---|
 | Programs | 20 services and 5 workers, started one by one | 6 programs |
-| Databases | One for each service, and one for identity | One for each program, with a separate part (schema) for each module |
+| Databases | One for each service, and one for identity | One for each program, with a schema for each module |
 | Calls between modules | Over the network, some directly into another service's tables (read-only) | Inside one program, only through a module's published interface or events |
-| State | Running | **Not started** |
+| State | Running | **Not started: nothing has been merged** |
 
 | Deployable | Contains |
 |---|---|
 | clinical | clinical-core, pharmacy, scheduling, content, privacy, referrals, specialty, nutrition, programmes |
-| operations | operations-core, insurance, HR and payroll, analytics |
+| operations | operations-core, insurance, HR and payroll, analytics (core and feed) |
 | identity | staff sign-in and the M33 administration moved out of Next.js |
 | evidence | audit-core, audit-relay |
 | portal | portal-core |
-| platform | M38, M35, M39, M40 |
+| platform | offline-sync, integration-management, cell-lifecycle, reliability |
 
-- Every module, package and table has exactly one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module reaches another only through that module's `api` package (declared in `dependsOn`) or through outbox events; it never reads or writes another module's tables.
-- `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py` run in CI (`.github/workflows/architecture-boundaries.yml`). Today's breaches are frozen in `registers/module-boundaries-baseline.json` and `registers/backend-runtimes-baseline.json`. A new breach fails; a fixed breach must be removed from its baseline in the same change, so the lists only shrink.
-- 240 breaches of module boundaries are in the baseline (24 December).
-- ArchUnit is allowed as a test-only dependency; no service uses it yet. Spring Modulith is not adopted.
-- Merging deployables happens in the order of the decision record. **None has been merged yet:** the services run separately, as in section 2.
+In force today:
+
+- Every module, package and table has one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module uses another only through its `api` package or through events, never its tables.
+- CI (`architecture-boundaries.yml`) runs `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py`. A new breach fails. A repaired one must leave its baseline in the same change, so the lists only shrink.
+- The baseline still holds 239 breaches of module boundaries (`registers/module-boundaries-baseline.json`).
+- ArchUnit is allowed for tests only; no service uses it yet.
 
 ## 3. Data and integrity
 
@@ -140,7 +140,7 @@ Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. 
 - Versions are enforced by conditional writes; a stale version is refused.
 - Signed notes are never overwritten; amendments reference the preserved signed version. Clinical effective time is kept apart from recording time.
 - Dose records, payments, posted ledger entries, verified results and audit are only ever added to; corrections are reversals or linked amendments.
-- Patient sex is male or female. A missing value is allowed only for emergency or mass-casualty registration and is stored as empty, never as a third code. Database checks enforce this for new rows; old rows are not rewritten. (This replaces the "unknown demographics" wording of architecture v2.1 §6 for sex.)
+- Patient sex is male or female. A missing value is allowed only for emergency or mass-casualty registration and is stored as empty, never as a third code. Database checks enforce this for new rows; old rows are not rewritten.
 - Emergency registration never requires an invented name or birth date.
 - A merged migration is never edited; a change is a new migration. Migration numbers are unique per service.
 - Hospital reference data (drug lists, stock lists) is never deleted; removal is a status change. Database triggers enforce it for the drug lists.
@@ -155,7 +155,7 @@ Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. 
 
 ## 5. Clinical safety execution rules
 
-Kept from architecture v2.1 §7 and §22:
+Binding for prescribing, dispensing and giving medicines:
 
 - A per-patient safety row with a safety revision is locked before reading safety inputs (allergies, active medicines, relevant results, pregnancy, demographic corrections). Locks are taken in a stable order; no remote call is made while a database lock is held.
 - Each committed medication decision records the input versions, missing inputs, rule package and any override evidence. A new relevant fact puts affected orders into review.
@@ -164,7 +164,7 @@ Kept from architecture v2.1 §7 and §22:
 
 ## 6. Hand-offs between services
 
-A service tells another one something in one of three ways. Chain by chain, with times and what happens on failure: [how the modules talk](../architecture/HOW-MODULES-TALK.md).
+A service reaches another in one of three ways. Chain by chain, with times and what happens on failure: [how the modules talk](../architecture/HOW-MODULES-TALK.md).
 
 1. **It asks, and waits for the answer.** Used when the answer decides the next step: is this paid, is this person on shift, is this account active.
 2. **It writes an event in its outbox**, in the same transaction as the change. A relay sends it afterwards and tries again until it arrives. Used for alerts and for work that another department must do.
@@ -195,12 +195,14 @@ sequenceDiagram
 | pharmacy-core | operations-core billing | Is the medicine paid? | `MedicinePayments` |
 | clinical-core | operations-core messages | Results ready, critical values, urgent patients, incidents, reminders | the `...Relay` classes of each module |
 | clinical-core | operations-core theatre | Caesarean call | `CaesareanTheatreRelay` |
+| operations-core theatre | clinical-core wards | Operation moved or cancelled (clinical-core asks once a minute) | `TheatreChangeRelay` |
 | clinical-core | privacy-core | Consent to collect later after an emergency | `EmergencyConsentRelay` |
 | clinical-core | scheduling-core | Identity proofs cancelled by a merge | `PatientProofRevocationRelay` |
 | clinical-core | programmes-core | Laboratory evidence, merges to report to OHN | `LabProgrammeRelay`, `PatientOhnMergeRelay` |
 | clinical-core | nutrition-core | Allergies, ward, bed, diet | `AllergyDelivery`, `ContextDelivery` |
 | hr-payroll-core | clinical-core, operations-core | Who is on shift | `ShiftAuthority`, `ShiftAuthorityFeed` |
 | insurance-core | programmes-core | Submitted claims | `ClaimProgrammesRelay` |
+| insurance-core, referrals-core | operations-core messages | Reminders on cases that wait too long | `RegisterReminderRelay` in each |
 | specialty-core | operations-core billing | Specialty sessions to charge | `SpecialtySessionRelay` |
 | portal-core | clinical-core, operations-core | The patient's choices on care team and SMS | `PortalEventRelay` |
 | every service | audit-core | Audit records | `audit-relay` |
@@ -211,9 +213,9 @@ Rules for every hand-off:
 - An event is claimed with a lease, so two copies of a relay never send it twice at the same time.
 - An outage never loses an event. It waits.
 - A relay without its address and login does nothing. The links are made by the scripts in `deploy/synthetic/init/`; `deploy/synthetic/check-links.sh` says which are missing.
-- A message to a person carries no patient name, medicine or value. The reader opens the record, where rights apply.
+- A message to a staff member carries no patient name or measured value. The reader opens the record, where rights apply. One message names a medicine: the one telling the prescriber that the pharmacy did not supply it.
 
-**Target:** one shared relay library, an event catalogue, and events in place of the read-only billing capture. No broker (Kafka) unless a measured need appears.
+**Target:** one shared relay library, an event catalogue, and events in place of the read-only billing capture.
 
 ## 7. Identity, privacy and access
 
@@ -234,26 +236,25 @@ sequenceDiagram
   I-->>W: Token with the person's rights, valid 15 minutes
   W->>S: Request with the token
   S->>S: Check the token and the right
-  W->>I: Renew while the person works (12 hours at most)
+  W->>I: Renew while the person works (12 hours by default)
 ```
 
-- The web app renews the token, and the account is checked again each time. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
+- The web app renews the token, and the account is checked again each time. After 12 hours (a setting, 1 to 24) the person signs in again. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
 - A person works in one or more jobs, and where and for whom is given by the assignment. Permissions are checked on the server; the web only hides what the server would refuse.
 - A dashboard never shows or fetches a panel, count or record its viewer may not see.
-- Consent and refusals are recorded in privacy-core. Whether a missing consent closes the record is a setting, off by default (owner, 22 December). The check itself is done on the server, never on the screen.
-- Emergency access: 30 minutes by default (a setting two people approve) for one patient, reason required, visible banner, use recorded, reviewed afterwards by a different person (`docs/specs/SPEC-emergency-access.md`).
-- Nobody approves or grants something for themselves. Separation-of-duties job combinations that are refused are a hospital setting, seeded by the job-roles specification.
+- Consent and refusals are recorded in privacy-core. Whether a missing consent closes the record is a setting, off by default. The check itself is done on the server, never on the screen.
+- Emergency access: 30 minutes by default (a setting two people approve) for one patient, reason required, visible banner, use recorded, reviewed afterwards by a different person ([specification](features/SPEC-emergency-access.md)).
+- Nobody approves or grants something for themselves. Separation-of-duties job combinations that are refused are a hospital setting.
 
 ## 8. Offline and hybrid working
 
-Offline or hybrid is the target from day one (owner, 9 December).
+**Target:** offline or hybrid working from day one. It is **not proven end to end** yet ([not proven](12-not-built-not-proven.md)).
 
 - Three cases are kept apart: internet down (the hospital server keeps working on the hospital network), hospital server unreachable, and a single device disconnected.
 - Each mutable record has one authoritative site and ownership epoch; ownership moves only with fencing and reconciliation.
 - Disconnected devices keep allow-listed drafts and captures, encrypted, with minimal patient data, enrolment and expiry. A pending command is shown as pending and is re-checked when it arrives; an offline prescription is never shown as centrally authorised.
-- Offline or hybrid working is **not proven end to end** yet ([not proven](12-not-built-not-proven.md)).
 - Synchronisation uses stable IDs, checkpoints, deduplication and explicit conflicts. No silent last-write-wins for clinical decisions.
-- Existing decision records: `docs/architecture/decisions/ADR-M38-offline-sync.md`, `ADR-M38-device-client.md`.
+- Decision records: [synchronisation](../architecture/decisions/ADR-M38-offline-sync.md), [device client](../architecture/decisions/ADR-M38-device-client.md).
 
 ## 9. Deployment
 
@@ -281,16 +282,15 @@ Offline or hybrid is the target from day one (owner, 9 December).
 
 A new connection is off until its address and login are entered. Rules: [08-security-and-privacy.md](08-security-and-privacy.md).
 
-## 11. Domain boundaries (target, backend plan phase E)
+## 11. Domain boundaries (target)
 
 - clinical-core gets a small kernel package for shared helpers; its three package cycles are broken; dependency rules are checked in CI.
 - Patient merge: each module registers what it holds for a patient, instead of the merge code knowing the tables of all of them.
-- One shared platform library for cell placement, facility settings and time zone, in place of a copy in each service.
-- Billing receives billable-service events instead of reading clinical and pharmacy tables in another database, as it does today.
+- One shared library for cell placement, facility settings and time zone, in place of a copy in each service.
 
 ## Open decisions for the owner
 
-- D3: approve the build and test tools springdoc, an OpenAPI linter and a breaking-change diff.
-- D5: delete the demo-only fake backend in the web app (`apps/web/lib/synthetic-preview`, about 8,000 lines).
+- Approve an OpenAPI linter and a check for breaking changes as build tools.
+- Delete the demo-only fake backend in the web app (`apps/web/lib/synthetic-preview`, about 8,000 lines).
 - Which token issuer a real hospital uses in the long term.
 - Multi-factor sign-in for privileged administrators.

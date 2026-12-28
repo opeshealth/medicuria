@@ -1,11 +1,11 @@
 # ADR: Backend shape: Spring Boot modular monolith, API first, domain-driven
 
 Status: accepted (owner, 13 December 2026: "Yes, approve both")
-Replaces: the "end state" sections of `docs/engineering/backend-target-architecture-plan-2026-12-12.md` (kept as history).
+Replaces: all earlier plans for the backend.
 
 ## Context
 
-The owner requires every Medicuria backend to be built in Java Spring Boot, API first, run as a product, as a modular monolith designed domain-driven, and wants this *ensured*. Three read-only audits of `main` 0beb9f31d (13 December) found the following. The full reports are `docs/engineering/audit-backend-runtimes-2026-12-13.md`, `docs/engineering/audit-api-first-2026-12-13.md` and `docs/engineering/audit-modular-monolith-ddd-2026-12-13.md`.
+The owner requires every Medicuria backend to be built in Java Spring Boot, API first, run as a product, as a modular monolith designed domain-driven, and wants this *ensured*. Three read-only audits of `main` 0beb9f31d (13 December) found the following.
 
 - **Runtimes.** 18 Java services meet the Spring Boot standard. clinical-core runs its 36 handlers through `LegacyHandlerServlet` with its own token check and hand-wired Hikari; staff-signin has no Spring Security and no pool; analytics-feed, audit-relay, m13-feed-relay and nutrition-delivery are plain `main` programs; the demo OIDC issuer is a JDK HTTPS server. The M33 identity admin, session, replay and security-audit stores run in Next.js with `pg` (about 1,000 lines of SQL). NEWS2 is computed only in the browser.
 - **API.** 65 OpenAPI 3.1 files, 1,313 operations; 970 of 1,159 Spring routes have a contract (84%). No contract: portal 52, operations 96 (M14, M15, M36, M29, billing relay, M27 evidence, M31), M33 identity 26, specialty 19, clinical-core about 36, referrals 9, staff-signin 8. 43% of operations describe no success response; 1.4% have an example; 8 contracts are generated from Java. 7 error shapes in contracts, 3 at runtime, none RFC 9457; 3 idempotency styles; 4 paging styles; 11 security-scheme names; no linter, no breaking-change check.
@@ -57,6 +57,14 @@ The owner requires every Medicuria backend to be built in Java Spring Boot, API 
 ## Consequences
 
 Fewer processes and databases to install in each of the 100+ hospitals; one transaction where linked clinical safety decisions need it; module boundaries checked on every pull request instead of by review. Merging is staged and reversible: until a schema move, each module keeps its database and role.
+
+## Note 2026-12-28: three files named above do not exist
+
+The decision stands as written. These files were never made or are not in the repository:
+
+- `docs/api/STANDARD.md`: the contract rules are in [the API page of the specification](../../spec/02-api.md).
+- `tools/check_module_table_ownership.py`: use of another module's tables is checked by `tools/check_module_boundaries.py`.
+- `tools/check_api_standard.py`: not built. No single check covers every contract, and none looks for breaking changes; some contracts are compared with the code by their own tests.
 
 ## Addendum 2026-12-19: staff accounts and roles move into the identity deployable
 

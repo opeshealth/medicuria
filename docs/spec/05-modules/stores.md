@@ -1,6 +1,10 @@
 # Stores
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A department asks for stock, the storekeeper receives, picks and issues it, the department confirms, and counts, recalls and disposals are recorded.  
+**Next step to the following stage:** the hospital enters its first items and shelves, then a storekeeper receives, issues and counts one item without help.  
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week.
+
+Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -21,6 +25,7 @@ Keeps the hospital's general stock: receipt, inspection, issue, returns, counts 
 - **A recalled batch stays held** until the recall is closed. A passed inspection, an undone pick, a transfer or a correction does not free it, and the database refuses to issue it.
 - A recall closes only when every department that received the batch has answered (`recall_answers_required_to_close`, on). Closing does not put the stock back into use (`recall_close_releases_stock`, off).
 - Expiry dates, cold rooms and reorder levels are watched.
+- Printed here: issue note; count sheet.
 - Stock lists are never deleted; an administrator changes their status.
 
 ## Screens
@@ -39,7 +44,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 
 ## Settings
 
-38 settings, from the settings register.
+48 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -81,12 +86,22 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 | `stores_journal_requires_signed_period` | Post the stores journal only after the closed month is signed by a second person (1 = yes, 0 = no: closing is enough) | `1` | on a page |
 | `stores_journal_write_off_account` | Stores journal: stock written off, disposed of or lost (SYSCOHADA 6588) | `6588` | on a page |
 | `ward_consumption_reasons` | Reasons recorded for a ward's consumption variance | `["MORE_PATIENTS", "WASTAGE", "STOCK_KEPT_ON_WARD", "RECOR...` | on a page |
+| `adjustment_needs_second_person` | A stock adjustment is decided by another person than the one who asked for it or counted (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `medicine_request_needs_second_person` | A pharmacy request to the stores is answered by another person than the one who asked (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_count_needs_second_person` | A stock count is checked and signed by another person than the one who counted (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_exit_needs_second_person` | A donation, a loan or a disposal is decided by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_hold_needs_second_person` | A recall, a quarantine, a quality complaint or a count freeze is closed by another person than the one who opened it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_check_needs_second_person` | Goods held on arrival and returned goods are released by another person than the one who received or inspected them (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_request_needs_second_person` | A department's stock request is decided by another person than the one who asked (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_excursion_needs_second_person` | After a temperature out of range, a batch is decided on and released by another person than the one who held it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `stock_month_needs_second_person` | A closed month of the stores is signed by another person than the one who closed it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `expiry_report_days` | Upper limits, in days before expiry, of the bands of the expiry report | `[30, 90, 180]` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: operations-core. Contract: 3 files, 147 operations.
+- Service: operations-core. Contract: 3 files, 148 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (43, in the database of operations-core, schema `medicuria_operations`): `stock_*`.
 - Sends: own outbox, only counted by analytics-feed.
@@ -96,13 +111,24 @@ How settings work: [configuration](../04-configuration.md).
 - Receives goods from procurement (M21). Supplies pharmacy (M13), the kitchen (M26) and all departments.
 - The person's department comes from human resources (M24).
 
+## Done when
+
+- [ ] The storekeeper receives a delivery with batch and expiry date, inspects it, and the balance is right.
+- [ ] A nurse asks for gloves; the request stands in the storekeeper's queue without a telephone call.
+- [ ] The storekeeper issues them, prints the issue note, and the balance goes down once.
+- [ ] The nurse confirms what arrived; the person who issued it is refused.
+- [ ] A count that differs from the system leads to a correction with a reason, decided by another person.
+- [ ] A recalled batch cannot be picked or issued, and each department that received it is asked.
+- [ ] A cashier who tries to issue stock is refused.
+- [ ] The same work is done once in French, and one stock request once on a phone.
+
 ## Not built or not proven
 
 - The hospital must enter its items, shelves and reorder levels.
 - No temperature sensor is connected; readings are typed.
-- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Automatic tests use invented data; they are not hospital approval.
 
-## Traceability
+## For developers
 
 | Item | Values |
 |---|---|
@@ -110,7 +136,3 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | stores |
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m22-stock-requests-v1.json`, `medicuria-operations-m22-stores-v1.json`, `medicuria-operations-m22-transfers-returns-v1.yaml` |
-| Screens | M22-S01, M22-S02, M22-S03, M22-S04, M22-S05 |
-| Requirement IDs (`registers/acceptance/specifications/stores.json`) | M22-SPEC-LIFECYCLE, M22-UX-PERSONAS, M22-UX-WORKFLOW, M22-S01-FIELDS, M22-S01-ACTION, M22-S02-FIELDS, M22-S02-ACTION, M22-S03-FIELDS, M22-S03-ACTION, M22-S04-FIELDS, M22-S04-ACTION, M22-S05-FIELDS, M22-S05-ACTION, M22-PRINT-P16, M22-UX01, M22-UX02, M22-UX03, M22-UX04, M22-UX05, M22-UX06, M22-UX07, M22-UX08, M22-UX09, M22-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | none |
-| Other acceptance items (`registers/acceptance/modules/stores.json`) | M22-LIFECYCLE, M22-GATE-FUNCTIONAL, M22-GATE-API, M22-GATE-DATABASE, M22-GATE-WEB, M22-GATE-NATIVE, M22-GATE-SECURITY, M22-GATE-RELIABILITY, M22-GATE-INTEGRATION, M22-GATE-REPORTS, M22-GATE-OPERATIONS, M22-GATE-CLINICAL |

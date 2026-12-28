@@ -1,152 +1,120 @@
-# Quality and release
+# Quality and release: what "done" means
 
-## 1. Done means tested
+This is the only definition of done. The work for the first hospital, its dates and its checklist are in [the goal](../GOAL-2026-12-30.md).
 
-A piece of work is done only when all of these were run and passed:
+**Done is confirmed by a person who used it.** A merge, a green check on GitHub, a page that opens or a sentence of an agent never confirms it, and none of them is a clinical, legal or production approval.
 
-- a signed-in browser, the real API and PostgreSQL (not a mock, a generated specification or a hardcoded status);
-- save and reload show the saved data;
-- a retry after a lost reply makes no duplicate;
-- the wrong job or the wrong facility is refused;
-- queues update correctly;
-- English and French;
-- desktop and phone widths.
+## 1. One change is done when
 
-UI work also needs screenshots and accessibility evidence (see [03-ui.md](03-ui.md)). The report names the commit, the changed endpoints and screens, the exact test results and what is still not proven.
+- [ ] It was tried signed in, in a browser, with the real service and PostgreSQL
+- [ ] What was saved is still there after a reload, and its audit record exists
+- [ ] A second try after a lost answer makes no duplicate
+- [ ] The wrong job and the wrong facility are refused by the service
+- [ ] The next department sees it in its queue
+- [ ] It works in English and French, at desktop and phone width, and with the keyboard; screenshots are kept
+- [ ] Each hospital choice in it is a setting with a default
+- [ ] The contract and the module page say the same as the code
+- [ ] It is merged, on the demo and live, after a backup, and sign-in was checked
 
-A merge, a passing CI run or a page that renders is **not** acceptance, and never clinical, legal or production approval.
+The report names the commit, the changed pages and endpoints, the test results, what did not apply, and what is not proven.
 
-## 1a. What the automatic checks are
+## 2. The stage of a module
 
-The checks run on GitHub. The folder `.github/workflows/` holds 171 of them (files counted on 24 December 2026). The ones a developer meets most:
+Each [module page](05-modules/README.md) starts with its stage and has its own "Done when" list.
 
-| Check | What it does |
-|---|---|
-| `release-gate` | Fast checks on every pull request to `main`: migration numbers, module boundaries, hardcoded values, settings, acceptance records, job menus, TypeScript |
-| `unwired-tests` | Runs the tests no other workflow names, and fails when a new test is not wired |
-| `architecture-boundaries` | A module may use another only through its `api` package or events |
-| `<module>-ci`, `<module>-pg18` | Java tests of one module, with a real PostgreSQL 18 |
-| `...-browser` | Opens the real screens of a full installation with fictional patients |
-| `training-visit-browser` | One visit from reception to the released result and the medicines |
-| `publish-images` | After a merge: builds each changed service once and publishes the image |
+- **0 Not built**: no working service or page.
+- **1 Written**: page, service and database exist, but a main step is missing or not connected.
+- **2 Built**: every main step works through page, service and database in the code.
+- **3 Checked**: 2, and automatic tests with a real PostgreSQL database cover the main steps, and it is on the demo.
+- **4 Tried by staff**: a member of the hospital's staff did the main work without help.
+- **5 In daily use**: a full week at the hospital without paper beside it.
+- **6 Done**: 5, and all boxes of "Done when" are ticked by the head of the department.
 
-A red check is read, not ignored: some browser checks still expect an older layout, and that has to be decided case by case.
+In doubt, the lower stage counts. No module has reached stage 4. Only the hospital gives stages 4 to 6.
 
-**Run on your own computer**
+## 3. The first day at a hospital
 
-```sh
-node --test tests/<name>.test.mjs          # one web or contract test
-python tests/<name>.py                     # one register or SQL test
-python tools/local_ci.py --only <workflow> # one GitHub job in Docker
-```
+A supervised start with paper beside it, not "production ready". It may begin when:
 
-Details: [LOCAL_CI.md](../quality/LOCAL_CI.md). Java tests need Java 25 and Maven; those with a database also need PostgreSQL 18. People test with the [testing guide](../handover/TESTING-GUIDE-2026-12-26.md) and report with the [bug sheet](../handover/BUG-SHEET.md).
+- every line marked "Yes" in [the goal, section 4](../GOAL-2026-12-30.md) is done by the person named there. A place with an open line begins on paper;
+- the database started empty: no demo patients, demo accounts or demo sign-in;
+- the owner has decided to start, and the hospital has decided to treat patients with it;
+- a developer can be reached all day.
 
-## 2. Order of work
+The next place opens when the one before has worked for a full day.
 
-One workflow at a time, each through the same steps (backend plan): contract first; a failing test; the change; a parity or end-to-end proof; merge; deploy to the demo and live (backup first). The first workflow, triage to doctor's queue to consultation, is proven; its remaining gaps are listed in [triage and emergency intake](05-modules/triage-and-emergency-intake.md).
+## 4. The platform is production ready when
 
-## 3. Acceptance evidence
+Every line is confirmed in writing, with name and date. **All lines are targets. None is shown yet** ([not built, not proven](12-not-built-not-proven.md)).
 
-Binding policy: `docs/quality/MODULE_ACCEPTANCE_POLICY.md`.
-
-- Each module has an acceptance matrix, `registers/acceptance/modules/<fileStem>.json`. Item states: `unverified` (default, even when code exists), `blocked` (with owner and next action), `verified` (a real test at an exact commit with command, result, artifact and reviewer), `not_applicable` (signed reason).
-- On 24 December 2026 all 1,857 items are unverified and no module is engineering-accepted.
-- A pull request that changes `services/`, `apps/`, `packages/` or `contracts/openapi/` must change the matrix of every module it touches, in the same pull request, and refresh the status file with `python tools/refresh_acceptance_status.py --write`.
-- The module file in [05-modules/](05-modules/README.md) is updated in the same pull request (state, gaps, settings).
-
-## 4. Checks that bind every pull request
-
-| Check | What it guards |
-|---|---|
-| `tools/check_acceptance_pr_updates.py` | Source changes come with an acceptance matrix change |
-| `tools/verify_module_acceptance.py` | Matrix consistency; no unsupported acceptance claims |
-| `tools/refresh_acceptance_status.py --check` | Status counts are current |
-| `tools/verify_spec_extraction.py` | The extracted requirements still quote architecture v2.1 and UI/UX v1.1 at the exact lines (why those two files are frozen) |
-| `tools/build_facility_settings.py --check` | The settings catalogue is built from its parts |
-| `tools/check_hardcoded_settings.py` | No hospital value written in code |
-| `tools/check_duplicate_migration_versions.py` | Migration numbers unique per service |
-| `tools/migration_checksum_gate.py` with `registers/migration-sha256-lock.json` | Merged migrations are never edited |
-| `tools/spec_coverage.py` | Every requirement and screen is in exactly one module file or in the dropped list |
-
-Prefer GitHub Actions for checks; run at most one local CI job at a time.
-
-## 5. Issue #71 release gates
-
-Fourteen modules wait for an independent review of their source and clinical content. Two installation values open each one: `MEDICURIA_<M>_ENABLED` and `MEDICURIA_<M>_AUTHORIZATION_REF`. Without them the module answers "not authorized". That is intended.
-
-- On the web side, blood bank, patient portal, billing and devices are open unless they are switched off (`apps/web/lib/issue71-module-gate.mjs`).
-- The owner decides what is switched on. On 19 December the owner decided that all modules run. Agents and developers never invent a reference and never switch a gate.
-- Switching a module on does not replace the independent review. That review is outstanding for all fourteen.
-
-| Module | Code | Input still needed besides the reviewer's reference |
+| Condition | How it is shown | Who confirms |
 |---|---|---|
-| Allergies | M07 | Allergy terminology and severity lists approved by clinical governance |
-| Medication prescribing | M08 | Real formulary and interaction content |
-| Medication administration | M09 | Real dose policy approved in the product; bedside device list |
-| Nursing care | M10 | Published roster feed (or the shift rule switched off) |
-| Laboratory | M11 | Test catalogue and critical limits approved by the laboratory manager; alert relay |
-| Imaging and radiology | M12 | PACS and scheduling connections |
-| Pharmacy dispensing | M13 | Real formulary and stock codes; release authority token exchange |
-| Surgery and theatre | M14 | Not checked in detail |
-| Blood bank | M15 | Independent review outstanding |
-| Specialty clinical packages | M17 | Approved specialty clinical definitions (none exist) |
-| Patient portal | M18 | Patient identity adapter and consent policy |
-| Billing and cashier | M19 | Approved currency set-up |
-| Insurance and claims | M20 | Payer set-up and claims route |
-| Devices and gateways | M36 | Real device registry and proofs |
+| **Function.** Every module the hospital uses is at stage 5 or 6. No open fault stops work or misleads staff | One week of real work; the list of faults | Head of each department |
+| **Patient safety.** Every hazard in section 6 has a severity, an owner and a tested control. Danger limits and medicine rules are in force. The Issue #71 review is done for the modules in use | Signed hazard log; a trial alert reaches the person on duty and is answered | Medical director, with the independent clinical reviewer |
+| **Security and privacy.** An independent test left no serious finding open. Rights were compared with each person's job. The privacy notice and keeping periods are decided | Test report (kept private); signed list of accounts; signed notice | IT manager, privacy officer |
+| **Data.** A nightly backup is restored on another machine and nothing in it is lost: patients, payments, documents, keys and audit records agree. Work after the backup is entered again from paper. The time needed is accepted | Restore with a comparison of counts and samples, repeated every three months | IT manager; finance for the payments |
+| **Speed.** With 50 people working at once, 95 of 100 requests are answered within 1 second for a full working day, then no stop in 72 hours | Measured on the hospital's own server and network | IT manager |
+| **Going back.** The version before is running again within 30 minutes, and nothing typed is lost | Done once after a finished release, on the hospital's kind of server | IT manager |
+| **Support.** Someone answers at every hour the hospital works. A fault that stops work gets an answer within 30 minutes. Staff know the paper way | Signed support agreement; one practice of "the system is down" | Hospital director |
+| **Training.** Each user did the main work of the job alone. Each department has one person who helps the others | Signed list for each department | Head of each department, human resources |
+| **Printed papers.** Every paper in use prints on the hospital's printers with the right name, seal and amounts | A signed sample of each | Head of the department; finance for receipts |
+| **Both languages.** A native speaker has read the French; a clinician has read the clinical words | The [review list](../certification/FRENCH_REVIEW_QUEUE.json) with nothing left open for the pages in use | The two readers |
+| **Responsible people.** Named, with a deputy: director, medical director, IT, finance, pharmacy, laboratory, nursing, human resources, privacy | Signed list, kept by the hospital, not in this public folder | Hospital director |
 
-Source: `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §3, the governance service and `apps/web/lib/issue71-module-gate.mjs`.
+The numbers (50 people, 1 second, 72 hours, 30 minutes, three months) are proposed defaults. Each hospital confirms or changes them before the test, by its size.
+
+**The decision:** when all lines are confirmed, the hospital director and the medical director sign.
+
+## 5. Issue #71: the clinical review
+
+Fourteen modules wait for an **independent review** of their program and clinical content. **It is outstanding for all fourteen.**
+
+Allergies (M07), prescribing (M08), giving medicines (M09), nursing (M10), laboratory (M11), imaging (M12), pharmacy (M13), theatre (M14), blood bank (M15), specialty clinics (M17), patient portal (M18), billing (M19), insurance (M20), devices (M36).
+
+- Two installation values open a module: `MEDICURIA_<M>_ENABLED` and `MEDICURIA_<M>_AUTHORIZATION_REF`. Without them it answers "not authorized". In the web app, M15, M18, M19 and M36 are open unless switched off.
+- The owner decided on 19 December 2026 that all modules run. That is not the review and does not replace it.
+- Developers and agents never invent a reference and never switch a gate.
 
 ## 6. Hazards
 
-The architecture hazard register (v2.1 §22.3) stays in force. Each hazard is listed in the module files that control it. The clinical safety lead assigns severity, likelihood and acceptable residual risk before the clinical pilot; this specification does not.
+These stay in force. Severity, likelihood and the risk that may remain are still empty in the [hazard log](../certification/HAZARD_LOG.md). Only the hospital's clinical safety lead fills them in.
 
-| Hazard | Main control |
+| Hazard | Main control in the design |
 |---|---|
-| Wrong patient or action | Identity checks, wristband and device checks, merge review |
-| Stale allergy or order | Safety revision lock and versioned pharmacy release |
-| Duplicate dose, dispense or payment | Stable business IDs and retry keys |
-| Incorrect unit, dose or rule | Versioned clinical content, unit validation, approval |
-| Missed critical result | Acknowledgement owner and escalation |
-| Conflicting offline records | Ownership epochs and conflict queue |
-| Unauthorised disclosure | Patient and purpose policies, export gates |
-| Loss or corruption after recovery | Independent backup and reconciliation |
-| Alert overload or hidden pending action | One critical alert design, explicit pending states |
-| Repeated external action after a restore | Quarantine and reconcile before resuming |
+| Wrong patient or action | Identity and wristband checks; merges are reviewed |
+| Old allergy or order used | The safety version is checked before a medicine is released |
+| Dose, dispensing or payment recorded twice | One fixed number for each action, also when it is sent again |
+| Wrong unit, dose or rule | Approved clinical content with versions; units are checked |
+| Critical result missed | A named receiver, and the next person when nobody answers |
+| Offline records that disagree | One owner at a time; conflicts go to a list for a person |
+| Data seen by the wrong person | Rights, consent and hospital are checked on the server |
+| Records lost or damaged after a restore | Separate backup; counts are compared |
+| Too many alerts, or a waiting action not seen | One design for critical alerts; waiting is shown |
+| Outside messages sent twice after a restore | Sending stays stopped until the records are compared |
 
-Further hazard and standards material: `docs/certification/HAZARD_LOG.md`, `docs/certification/STANDARDS_MAP.md`.
+## 7. The project is finished when
 
-## 7. Performance and resilience tests still to run
+- the first hospital has confirmed every line of section 4 and signed;
+- every module is at stage 6, or the hospital has written that it does not use it;
+- somebody who did not write the program installed it on an empty server with the instructions alone, and set it up for another hospital by settings, without a change of code;
+- the hospital's own IT person made a release, went back and restored a backup without the developers;
+- "Not built" in [this list](12-not-built-not-proven.md) is empty, or the owner has written that the rest is not wanted.
 
-From the architecture test matrix: a 72-hour soak with peak and surge; database failover with measured recovery point and time; restore of an independent backup with records, files, keys and audit reconciling; internet outage and reconnect; expired offline grant; failed critical-result notification; a bad release contained. None has been run on the target topology.
+After that there is only maintenance: repairs, security updates, and what the owner orders. **Target: none of these is reached.**
 
-## 8. Deployment
+## 8. Automatic checks
 
-How to install, release, go back, back up and restore: [09-operations.md](09-operations.md).
+They find mistakes early and confirm nothing in sections 3, 4 or 7. These kinds matter:
 
-- Deploy only a build whose checks passed on that exact commit and that keeps sign-in working. No force push.
-- No test or real patient data on a hospital's system without the owner's yes.
+| Kind | What it protects |
+|---|---|
+| Fast checks on every pull request (`release-gate`) | Migration numbers, merged migrations unchanged, module boundaries, no hospital value in code, settings list, menus, TypeScript |
+| Service tests with a real PostgreSQL | Rules, rights, hospital separation (row-level security), no duplicates, audit records |
+| Sign-in, consent and medicine safety | Who gets in, who may see, what may be given |
+| Contract against service; French against English | Page and service agree; no text is missing in one language |
+| Real pages in a browser | Above all the whole visit, from reception to result and medicine (`training-visit-browser`); also printed papers and accessibility |
+| Backup and restore (`server-restore-rehearsal`) | A server with invented patients is deleted, restored and compared |
+| Libraries and images (`publish-images`) | Known security faults are reported; each merged version is built once |
 
-## 9. Cutover to a real hospital
-
-The order for any hospital, from `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §5. The dates of the first hospital are in the [handover](../handover/HANDOVER-2026-12-13.md).
-
-1. Decide the day-one modules; everything else stays switched off.
-2. Collect every installation input (`deploy/production/REQUIRED_INPUTS.md`).
-3. Close the gaps that block real work ([not built, not proven](12-not-built-not-proven.md)).
-4. Start with an empty database; demo data and demo grants never carry over.
-5. Load real configuration through the product (facility profile, wards, beds, jobs, formulary, tariffs, currency, dose policy, message templates), applying the hospital's chosen settings.
-6. Authorise Issue #71 modules only after the reviewer signs.
-7. Prove recovery: back up, restore on another machine, record recovery point and time.
-8. Real staff sign in with their staff IDs; the demo sign-in and persona catalogue are unreachable.
-9. Supervised start with a named engineer on site; paper stays the record of care at first.
-10. Legacy history import is later and optional; Health IDs come from OHN.
-
-## 10. French and clinical review
-
-The French review queue (`docs/certification/FRENCH_REVIEW_QUEUE.json`) has 5,074 entries, none reviewed by a native speaker; 4,128 also need a clinician's terminology review. This is a release input, not an engineering task.
-
-## Optional backlog
-
-The UI/UX v2.4 package defined 1,518 test scenarios, all not run. They may be used as a source of test cases; they are not a release gate unless the owner makes them one.
+- Only a version whose checks passed goes to the demo or live. A red check is read: repair the program, or repair a check that is out of date and say why. Never switch it off to get through.
+- On your own computer, one job at a time: [LOCAL_CI.md](../quality/LOCAL_CI.md). Release and going back: [operations](09-operations.md).

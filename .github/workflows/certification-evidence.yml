@@ -1,13 +1,12 @@
-name: Certification evidence (traceability, SBOM, dependency audit)
+name: Supply chain (pinned actions, SBOM, dependency audit)
 # Engineering evidence machinery only. Passing this workflow is NOT certification, clinical safety or acceptance.
-# Gating is controlled by registers/certification/gating.json (traceability check gates; reports start non-gating).
+# Gating is controlled by registers/certification/gating.json.
 on:
   pull_request:
     paths:
       - 'registers/**'
       - 'tools/certification/**'
       - 'tests/certification/**'
-      - 'docs/certification/**'
       - 'contracts/openapi/**'
       - 'package-lock.json'
       - 'services/**/pom.xml'
@@ -52,21 +51,6 @@ jobs:
         run: python -m unittest tests.certification.test_certification_tools -v
       - name: GitHub Actions pinned to full commit SHA (gating)
         run: python tools/certification/check_actions_pinned.py
-      - name: Traceability check (offline, deterministic)
-        id: trace
-        continue-on-error: ${{ steps.gate.outputs.traceability_check != 'true' }}
-        run: python tools/certification/traceability.py --check
-      - name: Generate traceability matrix
-        if: always()
-        run: |
-          mkdir -p out/traceability
-          python tools/certification/traceability.py --write || true
-          cp docs/certification/TRACEABILITY_MATRIX.* out/traceability/ 2>/dev/null || true
-      - name: Committed matrix is fresh
-        continue-on-error: ${{ steps.gate.outputs.traceability_matrix_fresh != 'true' }}
-        run: |
-          git checkout -- docs/certification 2>/dev/null || true
-          python tools/certification/traceability.py --check-fresh
       - name: Resolve Maven dependencies (network, best effort)
         continue-on-error: true
         run: |
@@ -98,7 +82,6 @@ jobs:
         run: |
           {
             echo "### Certification evidence (engineering only, not certification)"
-            echo "- traceability check: ${{ steps.trace.outcome }} (gating=${{ steps.gate.outputs.traceability_check }})"
             echo "- SBOM: ${{ steps.sbom.outcome }} (gating=${{ steps.gate.outputs.sbom }})"
             echo "- dependency audit: ${{ steps.audit.outcome }} (gating=${{ steps.gate.outputs.dependency_audit }})"
             [ -f out/audit/dependency-audit.md ] && head -40 out/audit/dependency-audit.md

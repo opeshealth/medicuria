@@ -30,6 +30,8 @@ services:
   # Opening a job without a password is for the named reviewers only. A missing line in live.env must never open it to everyone.
   web:
     environment:
+      # The address as a browser sends it: the usual port 443 is never part of it. With ":443" every strict check refused admissions and visits.
+      MEDICURIA_WEB_PUBLIC_ORIGIN: https://${MEDICURIA_SYNTHETIC_WEB_HOST}
       MEDICURIA_DEMO_LOGIN_FOR: ${MEDICURIA_DEMO_LOGIN_FOR:-reviewers}
   oidc-issuer:
     environment:

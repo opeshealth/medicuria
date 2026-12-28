@@ -1,8 +1,8 @@
 # Medicuria Enterprise Deployment Manager
 
-The Medicuria Enterprise Deployment Manager (SEDM) is a local administration service designed for one standalone hospital installation. It extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. Run it separately from the workforce Docker demo. [Platform deployment status](../program/STATUS.md)
+The Medicuria Enterprise Deployment Manager (SEDM) is a local administration service designed for one standalone hospital installation. It extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. Run it separately from the workforce Docker demo. [Installation, release and backup](../spec/09-operations.md)
 
-The local service and React interface support persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. A lab operator can build the tools and evaluate these operations today. Clean-server installation, the complete offline payload, production administrator federation, failover and facility commissioning remain open. [Implementation status and evidence](IMPLEMENTATION_STATUS.json)
+The local service and React interface support persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. A lab operator can build the tools and evaluate these operations today. Clean-server installation, the complete offline payload, production administrator federation, failover and facility commissioning remain open. [What is not built and not proven](../spec/12-not-built-not-proven.md)
 
 The command is `medicuriactl`. A fresh installation creates its own private operation and signing state.
 
@@ -41,7 +41,7 @@ medicuriactl acceptance status --json
 
 `--dry-run` on installation creates a saved plan. Executing a plan additionally requires explicit host-change authorization, an independent operation-bound signed approval, a separately trusted signed release manifest, exact values/manifest checksums and the existing chart's required production inputs. The local web server requires `--authorize-host-changes` at startup before it permits execution requests. Confirmation text in the browser cannot establish approval authority.
 
-The initial implementation executes only the fixed Helm/kubectl installation steps. Command families that need unimplemented recovery, node-management or provider adapters return an explicit error. They never substitute a successful no-op. The status register identifies these gaps.
+The initial implementation executes only the fixed Helm/kubectl installation steps. Command families that need unimplemented recovery, node-management or provider adapters return an explicit error. They never substitute a successful no-op. The section "Still open" below names these gaps.
 
 Check expected audit sources against active worker configuration and scoped runtime status before commissioning a relay. [Audit relay source coverage](operations/AUDIT_RELAY_COVERAGE.md)
 
@@ -70,8 +70,18 @@ medicuriactl offline bundle verify --root /staging/new-release \
 
 Packages support deterministic Zstandard/tar and gzip/tar, with an Ed25519-signed SHA-256 manifest. The complete approved OS/Kubernetes/image/provider payload remains pending. Import authenticates the manifest before extracting payload, bounds decompression and declared sizes, checks the compression footer and every artifact hash, then publishes a new private staging directory. Traversal, symlinks, duplicates, device paths and unsigned extras are refused. Package signatures establish artifact authenticity and integrity. Hospital production authorization follows its separate acceptance process.
 
-## Evidence and operating guides
+## Still open
 
-Inventory, architecture, provisioning, hardware, security, recovery and monitoring guides are in the adjacent subdirectories. `IMPLEMENTATION_STATUS.json` records implemented behavior, incomplete requirements, executed evidence and remaining infrastructure dependencies. The existing `deploy/production/REQUIRED_INPUTS.md`, `KMS_PROVIDER_INTERFACE.md` and `BACKUP_RESTORE_RUNBOOK.md` remain deployment contracts.
+- The whole path from an empty server to a running hospital, with operating system, Kubernetes and application.
+- Taking a node out of service, failover and going back.
+- Recovery of backups, stored files, keys and sign-in as one operation, and its schedule.
+- The complete offline package: operating system, Kubernetes, images, key provider and monitoring.
+- Sign-in of administrators through the hospital's own provider, with a second step.
+- The connection to the facility settings screens, and more alerts.
+- Trials of the five profiles: installation, upgrade, failure and load.
+
+## Operating guides
+
+Inventory, architecture, provisioning, hardware, security and operating guides are in the adjacent subdirectories. The existing `deploy/production/REQUIRED_INPUTS.md`, `KMS_PROVIDER_INTERFACE.md` and `BACKUP_RESTORE_RUNBOOK.md` remain deployment contracts.
 
 The repository's quarantined migrations require independent review. SEDM currently blocks automated installation when such files are present. Production KMS custody, local OIDC/MFA, real-cluster installation, failure-domain tests, offline rehearsals and institutional approvals remain explicit acceptance gates.

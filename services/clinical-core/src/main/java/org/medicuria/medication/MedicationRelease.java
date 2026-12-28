@@ -15,7 +15,7 @@ import org.medicuria.safety.PatientSafetyState.Snapshot;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * The one-use release ticket (architecture 22.2). Contract: docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * The one-use release ticket (architecture 22.2). Contract: docs/architecture/contracts/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * M08 owns eligibility and the decision; M13 owns stock and handover. No external call runs in these transactions. Consume is the serialization point: its decision commits even when it is a denial.
  * The decision table's primary key makes "one use" true in the database. Hazards: H02, H03. Test: R02.
  */

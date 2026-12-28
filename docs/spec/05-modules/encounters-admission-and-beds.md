@@ -1,6 +1,12 @@
 # Encounters, admission and beds
 
-**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
+**Stage: 3 Checked.** A doctor asks for admission, a doctor, ward manager or receptionist gives the bed, and the stay goes through rounds and transfers to a signed discharge that frees the bed once the bill is settled.
+
+**Next step to the following stage:** a doctor, a ward manager and a cashier of the hospital take one invented patient from admission to a freed bed, without help.
+
+**Needed on the first days of the hospital (reception, cashier, triage, doctor):** after the first week. The visit the doctor opens on the first day is also kept here; beds open with the wards.
+
+Step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
 
 ## What it is for
 
@@ -8,20 +14,20 @@ Opens visits, admits patients, assigns and moves beds, transfers between wards a
 
 ## Who uses it
 
-- Doctors decide admission and discharge. Nurses and ward managers place, move and receive patients.
+- Doctors decide admission and discharge. A doctor, the ward manager or a receptionist gives the bed; a nurse cannot. Nurses care for the patient and hand over.
 - Jobs with its pages in their menu: Dietitian, Doctor, IT administrator, Medical records officer, Nurse, Pharmacist, Radiologist, Receptionist, Specialist doctor, Surgeon, Ward manager.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
 
 - The doctor asks for admission. By default no second person approves it (`workflowRules.encounter.admission_second_person`). When the step is on, nobody approves their own request.
-- The ward places the patient in a free bed in one step. A failed reservation is never shown as a bed.
-- Transfers and moves keep their history. The receiving ward accepts.
+- The patient is placed in a free, clean bed in one step. A failed reservation is never shown as a bed.
+- Transfers and moves keep their history. By default a person who may both ask for and accept a transfer needs nobody else; otherwise the receiving ward accepts (`workflowRules.encounter.transfer_second_person`).
 - Discharge has a plan, a decision and a leaving time. The bed of an unpaid inpatient is freed once the cashier is paid (`workflowRules.discharge.payment_before_bed_release`, on).
 - Whoever ends a stay sees the work that is still open (laboratory, imaging, nursing tasks, theatre, blood) and chooses for each line: cancel or keep. Leaving never waits for this.
 - At night the ward may let an unpaid patient leave, with a written reason (`discharge_night_release`, on). Billing sees the list.
 - A doctor signs a death. There is one signed death for each patient, and a death register.
-- Printed here: discharge summary.
+- Printed here: discharge summary, and the papers of the ward record.
 
 ## Screens
 
@@ -36,12 +42,13 @@ Main pages:
 | Transfer coordination | `/workforce/admissions/transfer-coordination` | Current and destination location, handover, outstanding tasks, receiving acceptance | Confirm accepted transfer |
 | Discharge planning | `/workforce/admissions/discharge-planning` | Readiness, medications, pending results, follow-up, instructions and responsible clinician | Submit discharge plan |
 | Discharge authorization | `/workforce/admissions/discharge-authorization` | Approved plan, unresolved risks, discharge time, signature | Authorize discharge |
+| Ward round | `/workforce/admissions/ward-round` | The patients of the ward and the doctor's round | Write the round |
 
 Other pages in the menus: Inpatients, Transfers, Discharges, Ward handover, Stock requests, Registers and reports, Ward settings, Tests, imaging and blood, Newborn records, Antenatal care, Labour ward, Births and newborns.
 
 ## Settings
 
-21 settings, from the settings register.
+23 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -55,10 +62,10 @@ Other pages in the menus: Inpatients, Transfers, Discharges, Ward handover, Stoc
 | `m04.wards.isolationWarning` | Warn when an infectious patient gets an ordinary bed | on | on a page |
 | `m04.wards.leftListDays` | Days of ended stays shown on the ward Discharges page ("Left" card) | `30` | on a page |
 | `m04.wards.lowSpo2` | Low oxygen below (%) | `94` | on a page |
-| `m04.wards.roundHours` | Hours between nursing rounds | `4` | on a page |
+| `m04.wards.roundHours` | Hours between nursing rounds | none until approved (4 is usual) | on a page |
 | `m04.wards.slowPulse` | Slow pulse below (/min) | `50` | on a page |
-| `m04.wards.taskLateMinutes` | A nursing task is late after (minutes) | `30` | on a page |
-| `m04.wards.taskRules` | Ward task rules (overdue time, escalation, second-nurse check per task category) | `[]` | on a page |
+| `m04.wards.shiftPlanDays` | Days ahead a nurse may be assigned to a ward or a bed | `14` | on a page |
+| `m04.wards.taskLateMinutes` | A nursing task is late after (minutes) | none until approved (30 is usual) | on a page |
 | `m04.wardWing` | Wing or block of each ward | none (the hospital enters it) | on a page |
 | `workflowRules.admission.consent_required` | A bed is given only once consent to admission is recorded | off | on a page |
 | `workflowRules.admission.ward_grant_required` | Only staff named for a ward may place patients in it | off | on a page |
@@ -66,8 +73,10 @@ Other pages in the menus: Inpatients, Transfers, Discharges, Ward handover, Stoc
 | `workflowRules.encounter.admission_second_person` | Another person must approve an admission | off | on a page |
 | `workflowRules.encounter.outcome_second_person` | Another person must confirm how a stay ended (discharge, death) | off | on a page |
 | `workflowRules.encounter.transfer_second_person` | Another person must accept a transfer to a ward | off | on a page |
+| `workflowRules.ward.limits_second_person` | Another person approves the ward settings (rounds, warning limits, bed rules) | on | on a page |
+| `workflowRules.ward.round_hours_second_person` | Another person confirms the hours between rounds of a ward | on | on a page |
 
-How settings work: [configuration](../04-configuration.md).
+The ward also keeps its own task rules: when a kind of task is late, who is told, and whether a second nurse checks. The rules for leaving without payment belong to [billing](billing-and-cashier.md). How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
@@ -86,10 +95,22 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - The hospital enters its wards and beds.
-- A complete inpatient stay, from admission to discharge, is not proven in hospital use.
-- None of the 53 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Rounds are marked late only once the ward settings are approved.
+- The reason sent with a discharge keeps the first 500 characters of the summary, and the page does not say so. The discharge plan keeps the text.
+- No complete stay has been done by the hospital's own staff.
 
-## Traceability
+## Done when
+
+- [ ] A doctor asks for admission, and the patient stands under "Waiting for a bed".
+- [ ] The ward manager or a receptionist gives a free, clean bed. The same bed cannot be given to a second patient.
+- [ ] A patient moves to another ward; the new ward sees the patient and the old bed is free.
+- [ ] The doctor signs the discharge, and the discharge summary prints with the hospital's letterhead.
+- [ ] The cashier sees the unpaid stay; after the payment the bed becomes free, then waits for cleaning.
+- [ ] The kitchen sees the ward and bed of a newly admitted patient.
+- [ ] A nurse who tries to give a bed is refused, and nothing changes.
+- [ ] The same stay is done once in French, and the bed board is read on a phone without sideways scrolling.
+
+## Codes and contracts
 
 | Item | Values |
 |---|---|
@@ -98,6 +119,3 @@ How settings work: [configuration](../04-configuration.md).
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-clinical-death-confirmations-v1.json`, `medicuria-m04-adt-workflow-v1.json`, `medicuria-m04-bed-occupancy-v1.json`, `medicuria-m04-encounter-worklist-v1.json`, `medicuria-m04-transfer-details-v1.json`, `medicuria-m040506-restricted-v1.json` |
 | Screens | M04-S01, M04-S02, M04-S03, M04-S04, M04-S05, M04-S06, M04-S07, M04-S08 |
-| Requirement IDs (`registers/acceptance/specifications/encounters-admission-and-beds.json`) | M04-SPEC-LIFECYCLE, M04-UX-PERSONAS, M04-UX-WORKFLOW, M04-S01-FIELDS, M04-S01-ACTION, M04-S02-FIELDS, M04-S02-ACTION, M04-S03-FIELDS, M04-S03-ACTION, M04-S04-FIELDS, M04-S04-ACTION, M04-S05-FIELDS, M04-S05-ACTION, M04-S06-FIELDS, M04-S06-ACTION, M04-S07-FIELDS, M04-S07-ACTION, M04-S08-FIELDS, M04-S08-ACTION, M04-FLOW-W01, M04-FLOW-W02, M04-FLOW-W06, M04-PRINT-P08, M04-UX01, M04-UX02, M04-UX03, M04-UX04, M04-UX05, M04-UX06, M04-UX07, M04-UX08, M04-UX09, M04-UX10 |
-| Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T05, PLATFORM-W06, PLATFORM-P08 |
-| Other acceptance items (`registers/acceptance/modules/encounters-admission-and-beds.json`) | M04-LIFECYCLE, M04-GATE-FUNCTIONAL, M04-GATE-API, M04-GATE-DATABASE, M04-GATE-WEB, M04-GATE-NATIVE, M04-GATE-SECURITY, M04-GATE-RELIABILITY, M04-GATE-INTEGRATION, M04-GATE-REPORTS, M04-GATE-OPERATIONS, M04-GATE-CLINICAL |

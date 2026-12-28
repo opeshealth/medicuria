@@ -15,9 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / 'registers/health-programmes.json'
-MAP = ROOT / 'docs/program/health-programmes/OWNER_MAP.md'
+MAP = ROOT / 'docs/spec/health-programmes/OWNER_MAP.md'
 START, END = '<!-- generated: tools/verify_health_programmes.py --write -->', '<!-- end generated -->'
-SPEC = 'docs/authority/health-programmes/MEDICURIA_OHN_Integrated_Health_Programmes_v2.0.json'
+SPEC = 'docs/spec/health-programmes/MEDICURIA_OHN_Integrated_Health_Programmes_v2.0.json'
 FACILITY = {'MAL': 14, 'UHC': 12, 'FIN': 13, 'SUR': 11, 'X': 8}
 OWN = 'programmes-core'
 # The address of each programme area in the web application (apps/web/app/workforce/programmes/<area>/[page]).
