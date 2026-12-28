@@ -70,7 +70,6 @@ CREATE POLICY hr_scoped_access ON medicuria_hr.leaving_open_work FOR ALL TO medi
  USING (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid)
  WITH CHECK (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid);
 GRANT SELECT,INSERT ON medicuria_hr.leaving_open_work TO medicuria_hr_runtime;
-COMMIT;
 -- The cell write fence (M39) covers the new table like every other of this database.
 DO $fence$
 BEGIN
@@ -78,3 +77,4 @@ BEGIN
   PERFORM medicuria_hr_fence.m39_attach_cell_write_fence();
  END IF;
 END $fence$;
+COMMIT;
