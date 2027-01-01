@@ -1,5 +1,5 @@
 /* The mortuary screens: the list beside the chosen case, which becomes one column on narrow screens. */
-.root{font-size:1rem;line-height:1.5;margin:0;max-width:1320px;color:var(--text);min-width:0}
+.root{font-size:1rem;line-height:1.5;margin:0;max-width:var(--content-dashboard-max);color:var(--text);min-width:0}
 .intro{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;margin:0 0 24px}
 .intro>div:first-child{flex:1 1 300px;min-width:0}
 .intro h1{margin:5px 0 8px;font-size:1.75rem;line-height:1.286;font-weight:600;letter-spacing:-.02em;color:var(--text)}
@@ -33,7 +33,7 @@
 .notice{border:1px solid var(--warning);border-radius:8px;background:var(--warning-bg);color:var(--warning);padding:14px;overflow-wrap:anywhere}
 .legal{border-left:3px solid var(--info);background:var(--info-bg);padding:12px;font-size:1rem}
 .tableWrap{max-width:100%;overflow:auto}
-.table{border-collapse:collapse;width:100%;min-width:480px;font-size:1rem}
+.table{composes:list-look from global;border-collapse:collapse;width:100%;min-width:480px;font-size:1rem}
 .table th,.table td{border-bottom:1px solid var(--border);padding:10px;text-align:left;overflow-wrap:anywhere}
 .gate .quiet{margin-top:8px}
 .table th{font-size:1rem;color:var(--muted)}

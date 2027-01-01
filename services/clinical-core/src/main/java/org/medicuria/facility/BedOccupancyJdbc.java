@@ -193,6 +193,15 @@ public final class BedOccupancyJdbc {
   return tx(c->place(c,a,command,bed,encounter,patient,now,PlacementGuard.Kind.ADMIT));
  }
 
+ /**
+  * The same placement on a transaction that somebody else opened and will commit: a woman admitted in labour is given her bed in the transaction
+  * that starts her labour ({@link LabourBedPlacement}). The owner of the transaction has checked the right of the person; every check of a
+  * placement runs, and a {@link Refused} is thrown before anything is written.
+  */
+ Placement placeWithin(Connection c,TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now) throws SQLException {
+  return place(c,a,command,bed,encounter,patient,now,PlacementGuard.Kind.ADMIT);
+ }
+
  /** Ends the assignment. When the caller already holds the lock on the bed, the caller also writes the bed's revision and event. */
  private UUID releaseRow(Connection c,TrustedAccessContext a,UUID command,UUID assignment,String reason,Instant now,boolean lockedBedAlready) throws SQLException {
   UUID bed;UUID patient;

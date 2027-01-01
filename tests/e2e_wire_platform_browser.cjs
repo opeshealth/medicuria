@@ -73,6 +73,8 @@ const journeys = [
  ["M32-S02 consent directive", "jobprivacyandauditofficer", async page => {
   await fromWorkspace(page, "/workforce/privacy/consent-and-privacy-overview", "/workforce/privacy/consent-directive-capture", true);
   await openOtherForms(page);
+  // The form of a new directive opens in front of the list, from its button in the page head.
+  await page.locator("#older-forms [data-open-create]").click();
   const picker = page.locator("#m32-directive-subject"), form = page.locator("form").filter({ has: picker });
   // The patient is chosen by name from the hospital's own list; purpose, recipient and operation are written in plain words.
   const patient = picker.locator('option:not([value=""])').first();
@@ -114,11 +116,14 @@ const journeys = [
   const operation = "synthetic.op_" + token;
   await fromWorkspace(page, "/workforce/offline/offline-synchronization-status", "/workforce/offline/offline-synchronization-status", true);
   await openOtherForms(page);
-  await page.locator("#ad-op").fill(operation);
-  await page.locator("#ad-rt").fill("note");
-  await page.locator("#ad-dm").fill("synthetic-domain");
-  await page.locator("#ad-ag").fill("60");
-  await page.getByRole("button", { name: "Propose contract" }).click();
+  // The form of a new contract opens in front of the list from the button in the head of the contracts.
+  await page.locator('[data-head-action="propose-contract"]').click();
+  const form = page.locator("dialog[open]");
+  await form.locator("#ad-op").fill(operation);
+  await form.locator("#ad-rt").fill("note");
+  await form.locator("#ad-dm").fill("synthetic-domain");
+  await form.locator("#ad-ag").fill("60");
+  await form.getByRole("button", { name: "Propose contract" }).click();
   await page.getByText("Contract draft recorded.").waitFor({ timeout: 20000 });
   // The list writes the operation in words: "synthetic.op_1a2b" reads "Synthetic op 1a2b".
   await savedAfterReload(page, "Synthetic op " + token);

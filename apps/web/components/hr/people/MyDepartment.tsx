@@ -3,7 +3,7 @@
  * "My department": the page of the head (or assistant head) of any department, whatever that person's job is. On duty today, the results, the staff, the
  * roster of the week, leave and swaps, and the tasks of the department (kept by the clinical service, shown by its own list). The HR service answers for the caller's own department only and decides every command; the page shows its reasons.
  */
-import {ArrowLeftRight,Building2,ChartColumn,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,History,ListChecks,Pencil,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
+import {ArrowLeftRight,Boxes,Building2,ChartColumn,CalendarDays,CalendarPlus,Check,ChevronLeft,ChevronRight,ClipboardList,Copy,History,ListChecks,Pencil,Plus,Send,Trash2,Users,UserCheck,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useState,type ReactNode} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
@@ -66,6 +66,8 @@ type Tab="duty"|"results"|"staff"|"roster"|"requests"|"tasks";
 export function MyDepartment(){
  const {t,lang}=usePeople();
  const seesLog=useContext(ViewerAccess)?.["M34.activity"]==="available";
+ // The stock of the department and its requests to the stores (owner, 28 December 2026): offered unless stores is switched off or outside this job. The service decides.
+ const stores=useContext(ViewerAccess)?.M22,holdsStock=stores!=="off"&&stores!=="role";
  useFacilityProfile();
  const mine=useAnswer<MyDepartments>(s=>call("GET","me/departments",{signal:s}),"mine");
  const [picked,setPicked]=useState("");const [tab,setTab]=useState<Tab>("duty");
@@ -79,6 +81,7 @@ export function MyDepartment(){
   <Answer d={mine}>{()=>!d?<DwEmpty>{t("You are not the head or the assistant head of a department.","Vous n’êtes ni chef ni adjoint d’un service.")}</DwEmpty>:<>
    <DwCard><DwKv rows={[[t("Head","Chef"),(d.head?.name??(d.head?t("Name not shown","Nom non affiché"):nobody))+(d.headAway?" · "+t("away","absent"):"")],[t("Assistant head","Adjoint"),d.assistant?.name??(d.assistant?t("Name not shown","Nom non affiché"):nobody)]]}/></DwCard>
    {seesLog&&<DwCard title={t("Activity log","Journal d’activité")}><p>{t("What the staff of your department did: sign-ins, records opened, orders, medicines and stock.","Ce que le personnel de votre service a fait : connexions, dossiers ouverts, demandes, médicaments et stock.")}</p><Link className="button-secondary" href="/workforce/activity-log" data-my-department-activity=""><History aria-hidden="true"/>{t("Open the activity log","Ouvrir le journal d’activité")}</Link></DwCard>}
+   {holdsStock&&<DwCard title={t("Department stock","Stock du service")}><p>{t("What your department holds, medicines and the other things it needs, its stock book, and the requests to the stores for the department.","Ce que votre service détient, médicaments et autres fournitures, son livre de stock, et les demandes au magasin pour le service.")}</p><DwTools><Link className="button-primary" href="/workforce/stock-requests/new" data-my-department-request=""><Plus aria-hidden="true"/>{t("Request for the department","Demande pour le service")}</Link><Link className="button-secondary" href="/workforce/stock-requests/department-stock" data-my-department-stock=""><Boxes aria-hidden="true"/>{t("Open the department stock","Ouvrir le stock du service")}</Link></DwTools></DwCard>}
    <div className="ptabs" role="tablist" aria-label={t("My department","Mon service")}>{tabs.map(([k,I,l])=><button key={k} type="button" role="tab" aria-selected={tab===k} onClick={()=>setTab(k)}><I aria-hidden="true"/><span>{l}</span></button>)}</div>
    <div className="stack" role="tabpanel" key={d.id+tab}>{tab==="duty"?<OnDuty d={d}/>:tab==="results"?<DepartmentResults d={d}/>:tab==="staff"?<StaffTab d={d}/>:tab==="roster"?<RosterTab d={d}/>:tab==="requests"?<Requests d={d}/>:<DwCard label={t("Tasks","Tâches")}><DepartmentTasks departmentId={d.id}/></DwCard>}</div>
   </>}</Answer>

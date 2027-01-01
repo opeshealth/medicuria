@@ -5,6 +5,8 @@ import type {Lang} from "../support-text";
 /** Refusals of these registers that need their own sentence: what is wrong and what to do next. Without it the person read only a support code. */
 const REFUSED:Record<string,Record<Lang,string>>={
  mortuary_full:{en:"Every cold place is taken. Record the handover of a body that has left, or ask an administrator to correct the number of cold places in the mortuary settings.",fr:"Toutes les places froides sont occupées. Enregistrez la remise d’un corps déjà parti, ou demandez à un administrateur de corriger le nombre de places froides dans les paramètres de la morgue."},
+ death_time_without_day:{en:"Write the date of death with its time.",fr:"Écrivez la date du décès avec son heure."},
+ death_after_received:{en:"The date of death is after the date the body was received. Check both dates.",fr:"La date du décès est après la date de réception du corps. Vérifiez les deux dates."},
  sex_not_recorded:{en:"The sex is not recorded. Choose it from the examination of the body.",fr:"Le sexe n’est pas enregistré. Choisissez-le d’après l’examen du corps."},
  mortuary_case_uses_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
  currency_not_configured:{en:"The currency of the hospital could not be read, so no amount can be saved. Reload the page. If it stays, an administrator sets the currency in the hospital profile.",fr:"La devise de l’hôpital n’a pas pu être lue : aucun montant ne peut être enregistré. Rechargez la page. Si cela persiste, un administrateur la définit dans le profil de l’hôpital."},

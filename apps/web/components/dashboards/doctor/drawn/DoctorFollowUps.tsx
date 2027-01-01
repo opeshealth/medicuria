@@ -11,6 +11,7 @@
  * entry Reception wrote without a follow-up. Where it stands (Asked, Booked, Came, Closed) comes from the linked appointment.
  */
 import {DateInput} from "../../../ui/DateInput";
+import {PhoneInput} from "../../../ui/PhoneInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,CircleCheck,Clock,DoorOpen,Eye,FolderOpen,LogOut,MessageSquare,MousePointerClick,Loader,Phone,Stethoscope,TriangleAlert,User,X} from "lucide-react";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -297,7 +298,7 @@ function BookFollowUp({lang,zone,patient,onClose,onListed,onDone}:{lang:Lang;zon
     {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}</select></Field>
    <Field id="bf-from" label={t.fromT}><input id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
    <Field id="bf-until" label={t.untilW}><DateInput id="bf-until" type="date" className={cx.in} min={date||today} value={until} onChange={e=>setUntil(e.target.value)}/></Field>
-   <Field id="bf-ph" label={t.phone}><input id="bf-ph" className={cx.in} type="tel" inputMode="tel" maxLength={32} value={phone} onChange={e=>setPhone(e.target.value)}/></Field>
+   <Field id="bf-ph" label={t.phone}><PhoneInput id="bf-ph" className={cx.in} maxLength={32} value={phone} onValueChange={setPhone}/></Field>
   </details>
   {error&&<p role="alert">{error}</p>}
   <Acts><Btn icon={X} onClick={onClose}>{lang==="fr"?"Fermer":"Close"}</Btn><Btn primary icon={Check} busy={busy} onClick={()=>void book()}>{t.bookBtn}</Btn></Acts>

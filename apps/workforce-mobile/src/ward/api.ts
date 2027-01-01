@@ -396,8 +396,8 @@ export async function submitHandover(encounterId: string, patientId: string, rec
 }
 
 /** Receiving-nurse picker, the same source as the web StaffSelect: GET hr/staff-directory -> {items} (entries with a userRef can be picked). */
-export interface StaffEntry { id: string; userRef: string | null; displayName: string; role: string; department: string }
-export const getStaffDirectory = () => mx.get<{ items: StaffEntry[] }>('hr', 'hr/staff-directory').then((r) => (r.items ?? []).filter((e) => e.userRef));
+export interface StaffEntry { id: string; userRef: string | null; displayName: string; role: string; department: string; /** The employment has ended: never offered as a receiver. */ left?: boolean }
+export const getStaffDirectory = () => mx.get<{ items: StaffEntry[] }>('hr', 'hr/staff-directory').then((r) => (r.items ?? []).filter((e) => e.userRef && e.left !== true));
 
 // ---------------------------------------------------------------- inpatient view (composed)
 

@@ -2,8 +2,8 @@
  * The cashier's list by patient: one row per patient with everything they owe, and the bills behind it. A patient with a consultation bill and a
  * laboratory bill stood twice in the list and needed two payments (launch test C8, NW11). Pure, unit-tested (tests/cashier_one_row_per_patient.test.mjs).
  *
- * Nothing here changes how money is recorded: each bill keeps its own payment and its own numbered receipt in the service. Only the list and the
- * order of the payments are decided here.
+ * Nothing here changes how money is recorded: each bill keeps its own payment in the service, and the payments of one intention carry one group and
+ * print one receipt (POST payments/bills, V1860). Only the list and the order of the bills are decided here.
  */
 type Row=Record<string,unknown>;
 const text=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
@@ -36,4 +36,16 @@ export function cashOverBills(dues:readonly number[],receivedMinor:number):{amou
  const total=dues.reduce((s,d)=>s+d,0);
  if(!dues.length||dues.some(d=>!Number.isSafeInteger(d)||d<=0)||!Number.isSafeInteger(receivedMinor)||receivedMinor<total)return null;
  return dues.map((d,i)=>({amountMinor:d,receivedMinor:i===dues.length-1?receivedMinor-(total-d):d}));
+}
+
+/**
+ * One amount over the ticked bills, in the order of the list: each bill takes what it owes until the amount is used up, so a part payment leaves the
+ * last bill it reaches partly paid and the bills after it untouched (0). The same rule as the service (CashierService.payBills), which decides; this
+ * tells the cashier beforehand and names only the bills the amount reaches. Null when the amount is nothing or more than the bills owe.
+ */
+export function amountOverBills(dues:readonly number[],amountMinor:number):number[]|null{
+ const total=dues.reduce((s,d)=>s+d,0);
+ if(!dues.length||dues.some(d=>!Number.isSafeInteger(d)||d<=0)||!Number.isSafeInteger(amountMinor)||amountMinor<=0||amountMinor>total)return null;
+ let left=amountMinor;
+ return dues.map(d=>{const take=Math.min(d,left);left-=take;return take;});
 }

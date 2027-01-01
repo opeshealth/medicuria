@@ -99,3 +99,5 @@ How settings work: [configuration](../04-configuration.md).
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-m040506-restricted-v1.json`, `medicuria-m06-observation-governance-v1.json` |
 | Screens | M06-S01, M06-S02, M06-S03, M06-S04, M06-S05 |
+
+- 28 December 2026 (written, not checked): the observation lists use the one list look (`table.list-rows`).

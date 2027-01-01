@@ -64,7 +64,7 @@ import css from "./nurse-medication-round.module.css";
 
 /** Contract PatientOnRound and DoseOnRound: null or absent is shown as a dash. */
 type Place={recordNumber?:string|null;ward?:string|null;bed?:string|null;weight?:string|null};
-type OnRound={lastGivenAt?:string|null;lastGivenLate?:boolean;reason?:string|null;prescriberId?:string|null;pharmacyState?:"AWAITING"|"RELEASED"|"HANDED_OVER"|null;witnessRequired?:boolean|null;controlled?:boolean|null};
+type OnRound={lastGivenAt?:string|null;lastGivenLate?:boolean;reason?:string|null;prescriberId?:string|null;pharmacyState?:"AWAITING"|"RELEASED"|"HANDED_OVER"|"DEPARTMENT_STOCK"|null;witnessRequired?:boolean|null;controlled?:boolean|null};
 type Due=Place&OnRound&{doseId:string;patientId:string;encounterId?:string|null;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null};
 /** A signed order of a patient in a bed with no dose to come: no times yet, times ended, or to be given when needed. */
 type NoTimes=Place&{orderId:string;patientId:string;prescriberId:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;frequency:string|null;need:"NO_TIMES"|"TIMES_ENDED"|"AS_NEEDED";lastGivenAt:string|null;againFrom?:string|null};
@@ -123,7 +123,7 @@ export function NurseMedicationRound(){
  const [refusal,setRefusal]=useState("");
  const [busy,setBusy]=useState(false);
  // ---- lists ----
- // "Awaiting pharmacy" comes with each dose (pharmacyState). Unknown (null) is never counted.
+ // "Awaiting pharmacy" comes with each dose (pharmacyState). Unknown (null) is never counted. DEPARTMENT_STOCK: the ward gives it from the stock of the department, the pharmacy is not waited for.
  const phOf=(d:OnRound)=>d.pharmacyState==="AWAITING";
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState(false),[workStale,setWorkStale]=useState(false);
  /** The list of doses is not part of this job: said in its place. */

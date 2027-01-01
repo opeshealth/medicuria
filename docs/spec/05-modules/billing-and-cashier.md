@@ -31,6 +31,7 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 
 - Charges are made from the work of the other modules. A medicine is charged once, when the prescription reaches the pharmacy.
 - The cashier takes cash, mobile money, card or bank payment and gives a receipt. One transaction number belongs to one receipt.
+- **One payment and one receipt for several bills.** The cashier list has one row per patient. The cashier opens the row, sees every open bill ticked with the total, unticks what is not paid now, and enters one amount and one way of paying (cash with the money given, or mobile money, card or bank with one transaction number). The service records it in one transaction: one payment per bill, so the laboratory, the pharmacy and imaging see their own bill paid as before, all under one group. A part payment fills the bills in the order shown and leaves the rest owed. One receipt prints: every bill with its lines, the total, the money given, the change and what is left on these bills. Its number is the first receipt number of the group; a reprint from any bill of the group is a copy of the same paper. A repeated request takes nothing twice. Refunds and cancellations stay per bill. A payment in two ways, or one that an operator's own system confirms, is still taken on one bill.
 - **Outpatients pay before the service:** consultation, laboratory test, scan, medicine, planned operation, transfusion and planned trip. Admitted, emergency and urgent patients never wait. A newborn of an admitted mother does not wait either. A written reason can let a patient through; it is recorded.
 - If billing does not answer, the service goes on and this is recorded.
 - **The hospital director decides refunds, discounts, credit and exemptions.** The finance manager and the billing officer hold the same right. Nobody decides their own request, unless the hospital switches that rule off (settings below). The administrator can take the right away on Roles and permissions; a later release does not give it back.
@@ -205,9 +206,11 @@ How settings work: [configuration](../04-configuration.md).
 
 - Billing setup starts empty (see "Before the first patient"). The cashier desk warns when the currency or the way to pay is missing. A missing "patients owing" account is only said when the cashier takes the money.
 - A patient whose consultation fee has no price goes on without paying (`missing_consultation_fee_holds_patient`, off).
+- A paid ticket that reception removes from the queue does not reach the cashier's list of cancelled services: billing only hears of an arrival that was cancelled. Reception is told to send the patient to the cashier; the cashier's refund is then asked by hand.
 - Paying back a refund or a deposit in cash does not check that the drawer holds enough. A supplier bill paid in cash is checked.
 - The accounts for recoverable VAT are read by their number (445) in the code. This is not a setting yet.
 - No mobile-money or bank provider is connected: the cashier types the transaction number.
+- One payment for several bills (`POST payments/bills`, migration V1860) is written, not checked: its Java was not compiled or run here, its database tests (`PaymentOverBillsPgTest`) have not run, and nobody has seen the form or the receipt in a browser. The order in which a part payment fills the bills is the order of the list; it is not a setting. A second person who checks a mobile money payment over three bills checks three payments with the same number. The shift report counts one receipt per bill, although the patient holds one paper.
 - Most operations in the contract do not describe their answer.
 - Automatic tests use fictional data; they are not hospital approval.
 
@@ -218,3 +221,5 @@ How settings work: [configuration](../04-configuration.md).
 | Module code | M19 |
 | Switch | On. Off only with `MEDICURIA_M19_ENABLED=false` |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m19-batch-cost-v1.yaml`, `medicuria-operations-m19-billing-v1.json`, `medicuria-operations-m19-pharmacy-cover-v1.yaml` |
+
+- 28 December 2026 (written, not checked): each row of the cashier desk has a filled "Take payment" button that opens the patient's bills.

@@ -167,6 +167,8 @@ function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
  const [notice,setNoticeText]=useState("");
  const [failed,setFailed]=useState(false);
  const setNotice=(message:string)=>{setFailed(true);setNoticeText(message);};
+ /** Counts the saves the service confirmed: a form opened in front closes on the next one. */
+ const [saved,setSaved]=useState(0);
  const run=async(route:string,body:Record<string,unknown>,confirm?:Confirm)=>{
   if(busy)return false;
   if(confirm){
@@ -179,15 +181,22 @@ function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
    const r=await api<Row>("POST",route,{body});
    if(!r.ok){setNotice(refusedMessage(t.actionDenied,r.error,lang));return false;}
    // Recorded once the service confirmed it; the refresh that follows can fail without turning a save into "not done".
-   setFailed(false);setNoticeText(t.done);
+   setFailed(false);setNoticeText(t.done);setSaved(n=>n+1);
    try{await after();}catch{/* the lists show their own read failure */}
    return true;
   }finally{setBusy(false);}
  };
  const feedback=failed?<FormError message={notice}/>:notice?<p className={styles.status} role="status" aria-live="polite">{notice}</p>:null;
- return {busy,setNotice,run,dialog,feedback,bridge};
+ return {busy,setNotice,run,dialog,feedback,bridge,saved,failed};
 }
 type Runner=ReturnType<typeof useRunner>;
+/** A create or propose form of a list: its button stands in the head of the list, above the rows, never under them. The form opens in front,
+ * shows a refusal inside, and closes once the service confirmed the save. */
+function Front({label,icon,r,lang,primary,children}:{label:string;icon:typeof Send;r:Runner;lang:Locale;primary?:boolean;children:ReactNode}){
+ return <Steps of="M36"><InFrontDisclosure label={label} title={label} icon={icon} variant={primary?"primary":"secondary"} lang={lang} busy={r.busy} closeSignal={r.saved}>
+  {r.failed&&r.feedback}{children}
+ </InFrontDisclosure></Steps>;
+}
 /** Approve, reject or retire one proposal; each is confirmed by name. */
 function Decision({row,route,name,r,t,retire=true}:{row:Row;route:string;name:string;r:Runner;t:Dict;retire?:boolean}){
  const decide=(decision:string,label:string,danger=false)=>void r.run(route,{decision},{label,name,danger,text:decision==="RETIRE"?t.confirmRetire:undefined});
@@ -274,12 +283,9 @@ function Enrolment({t,lang}:Shared){
  const r=useRunner(t,lang,()=>Promise.all([models.reload(),devs.reload(),maps.reload()]));
  const approved=models.rows.filter(m=>m.decision==="APPROVED");
  return <>
-  <Panel title={t.models} description={t.pendingHint}>
-   <Gate list={models} t={t} lang={lang}>
-    <DataTable t={t} caption={t.models} idKey="model_id" rows={models.rows} head={[t.vendor,t.modelRef,t.protocol,t.decision,t.actions]}
-     render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<StateBadge key="d" lang={lang} code={m.decision}/>,
-      <Decision key="a" row={m} route={"models/"+m.model_id+"/decision"} name={modelName(m)} r={r} t={t}/>]}/></Gate>
-  </Panel>
+  <Panel title={t.models} description={t.pendingHint} action={<div className="button-row" data-head-actions="">
+   {/* "Enrol a device" of the drawn page opens the marked form, not the one that proposes a model. */}
+   <Front label={t.proposeModel} icon={Send} r={r} lang={lang}>
   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(![vendor,modelRef,proto].every(v=>ref.test(v))){r.setNotice(t.invalid);return;}
    void r.run("models",{vendorRef:vendor,modelRef,protocolRef:proto});}}>
@@ -288,8 +294,9 @@ function Enrolment({t,lang}:Shared){
     <Field lang={lang} label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
     <Field lang={lang} label={t.protocol} value={proto} onChange={setProto} required/></FormSection>
    <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
-  {/* "Enrol a device" of the drawn page opens here, not on the form above that proposes a model. */}
-  <div className={styles.own} data-older-form="create">{models.state==="ready"&&(!approved.length?<Panel title={t.enrol}><StateMessage kind="empty" message={t.noModels}/></Panel>:
+   </Front>
+   <span style={{display:"contents"}} data-older-form="create">{models.state==="ready"&&<Front label={t.enrol} icon={PlusCircle} r={r} lang={lang} primary>
+    {!approved.length?<StateMessage kind="empty" message={t.noModels}/>:
   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!uuid.test(modelId)||!ref.test(serial)||(loc&&!ref.test(loc))||(fw&&!ref.test(fw))||(cred&&!ref.test(cred))){r.setNotice(t.invalid);return;}
    void r.run("devices",{modelId,serialRef:serial,locationRef:loc||null,firmwareRef:fw||null,credentialRef:cred||null,gatewayId:null});}}>
@@ -300,7 +307,14 @@ function Enrolment({t,lang}:Shared){
     <Field lang={lang} label={t.location} value={loc} onChange={setLoc}/>
     <Field lang={lang} label={t.firmware} value={fw} onChange={setFw}/>
     <Field lang={lang} label={t.credentialRef} value={cred} onChange={setCred}/></FormSection>
-   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>)}</div>
+   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>}
+   </Front>}</span>
+  </div>}>
+   <Gate list={models} t={t} lang={lang}>
+    <DataTable t={t} caption={t.models} idKey="model_id" rows={models.rows} head={[t.vendor,t.modelRef,t.protocol,t.decision,t.actions]}
+     render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<StateBadge key="d" lang={lang} code={m.decision}/>,
+      <Decision key="a" row={m} route={"models/"+m.model_id+"/decision"} name={modelName(m)} r={r} t={t}/>]}/></Gate>
+  </Panel>
   <Panel title={t.mappings} description={t.mapNote}>
    <Gate list={devs} t={t} lang={lang}><div className={styles.stack}>
     <KitField lang={lang} label={t.device}><select value={devId} onChange={e=>setDevId(e.target.value)}>
@@ -340,8 +354,10 @@ function Associations({t,lang}:Shared){
  const linkName=(a:Row)=>deviceName(all.rows,a.device_id)+" · "+patientOf(a);
  const step=(a:Row,action:string,label:string,danger=false,text?:string)=>void r.run("associations/"+a.association_id+"/actions",{action},{label,name:linkName(a),danger,text});
  return <>
-  <Gate list={devs} t={t} lang={lang}>
-   {!devs.rows.length?<Panel title={t.assocNew}><StateMessage kind="empty" message={t.noActive}/></Panel>:
+  {r.feedback}
+  <Panel title={t.association} action={<Front label={t.assocNew} icon={Link2} r={r} lang={lang} primary>
+   <Gate list={devs} t={t} lang={lang}>
+    {!devs.rows.length?<StateMessage kind="empty" message={t.noActive}/>:
    <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
     const when_=start?new Date(facilityInputToIso(start)):null;
     if(!uuid.test(devId)||!uuid.test(patient)||!ref.test(loc)||!when_||Number.isNaN(when_.getTime())){r.setNotice(t.invalid);return;}
@@ -354,8 +370,7 @@ function Associations({t,lang}:Shared){
      <Field lang={lang} label={t.location} value={loc} onChange={setLoc} required/>
      <Field lang={lang} label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></FormSection>
     <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>}</Gate>
-  {r.feedback}
-  <Panel title={t.association}>
+  </Front>}>
    <Gate list={as} t={t} lang={lang}>
     <DataTable t={t} caption={t.association} idKey="association_id" rows={as.rows} head={[t.device,t.patient,t.location,t.startsAt,t.ends,t.state,t.verifier,t.actions]}
      render={a=>[deviceName(all.rows,a.device_id),patientOf(a),str(a.location_ref),when(a.starts_at),when(a.ends_at),
@@ -476,18 +491,19 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
        when(x.last_delivery_at),x.error_code?serverMessage(x.error_code,lang):"—"];}}/></Gate>
    </div>
   </Panel>
-  <Panel title={t.keys+" · "+gatewayName} description={t.pendingHint}>
+  <Panel title={t.keys+" · "+gatewayName} description={t.pendingHint} action={keys.state==="ready"?<Front label={t.proposeKey} icon={Send} r={k} lang={lang} primary>
+   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
+   void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.proposeKey+" · "+gatewayName}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
+   <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form></Steps>
+  </Front>:undefined}>
    <Gate list={keys} t={t} lang={lang}>
     <DataTable t={t} caption={t.keys} idKey="key_id" rows={keys.rows} head={[t.publicKey,t.decision,t.actions]}
      render={x=>[str(x.public_key),<StateBadge key="d" lang={lang} code={x.decision}/>,
       <Decision key="a" row={x} route={"gateway-keys/"+x.key_id+"/decision"} name={gatewayName} r={k} t={t}/>]}/></Gate>
   </Panel>
-  {keys.state==="ready"&&<Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-   if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
-   void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
-   <RequiredNote lang={lang}/>
-   <FormSection legend={t.proposeKey+" · "+gatewayName}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
-   <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form></Steps>}
   {k.feedback}
   {k.dialog}{dialog}{bridge}{k.bridge}
  </>;
@@ -503,7 +519,15 @@ function Diagnostics({t,lang}:Shared){
  const r=useRunner(t,lang,()=>Promise.all([gws.reload(),pol.reload()]));
  const fault=(x:Row)=>x.error_code?serverMessage(x.error_code,lang):"—";
  return <>
-  <Panel title={t.gateways}>
+  <Panel title={t.gateways} action={<Front label={t.register} icon={PlusCircle} r={r} lang={lang} primary>
+  <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
+   void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.register} columns={2}><Field lang={lang} label={t.gatewayRef} value={gref} onChange={setGref} required/>
+    <Field lang={lang} label={t.location} value={gloc} onChange={setGloc} required/></FormSection>
+   <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
+  </Front>}>
    <Gate list={gws} t={t} lang={lang}>
     <DataTable t={t} caption={t.gateways} idKey="gateway_id" nameKey="gateway_ref" rows={gws.rows} selectedId={sel?String(sel.gateway_id):undefined} onSelect={setSel}
      head={[t.gateway,t.location,t.state,t.connectivity,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
@@ -521,14 +545,15 @@ function Diagnostics({t,lang}:Shared){
   {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} gatewayName={str(sel.gateway_ref)} t={t} lang={lang}
    onClosed={()=>{void gws.reload();void reps.reload();}}/>}
   </InFrontDialog>
-  <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-   if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
-   void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
-   <RequiredNote lang={lang}/>
-   <FormSection legend={t.register} columns={2}><Field lang={lang} label={t.gatewayRef} value={gref} onChange={setGref} required/>
-    <Field lang={lang} label={t.location} value={gloc} onChange={setGloc} required/></FormSection>
-   <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
-  <Panel title={t.policy} description={t.pendingHint}>
+  <Panel title={t.policy} description={t.pendingHint} action={pol.state==="ready"?<Front label={t.proposePolicy} icon={Send} r={r} lang={lang}>
+   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   const a=Number(skew),b=Number(stale);
+   if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>86400||b<1||b>604800){r.setNotice(t.invalid);return;}
+   void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
+   <FormSection legend={t.proposePolicy} columns={2}><Field lang={lang} label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
+    <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
+   <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
+  </Front>:undefined}>
    <Gate list={pol} t={t} lang={lang}><div className={styles.stack}>
     {!pol.rows.some(p=>p.decision==="APPROVED")&&<p className={styles.note} role="status">{t.policyNone}</p>}
     <DataTable t={t} caption={t.policy} idKey="policy_id" rows={pol.rows} head={[t.maxSkew,t.stale,t.decision,t.actions]}
@@ -536,13 +561,6 @@ function Diagnostics({t,lang}:Shared){
       <Decision key="a" row={p} route={"policy/"+p.policy_id+"/decision"} name={t.policy} r={r} t={t} retire={false}/>]}/>
    </div></Gate>
   </Panel>
-  {pol.state==="ready"&&<Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-   const a=Number(skew),b=Number(stale);
-   if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>86400||b<1||b>604800){r.setNotice(t.invalid);return;}
-   void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
-   <FormSection legend={t.proposePolicy} columns={2}><Field lang={lang} label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
-    <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
-   <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>}
   {r.feedback}
   {r.dialog}
  </>;

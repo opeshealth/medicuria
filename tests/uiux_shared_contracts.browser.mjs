@@ -60,9 +60,14 @@ try{
  }
  await page.setViewportSize({width:1440,height:900});await page.locator('#narrow').evaluate(e=>e.style.maxWidth='none');
  const boxes=await page.locator('#narrow input').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width}}));
- check(boxes.length===4&&Math.abs(boxes[0].y-boxes[1].y)<1&&boxes[2].y>boxes[0].y&&Math.abs(boxes[2].y-boxes[3].y)<1,'two-column forms never grow a third column');
- check(boxes.every(b=>b.width>=280),'wide form columns retain readable width');
- check(await page.locator('.form-section').evaluate(e=>e.getBoundingClientRect().width<=960),'form max width follows the contract');
+ // Desktop widths (docs/spec/styling.md, 28 Dec 2026): on a wide page the fields stand in as many readable columns as fit. The fixture page is
+ // 1200px wide, so three columns of --field-min (300px) and their gaps fit and the fourth field starts the next row, under the first.
+ const row=boxes.filter(b=>Math.abs(b.y-boxes[0].y)<1),inner=await page.locator('.form-section').evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {left:r.left+parseFloat(s.borderLeftWidth)+parseFloat(s.paddingLeft),right:r.right-parseFloat(s.borderRightWidth)-parseFloat(s.paddingRight),gap:parseFloat(s.columnGap)||0,min:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--field-min'))}});
+ const fit=Math.floor((inner.right-inner.left+inner.gap)/(inner.min+inner.gap));
+ check(boxes.length===4&&fit>=2&&row.length===Math.min(4,fit)&&row.every((b,i)=>i===0||b.x>row[i-1].x)&&row.every(b=>Math.abs(b.width-row[0].width)<1)
+  &&Math.abs(row[0].x-inner.left)<2&&Math.abs(row.at(-1).x+row.at(-1).width-inner.right)<2&&boxes.slice(row.length).every((b,i)=>b.y>boxes[0].y&&Math.abs(b.x-row[i].x)<1),'a wide form puts its fields in columns that fill the row');
+ check(boxes.every(b=>b.width>=280&&b.width<=620),'wide form columns keep a readable width');
+ check(await page.locator('.form-section').evaluate(e=>e.getBoundingClientRect().width>960),'a form section takes the width of its page on a desktop');
  await page.evaluate(()=>window.__busy(true));check(await page.getByRole('button',{name:'Enregistrement en cours'}).isDisabled(),'pending form cannot resubmit');
  for(const viewport of [{width:1440,height:900},{width:390,height:640},{width:320,height:320}]){
   await page.setViewportSize(viewport);const trigger=page.locator('#open');await trigger.click();const dialog=page.getByRole('dialog');await dialog.waitFor();

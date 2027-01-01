@@ -11249,6 +11249,120 @@
   "safety": true
  },
  {
+  "key": "workflowRules.medication.ward_orders_from_department_stock",
+  "module": "M08",
+  "labelEn": "Medicines for admitted patients come from the department's stock, not from the pharmacy",
+  "labelFr": "Les médicaments des patients hospitalisés viennent du stock du service, pas de la pharmacie",
+  "findEn": "ward medicines department stock pharmacy inpatient",
+  "findFr": "médicaments du service stock pharmacie hospitalisés",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.ward_orders_from_department_stock",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 28 December 2026: medicines used in the wards for admitted patients do not come from the pharmacy; they come from the stock the department holds, which the head of department requests from the stores. The pharmacy deals only with patients who are not admitted. Default on. The database stamps the source on each order when it is written (medication_orders.supply_source, V1640), so a change of this rule only counts for orders written afterwards. Medicines to take home at discharge and prescriptions of outpatients and emergency patients who are not admitted always go to the pharmacy. Not covered and unchanged: the allergy, interaction and dose checks of the prescription, and the witness of a controlled medicine at the bedside. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a prescription written for a patient in a bed is given from the department's own stock and does not appear in the pharmacy queue; each dose given lowers that stock by itself. Off: every signed prescription reaches the pharmacy. Take-home medicines at discharge always go to the pharmacy.",
+  "helpFr": "Activé (défaut) : une ordonnance rédigée pour un patient alité est donnée à partir du stock du service et n’apparaît pas dans la file de la pharmacie ; chaque dose administrée diminue ce stock automatiquement. Désactivé : toute ordonnance signée arrive à la pharmacie. Les médicaments de sortie vont toujours à la pharmacie.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_ward_orders_from_department_stock",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.ward_orders_from_department_stock"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
+  "key": "workflowRules.medication.ward_controlled_from_department_stock",
+  "module": "M08",
+  "labelEn": "Controlled medicines for admitted patients also come from the department's stock",
+  "labelFr": "Les médicaments contrôlés des patients hospitalisés viennent aussi du stock du service",
+  "findEn": "controlled medicines narcotics ward department stock pharmacy",
+  "findFr": "médicaments contrôlés stupéfiants service stock pharmacie",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.ward_controlled_from_department_stock",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 28 December 2026 on ward medicines, and the coordinator's rule for controlled medicines: they stay with the pharmacy as before unless the hospital keeps them on the ward. Default off. Only counts while the rule medication.ward_orders_from_department_stock is on. The database stamps the rule on each order when it is written (medication_orders.controlled_from_department_stock, V1641), so a change only counts for orders written afterwards. A medicine is controlled when the formulary says so or its name is on the list of controlled medicines (V1390). Not covered and unchanged: the witness of a controlled medicine at the bedside, and the allergy, interaction and dose checks. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a controlled medicine prescribed for a patient in a bed is supplied by the pharmacy and appears in its queue, also when the other ward medicines come from the department's stock. On: it is given from the department's own stock and lowers that stock like the others. The second person at the bedside is required either way.",
+  "helpFr": "Désactivé (défaut) : un médicament contrôlé prescrit à un patient alité est fourni par la pharmacie et apparaît dans sa file, même quand les autres médicaments du service viennent du stock du service. Activé : il est donné à partir du stock du service et diminue ce stock comme les autres. La deuxième personne au chevet reste exigée dans les deux cas.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_ward_controlled_from_department_stock",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.ward_controlled_from_department_stock"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "m09.administrationPolicy",
   "module": "M09",
   "labelEn": "Dose administration policy",
@@ -15013,6 +15127,71 @@
    "Ward rounds and nursing tasks",
    "Tours et tâches infirmières",
    1
+  ]
+ },
+ {
+  "key": "m10.handover.wardUnacceptedMinutes",
+  "module": "M10",
+  "labelEn": "Minutes before a handover to the next shift that nobody accepted is told to the head nurse",
+  "labelFr": "Minutes avant qu’une transmission à la relève que personne n’a acceptée soit signalée à l’infirmier responsable",
+  "helpEn": "A nurse may hand over to the next shift of a ward without naming a person. When no nurse of that ward has accepted it after this time, the head nurse on duty is told once, and the handover is marked late on the lists. A smaller number tells sooner.",
+  "helpFr": "Un infirmier peut transmettre à la relève d’un service sans nommer une personne. Si aucun infirmier de ce service ne l’a acceptée après ce délai, l’infirmier responsable de garde est prévenu une fois et la transmission est marquée en retard dans les listes. Un nombre plus petit prévient plus tôt.",
+  "unitEn": "min",
+  "unitFr": "min",
+  "type": "integer",
+  "default": 60,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/handover-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/handover-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One hour after the handover was given: the time is counted from the handover itself and not from the start of a shift, so it works in a hospital that plans no shifts, and a usual shift change (handover in the last half hour, the next nurse at the bedside within the first) fits inside it. The database stamps the time on each handover from the setting in force (V1642); a handover already given keeps its time. The server accepts 5 to 1440 minutes. Every change is a new version with its author, time and reason.",
+  "table": "nursing_handover_settings.ward_unaccepted_minutes (V1642)",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/handover-settings",
+   "valuePath": "wardUnacceptedMinutes",
+   "write": {
+    "path": "/api/nursing/proxy/handover-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "wardUnacceptedMinutes",
+      "labelEn": "Minutes before the head nurse is told",
+      "labelFr": "Minutes avant de prévenir l’infirmier responsable",
+      "type": "number",
+      "required": true,
+      "currentPath": "wardUnacceptedMinutes",
+      "min": 5,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Shifts and nurse pages",
+   "Gardes et pages des infirmiers",
+   2
   ]
  },
  {
@@ -31328,6 +31507,111 @@
   ]
  },
  {
+  "key": "every_department_requests_medicines",
+  "module": "M22",
+  "labelEn": "Every department may request medicines from the stores (1 = yes, 0 = only the departments in the list)",
+  "labelFr": "Chaque service peut demander des médicaments au magasin (1 = oui, 0 = seulement les services de la liste)",
+  "helpEn": "On: the head and the members of any department can ask the stores for the medicines their department keeps for its admitted patients. Off: only the departments named in \"Departments that may request medicines from the stores\" can.",
+  "helpFr": "Activé : le chef et les membres de tout service peuvent demander au magasin les médicaments que leur service garde pour ses patients hospitalisés. Désactivé : seuls les services nommés dans « Services pouvant demander des médicaments au magasin » le peuvent.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Owner decision of 28 December 2026: the medicines used in the wards come from the stock of the department, requested by the head of department from the department dashboard. Default on, so a ward can ask without an administrator adding it to a list first. Read by MedicineRequestService and by the guard of operations V1851, so PostgreSQL refuses what the service refuses.",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "every_department_requests_medicines"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=every_department_requests_medicines.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Requests from departments",
+   "Demandes des services",
+   0
+  ]
+ },
+ {
+  "key": "department_stock_dose_below_zero",
+  "labelEn": "A dose given may take the stock of the department below zero (1 = yes, 0 = the stock stops at zero)",
+  "labelFr": "Une dose administrée peut faire passer le stock du service sous zéro (1 = oui, 0 = le stock s’arrête à zéro)",
+  "helpEn": "A dose is never refused because the stock book of the department is empty. On: the quantity goes below zero. Off: it stops at zero and the line says how much was missing. Either way the article is marked \"to count\" until somebody of the department counts it.",
+  "helpFr": "Une dose n’est jamais refusée parce que le livre de stock du service est vide. Activé : la quantité passe sous zéro. Désactivé : elle s’arrête à zéro et la ligne indique ce qui manquait. Dans les deux cas l’article est marqué « à compter » jusqu’à ce que quelqu’un du service le compte.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Owner decision of 28 December 2026: the stock of the department goes down by itself as medicines are administered. Patient care comes first, so a count that is behind never stops a dose; a figure below zero shows the head of department exactly how much the book is behind. Stamped on each line of a dose by PostgreSQL (department_stock_movements.below_zero_allowed, operations V1851).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "department_stock_dose_below_zero"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=department_stock_dose_below_zero.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Requests from departments",
+   "Demandes des services",
+   0
+  ]
+ },
+ {
+  "key": "ward_stock_units",
+  "labelEn": "Department that holds the stock of a ward, where their names differ",
+  "labelFr": "Service qui tient le stock d’une unité de soins, quand leurs noms diffèrent",
+  "helpEn": "Leave empty when each ward and its department have the same code or the same name: the stock of the ward is then found by itself, and a ward without a department gets one with its own name. Otherwise write the ward code, the sign = and the department code, separated by commas, for example MED-A=MEDICINE,SURG-1=SURGERY.",
+  "helpFr": "Laissez vide quand chaque unité de soins et son service ont le même code ou le même nom : le stock de l’unité est alors trouvé automatiquement, et une unité sans service en reçoit un à son nom. Sinon écrivez le code de l’unité, le signe = et le code du service, séparés par des virgules, par exemple MED-A=MEDICINE,SURG-1=SURGERY.",
+  "type": "TEXT",
+  "default": "",
+  "allowed": "Empty, or WARD=DEPARTMENT pairs separated by commas (capital letters, figures, _ and, in a ward code, -)",
+  "allowedFr": "Vide, ou des paires UNITE=SERVICE séparées par des virgules (majuscules, chiffres, _ et, dans un code d’unité, -)",
+  "basis": "A dose given on a ward lowers the stock of the department of that ward (operations V1851). Wards are kept by the clinical service and departments by the staff register, with no link between them; the names usually agree, and this list is the administrator’s answer where they do not. Read by DepartmentStockService.unitOfWard.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "ward_stock_units"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=ward_stock_units.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Requests from departments",
+   "Demandes des services",
+   0
+  ]
+ },
+ {
   "key": "m22.laboratory.mayRequestStock",
   "module": "M22",
   "labelEn": "Laboratory staff may raise stock requests (1 = yes, 0 = no)",
@@ -35219,6 +35503,95 @@
    },
    "read": "/api/hr/proxy/facility-settings",
    "valuePath": "settings.key=leaving_required_steps.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Joining, leaving and staff IDs",
+   "Arrivées, départs et identifiants",
+   6
+  ]
+ },
+ {
+  "key": "leaving_open_work_rule",
+  "module": "M24",
+  "labelEn": "Open clinical work of a person who leaves: warn, or stop the closing of the leaving",
+  "labelFr": "Travail clinique en cours d’une personne qui part : avertir, ou empêcher la clôture du départ",
+  "helpEn": "The Leaving page shows how many notes to sign, results to read, patients and tasks the person still holds. Warn: the leaving can be closed, and its record keeps the list. Stop: the leaving is closed only when no such work remains for a patient, or a successor is named.",
+  "helpFr": "La page Départ montre combien de notes à signer, de résultats à lire, de patients et de tâches la personne a encore. Avertir : le départ peut être clos, et son dossier garde la liste. Empêcher : le départ n’est clos que s’il ne reste aucun travail de ce genre pour un patient, ou si un successeur est nommé.",
+  "options": [
+   "WARN",
+   "BLOCK"
+  ],
+  "optionLabels": {
+   "WARN": [
+    "Warn, and keep the list in the record",
+    "Avertir, et garder la liste dans le dossier"
+   ],
+   "BLOCK": [
+    "Stop the closing until a successor is named",
+    "Empêcher la clôture tant qu’aucun successeur n’est nommé"
+   ]
+  },
+  "type": "TEXT",
+  "default": "WARN",
+  "min": 4,
+  "max": 5,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Launch test, 28 December 2026. Default WARN: the sign-in of a person who leaves closes on the last day whatever is open, so stopping the paperwork of the leaving protects no patient by itself; the list in the record tells the director what was left and to whom. BLOCK is for a hospital that wants a named successor before the case is closed. The database stamps the rule on the completed case and checks BLOCK itself (V1569). The counts are read by the person who closes the case, with their own right at the clinical service.",
+  "allowed": "WARN or BLOCK",
+  "allowedFr": "WARN ou BLOCK",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "leaving_open_work_rule"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=leaving_open_work_rule.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Joining, leaving and staff IDs",
+   "Arrivées, départs et identifiants",
+   6
+  ]
+ },
+ {
+  "key": "staff_removal_second_person_required",
+  "module": "M24",
+  "labelEn": "A second person must approve the removal of a staff record made by mistake (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver le retrait d’une fiche du personnel créée par erreur (1 = oui, 0 = non)",
+  "helpEn": "Off: Human Resources, the director or the administrator removes a record that was made by mistake (a duplicate, the wrong person) alone, with a reason. On: one person proposes and another approves. Only a record without recorded work can be removed; a person who worked leaves through Exit and keeps every record. Never for one’s own record. A change of this setting needs a reason and a second person.",
+  "helpFr": "Désactivé : les ressources humaines, le directeur ou l’administrateur retire seul, avec un motif, une fiche créée par erreur (un doublon, la mauvaise personne). Activé : une personne propose et une autre approuve. Seule une fiche sans travail enregistré peut être retirée ; une personne qui a travaillé part par la procédure de départ et garde tous ses dossiers. Jamais pour sa propre fiche. Changer ce réglage demande un motif et une seconde personne.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner, 28 December 2026: Human Resources, the director and the administrator can remove a staff record made by mistake. Shortest real path by default: the record carries no recorded work (the database counts it again, V1570), nothing is erased and the reason is audited. A hospital that wants two people switches it on; the database then refuses the same person on both steps. Never a setting: nobody removes their own record, and a record with recorded work is not removed.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "staff_removal_second_person_required"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=staff_removal_second_person_required.value",
    "screen": "module"
   },
   "topic": [
@@ -40290,6 +40663,40 @@
    },
    "read": "/api/operations/proxy/M29/facility-settings",
    "valuePath": "settings.key=message_resend_hours.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "m29.phone.countryCode",
+  "module": "M29",
+  "labelEn": "Country dialling code that a phone number field starts with",
+  "labelFr": "Indicatif du pays proposé au début d'un champ de numéro de téléphone",
+  "findEn": "phone prefix 237 country code international number telephone",
+  "findFr": "indicatif téléphone 237 code pays numéro international",
+  "type": "TEXT",
+  "default": "237",
+  "allowed": "One to three digits, without + (237 for Cameroon)",
+  "allowedFr": "Un à trois chiffres, sans + (237 pour le Cameroun)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "ITU-T E.164 country calling code of the hospital's country; Cameroon (237) by default, as the first hospital is in Douala. Owner rule of 28 December 2026: every phone field shows the code before the number, and a number of another country is typed in full under Other. A hospital in another country chooses its own code at installation. Every signed-in member reads it with the display profile (GET /api/v1/operations/M29/facility-profile/display, phoneCountryCode).",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "phone_country_code",
+  "helpEn": "New numbers are written with this code. Numbers already saved are not changed.",
+  "helpFr": "Les nouveaux numéros sont écrits avec cet indicatif. Les numéros déjà enregistrés ne sont pas modifiés.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "phone_country_code"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=phone_country_code.value",
    "screen": "module"
   }
  },

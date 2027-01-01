@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria maternity records (labour ward)",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Pregnancies, antenatal visits, labours and partograph readings, births, newborn records (V524). Rides the M10 gate (Issue #71): 503 module_not_authorized unless MEDICURIA_M10_ENABLED and MEDICURIA_M10_AUTHORIZATION_REF are configured. Scope (tenant, facility, actor) comes only from the verified bearer. Every write is append-only, idempotent on commandId, and writes its audit record (M10 nursing audit chain) and outbox event (nursing_maternity.*) in the same transaction. Baby sex is F or M only. V900 adds the caesarean call, the check after birth and the newborn care items (append-only). V901 adds the mother alert after a birth (motherAlert, bloodLossAlertMl on each birth) and its blood-loss limit setting. V902 adds the clerk's confirmation of the issued newborn record number (second person, configurable) and the settings forms take expectedVersion as optional. V1242 adds several babies per labour (babyNumber, lastBaby), the baby's patient record (babyPatientId, babyPatientNumber; the Health ID stays with OHN), real times and corrections of births, a labour closed without a birth, a withdrawn caesarean call, theatreToldAt on a labour, blood pressure limits with a warning on visits, readings and checks, checks after a birth elsewhere, unknown due date and blood group, and a period and a truncated mark on the lists. V1300 adds the vaccines and growth of a child: doses with their batch number, measurements, the hospital's own vaccine calendar (empty until entered) and the list of children whose next dose is due. V1396 adds planned care that is paid first: two hospital rules (maternity.payment_before_visit, maternity.payment_before_planned_birth), both off as shipped. An arrival or a planned birth is charged at once; its start waits for the payment (409 payment_required, payment_price_missing). An admitted woman, an emergency and a woman in labour never wait, and recording a visit or a birth is never refused because of money."
  },
  "servers": [
@@ -937,13 +937,69 @@
          "nextVisitOn": {
           "type": "string",
           "format": "date"
+         },
+         "urineProtein": {
+          "enum": [
+           "NEGATIVE",
+           "TRACE",
+           "PLUS_1",
+           "PLUS_2",
+           "PLUS_3",
+           null
+          ],
+          "description": "Protein on the urine strip. Absent or null: not tested."
+         },
+         "haemoglobinGdl": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "minimum": 2,
+          "maximum": 25,
+          "description": "Haemoglobin in g/dL, one decimal at most. Absent or null: not measured."
+         },
+         "malariaPreventionDose": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1,
+          "maximum": 8,
+          "description": "The number of the dose of intermittent preventive treatment of malaria (SP) given at this visit. Absent or null: none given."
+         },
+         "tetanusDose": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1,
+          "maximum": 5,
+          "description": "The number of the tetanus vaccine dose given at this visit. Absent or null: none given."
+         },
+         "ironFolateGiven": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "Iron and folic acid were given at this visit. Absent or null: not recorded."
+         },
+         "presentation": {
+          "enum": [
+           "CEPHALIC",
+           "BREECH",
+           "TRANSVERSE",
+           "OBLIQUE",
+           null
+          ],
+          "description": "How the baby lies. Absent or null: not felt yet."
          }
         }
        }
       }
      }
     },
-    "x-audit-event": "nursing_maternity.visit_recorded"
+    "x-audit-event": "nursing_maternity.visit_recorded",
+    "description": "The antenatal card fields (V1631: urineProtein, haemoglobinGdl, malariaPreventionDose, tetanusDose, ironFolateGiven, presentation) are optional; a value outside its range is refused 422 invalid_visit. They are answered with each visit and raise no alert of their own."
    }
   },
   "/labours": {
@@ -1048,7 +1104,7 @@
     ]
    },
    "post": {
-    "summary": "Admit in labour",
+    "summary": "Admit in labour (with bedId: opens or continues her visit and gives the bed in the same transaction)",
     "operationId": "startLabour",
     "x-capability": "maternity:write",
     "responses": {
@@ -1057,7 +1113,34 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "type": "object",
+         "description": "The labour, with the admission when bedId was sent.",
+         "properties": {
+          "labourId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "admission": {
+           "enum": [
+            "BED_TAKEN",
+            "ALREADY_IN_BED",
+            "REQUESTED",
+            "NOT_TAKEN"
+           ]
+          },
+          "admissionWaitsFor": {
+           "enum": [
+            "second_person",
+            "ward_privilege_required",
+            "consent_required"
+           ]
+          },
+          "encounterId": {
+           "type": "string",
+           "format": "uuid",
+           "description": "Her visit, when it was continued or opened here."
+          }
+         }
         }
        }
       }
@@ -1186,13 +1269,25 @@
            "RUPTURED_CLEAR",
            "RUPTURED_MECONIUM"
           ]
+         },
+         "bedId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The bed of the bed board she is admitted to. Without it only the labour is recorded."
+         },
+         "admissionReason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The reason written on the admission request of her visit, in the language of the person; 'Labour' when absent."
          }
         }
        }
       }
      }
     },
-    "x-audit-event": "nursing_maternity.labour_started"
+    "x-audit-event": "nursing_maternity.labour_started",
+    "description": "Starts the labour of a registered, open pregnancy. `bed` is the bed as words. With `bedId`, a bed of the bed board, the woman is admitted in the same transaction: her visit in progress is continued or a new visit is opened and started (nothing is asked of the cashier: she pays when she leaves), the admission is requested with `admissionReason` and approved, and the bed is given with the ordinary bed.assigned event and audit record, so the bed board, the ward list and the bed days of billing see her like any inpatient. 409 bed_occupied, bed_reserved, bed_not_clean, bed_out_of_service, ward_closed, patient_deceased or visit_unavailable, and 404 not_found for an unknown bed: nothing is saved, another bed is chosen. The answer's `admission` says what happened to the bed: BED_TAKEN; ALREADY_IN_BED (she keeps the bed she holds and is moved with a transfer); REQUESTED (a rule of the hospital asks for somebody else: `admissionWaitsFor` is second_person, ward_privilege_required or consent_required; the labour is saved, the admission is requested and the bed is proposed on her visit); NOT_TAKEN (no bed work is connected). Absent without `bedId` and on a replay."
    }
   },
   "/labours/{labourId}/readings": {

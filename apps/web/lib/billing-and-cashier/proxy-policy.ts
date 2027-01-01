@@ -22,7 +22,7 @@ const GET_ROUTES = [
 const POST_ROUTES = [
  `discharges/${uuid}/release`,
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", "print/templates/(?:prepare|approve)", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages|payable-invoice)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
- `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch",
+ `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch", "payments/bills",
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification|not-received)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
  "settings/[a-z][a-z0-9_]{1,63}", `settings/proposals/${uuid}/decision`, `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,

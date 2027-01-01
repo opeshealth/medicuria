@@ -117,7 +117,8 @@ public class ProfileService {
  /** HR edits another person's contact details (owner decision 2026-12-19: HR sees and keeps everything about staff). Versioned like
   *  the person's own edit; nobody uses it on their own record (they use /me/profile); the audit names no personal values. */
  public Reply saveStaffProfile(Actor a,UUID cmd,UUID staffId,ProfileRequest r){
-  a.require(Perm.STAFF_MANAGE);
+  // Human Resources, the hospital director and the administrator who prepares staff records (owner, 28 December 2026).
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
   if(r==null)throw new Violation("malformed_request");
   return db.command(a,cmd,"STAFF_PROFILE|"+staffId,r,()->{
    List<Map<String,Object>> s=db.rows("SELECT user_ref FROM medicuria_hr.staff WHERE id=?",staffId);
@@ -157,7 +158,24 @@ public class ProfileService {
  }
  public Reply addMyCredential(Actor a,UUID cmd,CredentialRequest r){
   a.require(Perm.SELF_PROFILE);
-  return db.command(a,cmd,"SELF_CREDENTIAL",r,()->{
+  return db.command(a,cmd,"SELF_CREDENTIAL",r,()->enterCredential(a,cmd,requireOwn().get("id"),r));
+ }
+ /** Whoever keeps or approves staff files enters a licence, registration or diploma for another person (owner, 28 December 2026): the paper was
+  *  handed in at the office. It starts PENDING like the person's own entry and another person verifies it (decideCredential); what was entered is
+  *  never changed afterwards, a wrong entry is rejected and entered again. Never on the caller's own file (they use POST /me/credentials). */
+ public Reply addStaffCredential(Actor a,UUID cmd,UUID staffId,CredentialRequest r){
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
+  if(r==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"STAFF_CREDENTIAL|"+staffId,r,()->{
+   List<Map<String,Object>> s=db.rows("SELECT user_ref FROM medicuria_hr.staff WHERE id=?",staffId);
+   if(s.isEmpty())throw new Violation("not_found");
+   if(a.id().equals(s.getFirst().get("userRef")))throw new Violation("editor_must_be_independent");
+   return enterCredential(a,cmd,staffId,r);
+  });
+ }
+ /** Inside a command: the checks and the PENDING row of a credential, for the person's own entry and for the one made at the office. */
+ private Reply enterCredential(Actor a,UUID cmd,Object staffId,CredentialRequest r){
+  {
    if(r.kind()==null||!KINDS.contains(r.kind()))throw new Violation("invalid_credential",List.of("kind"));
    String title=text(r.title(),160,"title"),number=text(r.number(),80,"number"),issuer=text(r.issuer(),160,"issuer"),ref=text(r.documentRef(),120,"documentRef");
    List<String> missing=new ArrayList<>();
@@ -168,14 +186,13 @@ public class ProfileService {
    if(r.issuedOn()!=null&&(r.issuedOn().isAfter(today.plusDays(1))||r.issuedOn().getYear()<1900))missing.add("issuedOn");
    if(r.expiresOn()!=null&&(r.expiresOn().getYear()>2200||r.issuedOn()!=null&&r.expiresOn().isBefore(r.issuedOn())))missing.add("expiresOn");
    if(!missing.isEmpty())throw new Violation("invalid_credential",missing);
-   Object staffId=requireOwn().get("id");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,issued_on,expires_on,document_ref,status,entered_by,version) "+
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,1)",id,a.cell(),a.facility(),staffId,r.kind(),title,number,issuer,
     r.issuedOn()==null?null:Date.valueOf(r.issuedOn()),r.expiresOn()==null?null:Date.valueOf(r.expiresOn()),ref,a.id());
    db.audit(a,cmd,"CREDENTIAL",id,"ENTER",null,"PENDING",1,m("kind",r.kind(),"staffId",staffId.toString()));
    return new Reply(201,db.one("SELECT "+CREDENTIAL_COLUMNS+" FROM medicuria_hr.staff_credentials WHERE id=?",id));
-  });
+  }
  }
  public Reply withdrawMyCredential(Actor a,UUID cmd,UUID id,WithdrawRequest r){
   a.require(Perm.SELF_PROFILE);
@@ -357,13 +374,15 @@ public class ProfileService {
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });
  }
- /** Names for screens that otherwise show a short reference: id, account reference, display name, position and department. Nothing else. */
+ /** Names for screens that otherwise show a short reference: id, account reference, display name, position, department and whether the person has left. Nothing else. */
  public Map<String,Object> directory(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
   // Setting staff_work_phone_in_directory (default 1): the WORK phone from the staff profile; never the personal phone.
   return db.scoped(a,()->{
    boolean phone=FacilitySettings.number(FacilitySettings.current(db),"staff_work_phone_in_directory")==1;
    return m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department,"+
+    // A person who left stays in the answer so that their name still stands on what they wrote; `left` keeps them out of lists for new work.
+    "(s.status='TERMINATED') AS \"left\","+
     (phone?"sp.work_phone":"NULL::text")+" AS work_phone "+
     "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
     "LEFT JOIN medicuria_hr.staff_profiles sp ON sp.cell_id=s.cell_id AND sp.facility_id=s.facility_id AND sp.staff_id=s.id "+

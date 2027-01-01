@@ -58,12 +58,20 @@ try{
  // Native dialogs are now only the browser's own beforeunload prompt; every other question is the in-page <dialog> of the design kit.
  let nativeMode="accept",nativeDialogs=0;page.on("dialog",async d=>{nativeDialogs++;await(nativeMode==="dismiss"?d.dismiss():d.accept());});
  const navigationMessages=[];
+ // The editor opens in front of the list (28 December 2026): a modal dialog of the design kit, marked data-in-front. A question about unsaved work
+ // is a second, plain dialog above it.
+ const editor=()=>page.locator("dialog[open][data-in-front]"),QUESTION="dialog[open]:not([data-in-front])";
  // In-page confirmation: the last button confirms, the one before it cancels.
  const answer=async accept=>{
-  const open=page.locator("dialog[open]");await open.waitFor();dialogs++;navigationMessages.push((await open.innerText()).trim());
+  const open=page.locator(QUESTION);await open.waitFor();dialogs++;navigationMessages.push((await open.innerText()).trim());
   const buttons=open.locator("button");const n=await buttons.count();await buttons.nth(accept?n-1:n-2).click();await open.waitFor({state:"detached"}).catch(()=>{});
  };
- const noDialog=async()=>{await page.waitForTimeout(150);assert.equal(await page.locator("dialog[open]").count(),0,"no confirmation is asked");};
+ const noDialog=async()=>{await page.waitForTimeout(150);assert.equal(await page.locator(QUESTION).count(),0,"no confirmation is asked");};
+ // While the editor is open the page behind it cannot be pressed at all. The guards of the page are still checked below, with a click sent to the
+ // control directly, so that nothing depends on the dialog alone.
+ const behind=async target=>{assert.equal(await editor().count(),1);await assert.rejects(target.click({trial:true,timeout:400}),"the page behind the open editor cannot be pressed");};
+ const press=target=>target.dispatchEvent("click");
+ const recordButton=()=>page.locator('[data-head-action="record-diagnosis"]');
  const guarded=()=>page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
  const code=()=>page.locator("#dg-code"),banner=()=>page.locator('[data-patient-context="dg"]');
  const changePatient=()=>page.getByRole("button",{name:/^(Change patient|Changer de patient)$/});
@@ -75,26 +83,41 @@ try{
  };
  // The patient is chosen by the hospital number; a single visit is taken by itself and its diagnoses load without another press.
  const pick=async patient=>{await page.locator("#dg-patient option").filter({hasText:NUMBERS[patient]}).waitFor({state:"attached"});await page.locator("#dg-patient").selectOption(patient);};
- const choose=async(language="en",patient=P)=>{await selectLanguage(language);await pick(patient);await code().waitFor();await banner().getByText(NUMBERS[patient],{exact:false}).first().waitFor();};
+ const choose=async(language="en",patient=P)=>{await selectLanguage(language);await pick(patient);await recordButton().waitFor();assert.equal(await code().count(),0,"no form stands on the page");await banner().getByText(NUMBERS[patient],{exact:false}).first().waitFor();};
  const open=async(language="en")=>{await page.goto(base);await choose(language);};
- const enter=async()=>{await code().fill("SYN.1");await page.locator("#dg-disp").fill("Synthetic diagnosis");};
- const save=()=>page.getByRole("button",{name:"Record diagnosis",exact:true}).click();
+ // The form is reached from the filled button in the head of the list; every fill and every save happens inside the open dialog.
+ const openEditor=async()=>{if(!await editor().count())await recordButton().click();await editor().locator("#dg-code").waitFor();};
+ const enter=async()=>{await openEditor();await editor().locator("#dg-code").fill("SYN.1");await editor().locator("#dg-disp").fill("Synthetic diagnosis");};
+ const save=()=>editor().getByRole("button",{name:"Record diagnosis",exact:true}).click();
  const notice=text=>page.getByRole("status").filter({hasText:text}).waitFor();
 
  // 1. Changing the patient with unsaved text asks first; cancelling keeps the patient and the draft.
- await open();await enter();await changePatient().click();await answer(false);
+ await open();assert.equal(await recordButton().getAttribute("class"),"button-primary");await enter();await behind(changePatient());await press(changePatient());await answer(false);
  assert.match(await banner().innerText(),new RegExp(NUMBERS[P]));assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ // 1b. Closing the editor with unsaved text asks first, inside the dialog; staying keeps the draft, and the question is asked again the next time.
+ for(const close of [()=>page.keyboard.press("Escape"),()=>editor().getByRole("button",{name:"Close",exact:true}).click()]){
+  await close();await editor().getByRole("button",{name:"Keep editing",exact:true}).click();await noDialog();
+  assert.equal(await editor().count(),1);assert.equal(await code().inputValue(),"SYN.1");assert.equal(await page.locator("#dg-disp").inputValue(),"Synthetic diagnosis");assert.equal(await guarded(),true);assertions++;
+ }
  // 2. A failed save keeps the draft.
  status=503;await save();await notice("synthetic_refusal");assert.equal(await code().inputValue(),"SYN.1");assertions++;
  // 3. The retry is the same command, is stored once, and locks the form and the patient while it runs.
  hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));assert.equal(await changePatient().isDisabled(),true);hold.resolve();hold=null;
  await page.getByText("Saved.",{exact:true}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);
- assert.equal(commands[1].route,"/api/diagnoses/proxy/record/"+E);assert.equal(commands[1].body.patientId,P);assert.equal(await code().inputValue(),"");assertions++;
+ assert.equal(commands[1].route,"/api/diagnoses/proxy/record/"+E);assert.equal(commands[1].body.patientId,P);await editor().waitFor({state:"detached"});assert.equal(await code().count(),0,"the editor closes once the diagnosis is saved");assert.equal(await guarded(),false);assertions++;
  // 4. A selected diagnosis never follows to another patient.
- await page.getByRole("button",{name:"Select SYN.1",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").value==="SYN.1");
- await changePatient().click();await answer(true);await choose("en",P2);
+ const correctRow=()=>page.getByRole("button",{name:"Correct SYN.1",exact:true});
+ await correctRow().click();await page.waitForFunction(()=>document.querySelector("dialog[open] #dg-code")?.value==="SYN.1");
+ assert.match(await editor().innerText(),/Correct the diagnosis: SYN\.1 · Synthetic diagnosis/,"the dialog names the row");
+ // A correction opened and left untouched closes without a question; one that was changed asks, and leaving it drops the change.
+ assert.equal(await guarded(),false);await page.keyboard.press("Escape");await editor().waitFor({state:"detached"});
+ await correctRow().click();await editor().locator("#dg-disp").fill("Changed words");assert.equal(await guarded(),true);
+ await page.keyboard.press("Escape");await editor().getByRole("button",{name:"Discard changes",exact:true}).click();await editor().waitFor({state:"detached"});assert.equal(await guarded(),false);
+ await correctRow().click();await page.waitForFunction(()=>document.querySelector("dialog[open] #dg-disp")?.value==="Synthetic diagnosis");await editor().locator("#dg-disp").fill("Changed words");
+ await behind(changePatient());await press(changePatient());await answer(true);await editor().waitFor({state:"detached"});await choose("en",P2);
  await page.getByText("No diagnosis recorded for this visit yet.",{exact:true}).waitFor();
- assert.equal(await code().inputValue(),"");assert.equal(await page.getByRole("button",{name:"Correct the selected diagnosis",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
+ assert.equal(await code().count(),0);assert.equal(await page.locator("[data-row-action]").count(),0);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);
+ await openEditor();assert.equal(await code().inputValue(),"");assert.equal(await page.locator("#dg-disp").inputValue(),"");assert.match(await editor().innerText(),/Record a diagnosis/);await page.keyboard.press("Escape");await editor().waitFor({state:"detached"});assertions++;
  // 5. An answer that is not an acknowledgement is not a save.
  await open();await enter();invalid=true;await save();await notice("We do not know yet whether it was saved. Press again: it will not be recorded twice.");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await code().inputValue(),"SYN.1");assertions++;
  // 6. A sign-in that ended keeps what was typed for the same person, unsaved; another person who takes the screen finds none of it.
@@ -112,7 +135,7 @@ try{
  readHold=defer();await page.goto(base);await selectLanguage("en");const lateRead=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/diagnoses/proxy/lineage/"+E);
  await pick(P);await page.getByText("Loading the diagnoses.",{exact:false}).first().waitFor();await changePatient().click();await page.locator("#dg-patient").waitFor();
  readHold.resolve();readHold=null;await lateRead;await page.waitForTimeout(150);
- assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await code().count(),0,"no diagnosis form without a patient and a visit");
+ assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await code().count(),0,"no diagnosis form without a patient and a visit");assert.equal(await recordButton().count(),0,"and no button that opens one");
  await choose("en",P2);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
 
  // Real anchor activation: shared-shell SPA pattern, native navigation and own task links.
@@ -126,21 +149,23 @@ try{
  });
  for(const language of ["en","fr"]){
   await open(language);await enter();await installNavigationLinks();
-  for(const keyboard of [false,true]){
-   const before=dialogs;if(keyboard){await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");}else await page.locator("#navigation-spa").click();
+  // The links of the page are behind the open editor and cannot be pressed or focused. The guard itself is still proven twice with a click sent to the link.
+  await behind(page.locator("#navigation-spa"));await page.locator("#navigation-spa").focus();assert.equal(await page.evaluate(()=>document.activeElement?.id==="navigation-spa"),false,"a link behind the editor takes no focus");
+  for(const round of [1,2]){
+   const before=dialogs;await press(page.locator("#navigation-spa"));
    await answer(false);assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/Des modifications/:/You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await code().inputValue(),"SYN.1");assertions++;
   }
-  await page.locator("[data-m05-task-links] a").first().click();await answer(false);await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await code().inputValue(),"SYN.1");assertions++;
-  await page.locator("#navigation-blank").click();await page.locator("#navigation-spa").dispatchEvent("click",{button:0,ctrlKey:true});await page.locator("#navigation-hash").click();await noDialog();assert.equal(await code().inputValue(),"SYN.1");await page.evaluate(()=>history.replaceState({},"","/"+location.search));assertions++;
+  await behind(page.locator("[data-m05-task-links] a").first());await press(page.locator("[data-m05-task-links] a").first());await answer(false);await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await code().inputValue(),"SYN.1");assertions++;
+  await press(page.locator("#navigation-blank"));await page.locator("#navigation-spa").dispatchEvent("click",{button:0,ctrlKey:true});await press(page.locator("#navigation-hash"));await noDialog();assert.equal(await code().inputValue(),"SYN.1");await page.evaluate(()=>history.replaceState({},"","/"+location.search));assertions++;
   nativeMode="dismiss";const reloadBefore=nativeDialogs;await page.reload({timeout:3000}).catch(()=>{});assert.equal(nativeDialogs-reloadBefore,1,"cancelled refresh uses one native unload warning");assert.equal(await code().inputValue(),"SYN.1");assertions++;
-  nativeMode="accept";const nativeBefore=nativeDialogs;await page.locator("#navigation-native").click();await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/synthetic-native-target");assert.equal(nativeDialogs-nativeBefore,0,"one in-page question, no second native unload prompt");assertions++;
+  nativeMode="accept";const nativeBefore=nativeDialogs;await press(page.locator("#navigation-native"));await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/synthetic-native-target");assert.equal(nativeDialogs-nativeBefore,0,"one in-page question, no second native unload prompt");assertions++;
  }
  // The previous French case left through a real native link; a new editor keeps that preference.
  await page.goto(base);await page.locator('section[data-screen-id="M05-S03"][lang="fr"]').waitFor();
  assert.equal(await page.locator("#dg-lang").inputValue(),"fr","French persists across native navigation back to the editor");assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");assertions++;
  // While a save is pending every link is held without a question, and unload is guarded.
  await open();await enter();await installNavigationLinks();hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));
- await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await guarded(),true);assertions++;
+ await press(page.locator("#navigation-spa"));await press(page.locator("[data-m05-task-links] a").first());await noDialog();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await guarded(),true);assertions++;
  hold.resolve();hold=null;await page.getByText("Saved.",{exact:true}).waitFor();
 
  // Real browser Back and Forward between same-document addresses.
@@ -162,7 +187,7 @@ try{
  // Leaving after the question loads the earlier address again, with nothing of the draft.
  await code().click();await traverse("back",true);await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/history/list");await page.locator("#dg-lang").waitFor();assert.equal(await code().count(),0);assertions++;
  // Forward: without unsaved work it is free, with unsaved work it is asked about.
- await choose();await placeHistory();await code().click();await traverse("back",false);await noDialog();assert.equal(at(),"/history/list");assertions++;
+ await choose();await placeHistory();await page.locator('section[data-screen-id="M05-S03"] h1').click();await traverse("back",false);await noDialog();assert.equal(at(),"/history/list");assertions++;
  await enter();await code().click();await traverse("forward",true);await answer(false);assert.equal(at(),"/history/list");assert.equal(await code().inputValue(),"SYN.1");assertions++;
  await code().click();await traverse("forward",true);await answer(true);await page.waitForURL(url=>new URL(url).pathname==="/history/editor");await page.locator("#dg-lang").waitFor();assert.equal(await code().count(),0);assertions++;
  // Hash history leaves the current editor in place and needs no question.

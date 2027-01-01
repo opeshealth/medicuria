@@ -1,9 +1,10 @@
 "use client";
 /** Shared parts and reads of the reception pages (4-reception.html): today's arrivals, the hospital's reception settings, list, card, form and print
  * preview. A change to a record is made by the page that uses it. */
+import {DonutChart} from "../../ui/DonutChart";
 import {mayBeSaved,sendSave,serviceOf} from "../../../lib/answer-lost";
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
-import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
+import {Fragment,cloneElement,createContext,isValidElement,useCallback,useContext,useEffect,useId,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
@@ -156,13 +157,35 @@ export function Kv({rows}:{rows:[string,ReactNode][]}){
 export function Row({children,end}:{children:ReactNode;end?:boolean}){
  return <div className={"cx-row"+(end?" end":"")}>{children}</div>;
 }
-/** The drawing's form(): a navy-bordered card, a title, an optional note, a grid of fields and Cancel / the main action at the end. */
-export function FormCard({title,info,children,actions,data}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string}){
- return <UnsavedScope><div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div></UnsavedScope>;
+/** What is wrong in a form (launch test, 28 Dec 2026): the words stand under the field they are about, and one line at the top of the form says it
+ *  aloud (role="alert"). A message at the bottom of a long form was below the fold while the page moved to the first field at the top. */
+export const WRONG_WORD:Record<"en"|"fr",{fill:string;count:(n:number)=>string}>={
+ en:{fill:"Fill in this field",count:n=>n===1?"1 field needs attention":n+" fields need attention"},
+ fr:{fill:"Renseignez ce champ",count:n=>n===1?"1 champ est à corriger":n+" champs sont à corriger"}};
+/** The "Fill in: A, B" message of the form card around a field (`need` is its start), so that each named field can say it under itself. */
+const FormWrong=createContext<{text:string;need:string}|null>(null);
+/** The words to show under the field with this label when the form's "Fill in: ..." message names it; nothing otherwise. */
+export function useFieldWrong(label:string):string|undefined{
+ const c=useContext(FormWrong);
+ return c&&c.need&&c.text.startsWith(c.need)&&c.text.slice(c.need.length).split(", ").includes(label)?c.need+label:undefined;
 }
-/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). */
-export function Field({label,children,wide,check}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean}){
- return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<>{label}{children}</>}</label>;
+/** The drawing's form(): a navy-bordered card, a title, an optional note, a grid of fields and Cancel / the main action at the end.
+ *  `error`: the form's refusal, at the top of the card under the title (a <p role="alert">); `wrong`: the same message with the start of a
+ *  "Fill in: ..." message, for the fields it names (useFieldWrong). */
+export function FormCard({title,info,children,actions,data,error,wrong}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string;error?:ReactNode;wrong?:{text:string;need:string}}){
+ return <UnsavedScope><div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}{error}<FormWrong.Provider value={wrong??null}><div className="cx-fields">{children}</div></FormWrong.Provider><Row end>{actions}</Row></div></UnsavedScope>;
+}
+/** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). The words of the label stand in their own
+ *  one-line box (.rc-lab, reception-overrides.css): a long label is cut with "…" and read in full in its title, so every control of a row of the
+ *  grid starts at the same height whatever its label says.
+ *  `error`: what is wrong with this field, in small red words directly under its control. The control is marked aria-invalid (its border takes
+ *  the error colour, globals.css) and is described by the words (aria-describedby), so a screen reader says them with the field. */
+export function Field({label,children:given,wide,check,error}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean;error?:string|null}){
+ const errId=useId();
+ const children=error&&isValidElement<Record<string,unknown>>(given)
+  ?cloneElement(given,{"aria-invalid":true,"aria-describedby":[given.props["aria-describedby"],errId].filter(Boolean).join(" ")}):given;
+ return <label className={(wide?"w ":"")+(check?"c":"")}>{check?<>{children}{label}</>:<><span className="rc-lab" title={typeof label==="string"?label:undefined}>{label}</span>{children}</>}
+  {error&&<small id={errId} className="rc-err" data-reception-field-error="">{error}</small>}</label>;
 }
 export function Who({name,sub}:{name:string;sub:string}){
  return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(name)||"—"}</span><span><b>{name}</b><small>{sub}</small></span></div>;
@@ -184,9 +207,7 @@ const PALETTE=["var(--navy)","var(--chart-steel-blue)","var(--chart-sky)","var(-
 export function Donut({rows,label,t}:{rows:[string,number][];label:string;t:KitText}){
  const total=rows.reduce((s,x)=>s+x[1],0);
  if(!total)return <Empty icon={PieChart} title={t.nothing}/>;
- let at=0;const stops=rows.map(([,v],k)=>{const a=at;at+=v/total*100;return `${PALETTE[k%6]} ${a}% ${at}%`;}).join(",");
- return <div className="cx-donut"><div className="ring" style={{background:`conic-gradient(${stops})`}} role="img" aria-label={label+": "+rows.map(x=>x.join(" ")).join(", ")}><div><b>{total}</b><small>{t.total}</small></div></div>
-  <ul>{rows.map(([n,v],k)=><li key={n}><i style={{background:PALETTE[k%6]}}/><span>{n}</span><b>{v}</b><em>{Math.round(v/total*100)}%</em></li>)}</ul></div>;
+ return <DonutChart rows={rows.map(([name,value])=>({name,value,text:String(value)}))} palette={PALETTE} label={label} centre={String(total)} unit={t.total}/>;
 }
 export function HBars({rows,t}:{rows:[string,number][];t:KitText}){
  const m=Math.max(1,...rows.map(x=>x[1]));

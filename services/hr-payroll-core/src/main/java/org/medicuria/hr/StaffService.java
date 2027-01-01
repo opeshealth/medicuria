@@ -265,10 +265,11 @@ public class StaffService {
  private static String opt(String v,int max,String field){
   if(v==null||v.isBlank())return null;String x=v.strip();if(x.length()>max)throw new Violation("invalid_field",List.of(field));return x;
  }
- /** HR edits another person's names and identity card. Versioned on the staff record, history kept in staff_detail_edits,
+ /** Whoever keeps or approves staff files edits another person's names and identity card: Human Resources, the hospital director and the
+  *  administrator who prepares staff records (owner, 28 December 2026). Versioned on the staff record, history kept in staff_detail_edits,
   *  audited in the same transaction. Nobody edits their own record this way (they use POST /me/profile). */
  public Reply editDetails(Actor a,UUID cmd,UUID staffId,DetailsRequest r){
-  a.require(Perm.STAFF_MANAGE);
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
   if(r==null)throw new Violation("invalid_field",List.of("body"));
   String given=opt(r.givenName(),120,"givenName"),family=opt(r.familyName(),120,"familyName"),nat=opt(r.nationality(),80,"nationality"),card=opt(r.idCard(),40,"idCard");
   if(card!=null&&card.indexOf('•')>=0)throw new Violation("invalid_field",List.of("idCard"));   // a masked number sent back is not a number
@@ -315,7 +316,7 @@ public class StaffService {
  /** HR corrects another person's hire date, or says it is not known yet. A date given is a known date. Same rules as editDetails: versioned, kept in
   *  staff_detail_edits, audited in the same transaction, never the own file. Not later than the last employment change (also a database check). */
  public Reply setHireDate(Actor a,UUID cmd,UUID staffId,HireDateRequest r){
-  a.require(Perm.STAFF_MANAGE);
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
   if(r==null||r.known()==null||r.known()!=(r.hireDate()!=null))throw new Violation("invalid_field",List.of("hireDate"));
   return db.command(a,cmd,"STAFF_HIRE_DATE|"+staffId,r,()->{
    Map<String,Object> x=lockStaff(staffId,r.expectedVersion());
@@ -380,6 +381,16 @@ public class StaffService {
  }
  public Reply requestChange(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
   a.require(Perm.STAFF_MANAGE);
+  return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
+ }
+ /**
+  * The dated change that opens a leaving ({@link LeavingService#start}). Whoever writes or approves staff files may record it: the hospital
+  * director holds only m24:staff_approve and must be able to start a departure. Only TERMINATE; every other check is the change's own, and the
+  * approval still belongs to a person other than the one who recorded it.
+  */
+ Reply requestLeaving(Actor a,UUID cmd,UUID staffId,ChangeRequest r){
+  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
+  if(!"TERMINATE".equals(r.kind()))throw new Violation("invalid_field",List.of("kind"));
   return db.command(a,cmd,"CHANGE|"+staffId,r,()->insertChange(a,cmd,staffId,r));
  }
  /** Inside a command: the checks and the row of a dated change, shared with the onboarding choice of a department. */

@@ -14,6 +14,8 @@ import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {readableAddress} from "../../lib/app-shell/public-page-routes.mjs";
 import styles from "./app-shell.module.css";
+import bell from "./notification-bell.module.css";
+import {notificationHref} from "../../lib/notification-links";
 import {CriticalAlert,CriticalAlerts,InFrontDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {criticalWatch} from "../../lib/app-shell/new-critical.mjs";
@@ -63,6 +65,7 @@ const T = {
   closePanel: "Close notifications",
   openDetail: "Open detail page",
   openContext: "Open clinical record",
+  openLinked: "Open the linked page",
   close: "Close",
   arrivedOne: "New critical alert",
   arrivedMany: "{n} new critical alerts",
@@ -92,6 +95,7 @@ const T = {
   closePanel: "Fermer les notifications",
   openDetail: "Ouvrir la page de détail",
   openContext: "Ouvrir le dossier clinique",
+  openLinked: "Ouvrir la page liée",
   close: "Fermer",
   arrivedOne: "Nouvelle alerte critique",
   arrivedMany: "{n} nouvelles alertes critiques",
@@ -330,27 +334,30 @@ export function NotificationBell({
  };
 
  const detailPageHref = screenPath("M37-S02");
+ /** The page of one notification. Reception has its drawn page on ?item=. For every other job ?item= is only the list with a preview beside it,
+  * so the bell opens the notification's own page (lib/notification-links.ts), where a critical alert can be acknowledged with its note. */
+ const detailOf = (id: string) => (reception ? `${detailPageHref}?item=${encodeURIComponent(id)}` : notificationHref(id));
 
  return (
   <>
    {inFront.length > 0 && (
-    <div className={styles.arrivedAlert} data-new-critical="">
+    <div className={`${styles.arrivedAlert} ${bell.arrived}`} data-new-critical="">
      <CriticalAlerts label={t.heading}>
       <CriticalAlert
        id="new-critical"
        title={inFront.length === 1 ? t.arrivedOne : t.arrivedMany.replace("{n}", String(inFront.length))}
        detail={[inFront[0].title, inFront[0].patientName || (inFront[0].body ? "" : recordOf(inFront[0].reference)), inFront[0].createdAt ? showTime(inFront[0].createdAt) : ""].filter(Boolean).join(" · ")}
-       href={inFront.length === 1 ? `${detailPageHref}?item=${encodeURIComponent(inFront[0].id)}` : detailPageHref}
+       href={inFront.length === 1 ? detailOf(inFront[0].id) : detailPageHref}
        actionLabel={t.arrivedOpen}
        onNavigate={() => { setArrived(new Set()); onNavigate?.(detailPageHref); }}
       />
      </CriticalAlerts>
-     <button type="button" className={styles.bellCheck} aria-label={t.arrivedClose} title={t.close} onClick={() => setArrived(new Set())}>
+     <button type="button" className={`${styles.bellCheck} ${bell.dismiss}`} aria-label={t.arrivedClose} title={t.close} onClick={() => setArrived(new Set())}>
       <X size={16} aria-hidden="true" />
      </button>
     </div>
    )}
-   <div ref={wrapRef} className={styles.bellWrap}>
+   <div ref={wrapRef} className={`${styles.bellWrap} ${bell.wrap}`}>
     <button
      ref={btnRef}
      type="button"
@@ -373,33 +380,36 @@ export function NotificationBell({
      )}
     </button>
     {open && (
-     <div className={styles.bellMenu} role="dialog" aria-label={d?.heading ?? t.heading}>
-      <div className={styles.bellHead}>
-       <strong>{d ? <>{d.heading}<small>{unreadCount} {d.unread}</small></> : t.heading}</strong>
+     <div className={`${styles.bellMenu} ${bell.menu}`} role="dialog" aria-label={d?.heading ?? t.heading} data-bell-panel="">
+      <div className={`${styles.bellHead} ${bell.head}`}>
+       <strong className={bell.title} title={d?.heading ?? t.heading}>{d ? <>{d.heading}<small>{unreadCount} {d.unread}</small></> : t.heading}</strong>
        {items.some((i) => !i.read) && (
-        <button type="button" className={styles.bellMarkAll} disabled={acking.size > 0} aria-busy={acking.size > 0} onClick={() => void markAll()}>
+        <button type="button" className={`${styles.bellMarkAll} ${bell.headBtn}`} disabled={acking.size > 0} aria-busy={acking.size > 0} onClick={() => void markAll()}>
          {d ? <><Check size={16} aria-hidden="true" /> {d.markAll}</> : t.markAll}
         </button>
        )}
-       <button type="button" className={styles.bellMarkAll} aria-label={t.closePanel} title={t.closePanel} onClick={() => setOpen(false)}>
+       <button type="button" className={`${styles.bellMarkAll} ${bell.headBtn}`} aria-label={t.closePanel} title={t.closePanel} onClick={() => setOpen(false)}>
         <X size={16} aria-hidden="true" />
        </button>
       </div>
-      {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
+      {problem && <p className={`${styles.bellEmpty} ${bell.note}`} role="alert">{problem}</p>}
       {items.length === 0 ? (
        problem ? null : <p className={styles.bellEmpty}>{d?.empty ?? t.empty}</p>
       ) : (
-       <ul className={styles.bellList}>
+       <ul className={`${styles.bellList} ${bell.list}`}>
         {(reception ? items.slice(0, 5) : items).map((item) => (
          <li key={item.id} data-unread={waiting(item) ? "true" : undefined}>
-          <div className={styles.bellRow}>
+          <div className={`${styles.bellRow} ${bell.row}`}>
+           {/* Every row has its icon; the urgent one is told by the word of its urgency too, never by the colour alone. */}
            {item.severity === "CRITICAL" || item.severity === "HIGH" ? (
-            <CircleAlert size={16} aria-hidden="true" className={styles.bellUrgentIcon} />
-           ) : null}
-           <div className={styles.bellCopy}>
+            <span className={bell.lead} data-urgent=""><CircleAlert size={16} aria-hidden="true" className={styles.bellUrgentIcon} /></span>
+           ) : (
+            <span className={bell.lead}><Bell size={16} aria-hidden="true" /></span>
+           )}
+           <div className={`${styles.bellCopy} ${bell.copy}`}>
             <button
              type="button"
-             className={styles.bellItemBtn}
+             className={`${styles.bellItemBtn} ${bell.open}`}
              onClick={() => {
               setOpen(false);
               if (reception) {
@@ -414,8 +424,9 @@ export function NotificationBell({
               <small>{[noticeWhen(item.createdAt, lang), noticeKind(item.templateRef, lang), noticeSeverity(item.severity, lang)].filter(Boolean).join(" · ")}</small>
              ) : (
               <>
-               {bodyOf(item) && <p>{bodyOf(item)}</p>}
-               <div className={styles.bellMetaRow}>
+               {/* An ordinary message: two lines here, the whole text in the drawer and on its page. An urgent or critical alert is never shortened. */}
+               {bodyOf(item) && <p data-short={item.severity === "CRITICAL" || item.severity === "HIGH" || item.severity === "URGENT" ? undefined : ""}>{bodyOf(item)}</p>}
+               <div className={`${styles.bellMetaRow} ${bell.meta}`}>
                 {noticeSeverity(item.severity, lang) && <span className={styles.bellSeverity} data-sev={item.severity}>{noticeSeverity(item.severity, lang)}</span>}
                 <span>{noticeWhen(item.createdAt, lang)}</span>
                 {item.department && <span>{departmentName(item.department,lang)}</span>}
@@ -428,7 +439,7 @@ export function NotificationBell({
            {(reception ? !item.read : !item.acked) && (
             <button
              type="button"
-             className={styles.bellCheck}
+             className={`${styles.bellCheck} ${bell.tick}`}
              aria-label={d ? `${d.markRead}${lang === "fr" ? " : " : ": "}${item.title}` : t.markRead}
              title={d?.markRead ?? t.markRead}
              disabled={acking.has(item.id)}
@@ -445,7 +456,7 @@ export function NotificationBell({
       )}
       <Link
        href={allHref}
-       className={styles.bellFooterLink}
+       className={`${styles.bellFooterLink} ${bell.foot}`}
        onClick={() => {
         setOpen(false);
         onNavigate?.(allHref);
@@ -479,26 +490,33 @@ export function NotificationBell({
       </div>
       <div className={styles.alertDrawerBody}>
        <p className={styles.alertDrawerSummary}>{bodyOf(selected) || selected.title}</p>
-       <dl className={styles.alertDrawerGrid}>
-        <div>
-         <dt>{t.patient}</dt>
-         <dd>{selected.patientName || "—"}</dd>
-        </div>
-        <div>
-         <dt>{t.department}</dt>
-         <dd>{departmentName(selected.department,lang) || "—"}</dd>
-        </div>
+       {/* A message between staff has no patient and no unit: those lines are left out, never shown as a dash. */}
+       <dl className={`${styles.alertDrawerGrid} ${bell.facts}`}>
+        {selected.patientName && (
+         <div>
+          <dt>{t.patient}</dt>
+          <dd>{selected.patientName}</dd>
+         </div>
+        )}
+        {departmentName(selected.department,lang) && (
+         <div>
+          <dt>{t.department}</dt>
+          <dd>{departmentName(selected.department,lang)}</dd>
+         </div>
+        )}
         <div>
          <dt>{t.status}</dt>
          <dd>{selected.acked ? t.acknowledged : selected.state === "ESCALATED" ? t.escalated : t.pending}</dd>
         </div>
-        <div>
-         <dt>{t.sla}</dt>
-         <dd style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <Clock size={14} aria-hidden="true" />
-          {selected.ackDeadlineAt ? showTime(selected.ackDeadlineAt,{part:"time"}) : "—"}
-         </dd>
-        </div>
+        {selected.ackDeadlineAt && (
+         <div>
+          <dt>{t.sla}</dt>
+          <dd className={bell.when}>
+           <Clock size={16} aria-hidden="true" />
+           {showTime(selected.ackDeadlineAt,{part:"time"})}
+          </dd>
+         </div>
+        )}
        </dl>
       </div>
       {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
@@ -518,12 +536,13 @@ export function NotificationBell({
           onNavigate?.(selected.deepLink!);
          }}
         >
-         <Stethoscope size={16} aria-hidden="true" />
-         {t.openContext}
+         {/* "Clinical record" only when the notification is about a patient; a staff message names its page plainly. */}
+         {selected.patientName ? <Stethoscope size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
+         {selected.patientName ? t.openContext : t.openLinked}
         </Link>
        )}
        <Link
-        href={`${detailPageHref}?item=${encodeURIComponent(selected.id)}`}
+        href={detailOf(selected.id)}
         className={styles.alertDrawerSecondary}
         onClick={() => {
          setSelected(null);

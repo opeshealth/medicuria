@@ -75,7 +75,7 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
    path:`self-requests/${x.id}/decision`,version:x.version,can:x.canDecide!==false,
    // a badge is printed at the staff file, because its code is shown once, to whoever prints it
    }))];
- return <DwCard title={t("Decisions for a second person","Décisions pour une seconde personne")}>
+ return <DwCard title={t("Decisions for a second person","Décisions pour une seconde personne")} extra={/* in the card head, never under the list */p.caps.can(M24.staffManage)===true?<Btn label={t("Propose a headcount","Proposer un effectif")} icon={Plus} onClick={propose}/>:undefined}>
   {steps===null||plans===null?<p className="fnote" role="status" style={{minBlockSize:"8rem"}}>{t("Loading…","Chargement…")}</p>:
    rows.length?<DwTable cols={[t("What","Objet"),t("Detail","Détail"),t("Proposed","Proposé le"),""]} keys={rows.map(r=>r.key)} label={t("Decisions for a second person","Décisions pour une seconde personne")}
     rows={rows.map(r=>[<b key="w">{r.what}</b>,<span key="d">{r.detail}</span>,<span key="a">{fmtDate(r.at,lang)}</span>,
@@ -83,7 +83,6 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
       <Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(r.path,r.version,false,r.what,r.detail)}/></span>:<small key="b">{t("Waits for another person","Attend une autre personne")}</small>])}/>
    :<DwEmpty>{t("No proposal is waiting for a decision.","Aucune proposition n’attend de décision.")}</DwEmpty>}
   {failed&&<p className="fnote">{t("Some proposals could not be read for your role.","Certaines propositions n’ont pas pu être lues pour votre rôle.")}</p>}
-  {p.caps.can(M24.staffManage)===true&&<Btn label={t("Propose a headcount","Proposer un effectif")} icon={Plus} onClick={propose}/>}
  </DwCard>;
 }
 

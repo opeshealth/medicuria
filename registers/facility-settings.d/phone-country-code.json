@@ -1,0 +1,27 @@
+[
+ {
+  "key": "m29.phone.countryCode",
+  "module": "M29",
+  "labelEn": "Country dialling code that a phone number field starts with",
+  "labelFr": "Indicatif du pays proposé au début d'un champ de numéro de téléphone",
+  "findEn": "phone prefix 237 country code international number telephone",
+  "findFr": "indicatif téléphone 237 code pays numéro international",
+  "type": "TEXT",
+  "default": "237",
+  "allowed": "One to three digits, without + (237 for Cameroon)",
+  "allowedFr": "Un à trois chiffres, sans + (237 pour le Cameroun)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "ITU-T E.164 country calling code of the hospital's country; Cameroon (237) by default, as the first hospital is in Douala. Owner rule of 28 December 2026: every phone field shows the code before the number, and a number of another country is typed in full under Other. A hospital in another country chooses its own code at installation. Every signed-in member reads it with the display profile (GET /api/v1/operations/M29/facility-profile/display, phoneCountryCode).",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "phone_country_code",
+  "helpEn": "New numbers are written with this code. Numbers already saved are not changed.",
+  "helpFr": "Les nouveaux numéros sont écrits avec cet indicatif. Les numéros déjà enregistrés ne sont pas modifiés."
+ }
+]

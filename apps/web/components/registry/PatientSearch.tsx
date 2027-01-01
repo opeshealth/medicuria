@@ -1,13 +1,14 @@
 "use client";
 import {showDate} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
-import {useRef,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,ListFilter,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {classifyQuery,validBirthDate,birthDateMax,searchRequest,phoneSearchRequest,ageOf,sexLabel,recordNumber} from "../../lib/registry/patient-search";
+import {liveSearch} from "../../lib/registry/live-search.ts";
 import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../dashboards/kit";
@@ -52,11 +53,17 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   const {ageYears:age,ageMonths,ageEstimated}=ageOf(d.dateOfBirth,d.estimatedAgeYears);
   return {patientId:id,identityStatus:d.identityStatus,name:d.legalName,dob:d.dateOfBirth,age,ageMonths,ageEstimated,sex:d.administrativeSex??null};
  };
- const run=async()=>{
+ /** asked: the Search button or Enter, which say what is wrong with the words; typing searches by itself and stays quiet until the words can be searched. */
+ const run=async(words:string=query,born:string=dob,asked:boolean=true)=>{
   setInputError("");
-  const q=classifyQuery(query);
-  if(q.kind==="empty"||q.kind==="short"){setInputError(t.short);return;}
-  if(dob&&!validBirthDate(dob)){setInputError(t.badDob);return;}
+  const q=classifyQuery(words);
+  if(q.kind==="empty"||q.kind==="short"){
+   if(asked)setInputError(t.short);
+   // The box was emptied while typing: the patients of the earlier words leave the page with them.
+   else if(q.kind==="empty"){generation.current++;setRows(null);setTruncated(false);setBusy(false);setState(null);}
+   return;
+  }
+  if(born&&!validBirthDate(born)){if(asked)setInputError(t.badDob);return;}
   const epoch=++generation.current;setBusy(true);setRows(null);setTruncated(false);setState({kind:"loading",message:t.loading});
   try{
    let found:FoundPatient[]=[];
@@ -65,7 +72,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(epoch!==generation.current)return;
     found=one?[one]:[];
    }else{
-    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
+    const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,born):searchRequest(q.legalName,born);
     const r=await bff<{items:Hit[]}>("registry","POST","search",{body});
     if(epoch!==generation.current)return;
     if(!r.ok){setState(fail(r.status,r.error));return;}
@@ -79,7 +86,11 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   }catch{if(epoch===generation.current)setState({kind:"error",message:t.unavailable});}
   finally{if(epoch===generation.current)setBusy(false);}
  };
- const clear=()=>{generation.current++;setQuery("");setDob("");setRows(null);setInputError("");setTruncated(false);setBusy(false);setState(null);};
+ // Search while typing: after a short pause, the search before it left behind (run drops an answer to earlier words by its generation).
+ const latest=useRef(run);latest.current=run;
+ const live=useMemo(()=>liveSearch((typed:{words:string;born:string})=>latest.current(typed.words,typed.born,false),{searching(){},answer(){}}),[]);
+ useEffect(()=>()=>live.cancel(),[live]);
+ const clear=()=>{live.cancel();generation.current++;setQuery("");setDob("");setRows(null);setInputError("");setTruncated(false);setBusy(false);setState(null);};
  const who=(p:FoundPatient)=>p.name??recordNumber(p.patientId);
  const onward=(p:FoundPatient,screen:string,label:string,icon:ReactNode,className:string=s.secondary)=>
   <Link className={className} href={screenPath(screen)} onClick={()=>setPatientHandoff(p.patientId)} aria-label={label+": "+who(p)}>{icon}{label}</Link>;
@@ -102,13 +113,13 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
  const shown=rows&&chip!=="ALL"?rows.filter(p=>p.identityStatus===chip):rows;
  const errId="m01-search-error",hintId="m01-search-hint";
  return <div className={s.root} lang={lang} data-m01-search="">
-  <form className={s.form} role="search" onSubmit={e=>{e.preventDefault();void run();}}>
+  <form className={s.form} role="search" data-live-search="" onSubmit={e=>{e.preventDefault();live.cancel();void run();}}>
    <label className={s.field} htmlFor="m01-q"><span>{t.query}</span>
-    <input id="m01-q" type="search" value={query} maxLength={200} autoComplete="off" spellCheck={false} aria-describedby={hintId+(inputError?" "+errId:"")} aria-invalid={inputError?true:undefined} onChange={e=>setQuery(e.target.value)}/></label>
+    <input id="m01-q" type="search" value={query} maxLength={200} autoComplete="off" spellCheck={false} aria-describedby={hintId+(inputError?" "+errId:"")} aria-invalid={inputError?true:undefined} onChange={e=>{setQuery(e.target.value);live.type({words:e.target.value,born:dob});}}/></label>
    <label className={s.dob} htmlFor="m01-dob"><span>{t.dob}</span>
-    <DateInput id="m01-dob" type="date" value={dob} max={birthDateMax()} onChange={e=>setDob(e.target.value)}/></label>
+    <DateInput id="m01-dob" type="date" value={dob} max={birthDateMax()} onChange={e=>{setDob(e.target.value);if(query.trim())live.type({words:query,born:e.target.value});}}/></label>
    <div className={s.actions}>
-    <button type="submit" className={s.primary} disabled={busy} aria-busy={busy||undefined}><Search size={20} aria-hidden="true"/>{t.search}</button>
+    <button type="submit" className={s.primary} aria-busy={busy||undefined}><Search size={20} aria-hidden="true"/>{t.search}</button>
     <button type="button" className={s.quiet} disabled={!query&&!dob&&!rows&&!state} onClick={clear}><X size={20} aria-hidden="true"/>{t.clear}</button>
    </div>
    <p id={hintId} className={s.hint}>{t.queryHint}</p>

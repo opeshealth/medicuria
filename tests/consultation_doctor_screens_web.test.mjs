@@ -231,3 +231,9 @@ test("the Patient queue page is the drawn Triage queue: its title and count, sea
  assert.match(queue,/onPress=\{event=>press\(event,nextUp,"START"\)\}>\{t\.attend\}<\/RowButton>/,"the page's Attend is the queue's own START");
  for(const key of ["pageTitle","pageSearch","pageShowing","pageAttendNone"])assert.equal(queue.match(new RegExp("[,{]"+key+":","g"))?.length,2,key+" in English and French");
 });
+
+test("the queue as cards keeps no table-line edge or 1% button cell of the one list (768 to 859px, and a narrow list on a desktop)",()=>{
+ const reset=".zone table.table.table.table.table.table.table tbody tr td{inline-size:auto;block-size:auto;border:0;border-radius:0}";
+ assert.equal(sheet.split(reset).length-1,2,"once under 860px and once for a list narrower than 600px");
+ for(const block of [/@media\(max-width:859px\)\{[\s\S]*?\n\}/,/@container \(max-width:37\.5rem\)\{[\s\S]*?\n\}/])assert.ok(sheet.match(block)?.[0].includes(reset),String(block));
+});

@@ -63,6 +63,7 @@ public class Api {
  /** HR edits another person's contact details (never their own: they use /me/profile). */
  @GetMapping("/staff/{id}/work") public ResponseEntity<Map<String,Object>> staffWork(@PathVariable UUID id,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,@AuthenticationPrincipal Jwt j){return ok(time.staffWork(actor(j),id,from,to));}
+ @PostMapping("/staff/{id}/credentials") public ResponseEntity<Object> staffCredentialAdd(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.CredentialRequest b,@AuthenticationPrincipal Jwt j){return out(profile.addStaffCredential(actor(j),key(k),id,req(b)));}
  @PostMapping("/staff/{id}/profile") public ResponseEntity<Object> staffProfileSave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveStaffProfile(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
  /** Name and job of the staff, nothing else of the staff file: for every signed-in member of staff. */

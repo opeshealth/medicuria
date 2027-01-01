@@ -160,7 +160,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
   {problem==="denied"&&<p role="alert">{t.denied}</p>}
   {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" className={secondary.secondary} onClick={()=>void load()} style={withIcon}><RotateCw aria-hidden="true"/>{t.retry}</button></p>}
   {!problem&&!rows&&<p role="status">{t.loading}…</p>}
-  {!problem&&rows&&(rows.length===0?<p role="status">{t.empty}</p>:<div className="table-scroll"><table>
+  {!problem&&rows&&(rows.length===0?<p role="status">{t.empty}</p>:<div className="table-scroll"><table className="list-rows">
    <thead><tr><th scope="col">{t.requestedAt}</th><th scope="col">{t.kind}</th><th scope="col">{t.subject}</th><th scope="col">{t.state}</th><th scope="col">{t.reason}</th></tr></thead>
    <tbody>{rows.flatMap((r,i)=>[<tr key={r.request_id}>
     <td>{showTime(r.requested_at)}</td><td>{words(r.kind,lang)}</td><td>{subjectLabel(r)}</td><td>{t[r.state]}</td>

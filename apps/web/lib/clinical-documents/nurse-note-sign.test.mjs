@@ -15,7 +15,7 @@ test("the nurse form never sends the nurse to the note editor",()=>{
 test("Sign is the main button and Save draft stays beside it, in English and French",()=>{
  assert.match(src,/sign:"Sign"/);
  assert.match(src,/sign:"Signer"/);
- assert.match(src,/type="submit" className="button-primary"[^>]*>\s*<FileSignature/);
+ assert.match(src,/type="submit" className="button-primary"[^>]*>\{busy&&signing\?turning:<FileSignature/);
  assert.match(src,/onClick=\{\(\)=>void save\(false\)\}/);
 });
 test("a refused signature keeps the draft and says so",()=>{
@@ -36,5 +36,6 @@ test("signing an opened draft is one command at the visit's revision, sent once 
  assert.match(s,/operation:"note\.sign"/);
  assert.match(s,/expectedRevision/);
  assert.match(s,/commandId/);
- assert.match(s,/disabled=\{busy\}/);
+ // Busy is not disabled (the button would turn grey and lose its words): the press itself is marked, and a second press returns at once.
+ assert.match(s,/if\(busy\|\|pressed\.current\)return;\n\s*pressed\.current=true;/);
 });

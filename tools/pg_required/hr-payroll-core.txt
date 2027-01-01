@@ -4,3 +4,4 @@ HrJwtHttpIntegrationTest
 HrPgIntegrationTest
 PayRegistersPgIntegrationTest
 LeavingPgIntegrationTest
+StaffRemovalPgIntegrationTest

@@ -40,9 +40,10 @@ import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,WRONG_WORD,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {sendVisit as sendVisitJob,type VisitJob} from "./visit-job";
 import {payAwaited,phoneProblem,serviceSexMismatch} from "../../../lib/consultation/desk-checks.mjs";
+import {PhoneInput} from "../../ui/PhoneInput";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
 import {CareConsentNotice} from "../../privacy/CareConsentNotice";
@@ -570,7 +571,9 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
   if(!why){setError(t.chooseReason);return;}
   if(paid&&!told){setError(w.paidNeed);return;}
   const s=stepOf(a);
-  if((s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
+  // A paid ticket ends the whole arrival, not only its place in the queue: the cashier is then shown the paid fee of the cancelled arrival and decides
+  // (no money moves by itself). A queue REMOVE alone left the arrival open and the cashier never heard of it (launch test RC-6).
+  if(!paid&&(s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
   setBusy(true);setError("");
   const r=await call("/"+a.arrivalId+"/cancel",{expectedRevision:a.revision,reason:why});
   setBusy(false);
@@ -594,6 +597,8 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  const lang=ctx.lang,points=pointsOf(ctx),patient=ctx.params.get("patient");
  const [name,setName]=useState(""),[phone,setPhone]=useState(""),[picked,setPoint]=useState<string|null>(null),point=picked??usualPoint(points),[why,setWhy]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ /** The empty fields the refusal is about (name, point, why): each says so under itself, and the refusal stands at the top of the form. */
+ const [bad,setBad]=useState<string[]>([]),fill1=(k:string)=>bad.includes(k)?WRONG_WORD[lang].fill:undefined,mend=(k:string)=>setBad(b=>b.filter(x=>x!==k));
  const command=useRef<{key:string;id:string}|null>(null);
  // A registered patient comes by the record id alone: the name is read from the registry and never travels in the address.
  useEffect(()=>{if(!patient)return;let live=true;void readMatch(patient).then(m=>{if(live)setName(m.name??"");});return()=>{live=false;};},[patient]);
@@ -605,8 +610,9 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  const asks=questions===null||!!written(questions);
  /** Checks for an open ticket, then asks for the number. The same details keep their command id, so a lost answer never gives two numbers. */
  async function add(){
-  if(!patient&&!name.trim()||!point||asks&&!why.trim()){setError(asks?t.walkNeed:t.walkNeedShort);return;}
+  if(!patient&&!name.trim()||!point||asks&&!why.trim()){setBad([!patient&&!name.trim()?"name":"",!point?"point":"",asks&&!why.trim()?"why":""].filter(Boolean));setError(asks?t.walkNeed:t.walkNeedShort);return;}
   if(phoneProblem(phone)){setError(R_WORD[lang].badPhone);return;}
+  setBad([]);
   // Someone whose visit is still open keeps that ticket; one whose visit today has ended is given a new number.
   const open=patient?arrivalsOf(ctx.day).find(a=>a.patientId===patient&&a.pointId===point&&["atCashier","waiting","called"].includes(stepOf(a))):undefined;
   if(open){onDone(null,fill(t.hadTicket,{n:ticketNo(open.queueNumber)}));return;}
@@ -624,14 +630,14 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
   command.current=null;markSaved();await ctx.read();
   onDone(r.data.created===false?null:r.data.arrivalId,r.data.created===false&&r.data.queueNumber?fill(t.hadTicket,{n:ticketNo(r.data.queueNumber)}):undefined);
  }
- return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+ return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>} actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
-  <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
-  <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
-  <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
+  <Field label={t.fullName} error={fill1("name")}><input className="in" value={name} onChange={e=>{setName(e.target.value);mend("name");}} autoComplete="off" readOnly={!!patient}/></Field>
+  <Field label={t.phoneOpt} error={error===R_WORD[lang].badPhone?error:undefined}><PhoneInput className="in" lang={lang} value={phone} onValueChange={setPhone} data-reception-field="phone"/></Field>
+  <Field label={t.service} error={fill1("point")}><select className="in" value={point} onChange={e=>{setPoint(e.target.value);mend("point");}}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
-  {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
- </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
+  {asks?<Field label={t.visitReason} error={fill1("why")}><input className="in" value={why} onChange={e=>{setWhy(e.target.value);mend("why");}} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
+ </FormCard></Card>;
 }
 /* ---------------- Visit today: service, reason, visit type and payment, and one press ---------------- */
 const VISIT_WORD={
@@ -712,18 +718,18 @@ function useVisitChoice(ctx:DeskCtx,ticket:Arrival|null){
 }
 type VisitChoice=ReturnType<typeof useVisitChoice>;
 /** The fields of a visit. A list with one entry is not asked; the reason for paying later shows only when that is chosen. */
-function VisitFields({ctx,t,visit:v,patient,sex}:{ctx:DeskCtx;t:T;visit:VisitChoice;patient:string|null;/** The patient's recorded sex, when it is known here: a service for the other sex is said (R1). */sex?:string|null}){
+function VisitFields({ctx,t,visit:v,patient,sex,wrong}:{ctx:DeskCtx;t:T;visit:VisitChoice;patient:string|null;/** What is wrong with the field of this id (rx-visit-point, rx-visit-why), shown under it. */wrong?:(id:string)=>string|undefined;/** The patient's recorded sex, when it is known here: a service for the other sex is said (R1). */sex?:string|null}){
  const lang=ctx.lang,points=pointsOf(ctx),{asks}=v,own=v.ticket&&!points.some(p=>p.pointId===v.ticket!.pointId)?v.ticket:null;
  const room=points.find(p=>p.pointId===v.point),named=room?[room.nameEn,room.nameFr,room.department]:own&&own.pointId===v.point?[own.pointNameEn,own.pointNameFr]:[];
  const wrongSex=serviceSexMismatch(sex,...named);
  const earlier=useEarlierVisits(patient),seen=earlier?.visits.find(x=>x.pointId===v.point)??null;
  return <>
   <div className="cx-fields">
-   {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service+" *"}><select id="rx-visit-point" className="in" value={v.point} aria-required="true" onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
+   {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service+" *"} error={wrong?.("rx-visit-point")}><select id="rx-visit-point" className="in" value={v.point} aria-required="true" onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
     {own&&<option value={own.pointId}>{(lang==="fr"?own.pointNameFr:own.pointNameEn)||"—"}</option>}
     {points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>}
    <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={v.point} lang={lang}/>
-   {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
+   {asks?<Field label={t.visitReason} error={wrong?.("rx-visit-why")}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
    <Field label={t.visitType}><select className="in" value={v.type} onChange={e=>v.setType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
    <Field label={t.payment}><select className="in" value={v.pay} onChange={e=>v.choosePay(e.target.value)} data-reception-payment-intent>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
    {v.pay==="EMERGENCY_PAY_LATER"&&<Field label={t.payLater}><input className="in" maxLength={200} value={v.later} onChange={e=>v.setLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>}
@@ -775,26 +781,26 @@ const PASS_WORD={
   failed:"Non enregistré. Vérifiez le réseau et réessayez.",denied:"Votre fonction ne permet pas cette étape."}} as const;
 /** A pass for a visitor, given at the desk and shown at the gate. The longest visit is the hospital's setting; it comes with the list of passes. */
 function VisitorPassForm({t,lang,onGiven,onClose}:{t:T;lang:Lang;onGiven:(p:Pass)=>void;onClose:()=>void}){
- const w=PASS_WORD[lang],[v,setV]=useState({name:"",phone:"",going:"",hours:""}),[longest,setLongest]=useState(24),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const writing:Writing=useRef<Writing["current"]>(null),set=(k:keyof typeof v)=>(x:string)=>{setV(s=>({...s,[k]:x}));setError("");};
+ const w=PASS_WORD[lang],[v,setV]=useState({name:"",phone:"",going:"",hours:""}),[longest,setLongest]=useState(24),[busy,setBusy]=useState(false),[error,setError]=useState(""),[bad,setBad]=useState("");
+ const writing:Writing=useRef<Writing["current"]>(null),set=(k:keyof typeof v)=>(x:string)=>{setV(s=>({...s,[k]:x}));setError("");setBad("");};
  useEffect(()=>{let live=true;void hrCall<{maxHours?:number}>("GET","visitors/passes").then(r=>{const n=r.ok?Number(r.data?.maxHours):0;if(live&&n>=1){setLongest(n);setV(s=>({...s,hours:s.hours||String(Math.min(4,n))}));}});return()=>{live=false;};},[]);
  async function give(){
   const hours=Number(v.hours);
-  if(!v.name.trim()){setError(w.check);return;}
-  if(!Number.isInteger(hours)||hours<1||hours>longest){setError(w.hoursHint(longest));return;}
-  setBusy(true);setError("");
+  if(!v.name.trim()){setBad("name");setError(w.check);return;}
+  if(!Number.isInteger(hours)||hours<1||hours>longest){setBad("hours");setError(w.hoursHint(longest));return;}
+  setBusy(true);setError("");setBad("");
   const r=await givePass({name:v.name.trim(),phone:v.phone.trim(),going:v.going.trim(),hours:v.hours},writing);
   setBusy(false);
   if(!r.ok){const c=r.failure.code;setError(c==="visitor_blocked"?w.blocked:c==="invalid_visitor"?w.check:r.failure.kind==="forbidden"?w.denied:w.failed);return;}
   markSaved();onGiven(r.pass);
  }
- return <Card data="visitor-pass"><FormCard title={w.title} data="visitor-pass" actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+ return <Card data="visitor-pass"><FormCard title={w.title} data="visitor-pass" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>} actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void give()} data-reception-give-pass><Check aria-hidden="true"/><span>{w.give}</span></button></>}>
-  <Field label={w.name+" *"}><input className="in" value={v.name} maxLength={120} autoComplete="off" onChange={e=>set("name")(e.target.value)}/></Field>
-  <Field label={w.phone}><input className="in" type="tel" value={v.phone} maxLength={30} autoComplete="off" onChange={e=>set("phone")(e.target.value)}/></Field>
+  <Field label={w.name+" *"} error={bad==="name"?WRONG_WORD[lang].fill:undefined}><input className="in" value={v.name} maxLength={120} autoComplete="off" onChange={e=>set("name")(e.target.value)}/></Field>
+  <Field label={w.phone}><PhoneInput className="in" lang={lang} value={v.phone} maxLength={30} onValueChange={set("phone")}/></Field>
   <Field label={w.going}><input className="in" value={v.going} maxLength={120} autoComplete="off" onChange={e=>set("going")(e.target.value)}/></Field>
-  <Field label={w.hours+" *"}><input className="in" type="number" min={1} max={longest} value={v.hours} onChange={e=>set("hours")(e.target.value)}/></Field>
- </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
+  <Field label={w.hours+" *"} error={bad==="hours"?w.hoursHint(longest):undefined}><input className="in" type="number" min={1} max={longest} value={v.hours} onChange={e=>set("hours")(e.target.value)}/></Field>
+ </FormCard></Card>;
 }
 function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts.byHour}</div>,<div key="w">{ctx.charts.byHow}</div>);}
 /** Everybody who arrived today, with the queue actions of the desk. The emergency mark is a hospital setting, on by default. */
@@ -1089,6 +1095,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [codes,setCodes]=useState<GovernedCode[]|null>(null),[msg,setMsg]=useState(""),[error,setError]=useState(""),[ok,setOk]=useState(""),[busy,setBusy]=useState(false);
  /** R6: every field to correct, in the order of the form: [the field's id, what is wrong]. All are marked and said at once, and the first is moved to. */
  const [bad,setBad]=useState<[string,string][]>([]),isBad=(id:string)=>bad.some(b=>b[0]===id)||undefined;
+ /** The words under a field: what is wrong with the field of this id, or nothing. */
+ const errOf=(id:string)=>bad.find(b=>b[0]===id)?.[1];
  /** R5: an empty consent is asked about once before the record is saved; the next press saves without it. It never holds an emergency. */
  const [csAsk,setCsAsk]=useState(false),csAsked=useRef(false);
  /** R2, R28: what was saved stands at the top of the page, and is moved to. `last`: the record just saved, and whether a visit was opened for it. */
@@ -1262,7 +1270,10 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"rel"|"kph"|"old"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
-  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} inputMode={k==="dob"?"numeric":undefined} onChange={e=>set(k)(k==="dob"?typeDateInput(v.dob,e.target.value,"date",{}):e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-invalid={isBad("rx-reg-"+k)} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+  <Field error={errOf("rx-reg-"+k)} label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} inputMode={k==="dob"?"numeric":undefined} onChange={e=>set(k)(k==="dob"?typeDateInput(v.dob,e.target.value,"date",{}):e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-invalid={isBad("rx-reg-"+k)} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+ // The one phone box: the hospital's dialling code before the number (setting m29.phone.countryCode), or Other for a number of another country.
+ const phone=(k:"ph"|"kph",label:string)=>
+  <Field label={label} error={errOf("rx-reg-"+k)}><PhoneInput id={"rx-reg-"+k} className="in" lang={lang} value={v[k]} onValueChange={set(k)} aria-invalid={isBad("rx-reg-"+k)}/></Field>;
  // R2: the page moves to what was saved (the form below is already empty for the next person); Tab goes on into the form.
  const shown=ok+"|"+(rest?rest.id+rest.left.join(";"):"");
  useEffect(()=>{const el=result.current;if(shown==="|"||!el)return;el.scrollIntoView?.({block:"center"});el.focus?.({preventScroll:true});},[shown]);
@@ -1284,25 +1295,34 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
      <Go href={deskHref("patients","patient="+encodeURIComponent(rest.id))} icon={Folder}>{w.openRecord}</Go>
      <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void goOn()} data-reception-consent-retry data-reception-finish-rest><RotateCcw aria-hidden="true"/><span>{w.finish}</span></button></Row></div>}
   </div>}
+  {/* What is wrong (launch test, 28 Dec 2026): one line here, at the top where the page moves to the first wrong field, says how many fields are
+      concerned and is read aloud with each message; each message stands under its own field (Field error). A message about no field of this
+      form is written here in full. The boxes at the bottom of the form were below the fold. */}
+  {bad.length>0&&<div role="alert" data-reception-register-wrong=""><div className="cx-note urg" data-reception-wrong-count={bad.length}><TriangleAlert aria-hidden="true"/><span>{WRONG_WORD[lang].count(bad.length)}</span></div>
+   {bad.map(([id,said])=><p key={id+said} className={id?"visually-hidden":"cx-note urg"}>{said}</p>)}</div>}
   <Card data="who"><h2>{t.who}</h2><div className="cx-fields">
    {text("fn",t.family)}{text("gn",t.given)}{text("al",t.aka)}
-   <Field label={t.dobIs}><select id="rx-reg-bk" className="in" value={v.bk} aria-invalid={isBad("rx-reg-bk")} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="">{t.choose}</option><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
+   <Field label={t.dobIs} error={errOf("rx-reg-bk")}><select id="rx-reg-bk" className="in" value={v.bk} aria-invalid={isBad("rx-reg-bk")} onChange={e=>set("bk")(e.target.value as Reg["bk"])}><option value="">{t.choose}</option><option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.ageOnly}</option><option value="UNKNOWN">{t.unknownB}</option></select></Field>
    {/* R8: only the box that applies: the date when it is known, the age when it is estimated, neither when the birth is not known. */}
    {v.bk==="KNOWN"&&text("dob",t.dob)}{v.bk==="ESTIMATED_AGE"&&text("age",t.age,"number")}
-   <Field label={t.sex}><select id="rx-reg-sex" className="in" value={v.sex} aria-required="true" aria-invalid={isBad("rx-reg-sex")} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
-   <Field label={t.language}><select id="rx-reg-lg" className="in" value={v.lg} aria-required="true" aria-invalid={isBad("rx-reg-lg")} onChange={e=>{touchedLg.current=true;set("lg")(e.target.value as Reg["lg"]);}}><option value="">{t.choose}</option><option value="en">{t.english}</option><option value="fr">Français</option></select></Field>
+   <Field label={t.sex} error={errOf("rx-reg-sex")}><select id="rx-reg-sex" className="in" value={v.sex} aria-required="true" aria-invalid={isBad("rx-reg-sex")} onChange={e=>set("sex")(e.target.value as Reg["sex"])}><option value="">{t.choose}</option><option value="female">{t.female}</option><option value="male">{t.male}</option></select></Field>
+   <Field label={t.language} error={errOf("rx-reg-lg")}><select id="rx-reg-lg" className="in" value={v.lg} aria-required="true" aria-invalid={isBad("rx-reg-lg")} onChange={e=>{touchedLg.current=true;set("lg")(e.target.value as Reg["lg"]);}}><option value="">{t.choose}</option><option value="en">{t.english}</option><option value="fr">Français</option></select></Field>
   </div></Card>
   <Card data="contact"><h2>{t.contact}</h2><div className="cx-fields">
-   {text("ph",t.phone,"tel")}{text("addr",t.town)}{text("kin",t.kin)}{text("rel",t.relation)}{text("kph",t.kinPhone,"tel")}
+   {phone("ph",t.phone)}{text("addr",t.town)}
+  </div>
+  {/* The next of kin is asked after the patient's own contact: its three fields stand together under their own small heading. */}
+  <h3 className="rc-group">{t.kin}</h3><div className="cx-fields">
+   {text("kin",t.kin)}{text("rel",t.relation)}{phone("kph",t.kinPhone)}
   </div>
   <PatientPicker id="rx-reg-parent" lang={lang} label={PARENT_WORD[lang].label} value={v.parent} onChange={x=>set("parent")(x)}/></Card>
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
-   <Field label={t.idDoc+(docRequired?" *":"")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} aria-invalid={isBad("rx-reg-idt")} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
+   <Field label={t.idDoc+(docRequired?" *":"")} error={errOf("rx-reg-idt")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} aria-invalid={isBad("rx-reg-idt")} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {text("old",t.oldFile)}
    {v.idt!==NO_DOCUMENT&&<>{text("idn",t.docNumber+(isDocument(v.idt)?" *":""))}{text("iss",t.issuedBy)}</>}
-   <Field label={t.consent+(consentRequired?" *":"")}><select id="rx-reg-cs" className="in" value={v.cs} aria-required={consentRequired} aria-invalid={isBad("rx-reg-cs")} aria-describedby={csAsk?"rx-reg-cs-ask":undefined} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
+   <Field label={t.consent+(consentRequired?" *":"")} error={errOf("rx-reg-cs")}><select id="rx-reg-cs" className="in" value={v.cs} aria-required={consentRequired} aria-invalid={isBad("rx-reg-cs")} aria-describedby={csAsk?"rx-reg-cs-ask":undefined} onChange={e=>set("cs")(e.target.value)} data-reception-consent><option value="">{t.choose}</option><option value="given">{t.consents[0]}</option><option value="relative">{t.consents[1]}</option><option value="notpossible">{t.consents[2]}</option><option value="refused">{t.consents[3]}</option></select></Field>
   </div></Card>
-  {withVisit&&<Card data="visit-today"><h2>{w.title}</h2><VisitFields ctx={ctx} t={t} visit={visit} patient={null} sex={v.sex}/></Card>}
+  {withVisit&&<Card data="visit-today"><h2>{w.title}</h2><VisitFields ctx={ctx} t={t} visit={visit} patient={null} sex={v.sex} wrong={id=>(id==="rx-visit-point"?!visit.point:!visit.why.trim())?errOf(id):undefined}/></Card>}
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
    <label className="rc-tick"><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label>
@@ -1311,7 +1331,6 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
      <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?"≈ "+m.age:"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
      <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>}</div>}
   {waiting&&<Note icon={Clock} tone="warn" role="status">{t.searchWaiting}</Note>}
-  {bad.length>0&&<div role="alert" data-reception-register-wrong="">{bad.map(([id,said])=><p key={id+said} className="cx-note urg">{said}</p>)}</div>}
   {csAsk&&<div id="rx-reg-cs-ask" data-reception-consent-ask=""><Note icon={CircleHelp} tone="warn" role="alert">{rw.consentAsk}</Note></div>}
   {error&&!rest&&<p className="cx-note urg" role="alert">{error}</p>}
   <Row end><button type="button" className="button-secondary" disabled={!!rest} onClick={()=>{setV(reg0);setMsg("");setError("");setOk("");setBad([]);setCsAsk(false);setLast(null);csAsked.current=false;visit.clear();}}><Eraser aria-hidden="true"/><span>{t.clear}</span></button>
@@ -2074,7 +2093,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
   if(!r.ok){setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?answerLostText(ctx.lang):t.msgRefused+t.unknown);return;}
   markSaved();onDone(t.msgSent);
  }
- return <div data-reception-card="compose"><FormCard title={replying?t.reply:t.newMessage} data="compose"
+ return <div data-reception-card="compose"><FormCard title={replying?t.reply:t.newMessage} data="compose" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>}
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void sendMsg()} data-reception-send-message><Send aria-hidden="true"/><span>{t.send}</span></button></>}>
   {!replying&&<><Field label={t.to}><select className="in" value={dest} disabled={!!to||staff.phase!=="ready"} onChange={e=>{setDest(e.target.value);setError("");}} data-reception-msg-to>
@@ -2084,7 +2103,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
   </select></Field>
   <Field label={t.subject}><input className="in" value={subj} onChange={e=>{setSubj(e.target.value);setError("");}} autoComplete="off" data-reception-msg-subject/></Field></>}
   <Field label={t.message} wide><textarea className="in" value={body} onChange={e=>{setBody(e.target.value);setError("");}} data-reception-msg-body/></Field>
- </FormCard><Said text={said}/>{error&&<p className="cx-note urg" role="alert">{error}</p>}{staff.phase==="failed"&&!replying&&<p className="g" role="status">{t.staffFailed}</p>}</div>;
+ </FormCard><Said text={said}/>{staff.phase==="failed"&&!replying&&<p className="g" role="status">{t.staffFailed}</p>}</div>;
 }
 /** The drawing's STATES card for the pages below: Loading, No connection (a failed read), signed out (401) or Not allowed, each with Retry. */
 /** offline: what to do when this page cannot be read; without it the drawn sentence about the paper queue list, which only fits the queue. */
@@ -2274,7 +2293,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   intent.current=null;markSaved();onDone(t.taskAdded,tkStr(r.data.taskId).toLowerCase());
  }
- return <div data-reception-card="task-add"><FormCard title={t.addTaskTitle} data="task-add"
+ return <div data-reception-card="task-add"><FormCard title={t.addTaskTitle} data="task-add" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>}
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy||(fixed&&!preset)} aria-busy={busy||undefined} onClick={()=>void submit()} data-reception-add-task-submit><Check aria-hidden="true"/><span>{t.save}</span></button></>}>
   <Field label={t.whatTodo}><input className="in" type="text" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} autoComplete="off" data-reception-task-what/></Field>
@@ -2289,7 +2308,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
    <option value="">{t.choose}</option><option value="today">{t.dueTodayOpt}</option><option value="tomorrow">{t.dueTomorrow}</option><option value="week">{t.dueWeek}</option></select></Field>
   <Field label={t.priority}><select className="in" value={priority} onChange={e=>setPriority(e.target.value)}>
    <option value="">{t.choose}</option><option value="ROUTINE">{t.normal}</option><option value="URGENT">{t.high}</option></select></Field>
- </FormCard><Said text={said}/>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>;
+ </FormCard><Said text={said}/></div>;
 }
 /**
  * The nursing-service tasks (M10) shown in the one drawn Tasks list. On opening: the tasks given to this person, those this person gave
@@ -2527,11 +2546,11 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
      // The drawn sheet prints the table and, under it, the two figures of the desk.
      facts:[[x.waitingDesk,nowAt("toConfirm","atCashier")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
   <Said text={said}/>
-  {showForm&&<div data-reception-card="handover-add"><FormCard title={t.addNoteTitle} data="handover-add"
+  {showForm&&<div data-reception-card="handover-add"><FormCard title={t.addNoteTitle} data="handover-add" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>}
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
     <button type="button" className="button-primary" disabled={busy==="new"} onClick={()=>void addNote()} data-reception-handover-save><Check aria-hidden="true"/><span>{t.save}</span></button></>}>
    <Field label={t.note} wide><textarea className="in" maxLength={NOTE_MAX} value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
-  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
+  </FormCard></div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {failed||!read?<StateCard phase={failed||"loading"} t={t} offline={t.stReadFailed} retry={()=>void load()}/>
    :<List rows={rows} cols={cols} rowKey={n=>n.noteId} lang={ctx.lang} empty={t.noHandover} data="handover" search={n=>[n.body,nameOf(n)].join(" ")}
@@ -2599,13 +2618,13 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  return <>
   <Head icon={AlertOctagon} title={t.incidents} sub={t.incidentsSub} acts={<><RegisterComplaint lang={lang}/><button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-report-incident><AlertOctagon aria-hidden="true"/><span>{t.report}</span></button></>}/>
   <Said text={said}/>
-  {showForm&&<div data-reception-card="incident-add"><FormCard title={t.reportTitle} data="incident-add"
+  {showForm&&<div data-reception-card="incident-add"><FormCard title={t.reportTitle} data="incident-add" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>}
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
     <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void submit()} data-reception-incident-send><Check aria-hidden="true"/><span>{t.sendReport}</span></button></>}>
    <Field label={t.kind}><select className="in" value={kind} onChange={e=>{setKind(e.target.value);setError("");}} data-reception-incident-kind><option value="">{t.choose}</option>{INC_KINDS.map(([k])=><option key={k} value={k}>{t[k]}</option>)}</select></Field>
    <Field label={t.severity}><select className="in" value={sev} onChange={e=>{setSev(e.target.value);setError("");}} data-reception-incident-sev><option value="">{t.choose}</option>{INC_SEVS.map(([k,c])=><option key={c} value={c}>{t[k]}</option>)}</select></Field>
    <Field label={t.whatHappened} wide><textarea className="in" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} data-reception-incident-what/></Field>
-  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
+  </FormCard></div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {read.failed||read.rows===null?<StateCard signedOut={read.failed&&read.status===401} phase={!read.failed?"loading":[401,403,404].includes(read.status??0)?"denied":"failed"} t={t} offline={t.stReadFailed} retry={()=>setTick(n=>n+1)}/>
    :<List rows={rows} cols={cols} rowKey={r=>r.id} lang={lang} empty={t.incNone} data="incidents" sel={picked} onSel={setPicked} search={r=>[incidentNo(r),kindWord(r.category,t),r.description].join(" ")}

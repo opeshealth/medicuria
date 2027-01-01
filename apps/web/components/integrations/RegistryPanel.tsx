@@ -6,7 +6,7 @@ import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
-import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,PanelAction,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,PanelAction,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {messageName,refusal,statusTone,word} from "./labels";
 import styles from "../../app/workforce/integrations/integrations.module.css";
@@ -82,6 +82,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
  },[]);
  useEffect(()=>{void refresh();},[refresh]);
  useAutoRefresh(refresh,!busy&&state!=="signin"&&state!=="forbidden");
+ /** The form open in front of the lists: a new message type, or the sending of an approved replay. Each opens from the head of its list. */
+ const [front,setFront]=useState<null|"type"|"delivery">(null);
  const run=async(path:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice("");setSaved("");
@@ -92,7 +94,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
    await refresh();
    // Only what the service reported is shown; an answer with neither a state nor a count is not presented as done.
    if(!r.data?.status&&typeof r.data?.claimed!=="number"){setNotice(t.denied+refusal("invalid_response",lang));return;}
-   setSaved(t.done+(r.data.status?word(lang,r.data.status):t.claimed+r.data.claimed));
+   setFront(null);setSaved(t.done+(r.data.status?word(lang,r.data.status):t.claimed+r.data.claimed));
   }finally{setBusy(false);}
  };
  const typeBad={eventType:!code.test(eventType),adapter:!!adapter&&!code.test(adapter)};
@@ -147,7 +149,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
   {state==="error"&&<StateMessage kind="error" message={t.error} onRetry={()=>void refresh()} lang={lang}/>}
  </Panel>;
  return <>
-  <Panel title={t.registry} description={t.noAdapter.replace("{tries}",tries)} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
+  <Panel title={t.registry} description={t.noAdapter.replace("{tries}",tries)} action={<div className="button-row" data-head-actions="">
+    <button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice("");setSaved("");setFront("type");}}><Plus aria-hidden="true"/>{t.newType}</button>
+    <PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction></div>}>
    <WorklistTable caption={t.registry} rows={lists.types} rowKey={x=>x.id} state={lists.types.length?undefined:empty} columns={[
     {key:"type",label:t.eventType,render:x=>x.event_type},
     {key:"direction",label:t.direction,render:x=>word(lang,x.direction)},
@@ -157,6 +161,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
      x.status==="ACTIVE"?<Button icon={Archive} variant="danger" disabled={busy} onClick={()=>void decide(x,"retire")}>{t.retire}</Button>:"—"}]}/>
   </Panel>
   {picks.failure&&<UnreadList failure={picks.failure} reading={false}/>}
+  {!front&&<FormError message={notice}/>}{saved&&<p className={styles.status} role="status" aria-live="polite">{saved}</p>}
+  <InFrontDialog open={front==="type"} onClose={()=>setFront(null)} title={t.newType} icon={Plus} lang={lang} busy={busy}>
+  {front==="type"&&<FormError message={notice}/>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();registerType();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.newType} columns={2}>
@@ -171,6 +178,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
    </FormSection>
    <FormActions primary={t.create} icon={<Plus aria-hidden="true"/>} busy={busy}/>
   </form>
+  </InFrontDialog>
+  <InFrontDialog open={front==="delivery"} onClose={()=>setFront(null)} title={t.delivery} icon={CalendarClock} lang={lang} busy={busy}>
+  {front==="delivery"&&<FormError message={notice}/>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();startSchedule();}}>
    <FormSection legend={t.delivery} columns={2}>
     <Field label={t.replay} lang={lang} required hint={picks.replays&&!waiting.length?t.noReplays:undefined} error={tried==="delivery"&&!replay?t.pickReplay:null}>
@@ -183,8 +193,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
     <Button icon={Send} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}>{t.dispatch}</Button>
     <Button icon={Play} disabled={busy} onClick={()=>void runDue()}>{t.runDue}</Button></>}/>
   </form>
-  <FormError message={notice}/>{saved&&<p className={styles.status} role="status" aria-live="polite">{saved}</p>}
-  <Panel title={t.schedules}>
+  </InFrontDialog>
+  <Panel title={t.schedules} action={<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>{setNotice("");setSaved("");setFront("delivery");}}><CalendarClock aria-hidden="true"/>{t.delivery}</button>}>
    <WorklistTable caption={t.schedules} rows={lists.sched} rowKey={x=>x.id} state={lists.sched.length?undefined:empty} columns={[
     {key:"message",label:t.ref,render:x=>messageOf(x.message_id)},
     {key:"status",label:t.status,render:x=>badge(x.status)},

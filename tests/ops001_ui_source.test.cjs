@@ -36,12 +36,12 @@ test("OPS001 seven exact canonical IDs mount distinct source-backed screen flows
  assert.ok(!src.includes("sessionStorage"));
  // Patient search: editing aborts the request in flight, a session reset erases every typed value and result, and the search text
  // goes to the registry proxy in the body (never the URL), uncached and without following redirects.
- assert.ok(src.includes('onChange={e=>{ctrl.current?.abort();setQuery('));
+ assert.ok(src.includes('data-live-search="" onChange={e=>{setQuery(e.target.value);search(false,e.target.value,dob);}}'));
  assert.ok(src.includes('window.addEventListener("medicuria:session-reset",erase)'));
- assert.ok(src.includes('const erase=useCallback(()=>{ctrl.current?.abort();setMatches([]);setQuery("");setDob("");setPhone("");'));
- assert.ok(src.includes('fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,'));
+ assert.ok(src.includes('const erase=useCallback(()=>{live.cancel();setMatches([]);setQuery("");setDob("");setPhone("");'));
+ assert.ok(src.includes('fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,'));
  // A patient number goes in the body too; anything else is a name.
- assert.ok(src.includes('body:JSON.stringify(patientNumberSearch(q)??{...(q?{legalName:q}:{})'));
+ assert.ok(src.includes('numbered=patientNumberSearch(q);')&&src.includes('live.type(numbered??{...(q?{legalName:q}:{})')&&src.includes('body:JSON.stringify(body)'));
 });
 test("OPS001 auth, lookup and logout Next routes are source wired to the same verified provider",()=>{
  const expected=[

@@ -94,8 +94,9 @@
 .host :global(.ph-steps) li{display:flex;gap:6px;align-items:center;list-style:none}
 .host :global(.ph-steps){flex-wrap:wrap;list-style:none}
 .t{width:100%;border-collapse:collapse;font-size:14px}
-.host .t th{text-align:left;background:var(--surface-subtle);padding:10px;font-size:12.5px;font-weight:700;color:var(--text)}
-.host .t td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:middle;background:none}
+.host .t th{text-align:left;padding:10px;font-size:12.5px;font-weight:700;color:var(--text)}
+/* The table is the model list (table.list-rows of globals.css): the row strips, their fill and the header come from there; only the padding is the drawing's. */
+.host .t td{padding:11px 10px;vertical-align:middle}
 .tWrap{overflow-x:auto;min-width:0}
 /* On a phone the plain table becomes one card for each row, like the platform list: eight columns side by side stood letter under letter. */
 @media(max-width:767px){

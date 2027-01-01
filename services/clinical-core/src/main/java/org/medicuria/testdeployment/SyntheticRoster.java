@@ -31,7 +31,7 @@ import org.medicuria.security.*;
  * their approved, running jobs in the identity database, read at each request. The file always wins: a person it lists, revoked or not, is
  * never looked up elsewhere.
  */
-public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence,org.medicuria.registration.PatientRegistryHttpHandler.Posture {
+public final class SyntheticRoster implements TrustedSessionAdmission.FencedPrivilegeSource,org.medicuria.registration.PatientRegistryHttpHandler.Posture {
  private record Key(UUID actor,UUID tenant,UUID facility){}
  private record Grant(Set<String> capabilities,Set<UUID> patients,boolean facilityActive,boolean shiftActive,boolean revoked){}
  private static final Pattern CAP=Pattern.compile("^[a-z][a-z0-9._:-]{1,63}$");

@@ -37,6 +37,8 @@ const GET_ROUTES=[
  "my-work-totals",
  // 22 Dec: how many tasks one named person was given and finished in a period (staff file; the service asks for its own right)
  "staff-task-totals",
+ // 28 Dec: the open work one named person still holds (the Leaving page; the service asks for its own right)
+ "staff-open-work",
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
  "task-reopen-settings",
  // V1240: whether a care plan waits for another person
@@ -125,6 +127,15 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
   }
   return out;
  }
+ if(method==="GET"&&/^staff-open-work$/i.test(route)){
+  const out=new URLSearchParams();
+  for(const [k,v] of search.entries()){
+   if(out.has(k))return null;
+   if((k==="staffId"||k==="accountRef")&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
+   else return null;
+  }
+  return out;
+ }
  if(method==="GET"&&/^staff-task-totals$/i.test(route)){
   const out=new URLSearchParams();
   for(const [k,v] of search.entries()){
@@ -140,7 +151,7 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
   for(const [k,v] of search.entries()){
    if(out.has(k))return null;
    if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
-   else if(k==="scope"&&/^(mine|history|myHistory|unit|inbox)$/.test(v))out.set(k,v);
+   else if(k==="scope"&&/^(mine|history|myHistory|unit|inbox|toWard)$/.test(v))out.set(k,v);
    else if(k==="wardId"&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
    else if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(v))out.set(k,v);
    else return null;

@@ -32,7 +32,7 @@ textarea.input{resize:vertical}
 .tableWrap{display:block;width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
 /* On a phone a table that has a stacked list after it gives way to that list; a table without one scrolls inside its frame. */
 .tableWrap:has(~ .cards){display:none}
-.table{width:100%;border-collapse:collapse}
+.table{composes:list-look from global;width:100%;border-collapse:collapse}
 .table th{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);text-align:start;vertical-align:bottom}
 .table td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);vertical-align:top}
 .table tr.sel td{background:var(--selected-bg)}

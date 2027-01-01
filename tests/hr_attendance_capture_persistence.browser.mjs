@@ -150,10 +150,11 @@ try{
   groups+=8;
   await page.setViewportSize({width:1280,height:900});
  }
- await page.locator('select:has(option[value="fr"])').first().selectOption("en");await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();
+ // The form opens in front, from the button of the page head (page actions stand in the page head, never under or beside the list).
+ await page.locator('select:has(option[value="fr"])').first().selectOption("en");await page.locator("[data-head-actions]").getByRole("button",{name:"Record attendance",exact:true}).click();await page.locator("dialog[open] #ca-i").waitFor();await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();
  await page.locator("#ca-d").fill("29/11/2026");await page.locator("#ca-i").fill("29/11/2026 08:00");await page.locator("#ca-o").fill("29/11/2026 16:00");
  // Use the existing form's action, independent of localized section wording.
- const submit=page.locator("#ca-i").locator("xpath=ancestor::section[1]").getByRole("button",{name:/^(Record attendance|Enregistrer)/}).first();
+ const submit=page.locator("#ca-i").locator("xpath=ancestor::dialog[1]").getByRole("button",{name:/^(Record attendance|Enregistrer)/}).first();
  mode="network";hold={started:defer(),release:defer()};await submit.click();await hold.started.promise;
  if(process.env.ATTENDANCE_REPRO==="1"){
   const editable=await page.locator("#ca-i").isEnabled(),staffEditable=await page.getByRole("button",{name:/Beta, Fixture/}).isEnabled();assert.equal(editable,true);assert.equal(staffEditable,true);
@@ -170,7 +171,7 @@ try{
   mode="normal";await submit.click();await page.waitForFunction(()=>document.querySelector("#ca-i").value==="");assert.equal(posts.at(-1).key,posts[0].key);groups++;
   await page.locator("#ca-i").fill("29/11/2026 09:00");await page.locator("#ca-o").fill("29/11/2026 17:00");mode="network";await submit.click();await page.getByRole("alert").first().waitFor();assert.notEqual(posts.at(-1).key,posts[0].key);groups++;
   const previousKey=posts.at(-1).key;await page.getByRole("button",{name:/Beta, Fixture/}).click();await submit.click();await page.getByRole("alert").first().waitFor();assert.equal(posts.at(-1).body.staffId,B);assert.notEqual(posts.at(-1).key,previousKey);groups++;
-  await page.locator('select:has(option[value="fr"])').first().selectOption("fr");assert.equal(await page.locator("#ca-i").inputValue(),"29/11/2026 09:00");assert.equal(await page.locator("#ca-o").inputValue(),"29/11/2026 17:00");groups++;
+  await page.locator('select:has(option[value="fr"])').first().selectOption("fr",{force:true});assert.equal(await page.locator("#ca-i").inputValue(),"29/11/2026 09:00");assert.equal(await page.locator("#ca-o").inputValue(),"29/11/2026 17:00");groups++;
   if(!process.env.ATTENDANCE_SOURCE){
    access={self:false,attendant:true,workday:false};gets.length=0;
    await page.setViewportSize({width:320,height:740});

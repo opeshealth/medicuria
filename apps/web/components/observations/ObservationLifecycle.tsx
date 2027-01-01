@@ -180,14 +180,14 @@ function Chooser({e,x,lang,value,onChoose}:{e:ReturnType<typeof useEncounter>;x:
   {state==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
   {state==="failed"&&<StateMessage kind="error" message={x.listFailed} onRetry={()=>setTurn(n=>n+1)} lang={lang}/>}
   {state==="ready"&&list.length===0&&<StateMessage kind="empty" message={x.listEmpty} lang={lang}/>}
-  {list.length>0&&<div className="syn-m06-scroll"><table><caption>{x.pickRow}</caption><thead><tr><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col"><span className="visually-hidden">{x.choose}</span></th></tr></thead>
+  {list.length>0&&<div className="syn-m06-scroll"><table className="list-rows"><caption>{x.pickRow}</caption><thead><tr><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col"><span className="visually-hidden">{x.choose}</span></th></tr></thead>
    <tbody>{list.map(r=><tr key={r.id} data-chosen={r.id===value||undefined}><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{showTime(r.measuredAt)}</time></td><td>{stateLabel(r.status,lang)}</td>
-    <td><button type="button" className="button button-secondary" aria-pressed={r.id===value} onClick={()=>onChoose(r.id)}><Check aria-hidden="true"/>{x.choose}</button></td></tr>)}</tbody></table></div>}
+    <td data-action=""><button type="button" className="button button-secondary" aria-pressed={r.id===value} onClick={()=>onChoose(r.id)}><Check aria-hidden="true"/>{x.choose}</button></td></tr>)}</tbody></table></div>}
  </div>;
 }
 const measureName=(code:string,lang:string)=>{const p=PRESETS.find(q=>q[0]===code);return p?(lang==="fr"?p[3]:p[2]):code;};
 function Lineage({rows,x,lang="en"}:{rows:Row[];x:typeof t.en;lang?:string}){
- return <div className="syn-m06-scroll"><table><caption>{x.history}</caption><thead><tr><th scope="col">{x.code}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th>
+ return <div className="syn-m06-scroll"><table className="list-rows"><caption>{x.history}</caption><thead><tr><th scope="col">{x.code}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th>
   <th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.replaces}</th></tr></thead>
   <tbody>{rows.map(r=><tr key={r.id}><td>{measureName(r.code,lang)}</td><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{showTime(r.measuredAt)}</time></td><td>{stateLabel(r.status,lang)}</td><td>{r.replaces?x.isCorrection:"—"}</td></tr>)}</tbody></table></div>;
 }

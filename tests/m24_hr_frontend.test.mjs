@@ -279,7 +279,12 @@ test("nobody approves their own pay: the line is held out on the server, in the 
 test("the roster page offers its forms only to those who make rosters, and says a refusal once",()=>{
  const src=read("components/hr/Roster.tsx");
  assert.match(src,/const makes=caps\.phase!=="loading"&&caps\.can\(M24\.rosterManage\)!==false;/);
- for(const k of ["ro.new","ro.addTemplate","ro.coverage","ro.addShift"])assert.match(src,new RegExp('\\{makes&&<form [^\\n]*\\r?\\n\\s*<h3>\\{t\\("'+k.replace(".","\\.")+'"\\)\\}</h3>'),k);
+ for(const k of ["ro.addShift"])assert.match(src,new RegExp('\\{makes&&<form [^\\n]*\\r?\\n\\s*<h3>\\{t\\("'+k.replace(".","\\.")+'"\\)\\}</h3>'),k);
+ // The three forms of the page open in front of the lists from the page head (28 December): still offered only to those who make rosters.
+ for(const k of ["new","addTemplate","coverage"]){
+  assert.ok(src.includes('<InFrontDialog open={makes&&form==="'+k+'"}'),k);
+  assert.ok(src.includes('{makes&&<button type="button" className="button-'+(k==="new"?"primary":"secondary")+' b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("'+k+'");}}>'),k);
+ }
  assert.match(src,/list\.failure\?\.status===403\)return /);
  assert.match(src,/useMayRead\("hrRosters"\);if\(!may\)return null;/);
 });

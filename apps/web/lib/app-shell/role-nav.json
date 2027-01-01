@@ -5061,9 +5061,7 @@
     "scan": {
      "en": "Scan barcode",
      "fr": "Scanner un code-barres"
-    },
-    "hospitalPicker": true,
-    "sideLogo": true
+    }
    },
    "help": false,
    "sections": [
@@ -5200,9 +5198,7 @@
     "scan": {
      "en": "Scan barcode",
      "fr": "Scanner un code-barres"
-    },
-    "hospitalPicker": true,
-    "sideLogo": true
+    }
    },
    "help": false,
    "sections": [
@@ -6354,9 +6350,7 @@
     "scan": {
      "en": "Scan barcode",
      "fr": "Scanner un code-barres"
-    },
-    "hospitalPicker": true,
-    "sideLogo": true
+    }
    },
    "help": false,
    "sections": [
@@ -15250,9 +15244,7 @@
     "scan": {
      "en": "Scan barcode",
      "fr": "Scanner un code-barres"
-    },
-    "hospitalPicker": true,
-    "sideLogo": true
+    }
    },
    "help": false,
    "sections": [

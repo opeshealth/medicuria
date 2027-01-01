@@ -21,6 +21,11 @@ public final class TrustedSessionAdmission {
  }
  @FunctionalInterface public interface IdentityVerifier { Optional<VerifiedIdentity> verifyOpaqueBearer(String bearer); }
  @FunctionalInterface public interface PrivilegeSource { Optional<Privileges> forVerifiedIdentity(VerifiedIdentity identity); }
+ /**
+  * A privilege source that is its own epoch fence and gives no privileges to anybody its fence refuses. When one object is both, the fence is
+  * not asked separately: the privilege answer already holds it, and the person's rights are read once per request instead of twice.
+  */
+ public interface FencedPrivilegeSource extends PrivilegeSource,SessionEpochFence {}
  public record Privileges(Set<String> capabilities,Set<UUID> patientIds,boolean facilityActive,boolean shiftActive) {
   public Privileges {capabilities=Set.copyOf(capabilities);patientIds=Set.copyOf(patientIds);}
  }
@@ -51,7 +56,7 @@ public final class TrustedSessionAdmission {
    if(!issuer.equals(c.issuer())||!audience.equals(c.audience())||!c.mfa()||c.revoked()
       ||serverNow.isBefore(c.issuedAt())||!serverNow.isBefore(c.expiresAt())
       ||c.expiresAt().isAfter(c.issuedAt().plusSeconds(3600)))return Optional.empty();
-   if(!epochFence.current(c,serverNow))return Optional.empty();
+   if(!(epochFence==privileges&&privileges instanceof FencedPrivilegeSource)&&!epochFence.current(c,serverNow))return Optional.empty();
    var grants=privileges.forVerifiedIdentity(c);
    if(grants==null||grants.isEmpty()||!grants.get().facilityActive()||!grants.get().shiftActive())return Optional.empty();
    return Optional.of(new TrustedAccessContext(c.tenant(),c.facility(),c.actor(),c.modulesOff().left(grants.get().capabilities()),grants.get().patientIds()));

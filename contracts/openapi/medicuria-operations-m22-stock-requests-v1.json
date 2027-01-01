@@ -1709,6 +1709,405 @@
       "format": "int64"
      }
     }
+   },
+   "DepartmentStock": {
+    "type": "object",
+    "required": [
+     "unitCode",
+     "items"
+    ],
+    "properties": {
+     "unitCode": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "type": "object",
+       "required": [
+        "itemKey",
+        "name",
+        "quantity",
+        "low"
+       ],
+       "properties": {
+        "itemKey": {
+         "type": "string",
+         "description": "ITEM:<stock item id> or MED:<medicine code>, MED:~<medicine name> when the request named no code"
+        },
+        "stockItemId": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "medicineCode": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "unit": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "quantity": {
+         "type": "integer",
+         "minimum": -1000000000,
+         "description": "Below zero when doses took more than the book held (setting department_stock_dose_below_zero)"
+        },
+        "parQuantity": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "description": "The par level the stores set for this item in this unit, when there is one"
+        },
+        "low": {
+         "type": "boolean",
+         "description": "Nothing left, at or under the reorder level of the head of department, or below the par level"
+        },
+        "updatedAt": {
+         "type": "string"
+        },
+        "reorderLevel": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "description": "The level the head of department set: at or under it the article shows as low"
+        },
+        "toCount": {
+         "type": "boolean",
+         "description": "A dose took more than the book held: somebody of the department counts the article (a count ends it)"
+        },
+        "doseUnit": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "With dosePerUnit: the unit doses of this medicine are written in"
+        },
+        "dosePerUnit": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "How much of doseUnit one counted unit holds (500 with mg: a tablet of 500 mg). Without it a dose takes one unit"
+        }
+       }
+      }
+     },
+     "head": {
+      "type": "boolean",
+      "description": "The caller is the head of this department and may set the levels of its articles"
+     }
+    }
+   },
+   "DepartmentStockMovement": {
+    "type": "object",
+    "required": [
+     "movementId",
+     "itemKey",
+     "name",
+     "kind",
+     "quantity",
+     "balanceAfter",
+     "actorId",
+     "recordedAt"
+    ],
+    "properties": {
+     "movementId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "itemKey": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "unit": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "RECEIVED",
+       "USED",
+       "RETURNED",
+       "EXPIRED",
+       "ADJUSTED",
+       "CORRECTED"
+      ],
+      "description": "CORRECTED: the correction of a dose (the opposite line of a dose entered in error, or the difference of an amended dose)"
+     },
+     "quantity": {
+      "type": "integer",
+      "description": "The change of the quantity held: above zero for a delivery, below zero for a use, a return and a disposal, the difference for a count"
+     },
+     "balanceAfter": {
+      "type": "integer",
+      "minimum": -1000000000,
+      "description": "What the department held after this line; below zero only after a dose"
+     },
+     "reference": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The request the delivery belongs to (REQ-0001, SR-001)"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "actorId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Who wrote the line; the staff directory gives the name"
+     },
+     "recordedAt": {
+      "type": "string"
+     },
+     "doseId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The dose that wrote this line by itself (USED) or whose correction did (CORRECTED); actorId is then the nurse"
+     },
+     "patientLabel": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The hospital number of the patient of that dose"
+     },
+     "wardCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The ward the patient was in"
+     },
+     "shortBy": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How much a dose could not take because the book was empty and may not go below zero"
+     }
+    }
+   },
+   "NewDepartmentStockMovement": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "itemKey",
+     "kind",
+     "quantity",
+     "commandId"
+    ],
+    "properties": {
+     "itemKey": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "USED",
+       "RETURNED",
+       "EXPIRED",
+       "ADJUSTED"
+      ]
+     },
+     "quantity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "How many were used, sent back or thrown away (1 or more); for ADJUSTED the quantity counted (0 or more)"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "DepartmentStockArticleSettings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "itemKey"
+    ],
+    "properties": {
+     "itemKey": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "reorderLevel": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "At or under it the article shows as low; null: no level"
+     },
+     "doseUnit": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "Set together with dosePerUnit, or both null"
+     },
+     "dosePerUnit": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 1000000000,
+      "description": "How much of doseUnit one counted unit holds, at most six decimals"
+     }
+    }
+   },
+   "DepartmentStockDose": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "sourceEventId",
+     "doseId",
+     "seq",
+     "kind"
+    ],
+    "properties": {
+     "sourceEventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The event of the clinical service; equal to the Idempotency-Key"
+     },
+     "doseId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0: the dose given. 1 and up: the number of its correction"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "GIVEN",
+       "ENTERED_IN_ERROR",
+       "AMEND"
+      ]
+     },
+     "patientRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "patientNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 80,
+      "description": "The hospital number of the patient"
+     },
+     "nurse": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "Who gave or corrected the dose"
+     },
+     "wardCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 32
+     },
+     "wardName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 240
+     },
+     "medicineCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 160,
+      "description": "The formulary entry of the medicine"
+     },
+     "medicineName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 240
+     },
+     "doseValue": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The dose as a decimal number in text, exact; for a correction only when it changed"
+     },
+     "doseUnit": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40
+     }
+    }
+   },
+   "DepartmentStockDoseResult": {
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "WRITTEN",
+       "DUPLICATE",
+       "NOT_OURS",
+       "UNCHANGED"
+      ]
+     }
+    }
    }
   }
  },
@@ -4527,6 +4926,542 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/operations/M22/stores/department-stock/{unitCode}": {
+   "get": {
+    "operationId": "DepartmentStockApi_get_department_stock",
+    "tags": [
+     "DepartmentStockApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "description": "What one department holds now (V1850): every article it received, a stock item of the stores or a medicine of a medicine request, with the quantity held, the par level where one is set, and low (nothing left, or below the par level).",
+    "x-java-controller": "DepartmentStockApi",
+    "x-required-permission": "m22:request + membership of the unit; the stock office (m22:read|m22:approve|m22:reserve|m22:issue|m22:configure) reads every unit",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DepartmentStock"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M22/stores/department-stock/{unitCode}/movements": {
+   "get": {
+    "operationId": "DepartmentStockApi_get_department_stock_movements",
+    "tags": [
+     "DepartmentStockApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "description": "The stock book of one department, newest first: RECEIVED (a confirmed delivery, with the number of its request), USED, RETURNED, EXPIRED ADJUSTED (a count) and CORRECTED (the correction of a dose), each with who, when and the quantity held afterwards. itemKey narrows it to one article. A line a dose wrote by itself names the dose, the hospital number of the patient and the ward, and its actor is the nurse.",
+    "x-java-controller": "DepartmentStockApi",
+    "x-required-permission": "m22:request + membership of the unit; the stock office (m22:read|m22:approve|m22:reserve|m22:issue|m22:configure) reads every unit",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     },
+     {
+      "name": "itemKey",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200,
+       "pattern": "^(ITEM|MED):.{1,190}$"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "description": "Rows to skip: the next page starts after the rows already read",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100000,
+       "default": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DepartmentStockMovement"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "DepartmentStockApi_post_department_stock_movements",
+    "tags": [
+     "DepartmentStockApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepartmentStockApi",
+    "x-required-permission": "m22:request + membership of the unit",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewDepartmentStockMovement"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DepartmentStockMovement"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown article.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "description": "A member of the department writes what happened to an article it holds: USED, RETURNED (sent back to the stores), EXPIRED (thrown away) or ADJUSTED (counted). Exactly once per commandId. 404 not_found: the department never received this article. 422 insufficient_department_stock: the line takes more than the department holds, it counts first. 422 short_reason_required: a return, a disposal and a count that changes the figure need a note of 5 characters or more. The book is only ever added to.",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/department-stock/{unitCode}/article-settings": {
+   "post": {
+    "operationId": "DepartmentStockApi_post_department_stock_article_settings",
+    "tags": [
+     "DepartmentStockApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepartmentStockApi",
+    "x-required-permission": "m22:request + head of the unit",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DepartmentStockArticleSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "itemKey"
+         ],
+         "properties": {
+          "itemKey": {
+           "type": "string"
+          },
+          "reorderLevel": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "doseUnit": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "dosePerUnit": {
+           "type": [
+            "number",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown article.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "description": "The head of the department sets, for one article it holds, the level under which it shows as low and how much of the dose unit one counted unit holds (so a dose of 1000 mg takes two tablets of 500 mg). Sending the same values again changes nothing. Audited.",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M22/stores/department-stock/doses": {
+   "post": {
+    "operationId": "DepartmentStockApi_post_department_stock_doses",
+    "tags": [
+     "DepartmentStockApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepartmentStockApi",
+    "x-required-permission": "m22:dose_use (service principal of the clinical service; no member of staff holds it)",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DepartmentStockDose"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DepartmentStockDoseResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown article.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflicting or stale state.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable command.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "description": "For the clinical service alone (its relay of doses given, V1851): one dose given on a ward for an order the department supplies from its own stock, or one correction of it. Writes one USED line (or CORRECTED for a correction) in the book of the department of the ward, never refused for want of stock, once per dose however often it is sent. The article is the one the department holds under the medicine's code, else the one whose name reads the same, else a new article under the code. A dose takes one counted unit unless the head of department set how much one unit holds.",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The id of the clinical event; equal to sourceEventId"
+     }
+    ]
    }
   }
  }

@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-134 other contract files are in `contracts/openapi`: 134 written as OpenAPI 3.1.0.
+135 other contract files are in `contracts/openapi`: 135 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -124,6 +124,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m24-hr-v1.yaml`](../../contracts/openapi/medicuria-m24-hr-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-leaving-v1.yaml`](../../contracts/openapi/medicuria-m24-leaving-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-self-requests-v1.json`](../../contracts/openapi/medicuria-m24-self-requests-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-m24-staff-removal-v1.yaml`](../../contracts/openapi/medicuria-m24-staff-removal-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m26-nutrition-v1.yaml`](../../contracts/openapi/medicuria-m26-nutrition-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m27-mortuary-registers-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m27-mortuary-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-v1.yaml) | 3.1.0 | 1.0.0-draft |
@@ -142,7 +143,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m39-fleet-v1.yaml`](../../contracts/openapi/medicuria-m39-fleet-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m40-reliability-v1.yaml`](../../contracts/openapi/medicuria-m40-reliability-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m40-support-requests-v1.json`](../../contracts/openapi/medicuria-m40-support-requests-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-maternity-v1.json`](../../contracts/openapi/medicuria-maternity-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-maternity-v1.json`](../../contracts/openapi/medicuria-maternity-v1.json) | 3.1.0 | 1.3.0 |
 | [`medicuria-merge-check-v1.yaml`](../../contracts/openapi/medicuria-merge-check-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-ohn-exchange-v1.yaml`](../../contracts/openapi/medicuria-ohn-exchange-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-admin-records-v1.yaml`](../../contracts/openapi/medicuria-operations-admin-records-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -179,7 +180,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-registration-release-gate.yaml`](../../contracts/openapi/medicuria-registration-release-gate.yaml) | 3.1.0 | 0.14.0-draft |
 | [`medicuria-specialty-configuration-v1.json`](../../contracts/openapi/medicuria-specialty-configuration-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-specialty-planned-sessions-v1.json`](../../contracts/openapi/medicuria-specialty-planned-sessions-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-staff-signin-leaving-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-leaving-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-staff-signin-leaving-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-leaving-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-staff-signin-v1.yaml`](../../contracts/openapi/medicuria-staff-signin-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-statistics-v1.yaml`](../../contracts/openapi/medicuria-statistics-v1.yaml) | 3.1.0 | 1.0.0 |
 <!-- END GENERATED: contracts -->

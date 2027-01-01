@@ -24,6 +24,8 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 - At the end of the shift the nurse hands over. The handover is complete when the next nurse accepts it.
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
+- "Admit in labour" with a bed of the bed board admits the woman in one step (since 28 December 2026): the maternity service continues her visit in progress or opens a new one, requests and approves the admission, and gives the bed, in the same database transaction as the labour, with the ordinary bed event and audit record. She pays when she leaves; her bed days are counted like any inpatient's. A bed that is taken, kept for somebody else, not clean or out of service refuses the whole step, and another bed is chosen. The person needs only the maternity right. Where the hospital asks for a second person on admissions (`workflowRules.encounter.admission_second_person`), a ward right or a consent to admission, the labour is saved, the admission is requested with the bed proposed, and the page says what it waits for. A woman who already holds a bed keeps it and is moved with a transfer.
+- The antenatal visit also keeps the rest of a standard antenatal card, all optional (V1631): protein in the urine, haemoglobin, the dose of malaria prevention (SP) and of tetanus vaccine given that day, iron and folic acid, and how the baby lies. They are shown with each visit and on the printed record. They raise no warning of their own.
 - An incident is reported, reviewed and closed by another person (`workflowRules.incident.close_second_person`, on).
 
 ## Screens
@@ -80,6 +82,7 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `workflowRules.incident.close_second_person` | Another person closes an incident report | on | on a page |
 | `workflowRules.maternity.payment_before_planned_birth` | A planned birth is paid before the woman is received for it | off | on a page |
 | `workflowRules.maternity.payment_before_visit` | An antenatal visit is paid before it starts | off | on a page |
+| `m10.handover.wardUnacceptedMinutes` | Minutes after which a handover to the next shift that nobody accepted is told to the head nurse | 60 | on a page |
 | `workflowRules.nursing.handover_withdrawn_by_colleague` | A colleague may withdraw a handover nobody has accepted | on | on a page |
 | `workflowRules.nursing.handover_without_verified_shift` | A handover goes on without a published shift | on | on a page |
 | `workflowRules.nursing.task_rules_second_person` | Another person activates the nursing task rules | on | on a page |
@@ -98,6 +101,7 @@ How settings work: [configuration](../04-configuration.md).
 <!-- END FROM MODULE-MAP -->
 - Uses encounters (M04), medicines (M08, M09) and orders (M11, M12).
 - A caesarean decided in labour is sent to theatre (M14).
+- A woman admitted in labour gets her visit from M05 (`longitudinal.api.LabourVisit`) and her bed from M04 (`facility.api.LabourBed`), both on the connection of the labour's own transaction. Billing reads her stay from the bed assignments, as for every admission.
 - Reminders and reports to the doctor go through notifications (M37). The published shift comes from human resources (M24).
 
 ## Done when
@@ -105,9 +109,11 @@ How settings work: [configuration](../04-configuration.md).
 - [ ] A nurse opens a patient of the ward, writes a care plan and records a task as done and another as not done with its reason.
 - [ ] At the end of a shift the nurse hands the ward over. The colleague of the next shift accepts it and sees the open tasks and the doses still to give.
 - [ ] A nurse who is not the named receiver is refused when they try to accept the handover.
+- [ ] A handover given to the next shift of the ward is seen by two nurses of that shift; one accepts it, the other reads who took it, and the giver cannot accept her own.
 - [ ] The patient wristband and the care plan are printed on the hospital's printer with the right name.
 - [ ] A midwife records a pregnancy, labour readings and a birth. The baby has its own record, and the birth notification and the baby wristband are printed.
 - [ ] A caesarean asked for on the labour page appears in theatre, and a labour reading outside the limits reaches the doctor.
+- [ ] A midwife admits a woman in labour to a free bed: the bed board shows her at once, a second midwife who chooses the same bed is refused, and the cashier sees her bed days.
 - [ ] An incident is reported by one person and closed by another. The person who reported it cannot close it.
 - [ ] The same work is done once in French. On a phone, a nurse records a task and accepts a handover.
 
@@ -116,8 +122,14 @@ How settings work: [configuration](../04-configuration.md).
 - The vaccine calendar must be entered by the hospital.
 - The limits for labour, blood pressure and blood loss are starting values. The hospital's clinical lead must confirm them.
 - Nobody has the job "midwife": midwives use the Nurse job.
+- **Handover to the next shift of the ward (written 28 December 2026, not yet checked: the Java was not compiled, the tests with a database were not run, nothing was seen on the demo).** In "Write handover" the receiver is "The next shift of <ward>" (the default) or a named nurse; the database keeps exactly one of the two (V1642). Every nurse whose shift runs on that ward sees it first in "Notes to accept"; one presses Accept, and the others and the giving nurse then read who took it and when. Nobody accepts their own, and a ward handover is never sent back. One that nobody accepted after `m10.handover.wardUnacceptedMinutes` (60 minutes after it was given) is marked Late and told once to the head nurse who planned the running shift, else to the nurses of the ward and the giver.
+- Still naming one person: the handover from "today's ward round", the whole-ward handover in one press and the older side panel of the work list. A ward with no shift plan running keeps nobody out: any nurse with the right to accept may take the handover (fixed behaviour, not a setting). The older database guards of the second-person and shift checks (V610 to V612) compare with a named receiver and let a ward handover pass; the service checks them. The staff phone has no handover screen.
 - The maternity pages are not in the side menu. They open from "All my pages".
 - Growth reference curves for children and live monitor readings are not built.
+- Admission in labour with its bed, and the antenatal card fields, are written with their tests for a real PostgreSQL database (`LabourAdmissionPgIntegrationTest`, `AntenatalCardPgIntegrationTest`); they have not yet been seen working on the demo.
+- A low haemoglobin or protein in the urine is recorded but not warned about: the hospital has not chosen limits for them.
+- The midwife has no home page of her own: "My work" opens the shared page, and the job opens on the labour ward.
+- An emergency caesarean cannot be booked while the theatre's rooms and procedures are not set up and approved.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 - Launch test repairs of 28 December 2026, written and not yet checked on the demo: "Hand over to" and the task forms list nursing staff only (by job title; everybody when no title names a nursing job); the ward worklist shows the release sentence only when the module is refused; "Vital signs due" opens the list. A receiver "the next shift of this ward" is not built: it needs the published roster.
 

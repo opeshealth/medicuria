@@ -49,6 +49,7 @@ test("the pharmacy lists tell a failed read from an empty one, and both page fam
 test("the pharmacy home: medicine names come from the whole list and the page is laid out at its size before it is seen",()=>{
  const home=read("components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),css=read("components/dashboards/diagnostics/pharmacy-home.module.css");
  assert.match(home,/function useDrawnZoom[\s\S]{0,400}useLayoutEffect/);
- assert.match(css,/container-type:inline-size/);assert.match(css,/zoom:clamp\(\.5,tan\(atan2\(100cqw,1378px\)\),1\.4\)/);
+ assert.match(css,/container-type:inline-size/);// Owner, 28 December 2026: the page is no longer zoomed to the window; the cards take the width of the home (.phFit) and any zoom is held at 1.
+ assert.doesNotMatch(css,/zoom:clamp/);assert.match(css,/\.phCanvas\{grid-template-columns:repeat\(24,minmax\(0,1fr\)\);width:auto;height:auto;zoom:1!important\}/);
  assert.match(css,/\.phHome \.phQuick \.phQTile:nth-child\(n\)\{width:auto/,"equal tiles where nothing is drawn");
 });

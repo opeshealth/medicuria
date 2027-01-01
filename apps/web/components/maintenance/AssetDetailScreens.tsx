@@ -12,7 +12,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
-import {facilityInputToIso,FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,Field as KitField,InFrontDialog,RequiredNote} from "../dashboards/kit";
 import {useIntentCall} from "../../lib/operations/use-intent-call";
 
 /**
@@ -98,8 +98,9 @@ function Gate({phase}:{phase:Phase}){
  if(phase==="unavailable")return <p role="alert">{T.unavailable}</p>;
  return null;
 }
-function Section({id,title,children}:{id:string;title:string;children:ReactNode}){
- return <section className={styles.opsPanel} aria-labelledby={id}><h4 id={id}>{title}</h4>{children}</section>;
+/** action: the button that adds to this section's list. It stands in the section head, right of the title, never under the list. */
+function Section({id,title,action,children}:{id:string;title:string;action?:ReactNode;children:ReactNode}){
+ return <section className={styles.opsPanel} aria-labelledby={id}>{action?<div className={styles.opsHeader}><div><h4 id={id}>{title}</h4></div>{action}</div>:<h4 id={id}>{title}</h4>}{children}</section>;
 }
 type Choice=string|{code:string;label:string};
 const SETTINGS="/api/operations/proxy/M23/facility-settings";
@@ -171,7 +172,10 @@ function Holds({assetId,call:rawCall,onChanged}:{assetId:string;call:Call;onChan
  const [place,setPlace]=useState({kind:"",reasonCode:"",noticeRef:""});
  const [rel,setRel]=useState<Record<string,string>>({});
  const placing=useAction(bump);const releasing=useAction(bump);
- return <Section id="m23d-holds" title={t("asset.safetyStatusAndRestrictions")}>
+ /** The form that places a hold, open in front of the list. */
+ const [placeOpen,setPlaceOpen]=useState(false);
+ return <Section id="m23d-holds" title={t("asset.safetyStatusAndRestrictions")}
+  action={<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>setPlaceOpen(true)}><ShieldAlert aria-hidden="true"/>{t("asset.placeSafetyHold")}</button>}>
   <Gate phase={phase}/>
   {phase==="ready"&&(data||[]).length>=100&&<p role="alert">{x.moreHolds}</p>}
   {phase==="ready"&&(mine.length===0?<p>{t("asset.noActiveSafetyHold")}</p>:
@@ -184,18 +188,22 @@ function Holds({assetId,call:rawCall,onChanged}:{assetId:string;call:Call;onChan
      <button type="submit" className="button" disabled={releasing.busy||!(rel[id]||"").trim()}><Unlock aria-hidden="true"/>{t("asset.releaseHold")}</button>
     </form></li>;})}</ul>)}
   <Live notice={releasing.notice}/>
+  <Live notice={placeOpen?"":placing.notice}/>
+  <InFrontDialog open={placeOpen} onClose={()=>setPlaceOpen(false)} title={t("asset.placeSafetyHold")} icon={ShieldAlert} lang={lang==="fr"?"fr":"en"} busy={placing.busy}>
   <form className="form-stack" noValidate aria-label={t("asset.placeHoldAria")} onSubmit={e=>{e.preventDefault();placing.run(async()=>{
     await call(base+"assets/"+assetId+"/holds",{method:"POST",body:{...place,noticeRef:place.noticeRef.trim(),commandId:uuidV4()}});
-    setPlace({kind:"",reasonCode:"",noticeRef:""});
+    setPlace({kind:"",reasonCode:"",noticeRef:""});setPlaceOpen(false);
    },t("asset.holdPlaced"));}}>
    <div className={styles.opsFields}>
     <Field id="m23d-hold-kind" label={t("asset.holdKind")} value={place.kind} onChange={x=>setPlace(o=>({...o,kind:x}))} options={HOLD_KINDS} required/>
     <Field id="m23d-hold-reason" label={t("asset.reason")} value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={holdReasons} required/>
     <Field id="m23d-hold-notice" label={t("asset.noticeReferenceUnverifiedPointer")} value={place.noticeRef} onChange={x=>setPlace(o=>({...o,noticeRef:x}))} required/>
    </div>
-   <button type="submit" className="button" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}><ShieldAlert aria-hidden="true"/>{t("asset.placeSafetyHold")}</button>
-   <Live notice={placing.notice}/>
+   <p className={styles.caption}>{t("asset.aHoldBlocksActivationAnd")}</p>
+   <button type="submit" className="button-primary" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}><ShieldAlert aria-hidden="true"/>{t("asset.placeSafetyHold")}</button>
+   <Live notice={placeOpen?placing.notice:""}/>
   </form>
+  </InFrontDialog>
   <p className={styles.caption}>{t("asset.aHoldBlocksActivationAnd")}</p>
  </Section>;
 }
@@ -268,6 +276,8 @@ export function MaintenanceExecution({item,steps,call:rawCall,onChanged}:Omit<Pr
  const [s,setS]=useState({kind:"",externalRef:"",issuerName:""});
  const [k,setK]=useState({performedAt:"",nextDueAt:"",evidenceRef:""});
  const pa=useAction(bump),ca=useAction(bump),sa=useAction(bump),ka=useAction(bump);
+ /** The form that records a part, open in front of the list of parts. */
+ const [partOpen,setPartOpen]=useState(false);
  const x=EXTRA[lang==="fr"?"fr":"en"];
  const linked=String(item.fields.assetRef||"");
  const assetRead=useRead<M23Item>(call,isWo&&UUID.test(linked)?"M23/items/"+linked:null,tick);
@@ -283,14 +293,17 @@ export function MaintenanceExecution({item,steps,call:rawCall,onChanged}:Omit<Pr
    <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.asset"),UUID.test(assetRef)?assetRead.data?.fields?.title??(assetRead.phase==="loading"?T.loading:assetRead.phase==="ready"?x.unnamed:T.unavailable):f.assetRef],[t("asset.technician"),UUID.test(String(f.technicianRef||""))?x.unnamed:f.technicianRef],[t("asset.severity"),f.severity],
     [t("asset.due"),stamp(f.dueAt)],[t("asset.findingsAndWork"),f.description]]}/>
   </Section>
-  <Section id="m23x-parts" title={t("asset.partsUsed")}>
+  <Section id="m23x-parts" title={t("asset.partsUsed")}
+   action={<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>setPartOpen(true)}><PackagePlus aria-hidden="true"/>{t("asset.recordPart")}</button>}>
    <Gate phase={parts.phase}/>
    {parts.phase==="ready"&&((parts.data||[]).length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t("asset.partsUsed")}><table className={styles.opsTable}>
     <thead><tr><th scope="col">{t("asset.part")}</th><th scope="col">{t("asset.lot")}</th><th scope="col">{t("asset.qty")}</th><th scope="col">{t("asset.unit")}</th><th scope="col">{t("asset.recorded")}</th></tr></thead>
     <tbody>{(parts.data||[]).map(r=><tr key={show(r.usageId)}><td>{show(r.partRef)}</td><td>{show(r.lotRef)}</td><td>{show(r.quantity)}</td><td>{show(r.unit)}</td><td>{stamp(r.recordedAt)}</td></tr>)}</tbody></table></div>)}
+   <Live notice={partOpen?"":pa.notice}/>
+   <InFrontDialog open={partOpen} onClose={()=>setPartOpen(false)} title={t("asset.recordPart")} icon={PackagePlus} lang={lang==="fr"?"fr":"en"} busy={pa.busy}>
    <form className="form-stack" noValidate aria-label={t("asset.recordPartAria")} onSubmit={e=>{e.preventDefault();pa.run(async()=>{
      await call(base+"work-orders/"+item.id+"/parts",{method:"POST",body:{...compact(p),quantity:qty,commandId:uuidV4()}});
-     setP({partRef:"",lotRef:"",quantity:"",unit:"",stockMovementRef:""});
+     setP({partRef:"",lotRef:"",quantity:"",unit:"",stockMovementRef:""});setPartOpen(false);
     },t("asset.partUsageRecorded"));}}>
     <div className={styles.opsFields}>
      <Field id="m23x-part" label={t("asset.partReference")} value={p.partRef} onChange={x=>setP(o=>({...o,partRef:x}))} required/>
@@ -299,10 +312,11 @@ export function MaintenanceExecution({item,steps,call:rawCall,onChanged}:Omit<Pr
      <Field id="m23x-unit" label={t("asset.unit")} value={p.unit} onChange={x=>setP(o=>({...o,unit:x}))} required/>
      <Field id="m23x-sm" label={t("asset.stockMovementReferenceOptionalUnverified")} value={p.stockMovementRef} onChange={x=>setP(o=>({...o,stockMovementRef:x}))}/>
     </div>
-    <button type="submit" className="button" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}><PackagePlus aria-hidden="true"/>{t("asset.recordPart")}</button>
     <p className={styles.caption}>{t("asset.recordsAReferenceOnlyStores")}</p>
-    <Live notice={pa.notice}/>
+    <button type="submit" className="button-primary" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}><PackagePlus aria-hidden="true"/>{t("asset.recordPart")}</button>
+    <Live notice={partOpen?pa.notice:""}/>
    </form>
+   </InFrontDialog>
   </Section>
   <Section id="m23x-calib" title={t("asset.calibration")}>
    {UUID.test(assetRef)?<form className="form-stack" noValidate aria-label={t("asset.recordCalibAria")} onSubmit={e=>{e.preventDefault();ka.run(async()=>{

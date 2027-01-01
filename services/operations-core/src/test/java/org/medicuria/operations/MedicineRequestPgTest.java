@@ -49,7 +49,8 @@ final class MedicineRequestPgTest {
     + "AND action='STOCK_MEDICINE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON'", Long.class, cell, facility, pharmacist));
  }
 
- /** Setting medicine_request_units: the person's units say which of them may ask, and a unit the hospital adds may ask at once. */
+ /** Setting every_department_requests_medicines (1 as shipped): every department may ask. At 0 the list medicine_request_units decides: the person's
+  *  units say which of them may ask, and a unit the hospital adds may ask at once. */
  @Test void theUnitsTheHospitalNamesMayAsk() {
   Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
   DataSource ds = new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"), System.getenv("MEDICURIA_OPS_TEST_DB_USER"), System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
@@ -60,8 +61,14 @@ final class MedicineRequestPgTest {
    requests.assignMember(actor(officer, "m22:configure"), unit, new StockRequestService.MemberRequest(pharmacist, "REQUESTER", UUID.randomUUID()));
   var me = actor(pharmacist, "m22:request");
   var ward = new MedicineRequestService.NewMedicineRequest("NURSING_WARD", null, "Synthetic medicine", 2, null, UUID.randomUUID());
+  assertEquals(Map.of("PHARMACY", true, "NURSING_WARD", true), mayAsk(requests, me));
+  assertEquals("WAITING", s.create(me, new MedicineRequestService.NewMedicineRequest("NURSING_WARD", null, "Synthetic medicine", 1, null, UUID.randomUUID())).get("status"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','every_department_requests_medicines','0'::jsonb,?)", cell, facility, officer);
   assertEquals(Map.of("PHARMACY", true, "NURSING_WARD", false), mayAsk(requests, me));
   assertEquals("m22_medication_item_refused", assertThrows(WorkflowViolation.class, () -> s.create(me, ward)).getMessage());
+  // PostgreSQL refuses it too, whoever writes the row.
+  assertThrows(RuntimeException.class, () -> admin().update("INSERT INTO medicuria_operations.stock_request_medicines(supply_id,cell_id,facility_id,request_no,unit_code,medicine_name,quantity,status,requested_by) "
+    + "VALUES(gen_random_uuid(),?,?,'SR-900','NURSING_WARD','Synthetic medicine',1,'WAITING',?)", cell, facility, pharmacist));
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','medicine_request_units',?::jsonb,?)", cell, facility,
     "[{\"code\":\"NURSING_WARD\",\"en\":\"Nursing ward\",\"fr\":\"Service infirmier\"}]", officer);
   assertEquals(Map.of("PHARMACY", false, "NURSING_WARD", true), mayAsk(requests, me));

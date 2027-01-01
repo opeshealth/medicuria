@@ -11,7 +11,7 @@ import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
 import {RegistryPanel} from "./RegistryPanel";
 import {refusedWith} from "../../lib/clinical/server-message";
-import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {Badge,Button,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {messageName,personName,productName,refusal,statusTone,word} from "./labels";
 import {useStaffNames,type StaffList} from "../notes/use-staff-names";
@@ -158,13 +158,15 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
  useAutoRefresh(refresh,!busy&&state!=="signin"&&state!=="forbidden");
+ /** The create form of the page: open in front of the list, from the button of the page head. */
+ const [creating,setCreating]=useState(false);
  const run=async(path:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice("");setSaved("");
   try{
    const result=await api<{id:string;status:string;version:number}>("POST",path,{body});
    if(!result.ok){setNotice(refusedWith(t.error,result.error,refusal(result.error,lang)));if(result.error==="stale_version")await refresh();return;}
-   setTried("");setFields(f=>({...initial,partnerType:f.partnerType}));
+   setTried("");setFields(f=>({...initial,partnerType:f.partnerType}));setCreating(false);
    await refresh();setSaved(t.done+" ("+word(lang,result.data.status)+")");
   }finally{setBusy(false);}
  };
@@ -255,6 +257,9 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
    <div className={styles.toolbar}>
     <OutsideShell><select value={lang} aria-label={t.language} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
+    {/* Page action: in the page head, filled; its form opens in front of the list. */}
+    {state==="ready"&&screen!=="M35-S04"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice("");setSaved("");setCreating(true);}}>
+     {screen==="M35-S06"?<RotateCcw aria-hidden="true"/>:<Plus aria-hidden="true"/>}{formTitle}</button>}
     {state==="ready"&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
    </div>
   </div>
@@ -283,7 +288,9 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
      <Button key={a.key} icon={a.icon} variant={a.danger?"danger":"secondary"} disabled={busy} onClick={()=>void act(a)}>{a.label}</Button>)}</div>}
    </div>
   </Panel>}
-  {state==="ready"&&screen!=="M35-S04"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
+  {state==="ready"&&screen!=="M35-S04"&&<InFrontDialog open={creating} onClose={()=>setCreating(false)} title={formTitle} icon={screen==="M35-S06"?RotateCcw:Plus} lang={lang} busy={busy}>
+   {creating&&<FormError message={notice}/>}
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={formTitle} columns={2}>
     {screen==="M35-S01"&&<>
@@ -312,8 +319,8 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
    </FormSection>
    {pickFailure&&screen==="M35-S03"&&<UnreadList failure={pickFailure} reading={false}/>}
    <FormActions busy={busy} busyLabel={t.busy} icon={screen==="M35-S06"?<RotateCcw aria-hidden="true"/>:<Plus aria-hidden="true"/>} primary={formTitle}/>
-  </form>}
-  {state==="ready"&&<><FormError message={notice}/>{saved&&<p className={styles.status} role="status" aria-live="polite">{saved}</p>}</>}
+  </form></InFrontDialog>}
+  {state==="ready"&&<>{!creating&&<FormError message={notice}/>}{saved&&<p className={styles.status} role="status" aria-live="polite">{saved}</p>}</>}
   {state==="ready"&&screen==="M35-S01"&&<ModuleSettingsPanel base={SETTINGS} lang={lang}/>}
   {screen==="M35-S04"&&<RegistryPanel lang={lang}/>}
   {dialog}

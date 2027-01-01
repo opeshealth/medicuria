@@ -7,7 +7,8 @@
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useCallback,useEffect,useState} from "react";
 import {Check,CircleAlert,CircleCheck,RotateCw,Send,Trash2,X} from "lucide-react";
-import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,facilityInputToIso,useConfirmDialog,type Column} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
+import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,facilityInputToIso,useConfirmDialog,type Column} from "../dashboards/kit";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {useCapabilities} from "../ui/ActionButton";
@@ -57,6 +58,8 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  /** Rules and proposals of every kind, for the first set-up; null when one of the two lists could not be read (nothing is then prepared twice). */
  const [all,setAll]=useState<{live:Live[];proposals:Proposal[]}|null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{kind:"saved"|"problem";text:string}|null>(null);
+ /** The form that proposes a rule: open in front of the lists, from the button at the top of the page. */
+ const [proposing,setProposing]=useState(false);
  const load=useCallback(async()=>{
   const [p,l]=await Promise.all([api<Proposal[]>("GET","policy-proposals",{query:{limit:200}}),api<Live[]>("GET","policy-rows")]);
   setAll(p.ok&&l.ok?{live:l.data,proposals:p.data}:null);
@@ -70,7 +73,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
   if(busy)return;
   setBusy(true);setNotice(null);
   const intent=requestIntent("POST","m15/"+route,body);
-  try{const r=await api("POST",route,{body:withCommand?{commandId:clientIntents.id(intent),...body}:body});if(withCommand)clientIntents.settle(intent,r.status);if(r.ok){setNotice({kind:"saved",text:t.ok});setFormError("");await load();}else problem(serverMessage(r.error,lang));}
+  try{const r=await api("POST",route,{body:withCommand?{commandId:clientIntents.id(intent),...body}:body});if(withCommand)clientIntents.settle(intent,r.status);if(r.ok){setNotice({kind:"saved",text:t.ok});setFormError("");setProposing(false);await load();}else problem(serverMessage(r.error,lang));}
   finally{setBusy(false);}
  };
  const propose=()=>{
@@ -111,9 +114,11 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
    <button className={ui.danger} type="button" disabled={busy} onClick={()=>void decide(p,false)}><X aria-hidden="true"/>{t.reject}</button></div>:"—"}];
  const waiting=(proposals??[]).some(p=>p.status==="PROPOSED");
  return <div className={ui.stack}>
-  <p className={ui.helper}>{t.intro}</p>
-  {kinds.includes("COMPATIBILITY")&&<p className={ui.helper}>{t.emergency}</p>}
-  <div className={ui.messages} aria-live="polite">{notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
+  <PanelHead actions={mayPropose?<HeadAction primary hook="blood-rule-propose" label={t.propose} icon={Send} onClick={()=>{setNotice(null);setFormError("");setProposing(true);}}/>:undefined}>
+   <p className={ui.helper}>{t.intro}</p>
+   {kinds.includes("COMPATIBILITY")&&<p className={ui.helper}>{t.emergency}</p>}
+  </PanelHead>
+  <div className={ui.messages} aria-live="polite">{!proposing&&notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
   {all&&<BloodFirstSetup lang={lang} live={all.live} proposals={all.proposals} onChanged={load}/>}
   <Panel title={t.waiting}>
    {proposals===undefined?<StateMessage kind="loading" message={t.loading}/>:proposals===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!proposals.length?<StateMessage kind="empty" message={t.none}/>
@@ -122,10 +127,14 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
   </Panel>
   <Panel title={t.live}>
    {live===undefined?<StateMessage kind="loading" message={t.loading}/>:live===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!live.length?<StateMessage kind="empty" message={t.none}/>
-    :<WorklistTable caption={t.live} columns={liveColumns} rows={live} rowKey={r=>r.policyId}/>}
+    :<><WorklistTable caption={t.live} columns={liveColumns} rows={live} rowKey={r=>r.policyId}/>
+     {/* A removal cites the policy it follows: the same reference the form that proposes a rule asks for. */}
+     {mayPropose&&<div className={styles.reject}><Field label={t.source} lang={lang}><input value={f.source??""} onChange={e=>set("source")(e.target.value)} autoComplete="off" spellCheck={false}/></Field></div>}</>}
   </Panel>
   {!mayPropose&&<p className={ui.helper} role="status">{lang==="fr"?"Votre poste permet de lire ces règles, pas de les proposer. Le technicien de la banque de sang les prépare.":"Your job may read these rules, not propose them. The blood bank scientist prepares them."}</p>}
-  {mayPropose&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+  {mayPropose&&<InFrontDialog open={proposing} onClose={()=>setProposing(false)} title={t.propose} icon={Send} lang={lang} busy={busy}>
+  {proposing&&notice&&<p className={ui.message} data-kind={notice.kind} role="alert"><CircleAlert aria-hidden="true"/>{notice.text}</p>}
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.propose} columns={2}>
     {kinds.length>1&&<Field label={t.kind} lang={lang} wide><select value={kind} onChange={e=>{setKind(e.target.value as Kind);setFormError("");}}>{kinds.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>}
@@ -136,7 +145,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
     <FacilityDateTimeInput label={t.until} lang={lang} required value={f.until??""} onChange={set("until")}/>
    </FormSection>
    <FormError message={formError}/>
-   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} primaryClassName={ui.secondary} busy={busy}/></form>}
+   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>}
   {dialog}
  </div>;
 }

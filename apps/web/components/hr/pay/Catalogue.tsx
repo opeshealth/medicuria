@@ -88,11 +88,10 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
    {name:"taxable",label:l("Taxable","Imposable"),type:"select" as const,required:true,options:[{value:"yes",label:l("Yes","Oui")},{value:"no",label:l("No","Non")}]}]
    :[{name:"pct",label:l("Extra, percent","Majoration, pourcentage"),type:"number" as const,required:true,min:0,max:500}]),
   {name:"why",label:l("Why","Motif"),type:"area",maxLength:300}];
- return <DwCard title={kind==="allowance"?l("Allowance types","Types"):l("Rates","Taux")}>
+ return <DwCard title={kind==="allowance"?l("Allowance types","Types"):l("Rates","Taux")} extra={/* in the card head, never under the list */!noPropose?<PayBtn label={kind==="allowance"?l("Propose a type","Proposer un type"):l("Propose a rate","Proposer un taux")} icon={Plus} need={M24.rulesManage} onClick={()=>setForm("new")}/>:undefined}>
   <ActionFail failure={cmd.failure} onReload={()=>{d.reload();cmd.clear();}}/>
   {d.phase==="failed"&&d.failure?<NotConnected reason={refusal(lang,d.failure)??""}/>:null}
   <DwTable label={kind==="allowance"?l("Allowance types","Types"):l("Rates","Taux")} keys={(d.data?.items??[]).map(x=>x.id)} cols={cols} rows={rows}/>
-  {!noPropose&&<Acts><PayBtn label={kind==="allowance"?l("Propose a type","Proposer un type"):l("Propose a rate","Proposer un taux")} icon={Plus} need={M24.rulesManage} onClick={()=>setForm("new")}/></Acts>}
   {form==="new"&&<PayForm title={kind==="allowance"?l("Propose an allowance type","Proposer un type de prime"):l("Propose an overtime rate","Proposer un taux")}
    intro={l("A second person puts it into use.","Une seconde personne le met en service.")} fields={fields} submit={t("c.send")} onClose={()=>setForm(null)}
    onSubmit={async v=>{

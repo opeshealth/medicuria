@@ -30,6 +30,7 @@ const NAMED_IN={
  "hr-payroll-core":["V009","V1520","V1562","V1563","V1564","V1565","V1566","V1567"],"analytics-core":["V016","V017"],"privacy-core":["V013"]};
 const migrations=service=>{const base="services/"+service+"/db/migration";return readdirSync(new URL("../"+base,import.meta.url)).filter(f=>NAMED_IN[service].some(n=>f.startsWith(n))).map(f=>read(base+"/"+f)).join("\n");};
 /** Clinical settings with a step of their own: proposed by one person and decided by another. */
+const hrOffNeedsTwo=read("services/hr-payroll-core/db/migration/V1567__m24_switching_a_check_off_needs_two.sql");
 const OWN_STEP={"m04.wards.isolationWarning":"POST .../{version}/decision (another person)","m04.wards.cleanBeforeReuse":"POST .../{version}/decision (another person)",
  "emergency.settings_two_person":"/emergency/settings","m09.witness.bedsidePin":"/medication-administration-policies"};
 /** Safety checks that one administrator switches, with a reason, in the audit log (AGENTS.md section 4). None of them says who may do a step. */
@@ -53,6 +54,8 @@ const guarded=s=>{
  if(k.startsWith("workflowRules."))return /(second_person|second_check|second_reader|second_review_required)$/.test(k)||looseRules.has(k.slice(14));
  if(o==="clinical-core")return choices.some(c=>c.key===k)||(k in OWN_STEP&&s.writeApi.includes(OWN_STEP[k]));
  if(WHOLE[o])return WHOLE[o][1].test(read(WHOLE[o][0]));
+ // Human resources: the database guard of V1567 knows every *_second_person_required setting by the end of its name, so a new one is held without being named.
+ if(o==="hr-payroll-core"&&k.endsWith("_second_person_required")&&hrOffNeedsTwo.includes("right(NEW.setting_key,23)<>'_second_person_required'")&&hrOffNeedsTwo.includes("CREATE TRIGGER facility_settings_off_needs_two BEFORE INSERT OR UPDATE ON medicuria_hr.facility_settings"))return true;
  return NAMED_IN[o]?migrations(o).includes(k.replace(/^programmes\./,"").replace("m17.specialty.onePersonSwitchesOn","one_person")):false;
 };
 test("every setting that protects a patient or money is loosened by two people",()=>{

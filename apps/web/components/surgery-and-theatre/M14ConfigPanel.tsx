@@ -1,7 +1,7 @@
 "use client";
 import {Archive,Check,Eye,Flame,RefreshCw,Send,Settings,ShieldCheck,Stethoscope,Clock,X,Plus,Undo2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {InFrontDialog,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Pill} from "../drawn-work/DrawnWork";
 import {NotConnected} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
@@ -80,6 +80,8 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null),[busy,setBusy]=useState(false);
   const [form,setForm]=useState({kind:"",code:"",phase:"",labelEn:"",labelFr:"",lat:false,usual:""});const [tried,setTried]=useState(false);
   const [section,setSection]=useState("rooms");
+  /** The form that adds a room or proposes an entry: open in front of the lists, from the button of the page head. */
+  const [adding,setAdding]=useState(false);
   const intents=useRef(intentKeys());
   // SY-03: only the newest read may change the lists; an older, slower reply is aborted and ignored.
   const reads=useRef(new LoadFence());
@@ -120,13 +122,14 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
    setTried(true);
    if(!kind||codeBad||labelBad||phaseBad||usualBad)return;
    void run("config",{kind,code:form.code,...(kind==="CHECKLIST_ITEM"?{phase:form.phase}:{}),labelEn:form.labelEn.trim(),labelFr:form.labelFr.trim(),requiresLaterality:kind==="PROCEDURE"&&form.lat,...(kind==="PROCEDURE"&&form.usual!==""?{usualMinutes:Number(form.usual)}:{})},
-    ()=>{setTried(false);setForm(f=>({...f,code:"",labelEn:"",labelFr:"",lat:false,usual:""}));});
+    ()=>{setTried(false);setAdding(false);setForm(f=>({...f,code:"",labelEn:"",labelFr:"",lat:false,usual:""}));});
   };
   const decide=(e:Entry,activate:boolean)=>run("config/decision",{kind:e.kind,code:e.code,activate});
   const stillNeeded=[...new Set(ALL_SCREENS.flatMap(s=>missingConfig(s,status)))];
   const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
   const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h2>{w("Theatre settings")}</h2><p>{t.intro}</p></div></div>
-   <div className="cx-acts"><button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
+   <div className="cx-acts" data-head-actions="">{state==="ready"&&mayPropose&&kinds.length>0&&<button type="button" className="button-primary b" aria-haspopup="dialog" data-head-action="m14-config-add" onClick={()=>{setNotice(null);setTried(false);setAdding(true);}}><Plus aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button>}
+    <button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
   if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
   if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;
   if(state==="unavailable")return <>{head}<StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>{setState("loading");void load();}} retryLabel={t.retry} lang={lang}/></>;
@@ -140,7 +143,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
     {mayPropose&&stillNeeded.length>0&&standard.length>0&&<button type="button" className="button-primary b" disabled={busy} onClick={()=>void runAll("config",standard.map(e=>({...e,requiresLaterality:e.requiresLaterality===true})))}><Send aria-hidden="true"/><span>{t.standard} ({standard.length})</span></button>}
     {mayDecide&&waiting.length>1&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.approveAll,message:waiting.map(label).join(" · "),confirmLabel:t.approveAll,cancelLabel:t.cancel,tone:"primary"}).then(ok=>{if(ok)void runAll("config/decision",waiting.map(e=>({kind:e.kind,code:e.code,activate:true})));})}><ShieldCheck aria-hidden="true"/><span>{t.approveAll} ({waiting.length})</span></button>}
    </div>}
-   <div role="status" aria-live="polite">{notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
+   <div role="status" aria-live="polite">{!adding&&notice&&(notice.ok?<p className="fnote">{notice.text}</p>:<StateMessage kind="error" message={notice.text}/>)}</div>
    <div className="su">
     <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" style={{justifyContent:"flex-start",textAlign:"start"}} aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
     <div className="su-body">
@@ -158,8 +161,12 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
           {mayDecide&&e.status==="ACTIVE"&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void ask({title:t.retireTitle,message:label(e)+". "+t.retireBody,confirmLabel:t.confirm,cancelLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void decide(e,false);})}><Archive aria-hidden="true"/><span>{t.retire}</span></button>}</div></td></tr>)}</tbody></table></div>}
       </div>;})}
      </section>
-     {mayPropose&&kinds.length>0&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
-      <div className="ch"><h2>{sec.id==="rooms"?w("Add a room"):t.propose}</h2></div>
+    </div>
+   </div>
+   {/* The form opens in front of the lists, from the button of the page head: none stands under a list. */}
+   {mayPropose&&kinds.length>0&&<InFrontDialog open={adding} onClose={()=>setAdding(false)} title={sec.id==="rooms"?w("Add a room"):t.propose} icon={Plus} lang={lang} busy={busy}>
+     {adding&&notice&&!notice.ok&&<StateMessage kind="error" message={notice.text}/>}
+     <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
       <p className="fnote">{lang==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       <div className="cx-fields">
        <label><span>{t.kind} *</span><select value={kind} aria-invalid={tried&&!kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
@@ -173,9 +180,8 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
        {kind==="PROCEDURE"&&<label className="chk w"><input type="checkbox" checked={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.checked}))}/> {t.laterality}</label>}
       </div>
       <div className="cx-row"><button type="submit" className="button-primary b" disabled={busy}><Send aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button></div>
-     </form>}
-    </div>
-   </div>
+     </form>
+   </InFrontDialog>}
    {dialog}
   </>;
 }

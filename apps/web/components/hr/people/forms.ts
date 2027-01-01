@@ -39,7 +39,8 @@ export function fieldOf(f:Field,lang:Lang,req?:boolean):FormField{
  if(f.type==="select")return {...base,type:"select",opts:(f.opts??[]).map(o=>[o[0],localiseCurrency(o[lang==="fr"?2:1],facilityCurrencyCode())] as [string,string])};
  if(f.type==="money"||f.type==="number")return {...base,type:"number"};
  if(f.type==="area"||f.type==="date"||f.type==="staff"||f.type==="dept")return {...base,type:f.type};
- return {...base,type:"text"};
+ // A telephone number of the drawing (applications, on-call) is typed in the one phone box, with the hospital's dialling code.
+ return {...base,type:f.k==="phone"?"tel":"text"};
 }
 /** The fields of a list's form: the drawing leaves out what is only known later, and the employee when it is the person themselves or the file is open. */
 export function formFields(c:Collection,env:Env,o:{noStaff?:boolean;only?:string[]}={}):FormField[]{
@@ -462,7 +463,7 @@ export function editDetailsSpec(env:Env,own:boolean,ctx?:DetailsCtx):FormSpec{
  const f=(k:string,label:string,type:FormField["type"]="text",req=false,opts?:[string,string][]):FormField=>({k,label,type,req,...(opts?{opts}:{})});
  const pr=ctx?.profile??null,idn=ctx?.identity??null;
  const str=(v:unknown)=>v===null||v===undefined?"":String(v);
- const contactFields=[f("phone",t("Telephone","Téléphone"),"text",true),f("email","Email"),f("address",t("Address","Adresse")),f("emergency",t("Emergency contact","Personne à prévenir"))];
+ const contactFields=[f("phone",t("Telephone","Téléphone"),"tel",true),f("email","Email"),f("address",t("Address","Adresse")),f("emergency",t("Emergency contact","Personne à prévenir"))];
  if(own)return {title:t("Edit details","Modifier"),ok:t("Save","Enregistrer"),fields:contactFields,onDone:ctx?.onDone,
   initial:{phone:str(pr?.personalPhone??pr?.workPhone),email:str(pr?.personalEmail??pr?.workEmail),address:str(pr?.addressLine),emergency:str(pr?.emergencyName)},
   run:ctx?(v,key)=>call("POST","me/profile",{key,body:{expectedVersion:typeof pr?.version==="number"?pr.version:0,

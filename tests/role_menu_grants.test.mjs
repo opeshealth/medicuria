@@ -250,6 +250,7 @@ test("a job that only looks at the anaesthesia chart or the theatre settings is 
  assert.equal(featureStatuses({})["read.theatreSettingsPropose"],"check","not known: the service answers");
  const bench=read("apps/web/components/surgery-and-theatre/M14Workbench.tsx"),panel=read("apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx");
  assert.match(bench,/caseDialog\(caseRow&&details&&\(mayChart\?\{anaes:/);assert.match(bench,/canRecord=\{mayGive\}/);
- assert.match(panel,/\{mayPropose&&kinds\.length>0&&<form /);assert.match(panel,/mayDecide&&e\.status==="DRAFT"/);assert.match(panel,/mayDecide&&e\.status==="ACTIVE"/);
+ // The form opens in front, from the button of the page head: both are offered only to a job that may propose.
+ assert.match(panel,/\{mayPropose&&kinds\.length>0&&<InFrontDialog open=\{adding\}/);assert.match(panel,/\{state==="ready"&&mayPropose&&kinds\.length>0&&<button type="button" className="button-primary b" aria-haspopup="dialog"/);assert.match(panel,/mayDecide&&e\.status==="DRAFT"/);assert.match(panel,/mayDecide&&e\.status==="ACTIVE"/);
  assert.match(panel,/Your job cannot change them\./);assert.match(panel,/votre poste ne permet pas de les modifier\./);
 });

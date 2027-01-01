@@ -22,7 +22,8 @@ import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {SessionPaidFirst} from "./SessionPaidFirst";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {Badge,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {Badge,InFrontDialog,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,WithInFrontConfirm,useConfirmDialog,type InFrontQuestion} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
@@ -119,6 +120,17 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  // A menu link to #programme-settings opens the settings tab directly (R-W4-01).
  useEffect(()=>{const check=()=>{if(window.location.hash==="#programme-settings")setS02Tab("config");};check();window.addEventListener("hashchange",check);return()=>window.removeEventListener("hashchange",check);},[]);
  const [tried,setTried]=useState(false);
+ /** Programme settings: the form open in front of the lists (a programme, a pathway or a closure reason), from the buttons of the page head. */
+ const [cfgForm,setCfgForm]=useState<null|"pkg"|"path"|"reason">(null);
+ // An action whose answer was lost is retried from the page: the form in front gives way to it.
+ useEffect(()=>{if(pending)setCfgForm(null);},[pending]);
+ const openCfg=(next:"pkg"|"path"|"reason")=>{setNotice("");setCfgForm(next);};
+ /** One episode (M17-S03, M17-S04): the form open in front of it, from the buttons in the head of the episode. A form whose answer was lost stays
+  * open and shows the retry of the same request; given up, its words are dropped. */
+ const [epForm,setEpForm]=useState<null|"assess"|"schedule"|"link"|"close">(null);
+ const EP_FIELDS={assess:{kind:"",content:"",supersedes:""},schedule:{due:"",purpose:""},link:{ext:""},close:{reasonCode:"",outcome:"",transfer:""}} as const;
+ const openEp=(next:"assess"|"schedule"|"link"|"close")=>{setNotice("");setEpForm(next);};
+ const closeEp=()=>{if(epForm){const empty=EP_FIELDS[epForm];setF(v=>({...v,...empty}));}setEpForm(null);setNotice("");};
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const staffList=useStaffNames();
  // R-W4-01: who proposed and who approved each entry. Whether the proposer may also switch it on is a hospital setting (V112); the service decides.
@@ -169,7 +181,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   {
    const r=await command.send<{id?:string;status?:string;version?:number}>(route,body);
    if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:refusedWith(t.denied,r.error,refusalText(r.error,lang)));return r;}
-   await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();return r;
+   await refresh();if(selected)await loadDetail(selected);setEpForm(null);setNotice(t.success);after?.();return r;
   }
  };
  // Where one person may do both, the same press switches on what it proposed. If the second call fails, the line stays with its "Switch on" button.
@@ -204,18 +216,20 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(!pickable(f.owner,f.linkKind)||!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
   void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext},()=>setF(s=>({...s,ext:""})));
  };
- const close=async()=>{
+ // Closing and cancelling are final: the question names the patient and is asked inside the open form, never in a second dialog.
+ type AskInFront=((q:InFrontQuestion)=>Promise<boolean>)|null;
+ const close=async(inFront:AskInFront)=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)||f.outcome.trim().length<1||(f.transfer&&!uuid.test(f.transfer))){setNotice(t.invalid);return;}
-  const ok=await ask({title:t.close,message:packageName(detail.package_code,lang)+". "+t.confirmClose,patientName:patientName(detail.patient_ref),confirmLabel:t.close,tone:"danger"});
+  const ok=await (inFront??ask)({title:t.close,message:packageName(detail.package_code,lang)+". "+t.confirmClose,patientName:patientName(detail.patient_ref),confirmLabel:t.close,tone:"danger"});
   if(!ok)return;
   void run("close/"+detail.id,{expectedVersion:detail.version,closureReasonCode:f.reasonCode,
    transferFacility:f.transfer||null,outcome:{text:f.outcome.trim()}});
  };
- const cancel=async()=>{
+ const cancel=async(inFront:AskInFront)=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)){setNotice(t.invalid);return;}
-  const ok=await ask({title:t.cancel,message:packageName(detail.package_code,lang)+". "+t.confirmCancel,patientName:patientName(detail.patient_ref),confirmLabel:t.cancel,tone:"danger"});
+  const ok=await (inFront??ask)({title:t.cancel,message:packageName(detail.package_code,lang)+". "+t.confirmCancel,patientName:patientName(detail.patient_ref),confirmLabel:t.cancel,tone:"danger"});
   if(!ok)return;
   void run("cancel/"+detail.id,{expectedVersion:detail.version,reasonCode:f.reasonCode});
  };
@@ -235,8 +249,27 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  // Episodes with a follow-up due come first, then the earliest next follow-up date.
  const listed=shownRows.filter(r=>activeTab==="all"||(activeTab==="due"?r.followups_due>0:r.status===activeTab))
   .sort((a,b)=>Number(b.followups_due>0)-Number(a.followups_due>0)||String(a.next_followup_due??"9").localeCompare(String(b.next_followup_due??"9")));
+ // The form of the episode that is really open: none without a loaded episode.
+ const epOpen=detail&&state==="ready"?epForm:null;
+ const epPatient=detail?{name:patientName(detail.patient_ref),detail:packageName(detail.package_code,lang)+" · "+statusLabel(detail.status,lang)}:undefined;
+ const epLocked=busy||!!pending;
+ /** The actions of one episode, in its head. Each opens its form in front; "Start treatment" has no form and acts at once, as before. */
+ const epActions=!detail?undefined:screen==="M17-S03"?<>
+   {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<HeadAction primary={detail.status!=="ASSESSED"} hook="m17-record-assessment" disabled={epLocked} label={t.record} icon={Save} onClick={()=>openEp("assess")}/>}
+   {detail.status==="ASSESSED"&&<button type="button" className="button-primary" disabled={epLocked} onClick={startTreatment}><Play aria-hidden="true"/><span>{t.startTreatment}</span></button>}
+   {detail.status==="TREATMENT_FOLLOWUP"&&<HeadAction hook="m17-schedule-followup" disabled={epLocked} label={t.schedule} icon={CalendarPlus} onClick={()=>openEp("schedule")}/>}
+   {!["CLOSED","CANCELLED"].includes(detail.status)&&<HeadAction hook="m17-link-record" disabled={epLocked} label={t.link} icon={Link2} onClick={()=>openEp("link")}/>}
+  </>:["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)?<HeadAction primary hook="m17-close-episode" disabled={epLocked} label={detail.status==="TREATMENT_FOLLOWUP"?t.close:t.cancel} icon={detail.status==="TREATMENT_FOLLOWUP"?Check:Ban} onClick={()=>openEp("close")}/>:undefined;
+ const retryBanner=<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setEpForm(null);setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>;
+ const epTop=<>{pending&&!busy&&retryBanner}{notice&&<p className={styles.notice} role="alert">{notice}</p>}</>;
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
+   {/* Page actions: in the page head, right of the title. The forms open in front; none stands under a list. */}
+   {state==="ready"&&screen==="M17-S02"&&s02Tab==="config"&&<div className="button-row" data-head-actions="">
+    <HeadAction primary hook="m17-propose-package" disabled={busy||!!pending} label={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} icon={Plus} onClick={()=>openCfg("pkg")}/>
+    <HeadAction hook="m17-propose-pathway" disabled={busy||!!pending} label={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} icon={Plus} onClick={()=>openCfg("path")}/>
+    <HeadAction hook="m17-add-reason" disabled={busy||!!pending} label={t.addReason} icon={Plus} onClick={()=>openCfg("reason")}/>
+   </div>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -295,20 +328,24 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
      </td></tr>)}</tbody></table></div>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void propose("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
+    <InFrontDialog open={cfgForm==="pkg"} onClose={()=>setCfgForm(null)} title={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="pkg"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void propose("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>{setCfgForm(null);setF(s=>({...s,cfgPackage:"",protocol:""}));});}}>
      <FormSection legend={direct?say("Switch on a specialty programme","Activer un programme de spécialité"):t.proposePkg} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.cfgPackage} onChange={e=>set("cfgPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
       <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
      </FormSection>
-     <FormActions primary={direct?t.switchOn:t.proposePkg} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePkg} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Proposed by","Proposé par")}</th><th>{say("Approved by","Approuvé par")}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>{person(p.proposed_by)}</td><td>{person(p.approved_by)}</td><td>
       {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{direct?t.switchOn:t.approve}</button>}
       {p.status==="APPROVED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>
+    <InFrontDialog open={cfgForm==="path"} onClose={()=>setCfgForm(null)} title={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="path"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.pathPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.pathPackage))||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
-     void propose("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
+     void propose("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>{setCfgForm(null);setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""}));});}}>
      <FormSection legend={direct?say("Switch on a care pathway","Activer un parcours de soins"):t.proposePath} columns={2}>
       <Field label={t.pkg} lang={lang} required><select value={f.pathPackage} onChange={e=>set("pathPackage")(e.target.value)}>
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
@@ -317,12 +354,14 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
       <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
      </FormSection>
-     <FormActions primary={direct?t.switchOn:t.proposePath} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={direct?t.switchOn:t.proposePath} icon={direct?<Check aria-hidden="true"/>:<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
+    <InFrontDialog open={cfgForm==="reason"} onClose={()=>setCfgForm(null)} title={t.addReason} icon={Plus} lang={lang} busy={busy}>
+    {cfgForm==="reason"&&notice&&<p className={styles.notice} role="alert">{notice}</p>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
-     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
+     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>{setCfgForm(null);setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""}));});}}>
      <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>
       <Text lang={lang} label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")} required/><Text lang={lang} label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")} required/></FormSection>
-     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy}/></form></InFrontDialog>
    </TabPanel>}
   </div>}
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
@@ -330,46 +369,63 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    {!selected&&<StateMessage kind="empty" message={t.noSelection}/>}
    {selected&&!detail&&!notice&&<StateMessage kind="loading" message={t.loading}/>}
    {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={recordNumber(detail.patient_ref)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)}`} allergy={detailAllergy} lang={lang}/>}
-   {detail&&<dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
+   {detail&&<PanelHead actions={epActions}><dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
     {detail.referral_ref&&<div><dt>{lang==="fr"?"Orientation":"Referral"}</dt><dd>{t.linked}{ownerNote(detail.referral_owner_status)}</dd></div>}
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{reasonText(detail.closure_reason_code)}</dd></div>}
-    {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
+    {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl></PanelHead>}
    {detail&&screen==="M17-S03"&&<>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&activePkgs.some(p=>p.package_code===detail.package_code)&&<SessionPaidFirst key={detail.id} episode={detail.id} version={detail.version+":"+detail.assessments.length} lang={lang} busy={busy||!!pending} send={run}/>}
     <h2>{t.assessments} ({detail.assessments.length})</h2>
     {!detail.assessments.length?<StateMessage kind="empty" message={t.noneYet}/>:<ul>{detail.assessments.map(a=><li key={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)} · {parsedOutcome(a.content)}{a.supersedes_id?" ("+t.correction+")":""}</li>)}</ul>}
-    {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();assess();}}>
-     <RequiredNote lang={lang}/>
-     <FormSection legend={t.record} columns={2}><Text lang={lang} label={t.kind} value={f.kind} onChange={set("kind")} required/>
-      <Field label={t.supersedes} lang={lang}><select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>
-       <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)}</option>)}</select></Field>
-      <Field label={t.content} lang={lang} required wide><textarea rows={5} value={f.content} onChange={e=>set("content")(e.target.value)}/></Field></FormSection>
-     <FormActions primary={t.record} icon={<Save aria-hidden="true"/>} busy={busy} primaryClassName={detail.status==="ASSESSED"?secondary:undefined}/></form>}
-    {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}><Play aria-hidden="true"/>{t.startTreatment}</button></div>}
     <h2>{t.followups}</h2>
     {!detail.followups.length?<StateMessage kind="empty" message={t.noneYet}/>:<ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {words(x.purpose_code)} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
      <button type="button" className={secondary} disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
      <button type="button" className={secondary} disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>}
-    {detail.status==="TREATMENT_FOLLOWUP"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();schedule();}}>
-     <FormSection legend={t.schedule} columns={2}><Text lang={lang} label={t.due} type="date" value={f.due} onChange={set("due")} required/><Text lang={lang} label={t.purpose} value={f.purpose} onChange={set("purpose")} required/></FormSection>
-     <FormActions primary={t.schedule} icon={<CalendarPlus aria-hidden="true"/>} busy={busy}/></form>}
     <h2>{t.links}</h2>
     <ul>{detail.orderLinks.map(o=><li key={o.id}>{LINK_KINDS[o.link_kind]?.[lang==="fr"?1:0]??o.link_kind} · {mod(o.owner_module)}{ownerNote(o.owner_status)}</li>)}</ul>
-    {!["CLOSED","CANCELLED"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();link();}}>
-     <FormSection legend={t.link} columns={2}>
-      <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>setF(v=>({...v,linkKind:e.target.value,ext:""}))}>
-       {Object.entries(LINK_KINDS).map(([k,v])=><option key={k} value={k}>{v[lang==="fr"?1:0]}</option>)}</select></Field>
-      <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>setF(v=>({...v,owner:e.target.value,ext:""}))}>
-       <option value="">—</option>{OWNERS.filter(o=>o[0]===f.owner||moduleOn(o[0])).map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
-      <OwnerRecordPicker id="m17-link-record" owner={f.owner} kind={f.linkKind} patient={detail.patient_ref} value={f.ext} onChange={set("ext")} lang={lang} label={t.extRef}/></FormSection>
-     <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>}
     <h2>{t.history}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.reason}</th></tr></thead>
      <tbody>{hist.map(h=><tr key={h.version}><td>{statusLabel(h.from_status,lang)}</td><td>{statusLabel(h.to_status,lang)}</td><td>{h.reason_code?reasonText(h.reason_code):"—"}</td></tr>)}</tbody></table></div>
    </>}
    {detail&&screen==="M17-S04"&&<>
     <h2>{t.closeTitle}</h2>
-    {["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)?<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void close();}}>
+    {!["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)&&<StateMessage kind="empty" message={statusLabel(detail.status,lang)}/>}
+   </>}
+  </div>}
+  </fieldset>
+  {pending&&!epOpen&&retryBanner}
+  {/* The forms of one episode, in front of it. They stand outside the page's own command scope: a lost answer locks the page, and its retry is here. */}
+  {detail&&state==="ready"&&<>
+   <InFrontDialog open={epOpen==="assess"} onClose={closeEp} title={t.record} icon={Save} patient={epPatient} lang={lang} busy={busy}>
+    {epTop}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();assess();}}><fieldset disabled={busy||!!pending} className={styles.commandScope}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.record} columns={2}><Text lang={lang} label={t.kind} value={f.kind} onChange={set("kind")} required/>
+      <Field label={t.supersedes} lang={lang}><select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>
+       <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)}</option>)}</select></Field>
+      <Field label={t.content} lang={lang} required wide><textarea rows={5} value={f.content} onChange={e=>set("content")(e.target.value)}/></Field></FormSection>
+     <FormActions primary={t.record} icon={<Save aria-hidden="true"/>} busy={busy}/></fieldset></form>
+   </InFrontDialog>
+   <InFrontDialog open={epOpen==="schedule"} onClose={closeEp} title={t.schedule} icon={CalendarPlus} patient={epPatient} lang={lang} busy={busy}>
+    {epTop}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();schedule();}}><fieldset disabled={busy||!!pending} className={styles.commandScope}>
+     <FormSection legend={t.schedule} columns={2}><Text lang={lang} label={t.due} type="date" value={f.due} onChange={set("due")} required/><Text lang={lang} label={t.purpose} value={f.purpose} onChange={set("purpose")} required/></FormSection>
+     <FormActions primary={t.schedule} icon={<CalendarPlus aria-hidden="true"/>} busy={busy}/></fieldset></form>
+   </InFrontDialog>
+   <InFrontDialog open={epOpen==="link"} onClose={closeEp} title={t.link} icon={Link2} patient={epPatient} lang={lang} busy={busy}>
+    {epTop}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();link();}}><fieldset disabled={busy||!!pending} className={styles.commandScope}>
+     <FormSection legend={t.link} columns={2}>
+      <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>setF(v=>({...v,linkKind:e.target.value,ext:""}))}>
+       {Object.entries(LINK_KINDS).map(([k,v])=><option key={k} value={k}>{v[lang==="fr"?1:0]}</option>)}</select></Field>
+      <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>setF(v=>({...v,owner:e.target.value,ext:""}))}>
+       <option value="">—</option>{OWNERS.filter(o=>o[0]===f.owner||moduleOn(o[0])).map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
+      <OwnerRecordPicker id="m17-link-record" owner={f.owner} kind={f.linkKind} patient={detail.patient_ref} value={f.ext} onChange={set("ext")} lang={lang} label={t.extRef}/></FormSection>
+     <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy}/></fieldset></form>
+   </InFrontDialog>
+   <InFrontDialog open={epOpen==="close"} onClose={closeEp} title={detail.status==="REGISTERED"?t.cancel:t.closeTitle} icon={detail.status==="REGISTERED"?Ban:Check} patient={epPatient} lang={lang} busy={busy}>
+    {epTop}
+    <WithInFrontConfirm>{inFront=><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void (detail.status==="TREATMENT_FOLLOWUP"?close(inFront):cancel(inFront));}}><fieldset disabled={busy||!!pending} className={styles.commandScope}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.closeTitle} columns={2}>
       <Field label={t.closureReason} lang={lang} required hint={cfg?.closureReasons.some(r=>r.active)?undefined:say("No closure reason is configured yet.","Aucun motif de clôture n'est encore configuré.")}><select value={f.reasonCode} onChange={e=>set("reasonCode")(e.target.value)}>
@@ -377,13 +433,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <TransferFacilityPicker id="m17-transfer" patient={detail.patient_ref} value={f.transfer} onChange={set("transfer")} lang={lang} label={t.transfer}/>
       <Field label={t.outcomeText} lang={lang} required={detail.status==="TREATMENT_FOLLOWUP"} wide><textarea rows={5} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></Field></FormSection>
      {detail.status==="TREATMENT_FOLLOWUP"?<FormActions primary={t.close} icon={<Check aria-hidden="true"/>} busy={busy}/>
-      :<div className={styles.actions}><button type="button" className="button button-danger" disabled={busy} onClick={()=>void cancel()}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
-    </form>:<StateMessage kind="empty" message={statusLabel(detail.status,lang)}/>}
-   </>}
-  </div>}
-  </fieldset>
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
-  {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
+      :<div className={styles.actions}><button type="submit" className="button button-danger" disabled={busy}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
+    </fieldset></form>}</WithInFrontConfirm>
+   </InFrontDialog>
+  </>}
+  {notice&&state==="ready"&&!cfgForm&&!epOpen&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   {dialog}
  </section>;
 }

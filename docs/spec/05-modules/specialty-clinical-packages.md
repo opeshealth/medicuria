@@ -106,3 +106,5 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | specialty-clinical-packages |
 | Installation values | `MEDICURIA_M17_ENABLED` and `MEDICURIA_M17_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-specialty-configuration-v1.json` (reading the configuration, the one-person setting, the confidential clinics, a closing reason), `medicuria-specialty-planned-sessions-v1.json` (planned sessions only) |
+
+- 28 December 2026 (written, not checked): the episode's actions (record assessment, schedule follow-up, record link, close or cancel) are head buttons that open their form in front; a lost answer keeps its retry in the open form.

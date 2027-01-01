@@ -202,6 +202,19 @@ extraGet.push(new RegExp("^M22/stores/(?:short-deliveries|medicine-requests|requ
 extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue|back-order)|short-deliveries/"+uuid+"/close|medicine-requests(?:/SR-[0-9]{3,9}/(?:decision|receipt))?|request-units/"+stockReqUnit+"/members)$"));
 extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|issued-lines)$/);
 extraGet.push(/^M22\/stores\/issued-lines$/);
+// The stock a department holds and its book (V1850): what it holds now, the lines of the book page by page, and a line a member writes (used, sent back,
+// expired, counted). The service checks m22:request and membership of the unit; the stock office reads every unit.
+const m22DepartmentBook=new RegExp("^M22/stores/department-stock/"+stockReqUnit+"/movements$");
+extraGet.push(new RegExp("^M22/stores/department-stock/"+stockReqUnit+"(?:/movements)?$"));
+extraPost.push(m22DepartmentBook);
+// The head of department sets the levels of one article (V1851). The doses themselves arrive from the clinical service, never through this proxy.
+extraPost.push(new RegExp("^M22/stores/department-stock/"+stockReqUnit+"/article-settings$"));
+extraLimited.push(m22DepartmentBook);
+extraQuery.push({test:p=>m22DepartmentBook.test(p),keys:["itemKey"],validate:(sp,url)=>{
+ const key=sp.get("itemKey");
+ if(key!==null){if(key.length>200||!/^(?:ITEM|MED):.{1,190}$/.test(key))return "invalid_filter";url.searchParams.set("itemKey",key);}
+ return null;
+}});
 extraQuery.push({test:p=>p==="M22/stores/medicine-requests",keys:["scope"],validate:(sp,url)=>{
  const scope=sp.get("scope");if(scope!=="mine"&&scope!=="queue")return "invalid_filter";url.searchParams.set("scope",scope);return null;
 }});
@@ -700,7 +713,7 @@ const MAX_PATH_SEGMENTS=9;
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
 // Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi), what to buy
 // (StockOfficeReadsApi reorder-suggestions) and the movements of a stock card.
-const offsetLists=(path:string)=>path==="M23/items"||path==="M31/items"||/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path);
+const offsetLists=(path:string)=>path==="M23/items"||path==="M31/items"||/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path)||m22DepartmentBook.test(path);
 // Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use;
 // the page of one supplier, one item, one batch and one order: ProcurementOfficeApi, ProcurementFormsApi, StockOfficeApi, StockOfficeReadsApi, StockControlApi).
 const wideLists=new RegExp("^(?:M27/registers|M21/procurement/(?:forms|office/(?:contracts|supplier-(?:documents|payments|performance|returns-credit)))|M22/stores/(?:reports/returns-review|lots/"+storesCode+"/trace|office/(?:batches|complaints|supplier-scores))|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");

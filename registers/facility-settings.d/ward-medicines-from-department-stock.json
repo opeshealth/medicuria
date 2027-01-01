@@ -1,0 +1,114 @@
+[
+ {
+  "key": "workflowRules.medication.ward_orders_from_department_stock",
+  "module": "M08",
+  "labelEn": "Medicines for admitted patients come from the department's stock, not from the pharmacy",
+  "labelFr": "Les médicaments des patients hospitalisés viennent du stock du service, pas de la pharmacie",
+  "findEn": "ward medicines department stock pharmacy inpatient",
+  "findFr": "médicaments du service stock pharmacie hospitalisés",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.ward_orders_from_department_stock",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 28 December 2026: medicines used in the wards for admitted patients do not come from the pharmacy; they come from the stock the department holds, which the head of department requests from the stores. The pharmacy deals only with patients who are not admitted. Default on. The database stamps the source on each order when it is written (medication_orders.supply_source, V1640), so a change of this rule only counts for orders written afterwards. Medicines to take home at discharge and prescriptions of outpatients and emergency patients who are not admitted always go to the pharmacy. Not covered and unchanged: the allergy, interaction and dose checks of the prescription, and the witness of a controlled medicine at the bedside. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): a prescription written for a patient in a bed is given from the department's own stock and does not appear in the pharmacy queue; each dose given lowers that stock by itself. Off: every signed prescription reaches the pharmacy. Take-home medicines at discharge always go to the pharmacy.",
+  "helpFr": "Activé (défaut) : une ordonnance rédigée pour un patient alité est donnée à partir du stock du service et n’apparaît pas dans la file de la pharmacie ; chaque dose administrée diminue ce stock automatiquement. Désactivé : toute ordonnance signée arrive à la pharmacie. Les médicaments de sortie vont toujours à la pharmacie.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_ward_orders_from_department_stock",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.ward_orders_from_department_stock"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.ward_controlled_from_department_stock",
+  "module": "M08",
+  "labelEn": "Controlled medicines for admitted patients also come from the department's stock",
+  "labelFr": "Les médicaments contrôlés des patients hospitalisés viennent aussi du stock du service",
+  "findEn": "controlled medicines narcotics ward department stock pharmacy",
+  "findFr": "médicaments contrôlés stupéfiants service stock pharmacie",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.ward_controlled_from_department_stock",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision of 28 December 2026 on ward medicines, and the coordinator's rule for controlled medicines: they stay with the pharmacy as before unless the hospital keeps them on the ward. Default off. Only counts while the rule medication.ward_orders_from_department_stock is on. The database stamps the rule on each order when it is written (medication_orders.controlled_from_department_stock, V1641), so a change only counts for orders written afterwards. A medicine is controlled when the formulary says so or its name is on the list of controlled medicines (V1390). Not covered and unchanged: the witness of a controlled medicine at the bedside, and the allergy, interaction and dose checks. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a controlled medicine prescribed for a patient in a bed is supplied by the pharmacy and appears in its queue, also when the other ward medicines come from the department's stock. On: it is given from the department's own stock and lowers that stock like the others. The second person at the bedside is required either way.",
+  "helpFr": "Désactivé (défaut) : un médicament contrôlé prescrit à un patient alité est fourni par la pharmacie et apparaît dans sa file, même quand les autres médicaments du service viennent du stock du service. Activé : il est donné à partir du stock du service et diminue ce stock comme les autres. La deuxième personne au chevet reste exigée dans les deux cas.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_ward_controlled_from_department_stock",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "medication.ward_controlled_from_department_stock"
+    }
+   }
+  }
+ }
+]

@@ -143,6 +143,10 @@ No NetworkPolicy changes. clinical-core already reaches the database and the edg
 
 A caesarean call opens the theatre request in operations-core and alerts theatre. The chart has no settings group for it yet: clinical-core reads `MEDICURIA_M14_REQUESTS_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_TOKEN_ENDPOINT`, `_CLIENT_ID` and `_CLIENT_SECRET_FILE`. While they are not set the call still reaches the doctor on duty, it waits for theatre, and it is sent when the connection is configured if the labour is still open.
 
+## M09 doses given on the wards to the stores (M22 department stock)
+
+A dose given for an order that the department supplies from its own stock lowers the stock of that ward's department in operations-core, once per dose, and a correction of the dose writes the opposite line. clinical-core reads `MEDICURIA_M09_STOCK_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m22:dose_use`. While they are not set the events wait and a start-up warning says so; nothing is lost, and the department writes the use by hand on its Department stock page. The installed stack gets the identity from `init/round3-links.sh`.
+
 ## M01 corrected identities and deaths to scheduling (M02)
 
 When the identity of a patient is corrected, the check-in proofs made from it end in scheduling-core; when a death is recorded, the open appointments are cancelled there. clinical-core reads `MEDICURIA_M01_SCHEDULING_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m02:proof_revoke`. While they are not set the events wait and a start-up warning says so; nothing is lost. The installed stack gets the identity from `init/round3-links.sh`.

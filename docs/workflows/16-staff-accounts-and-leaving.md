@@ -35,10 +35,12 @@ A general doctor does not see the request form on My profile today. For a doctor
 
 ### Leaving
 
-1. HR opens the staff file and records the leaving: reason and last working day.
-2. A second person, the head of HR, approves.
+1. HR, the IT administrator or the hospital director opens the staff file and records the leaving: reason and last working day. Nobody records their own.
+2. A second person approves: the head of HR or the director, never the person who recorded it.
 3. The steps are confirmed: tasks, roster, head role, clinical work, final pay, equipment and documents.
+   The case shows the open clinical work of the person as counts (notes to sign, results nobody read, patients under their care, open consultations, tasks, handovers, prescriptions in force), read at the clinical service by the administrator or the director. They record the list and who takes the work over. Not recorded means unknown, never none.
 4. The access ends on the last day. An urgent removal closes it at once.
+5. Nothing is deleted. The staff file stays with the status Left, the person's name stays on every note, order, payment and audit line, and lists for new work no longer offer the person. A rehire reopens the same file.
 
 ## What the system does by itself
 
@@ -46,6 +48,20 @@ A general doctor does not see the request form on My profile today. For a doctor
 - Gives the rights of the approved jobs, and hides the pages a person may not use.
 - Links the account with the staff file, so that the roster and tasks work.
 - Locks the screen when nobody uses it.
+
+### Correcting a staff file, and a record made by mistake
+
+1. HR, the hospital director or the administrator opens the staff file and presses **Edit details**. The form has four groups: identity, contact, employment (hire date) and professional (a licence or diploma handed in at the office). Only what was changed is saved, and every change is kept in the history. Nobody edits their own file this way: they use My profile.
+2. Department, job, status, contract, pay and payment account are shown there but changed by their own requests, which keep their approval. The staff ID never changes.
+3. A record created by mistake (a duplicate, the wrong person) is removed with **Delete staff record** and a reason. It leaves every list; the record, the reason and who removed it are kept, and its staff ID is not given to anybody else. Nobody deletes their own record.
+4. A person with any recorded work cannot be deleted. The form says what is recorded and offers **Start exit instead**: the leaving above.
+
+### Correcting a staff file, and a record made by mistake
+
+1. HR, the hospital director or the administrator opens the staff file and presses **Edit details**. The form has four groups: identity, contact, employment (hire date) and professional (a licence or diploma handed in at the office). Only what was changed is saved, and every change is kept in the history. Nobody edits their own file this way: they use My profile.
+2. Department, job, status, contract, pay and payment account are shown there but changed by their own requests, which keep their approval. The staff ID never changes.
+3. A record created by mistake (a duplicate, the wrong person) is removed with **Delete staff record** and a reason. It leaves every list; the record, the reason and who removed it are kept, and its staff ID is not given to anybody else. Nobody deletes their own record.
+4. A person with any recorded work cannot be deleted. The form says what is recorded and offers **Start exit instead**: the leaving above.
 
 ## What stops it, and how to go on
 
@@ -57,6 +73,12 @@ A general doctor does not see the request form on My profile today. For a doctor
 | HR sees no name on a link request | The number typed is not in a staff file. HR refuses it with the reason, and the person asks again with the right number. |
 | The one-time password expired | IT makes a new one. |
 | Leaving cannot be completed | Finish the steps that are still open. |
+| "The record changed. Reload it and try again." | Somebody else saved the file meanwhile. Close the form, open it again and repeat the change. |
+| The record cannot be deleted: recorded work | Start the exit instead. A change that waits is decided first; an active staff card is revoked first. |
+| The sign-in service did not say whether the staff ID was used | Nothing is deleted. Try again later. |
+| "The record changed. Reload it and try again." | Somebody else saved the file meanwhile. Close the form, open it again and repeat the change. |
+| The record cannot be deleted: recorded work | Start the exit instead. A change that waits is decided first; an active staff card is revoked first. |
+| The sign-in service did not say whether the staff ID was used | Nothing is deleted. Try again later. |
 
 ## Settings
 
@@ -70,10 +92,16 @@ A general doctor does not see the request form on My profile today. For a doctor
 | `leaving_second_person_required` | 1 (yes) |
 | `leaving_access_end_hour` | 24 |
 | `leaving_required_steps` | all seven steps |
+| `staff_removal_second_person_required` | 0 (no): one person removes a record made by mistake, with a reason. 1: one proposes, another approves |
+| `staff_removal_second_person_required` | 0 (no): one person removes a record made by mistake, with a reason. 1: one proposes, another approves |
+| `leaving_open_work_rule` | WARN: the leaving is closed and its record keeps the list. BLOCK: closed only when no work that stops a patient's care remains, or a successor is named |
 
 ## Not built
 
 - Checking a licence with the professional order by computer. HR checks the paper.
+- A staff photograph and an employment type in the staff file. Bringing a removed record back from a screen.
+- A staff photograph and an employment type in the staff file. Bringing a removed record back from a screen.
+- Moving a leaver's open work to the successor from the leaving case: it is done on the screen that owns the work. Imaging results, appointments and approvals waiting for the person are not counted.
 
 ## For developers
 

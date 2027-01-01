@@ -131,6 +131,12 @@ public enum WorkflowRule {
  MEDICATION_POLICY_SECOND_PERSON("medication.policy_second_person",true),
  /** M09 (V1610): somebody other than the person who corrected a dose countersigns it. Protected. A dose that needed a witness, as a controlled medicine does, always keeps it. */
  MEDICATION_CORRECTION_SECOND_PERSON("medication.correction_second_person",true),
+ /** M08 (V1640, owner 28 December 2026): the medicines of an admitted patient come from the stock of the department, and the order never reaches the pharmacy. On by default.
+  *  Off: every signed order reaches the pharmacy. An order to take home and an outpatient's order always go to the pharmacy. The database stamps the source on the order
+  *  (medication_orders.supply_source), so a later change never moves an order that was already written. */
+ MEDICATION_WARD_ORDERS_FROM_DEPARTMENT_STOCK("medication.ward_orders_from_department_stock",true),
+ /** On: a controlled medicine of a ward order also comes from the stock of the department. Off (shipped): the pharmacy supplies it, as before (V1641). */
+ MEDICATION_WARD_CONTROLLED_FROM_DEPARTMENT_STOCK("medication.ward_controlled_from_department_stock",false),
  /** The hospital director may read the signed notes of a patient (V1453). Closed by default (owner, 24 December 2026). Open: reading only, never a confidential note, and every
   *  opening is in the audit log. Only an administrator who is not the director changes it. An unreadable rule is closed. */
  NOTE_DIRECTOR_READS("note.director_reads",false);

@@ -269,18 +269,41 @@ public final class MaternityJdbc {
 
  // ---------------------------------------------------------------- antenatal visits
  private static final String VISIT="SELECT visit_id AS \"visitId\",pregnancy_id AS \"pregnancyId\",visited_at AS \"visitedAt\",gestation_weeks AS \"gestationWeeks\","
-  +"systolic||'/'||diastolic AS \"bloodPressure\",weight_kg AS \"weightKg\",fundal_height_cm AS \"fundalHeightCm\",fetal_heart_rate AS \"fetalHeartRate\",note,next_visit_on AS \"nextVisitOn\",alert FROM maternity_antenatal_visits ";
+  +"systolic||'/'||diastolic AS \"bloodPressure\",weight_kg AS \"weightKg\",fundal_height_cm AS \"fundalHeightCm\",fetal_heart_rate AS \"fetalHeartRate\",note,next_visit_on AS \"nextVisitOn\",alert,"
+  // V1631: the antenatal card fields; each is empty when it was not tested, not given or not felt.
+  +"urine_protein AS \"urineProtein\",haemoglobin_g_dl AS \"haemoglobinGdl\",malaria_prevention_dose AS \"malariaPreventionDose\",tetanus_dose AS \"tetanusDose\",iron_folate_given AS \"ironFolateGiven\",presentation FROM maternity_antenatal_visits ";
  public Map<String,Object> visits(TrustedAccessContext a,UUID pregnancy){
   read(a);
   return NursingDb.tx(connections.forActor(a),c->{one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
    return page(rows(c,VISIT+"WHERE pregnancy_id=? ORDER BY visited_at DESC LIMIT 201",pregnancy));});
  }
  /**
+  * The fields of a standard antenatal card beside the measurements (MA2, V1631). Every one is optional: empty means not tested, none given or not
+  * felt yet. The dose numbers are those of the card (malaria prevention with SP, tetanus vaccine); the ranges are limits of plausibility, as for the
+  * weight, and the database checks the same ones.
+  */
+ public record AntenatalCard(String urineProtein,BigDecimal haemoglobinGdl,Long malariaPreventionDose,Long tetanusDose,Boolean ironFolateGiven,String presentation){
+  public static final AntenatalCard EMPTY=new AntenatalCard(null,null,null,null,null,null);
+  static final List<String> URINE_PROTEIN=List.of("NEGATIVE","TRACE","PLUS_1","PLUS_2","PLUS_3"),PRESENTATION=List.of("CEPHALIC","BREECH","TRANSVERSE","OBLIQUE");
+  /** The same card with its choices as the database keeps them; a value outside its range is refused as invalid_visit. */
+  AntenatalCard checked(){
+   if(haemoglobinGdl!=null&&(haemoglobinGdl.compareTo(BigDecimal.valueOf(2))<0||haemoglobinGdl.compareTo(BigDecimal.valueOf(25))>0||haemoglobinGdl.scale()>1))throw new Refused("invalid_visit");
+   if(malariaPreventionDose!=null)MaternityRules.range(malariaPreventionDose,1,8,"invalid_visit");
+   if(tetanusDose!=null)MaternityRules.range(tetanusDose,1,5,"invalid_visit");
+   return new AntenatalCard(urineProtein==null?null:MaternityRules.oneOf(urineProtein,URINE_PROTEIN,"invalid_visit"),haemoglobinGdl,malariaPreventionDose,tetanusDose,ironFolateGiven,
+    presentation==null?null:MaternityRules.oneOf(presentation,PRESENTATION,"invalid_visit"));
+  }
+ }
+ /**
   * Records an antenatal visit. Needs maternity:write. Weeks are computed from the due date.
   * A pressure or fetal heart outside the hospital's limits marks the visit and tells the doctor in the same transaction.
   */
  public Result recordVisit(TrustedAccessContext a,UUID command,UUID pregnancy,String bp,BigDecimal weightKg,Long fundal,Long fhr,String note,LocalDate next,Instant now){
+  return recordVisit(a,command,pregnancy,bp,weightKg,fundal,fhr,note,next,AntenatalCard.EMPTY,now);
+ }
+ public Result recordVisit(TrustedAccessContext a,UUID command,UUID pregnancy,String bp,BigDecimal weightKg,Long fundal,Long fhr,String note,LocalDate next,AntenatalCard given,Instant now){
   NursingDb.need(a,"maternity:write");
+  final AntenatalCard card=Objects.requireNonNull(given).checked();
   int[] p=MaternityRules.bloodPressure(bp);
   if(weightKg==null||weightKg.compareTo(BigDecimal.valueOf(20))<0||weightKg.compareTo(BigDecimal.valueOf(300))>0||weightKg.scale()>1)throw new Refused("invalid_visit");
   // Early in the pregnancy the height is not measured and the fetal heart is not heard: empty, never a made-up figure.
@@ -303,8 +326,10 @@ public final class MaternityJdbc {
    boolean alert=limits.alert(p[0],p[1])||(h!=null&&(h<st.fhrLow()||h>st.fhrHigh()));
    // A visit that was charged at the arrival keeps that id, so it is on the bill once (V1396).
    UUID id=MaternityPlannedCare.take(c,a,pregnancy,MaternityPlannedCare.ANTENATAL,null,command,now,authRef);
-   try(PreparedStatement s=ps(c,"INSERT INTO maternity_antenatal_visits (tenant_id,facility_id,visit_id,command_id,pregnancy_id,visited_at,gestation_weeks,systolic,diastolic,weight_kg,fundal_height_cm,fetal_heart_rate,note,next_visit_on,alert,settings_version,pressure_settings_version,recorded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-     a.tenantId(),a.facilityId(),id,command,pregnancy,now,weeks,p[0],p[1],weightKg,f,h,n,next,alert,st.version(),limits.version(),a.actorId())){s.executeUpdate();}
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_antenatal_visits (tenant_id,facility_id,visit_id,command_id,pregnancy_id,visited_at,gestation_weeks,systolic,diastolic,weight_kg,fundal_height_cm,fetal_heart_rate,note,next_visit_on,alert,settings_version,pressure_settings_version,recorded_by,"
+     +"urine_protein,haemoglobin_g_dl,malaria_prevention_dose,tetanus_dose,iron_folate_given,presentation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,command,pregnancy,now,weeks,p[0],p[1],weightKg,f,h,n,next,alert,st.version(),limits.version(),a.actorId(),
+     card.urineProtein(),card.haemoglobinGdl(),card.malariaPreventionDose()==null?null:card.malariaPreventionDose().intValue(),card.tetanusDose()==null?null:card.tetanusDose().intValue(),card.ironFolateGiven(),card.presentation())){s.executeUpdate();}
    event(c,a,"maternity_visit",id,1,"visit_recorded",command,null);
    if(alert){
     event(c,a,"maternity_visit",id,2,"alert_raised",command,null);
@@ -328,22 +353,61 @@ public final class MaternityJdbc {
   return NursingDb.tx(connections.forActor(a),c->listFor(a,state==null
    ?rows(c,LABOUR+"ORDER BY l.started_at DESC LIMIT 201"):rows(c,LABOUR+"WHERE l.state=? ORDER BY l.started_at DESC LIMIT 201",state)));
  }
- /** Starts a labour for a registered pregnancy. Needs maternity:write. */
- public Result startLabour(TrustedAccessContext a,UUID command,UUID pregnancy,String bed,String membranes,Instant now){
+ private org.medicuria.longitudinal.api.LabourVisit labourVisit;
+ private org.medicuria.facility.api.LabourBed labourBed;
+ /** Who opens the visit and gives the bed when a woman is admitted in labour with a bed of the bed board (MA7). Without them only the labour is recorded. */
+ public MaternityJdbc admitting(org.medicuria.longitudinal.api.LabourVisit visit,org.medicuria.facility.api.LabourBed bed){this.labourVisit=visit;this.labourBed=bed;return this;}
+ /** The reasons a bed is not given although the labour is saved: a rule of the hospital asks for somebody else. Every other refusal of the bed refuses the labour too. */
+ private static final java.util.Set<String> BED_WAITS=java.util.Set.of("ward_privilege_required","consent_required");
+ /** Starts a labour for a registered pregnancy, with the bed as words only. Needs maternity:write. */
+ public Result startLabour(TrustedAccessContext a,UUID command,UUID pregnancy,String bed,String membranes,Instant now){return startLabour(a,command,pregnancy,bed,null,null,membranes,now);}
+ /**
+  * Starts a labour for a registered pregnancy. Needs maternity:write. With {@code bedId}, a bed of the bed board, the woman is admitted in the same
+  * transaction (MA7): her visit is continued or opened, the admission is requested and approved, and the bed is given with its audit record, so the
+  * bed board shows her at once and billing counts her bed days like any inpatient's. A bed that is taken, held for somebody else, not clean, out of
+  * service or unknown refuses the whole step with its code: nothing is saved and another bed is chosen. A woman who already holds a bed keeps it
+  * (she is moved with a transfer). Where a rule of the hospital asks for somebody else (a second person on admissions, a ward right, a consent to
+  * admission) the labour is saved, the admission is requested with the bed proposed, and the answer says what it waits for.
+  * The answer carries {@code admission}: BED_TAKEN, ALREADY_IN_BED, REQUESTED or NOT_TAKEN (no bed work is connected), with {@code encounterId}
+  * and {@code admissionWaitsFor} where they apply. A repeated command answers the labour alone.
+  */
+ public Result startLabour(TrustedAccessContext a,UUID command,UUID pregnancy,String bed,UUID bedId,String admissionReason,String membranes,Instant now){
   NursingDb.need(a,"maternity:write");
   String b=MaternityRules.note(bed,40);if(b==null||b.contains("\n"))throw new Refused("invalid_labour");
   String m=MaternityRules.oneOf(membranes,MaternityRules.MEMBRANES,"invalid_labour");
+  String why=MaternityRules.note(admissionReason,200);if(why!=null&&why.contains("\n"))throw new Refused("invalid_labour");
+  final String reason=why==null?"Labour":why;
   return NursingDb.tx(connections.forActor(a),c->{
    UUID prior=existing(c,"maternity_labours","labour_id",command);
    if(prior!=null)return new Result(one(c,LABOUR+"WHERE l.labour_id=?",prior),true);
    Map<String,Object> preg=one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
    openPregnancy(c,pregnancy);
+   UUID patient=UUID.fromString((String)preg.get("patientId"));
+   Map<String,Object> admission=bedId==null?Map.of():admit(c,a,command,patient,bedId,reason,now);
    UUID id=UUID.randomUUID();
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_labours (tenant_id,facility_id,labour_id,command_id,pregnancy_id,patient_id,bed,membranes,started_at,started_by,state) VALUES (?,?,?,?,?,?,?,?,?,?,'ACTIVE')",
-     a.tenantId(),a.facilityId(),id,command,pregnancy,UUID.fromString((String)preg.get("patientId")),b,m,now,a.actorId())){s.executeUpdate();}
+     a.tenantId(),a.facilityId(),id,command,pregnancy,patient,b,m,now,a.actorId())){s.executeUpdate();}
    event(c,a,"maternity_labour",id,1,"labour_started",command,null);
-   return new Result(one(c,LABOUR+"WHERE l.labour_id=?",id),false);
+   Map<String,Object> out=new LinkedHashMap<>(one(c,LABOUR+"WHERE l.labour_id=?",id));out.putAll(admission);
+   return new Result(out,false);
   });
+ }
+ /** The visit and the bed of a woman admitted in labour, in the transaction of the labour. What is refused here undoes the whole step. */
+ private Map<String,Object> admit(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID bedId,String reason,Instant now) throws SQLException {
+  Map<String,Object> out=new LinkedHashMap<>();
+  if(labourVisit==null||labourBed==null){out.put("admission","NOT_TAKEN");return out;}
+  if(labourBed.inBed(c,a,patient)){out.put("admission","ALREADY_IN_BED");return out;}
+  org.medicuria.longitudinal.api.LabourVisit.Admission visit;
+  try{visit=labourVisit.admit(c,a,command,patient,bedId,reason,now);}
+  catch(org.medicuria.longitudinal.api.LabourVisit.Refused refused){throw new Refused(refused.code());}
+  out.put("encounterId",visit.encounterId().toString());
+  if(!visit.approved()){out.put("admission","REQUESTED");out.put("admissionWaitsFor","second_person");return out;}
+  try{labourBed.take(c,a,command,bedId,visit.encounterId(),patient,now);out.put("admission","BED_TAKEN");}
+  catch(org.medicuria.facility.api.LabourBed.Refused refused){
+   if(!BED_WAITS.contains(refused.code()))throw new Refused(refused.code());
+   out.put("admission","REQUESTED");out.put("admissionWaitsFor",refused.code());
+  }
+  return out;
  }
  private static final String READING="SELECT reading_id AS \"readingId\",recorded_at AS \"recordedAt\",dilation_cm AS \"dilationCm\",fetal_heart_rate AS \"fetalHeartRate\","
   +"contractions_per_10 AS \"contractionsPer10Min\",systolic||'/'||diastolic AS \"bloodPressure\",note,alert FROM maternity_labour_readings ";

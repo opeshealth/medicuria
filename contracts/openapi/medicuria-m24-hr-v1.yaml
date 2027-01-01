@@ -543,7 +543,9 @@ paths:
     post:
       operationId: staffProfileSave
       summary: Staff profile save
-      description: Requires `m24:staff_manage`.
+      description: 'Whoever keeps or approves staff files: `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director,
+        the administrator who prepares staff records). Never the caller''s own file (`editor_must_be_independent`); only what changed is written,
+        the staff record''s `expectedVersion` or the profile''s is checked (`409 stale_version`), and the change is audited in the same transaction.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -552,7 +554,9 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:staff_manage
+      x-permission:
+      - m24:staff_manage
+      - m24:staff_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -615,11 +619,56 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /staff/{id}/credentials:
+    post:
+      operationId: staffCredentialAdd
+      summary: Staff credential add
+      description: 'Whoever keeps or approves staff files: `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director,
+        the administrator who prepares staff records). Never the caller''s own file (`editor_must_be_independent`); only what changed is written,
+        the staff record''s `expectedVersion` or the profile''s is checked (`409 stale_version`), and the change is audited in the same transaction.
+        A licence, registration, certificate, qualification or speciality handed in at the office, entered for the person. It starts `PENDING`
+        and another person verifies it (`POST /credentials/{id}/decision`); an entry is never changed afterwards. `422 invalid_credential` names
+        the fields.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission:
+      - m24:staff_manage
+      - m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialRequest'
   /staff-directory:
     get:
       operationId: directory
       summary: Directory
-      description: Requires a read permission checked in the service.
+      description: 'Requires a read permission checked in the service (`m24:staff_read`, or `staff:self_profile`). Each item holds `id`, `userRef`,
+        `displayName`, `role`, `department`, `workPhone` and `left`. `left` is true for a person whose employment has ended: the item stays so
+        that the name still stands on what the person wrote, and a list that offers people for new work (assignee, receiver, on duty) must leave
+        it out. Nothing of a person who left is deleted.'
       x-permission: null
       responses:
         '401':
@@ -2132,7 +2181,9 @@ paths:
     post:
       operationId: staffDetails
       summary: Staff details
-      description: Requires `m24:staff_manage`.
+      description: 'Whoever keeps or approves staff files: `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director,
+        the administrator who prepares staff records). Never the caller''s own file (`editor_must_be_independent`); only what changed is written,
+        the staff record''s `expectedVersion` or the profile''s is checked (`409 stale_version`), and the change is audited in the same transaction.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2141,7 +2192,9 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:staff_manage
+      x-permission:
+      - m24:staff_manage
+      - m24:staff_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -2167,9 +2220,12 @@ paths:
     post:
       operationId: staffHireDate
       summary: Staff hire date
-      description: Requires `m24:staff_manage`. The true `hireDate` with `known` true, or `known` false without a date when it is not known yet.
-        Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). `409 effective_date_conflict` when it
-        is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.
+      description: 'Whoever keeps or approves staff files: `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director,
+        the administrator who prepares staff records). Never the caller''s own file (`editor_must_be_independent`); only what changed is written,
+        the staff record''s `expectedVersion` or the profile''s is checked (`409 stale_version`), and the change is audited in the same transaction.
+        The true `hireDate` with `known` true, or `known` false without a date when it is not known yet. Kept in the edit history and audited;
+        never the caller''s own file (`editor_must_be_independent`). `409 effective_date_conflict` when it is later than the last employment change.
+        Until it is known, paid leave is refused with `409 hire_date_to_confirm`.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2178,7 +2234,9 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:staff_manage
+      x-permission:
+      - m24:staff_manage
+      - m24:staff_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'

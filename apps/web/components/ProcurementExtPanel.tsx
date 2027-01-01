@@ -7,10 +7,10 @@ import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel,unlessLost} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
-import {FileCheck,FilePlus,ListChecks,Scale,Undo2} from "lucide-react";
+import {FileCheck,FilePlus,ListChecks,Scale,Undo2,type LucideIcon} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
 import actions from "./shared-pickers/actions.module.css";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
+import {CheckField,Field,FormActions,FormError,FormSection,InFrontDisclosure,RequiredNote} from "./dashboards/kit";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {codeLabel,columnLabel,langOf,useT,type TFn} from "./OpsLang";
 import {showTime,useFacilityProfile} from "../lib/facility-profile";
@@ -54,12 +54,23 @@ export function useRun(){
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
+ /** Counts the saves the service confirmed: a form opened in front closes on the next one. */
+ const [saved,setSaved]=useState(0);
  const run=async(operation:()=>Promise<unknown>,done:string)=>{
   setBusy(true);setNotice("");setError("");
-  try{await operation();setNotice(done);}catch(e){setError(unlessLost((e as Error)?.message,langOf(t),t("common.notCompleted",{detail:message(e,t)})));}
+  try{await operation();setNotice(done);setSaved(n=>n+1);}catch(e){setError(unlessLost((e as Error)?.message,langOf(t),t("common.notCompleted",{detail:message(e,t)})));}
   finally{setBusy(false);}
  };
- return {notice,error,busy,run};
+ return {notice,error,busy,run,saved};
+}
+/** An action of a panel (Propose, Activate, Record ...): its button stands in the head of the panel, above the lists, never under them.
+ * The form opens in front; it closes when the service confirmed the save, and a refusal is shown inside it. */
+export function PanelAction({label,title,icon,tone="secondary",state,children}:{label:string;title?:string;icon:LucideIcon;tone?:"primary"|"secondary";
+ state:{busy:boolean;error:string;saved:number};children:ReactNode}){
+ const {lang}=useT();
+ return <InFrontDisclosure label={label} title={title??label} icon={icon} variant={tone} lang={lang} busy={state.busy} closeSignal={state.saved}>
+  <FormError message={state.error}/>{children}
+ </InFrontDisclosure>;
 }
 /** Success is announced politely; a refusal stays visible as an error. */
 export function Outcome({notice,error}:{notice:string;error:string}){

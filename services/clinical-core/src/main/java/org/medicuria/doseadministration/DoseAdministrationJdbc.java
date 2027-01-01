@@ -16,6 +16,7 @@ import org.medicuria.doseadministration.DoseAdministrationPorts.*;
 import org.medicuria.medication.MedicationModel;
 import org.medicuria.medication.api.AcceptedUnknownInputs;
 import org.medicuria.medication.api.DoseRoundOrderReads;
+import org.medicuria.medication.api.OrderSupply;
 import org.medicuria.registration.api.PatientRecordNumbers;
 import org.medicuria.safety.*;
 import org.medicuria.safety.PatientSafetyState.Locked;
@@ -287,6 +288,19 @@ public final class DoseAdministrationJdbc {
   if(!listed)return l.revision();
   return PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange(DoseAdministrationModel.MODULE,DoseAdministrationModel.INPUT_ID,DoseAdministrationModel.ENTITY_TYPE,dose,entityVersion,state,now,"M09",command,auth),null,now).safetyRevision();
  }
+ /**
+  * What the stock of the department needs to know about a dose (owner, 28 December 2026: a dose given on the ward lowers the stock of the department):
+  * who supplies its order ({@link OrderSupply}), the hospital number of the patient, the ward the patient is in now, and who wrote this.
+  * Read in the transaction of the dose, so the event says what was true when it was written. DoseStockRelay carries it to the stores.
+  */
+ private static void stockFacts(Connection c,TrustedAccessContext a,Map<String,Object> ev,UUID order,long orderVersion,UUID patient) throws SQLException {
+  ev.put("supplySource",OrderSupply.of(c,a.tenantId(),order,(int)orderVersion));
+  ev.put("actorId",a.actorId().toString());
+  String number=PatientRecordNumbers.of(c,patient);
+  if(number!=null)ev.put("patientNumber",number);
+  PatientBedReads.Ward ward=PatientBedReads.ward(c,a.tenantId(),a.facilityId(),patient);
+  if(ward!=null){ev.put("wardCode",ward.code());ev.put("wardName",ward.name());}
+ }
  private static void outbox(Connection c,TrustedAccessContext a,UUID dose,long revision,String type,UUID command,Map<String,Object> payload) throws SQLException {
   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),DoseAdministrationModel.AGGREGATE,dose,revision,type,command,SafetyJson.render(payload));
@@ -514,6 +528,10 @@ public final class DoseAdministrationJdbc {
    ContentPin.record(c,a,ContentPin.DOSE_RECORD,in.doseId(),pins,now,auth);
    fault.at("after_effect");
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",in.doseId().toString());ev.put("patientId",in.patientId().toString());ev.put("orderId",o.orderId().toString());ev.put("orderVersion",o.orderVersion());ev.put("entryMode",in.entryMode());ev.put("safetyRevision",committed);if(givenLate)ev.put("givenLate",true);
+   stockFacts(c,a,ev,o.orderId(),o.orderVersion(),in.patientId());
+   ev.put("medicineCode",o.medication().code());ev.put("medicineName",o.medicationDisplay());ev.put("doseValue",in.doseValue().toPlainString());ev.put("doseUnit",in.unit().code());
+   if(o.encounterId()!=null)ev.put("encounterId",o.encounterId().toString());
+   if(details.suppliedBy()!=null)ev.put("suppliedBy",details.suppliedBy());
    outbox(c,a,in.doseId(),1,DoseAdministrationModel.EVENT_GIVEN,command,ev);
    fault.at("after_outbox");
    SafetyAudit.record(c,a,in.patientId(),DoseAdministrationModel.MODULE,"medication.administer",command,auth,"OK",givenLate?"given_late":null);
@@ -585,6 +603,10 @@ public final class DoseAdministrationJdbc {
    SafetySql.exec(c,"INSERT INTO medication_dose_corrections (tenant_id,facility_id,correction_id,command_id,request_hash,dose_id,correction_seq,patient_id,kind,reason_code,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,witness_attestation_id,witness_id,actor_id,recorded_at,committed_safety_revision,policy_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,h,dose,seq,patient,in.kind(),in.reasonCode(),in.doseValue(),in.unit()==null?null:in.unit().system(),in.unit()==null?null:in.unit().code(),in.route()==null?null:in.route().system(),in.route()==null?null:in.route().code(),in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.witnessAttestationId(),witnessId,a.actorId(),now,committed,p.version(),auth);
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",dose.toString());ev.put("patientId",patient.toString());ev.put("correctionSeq",seq);ev.put("kind",in.kind());ev.put("safetyRevision",committed);
+   // For the stock of the department: who supplied the order of this dose, and the corrected dose where the correction changes it.
+   Object[] of=SafetySql.one(c,"SELECT order_id,order_version FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->new Object[]{r.getObject(1,UUID.class),r.getInt(2)},a.tenantId(),dose).orElse(null);
+   if(of!=null)stockFacts(c,a,ev,(UUID)of[0],((Integer)of[1]).longValue(),patient);
+   if(in.doseValue()!=null){ev.put("doseValue",in.doseValue().toPlainString());ev.put("doseUnit",in.unit().code());}
    outbox(c,a,dose,seq+1L,DoseAdministrationModel.EVENT_CORRECTED,command,ev);
    SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.correct",command,auth,"OK",null);
    return new CorrectionResult(id,seq,committed,false);

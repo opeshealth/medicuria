@@ -9,7 +9,8 @@ import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,ListOrdered,Plus,RefreshCw,Trash2,X} from "lucide-react";
-import {Field,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {Field,FormSection,InFrontDialog,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -82,6 +83,8 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const [view,setView]=useState<View|null>(null),[state,setState]=useState<"loading"|"ready"|"hidden"|"failed">("loading");
  const [rows,setRows]=useState<Row[]>([{...EMPTY_ROW}]),[source,setSource]=useState(""),[note,setNote]=useState("");
  const [stale,setStale]=useState(false);
+ /** The form that proposes the levels: open in front of the list, from the button of the panel head. */
+ const [proposing,setProposing]=useState(false);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[denied,setDenied]=useState<Set<string>>(()=>new Set());
  const staff=useStaffDirectory();
  const {ask,dialog}=useConfirmDialog(lang);
@@ -111,7 +114,7 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
   const body={sourceRef:source.trim(),labels:labels.map(l=>({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr,...(l.reassessAfterSeconds!==null?{reassessAfterSeconds:l.reassessAfterSeconds}:{})}))};
   const key=JSON.stringify(body);
   const commandId=(pending.current[key]??=uuidV4());
-  void send("propose",BASE,{commandId,...body},()=>{delete pending.current[key];setRows([{...EMPTY_ROW}]);setSource("");});
+  void send("propose",BASE,{commandId,...body},()=>{delete pending.current[key];setRows([{...EMPTY_ROW}]);setSource("");setProposing(false);});
  };
  const decide=async(v:Version,activate:boolean)=>{
   if(!activate&&!note.trim()){setNotice(t.needNote);return;}
@@ -126,7 +129,9 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const earlier=(view?.versions??[]).filter(v=>v.status!=="PROPOSED"&&v.policyId!==view?.active?.policyId);
  const edit=(i:number,patch:Partial<Row>)=>setRows(rs=>rs.map((r,n)=>n===i?{...r,...patch}:r));
  return <section className={styles.panel} aria-labelledby="acuity-policy-title">
-  <h2 id="acuity-policy-title"><ListOrdered aria-hidden="true"/>{t.title}</h2><p className={styles.muted}>{t.lead}</p>
+  <PanelHead actions={state==="ready"&&view&&!denied.has("propose")?<HeadAction primary hook="acuity-propose" label={t.propose} icon={Plus} onClick={()=>{setNotice("");setStale(false);setProposing(true);}}/>:undefined}>
+   <h2 id="acuity-policy-title"><ListOrdered aria-hidden="true"/>{t.title}</h2><p className={styles.muted}>{t.lead}</p>
+  </PanelHead>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="failed"&&<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className={actions.secondary} onClick={()=>{setState("loading");void load();}}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {state==="ready"&&view&&<>
@@ -143,6 +148,8 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
    </div>)}
    {proposals.length>0&&<Field lang={lang} label={t.note} hint={t.noteHint}><input id="acuity-note" value={note} maxLength={300} autoComplete="off" onChange={e=>setNote(e.target.value)}/></Field>}
    {earlier.length>0&&<details className={styles.history}><summary>{t.history}</summary><ul>{earlier.map(v=><li key={v.policyId}>{t.version} {v.version} · {stateLabel(v.status,lang)}</li>)}</ul></details>}
+   <InFrontDialog open={proposing} onClose={()=>setProposing(false)} title={t.propose} icon={Plus} lang={lang} busy={busy} size="wide">
+   {proposing&&<><StaleBanner lang={lang} show={stale}/>{notice&&<p className={styles.notice} role="alert">{notice}</p>}</>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
     <FormSection legend={t.propose}>
      <Field lang={lang} label={t.sourceRef} required hint={t.sourceHint} wide><input id="acuity-source" value={source} maxLength={300} autoComplete="off" onChange={e=>setSource(e.target.value)}/></Field>
@@ -158,10 +165,10 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
     </FormSection>
     <div className={styles.actions}><button type="submit" className="button-primary" disabled={busy||denied.has("propose")}><Plus aria-hidden="true"/>{t.submit}</button></div>
     {denied.has("propose")&&<p className={styles.muted}>{t.noRole}</p>}
-   </form>
+   </form></InFrontDialog>
   </>}
-  <StaleBanner lang={lang} show={stale}/>
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  <StaleBanner lang={lang} show={stale&&!proposing}/>
+  <div aria-live="polite">{!proposing&&notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dialog}
  </section>;
 }

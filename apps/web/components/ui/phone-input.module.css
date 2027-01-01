@@ -1,0 +1,11 @@
+/* The platform's phone box (PhoneInput.tsx): the country code inside the left end of the number box. The box itself keeps the class of the form it
+   stands in, so height, border and text follow the page and the field lines up with its neighbours. The number box is first in the page (a label
+   around the field names it); the code is drawn before it. Tokens only (apps/web/app/globals.css). The classes are doubled because the sheets of
+   the drawn desks give every select and input of a form their own border, width and padding. */
+.phone{--phone-code:5.5rem;position:relative;display:flex;flex-wrap:wrap;align-items:center;min-width:min(100%,13rem);max-width:100%;font-weight:400}
+.phone.phone.phone>input.text{flex:1 1 auto;width:100%;min-width:0;padding-inline-start:calc(var(--phone-code) + var(--space-2));font-variant-numeric:tabular-nums}
+.phone.phone.phone>select.code.code{order:-1;position:relative;z-index:var(--layer-inset);flex:none;align-self:stretch;width:var(--phone-code);min-width:0;max-width:none;height:auto;min-height:0;margin:0;margin-inline-end:calc(-1 * var(--phone-code));padding:0;padding-inline-start:var(--space-3);border:0;border-inline-end:1px solid var(--border-strong);border-radius:0;border-start-start-radius:var(--radius-control);border-end-start-radius:var(--radius-control);background-color:transparent;color:var(--text);font:inherit;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.phone.phone.phone>select.code.code:disabled{color:var(--on-action-disabled);cursor:not-allowed}
+.phone.phone.phone>select.code.code:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.remark{flex:none;width:0;min-width:100%;margin-top:var(--space-1);color:var(--warning);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:767px){.phone.phone.phone>input.text{min-height:var(--control-height-touch)}}

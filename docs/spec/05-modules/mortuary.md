@@ -21,6 +21,7 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 
 - The ward's signed death opens the case.
 - The attendant receives the body, confirms identity and gives a place. If the sex was not recorded, the attendant may enter it from the examination.
+- The intake keeps the date and the time the body came, and the date, time and cause of death as the death paper gives them. These three are optional: a body can arrive before its paper. A death is never after the day the body came.
 - Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
 - Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
 - A release is asked for, its documents are checked, then it is authorised by another person than who asked or checked (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
@@ -86,6 +87,8 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - The hospital must enter its cold places and confirm the storage fee (a starting value is set).
+- Launch test repair of 28 December 2026 (MO1), written and not yet checked on the demo: date received, date, time and cause of death on the intake (contract, service and web form; no table changed). The staff phone app does not ask them yet.
+- A patient who dies in the hospital reaches the intake from the ward's signed death. The intake form itself cannot yet pick a patient of the hospital by hand, and the day and time of death are not copied from the ward's record.
 - **The daily storage fee does not reach the bill by itself.** The cashier must add it, and the release does not check that it is paid. The receipt number is optional.
 - **A body recorded in the staff phone app goes into the older case file, not into the register of the web pages.** The web pages show it to read only. Use the web pages for the whole path.
 - A body received on the web pages from outside the hospital is not charged by itself.

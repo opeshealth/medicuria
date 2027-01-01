@@ -53,6 +53,15 @@ class FeedRelayUnitTest {
   assertEquals("QUANTITY_NOT_REPRESENTABLE",f.refusal());assertNull(f.body());
  }
 
+ /** Owner, 28 December 2026: the medicines of an admitted patient come from the stock of the department; the pharmacy sees only patients who are not admitted. */
+ @Test void anOrderSuppliedFromDepartmentStockIsLeftOutOfThePharmacyFeed(){
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  assertTrue(FeedRelay.fromDepartmentStock(json.readTree("{\"orderId\":\"o\",\"version\":1,\"supplySource\":\"DEPARTMENT_STOCK\"}")));
+  assertFalse(FeedRelay.fromDepartmentStock(json.readTree("{\"orderId\":\"o\",\"version\":1,\"supplySource\":\"PHARMACY\"}")),"an outpatient's or a take-home order");
+  assertFalse(FeedRelay.fromDepartmentStock(json.readTree("{\"orderId\":\"o\",\"version\":1}")),"an event written before the rule existed stays with the pharmacy");
+  assertFalse(FeedRelay.fromDepartmentStock(json.readTree("{\"orderId\":\"o\",\"supplySource\":null}")));
+  assertTrue(FeedRelay.DEPARTMENT_STOCK_ORDER.length()<=64,"fits feed_deliveries.last_error");
+ }
  private static final PharmacyModuleGate DARK=new PharmacyModuleGate(Map.<String,String>of()::get),OPEN=new PharmacyModuleGate(Map.of(PharmacyModuleGate.ENABLED_ENV,"true",PharmacyModuleGate.AUTHORIZATION_REF_ENV,"SYNTHETIC-AUTH-0001")::get);
 
  @Test void darkByDefault(){

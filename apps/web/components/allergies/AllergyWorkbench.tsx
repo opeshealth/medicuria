@@ -284,13 +284,15 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   </form>}
 
   {screen==="M07-S01"&&<>{stateBanner}
-   {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
+   {/* The actions of the allergy list stand in its head, right of the title: the main one filled, never under the list. */}
+   {summary&&<section className={styles.panel} aria-labelledby="al-entries"><div className={styles.head}><h2 id="al-entries">{t("entries")}</h2>
+    <div className={styles.actions} data-head-actions="">
+     {go("M07-S02",{patient},<><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</>,{className:"button-primary"})}{go("M07-S03",{patient},<><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</>,{className:"button-secondary"})}
+     {live.length===0&&st!=="NO_KNOWN_ALLERGIES"&&<button type="button" disabled={busy||!patientOk} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),{kind:"NO_KNOWN_ALLERGIES",sourceType:"CLINICIAN"},loadSummary))} className="button-secondary"><Check className="icon-md" aria-hidden="true"/>{lang==="fr"?"Confirmer : aucune allergie connue (NKA)":"Confirm No Known Allergies (NKA)"}</button>}
+    </div></div>
     {live.some(e=>!e.substance.system)&&<p className={styles.warning} role="note"><TriangleAlert className="icon-md" aria-hidden="true"/> {t("uncodedWarning")}</p>}
     {summary.entries.length?<EntryTable who={who} items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{patient,allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
-    <div className={styles.actions}>
-     {live.length===0&&st!=="NO_KNOWN_ALLERGIES"&&<button type="button" disabled={busy||!patientOk} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),{kind:"NO_KNOWN_ALLERGIES",sourceType:"CLINICIAN"},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{lang==="fr"?"Confirmer : aucune allergie connue (NKA)":"Confirm No Known Allergies (NKA)"}</button>}
-     {go("M07-S03",{patient},<><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</>,{className:"button"})}{go("M07-S02",{patient},<><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</>,{className:"button"})}
-    </div></section>}
+    </section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}
     <FormSection legend={t("assessKind")} columns={2}>

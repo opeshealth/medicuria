@@ -4,10 +4,10 @@
  * staff file. Every right and every rule is the HR service's; this file shows its answer and never says "closed" before the sign-in
  * service has confirmed it.
  */
-import {Ban,Check,CircleCheck,DoorOpen,FolderOpen,KeyRound,Siren,UserMinus,X} from "lucide-react";
+import {Ban,Check,CircleCheck,ClipboardList,DoorOpen,FolderOpen,KeyRound,RefreshCw,Siren,UserMinus,X} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {call,newKey,type Failure,type Result} from "../../../lib/hr/client";
-import {accessProblem,daysLeft,hospitalMoment,LEAVING_ACCESS,LEAVING_REASONS,LEAVING_STATUS,LEAVING_STEPS,leavingListPath,leavingPath,leavingRefusal,type LeavingAccess,type LeavingCase,type LeavingRow,type LeavingStep} from "../../../lib/hr/people/leaving";
+import {accessProblem,daysLeft,hospitalMoment,LEAVING_ACCESS,LEAVING_REASONS,LEAVING_STATUS,LEAVING_STEPS,leavingListPath,leavingPath,leavingRefusal,OPEN_WORK,openWorkRemains,openWorkUrl,parseOpenWork,type OpenWork,type LeavingAccess,type LeavingCase,type LeavingRow,type LeavingStep} from "../../../lib/hr/people/leaving";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwNote,DwPages,DwPill,DwTable,DwWho} from "../dw/Dw";
 import {M24} from "../ui";
@@ -76,7 +76,7 @@ export function StaffLeaving({staffId,name,ended}:{staffId:string;name:string;en
   {c?<DwKv rows={[[t("Status","Statut"),<StatusPill key="s" status={c.status}/>],[t("Last working day","Dernier jour de travail"),fmtDate(c.lastDay,lang)],[t("Reason","Motif"),reasonWord(c.reasonKind,fr)],[t("Sign-in","Connexion"),<AccessPill key="a" access={c.access}/>]]}/>
    :<DwEmpty>{t("No leaving recorded.","Aucun départ enregistré.")}</DwEmpty>}
   <Row>{c&&<Btn label={t("Open the leaving","Ouvrir le départ")} icon={FolderOpen} href={leavingPath(c.id)}/>}
-   {!open&&!ended&&caps.can(M24.staffManage)&&<Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={start}/>}</Row>
+   {!open&&!ended&&(caps.can(M24.staffManage)||caps.can(M24.staffApprove))&&<Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={start}/>}</Row>
  </DwCard>;
 }
 
@@ -98,6 +98,50 @@ function LeavingList(){
       <StatusPill key="s" status={x.status}/>,`${x.stepsDone} / ${x.stepsRequired}`,<AccessPill key="a" access={x.access}/>,<Btn key="o" label={t("Open","Ouvrir")} icon={FolderOpen} href={leavingPath(x.id)}/>])}/>
     <DwPages page={page} size={SIZE} total={st.data.total} onPage={setPage} previous={t("Previous","Précédent")} next={t("Next","Suivant")}/></>}
   </DwCard></div>;
+}
+
+// ------------------------------------------------------------------ the open clinical work of the person
+type WorkRead={phase:"loading"}|{phase:"ready";data:OpenWork}|{phase:"failed";forbidden:boolean};
+/**
+ * The work the person still holds, counted by the clinical service (counts only, no patient). Human Resources cannot read it itself: this card
+ * reads it with the reader's own right there, and "Record" writes what was read, and who takes it over, on the case. Nothing read is shown as
+ * unknown, never as none.
+ */
+function OpenWorkCard({c,moment,record}:{c:LeavingCase;moment:(v:string|null|undefined)=>string;record:(w:OpenWork)=>void}){
+ const {t}=usePeople();
+ const [st,setSt]=useState<WorkRead>({phase:"loading"});const [n,setN]=useState(0);
+ const live=c.status==="REQUESTED"||c.status==="APPROVED";
+ useEffect(()=>{
+  if(!live)return;
+  const ctl=new AbortController();setSt({phase:"loading"});
+  void fetch(openWorkUrl(c.staffId,c.accountRef),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:ctl.signal})
+   .then(async r=>{const data=r.ok?parseOpenWork(await r.json()):null;if(!ctl.signal.aborted)setSt(data?{phase:"ready",data}:{phase:"failed",forbidden:r.status===403});})
+   .catch(()=>{if(!ctl.signal.aborted)setSt({phase:"failed",forbidden:false});});
+  return()=>ctl.abort();
+ },[c.staffId,c.accountRef,live,n]);
+ const rec=c.clinicalWork.recorded??null,remains=openWorkRemains(rec),block=c.clinicalWork.rule==="BLOCK";
+ const table=(groups:OpenWork["groups"],links:boolean)=><DwTable label={t("Open work","Travail en cours")} cols={[t("Work","Travail"),t("Open","En cours"),t("Stops the care of a patient","Bloque les soins d’un patient"),""]} keys={groups.map(g=>g.key)}
+  rows={groups.map(g=>{const w=OPEN_WORK[g.key]??[g.key,g.key,null];return [t(w[0],w[1]),<b key="n" data-open-work-count={g.key}>{g.count}</b>,
+   g.blocksCare?<DwPill key="b" tone={g.count>0?"urg":"ok"}>{g.count>0?t("Yes","Oui"):t("None open","Rien en cours")}</DwPill>:<DwPill key="b" tone="rou">{t("No","Non")}</DwPill>,
+   links&&w[2]&&g.count>0?<Btn key="o" label={t("Open the screen","Ouvrir l’écran")} icon={FolderOpen} href={w[2]}/>:""];})}/>;
+ return <DwCard title={t("Open clinical work","Travail clinique en cours")} extra={<DwPill tone={!remains?"ok":block?"urg":"warn"}>{!rec?t("Not recorded","Non enregistré"):!remains?t("Handed over","Transmis"):t("Work remains","Du travail reste")}</DwPill>}>
+  {live&&(st.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>
+   :st.phase==="failed"?<DwNote tone="warn">{st.forbidden?t("Your role cannot read the open work of this person at the clinical service. The administrator or the hospital director can. This does not mean that there is none.","Votre rôle ne peut pas lire le travail en cours de cette personne auprès du service clinique. L’administrateur ou le directeur de l’hôpital le peut. Cela ne veut pas dire qu’il n’y en a pas.")
+     :t("The clinical service did not answer. This does not mean that there is no open work.","Le service clinique n’a pas répondu. Cela ne veut pas dire qu’il n’y a pas de travail en cours.")} <Btn label={t("Try again","Réessayer")} onClick={()=>setN(x=>x+1)}/></DwNote>
+   :<>
+    {!st.data.hasAccount&&<DwNote tone="warn">{t("This person has no sign-in account: only department tasks can be counted.","Cette personne n’a pas de compte de connexion : seules les tâches du service peuvent être comptées.")}</DwNote>}
+    {table(st.data.groups,true)}
+    <p className="fnote">{t("Counted now, without any patient name. The screens show all the work of their kind, not only this person’s. Imaging results, appointments and approvals are not counted here: ask the head of department.",
+     "Compté maintenant, sans aucun nom de patient. Les écrans montrent tout le travail de leur genre, pas seulement celui de cette personne. Les résultats d’imagerie, rendez-vous et approbations ne sont pas comptés ici : demandez au chef de service.")}</p>
+    <Row>{c.can.confirmSteps&&<Btn kind="p" label={t("Record the list and who takes over","Enregistrer la liste et qui reprend")} icon={ClipboardList} onClick={()=>record(st.data)}/>}
+     <Btn label={t("Count again","Recompter")} icon={RefreshCw} onClick={()=>setN(x=>x+1)}/></Row></>)}
+  {rec?<><DwKv rows={[[t("Recorded","Enregistré"),`${moment(rec.recordedAt)} · ${rec.recordedByName??t("Name not on file","Nom non enregistré")}`],
+    [t("Takes the work over","Reprend le travail"),rec.successorName||t("Nobody named","Personne n’est nommé")],...(rec.note?[[t("Note","Note"),rec.note] as [string,string]]:[])]}/>
+   {!live&&table(rec.groups,false)}</>
+   :<DwNote tone="warn">{t("Nobody has recorded the open work of this person on this leaving yet. Not recorded means unknown, not none.","Personne n’a encore enregistré le travail en cours de cette personne sur ce départ. Non enregistré veut dire inconnu, pas aucun.")}</DwNote>}
+  {live&&remains&&<DwNote tone={block?"urg":"warn"}>{block?t("This hospital closes a leaving only when no work that stops the care of a patient remains, or a successor is named.","Cet hôpital ne clôt un départ que s’il ne reste aucun travail bloquant les soins d’un patient, ou si un successeur est nommé.")
+   :t("The leaving can be closed, and its record will keep this list and say that work remained.","Le départ peut être clos ; son dossier gardera cette liste et dira qu’il restait du travail.")}</DwNote>}
+ </DwCard>;
 }
 
 // ------------------------------------------------------------------ one case
@@ -155,9 +199,11 @@ function LeavingFile({id}:{id:string}){
      s.confirmedAt?<span key="c">{s.confirmedByName??t("Name not on file","Nom non enregistré")}<small>{moment(s.confirmedAt)}</small></span>:"—",s.note??"—",
      c.can.confirmSteps?<span key="b" className="cx-row">{s.state==="OPEN"?<><Btn label={t("Confirm","Confirmer")} icon={Check} onClick={()=>stepForm(s,"DONE")}/><Btn label={t("Not needed","Sans objet")} onClick={()=>stepForm(s,"NOT_NEEDED")}/></>:<Btn label={t("Open again","Rouvrir")} onClick={()=>stepForm(s,"OPEN")}/>}</span>:""];})}/>
    {c.leads.length>0&&<DwNote tone="warn">{c.leads.map(l=>`${l.post==="HEAD"?t("Head of","Chef de service :"):t("Assistant head of","Adjoint du chef de service :")} ${departmentName(l.department,lang)}`).join(" · ")}. {t("Name somebody else for this role and tell the director.","Nommez une autre personne à ce rôle et informez le directeur.")}</DwNote>}
-   {!c.clinicalWork.readable&&<DwNote tone="warn">{t("Unsigned notes, critical results, open orders and admitted patients of this person cannot be read here. This does not mean that there are none: ask the head of department, then write who took them over.",
-    "Les notes non signées, résultats critiques, demandes en cours et patients hospitalisés de cette personne ne peuvent pas être lus ici. Cela ne veut pas dire qu’il n’y en a pas : demandez au chef de service, puis notez qui les a repris.")}</DwNote>}
   </DwCard>
+  <OpenWorkCard c={c} moment={moment} record={w=>openForm({title:t("Record the open work","Enregistrer le travail en cours"),intro:`${nameOf(c)} · ${w.blocking} ${t("open item(s) that stop the care of a patient","élément(s) en cours bloquant les soins d’un patient")}`,icon:ClipboardList,ok:t("Record","Enregistrer"),
+   fields:[{k:"successor",label:t("Who takes the work over","Qui reprend le travail"),type:"staff",req:w.blocking>0&&c.clinicalWork.rule==="BLOCK",hint:t("A member of staff, never the person who leaves.","Un membre du personnel, jamais la personne qui part.")},
+    {k:"note",label:t("Note","Note"),type:"area",max:500}],
+   run:(v,key)=>send<LeavingCase>(`${base}/open-work`,{groups:w.groups.map(g=>({key:g.key,count:g.count})),successorStaffId:v.successor||null,note:v.note||null},key,fr),onDone:again,said:()=>t("Recorded.","Enregistré.")})}/>
   <DwCard title={t("Shifts after the last day","Gardes après le dernier jour")}>
    {c.shiftsAfter.length===0?<DwEmpty>{t("No shift after the last day.","Aucune garde après le dernier jour.")}</DwEmpty>:<>
     <DwTable label={t("Shifts after the last day","Gardes après le dernier jour")} cols={[t("Starts","Début"),t("Ends","Fin"),t("Shift","Garde"),t("Department","Service")]} keys={c.shiftsAfter.map((s,i)=>s.startsAt+i)} rows={c.shiftsAfter.map(s=>[moment(s.startsAt),moment(s.endsAt),s.shiftCode,s.department])}/>

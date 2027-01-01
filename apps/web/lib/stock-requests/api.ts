@@ -16,7 +16,7 @@ export const PRIORITIES=["ROUTINE","URGENT","EMERGENCY"] as const;
 export type Priority=(typeof PRIORITIES)[number];
 export type UnitRole="REQUESTER"|"HEAD";
 
-export type RefusalCode="back_order_exists"|"batch_recalled"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
+export type RefusalCode="back_order_exists"|"batch_recalled"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"insufficient_department_stock"|"internal_error"|"invalid_reference"
  |"invalid_stock_request"|"invalid_transition"|"laboratory_stock_requests_off"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
  |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"self_membership_denied"|"short_reason_required"|"stale_stock_balance"
  |"stale_version"|"stock_not_released";
@@ -168,3 +168,28 @@ export function failure(e:unknown):Failure{
 }
 /** A failure after which the same commandId must be kept, because the server may have done it (lost reply). */
 export const retryable=(f:Failure)=>f.kind==="unavailable";
+
+// ---------- the stock a department holds, and its book (V1850; m22:request plus unit membership, checked by the server) ----------
+/** One article the department holds: a stock item of the stores, or a medicine of a medicine request. low: nothing left, or below the par level. */
+/** quantity is below zero when doses took more than the book held; toCount asks the department to count the article. reorderLevel, doseUnit and dosePerUnit are set by its head. */
+export type DepartmentStockItem={itemKey:string;stockItemId:string|null;medicineCode:string|null;name:string;unit:string|null;quantity:number;parQuantity:number|null;low:boolean;updatedAt:string;
+ reorderLevel?:number|null;toCount?:boolean;doseUnit?:string|null;dosePerUnit?:number|null};
+export const MOVEMENT_KINDS=["RECEIVED","USED","RETURNED","EXPIRED","ADJUSTED","CORRECTED"] as const;
+export type MovementKind=(typeof MOVEMENT_KINDS)[number];
+/** One line of the book. quantity is the change of what the department holds; balanceAfter what it held afterwards. */
+export type DepartmentStockMovement={movementId:string;itemKey:string;name:string;unit:string|null;kind:MovementKind;quantity:number;balanceAfter:number;
+ reference:string|null;note:string|null;actorId:string;recordedAt:string;
+ /** A line a dose wrote by itself (USED) or the correction of that dose (CORRECTED): the dose, the patient's hospital number, the ward, and what the book lacked. actorId is the nurse. */
+ doseId?:string|null;patientLabel?:string|null;wardCode?:string|null;shortBy?:number};
+/** Lines of the book read at a time; a full page means earlier lines may follow. */
+export const BOOK_PAGE=100;
+const unitPath=(unitCode:string)=>{if(!/^[A-Z0-9_]{2,32}$/.test(unitCode))throw new OperationsError("invalid_reference",400);return "department-stock/"+unitCode;};
+export const getDepartmentStock=(unitCode:string)=>call<{unitCode:string;items:DepartmentStockItem[];head?:boolean}>(BASE+unitPath(unitCode));
+/** The head of the department sets the level under which an article shows as low, and how much of the dose unit one counted unit holds (both or neither). */
+export const setDepartmentArticle=(unitCode:string,b:{itemKey:string;reorderLevel:number|null;doseUnit:string|null;dosePerUnit:number|null})=>
+ post<{itemKey:string;reorderLevel:number|null;doseUnit:string|null;dosePerUnit:number|null}>(unitPath(unitCode)+"/article-settings",b);
+export const getDepartmentBook=(unitCode:string,o:{itemKey?:string|null;offset?:number}={})=>
+ call<DepartmentStockMovement[]>(BASE+unitPath(unitCode)+"/movements"+query({itemKey:o.itemKey,limit:BOOK_PAGE,offset:o.offset||undefined}));
+/** quantity: how many were used, sent back or thrown away; for ADJUSTED the quantity counted. A delivery is never written here: the receipt of its request writes it. */
+export const recordDepartmentStock=(unitCode:string,b:{itemKey:string;kind:Exclude<MovementKind,"RECEIVED"|"CORRECTED">;quantity:number;note:string|null;commandId:string})=>
+ post<DepartmentStockMovement>(unitPath(unitCode)+"/movements",b);

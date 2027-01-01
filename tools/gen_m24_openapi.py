@@ -106,6 +106,9 @@ _named = {PERM_CONST[c] for c in re.findall(r"has\(Perm\.([A-Z_]+)\)", re.search
 if _named != {*_HR_SETTINGS, PERM_CONST["LEAVE_REQUEST"], PERM_CONST["ROSTER_MANAGE"]}:
     sys.exit("the rights of managesHrSettings changed: update _HR_SETTINGS and its words")
 _TEMPLATE_WORDS = "The shift templates are a hospital setting. Requires `m24:roster_manage` or `m24:settings_manage`."
+_STAFF_KEEPER_WORDS = ("Whoever keeps or approves staff files: `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director, the administrator who "
+                       "prepares staff records). Never the caller's own file (`editor_must_be_independent`); only what changed is written, the staff record's "
+                       "`expectedVersion` or the profile's is checked (`409 stale_version`), and the change is audited in the same transaction.")
 ANY_OF = {
     ("TimeService", "createTemplate"): ([PERM_CONST["ROSTER_MANAGE"], PERM_CONST["SETTINGS_MANAGE"]], _TEMPLATE_WORDS),
     ("TimeService", "setTemplateRetired"): ([PERM_CONST["ROSTER_MANAGE"], PERM_CONST["SETTINGS_MANAGE"]], _TEMPLATE_WORDS),
@@ -116,6 +119,9 @@ ANY_OF = {
     ("SettingHistory", "list"): ([PERM_CONST["ROSTER_READ"], PERM_CONST["SETTINGS_MANAGE"]], "Who changed which setting, from which value to which, and why; newest first. "
                                  "Requires `m24:roster_read` or `m24:settings_manage`."),
     ("FacilitySettings", "change"): (_HR_SETTINGS, _HR_SETTINGS_WORDS),
+    # Owner, 28 December 2026: Human Resources, the hospital director and the administrator who prepares staff records edit a staff file.
+    **{_k: ([PERM_CONST["STAFF_MANAGE"], PERM_CONST["STAFF_APPROVE"]], _STAFF_KEEPER_WORDS) for _k in
+       (("StaffService", "editDetails"), ("StaffService", "setHireDate"), ("ProfileService", "saveStaffProfile"), ("ProfileService", "addStaffCredential"))},
     ("FacilitySettings", "decide"): (_HR_SETTINGS, _HR_SETTINGS_WORDS),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
@@ -242,6 +248,12 @@ _verify["responses"] = {"200": {"description": "Verification result", "content":
     "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
     "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
     "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
+# The directory keeps a person who left, marked `left`, so that names still stand on what they wrote and no list offers them for new work.
+_dir = paths["/staff-directory"]["get"]
+_dir["description"] = ("Requires a read permission checked in the service (`m24:staff_read`, or `staff:self_profile`). Each item holds `id`, `userRef`, "
+    "`displayName`, `role`, `department`, `workPhone` and `left`. `left` is true for a person whose employment has ended: the item stays so that the name "
+    "still stands on what the person wrote, and a list that offers people for new work (assignee, receiver, on duty) must leave it out. Nothing of a "
+    "person who left is deleted.")
 # The names of the staff for every signed-in member of staff: name and job title only, nothing else of the staff file.
 _names = paths["/staff-names"]["get"]
 _names["summary"] = "Names and jobs of the staff"
@@ -275,6 +287,8 @@ READ_NOTES = {
     "staffHireDate": "The true `hireDate` with `known` true, or `known` false without a date when it is not known yet. Kept in the edit history and audited; never the caller's own file (`editor_must_be_independent`). "
                      "`409 effective_date_conflict` when it is later than the last employment change. Until it is known, paid leave is refused with `409 hire_date_to_confirm`.",
     "myLeave": "`balance` is null while the hire date is not known yet.",
+    "staffCredentialAdd": "A licence, registration, certificate, qualification or speciality handed in at the office, entered for the person. It starts `PENDING` and "
+                          "another person verifies it (`POST /credentials/{id}/decision`); an entry is never changed afterwards. `422 invalid_credential` names the fields.",
     "staffWork": "One person's work from `from` to `to` (both required, at most 45 days): published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted from exactly those rows. "
                  "Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the assistant of the person's department read shifts and leave only (`attendance`, `absences` and `accountRef` null). "
                  "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",

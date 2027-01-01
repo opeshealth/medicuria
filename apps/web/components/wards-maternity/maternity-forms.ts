@@ -5,6 +5,7 @@
 import {pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {TOLD_LABEL} from "../../lib/blood-bank/blood-group-words.mjs";
 import {w14} from "../drawn-work/words14";
+import {HAEMOGLOBIN_MAX,HAEMOGLOBIN_MIN,MALARIA_DOSES,PRESENTATION,TETANUS_DOSES,URINE_PROTEIN,choices,doseChoices} from "../../lib/maternity/antenatal-card";
 
 export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify"|"closure"|"pregend"|"withdraw"|"correct";
 const opt=(l:L,xs:string[]):[string,string][]=>xs.map(x=>[x,w14(l,x)]);
@@ -16,6 +17,8 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
  // MA3: midwives know the first day of the last period. The due date is worked out from it; a due date typed below is kept as typed.
  const lastPeriod:FieldSpec={name:"lmp",label:pick(l,"Last period (first day)","Dernières règles (premier jour)"),type:"date",hint:pick(l,"The due date is worked out from it when the due date below is left empty.","La date prévue est calculée à partir de cette date lorsque la date prévue ci-dessous reste vide.")};
  const early=pick(l,"Leave empty early in the pregnancy.","Laissez vide en début de grossesse.");
+ const notTested=pick(l,"Leave empty when it was not tested today.","Laissez vide si ce n’est pas mesuré aujourd’hui.");
+ const notGiven=pick(l,"Leave empty when none was given today.","Laissez vide si aucune dose n’est donnée aujourd’hui.");
  switch(k){
   case "pregnancy":return {title:w("Register a pregnancy"),ok:w("Save"),fields:[
    {name:"record",label:w("Record number"),required:true},{name:"age",label:w("Age"),type:"number",required:true,min:10,max:60},
@@ -27,6 +30,13 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
   case "visit":return {title:w("Antenatal visit"),ok:w("Save"),fields:[
    {name:"bp",label:w("Blood pressure"),required:true},{name:"weight",label:w("Weight (kg)"),type:"number",required:true},
    {name:"fundal",label:w("Fundal height (cm)"),type:"number",hint:early},{name:"fhr",label:w("Fetal heart rate"),type:"number",hint:early},
+   // MA2: the rest of a standard antenatal card, on the same form. Every box is optional: empty means not tested, none given, not felt yet.
+   {name:"lie",label:pick(l,"Presentation of the baby","Présentation du bébé"),type:"select",options:choices(l,PRESENTATION),hint:early},
+   {name:"urine",label:pick(l,"Urine protein","Protéines dans les urines"),type:"select",options:choices(l,URINE_PROTEIN),hint:notTested},
+   {name:"hb",label:pick(l,"Haemoglobin (g/dL)","Hémoglobine (g/dL)"),type:"number",min:HAEMOGLOBIN_MIN,max:HAEMOGLOBIN_MAX,hint:notTested},
+   {name:"iptp",label:pick(l,"Malaria prevention (SP): dose given today","Prévention du paludisme (SP) : dose donnée aujourd’hui"),type:"select",options:doseChoices(l,MALARIA_DOSES),hint:notGiven},
+   {name:"td",label:pick(l,"Tetanus vaccine: dose given today","Vaccin antitétanique : dose donnée aujourd’hui"),type:"select",options:doseChoices(l,TETANUS_DOSES),hint:notGiven},
+   {name:"iron",label:pick(l,"Iron and folic acid given","Fer et acide folique donnés"),type:"checkbox"},
    {name:"note",label:w("Note and advice"),type:"textarea"},{name:"next",label:w("Next visit"),type:"date",required:true}]};
   case "reading":return {title:w("Labour reading"),ok:w("Save"),fields:[
    {name:"cm",label:w("Dilation (cm, 0 to 10)"),type:"number",required:true,min:0,max:10},{name:"fhr",label:w("Fetal heart rate"),type:"number",required:true},

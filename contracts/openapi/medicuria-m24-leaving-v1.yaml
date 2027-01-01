@@ -70,7 +70,12 @@ paths:
         default: {$ref: '#/components/responses/Refused'}
     post:
       operationId: startLeaving
-      summary: Record that somebody leaves (`m24:staff_manage`)
+      summary: Record that somebody leaves (`m24:staff_manage` or `m24:staff_approve`)
+      description: >-
+        Human Resources and the IT administrator hold `m24:staff_manage`, the hospital director `m24:staff_approve`: each of them may record
+        that a member of staff leaves, never their own leaving (`decider_is_subject`). Where a second person is required, the approval belongs
+        to another holder of `m24:staff_approve` than the one who recorded it. Nothing the person wrote is deleted or made anonymous: the staff
+        file stays with the status `TERMINATED`, its last day and reason, and a rehire reopens the same file.
       parameters: [{$ref: '#/components/parameters/key'}]
       requestBody:
         required: true
@@ -135,6 +140,39 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Case'}
         default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/open-work:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: recordLeavingOpenWork
+      summary: >-
+        Record the open clinical work of the person as the caller read it, and who takes it over (`m24:staff_manage` or `m24:staff_approve`).
+        The counts come from `GET /api/v1/clinical/nursing/staff-open-work` of the clinical service, read by the caller's browser with the
+        caller's own right there; this service does not read them itself and records what was seen. Rows are only added; the newest counts.
+        Which groups stand between a patient and their care is decided by this service (NOTES_TO_SIGN, RESULTS_TO_READ, PATIENTS_OF_VISIT,
+        PATIENTS_ON_WARD, CONSULTATIONS_OPEN), never by the request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groups]
+              properties:
+                groups:
+                  type: array
+                  minItems: 1
+                  maxItems: 9
+                  items:
+                    type: object
+                    required: [key, count]
+                    properties:
+                      key: {$ref: '#/components/schemas/OpenWorkGroup'}
+                      count: {type: integer, minimum: 0, maximum: 100000}
+                successorStaffId: {type: [string, 'null'], format: uuid, description: A member of staff who has not left; never the person who leaves}
+                note: {type: [string, 'null'], minLength: 5, maxLength: 500}
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
   /leavings/{id}/vacate-shifts:
     parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
     post:
@@ -156,7 +194,11 @@ paths:
     parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
     post:
       operationId: completeLeaving
-      summary: Complete the case
+      summary: >-
+        Complete the case. V1569, setting `leaving_open_work_rule`: BLOCK refuses with `leaving_open_work_remains` (details: NOT_READ, or the
+        groups that remain) while no list of open work is recorded, or the newest one shows work that stands between a patient and their care
+        and names no successor. WARN (the default) completes, and the audit record of the completion carries the list as it was read, or says
+        that nobody read it. The database stamps the rule on the case and checks BLOCK itself.
       responses:
         '200': {$ref: '#/components/responses/Case'}
         default: {$ref: '#/components/responses/Refused'}
@@ -191,7 +233,7 @@ components:
       description: >-
         `error` is a code: permission_denied, not_found, decider_is_subject, approver_must_be_independent, reason_required, invalid_field,
         invalid_transition, leaving_shifts_remain, leaving_steps_open (details: the open steps), leaving_employment_not_ended,
-        leaving_access_not_closed, idempotency_key_required, idempotency_collision.
+        leaving_access_not_closed, leaving_open_work_remains (details: NOT_READ or the groups), idempotency_key_required, idempotency_collision.
       content:
         application/json:
           schema:
@@ -231,6 +273,9 @@ components:
         stepsRequired: {type: integer}
         stepsDone: {type: integer}
         access: {$ref: '#/components/schemas/Access'}
+    OpenWorkGroup:
+      type: string
+      enum: [NOTES_TO_SIGN, RESULTS_TO_READ, PATIENTS_OF_VISIT, PATIENTS_ON_WARD, CONSULTATIONS_OPEN, NURSING_TASKS, HANDOVERS_SENT, HANDOVERS_TO_ACCEPT, PRESCRIPTIONS_ACTIVE]
     LeavingCase:
       type: object
       required: [id, staffId, givenName, familyName, reasonKind, reason, lastDay, status, secondPersonRequired, steps, access, shiftsAfter, leads, clinicalWork, can, version]
@@ -286,11 +331,36 @@ components:
           description: Departments this person heads or assists today
           items: {type: object, properties: {department: {type: string}, post: {type: string, enum: [HEAD, ASSISTANT]}}}
         finalPayStatus: {type: [string, 'null'], description: State of the final settlement; never an amount}
+        accountRef: {type: [string, 'null'], format: uuid, description: The sign-in account of the person; names them at the clinical service. Null when they have none}
+        openWorkRule: {type: [string, 'null'], enum: [WARN, BLOCK, null], description: The rule stamped when the case was completed}
         clinicalWork:
           type: object
-          description: The clinical services do not serve another person's open work. `readable` false means unknown, never none.
-          required: [readable]
-          properties: {readable: {type: boolean}}
+          description: >-
+            This service does not read the clinical tables: `readable` stays false. `recorded` is the newest list a person recorded with
+            `POST /leavings/{id}/open-work`, or null when nobody has: unknown, never none. `remains` is true while no list is recorded, or the
+            newest one shows work that stands between a patient and their care and names no successor.
+          required: [readable, rule, recorded, remains]
+          properties:
+            readable: {type: boolean}
+            rule: {type: string, enum: [WARN, BLOCK]}
+            remains: {type: boolean}
+            recorded:
+              type: [object, 'null']
+              properties:
+                groups:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key: {$ref: '#/components/schemas/OpenWorkGroup'}
+                      count: {type: integer}
+                      blocksCare: {type: boolean}
+                blocking: {type: integer}
+                successorStaffId: {type: [string, 'null'], format: uuid}
+                successorName: {type: [string, 'null']}
+                note: {type: [string, 'null']}
+                recordedAt: {type: string, format: date-time}
+                recordedByName: {type: [string, 'null']}
         can:
           type: object
           description: What the reader may do now. The service checks again on every command.

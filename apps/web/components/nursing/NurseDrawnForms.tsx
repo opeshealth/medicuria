@@ -87,7 +87,7 @@ export function AskSwapButton({lang}:{lang:L}){
   void call<{linked:boolean;employment?:{id?:string}}>("GET","me/profile").then(r=>{if(live)setOwn(r.ok&&r.data.linked&&typeof r.data.employment?.id==="string"?r.data.employment.id:"");});
   void cachedGetJson("/api/hr/proxy/staff-directory",{ttlMs:60000}).then((r:{status:number;body:unknown})=>{if(!live)return;
    const l=r.status===200&&r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:[];
-   setPeople(l.filter(x=>x&&sx(x.id)&&sx(x.displayName)).map(x=>[sx(x.id),sx(x.displayName)+(sx(x.role)?" · "+sx(x.role):"")]));});
+   setPeople(l.filter(x=>x&&x.left!==true&&sx(x.id)&&sx(x.displayName)).map(x=>[sx(x.id),sx(x.displayName)+(sx(x.role)?" · "+sx(x.role):"")]));});
   void cachedGetJson("/api/hr/proxy/rosters?status=PUBLISHED&size=25",{ttlMs:30000}).then(async(r:{status:number;body:unknown})=>{
    const l=r.status===200&&r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:[];
    const today=facilityToday();const out:RShift[]=[];

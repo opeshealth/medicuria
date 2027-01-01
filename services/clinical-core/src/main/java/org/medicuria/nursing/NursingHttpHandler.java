@@ -77,7 +77,9 @@ public final class NursingHttpHandler implements HttpHandler {
   // 19 Dec: the signed-in clinician's own work totals for a period (MyWorkTotalsJdbc), My reports
   r("GET","/my-work-totals","totals.mine"),
   // 22 Dec: how many tasks one named person was given and finished in a period (StaffTaskTotalsJdbc), staff file
-  r("GET","/staff-task-totals","totals.staffTasks"));
+  r("GET","/staff-task-totals","totals.staffTasks"),
+  // 28 Dec: the open work one named person still holds (StaffOpenWorkJdbc), the Leaving page of Human Resources. Counts only.
+  r("GET","/staff-open-work","totals.staffOpenWork"));
  /** Bodies that carry measured values (decimals) or the hospital's ward-round settings (more keys per object). */
  private static final Set<String> RICH_BODIES=Set.of("ward.entry","ward.changeSettings");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final ScopedShifts scopedShifts;private final DepartmentLeads departments;private final NursingModuleGate gate;private final Clock clock;
@@ -120,7 +122,7 @@ public final class NursingHttpHandler implements HttpHandler {
  /** HTTP status of a refusal code. An unknown code answers 503, so a new code never reads as success. */
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","handover_needs_shift","withheld_by_hr","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
+   case "permission_denied","not_on_shift","handover_needs_shift","withheld_by_hr","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_on_ward_shift","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -165,8 +167,8 @@ public final class NursingHttpHandler implements HttpHandler {
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
        else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
-       else if(p[0].equals("staffId")&&kind.equals("totals.staffTasks")&&p[1].matches(U))staffQ=UUID.fromString(p[1]);
-       else if(p[0].equals("accountRef")&&kind.equals("totals.staffTasks")&&p[1].matches(U))accountQ=UUID.fromString(p[1]);
+       else if(p[0].equals("staffId")&&kind.startsWith("totals.staff")&&p[1].matches(U))staffQ=UUID.fromString(p[1]);
+       else if(p[0].equals("accountRef")&&kind.startsWith("totals.staff")&&p[1].matches(U))accountQ=UUID.fromString(p[1]);
        else if(p[0].equals("from"))fromQ=instant(p[1]);
        else if(p[0].equals("to"))toQ=instant(p[1]);
        else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=instant(p[1]);
@@ -346,17 +348,21 @@ public final class NursingHttpHandler implements HttpHandler {
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      // ---- handovers ----
      case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).forEncounter(a,id))),rid);
-     case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).inbox(a))),rid);
+     case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).inbox(a,now))),rid);
      case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "ho.submit"->{
-      allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds","sendId","shiftLabel","generalMessage","wardId","waitingFor"));
+      // V1642: receiverId (one person) or receiverWardId (the next shift of that ward), never both and never neither
+      allow(body,Set.of("commandId","patientId","situation","background","assessment","recommendation"),Set.of("receiverId","receiverWardId","outstandingTaskIds","dueDoseIds","sendId","shiftLabel","generalMessage","wardId","waitingFor"));
+      if((body.get("receiverId")==null)==(body.get("receiverWardId")==null))throw new IllegalArgumentException("receiver");
       // No list is not an empty list: without one the sender's open tasks of the stay, and the doses still to be given, are handed over.
       List<UUID> tasks=body.get("outstandingTaskIds")==null?null:new ArrayList<>(),doses=body.get("dueDoseIds")==null?null:new ArrayList<>();
       if(tasks!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
       if(doses!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
-      var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
-       new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,
-       new NursingHandoverJdbc.Envelope(optUuid(body,"sendId"),optText(body,"shiftLabel"),optText(body,"generalMessage"),optUuid(body,"wardId"),optText(body,"waitingFor")),now);
+      var sbar=new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation"));
+      var envelope=new NursingHandoverJdbc.Envelope(optUuid(body,"sendId"),optText(body,"shiftLabel"),optText(body,"generalMessage"),optUuid(body,"wardId"),optText(body,"waitingFor"));
+      var handovers=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref);
+      var res=body.get("receiverWardId")!=null?handovers.submitToWard(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverWardId")),sbar,tasks,doses,envelope,now)
+       :handovers.submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),sbar,tasks,doses,envelope,now);
       send(x,res.replayed()?200:201,ok(Map.of("handoverId",res.handoverId().toString(),"status",res.status(),"replay",res.replayed())),rid);}
      case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
      case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
@@ -401,8 +407,10 @@ public final class NursingHttpHandler implements HttpHandler {
       send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).ackNote(a,uuid(body.get("commandId")),id,now)),rid);}
      case "hoSettings.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).settingsView(a)),rid);
      case "hoSettings.change"->{
-      allow(body,Set.of("commandId","expectedVersion","unacceptedEscalationHours","reasonCode"),Set.of());
-      send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"unacceptedEscalationHours"),text(body,"reasonCode"),now)),rid);}
+      // V1642: either value may be left out and then stays as it is
+      allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of("unacceptedEscalationHours","wardUnacceptedMinutes"));
+      Integer hours=body.get("unacceptedEscalationHours")==null?null:(int)num(body,"unacceptedEscalationHours"),wardMinutes=body.get("wardUnacceptedMinutes")==null?null:(int)num(body,"wardUnacceptedMinutes");
+      send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),hours,wardMinutes,text(body,"reasonCode"),now)),rid);}
      // ---- V610-V612 handover to-do items, questions, stability ----
      case "hoTodo.list"->send(x,200,ok(Map.of("todos",new NursingHandoverExtrasJdbc(conn::open,ref).todos(a,id))),rid);
      case "hoTodo.add"->{allow(body,Set.of("commandId","text"),Set.of());send5(x,new NursingHandoverExtrasJdbc(conn::open,ref).addTodo(a,uuid(body.get("commandId")),id,text(body,"text"),now),rid);}
@@ -471,6 +479,7 @@ public final class NursingHttpHandler implements HttpHandler {
      case "activity.mine"->send(x,200,ok(new org.medicuria.audit.OwnActivityJdbc(conn::open).mine(a,fromQ,limit)),rid);
      case "totals.mine"->send(x,200,ok(new MyWorkTotalsJdbc(conn::open).mine(a,fromQ,toQ,zoneQ)),rid);
      case "totals.staffTasks"->send(x,200,ok(new StaffTaskTotalsJdbc(conn::open).of(a,staffQ,accountQ,fromQ,toQ,now)),rid);
+     case "totals.staffOpenWork"->send(x,200,ok(new StaffOpenWorkJdbc(conn::open).of(a,staffQ,accountQ,now)),rid);
      default->throw new IllegalStateException("unrouted");
     }
    }catch(Refused rf){

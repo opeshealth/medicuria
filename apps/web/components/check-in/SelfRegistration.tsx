@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import {Bell,CircleCheck,Info,Printer,QrCode,RefreshCw,Ticket,UserPlus} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {uuidV4} from "../../lib/uuid";
+import {PhoneInput} from "../ui/PhoneInput";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {selfAnswers,type SelfQuestion} from "../../lib/consultation/arrivals.mjs";
@@ -34,7 +35,7 @@ async function call<T>(path:string,body?:unknown):Promise<Reply<T>>{
 }
 
 const TEXT={
- en:{loading:"Opening the registration…",form:"Register for this consultation point",name:"Your full name",phone:"Phone number",phoneHint:"Optional. Digits only, for example +237 6 99 00 00 00.",
+ en:{loading:"Opening the registration…",form:"Register for this consultation point",name:"Your full name",phone:"Phone number",phoneHint:"Optional. Digits only, for example 6 99 00 00 00. For a number of another country, choose Other and write it with its country code.",
   questions:"Questions from the hospital",yes:"Yes",no:"No",choose:"Choose…",submit:"Get my queue number",busy:"Registering…",
   nameMissing:"Enter your name.",answerMissing:"Answer every question marked with *.",phoneBad:"Enter the phone number with digits only.",
   ticket:"Your queue number",point:"Consultation point",status:"Status",keep:"Keep this screen open. You will be called by this number.",
@@ -47,7 +48,7 @@ const TEXT={
   failed:"The registration was not confirmed. Try again: you will not get two numbers.",statusFailed:"The status could not be read. Your number above stays valid.",
   calledAt:"Called at",
   staff:"Staff member? Sign in instead."},
- fr:{loading:"Ouverture de l’enregistrement…",form:"S’enregistrer à ce point de consultation",name:"Vos nom et prénoms",phone:"Numéro de téléphone",phoneHint:"Facultatif. Chiffres uniquement, par exemple +237 6 99 00 00 00.",
+ fr:{loading:"Ouverture de l’enregistrement…",form:"S’enregistrer à ce point de consultation",name:"Vos nom et prénoms",phone:"Numéro de téléphone",phoneHint:"Facultatif. Chiffres uniquement, par exemple 6 99 00 00 00. Pour un numéro d’un autre pays, choisissez Autre et écrivez-le avec l’indicatif du pays.",
   questions:"Questions de l’hôpital",yes:"Oui",no:"Non",choose:"Choisir…",submit:"Obtenir mon numéro",busy:"Enregistrement…",
   nameMissing:"Saisissez votre nom.",answerMissing:"Répondez à chaque question marquée d’un *.",phoneBad:"Saisissez le numéro avec des chiffres uniquement.",
   ticket:"Votre numéro de passage",point:"Point de consultation",status:"État",keep:"Gardez cet écran ouvert. Vous serez appelé par ce numéro.",
@@ -144,7 +145,7 @@ function SelfForm({lang,token,point,patientView,onDone}:{lang:Lang;token:string;
    <Field label={t.name} lang={lang} required error={bad==="name"?t.nameMissing:null}>
     <input id="self-name" autoComplete="name" maxLength={200} value={name} required onChange={e=>{setName(e.target.value);changed();}}/></Field>
    <Field label={t.phone} lang={lang} optional hint={patientView?undefined:t.phoneHint} error={bad==="phone"?t.phoneBad:null}>
-    <input id="self-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>{setPhone(e.target.value);changed();}}/></Field>
+    <PhoneInput id="self-phone" lang={lang} autoComplete="tel" maxLength={20} value={phone} onValueChange={v=>{setPhone(v);changed();}}/></Field>
    {/* The drawn phone asks the questions straight under the phone number, without a heading of their own. */}
    {patientView&&questions}
   </FormSection>

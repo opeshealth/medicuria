@@ -192,9 +192,9 @@ public final class ClinicalCaseCore {
     /** Every revision has one event, one outbox entry and one receipt, the chain of hashes is unbroken and the last digest is the digest of this state. */
     public static boolean auditValid(State state){
         if(state.events.size()!=state.revision||state.outbox.size()!=state.revision||state.receipts.size()!=state.revision)return false;
-        String prev="0".repeat(64);long i=0;
+        String prev="0".repeat(64);long i=0;Set<Event> sent=new HashSet<>(state.outbox);   // looked up once per event: a list search here made the check grow with the square of the history
         for(Event event:state.events){i++;Receipt receipt=state.receipts.get(event.commandId());
-            if(event.revision()!=i||!event.previousHash().equals(prev)||!state.outbox.contains(event)||
+            if(event.revision()!=i||!event.previousHash().equals(prev)||!sent.contains(event)||
               receipt==null||receipt.revision()!=i||!receipt.eventHash().equals(event.hash())||
               !event.hash().equals(hash("clinical-event-v1|"+state.scope.tenant()+"|"+state.scope.facility()+"|"+
                  state.scope.patient()+"|"+state.scope.encounter()+"|"+i+"|"+prev+"|"+

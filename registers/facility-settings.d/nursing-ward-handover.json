@@ -1,0 +1,61 @@
+[
+ {
+  "key": "m10.handover.wardUnacceptedMinutes",
+  "module": "M10",
+  "labelEn": "Minutes before a handover to the next shift that nobody accepted is told to the head nurse",
+  "labelFr": "Minutes avant qu’une transmission à la relève que personne n’a acceptée soit signalée à l’infirmier responsable",
+  "helpEn": "A nurse may hand over to the next shift of a ward without naming a person. When no nurse of that ward has accepted it after this time, the head nurse on duty is told once, and the handover is marked late on the lists. A smaller number tells sooner.",
+  "helpFr": "Un infirmier peut transmettre à la relève d’un service sans nommer une personne. Si aucun infirmier de ce service ne l’a acceptée après ce délai, l’infirmier responsable de garde est prévenu une fois et la transmission est marquée en retard dans les listes. Un nombre plus petit prévient plus tôt.",
+  "unitEn": "min",
+  "unitFr": "min",
+  "type": "integer",
+  "default": 60,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/handover-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/handover-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "One hour after the handover was given: the time is counted from the handover itself and not from the start of a shift, so it works in a hospital that plans no shifts, and a usual shift change (handover in the last half hour, the next nurse at the bedside within the first) fits inside it. The database stamps the time on each handover from the setting in force (V1642); a handover already given keeps its time. The server accepts 5 to 1440 minutes. Every change is a new version with its author, time and reason.",
+  "table": "nursing_handover_settings.ward_unaccepted_minutes (V1642)",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/handover-settings",
+   "valuePath": "wardUnacceptedMinutes",
+   "write": {
+    "path": "/api/nursing/proxy/handover-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "wardUnacceptedMinutes",
+      "labelEn": "Minutes before the head nurse is told",
+      "labelFr": "Minutes avant de prévenir l’infirmier responsable",
+      "type": "number",
+      "required": true,
+      "currentPath": "wardUnacceptedMinutes",
+      "min": 5,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

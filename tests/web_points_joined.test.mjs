@@ -47,7 +47,7 @@ function load(relative){
  },module,module.exports);return module.exports;
 }
 const h=React.createElement,box=({children})=>h("div",null,children);
-const kit={StateMessage:({kind,message,title})=>h("p",{"data-kind":kind},title,message),Field:box,FormActions:box,FacilityDateTimeInput:()=>null,formatFacilityDateTime:String,ConfirmDialog:()=>null,Panel:box,CriticalAlert:({title})=>h("p",null,title),CriticalAlerts:box,
+const kit={InFrontDialog:({open,children})=>open?h("div",{role:"dialog"},children):null,StateMessage:({kind,message,title})=>h("p",{"data-kind":kind},title,message),Field:box,FormActions:box,FacilityDateTimeInput:()=>null,formatFacilityDateTime:String,ConfirmDialog:()=>null,Panel:box,CriticalAlert:({title})=>h("p",null,title),CriticalAlerts:box,
  CheckField:({id,label,checked,onChange})=>h("label",null,h("input",{id,type:"checkbox",checked,onChange:e=>onChange(e.target.checked)}),label)};
 const settle=()=>act(async()=>{for(let i=0;i<8;i++)await new Promise(r=>setTimeout(r,0));});
 async function show(node){const host=document.createElement("div");document.body.append(host);const view=createRoot(host);await act(async()=>view.render(node));await settle();return {host,done:()=>act(async()=>view.unmount())};}

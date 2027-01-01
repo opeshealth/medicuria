@@ -239,7 +239,10 @@ public final class SyntheticTestCompositionRoot {
   var departmentLeads=peers?org.medicuria.nursing.DepartmentLeads.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock):org.medicuria.nursing.DepartmentLeads.UNAVAILABLE;
   var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,departmentLeads,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
-  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock,new org.medicuria.registration.NewbornPatients(),directoryCache::invalidate).withServicePayment(servicePayment);
+  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock,new org.medicuria.registration.NewbornPatients(),directoryCache::invalidate).withServicePayment(servicePayment)
+    // MA7: a woman admitted in labour gets her visit and her bed in the transaction of the labour.
+    .withLabourAdmission(new org.medicuria.longitudinal.LabourVisits(persistence,new LongitudinalJdbcProvisioning(ds,keys),ConsultationVisitOpener.reuseWindow(optionalSetting(env,"MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS"))),
+      new org.medicuria.facility.LabourBedPlacement(new GatedPlacementGuard(gateway,clock,patients)));
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
   // M11 overdue critical-result escalation on a schedule, when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set (synthetic tenant only).
   if(peerTenant!=null){
@@ -513,6 +516,8 @@ public final class SyntheticTestCompositionRoot {
    Map<String,String> doctorReportEnv=new HashMap<>(imagingAlertEnv);
    for(String k:List.of(org.medicuria.nursing.NursingModuleGate.ENABLED_ENV,org.medicuria.nursing.NursingModuleGate.REF_ENV)){String v=env.apply(k);if(v!=null&&!v.isBlank())doctorReportEnv.put(k,v);}
    if(cell!=null&&tenant!=null){var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(doctorReportEnv,dispatcher,a->()->scoped.forActor(a).open(),UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(doctorReports!=null)doctorReports.start(java.time.Duration.ofSeconds(5));}
+   // A dose given on a ward lowers the stock of its department at the stores, as in production; off unless MEDICURIA_M09_STOCK_* is set.
+   if(cell!=null&&tenant!=null){var doseStock=org.medicuria.doseadministration.DoseStockRelay.configured(prefixed(env,org.medicuria.doseadministration.DoseStockRelay.PREFIX,"ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE"),dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(doseStock!=null)doseStock.start(java.time.Duration.ofSeconds(5));}
    // A caesarean call to theatre (V1242), as in production; off unless MEDICURIA_M14_REQUESTS_* is set.
    Map<String,String> theatreRequests=new HashMap<>();
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.nursing.CaesareanTheatreRelay.PREFIX+k);if(v!=null&&!v.isBlank())theatreRequests.put(org.medicuria.nursing.CaesareanTheatreRelay.PREFIX+k,v);}

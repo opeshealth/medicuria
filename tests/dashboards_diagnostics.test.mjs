@@ -438,9 +438,10 @@ test("owner's drawings copied verbatim: pharmacy queue beside the prescription w
   for(const hex of css.replace(/\/\*[\s\S]*?\*\//g,"").match(/#[0-9a-fA-F]{6}\b/g)||[])assert.ok(["#F1E9FE","#5B21B6","#C2620E","#D9A400","#B98900","#F8FAFC","#0B4AA2"].includes(hex.toUpperCase()),file+": a literal colour only where no token has the drawn value: "+hex);
  }
  const labCss=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/lab-home.module.css"),"utf8");
- assert.match(labCss,/width:1242px;height:804px/);assert.match(labCss,/left:0;top:0;width:298px;height:121px/,"the drawn welcome card");
+ // Owner, 28 December 2026: the home is no fixed 1242 px canvas; its cards stand in a grid that takes the width (tests/lab_pharmacy_home_fluid.test.mjs).
+ assert.doesNotMatch(labCss,/width:1242px/);assert.match(labCss,/\.lhCanvas\{grid-template-columns:repeat\(16,minmax\(0,1fr\)\)/,"the lab cards in a fluid grid");
  const phCss=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/pharmacy-home.module.css"),"utf8");
- assert.match(phCss,/width:1378px;height:824px/);assert.match(phCss,/left:0;top:129px;width:838px;height:536px/,"the drawn queue card");
+ assert.doesNotMatch(phCss,/width:1378px/);assert.match(phCss,/\.phCanvas \.phQueue\{grid-column:span 14\}/,"the queue beside the details in a fluid grid");
 });
 
 test("pharmacy home v2 (FINAL-pharmacy-v2): names open the prescription and drug detail pages, a doctor's stop shows in the queue, eight rows a page",()=>{
@@ -465,5 +466,6 @@ test("pharmacy home v2 (FINAL-pharmacy-v2): names open the prescription and drug
   assert.ok(stock.includes('href="'+screenPath("M13-S06")+"?medicine="+id(200)+'"'),"a pharmacy batch alert opens the drug detail page");
  }
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/pharmacy-home.module.css"),"utf8");
- assert.match(css,/\.phPager\{position:absolute;left:476px;top:5px\}/,"the pager sits where the drawing puts it");
+ // Owner, 28 December 2026: the home is fluid, so the pager stands in the queue head (a wrapping row) and no longer at a drawn pixel place.
+ assert.match(css,/\.phQueueHead\{display:flex;align-items:center;gap:12px;flex-wrap:wrap\}/);assert.doesNotMatch(css,/\.phPager\{position:absolute/,"the pager stands in the queue head");
 });

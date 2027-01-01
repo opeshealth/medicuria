@@ -823,6 +823,12 @@ async function releaseOne(page, s, m) {
   must(await dispense.count(), `the row offers no "Dispense": "${oneLine(await row.innerText()).slice(0, 160)}"`);
   await dispense.click({ timeout: 15000 });
   const drawer = page.locator('[data-testid="pharmacy-dispense-drawer"]');
+  // A line with nothing open (no missing payment, no allergy, no hold) opens on the one-screen sheet of the patient's whole prescription
+  // (DispenseSheet.tsx); "Step by step" on the medicine's line there opens the form with the checks, which this journey fills.
+  const sheetLine = page.locator('[data-testid="pharmacy-dispense-sheet"] [data-sheet-line]').filter({ hasText: is(m.name) }).first();
+  await drawer.or(sheetLine).first().waitFor({ timeout: 20000 }).catch(() => { throw new Error("neither the form nor the one-screen sheet opens on this medicine"); });
+  if (await sheetLine.count())
+    await sheetLine.getByRole("button", { name: "Step by step", exact: true }).click({ timeout: 20000 }).catch(() => { throw new Error('the one-screen sheet offers no "Step by step" on this medicine'); });
   await drawer.filter({ hasText: is(m.name) }).waitFor({ timeout: 20000 }).catch(() => { throw new Error("the drawer does not open on this medicine"); });
   for (const check of ["Product checked", "Label checked"])
     await drawer.getByLabel(check, { exact: true }).check({ timeout: 20000 }).catch(() => { throw new Error(`the preparation check "${check}" is not offered`); });
@@ -965,6 +971,17 @@ async function releaseBoth(at, s) {
   return `both were in the queue and both are released, the one signed first (${s.medicines[0].name}) included; after a reload both are ready to hand over`;
 }
 
+/** The ward's own stock supplies the two (not controlled) medicines: for a while after the doctor signed, neither comes into the pharmacist's queue. */
+async function wardSupplies(at, s) {
+  need(s.prescribed, "the two medicines were not both signed by the doctor");
+  const page = at(await as(WHO.pharmacist));
+  // The hand-off between the two services took a few seconds for the patients before; the queue is read again for 45 s.
+  for (const end = Date.now() + 45000; Date.now() < end; await sleep(5000))
+    for (const m of s.medicines)
+      must(!await pharmacyRow(page, s, m), `${m.name} of a patient in a bed is in the pharmacy queue, although the ward gives it from its own stock (rule medication.ward_orders_from_department_stock)`);
+  return "neither medicine came into the pharmacy queue in 45 s; the ward gives them from its own stock";
+}
+
 /* ---------------- 04c, 09, 10 ---------------- */
 async function refuseConsent(at, s) {
   const page = at(await as(WHO.reception));
@@ -1037,10 +1054,13 @@ async function cashierIsRefused(at, s) {
 
 /* ---------------- the visits ---------------- */
 /** A patient who pays later, after the sample: the scan and the medicines are given unpaid too. */
-async function servedUnpaid(id, s, who) {
+async function servedUnpaid(id, s, who, fromWard = false) {
   await step(id + "2-scan-requested", `A routine scan is requested for ${who}`, at => { need(s.payLater, `${who} is not one who pays later`); return requestScan(at, s); });
   await step(id + "3-scan-unpaid", `Imaging checks ${who} in without payment`, at => scanCheckedIn(at, s));
   await step(id + "4-medicines", `Doctor prescribes two medicines for ${who}`, at => prescribeTwo(at, s));
+  // A medicine prescribed for a patient in a bed is given from the stock of the ward (hospital rule medication.ward_orders_from_department_stock,
+  // on as shipped since V1641; a controlled medicine stays with the pharmacy): the pharmacy is not asked to prepare or hand over anything.
+  if (fromWard) { await step(id + "5-medicines-ward", `The pharmacy is not asked for the medicines of ${who}: the ward gives them from its own stock`, at => wardSupplies(at, s)); return; }
   await step(id + "5-medicines-ready", `Pharmacist prepares the medicines of ${who}`, at => releaseBoth(at, s));
   await step(id + "6-medicines-unpaid", `Pharmacist hands over the medicines of ${who} without payment`, at => handOverBoth(at, s));
 }
@@ -1108,7 +1128,7 @@ async function main() {
     await step("08j-admitted-bed", "Patient 3 is admitted and placed in a bed", at => admit(at, P3));
     await step("08k-admitted-order", "Doctor orders a test for the admitted patient", at => { need(P3.payLater, "patient 3 has no bed"); return orderTest(at, P3); });
     await step("08l-admitted-unpaid", "The sample of the admitted patient is taken without payment", at => collectSample(at, P3));
-    await servedUnpaid("08l", P3, "the admitted patient");
+    await servedUnpaid("08l", P3, "the admitted patient", true);
     await step("08m-emergency-register", "Reception registers patient 4 as an emergency who pays later", async at => {
       await registerAndSend(at(await as(WHO.reception)), P4, { document: false, consent: "", emergency: true });
       P4.payLater = P4.paid = true; // nothing to take: triage and the doctor do not wait

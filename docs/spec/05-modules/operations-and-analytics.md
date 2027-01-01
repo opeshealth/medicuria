@@ -126,3 +126,5 @@ How settings work: [configuration](../04-configuration.md).
 |---|---|
 | Module ID | M28 |
 | Contracts (`contracts/openapi/`) | `medicuria-director-governance-v1.yaml`, `medicuria-m28-analytics-v1.yaml`, `medicuria-statistics-v1.yaml` |
+
+- 28 December 2026 (written, not checked): feed sources: "Register a source" in the head opens the form; a suspended source has a Correct row button that opens it filled.

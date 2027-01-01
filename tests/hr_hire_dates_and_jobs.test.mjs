@@ -43,10 +43,10 @@ test("only complete days that are not in the future are sent",()=>{
  const people=["a","b","c","d"].map(id=>({id}));
  assert.deepEqual(hire.datesToSend(people,new Map([["a","2015-03-02"],["b","2027-01-01"],["c","2015-3"]]),"2026-12-22").map(p=>p.id),["a"]);
 });
-test("the hire date has its own command, only for whoever manages staff files, and never for the own file",()=>{
+test("the hire date has its own command, only for whoever keeps or approves staff files, and never for the own file",()=>{
  assert.ok(isAllowed("POST",`staff/${U}/hire-date`));assert.ok(!isAllowed("GET",`staff/${U}/hire-date`));
  const java=read("services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java"),body=java.slice(java.indexOf("public Reply setHireDate"),java.indexOf("private static Map<String,Object> forReader"));
- for(const part of ["a.require(Perm.STAFF_MANAGE);","editor_must_be_independent","staff_detail_edits",'"HIRE_DATE"'])assert.ok(body.includes(part),part);
+ for(const part of ["if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);","editor_must_be_independent","staff_detail_edits",'"HIRE_DATE"'])assert.ok(body.includes(part),part);
  assert.match(read("contracts/openapi/medicuria-m24-hr-v1.yaml"),/\n  \/staff\/\{id\}\/hire-date:\n/);
 });
 test("a clinician list names clinicians, in English and French",()=>{

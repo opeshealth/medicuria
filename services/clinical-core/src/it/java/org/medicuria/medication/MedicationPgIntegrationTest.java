@@ -154,6 +154,17 @@ final class MedicationPgIntegrationTest {
   assertEquals(1,n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M08' AND operation='medication.authorize' AND outcome='REFUSED' AND detail_code='safety_inputs_incomplete'",p));
  }
 
+ /** V1640 (owner, 28 December 2026): the database stamps who supplies an order. A ward order comes from the stock of the department and says so in its event, so the pharmacy feed leaves it out; a take-home order and an order without a bed stay with the pharmacy. */
+ @Test void aWardOrderIsSuppliedFromDepartmentStockAndTheOthersByThePharmacy()throws Exception{
+  ready();s.configured();var a=s.prescriber();
+  UUID ward=id(s.svc(a).draft(a,UUID.randomUUID(),input(patient(),UUID.randomUUID()),"INPATIENT",s.now()),"orderId");
+  UUID home=id(s.svc(a).draft(a,UUID.randomUUID(),input(patient(),UUID.randomUUID()),"DISCHARGE",s.now()),"orderId");
+  UUID plain=id(s.svc(a).draft(a,UUID.randomUUID(),input(patient(),UUID.randomUUID()),s.now()),"orderId");
+  String source="SELECT supply_source FROM medication_orders WHERE order_id=?",told="SELECT payload->>'supplySource' FROM clinical_outbox WHERE aggregate_id=? AND aggregate_type='medication_order' AND aggregate_revision=1";
+  assertEquals("DEPARTMENT_STOCK",str(source,ward));assertEquals("DEPARTMENT_STOCK",str(told,ward));
+  for(UUID o:List.of(home,plain)){assertEquals("PHARMACY",str(source,o));assertEquals("PHARMACY",str(told,o));}
+ }
+
  @Test void authorizeRecordsRevisionAndInputVersionsAndAdvances()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
   long r=rev(p);var z=s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,MedicationInteractions.ACK_NOT_CONFIGURED,null,s.now());

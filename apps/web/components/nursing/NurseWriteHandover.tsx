@@ -7,7 +7,9 @@
  * received. Update what changed." and Send handover / Cancel.
  *
  * Wiring: the existing M10 handover command (POST encounters/{stay}/handovers through /api/nursing/proxy), one handover per included
- * patient, each to the chosen receiver: the receiver must accept it, as before (nothing is handed over until then). The service keeps four
+ * patient, each to the chosen receiver: the receiver must accept it, as before (nothing is handed over until then). V1642: "Hand over to" starts
+ * on "Next shift of <ward>": at shift change the nurse does not know who comes, so one of the nurses of that ward's next shift accepts it; a named
+ * nurse can still be chosen. The service keeps four
  * SBAR parts and needs each one, so Background and Assessment are required too (CONFLICTS in FILES.md); the drawn condition, to-do list,
  * waiting-for, shift and general message are written into "What to do" under their own words (lib/nursing/carry-out handoverBody).
  * Patients: the beds of the chosen ward (M04 bed board). Pre-fill: the latest handover this nurse received for the patient (my-handovers).
@@ -54,6 +56,8 @@ type Json=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:"";
 const rows=(v:unknown):Json[]=>Array.isArray(v)?v.filter((x):x is Json=>!!x&&typeof x==="object"):[];
 const WARD_KEY="medicuria.nurse.ward";
+/** The value of "Hand over to" that means the next shift of the chosen ward, and not one person (V1642). */
+const NEXT_SHIFT="ward";
 const LEVELS=["Unstable","Watch","Stable"] as const;
 /** How the handover service names the drawn conditions (V612): the list of unstable patients is read from these. */
 const STABILITY={Unstable:"UNSTABLE",Watch:"WATCH",Stable:"STABLE"} as const;
@@ -69,7 +73,7 @@ export const WRITE_HANDOVER_TEXT={
   bedsDown:"The ward's beds could not be read. Try again later.",staffDown:"The staff list could not be read. Try again later.",wardsDown:"The wards could not be read.",
   eTo:"Choose who receives it",eNone:"Include at least one patient",eSituation:"Write the situation",eBackground:"Write the background (the handover service needs it)",
   eAssessment:"Write the assessment (the handover service needs it)",eTodo:"Write what to do",eLong:"This part is too long (1000 characters at most)",
-  sentAll:"Handover sent to {n}. Nothing is handed over until they accept it.",sentSome:"{k} of {t} patients sent. Press Send handover again for the others: nothing is sent twice.",
+  sentAll:"Handover sent to {n}. Nothing is handed over until they accept it.",nextShift:"Next shift of {w}",nextShiftNoWard:"Next shift of the ward",named:"A named person",sentWard:"Handover sent to the next shift of {w}. Nothing is handed over until one of its nurses accepts it; you will see who took it under Sent by me.",sentSome:"{k} of {t} patients sent. Press Send handover again for the others: nothing is sent twice.",
   refused:"Not sent: ",answerLost:"The answer did not come back, so it is not known whether this handover was sent. Press Send handover again: nothing is sent twice.",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named",
   replaceTitle:"Replace the waiting handover?",replace:"{a} already handed {p} over to {b}, who has not accepted it. Yours takes its place; the earlier one is kept as withdrawn, with your name.",replaceYes:"Replace it"},
  fr:{back:"Retour",title:"Écrire la transmission",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftCard:"Équipe et destinataire",shift:"Équipe",
@@ -81,7 +85,7 @@ export const WRITE_HANDOVER_TEXT={
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",wardsDown:"Les services n’ont pas pu être lus.",
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
-  sentAll:"Transmission envoyée à {n}. Rien n’est transmis tant qu’elle n’est pas acceptée.",sentSome:"{k} patients sur {t} envoyés. Appuyez de nouveau sur Envoyer la transmission pour les autres : rien n’est envoyé deux fois.",
+  sentAll:"Transmission envoyée à {n}. Rien n’est transmis tant qu’elle n’est pas acceptée.",nextShift:"Relève du service {w}",nextShiftNoWard:"Relève du service",named:"Une personne nommée",sentWard:"Transmission envoyée à la relève du service {w}. Rien n’est transmis tant qu’un de ses infirmiers ne l’a pas acceptée ; vous verrez qui l’a prise dans Envoyées par moi.",sentSome:"{k} patients sur {t} envoyés. Appuyez de nouveau sur Envoyer la transmission pour les autres : rien n’est envoyé deux fois.",
   refused:"Non envoyé : ",answerLost:"La réponse n’est pas revenue : on ne sait pas si cette transmission est partie. Appuyez de nouveau sur Envoyer la transmission : rien n’est envoyé deux fois.",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé",
   replaceTitle:"Remplacer la transmission en attente ?",replace:"{a} a déjà transmis {p} à {b}, qui ne l’a pas acceptée. La vôtre prend sa place ; la précédente est gardée comme retirée, avec votre nom.",replaceYes:"Remplacer"},
 } as const;
@@ -113,7 +117,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current,sent=useRef(new Set<string>());
  const [wards,setWards]=useState<{rows:{wardId:string;name:string}[]|null;failed:boolean}>({rows:null,failed:false});
- const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(()=>kept?.shift??(Number(isoToFacilityInput(new Date(),zone).slice(11,13))>=12?0:1)),[to,setTo]=useState(kept?.to??""),[general,setGeneral]=useState(kept?.general??"");
+ const [ward,setWard]=useState(kept?.ward??""),[shift,setShift]=useState(()=>kept?.shift??(Number(isoToFacilityInput(new Date(),zone).slice(11,13))>=12?0:1)),[to,setTo]=useState(kept?.to??NEXT_SHIFT),[general,setGeneral]=useState(kept?.general??"");
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
@@ -175,7 +179,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   const list=await nursingCall("GET","encounters/"+n.encounterId+"/handovers"),old=list.ok?openHandover(list.data.handovers):null;
   if(!old)return handoverRefusal("handover_open_exists",L);
   const named=(v:unknown)=>staff.find(str(v))?.displayName??t.someone;
-  if(!await confirmAccessible(t.replace.replace("{a}",named(old.senderId)).replace("{p}",name(n.patientId)).replace("{b}",named(old.receiverId)),L,{title:t.replaceTitle,confirmLabel:t.replaceYes,cancelLabel:t.cancel,tone:"primary"}))return handoverRefusal("handover_open_exists",L);
+  if(!await confirmAccessible(t.replace.replace("{a}",named(old.senderId)).replace("{p}",name(n.patientId)).replace("{b}",isId(old.receiverWardId)?t.nextShiftNoWard:named(old.receiverId)),L,{title:t.replaceTitle,confirmLabel:t.replaceYes,cancelLabel:t.cancel,tone:"primary"}))return handoverRefusal("handover_open_exists",L);
   const said={handover:str(old.handoverId).toLowerCase(),reasonCode:"HANDOVER_SUPERSEDED"};
   const w=await nursingCall("POST","handovers/"+said.handover+"/withdraw",{commandId:cmds.id("replace",said),reasonCode:said.reasonCode});
   if(!w.ok)return refusal(w.error,L,serverMessage);
@@ -183,12 +187,13 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  }
  async function send(){
   if(busy)return;
-  if(!isId(to)){setBad("hoto");setToast(t.eTo);document.getElementById("hoto")?.focus();return;}
+  const toWard=to===NEXT_SHIFT;
+  if(toWard?!isId(ward):!isId(to)){setBad(toWard?"howa":"hoto");setToast(toWard?t.noWard:t.eTo);document.getElementById(toWard?"howa":"hoto")?.focus();return;}
   const chosen=notes.filter(n=>n.include);
   if(!chosen.length){setToast(t.eNone);return;}
   const noLevel=chosen.find(n=>!n.lv);
   if(noLevel){const id="hol-"+noLevel.patientId;setBad(id);setToast(t.eLevel+" · "+name(noLevel.patientId));document.getElementById(id)?.focus();return;}
-  const common={receiver:to,shift:t.shifts[shift],general};
+  const common={receiver:toWard?"":to,receiverWard:toWard?ward:"",shift:t.shifts[shift],general};
   const words={...t,lvLabel:t.lvLabel} as unknown as Record<string,string>;
   const built=chosen.map(n=>({n,b:handoverBody({...n,lvText:n.lv?t.levels[n.lv]:""},common,words)}));
   const wrong=built.find(x=>!x.b.ok);
@@ -212,11 +217,12 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }
    kept=null;
-   onClose(t.sentAll.replace("{n}",staff.find(to)?.displayName??t.someone));
+   onClose(toWard?t.sentWard.replace("{w}",wardName||t.nextShiftNoWard):t.sentAll.replace("{n}",staff.find(to)?.displayName??t.someone));
   }finally{setBusy(false);}
  }
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
   return <label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
+ const wardName=(wards.rows??[]).find(x=>x.wardId===ward)?.name??"";
  const wardWhy=!isId(ward)?wards.failed?t.wardsDown:wards.rows&&!wards.rows.length?t.noWards:t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
   <div className={c.hoBar}>
@@ -231,13 +237,13 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
      <div><label className={s.label} htmlFor="hosh"><Clock aria-hidden="true"/>{t.shift}</label>
       <select className={s.in} id="hosh" value={shift} onChange={e=>setShift(Number(e.target.value))}>{t.shifts.map((x,i)=><option key={x} value={i}>{x}</option>)}</select></div>
      <div><label className={s.label} htmlFor="howa"><Bed aria-hidden="true"/>{t.ward}</label>
-      <select className={s.in} id="howa" value={ward} disabled={wards.failed&&!ward} aria-describedby={wards.failed?"howa-why":undefined} onChange={e=>{setWard(e.target.value);sent.current.clear();try{window.localStorage.setItem(WARD_KEY,e.target.value);}catch{/* no storage */}}}>
+      <select className={s.in} id="howa" value={ward} aria-invalid={bad==="howa"||undefined} disabled={wards.failed&&!ward} aria-describedby={wards.failed?"howa-why":undefined} onChange={e=>{setWard(e.target.value);sent.current.clear();try{window.localStorage.setItem(WARD_KEY,e.target.value);}catch{/* no storage */}}}>
        <option value="">{t.choose}</option>{(wards.rows??[]).map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.wardId.slice(0,8)}</option>)}
        {ward&&!(wards.rows??[]).some(w=>w.wardId===ward)?<option value={ward}>{ward.slice(0,8)}</option>:null}</select>
       {wards.failed?<span id="howa-why" className={c.sr}>{t.wardsDown}</span>:null}</div>
      <div><label className={s.label} htmlFor="hoto"><Pencil aria-hidden="true"/>{t.to}</label>
-      <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} disabled={staff.phase==="failed"} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
-       <option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
+      <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
+       <option value={NEXT_SHIFT} data-handover-next-shift="">{wardName?t.nextShift.replace("{w}",wardName):t.nextShiftNoWard}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
       {staff.phase==="failed"?<span id="hoto-why" className={c.quiet} role="status">{t.staffDown}</span>:null}</div>
     </div>
     <label className={c.hoArea} htmlFor="hogen"><NotebookText aria-hidden="true" className={s.thIcon}/>{t.general}<textarea id="hogen" rows={2} maxLength={500} value={general} onChange={e=>setGeneral(e.target.value)}/></label>

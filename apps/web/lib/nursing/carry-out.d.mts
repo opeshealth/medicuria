@@ -9,5 +9,7 @@ export function vitalsEntries(f:VitalsForm,who?:{age?:number|null;pregnant?:bool
 export function againSteps(text:string,rationale:string,readings?:Record<string,string>[],sendTo?:string,declined?:{text:string;rationale:string}[]):{action:string;extra?:Record<string,unknown>}[];
 export const WHY_NOT:readonly {code:string;en:string;fr:string}[];
 export type HandoverNote={patientId:string;s:string;b:string;a:string;r:string;td:string;pd:string;lvText:string};
-export function handoverBody(note:HandoverNote,common:{receiver:string;shift:string;general:string},w:Record<string,string>):
- {ok:true;body:{patientId:string;receiverId:string;situation:string;background:string;assessment:string;recommendation:string}}|{ok:false;field:string;words:string};
+/** Who receives: the next shift of a ward (receiverWard, V1642) or one named person (receiver). */
+export function handoverReceiver(common:{receiver?:string;receiverWard?:string}):{receiverId:string}|{receiverWardId:string};
+export function handoverBody(note:HandoverNote,common:{receiver:string;receiverWard?:string;shift:string;general:string},w:Record<string,string>):
+ {ok:true;body:{patientId:string;receiverId?:string;receiverWardId?:string;situation:string;background:string;assessment:string;recommendation:string}}|{ok:false;field:string;words:string};

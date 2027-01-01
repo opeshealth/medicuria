@@ -29,7 +29,7 @@ import screenFlows from "../lib/operations-screen-flows.json";
 import {useFacilityLists} from "../lib/settings/use-facility-codes";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
-import {Badge,FacilityDateTimeInput,StateMessage,TabList,TabPanel,confirmAccessible} from "./dashboards/kit";
+import {Badge,FacilityDateTimeInput,InFrontDialog,StateMessage,TabList,TabPanel,confirmAccessible} from "./dashboards/kit";
 import {useSessionDraft} from "../lib/ui/use-session-draft";
 import {ActionButton,useCapabilities} from "./ui/ActionButton";
 import {operationsRefusalText} from "../lib/operations/refusals.mjs";
@@ -312,6 +312,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   attempts.current.clear();earlierDrafts.current.clear();createAttempt.current=null;
   draftScope.current=null;drafts.current={change:{},stock:{}};currentItem.current=null;
   setSelected(null);setChangeValues({});setStockValues({});setNewValues({});setDetails(null);setBalances([]);
+  // The create form in front closes with the drafts: it must not open by itself for the next person or on the next screen.
+  setCreating(false);
  }
  function sameSession(){
   if(sessionBoundary.current===csrf())return true;
@@ -423,6 +425,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  // The actions this person's role allows, asked once per screen: a button the role cannot use is disabled with that reason before any click.
  const MOVEMENT_PERMISSION:Record<string,string>={RECEIVE:"m22:receive",RESERVE:"m22:reserve",ISSUE:"m22:issue",RELEASE:"m22:release",RETURN:"m22:return"};
  const createPermission=moduleId.toLowerCase()+":create";
+ /** The create form opens in front of the list, from the "Create a record" button of the page head (never beside or under the list). */
+ const [creating,setCreating]=useState(false);
  const caps=useCapabilities("operations",[createPermission,...(moduleSpec?.steps??[]).filter(x=>allowedActions.has(x.action)).map(x=>x.permission),
   ...(moduleId==="M22"?allowedMovements.map(m=>MOVEMENT_PERMISSION[m]):[])]);
  const viewItems=useMemo(()=>items.filter(item=>allowedTypes.includes(item.recordType)),[items,allowedTypes]);
@@ -505,7 +509,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    const keepCurrent=selected&&(!!unresolvedAttempt(selected)||Object.values(changeValues).some(value=>value.trim())||Object.values(stockValues).some(value=>value.trim()));
    if(!keepCurrent)bindItem(created,true);
    if(clearsCurrentDraft){setNewValues({});clearCreateDraft();}createAttempt.current=null;
-   setNotice(t("wb.created"));
+   setCreating(false);setNotice(t("wb.created"));
    try{await refresh();}catch(error){
     if((error as {status?:number}).status===401){signInEnded();}
     setNotice(t("wb.createdRefreshUnavailable",{detail:friendly(error,t,lang)}));
@@ -765,6 +769,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     <p className={styles.caption}>{t("wb.workflowGate",{gate:safetySentence})}</p>
    </div>
    <div className={styles.opsToolbar}>
+    {/* Page action: in the page head, filled; its form opens in front. A job without the right to create is not offered it. */}
+    {state==="authorized"&&canCreate&&caps.can(createPermission)!==false&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" disabled={busy} onClick={()=>setCreating(true)}><Plus aria-hidden="true"/>{t("wb.createTitle")}</button>}
     <button type="button" onClick={()=>refresh().catch(err=>{
      setState((err as {status?:number}).status===401?stayOpen("authorized","signin"):"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
      setNotice(friendly(err,t,lang));
@@ -772,7 +778,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     <OutsideShell><button type="button" className="button-secondary" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}><LogOut aria-hidden="true"/>{t("wb.signOut")}</button></OutsideShell>
    </div>
   </div>
-  {notice&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
+  {notice&&!creating&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
   {state==="loading"&&<StateMessage kind="loading" message={t("wb.loading")}/>}
   {state==="signin"&&<StateMessage kind="login" title={t("wb.signinRequired")} message={t("wb.signinNote")}
    action={<a href="/login?workspace=operations" className={styles.opsLink}><LogIn aria-hidden="true" className="icon-md"/> {t("wb.signinLink")}</a>}/>}
@@ -786,7 +792,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      </button></div>)}</div>
    </section>}
    <h2 className="visually-hidden">{t("wb.workArea")}</h2>
-   <div className={canCreate?styles.opsColumns:styles.opsSingle}>
+   <div className={styles.opsSingle}>
     <section className={styles.opsPanel} aria-label={t("wb.records")}>
      <h3><Tx lang={lang} k="wb.records"/></h3>
      {viewItems.length>0&&<div className={styles.opsRecordFilterBar}>
@@ -820,8 +826,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       </TabPanel>
      </>}
     </section>
-    {canCreate&&<section className={styles.opsPanel} aria-labelledby="create-record-heading">
-     <h3 id="create-record-heading">{t("wb.createTitle")}</h3>
+   </div>
+   <InFrontDialog open={canCreate&&creating} onClose={()=>setCreating(false)} title={t("wb.createTitle")} icon={Plus} lang={lang} busy={busy} dirty={false}>
+    {canCreate&&<section aria-labelledby="create-record-heading">
+     <h3 id="create-record-heading" className="visually-hidden">{t("wb.createTitle")}</h3>
+     {creating&&notice&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
      <p className={styles.caption}>{t("wb.createNote")}</p>
      <label className={styles.opsField}>{t("wb.recordType")}
       <select value={recordType} disabled={busy} onChange={e=>setRecordType(e.target.value)}>
@@ -839,11 +848,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
        <Plus aria-hidden="true"/>{busy?t("wb.processing"):t("wb.createRecord")}
       </button>}
-      {createAttempt.current?.uncertain&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>void createRecord(true)}><RefreshCw aria-hidden="true"/>{t("wb.retrySubmittedCreate")}</button>}
+      {createAttempt.current?.uncertain&&<button type="button" className="button-secondary" data-create-retry="" disabled={busy} onClick={()=>void createRecord(true)}><RefreshCw aria-hidden="true"/>{t("wb.retrySubmittedCreate")}</button>}
      </form>
     </section>}
-   </div>
-   {/* The chosen record opens in front of the list and the create form, not below them. */}
+   </InFrontDialog>
+   {/* The chosen record opens in front of the list, not below it. */}
    <DetailPanel open={!!selected} onClose={()=>{if(!busy)open(null);}} closeLabel={t("wb.closeDetail")} wide
     title={selected?String(selected.fields.title||codeLabel(t,selected.recordType)):t("wb.records")}>
    {selected&&<section aria-labelledby="record-detail-heading">

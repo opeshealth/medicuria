@@ -27,6 +27,13 @@ public class LeavingService {
  public record Decide(Boolean approve,String note){}
  public record Step(String state,String note){}
  public record Why(String reason){}
+ /** One group of open work as the clinical service counted it (GET /api/v1/clinical/nursing/staff-open-work). */
+ public record Group(String key,Integer count){}
+ /** What the person closing the case read, who takes the work over, and a note. */
+ public record OpenWork(List<Group> groups,UUID successorStaffId,String note){}
+ /** The groups the clinical service counts. Those in BLOCKS_CARE stand between a patient and their care; which ones do is decided here, never by the browser. */
+ static final Set<String> OPEN_WORK_GROUPS=Set.of("NOTES_TO_SIGN","RESULTS_TO_READ","PATIENTS_OF_VISIT","PATIENTS_ON_WARD","CONSULTATIONS_OPEN","NURSING_TASKS","HANDOVERS_SENT","HANDOVERS_TO_ACCEPT","PRESCRIPTIONS_ACTIVE");
+ static final Set<String> BLOCKS_CARE=Set.of("NOTES_TO_SIGN","RESULTS_TO_READ","PATIENTS_OF_VISIT","PATIENTS_ON_WARD","CONSULTATIONS_OPEN");
 
  private final Db db;private final StaffService staff;
  public LeavingService(Db db,StaffService staff){this.db=db;this.staff=staff;}
@@ -59,7 +66,8 @@ public class LeavingService {
 
  // ---------------------------------------------------------------- record, decide, urgent, cancel, complete
  public Reply start(Actor a,UUID cmd,UUID staffId,Start r){
-  a.require(Perm.STAFF_MANAGE);
+  // Human Resources, the IT administrator (m24:staff_manage) and the hospital director (m24:staff_approve). Never one's own leaving: notOwn below.
+  requireHr(a);
   if(r==null||r.kind()==null||!REASONS.contains(r.kind()))throw new Violation("invalid_field",List.of("kind"));
   if(r.lastDay()==null)throw new Violation("invalid_field",List.of("lastDay"));
   String reason=words(r.reason(),300);boolean urgent=Boolean.TRUE.equals(r.urgent());
@@ -68,7 +76,7 @@ public class LeavingService {
    if(s.isEmpty())throw new Violation("not_found");
    notOwn(staffId);
    // The existing dated change keeps its own checks (status, dates, one open change); the database opens the case with it.
-   Reply change=staff.requestChange(a,part(cmd,"change"),staffId,new StaffService.ChangeRequest(((Number)s.getFirst().get("version")).longValue(),"TERMINATE",r.lastDay(),reason,null,null));
+   Reply change=staff.requestLeaving(a,part(cmd,"change"),staffId,new StaffService.ChangeRequest(((Number)s.getFirst().get("version")).longValue(),"TERMINATE",r.lastDay(),reason,null,null));
    UUID id=(UUID)((Map<?,?>)change.body()).get("id");
    db.jdbc.update("UPDATE medicuria_hr.leaving_cases SET reason_kind=?,urgent_at=CASE WHEN ? THEN clock_timestamp() END,urgent_by=CASE WHEN ? THEN ?::uuid END,urgent_reason=CASE WHEN ? THEN ? END,version=version+1 WHERE id=?",
     r.kind(),urgent,urgent,a.id(),urgent,reason,id);
@@ -154,8 +162,55 @@ public class LeavingService {
    List<String> open=required.stream().filter(s->!now.containsKey(s)||"OPEN".equals(now.get(s).get("state"))).toList();
    if(!open.isEmpty())throw new Violation("leaving_steps_open",open);
    if(db.rows("SELECT 1 FROM medicuria_hr.leaving_access_orders WHERE case_id=? AND action='CLOSE' AND state='CONFIRMED'",id).isEmpty())throw new Violation("leaving_access_not_closed");
+   // V1569: the open clinical work. BLOCK: no list, or work that stands between a patient and their care without a named successor, stops the closing.
+   // WARN (the default): the case closes and its audit record carries the list as it was read, or says that nobody read it.
+   Map<String,Object> work=openWork(id);boolean blocks=LeavingSettings.openWorkBlocks(db);
+   boolean remains=work==null||((Number)work.get("blocking")).intValue()>0&&work.get("successorStaffId")==null;
+   if(blocks&&remains)throw new Violation("leaving_open_work_remains",work==null?List.of("NOT_READ"):blockingKeys(work));
    db.jdbc.update("UPDATE medicuria_hr.leaving_cases SET status='COMPLETED',required_steps=?,completed_by=?,completed_at=clock_timestamp(),version=version+1 WHERE id=?",String.join(",",required),a.id(),id);
-   log(a,cmd,id,"COMPLETE","APPROVED","COMPLETED",m("requiredSteps",required));
+   log(a,cmd,id,"COMPLETE","APPROVED","COMPLETED",m("requiredSteps",required,"openWorkRule",blocks?"BLOCK":"WARN","openWorkRead",work!=null,"openWorkRemains",remains,
+    "openWork",work==null?List.of():work.get("groups"),"openWorkReadAt",work==null?null:String.valueOf(work.get("recordedAt")),"successorStaffId",work==null||work.get("successorStaffId")==null?null:work.get("successorStaffId").toString()));
+   return new Reply(200,view(a,id));
+  });
+ }
+
+ // ---------------------------------------------------------------- the open clinical work (V1569)
+ /** The newest recorded list of a case, or null when nobody has recorded one. */
+ private Map<String,Object> openWork(UUID id){
+  List<Map<String,Object>> w=db.rows("SELECT w.groups,w.blocking,w.successor_staff_id,w.note,w.recorded_at,btrim(coalesce(s.given_name,'')||' '||coalesce(s.family_name,'')) AS successor_name,"
+   +"btrim(coalesce(p.given_name,'')||' '||coalesce(p.family_name,'')) AS recorded_by_name FROM medicuria_hr.leaving_open_work w LEFT JOIN medicuria_hr.staff s ON s.id=w.successor_staff_id "
+   +"LEFT JOIN LATERAL (SELECT given_name,family_name FROM medicuria_hr.staff x WHERE x.user_ref=w.recorded_by ORDER BY (x.status='TERMINATED'),x.id LIMIT 1) p ON true "
+   +"WHERE w.case_id=? ORDER BY w.recorded_at DESC,w.id LIMIT 1",id);
+  return w.isEmpty()?null:w.getFirst();
+ }
+ private static List<String> blockingKeys(Map<String,Object> work){
+  List<String> out=new ArrayList<>();
+  if(work.get("groups") instanceof List<?> groups)for(Object g:groups)if(g instanceof Map<?,?> x&&BLOCKS_CARE.contains(x.get("key"))&&x.get("count") instanceof Number n&&n.intValue()>0)out.add((String)x.get("key"));
+  return out;
+ }
+ /**
+  * Records the open work of the person as the caller read it at the clinical service, and who takes it over. Human Resources, the IT administrator
+  * and the director; never the person who leaves. A successor is a member of staff who has not left, and never the person who leaves. Rows are only
+  * added: reading again after the work was handed over records a new, shorter list.
+  */
+ public Reply recordOpenWork(Actor a,UUID cmd,UUID id,OpenWork r){
+  requireHr(a);
+  if(r==null||r.groups()==null||r.groups().isEmpty()||r.groups().size()>OPEN_WORK_GROUPS.size())throw new Violation("invalid_field",List.of("groups"));
+  Set<String> seen=new HashSet<>();List<Map<String,Object>> groups=new ArrayList<>();int blocking=0;
+  for(Group g:r.groups()){
+   if(g==null||g.key()==null||!OPEN_WORK_GROUPS.contains(g.key())||!seen.add(g.key())||g.count()==null||g.count()<0||g.count()>100000)throw new Violation("invalid_field",List.of("groups"));
+   boolean blocks=BLOCKS_CARE.contains(g.key());if(blocks)blocking+=g.count();
+   groups.add(m("key",g.key(),"count",g.count(),"blocksCare",blocks));
+  }
+  String note=r.note()==null||r.note().isBlank()?null:words(r.note(),500);int total=blocking;
+  return db.command(a,cmd,"LEAVING_OPEN_WORK|"+id,r,()->{
+   Map<String,Object> c=lock(id);
+   if(!Set.of("REQUESTED","APPROVED").contains(c.get("status")))throw new Violation("invalid_transition");
+   if(r.successorStaffId()!=null&&(r.successorStaffId().equals(c.get("staffId"))
+     ||db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND status<>'TERMINATED'",r.successorStaffId()).isEmpty()))throw new Violation("invalid_field",List.of("successorStaffId"));
+   db.jdbc.update("INSERT INTO medicuria_hr.leaving_open_work(id,cell_id,facility_id,case_id,recorded_by,groups,blocking,successor_staff_id,note) VALUES (?,?,?,?,?,?::jsonb,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),id,a.id(),db.encode(groups),total,r.successorStaffId(),note);
+   log(a,cmd,id,"OPEN_WORK",c.get("status"),(String)c.get("status"),m("groups",groups,"blocking",total,"successorStaffId",r.successorStaffId()==null?null:r.successorStaffId().toString()));
    return new Reply(200,view(a,id));
   });
  }
@@ -304,7 +359,7 @@ public class LeavingService {
  }
  /** The case as the screen shows it. A completed case keeps the list of required steps it was closed with, whatever the setting says now. */
  private Map<String,Object> view(Actor a,UUID id){
-  Map<String,Object> c=db.one("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,s.status AS staff_status,d.name AS department,p.title AS position_title,c.reason_kind,c.reason,c.last_day,c.status,"
+  Map<String,Object> c=db.one("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.user_ref AS account_ref,c.open_work_rule,s.given_name,s.family_name,s.status AS staff_status,d.name AS department,p.title AS position_title,c.reason_kind,c.reason,c.last_day,c.status,"
    +"c.recorded_at,c.recorded_by,c.second_person_required,c.decided_at,c.urgent_at,c.urgent_reason,c.employment_ends_at,c.access_ends_at,c.cancel_reason,c.completed_at,c.required_steps,c.version,h.status AS change_status "
    +"FROM medicuria_hr.leaving_cases c JOIN medicuria_hr.staff s ON s.id=c.staff_id JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "
    +"JOIN medicuria_hr.staff_changes h ON h.id=c.change_id WHERE c.id=?",id);
@@ -326,8 +381,11 @@ public class LeavingService {
    staffId,a.id(),java.sql.Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone())),staffId));
   List<Map<String,Object>> pay=db.rows("SELECT status FROM medicuria_hr.final_settlements WHERE staff_id=? AND last_day=? AND status<>'CORRECTED' ORDER BY created_at DESC LIMIT 1",staffId,java.sql.Date.valueOf((String)c.get("lastDay")));
   c.put("finalPayStatus",pay.isEmpty()?null:pay.getFirst().get("status"));
-  // The clinical services give nobody another person's open work, so this is said and never shown as "none".
-  c.put("clinicalWork",m("readable",false));
+  // This service cannot read the clinical tables. The page reads the counts at the clinical service (accountRef names the person there) and
+  // records them here; "recorded" null means nobody has, which is unknown and never "none".
+  Map<String,Object> work=openWork(id);boolean blocks=fixed!=null?"BLOCK".equals(c.get("openWorkRule")):LeavingSettings.openWorkBlocks(db);
+  c.put("clinicalWork",m("readable",false,"rule",blocks?"BLOCK":"WARN","recorded",work,
+   "remains",work==null||((Number)work.get("blocking")).intValue()>0&&work.get("successorStaffId")==null));
   boolean hr=!own&&(a.has(Perm.STAFF_MANAGE)||a.has(Perm.STAFF_APPROVE)),taken=Set.of("CLOSED","SUSPENDED").contains(access.get("state")),ended="APPLIED".equals(c.get("changeStatus"));
   c.put("can",m("decide","REQUESTED".equals(c.get("status"))&&!own&&!mine&&a.has(Perm.STAFF_APPROVE),"confirmSteps",hr&&open,"urgent",hr&&open&&c.get("urgentAt")==null&&!"CLOSED".equals(access.get("state")),
    "vacateShifts",hr&&approved,"cancel",approved&&!own&&a.has(Perm.STAFF_APPROVE)&&"SCHEDULED".equals(c.get("changeStatus")),"complete",hr&&approved&&ended,

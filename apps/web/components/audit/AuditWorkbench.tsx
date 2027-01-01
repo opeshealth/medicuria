@@ -220,13 +220,15 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   const e=records.find(x=>x.stream_id===stream);
   return e?.subject_ref?name(e.subject_ref):undefined;
  };
+ /** The form open in front of the lists: an export request, a legal hold or a retention review. Each opens from its button in the page head. */
+ const [front,setFront]=useState<null|"export"|"hold"|"retention">(null);
  const action=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setNotice(null);
   try{
    const r=await call<{id:string;status:string;version:number}>("POST",route,{body});
    if(!r.ok){fail(r.code);return;}
-   await refresh();setNotice({kind:"ok",text:t.success});setAttempted("");
+   await refresh();setFront(null);setNotice({kind:"ok",text:t.success});setAttempted("");
   }finally{setBusy(false);}
  };
  const inspect=async(record:EventRow)=>{
@@ -422,14 +424,20 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  return <section className={styles.page} aria-labelledby="m34-heading" lang={lang} data-module-id="M34" data-screen-id={screen}>
   <div className={styles.head}>
    <div><h1 id="m34-heading">{title}</h1><p className={styles.lead}>{t[LEAD[screen]]}</p></div>
-   {state==="ready"&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
+   {/* Page actions: in the page head, right of the title. The main one is filled, the others outlined; each form opens in front. */}
+   {state==="ready"&&<div className="button-row" data-head-actions="">
+    {screen==="M34-S04"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("export");}}><Send aria-hidden="true"/>{t.export}</button>}
+    {screen==="M34-S05"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("hold");}}><Lock aria-hidden="true"/>{t.placeHold}</button>}
+    {screen==="M34-S05"&&<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>{setNotice(null);setFront("retention");}}><FileText aria-hidden="true"/>{t.retention}</button>}
+    <Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>
+   </div>}
   </div>
   <p className={styles.note} role="note">{t.warning} {t.notProven}</p>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signInNeeded} action={<a href="/login?workspace=operations"><LogIn aria-hidden="true" className="icon-md"/> {t.signIn}</a>}/>}
   {state==="forbidden"&&<StateMessage kind="denied" message={t.noAccess}/>}
   {state==="error"&&<StateMessage kind="error" message={t.failed} onRetry={()=>void refresh()} lang={lang}/>}
-  {notice&&state==="ready"&&(notice.kind==="ok"
+  {notice&&state==="ready"&&!(front&&notice.kind==="err")&&(notice.kind==="ok"
    ?<p className={styles.result} data-tone="good" role="status" aria-live="polite">{notice.text}</p>
    :<FormError message={notice.text}/>)}
   {state==="ready"&&<>
@@ -483,7 +491,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
     </>:undefined}>
     {shown&&<dl className={styles.facts}>{facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
    </InFrontDialog>
-   {screen==="M34-S04"&&<Panel title={t.export} description={t.notSigned}>
+   {screen==="M34-S04"&&<InFrontDialog open={front==="export"} onClose={()=>setFront(null)} title={t.export} description={t.notSigned} icon={Send} lang={lang} busy={busy}>
+    {front==="export"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();requestExport();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.scope} columns={2}>
@@ -500,7 +509,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <FormActions primary={t.request} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
      </FormSection>
     </form>
-   </Panel>}
+   </InFrontDialog>}
    {screen==="M34-S04"&&requestsPanel}
    {screen==="M34-S05"&&<Panel title={t.holds} description={t.holdBlocks}>
     <div className={styles.stack}>
@@ -510,7 +519,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      {holds.some(h=>!h.rescinded_at)&&<div className="form-stack">{codeInput("rescindReason",t.rescindReason,"rescind")}</div>}
     </div>
    </Panel>}
-   {screen==="M34-S05"&&<Panel title={t.placeHold}>
+   {screen==="M34-S05"&&<InFrontDialog open={front==="hold"} onClose={()=>setFront(null)} title={t.placeHold} icon={Lock} lang={lang} busy={busy}>
+    {front==="hold"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();placeHold();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.holdForm} columns={2}>
@@ -520,15 +530,16 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <FormActions primary={t.placeHold} busyLabel={t.busy} busy={busy} icon={<Lock aria-hidden="true"/>}/>
      </FormSection>
     </form>
-   </Panel>}
-   {screen==="M34-S05"&&<Panel title={t.retention} description={t.noDelete}>
+   </InFrontDialog>}
+   {screen==="M34-S05"&&<InFrontDialog open={front==="retention"} onClose={()=>setFront(null)} title={t.retention} description={t.noDelete} icon={FileText} lang={lang} busy={busy}>
+    {front==="retention"&&notice?.kind==="err"&&<FormError message={notice.text}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();requestRetention();}}>
      <FormSection legend={t.retention} columns={2}>
       {stream("retention")}{codeInput("policy",t.policy,"retention")}{codeInput("reason",t.reason,"retention")}
       <FormActions primary={t.request} primaryClassName="button-secondary" busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
      </FormSection>
     </form>
-   </Panel>}
+   </InFrontDialog>}
    {screen==="M34-S05"&&requestsPanel}
   </>}
   {dialog}

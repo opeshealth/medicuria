@@ -13,7 +13,7 @@ import {code,uuid,reference,PAGE_SIZE,
 import {gov,failureText,type Locale} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/privacy/privacy.module.css";
-import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDisclosure,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
 import {printDocument} from "../print/PrintPreview";
 import {SubjectPicker} from "./SubjectPicker";
@@ -67,6 +67,8 @@ function useAction(lang:Locale,refresh:()=>Promise<void>,onSaved?:()=>void){
  const call=usePrivacyRequest();
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<Notice>(null);
+ /** Counts the saves the service confirmed: a form opened in front closes on the next one. */
+ const [saved,setSaved]=useState(0);
  const run=async(route:string,body:object):Promise<boolean>=>{
   if(busy)return false;
   setBusy(true);setNotice(null);
@@ -76,11 +78,11 @@ function useAction(lang:Locale,refresh:()=>Promise<void>,onSaved?:()=>void){
     if(result.status===403)await refresh();
     setNotice({kind:"err",text:result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code)});return false;
    }
-   setNotice({kind:"ok",text:gov[lang].accepted});
+   setNotice({kind:"ok",text:gov[lang].accepted});setSaved(n=>n+1);
    await refresh();onSaved?.();return true;
   }finally{setBusy(false);}
  };
- return {busy,notice,run};
+ return {busy,notice,run,saved};
 }
 
 function ListState({state,lang,empty,onRetry}:{state:State|"idle";lang:Locale;empty?:string;onRetry:()=>void}){
@@ -166,31 +168,37 @@ export function RetentionPolicies({lang,onSaved}:{lang:Locale;onSaved?:()=>void}
     :null}
  ];
  return <Panel title={t.policyTitle} description={t.policyHelp}
-  action={<Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>}>
+  action={<div className="button-row" data-head-actions="">
+   {/* The create action of this list: in the head of the panel, above the list; its form opens in front and closes once saved. */}
+   <InFrontDisclosure label={t.policyNew} title={t.policyNew} icon={Plus} variant="primary" lang={lang} busy={action.busy} closeSignal={action.saved}>
+    {action.notice?.kind==="err"&&<NoticeView notice={action.notice}/>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.policyNew} columns={2}>
+      <Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
+       error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
+      <Text lang={lang} label={t.retentionDays} type="number" min={0} max={73000} value={days} onChange={setDays}
+       error={tried&&!daysOk?t.errors.invalid_retention_days:null}/>
+      <Field label={t.disposition} lang={lang} required><select value={disposition} onChange={e=>setDisposition(e.target.value)}>
+        <option value="ERASE">{t.dispositionErase}</option><option value="ANONYMIZE">{t.dispositionAnonymize}</option>
+       </select></Field>
+      <Text lang={lang} label={t.basisRef} value={basis} onChange={setBasis} error={tried&&!reference(basis)?t.errors.invalid_reference:null}/>
+      <FormActions primary={t.policyNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
+     </FormSection>
+    </form>
+   </InFrontDisclosure>
+   <Button icon={ListPlus} disabled={action.busy} onClick={()=>void action.run("retention-policies/usual",{})}>{t.policyUsual}</Button>
+   <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
+  </div>}>
   <div className={styles.stack}>
+   <NoticeView notice={action.notice}/>
+   <p>{t.policyUsualHelp}</p>
    <StatusTabs id="m32-pol" value={list.status} onChange={list.setStatus} lang={lang} states={["DRAFT","ACTIVE","RETIRED"]}/>
    <TabPanel idPrefix="m32-pol" tabKey={list.status||"all"} active>
     {list.state==="ready"?<WorklistTable caption={t.policyTitle} columns={columns} rows={list.rows} rowKey={r=>r.id}/>
      :<ListState state={list.state} lang={lang} onRetry={()=>void list.refresh()}/>}
    </TabPanel>
    <Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>
-   <NoticeView notice={action.notice}/>
-   <p>{t.policyUsualHelp}</p>
-   <div className={styles.actions}><Button icon={ListPlus} disabled={action.busy} onClick={()=>void action.run("retention-policies/usual",{})}>{t.policyUsual}</Button></div>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.policyNew} columns={2}>
-     <Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
-      error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
-     <Text lang={lang} label={t.retentionDays} type="number" min={0} max={73000} value={days} onChange={setDays}
-      error={tried&&!daysOk?t.errors.invalid_retention_days:null}/>
-     <Field label={t.disposition} lang={lang} required><select value={disposition} onChange={e=>setDisposition(e.target.value)}>
-       <option value="ERASE">{t.dispositionErase}</option><option value="ANONYMIZE">{t.dispositionAnonymize}</option>
-      </select></Field>
-     <Text lang={lang} label={t.basisRef} value={basis} onChange={setBasis} error={tried&&!reference(basis)?t.errors.invalid_reference:null}/>
-     <FormActions primary={t.policyNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
-    </FormSection>
-   </form>
   </div>
   {dialog}
  </Panel>;
@@ -229,26 +237,32 @@ export function LegalHolds({lang}:{lang:Locale}){
    ?<button type="button" className="button-secondary" disabled={action.busy} aria-label={t.release+" "+name(r.subject_ref)} onClick={()=>void release(r)}><LockOpen aria-hidden="true"/>{t.release}</button>:null}
  ];
  return <Panel title={t.holdTitle} description={t.holdHelp}
-  action={<Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>}>
+  action={<div className="button-row" data-head-actions="">
+   {/* The create action of this list: in the head of the panel, above the list; its form opens in front and closes once saved. */}
+   <InFrontDisclosure label={t.holdNew} title={t.holdNew} icon={Plus} variant="primary" lang={lang} busy={action.busy} closeSignal={action.saved}>
+    {action.notice?.kind==="err"&&<NoticeView notice={action.notice}/>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.holdNew} columns={2}>
+      <SubjectPicker id="m32-hold-subject" lang={lang} value={subject} onChange={setSubject} error={tried&&!uuidOk(subject)?t.invalidSubject:null}/>
+      <Text lang={lang} label={t.holdScopeAll} hint={t.wordsHint} value={recordClass} required={false} onChange={setRecordClass}
+       error={tried&&!classOk?t.errors.invalid_code:null}/>
+      <Text lang={lang} label={t.reason} value={reason} onChange={setReason} error={tried&&!wordsOk(reason)?t.errors.invalid_code:null}/>
+      <Text lang={lang} label={t.basisRef} value={basis} onChange={setBasis} error={tried&&!reference(basis)?t.errors.invalid_reference:null}/>
+      <FormActions primary={t.holdNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
+     </FormSection>
+    </form>
+   </InFrontDisclosure>
+   <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
+  </div>}>
   <div className={styles.stack}>
+   <NoticeView notice={action.notice}/>
    <StatusTabs id="m32-hold" value={list.status} onChange={list.setStatus} lang={lang} states={["ACTIVE","RELEASED"]}/>
    <TabPanel idPrefix="m32-hold" tabKey={list.status||"all"} active>
     {list.state==="ready"?<WorklistTable caption={t.holdTitle} columns={columns} rows={list.rows} rowKey={r=>r.id}/>
      :<ListState state={list.state} lang={lang} onRetry={()=>void list.refresh()}/>}
    </TabPanel>
    <Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>
-   <NoticeView notice={action.notice}/>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.holdNew} columns={2}>
-     <SubjectPicker id="m32-hold-subject" lang={lang} value={subject} onChange={setSubject} error={tried&&!uuidOk(subject)?t.invalidSubject:null}/>
-     <Text lang={lang} label={t.holdScopeAll} hint={t.wordsHint} value={recordClass} required={false} onChange={setRecordClass}
-      error={tried&&!classOk?t.errors.invalid_code:null}/>
-     <Text lang={lang} label={t.reason} value={reason} onChange={setReason} error={tried&&!wordsOk(reason)?t.errors.invalid_code:null}/>
-     <Text lang={lang} label={t.basisRef} value={basis} onChange={setBasis} error={tried&&!reference(basis)?t.errors.invalid_reference:null}/>
-     <FormActions primary={t.holdNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
-    </FormSection>
-   </form>
   </div>
   {dialog}
  </Panel>;
@@ -318,8 +332,30 @@ export function ErasureRequests({lang}:{lang:Locale}){
    :null}
  ];
  return <Panel title={t.erasureTitle} description={t.erasureHelp}
-  action={<Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>}>
+  action={<div className="button-row" data-head-actions="">
+   {/* The create action of this list: in the head of the panel, above the list; its form opens in front and closes once saved. */}
+   <InFrontDisclosure label={t.erasureNew} title={t.erasureNew} icon={Plus} variant="primary" lang={lang} busy={action.busy} closeSignal={action.saved}>
+    {action.notice?.kind==="err"&&<NoticeView notice={action.notice}/>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.erasureNew} columns={2}>
+      <SubjectPicker id="m32-erasure-subject" lang={lang} value={subject} onChange={setSubject} error={tried&&!uuidOk(subject)?t.invalidSubject:null}/>
+      {classes===null
+       ?<Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
+         error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
+       :<Field label={t.recordClass} lang={lang} required hint={classes.length?undefined:t.erasureNoPolicy} error={tried&&!wordsOk(recordClass)?t.chooseClass:null}>
+         <select value={recordClass} onChange={e=>setRecordClass(e.target.value)}><option value="">{t.chooseClass}</option>
+          {classes.map(c=><option key={c} value={c}>{codeLabel(c,lang)}</option>)}</select></Field>}
+      <Field label={t.referenceDate} lang={lang} required error={tried&&!dateOk?t.invalidDate:null}>
+       <FacilityDateTimeInput lang={lang} required value={reference_} onChange={setReference}/></Field>
+      <FormActions primary={t.erasureNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
+     </FormSection>
+    </form>
+   </InFrontDisclosure>
+   <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
+  </div>}>
   <div className={styles.stack}>
+   <NoticeView notice={action.notice}/>
    <StatusTabs id="m32-era" value={list.status} onChange={list.setStatus} lang={lang} states={["REQUESTED","APPROVED","DENIED","FULFILLED"]}/>
    <TabPanel idPrefix="m32-era" tabKey={list.status||"all"} active>
     {list.state==="ready"?<WorklistTable caption={t.erasureTitle} columns={columns} rows={list.rows} rowKey={r=>r.id}/>
@@ -336,22 +372,6 @@ export function ErasureRequests({lang}:{lang:Locale}){
       secondary={<Button variant="quiet" icon={X} onClick={()=>setStep(null)}>{t.cancel}</Button>}/>
     </FormSection>
    </form>}
-   <NoticeView notice={action.notice}/>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.erasureNew} columns={2}>
-     <SubjectPicker id="m32-erasure-subject" lang={lang} value={subject} onChange={setSubject} error={tried&&!uuidOk(subject)?t.invalidSubject:null}/>
-     {classes===null
-      ?<Text lang={lang} label={t.recordClass} hint={t.wordsHint} value={recordClass} onChange={setRecordClass}
-        error={tried&&!wordsOk(recordClass)?t.errors.invalid_code:null}/>
-      :<Field label={t.recordClass} lang={lang} required hint={classes.length?undefined:t.erasureNoPolicy} error={tried&&!wordsOk(recordClass)?t.chooseClass:null}>
-        <select value={recordClass} onChange={e=>setRecordClass(e.target.value)}><option value="">{t.chooseClass}</option>
-         {classes.map(c=><option key={c} value={c}>{codeLabel(c,lang)}</option>)}</select></Field>}
-     <Field label={t.referenceDate} lang={lang} required error={tried&&!dateOk?t.invalidDate:null}>
-      <FacilityDateTimeInput lang={lang} required value={reference_} onChange={setReference}/></Field>
-     <FormActions primary={t.erasureNew} busyLabel={t.busy} busy={action.busy} icon={<Plus aria-hidden="true"/>}/>
-    </FormSection>
-   </form>
   </div>
   {dialog}
  </Panel>;

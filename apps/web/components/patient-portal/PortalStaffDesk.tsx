@@ -6,7 +6,8 @@
  * independent checker. Each user intent keeps one Idempotency-Key until it succeeds or its inputs change. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {Ban,CalendarCheck,CalendarX,Check,Eye,LogIn,Pause,Play,Plus,Power,PowerOff,RefreshCw,Send,ShieldCheck,Undo2,UserPlus,X} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -15,7 +16,7 @@ import {PORTAL_RIGHTS,isPortalRight,rightWord,toCode} from "../../lib/patient-po
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {Badge,Button,CheckField,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
+import {Badge,Button,CheckField,ConfirmDialog,InFrontDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
 import {Steps} from "../ui/Steps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {StoredDocuments} from "../document-store/StoredDocuments";
@@ -194,7 +195,13 @@ export function usePortalRules():Rules{
  return rules;
 }
 type Shared={lang:Lang;t:Words;busy:boolean;setBusy:(b:boolean)=>void;offline:boolean;
- say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null};
+ say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null;
+ /** The place in the page head, right of the title, where a desk puts its own action (Invite, Add). */
+ headSlot?:HTMLElement|null};
+/** The action of a desk (Invite a patient, Add an entry): drawn in the page head, right of the title, never under the list. */
+function DeskHeadActions({slot,children}:{slot?:HTMLElement|null;children:ReactNode}){
+ return slot?createPortal(children,slot):null;
+}
 /** The page's last result, repeated inside an open record so a refusal is seen without closing it. */
 function PanelNotice({notice}:{notice?:{text:string;good:boolean}|null}){
  return notice?<p role={notice.good?"status":"alert"} className={styles.banner} data-tone={notice.good?"good":"danger"}>{notice.text}</p>:null;
@@ -563,6 +570,8 @@ function AccountsDesk(s:Shared){
  const [error,setError]=useState("");const [inviteError,setInviteError]=useState("");const [ask,setAsk]=useState<AccountAsk>(null);
  const inviteIntent=useIntentKey(),stepIntent=useIntentKey(),checkIntent=useIntentKey(),openIntent=useIntentKey();
  const [inviteEvidence,setInviteEvidence]=useState("");
+ /** The invitation form, open in front of the list; `inviteSeen` is the page result already on screen when it opened, so only a new refusal is repeated inside. */
+ const [inviting,setInviting]=useState(false);const [inviteSeen,setInviteSeen]=useState<Shared["notice"]>(null);
  // Whether this hospital lets one person open an account. Until that is read, the page keeps to the separate steps.
  const rules=usePortalRules(),onePerson=rules.onePerson===true;const [notOwn,setNotOwn]=useState(false);
  const who=usePatientIdentities([...list.rows.map(r=>r.subject_ref),patient].filter(Boolean));
@@ -600,7 +609,7 @@ function AccountsDesk(s:Shared){
   s.setBusy(false);
   if(!r.ok||!r.data?.id){s.say(failText(t,r.ok?{code:"invalid_response"}:r,lang),false);return;}
   const ok=await checkAndOpen(r.data.id,1,reference);
-  if(ok){inviteIntent.done();setPatient("");setInviteEvidence("");}
+  if(ok){inviteIntent.done();setPatient("");setInviteEvidence("");setInviting(false);}
   await list.reload(true);
  };
  const invite=async()=>{
@@ -608,7 +617,7 @@ function AccountsDesk(s:Shared){
   if(!patient){setInviteError(t.needPatient);return;}
   setInviteError("");
   const ok=await command(s,"accounts",{subjectRef:patient},inviteIntent.key(patient));
-  if(ok){inviteIntent.done();setPatient("");await list.reload(true);}
+  if(ok){inviteIntent.done();setPatient("");setInviting(false);await list.reload(true);}
  };
  const step=async(action:"verify"|"activate")=>{
   if(!selected)return;
@@ -635,6 +644,10 @@ function AccountsDesk(s:Shared){
  };
  const st=selected?.status??"";
  return <>
+  {/* Page action: in the page head, right of the title; the form opens in front of the list. */}
+  <Steps of="M18"><DeskHeadActions slot={s.headSlot}>
+   <button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setInviteError("");setInviteSeen(s.notice??null);setInviting(true);}}><UserPlus aria-hidden="true"/><span>{t.invite}</span></button>
+  </DeskHeadActions></Steps>
   <p className={styles.note} role="note">{onePerson?t.accountsNoteOne:t.accountsNote} {rules.onePersonDecidesAccess?t.reopenOne:t.reopenOther}</p>
   <Panel title={t.accounts} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
@@ -671,7 +684,8 @@ function AccountsDesk(s:Shared){
     </FormSection>}</Steps>
    </div>}
   </DetailPanel>
-  <Steps of="M18"><Panel title={t.invite}>
+  <Steps of="M18"><InFrontDialog open={inviting} onClose={()=>setInviting(false)} title={t.invite} icon={UserPlus} lang={lang} busy={s.busy}>
+   {s.notice&&!s.notice.good&&s.notice!==inviteSeen&&<PanelNotice notice={s.notice}/>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void invite();}}>
     <p className="text-helper">{onePerson?t.openNote:t.inviteNote}</p>
     <FormError message={inviteError||null}/>
@@ -679,7 +693,7 @@ function AccountsDesk(s:Shared){
     {onePerson&&<Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={inviteEvidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setInviteEvidence(e.target.value)}/></Field>}
     <div className="form-actions"><Button type="submit" variant="primary" icon={onePerson?ShieldCheck:UserPlus} busy={s.busy} disabled={s.offline||!patient}>{onePerson?t.openAction:t.inviteAction}</Button></div>
    </form>
-  </Panel></Steps>
+  </InFrontDialog></Steps>
   <ConfirmDialog open={ask!==null&&Boolean(selected)} lang={lang} tone={ask==="REINSTATE"?"primary":"danger"} busy={s.busy}
    title={ask==="SUSPEND"?t.suspend:ask==="CLOSE"?t.closeAccount:t.reinstate}
    patientName={selected?name(selected.subject_ref):undefined}
@@ -699,6 +713,7 @@ function SettingsDesk(s:Shared){
  const [kind,setKind]=useState<(typeof KINDS)[number]>("RELATIONSHIP");
  const [entry,setEntry]=useState("");const [error,setError]=useState("");
  const addIntent=useIntentKey(),toggleIntent=useIntentKey();
+ const [adding,setAdding]=useState(false);const [addSeen,setAddSeen]=useState<Shared["notice"]>(null);
  const rows=list.rows.filter(r=>r.kind===kind).sort((a,b)=>Number(b.active)-Number(a.active)||a.code.localeCompare(b.code));
  /** Family rights are chosen, never typed: the service checks exact codes, so a typed word was saved and gave no right. */
  const rights=kind==="SCOPE",word=(code:string)=>rights?rightWord(code,lang):stateLabel(code,lang);
@@ -713,7 +728,7 @@ function SettingsDesk(s:Shared){
   const code=rights?entry:toCode(entry);
   if(rights?!isPortalRight(code):!CODE.test(code)){setError(rights?t.needRight:t.needEntry);return;}
   setError("");
-  if(await save(code,true,addIntent))setEntry("");
+  if(await save(code,true,addIntent)){setEntry("");setAdding(false);}
  };
  const columns:Column<ConfigRow>[]=[
   {key:"entry",label:t.entry,render:r=><strong>{word(r.code)}</strong>},
@@ -722,6 +737,10 @@ function SettingsDesk(s:Shared){
    onClick={()=>void save(r.code,!r.active,toggleIntent)}>{r.active?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}{r.active?t.turnOff:t.turnOn}</button>},
  ];
  return <>
+  {/* Page action: in the page head, right of the title; the form opens in front of the list it adds to. */}
+  {list.phase==="ready"&&<DeskHeadActions slot={s.headSlot}>
+   <button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setError("");setAddSeen(s.notice??null);setAdding(true);}}><Plus aria-hidden="true"/><span>{t.addEntry}</span></button>
+  </DeskHeadActions>}
   <p className={styles.note} role="note">{t.settingsNote}</p>
   <Panel title={t.settings} action={<Button icon={RefreshCw} onClick={()=>void list.reload()} disabled={s.busy}>{t.refresh}</Button>}>
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
@@ -730,6 +749,11 @@ function SettingsDesk(s:Shared){
      onChange={k=>{setKind(k);setEntry("");setError("");addIntent.done();}} label={t.list} idPrefix="m18-settings"/>
     <TabPanel idPrefix="m18-settings" tabKey={kind} active>
      <WorklistTable caption={t.kinds[kind]} columns={columns} rows={rows} rowKey={r=>r.id} state={rows.length?undefined:{kind:"empty",message:t.settingsEmpty}}/>
+    </TabPanel>
+   </div>}
+  </Panel>
+  <InFrontDialog open={adding&&list.phase==="ready"} onClose={()=>setAdding(false)} title={t.addEntry} description={t.kinds[kind]} icon={Plus} lang={lang} busy={s.busy}>
+   {s.notice&&!s.notice.good&&s.notice!==addSeen&&<PanelNotice notice={s.notice}/>}
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void add();}}>
       <FormSection legend={t.addEntry}>
        {rights?<Field label={t.rightLabel} lang={lang} required={free.length>0} hint={free.length?t.entryHint[kind]:t.allRights} error={error||undefined}><select value={entry} disabled={!free.length} onChange={e=>setEntry(e.target.value)}>
@@ -738,16 +762,14 @@ function SettingsDesk(s:Shared){
        <div className="form-actions"><Button type="submit" variant="primary" icon={Plus} busy={s.busy} disabled={s.offline||(rights&&!free.length)}>{t.add}</Button></div>
       </FormSection>
      </form>
-    </TabPanel>
-   </div>}
-  </Panel>
+  </InFrontDialog>
  </>;
 }
 
 /** One care-team section of the portal. The parent owns language, offline state and the result banner. */
-export function PortalStaffDesk({section,lang,offline,busy,setBusy,say,notice}:{section:DeskSection;lang:Lang;offline:boolean;busy:boolean;
- setBusy:(b:boolean)=>void;say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null}){
- const s:Shared={lang,t:D[lang],busy,setBusy,offline,say,notice};
+export function PortalStaffDesk({section,lang,offline,busy,setBusy,say,notice,headSlot}:{section:DeskSection;lang:Lang;offline:boolean;busy:boolean;
+ setBusy:(b:boolean)=>void;say:(text:string,good:boolean)=>void;notice?:{text:string;good:boolean}|null;headSlot?:HTMLElement|null}){
+ const s:Shared={lang,t:D[lang],busy,setBusy,offline,say,notice,headSlot};
  if(section==="ACCOUNTS")return <AccountsDesk {...s}/>;
  if(section==="SETTINGS")return <SettingsDesk {...s}/>;
  if(section==="MESSAGES")return <MessagesDesk {...s}/>;

@@ -9,7 +9,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 /**
  * The pharmacy's "Request from stores" for medicines (5-pharmacy.html, Procurement: Waiting for stores, Approved, Received).
  * Medicines stay refused in the general stock office (StockClassGuard, V027): this service keeps only the request, the stores' answer and
- * the receipt (V1289). It never touches a stock item, batch, balance or movement; the pharmacy records the delivery in its own inventory.
+ * the receipt (V1289). It never touches a stock item, batch, balance or movement of the stores; the pharmacy records the delivery in its own inventory.
+ * What a department confirms as arrived is written in the stock book of that department (DepartmentStockService, V1850).
  * Rules: only a member of a unit named by the setting M22 medicine_request_units may ask (default: the pharmacy); another person answers, unless the
  * hospital set M22 medicine_request_needs_second_person to 0 (V1663);
  * a member of the unit confirms what arrived. Permissions: m22:request for the pharmacy, m22:approve for the answer. Every write is
@@ -18,6 +19,13 @@ import org.medicuria.operations.domain.WorkflowViolation;
 @Service
 public final class MedicineRequestService {
  static final String SETTING_UNITS = "medicine_request_units";
+ /** Governed M22 setting (V1851 reads it too): 1 = every department may ask the stores for medicines, 0 = only those named in medicine_request_units. */
+ static final String SETTING_EVERY_UNIT = "every_department_requests_medicines";
+ /** Whether this department may ask the stores for medicines. Call inside the scoped transaction. */
+ static boolean mayRequest(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit) {
+  return FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", SETTING_EVERY_UNIT) == 1
+    || FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", SETTING_UNITS).contains(unit);
+ }
  private static final String COLS = "SELECT request_no AS \"requestNo\",unit_code AS \"unitCode\",medicine_code AS \"medicineCode\","
    + "medicine_name AS \"medicineName\",quantity,unit,status,requested_by::text AS \"requestedBy\",requested_at::text AS \"requestedAt\","
    + "decided_by::text AS \"decidedBy\",decided_at::text AS \"decidedAt\",decision_note AS \"decisionNote\",received_by::text AS \"receivedBy\","
@@ -85,8 +93,7 @@ public final class MedicineRequestService {
    requests.ensureUnits(a);
    String replay = requests.replayNo(a, req.commandId(), hash);
    if (replay != null) return one(a, replay);
-   if (!FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", SETTING_UNITS).contains(req.unitCode()))
-    throw new WorkflowViolation("m22_medication_item_refused");
+   if (!mayRequest(jdbc, a, req.unitCode())) throw new WorkflowViolation("m22_medication_item_refused");
    requests.requireMember(a, req.unitCode(), false);
    jdbc.update("INSERT INTO medicuria_operations.stock_request_counters (cell_id,facility_id,next_number) VALUES (?,?,1) "
      + "ON CONFLICT (cell_id,facility_id) DO NOTHING", a.cell(), a.facility());
@@ -147,6 +154,13 @@ public final class MedicineRequestService {
    jdbc.update("UPDATE medicuria_operations.stock_request_medicines SET status='RECEIVED',received_by=?,received_at=clock_timestamp(),"
      + "quantity_received=?,receipt_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_no=?",
      a.actor(), req.quantityReceived(), note, a.cell(), a.facility(), no);
+   // What arrived is now held by the department and stands in its stock book (V1850). The stock office still keeps no medicine item.
+   if (req.quantityReceived() > 0) {
+    var m = jdbc.queryForMap("SELECT medicine_code,medicine_name,unit FROM medicuria_operations.stock_request_medicines WHERE cell_id=? AND facility_id=? AND request_no=?",
+      a.cell(), a.facility(), no);
+    DepartmentStockService.receivedMedicine(jdbc, a, (String) r.get("unit_code"), (String) m.get("medicine_code"), (String) m.get("medicine_name"), (String) m.get("unit"),
+      req.quantityReceived(), no);
+   }
    requests.claimCommand(a, req.commandId(), hash, no, "MEDICINE_RECEIVED");
    requests.audit(a, "STOCK_MEDICINE_REQUEST_RECEIVED", "APPROVED", "RECEIVED", req.commandId(), no, hash);
    return one(a, no);

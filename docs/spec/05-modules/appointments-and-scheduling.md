@@ -19,6 +19,8 @@ Books appointments against clinics, staff and rooms, records arrival, and holds 
 ## How the work goes
 
 - Choose the clinic, doctor or room, then a free time. A double booking is refused.
+- **A clinic is published in one entry.** Reception or the scheduler gives the service, the date, from, to and the length of each visit; the service cuts the time into visits, one patient each (a four-hour clinic of 15-minute visits is 16 times). A rest shorter than one visit is left out. A time already published is skipped, so a clinic entered twice makes nothing twice. The same holds for a weekly rule. "One visit for the whole time" keeps one slot.
+- **The booking form shows the day.** For the chosen service and date it offers the free times, says how many there are and which times are already booked. On a day without a free time it names the next free day within 31 days and goes there on one press. Two bookings of one time are refused by the database.
 - The identity proof made by the registrar is accepted for a booking.
 - An appointment is confirmed before the patient can be marked as arrived. Reception then gives a queue number for the day.
 - The patient arrives, is seen, and the appointment is closed. A cancellation or a missed appointment keeps its reason.
@@ -74,6 +76,10 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - Reminders by SMS cannot leave the hospital: no SMS provider is connected.
+- The length of each visit (`visitMinutes` on a slot and on a weekly rule) and the day shown on the booking form are written, not checked: the Java was not compiled or run here, its database tests (`SchedulingVisitSlotsIntegrationTest`) have not run, and nobody has seen the two forms in a browser.
+- A doctor is not chosen on a clinic time. The doctor belongs to the service (the staff and service link, or a roster shift from HR); a clinic time for one doctor of a service with several doctors needs a decision on who may write a shift.
+- The free times are a list, not a row of buttons, and the date field does not grey out full days. One visit holds one patient: there are no several places in one time.
+- The length of a visit is asked on each entry; the browser remembers the last one. A hospital default per service is not a setting yet. A weekly rule does not keep the visit length it was cut with.
 - Old scheduling code is still present inside clinical-core. The working service is scheduling-core.
 - The follow-up periods shown to the doctor are settings of [triage](triage-and-emergency-intake.md).
 - Automatic tests use invented patients; they are not hospital approval.

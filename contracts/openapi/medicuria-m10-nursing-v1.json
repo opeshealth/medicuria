@@ -2894,7 +2894,7 @@
    },
    "post": {
     "operationId": "submitNursingHandover",
-    "summary": "Submit an SBAR handover to a designated receiving nurse. V1385: without a published shift, or while the roster cannot be read, the workflow rule nursing.handover_without_verified_shift decides (on by default: accepted, and senderShiftVerified or receiverShiftVerified is false; off: 403 handover_needs_shift or 503 shift_authority_unavailable). A person whom HR has stopped (suspended, left, licence run out) is always refused: 403 withheld_by_hr. The same holds for accepting and refusing one.",
+    "summary": "Submit an SBAR handover to a designated receiving nurse. V1385: without a published shift, or while the roster cannot be read, the workflow rule nursing.handover_without_verified_shift decides (on by default: accepted, and senderShiftVerified or receiverShiftVerified is false; off: 403 handover_needs_shift or 503 shift_authority_unavailable). A person whom HR has stopped (suspended, left, licence run out) is always refused: 403 withheld_by_hr. The same holds for accepting and refusing one. V1642: the handover names one person (receiverId) or the next shift of a ward (receiverWardId), exactly one of the two (400 otherwise). Given to a ward, the patient must hold a bed of that ward (422 invalid_ward); one nurse whose shift runs on that ward accepts it, and the database stamps acceptDueAt from the setting wardUnacceptedMinutes.",
     "x-kind": "ho.submit",
     "security": [
      {
@@ -2922,7 +2922,6 @@
         "required": [
          "commandId",
          "patientId",
-         "receiverId",
          "situation",
          "background",
          "assessment",
@@ -2939,7 +2938,13 @@
          },
          "receiverId": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "The one nurse who receives. Left out when receiverWardId is given."
+         },
+         "receiverWardId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "V1642: the ward whose next shift receives. Left out when receiverId is given."
          },
          "situation": {
           "type": "string",
@@ -3004,7 +3009,19 @@
           "maxLength": 500,
           "description": "V1175: what is still awaited for this patient"
          }
-        }
+        },
+        "oneOf": [
+         {
+          "required": [
+           "receiverId"
+          ]
+         },
+         {
+          "required": [
+           "receiverWardId"
+          ]
+         }
+        ]
        }
       }
      }
@@ -3329,7 +3346,7 @@
   "/api/v1/clinical/nursing/my-handovers": {
    "get": {
     "operationId": "listMyHandovers",
-    "summary": "Open handovers addressed to the caller. V1175: every handover read also gives sendId, number (one sequence per hospital; null for a handover written before V1175), shiftLabel, generalMessage, wardId, waitingFor and stability (the newest judgement).",
+    "summary": "Open handovers addressed to the caller. V1175: every handover read also gives sendId, number (one sequence per hospital; null for a handover written before V1175), shiftLabel, generalMessage, wardId, waitingFor and stability (the newest judgement). V1642: first the open handovers given to the next shift of a ward where the caller's shift runs now (forMyWard true; a ward with no shift planned for this hour lists them for every holder of nursing_handover:read), late ones first; the caller's own are left out. Every handover read also gives receiverWardId (null when a person is named, then receiverId is set), acceptDueAt, late (nobody accepted it within the hospital's minutes), acceptedBy and acceptedAt (who took it and when; null until accepted).",
     "x-kind": "ho.inbox",
     "security": [
      {
@@ -3416,7 +3433,7 @@
   "/api/v1/clinical/nursing/handovers/{handoverId}/acknowledge": {
    "post": {
     "operationId": "acknowledgeNursingHandover",
-    "summary": "The designated receiver (not the sender), on shift, acknowledges. V497: in the same transaction every listed task still assigned to the sender moves to the receiving nurse; the response lists transferredTaskIds",
+    "summary": "The designated receiver (not the sender), on shift, acknowledges. V497: in the same transaction every listed task still assigned to the sender moves to the receiving nurse; the response lists transferredTaskIds. V1642: a handover given to a ward is accepted by one nurse whose shift runs on that ward now (403 not_on_ward_shift otherwise; a ward with no shift planned for this hour keeps nobody out), never by its sender (403 maker_checker_violation); the second nurse who tries gets 409 already_decided and reads acceptedBy.",
     "x-kind": "ho.ack",
     "security": [
      {
@@ -3485,7 +3502,7 @@
   "/api/v1/clinical/nursing/handovers/{handoverId}/reject": {
    "post": {
     "operationId": "rejectNursingHandover",
-    "summary": "The designated receiver rejects with a reason code",
+    "summary": "The designated receiver rejects with a reason code V1642: a handover given to a ward cannot be refused (403 not_designated_receiver): it is accepted, or withdrawn by its sender or a colleague.",
     "x-kind": "ho.reject",
     "security": [
      {
@@ -4408,7 +4425,7 @@
   "/api/v1/clinical/nursing/handovers": {
    "get": {
     "operationId": "ho_listScoped",
-    "summary": "Handover lists by scope (V515): ?scope=mine (sent by the caller) | history (decided handovers of the facility, optional ?wardId= ?from= ?to=) | unit (all handovers of the caller's facility, optional ?wardId= ?from= ?to=); ?limit=1..100 default 50. Needs nursing_handover:read. The per-encounter list and the receiver inbox keep their existing routes.",
+    "summary": "Handover lists by scope (V515): ?scope=mine (sent by the caller) | history (decided handovers of the facility, optional ?wardId= ?from= ?to=) | unit (all handovers of the caller's facility, optional ?wardId= ?from= ?to=); ?limit=1..100 default 50. Needs nursing_handover:read. The per-encounter list and the receiver inbox keep their existing routes. V1642: ?scope=toWard&wardId= lists the handovers given to the next shift of that ward, waiting or taken (422 filter_required without wardId).",
     "x-kind": "ho.listScoped",
     "security": [
      {
@@ -5336,7 +5353,7 @@
   "/api/v1/clinical/nursing/handover-settings": {
    "get": {
     "operationId": "hoSettings_get",
-    "summary": "V515 handover settings in force (version 0 = install default 12 hours). Needs nursing_handover:read or clinical:workflow_rules.",
+    "summary": "V515 handover settings in force (version 0 = install default 12 hours). Needs nursing_handover:read or clinical:workflow_rules. V1642: also wardUnacceptedMinutes (default 60): minutes after which a handover given to a ward that nobody accepted is told to the head nurse.",
     "x-kind": "hoSettings.get",
     "security": [
      {
@@ -5369,7 +5386,7 @@
    },
    "post": {
     "operationId": "hoSettings_change",
-    "summary": "V515: change the handover settings (new append-only version; unacceptedEscalationHours stamps the escalation due time on ward batches and notes). Needs clinical:workflow_rules.",
+    "summary": "V515: change the handover settings (new append-only version; unacceptedEscalationHours stamps the escalation due time on ward batches and notes). Needs clinical:workflow_rules. V1642: wardUnacceptedMinutes (5 to 1440) may be sent with or instead of unacceptedEscalationHours; a value left out stays as it is, and one of the two is needed (422 invalid_handover).",
     "x-kind": "hoSettings.change",
     "security": [
      {
@@ -5386,7 +5403,6 @@
         "required": [
          "commandId",
          "expectedVersion",
-         "unacceptedEscalationHours",
          "reasonCode"
         ],
         "properties": {
@@ -5406,8 +5422,25 @@
          "reasonCode": {
           "type": "string",
           "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "wardUnacceptedMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1440
          }
-        }
+        },
+        "anyOf": [
+         {
+          "required": [
+           "unacceptedEscalationHours"
+          ]
+         },
+         {
+          "required": [
+           "wardUnacceptedMinutes"
+          ]
+         }
+        ]
        }
       }
      }
@@ -8406,6 +8439,135 @@
            "type": "integer",
            "minimum": 0,
            "description": "Of openNow, past the due time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "invalid_period: from and to are both required, from before to, at most 93 days; zone must be an IANA zone"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/staff-open-work": {
+   "get": {
+    "operationId": "getStaffOpenWork",
+    "summary": "The work one person still holds now (a person who leaves). Counts only: no title, no patient, no ward.",
+    "description": "Needs nursing_task:staff_totals (hospital director, administrator). Groups: NOTES_TO_SIGN (notes waiting for their signature or co-signature), RESULTS_TO_READ (laboratory orders they asked for whose newest report nobody acknowledged), PATIENTS_OF_VISIT (visits not discharged that name them as responsible doctor), PATIENTS_ON_WARD (stays not discharged whose stay details name them as ward doctor), CONSULTATIONS_OPEN (consultations they started and did not close), NURSING_TASKS (tasks assigned to them and not done), HANDOVERS_SENT (handovers they gave that nobody accepted), HANDOVERS_TO_ACCEPT (handovers addressed to them by name and not accepted), PRESCRIPTIONS_ACTIVE (medication orders they prescribed that are in force or held; for information). blocksCare is true for the first five. Department tasks are matched by staffId; everything else by accountRef, so without accountRef only department tasks are counted and hasAccount is false. Imaging results, appointments and follow-ups, and approvals of other services are not counted here.",
+    "x-kind": "totals.staffOpenWork",
+    "x-permission": "nursing_task:staff_totals",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "staffId",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The HR staff file"
+     },
+     {
+      "name": "accountRef",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The linked sign-in account, when there is one"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Open work of one person",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "staffId",
+          "hasAccount",
+          "readAt",
+          "blocking",
+          "groups"
+         ],
+         "properties": {
+          "staffId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "hasAccount": {
+           "type": "boolean"
+          },
+          "readAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "blocking": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "groups": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "key",
+             "count",
+             "blocksCare"
+            ],
+            "properties": {
+             "key": {
+              "type": "string",
+              "enum": [
+               "NOTES_TO_SIGN",
+               "RESULTS_TO_READ",
+               "PATIENTS_OF_VISIT",
+               "PATIENTS_ON_WARD",
+               "CONSULTATIONS_OPEN",
+               "NURSING_TASKS",
+               "HANDOVERS_SENT",
+               "HANDOVERS_TO_ACCEPT",
+               "PRESCRIPTIONS_ACTIVE"
+              ]
+             },
+             "count": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "blocksCare": {
+              "type": "boolean"
+             }
+            }
+           }
           }
          }
         }

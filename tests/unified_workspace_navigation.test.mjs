@@ -189,7 +189,7 @@ test("main workarea and contextual navigation remain readable and responsive wit
  assert.match(css,/\.shell\{[^}]*font-size:var\(--type-body\)/);assert.match(css,/\.sidebar a\{[^}]*min-height:var\(--sidebar-item-height\)[^}]*font-size:15\.5px;font-weight:500;line-height:19px/);
  assert.match(css,/@media\(min-width:1024px\)/);assert.match(css,/@media\(max-width:1023px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
  // Flat: no shadows, gradients, scaling or clipped labels anywhere in the shell.
- assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
+ /* Updated 2026-12-28 (owner: one sidebar, every row one line): the ellipsis of a long menu name is allowed; the name is whole in the title of its link. */assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale/);
 });
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
@@ -570,35 +570,27 @@ test("cashier, billing officer and finance manager bars: the hospital seal and n
  // The hospital comes from the facility profile only: nothing in the menus names a hospital.
  assert.doesNotMatch(JSON.stringify(nav.drawn),/Padre Pio/);
 });
-// Added 2026-12-13 (side-by-side check against 5-pharmacy.html): the pharmacist's own drawn shell; nothing of the common bar is lost.
-test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode button, bell, hospital button, the person; language and lock in the bar, server in the menu",()=>{
- for(const [language,words,scan,lang,lock] of [["en","Search patient, prescription, medicine, or scan barcode...","Scan barcode. Not available yet: no barcode scanner is connected","EN, show this page in English","Lock screen"],
-  ["fr","Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres...","Scanner un code-barres. Pas encore disponible : aucun lecteur de codes-barres n’est connecté","EN, afficher cette page en anglais","Verrouiller l’écran"]]){
-  for(const profile of ["R11","JOB-PHARMACIST"]){
+// 28 December 2026 (owner: one shell for every desk): the pharmacy no longer has a bar of its own. It keeps its search words and the
+// barcode button in the bar everybody has, like the laboratory; the hospital, the server chip, language and lock stand where they stand for every job.
+test("pharmacy uses the one bar: logo in the bar, hospital and department, its search words with a barcode button, bell, the person; no bar or sidebar of its own",()=>{
+ for(const [language,words,scan,lock] of [["en","Search patient, prescription, medicine, or scan barcode...","Scan barcode. Not available yet: no barcode scanner is connected","Lock screen"],
+  ["fr","Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres...","Scanner un code-barres. Pas encore disponible : aucun lecteur de codes-barres n’est connecté","Verrouiller l’écran"]]){
+  for(const profile of ["R11","R12","JOB-PHARMACIST","JOB-PHARMACYTECHNICIAN"]){
    const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile,user:"Synthetic Pharmacist"}}),bar=html.match(/<header[\s\S]*?<\/header>/)[0];
-   assert.match(html,/<div class="shell"[^>]*data-drawn-bar=""/,profile);
-   assert.match(sidebar(html),/<div class="sideBrand" aria-hidden="true" data-drawn-logo=""><img[^>]*height="44"/,"the white logo at the top of the sidebar");
-   assert.doesNotMatch(bar,/data-shell-place|class="onlineWord"/,"the drawn bar has no place or server chip");
-   // KB-02, 22 December 2026: the same language menu as every other job, before the lock button.
+   assert.doesNotMatch(html,/<div class="shell"[^>]*data-drawn-bar/,profile+": the shell is the common one");
+   assert.doesNotMatch(html,/data-drawn-logo|data-shell-hospital|class="hospitalPick"|class="brand brandPhone"/,profile+": no logo on the sidebar, no hospital button");
+   assert.match(bar,/data-shell-place="true"/,profile+": the hospital and department stand in the bar as for every job");
    assert.match(bar,new RegExp('<details class="langMenu" data-bar-lang="true"><summary[^>]*>'+language.toUpperCase()+'<svg[\\s\\S]*?data-shell-lock[ >=]'));
-   // 22 December 2026: every bar can be locked in one press; the logo is in the bar only where the sidebar is closed (phones and small tablets).
-   assert.match(bar,/data-shell-lock[ >=]/);assert.match(bar,/class="brand brandPhone"/);
    assert.match(bar,new RegExp('<div class="barSearch" data-drawn-search="true"><button type="button" class="barSearchOpen"[^>]*data-shell-search="true"[^>]*><svg[\\s\\S]*?</svg><span>'+words.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+'</span></button>'));
    assert.match(bar,new RegExp('<button type="button" class="barScan" aria-disabled="true" aria-label="'+scan+'"'),"the barcode button says why it does nothing");
-   assert.match(bar,/<button type="button" class="hospitalPick" aria-disabled="true" aria-label="(?:Hospital|Hôpital): Synthetic facility\. [^"]+"[^>]*data-shell-hospital="true"><svg[\s\S]*?<\/svg><span>Synthetic facility<\/span><svg/);
-   assert.match(bar,/<span class="avatar" aria-hidden="true"><svg/);
    assert.match(bar,/<span class="profileName">Synthetic Pharmacist<\/span><span class="profileTitle" data-shell-job-title="true">/);
-   // Still reachable from the account menu: language, lock, the server state and sign-out.
-   assert.match(bar,new RegExp('data-menu-lang[\\s\\S]*aria-label="'+lang+'"'));
    assert.match(bar,/data-shell-lock-menu/);assert.match(bar,/data-shell-signout-menu/);
-   assert.match(bar,language==="en"?/class="menuConnection"[^>]*><svg[\s\S]*?<\/svg><span>Server: (?:<!-- -->)?Online<\/span>/:/class="menuConnection"[^>]*><svg[\s\S]*?<\/svg><span>Serveur : (?:<!-- -->)?En ligne<\/span>/);
    assert.ok(bar.includes(lock));
   }
  }
- // The menu, CSS and layout: the bar sits right of a full-height sidebar on a desktop; other drawn jobs keep the common bar.
- assert.match(css,/@media\(min-width:1280px\)\{\r?\n \.shell\[data-drawn-bar\]::before\{grid-row:1\/-1\}\r?\n \.shell\[data-drawn-bar\] \.top\{grid-column:2;grid-row:1\}\r?\n \.shell\[data-drawn-bar\] \.sidebar\{grid-row:1\/-1;top:0;height:var\(--window-h\)\}/);
- assert.match(css,/\.shell\[data-drawn-bar\] \.menuOnlySmall>\[data-menu-lang\]\{display:inline-flex\}/);
- // The laboratory has its own drawn bar now (role-nav.json drawn.R15.bar: search, scan barcode); the doctor and cashier keep the standard bar.
+ // No menu asks for a bar of its own any more: the switch (bar.sideLogo, bar.hospitalPicker) is gone from every drawn menu.
+ for(const [key,menu] of Object.entries(nav.drawn))assert.ok(!menu.bar?.sideLogo&&!menu.bar?.hospitalPicker,key);
+ // The laboratory and the pharmacy put their search words in the common bar (role-nav.json drawn.<role>.bar); the doctor and cashier keep the standard search.
  for(const profile of ["R01","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);
 });
 test("the critical-results count is read only when its page is on the menu, and a failed read never shows zero",()=>{
@@ -643,7 +635,7 @@ test("shell widths follow the drawings: sidebar 254 (204 on a small desktop), ba
  assert.match(css,/--side-width:var\(--sidebar-width\);/);assert.match(css,/@media\(min-width:1024px\) and \(max-width:1279px\)\{\s*\.shell\{--side-width:var\(--sidebar-width-laptop\);/);assert.match(readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8"),/--sidebar-width:254px;--sidebar-width-laptop:204px;/);
  assert.match(css,/\.top\{min-height:68px;/);
  assert.match(css,/@media\(min-width:1280px\)\{[^@]*\.top\{grid-column:1\/-1;grid-row:1\}/);
- assert.match(css,/\.sideFoot\{margin-top:auto;/);assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:calc\(1px \+ var\(--item-gap,0px\)\);/);
+ assert.match(css,/\.sideFoot\{margin-top:auto;/);/* Updated 2026-12-28 (owner: one sidebar rhythm on every desk): Help follows the last row at the one item gap. */assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:var\(--sidebar-item-gap\);/);
  assert.match(css,/@media\(max-width:479px\)\{\.tools>\[data-shell-lock\]\{display:none\}\}/);
 });
 // Added 2026-12-20 (3-nurse.html): the nurse's bar has the drawn logo and avatar icon; on a phone its bar is at the top, like reception's.
@@ -665,7 +657,9 @@ test("drawn menus carry the phone menu bar of the drawings",()=>{
 // (The switch between the two spaces in the account menu is not a menu line and keeps its own mark.)
 // HR, triage, payroll, the programmes and the gate marked none (their home is a page of its own); the administrator and the midwife marked two (the phone bar repeated it).
 const {ownHomePage}=localTsx(path.join(root,"apps/web/lib/app-shell/own-home.ts"));
-const lines=html=>[...html.replace(/<nav class="spaces"[\s\S]*?<\/nav>/g,"").matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({tag:m[1],href:m[1].match(/href="([^"]*)"/)?.[1].replaceAll("&amp;","&")??"",label:m[2].replace(/<[^>]*>/g,"")}));
+// Tags are taken out until none is left, so no half tag stays behind.
+const bare=s=>{let before;do{before=s;s=s.replace(/<[^>]*>/g,"");}while(s!==before);return s;};
+const lines=html=>[...html.replace(/<nav class="spaces"[\s\S]*?<\/nav>/g,"").matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map(m=>({tag:m[1],href:m[1].match(/href="([^"]*)"/)?.[1].replaceAll("&amp;","&")??"",label:bare(m[2])}));
 const currentLines=html=>lines(html).filter(x=>x.tag.includes('aria-current="page"'));
 const homeLine=html=>lines(html).find(x=>x.tag.includes('class="homeLink"'));
 test("every job's home marks exactly one menu line, My work, in English and in French",()=>{

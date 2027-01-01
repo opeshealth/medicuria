@@ -11,6 +11,8 @@
 #   clinical-core  the caesarean call to theatre (MEDICURIA_M14_REQUESTS_*): one principal with m14:request (plus its operations workforce grant);
 #                 the end of check-in proofs and appointments (MEDICURIA_M01_SCHEDULING_*): one principal with m02:proof_revoke;
 #                 the end of portal access after a death (MEDICURIA_M01_PORTAL_*): one principal with m18:death_mark;
+#                 doses given on the wards to the stores, for the stock of the departments (MEDICURIA_M09_STOCK_*): one principal with m22:dose_use
+#                 (plus its operations workforce grant);
 #                 merged and restored patient records to the programmes service (MEDICURIA_M01_PROGRAMMES_*): one principal with
 #                 programmes:outbox:command;
 #   portal-core  a patient's portal choices to the chart and the SMS sender (MEDICURIA_PORTAL_EVENT_RELAY_*): one principal per receiver, with
@@ -273,6 +275,17 @@ if ! grep -q '^medicuria-synthetic-m01-operations|' "$OUT/issuer/service_clients
   printf '%s|m37:patient_facts\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 chown 10001:10001 "$OUT/clinical-core/m01_operations_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
+# A dose given on a ward lowers the stock of its department at the stores (clinical-core DoseStockRelay): its own principal with m22:dose_use only,
+# and its grant in the operations service. It reads nothing there.
+if ! grep -q '^medicuria-synthetic-m09-stock|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m09-stock|%s|medicuria-synthetic-operations|%s|%s|m22:dose_use|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m09_stock_client_secret"
+  printf "export MEDICURIA_M09_STOCK_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+  printf '%s|m22:dose_use\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/clinical-core/m09_stock_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
 
 # A merged or restored patient record is told to the programmes service (clinical-core PatientOhnMergeRelay): its own principal with
 # programmes:outbox:command only. Nothing leaves the hospital by this: the notice waits in the exchange until two people activate a connection there.

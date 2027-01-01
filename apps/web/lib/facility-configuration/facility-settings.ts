@@ -28,7 +28,9 @@ export type Setting={key:string;module:string;/** Sub-heading inside a long modu
   mayPath?:string;whoEn?:string;whoFr?:string};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null;
  city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;taxNumber?:string|null;authorisationNumber?:string|null;openingHours?:string|null;confidentialityLine?:string|null;sealWatermark?:boolean};
-export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null};
+export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null;
+ /** Dialling code a phone field starts with (M29 setting phone_country_code); absent until the profile is read or on an older server. */
+ phoneCountryCode?:string|null};
 export type ProfileChange={version:number;changedFields:string[];reason:string;changedBy:string;changedAt:string};
 
 /** Used when no profile can be read. No hospital name and no currency is ever guessed. */
@@ -49,10 +51,10 @@ export async function readFacilityProfile(get:typeof fetch=fetch):Promise<Profil
 }
 /** The display route's answer as a profile, or NEUTRAL_PROFILE when it is not one. Used by the browser and by the server that makes the page. */
 export function displayProfileOf(answer:unknown):Profile{
- const value=answer as {configured?:unknown;values?:unknown;timeZone?:unknown}|null;
+ const value=answer as {configured?:unknown;values?:unknown;timeZone?:unknown;phoneCountryCode?:unknown}|null;
  if(!value||typeof value.configured!=="boolean"||!value.values||typeof value.values!=="object"||Array.isArray(value.values))return NEUTRAL_PROFILE;
  const v=value.values as Record<string,unknown>,neutral=NEUTRAL_PROFILE.values;
- return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),
+ return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),...(typeof value.phoneCountryCode==="string"&&/^[1-9]\d{0,2}$/.test(value.phoneCountryCode)?{phoneCountryCode:value.phoneCountryCode}:{}),
   values:{hospitalName:shown(v.hospitalName),defaultCurrency:shown(v.defaultCurrency),defaultLanguage:shown(v.defaultLanguage)??neutral.defaultLanguage,
    dateFormat:shown(v.dateFormat)??neutral.dateFormat,timeFormat:shown(v.timeFormat)??neutral.timeFormat,address:shown(v.address),phone:shown(v.phone),email:shown(v.email),
    logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64),taxNumber:shown(v.taxNumber),authorisationNumber:shown(v.authorisationNumber),openingHours:shown(v.openingHours),confidentialityLine:shown(v.confidentialityLine),sealWatermark:v.sealWatermark!==false}};

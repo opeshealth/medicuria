@@ -443,6 +443,14 @@
    "reason": "Mirror of the scheduling service's own 92-day ceiling on a repeating slot rule, so the form says it before sending."
   },
   {
+   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "kind": "duration",
+   "text": "31*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The widest window GET resources/{id}/availability of scheduling-core serves (31 days, contract medicuria-m02-scheduling-v1.yaml): the booking form looks for the next free day inside it. A limit of the service, not a hospital choice."
+  },
+  {
    "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
    "kind": "duration",
    "text": "30*86400000",
@@ -1438,9 +1446,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 17,
+   "count": 18,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders, doses to the department stock); software timing, not a hospital choice."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
@@ -1750,9 +1758,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 17,
+   "count": 18,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders, doses to the department stock); software timing, not a hospital choice."
   },
   {
    "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
@@ -2609,6 +2617,20 @@
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientProofRevocationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "category": "technical_timeout",
+   "reason": "Maximum retry backoff of the outbox dispatcher, same as the other clinical relays"
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseStockRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "category": "technical_timeout",
+   "reason": "First retry backoff of the outbox dispatcher, same as the other clinical relays"
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseStockRelay.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(5)",
    "category": "technical_timeout",
@@ -4054,14 +4076,6 @@
    "count": 1,
    "category": "example_text",
    "reason": "Initial value of the end-time field (now + 12 h) in the shift assignment form; the nurse edits it before saving, and the server enforces its own bounds."
-  },
-  {
-   "file": "apps/web/components/check-in/SelfRegistration.tsx",
-   "kind": "phone",
-   "text": "+237 6 99 00 00 00",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Example phone format shown as a hint to patients (EN and FR); not stored or used."
   },
   {
    "file": "apps/web/components/consultation/ConsultationDrawers.tsx",
@@ -6486,6 +6500,70 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How long an open page keeps the picked colours before it reads them again."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "decided_by<>requested_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "r.decided_by=NEW.removed_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "r.requested_by<>r.decided_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"approver_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"decider_is_subject\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Nobody removes, proposes or approves the removal of their own staff record (V1570): it would take away one's own file and access records."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/ProfileService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"editor_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Nobody enters a licence or diploma on their own file by the office route (addStaffCredential): their own entry goes through POST /me/credentials and is verified by another person."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait to reach the sign-in service when it is asked whether a staff ID was ever used; no answer refuses the removal."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait for the sign-in service's answer about the use of a staff ID; no answer refuses the removal."
   }
  ]
 }

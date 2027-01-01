@@ -98,7 +98,7 @@ public class FacilitySettings {
   SettingSpec.text("acct_social_bodies","Account for CNPS owed (SYSCOHADA)","Compte de la CNPS due (SYSCOHADA)","431",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_tax_withheld","Account for taxes withheld on pay (SYSCOHADA)","Compte des impôts retenus sur salaires (SYSCOHADA)","447",2,10,"[0-9]{2,10}"),
   SettingSpec.text("cnps_component_codes","Payslip lines counted on the CNPS return","Lignes du bulletin comptées dans la déclaration CNPS","CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"),
-  SettingSpec.text("tax_component_codes","Payslip lines counted on the tax return (DIPE)","Lignes du bulletin comptées dans la DIPE","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),Stream.of(LeavingSettings.SPECS,DecisionRules.SPECS,HrLimits.SPECS).flatMap(List::stream)).toList();
+  SettingSpec.text("tax_component_codes","Payslip lines counted on the tax return (DIPE)","Lignes du bulletin comptées dans la DIPE","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),Stream.of(LeavingSettings.SPECS,DecisionRules.SPECS,HrLimits.SPECS,StaffRemovalService.SPECS).flatMap(List::stream)).toList();
  /** One person may switch this check on; switching it off waits for a second person, because it protects money (V1567 checks it in the database). */
  private static final String OFF_NEEDS_TWO="declaration_filing_two_person";
  private static boolean waits(SettingSpec s,Object inForce,Object value){

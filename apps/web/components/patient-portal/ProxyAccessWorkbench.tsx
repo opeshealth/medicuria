@@ -13,11 +13,11 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Ban,Eye,FilePlus,LogIn,Play,RefreshCw,ShieldCheck} from "lucide-react";
+import {Ban,Eye,FilePlus,LogIn,Play,RefreshCw,ShieldCheck,UserPlus} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/patient-portal/client";
 import {isPortalRight,rightWord,toCode} from "../../lib/patient-portal/words";
 import styles from "./portal-support-desk.module.css";
-import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
+import {Badge,Button,CheckField,ConfirmDialog,InFrontDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PortalStaffDesk,useIntentKey,usePortalRules,type DeskSection} from "./PortalStaffDesk";
@@ -98,6 +98,8 @@ export function ProxyAccessWorkbench(){
  const [message,setMessage]=useState<{text:string;good:boolean}|null>(null);
  const [busy,setBusy]=useState(false);
  const [confirmRevokeOpen,setConfirmRevokeOpen]=useState(false);
+ /** The place in the page head where this page and its desks put their own action; `adding`: the "Add a proxy" form open in front of the list. */
+ const [headSlot,setHeadSlot]=useState<HTMLElement|null>(null);const [adding,setAdding]=useState(false);
  const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
  const [offline,setOffline]=useState(false);
  /** A person with the reading right only (the hospital director) is offered the lists that right opens; messages, invitations and the settings need more. */
@@ -142,7 +144,7 @@ export function ProxyAccessWorkbench(){
    const r=await call<{status:string}>("POST",route,{body,key:intent.key(route+"|"+JSON.stringify(body))});
    if(!r.ok){fail(serverMessage(r.code,lang));return;}
    intent.done();setNotOwn(false);
-   if(route==="proxy-grants")setForm(blank);await refresh(true);setMessage({text:t.ok+stateLabel(r.data.status,lang).toLowerCase()+".",good:true});
+   if(route==="proxy-grants"){setForm(blank);setAdding(false);}await refresh(true);setMessage({text:t.ok+stateLabel(r.data.status,lang).toLowerCase()+".",good:true});
   }finally{setBusy(false);}
  };
  const create=()=>{
@@ -196,7 +198,9 @@ export function ProxyAccessWorkbench(){
  ];
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <Dw20>
-   <Head icon="users" title={screenLabel("M18-S07",lang)} sub={t.intro}/>
+   {/* Page actions stand here, right of the title: the main one filled. A desk below sends its own action to the same place. */}
+   <Head icon="users" title={screenLabel("M18-S07",lang)} sub={t.intro} actions={<><span ref={setHeadSlot} data-head-actions="" style={{display:"contents"}}/>
+    {section==="ACCESS"&&phase==="ready"&&!looks&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setMessage(null);setAdding(true);}}><UserPlus aria-hidden="true"/><span>{t.newGrant}</span></button>}</>}/>
    <div className="cx-chips bare" role="group" aria-label={t.sections}>{[{key:"INVITES" as const,label:invitationsWords(lang).name},{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"INSTALLER" as const,label:installerWords(lang).name},{key:"SETTINGS" as const,label:t.settings},{key:"PORTAL" as const,label:portalSettingsWords(lang).name}].filter(x=>!looks||READABLE.includes(x.key)).map(tab=>
     <button key={tab.key} id={"m18-section-tab-"+tab.key} type="button" aria-pressed={section===tab.key} onClick={()=>{setSection(tab.key);setMessage(null);}}>{tab.label}</button>)}</div>
   </Dw20>
@@ -211,7 +215,7 @@ export function ProxyAccessWorkbench(){
   {section!=="ACCESS"&&section!=="INSTALLER"&&section!=="PORTAL"&&section!=="INVITES"&&<TabPanel idPrefix="m18-section" tabKey={section} active>
    {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
    {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
-   <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})} notice={message}/></div>
+   <div className={styles.workbench}><PortalStaffDesk section={section} lang={lang} offline={offline} busy={busy} setBusy={setBusy} say={(text,good)=>setMessage({text,good})} notice={message} headSlot={headSlot}/></div>
   </TabPanel>}
   {section==="ACCESS"&&<TabPanel idPrefix="m18-section" tabKey="ACCESS" active>
   <div className={styles.workbench}>
@@ -250,7 +254,8 @@ export function ProxyAccessWorkbench(){
      </FormSection></Steps>
     </div>}
    </DetailPanel>
-   <Steps of="M18"><Panel title={t.newGrant}>
+   <Steps of="M18"><InFrontDialog open={adding&&section==="ACCESS"} onClose={()=>setAdding(false)} title={t.newGrant} icon={UserPlus} size="wide" lang={lang} busy={busy}>
+    {message&&!message.good&&<p role="alert" className={styles.banner} data-tone="danger">{message.text}</p>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
      <FormError message={accounts===null?t.accountsFail:config===null?t.configFail:null}/>
      {config&&(!relationships.length||!scopeCodes.length)&&<StateMessage kind="empty" message={t.noConfig}/>}
@@ -271,7 +276,7 @@ export function ProxyAccessWorkbench(){
      </FormSection>
      <FormActions primary={t.submit} icon={<FilePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={offline||!accounts||!config}/>
     </form>
-   </Panel></Steps>
+   </InFrontDialog></Steps>
   </>}
   <ProxyRequestsPanel lang={lang}/>
   <ProfileRequestsPanel lang={lang}/>

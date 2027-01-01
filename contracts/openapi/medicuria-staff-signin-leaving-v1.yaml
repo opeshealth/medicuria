@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
   title: Medicuria staff sign-in, for the HR service (people who leave, approved accounts)
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Called by the HR service only, inside the hospital network. HR repeats an order with the same id until it gets an answer; the answer to a
     repeated order is the answer to the first. A closure ends every open session. `REOPEN` gives no access: it leaves a proposal that a second
     person approves in Administration.
     HR also reads the approved accounts, about once a minute, and links the staff file that carries exactly the same staff ID.
+    Before HR removes a staff record that was made by mistake, it asks whether anybody ever signed in with its staff ID (`sign-in-use`):
+    a record that was used is never removed.
 servers:
 - url: /
 security:
@@ -77,6 +79,34 @@ paths:
                         approved_by: {type: string, format: uuid, description: The person who approved the account; never the person themselves}
         default:
           description: Not read; `error` is a code (unauthorized, not_configured, unavailable)
+          content:
+            application/json:
+              schema: {type: object, required: [error], properties: {error: {type: string}}}
+  /internal/workforce/sign-in-use:
+    get:
+      operationId: signInUse
+      summary: Whether anybody ever signed in with a staff ID or account of this hospital; no name, no secret
+      description: >-
+        `ever_signed_in` is true when the sign-in log holds a granted sign-in, a completed first sign-in, a screen unlock, a PIN check or a
+        sign-out for the staff ID. A person without a sign-in here answers `has_sign_in` false and `ever_signed_in` false. At least one of
+        `staff_id` and `user_ref` is given.
+      parameters:
+      - {name: cell_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: staff_id, in: query, schema: {type: string}}
+      - {name: user_ref, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: What the sign-in service knows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [has_sign_in, ever_signed_in]
+                properties:
+                  has_sign_in: {type: boolean}
+                  ever_signed_in: {type: boolean}
+        default:
+          description: Not read; `error` is a code (unauthorized, invalid_request, scope_denied, unavailable)
           content:
             application/json:
               schema: {type: object, required: [error], properties: {error: {type: string}}}

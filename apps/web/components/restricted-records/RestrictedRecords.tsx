@@ -10,7 +10,7 @@ import {answerLostText} from "../../lib/clinical/server-message";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {showTime} from "../../lib/facility-profile";
 import {MARK_REASONS,reasonWords,type Lang} from "../../lib/restricted-records/words";
-import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {Badge,Button,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
 import {usePatientLabel,useStaffLabel} from "../privacy/people";
 import styles from "../../app/workforce/privacy/privacy.module.css";
@@ -81,10 +81,12 @@ export function RestrictedRecords({lang}:{lang:Lang}){
   }catch{setNotice({ok:false,text:answerLostText(lang)});return false;}
   finally{setBusy(false);}
  };
+ /** The form that marks a record: open in front of the list, from the button in the head of the panel. */
+ const [adding,setAdding]=useState(false);
  const add=async()=>{
   setTried(true);
   if(!UUID.test(patient))return;
-  if(await mark(patient.toLowerCase(),true,reason,note.trim())){setPatient("");setNote("");setTried(false);}
+  if(await mark(patient.toLowerCase(),true,reason,note.trim())){setPatient("");setNote("");setTried(false);setAdding(false);}
  };
  const remove=async(r:Marked)=>{
   if(!await ask({title:t.remove,patientName:patientName(r.patientId),message:t.removeConfirm,confirmLabel:t.remove,tone:"danger"}))return;
@@ -112,9 +114,11 @@ export function RestrictedRecords({lang}:{lang:Lang}){
   {key:"reason",label:t.given,render:o=>o.reasonCode===null?<Badge tone="warning">{t.noReason}</Badge>:reasonWords(o.reasonCode,lang)+(o.note?" · "+o.note:"")},
  ];
  if(state!=="ready"||!list)return <StateMessage kind={state==="denied"?"denied":state==="error"?"error":"loading"} message={state==="denied"?t.denied:state==="error"?t.failed:t.loading} onRetry={state==="error"?()=>void refresh():undefined} lang={lang}/>;
- return <><Panel title={t.title} description={t.help+" "+(list.askReason?t.on(list.reasonHours):t.off)} action={<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}>
+ return <><Panel title={t.title} description={t.help+" "+(list.askReason?t.on(list.reasonHours):t.off)} action={<div className="button-row" data-head-actions="">
+   <button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>{setNotice(null);setAdding(true);}}><LockKeyhole aria-hidden="true"/>{t.add}</button>
+   <Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button></div>}>
   <div className={styles.stack}>
-   {notice&&(notice.ok?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>:<FormError message={notice.text}/>)}
+   {notice&&!(adding&&!notice.ok)&&(notice.ok?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>:<FormError message={notice.text}/>)}
    <WorklistTable caption={t.title} columns={columns} rows={list.records} rowKey={r=>r.patientId} state={list.records.length?undefined:{kind:"empty",message:t.empty}}/>
   </div>
  </Panel>
@@ -122,7 +126,8 @@ export function RestrictedRecords({lang}:{lang:Lang}){
   <WorklistTable caption={t.openings} columns={opened} rows={open.rows??[]} rowKey={o=>o.openingId}
    state={open.failed?{kind:"error",message:t.openFailed}:open.rows===null?{kind:"loading",message:t.loading}:open.rows.length?undefined:{kind:"empty",message:t.none}}/>
  </Panel>}
- <Panel title={t.add}>
+ <InFrontDialog open={adding} onClose={()=>setAdding(false)} title={t.add} icon={LockKeyhole} lang={lang} busy={busy}>
+  {adding&&notice&&!notice.ok&&<FormError message={notice.text}/>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void add();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.patient}><SubjectPicker id="m32-marked-subject" lang={lang} value={patient} onChange={setPatient} error={tried&&!UUID.test(patient)?t.choose:null}/></FormSection>
@@ -132,5 +137,5 @@ export function RestrictedRecords({lang}:{lang:Lang}){
    </FormSection>
    <FormActions primary={t.add} busyLabel={t.busy} busy={busy} icon={<LockKeyhole aria-hidden="true"/>}/>
   </form>
- </Panel>{dialog}</>;
+ </InFrontDialog>{dialog}</>;
 }

@@ -1,0 +1,4 @@
+/* The head of a panel inside a page: the title on the left, the actions of the panel (New ..., Add ..., Propose ...) on the right, above its list. */
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-2) var(--space-4);min-width:0}
+.title{flex:1 1 0;min-width:min(100%,calc(var(--space-9)*3));display:grid;gap:var(--space-1)}
+.title>*{margin:0}

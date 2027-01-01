@@ -82,10 +82,10 @@ const withPhone=async(fail,phone="677 00 00 00")=>{
 test("a phone the service refuses is offered again: corrected, it is sent as a new command, and the visit was not held back",async()=>{
  const {s,p}=await withPhone((n,turn)=>n==="detail"&&turn===1?{status:400,body:{error:"invalid_request"}}:null,"677 11 22 3");
  assert.equal([...s.arrivals.values()][0].patientId,NEW,"the patient is already on the way");
- assert.match(p.host.textContent,/Still missing: Phone/);const field=p.host.querySelector("[data-reception-rest-part=CONTACT]");assert.equal(field?.value,"677 11 22 3");
- await change(field,"677 11 22 33");await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
+ assert.match(p.host.textContent,/Still missing: Phone/);const field=p.host.querySelector("[data-reception-rest-part=CONTACT]");assert.equal(field?.value,"+237 67711223");
+ await change(field,"+237 677112233");await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
  const sent=s.calls.filter(c=>c.name==="detail").map(c=>c.body);
- assert.deepEqual(sent.map(b=>b.value),["677 11 22 3","677 11 22 33"]);assert.notEqual(sent[0].commandId,sent[1].commandId);
+ assert.deepEqual(sent.map(b=>b.value),["+237 67711223","+237 677112233"]);assert.notEqual(sent[0].commandId,sent[1].commandId);
  assert.deepEqual(["record","arrival","identify"].map(n=>s.calls.filter(c=>c.name===n).length),[1,1,1]);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
 });
 test("a phone whose answer was lost goes again with the same command; a refused one that is emptied is left out",async()=>{
@@ -138,7 +138,7 @@ test("two phone numbers in one field: the record keeps them and the patient stil
 });
 test("one phone number still goes with the arrival",async()=>{
  const s=strictPhone(hospital()),p=await page(s);await fill(p);await change(p.host.querySelector("#rx-reg-ph"),"677-12-34-56");await send(p);
- assert.equal(s.calls.find(c=>c.name==="arrival").body.phone,"677 12 34 56");
+ assert.equal(s.calls.find(c=>c.name==="arrival").body.phone,"+237 677123456");
 });
 test("a sign the service refuses in the reason is said before anything is recorded",async()=>{
  const s=hospital(),p=await page(s);await fill(p,{why:"Fever > 39"});await send(p);

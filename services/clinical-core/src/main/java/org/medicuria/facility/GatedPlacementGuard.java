@@ -28,6 +28,30 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
  public GatedPlacementGuard(EncounterAdmissionGateway gateway,Clock clock,PatientGate patients){this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);this.patients=Objects.requireNonNull(patients);}
 
  @Override public void check(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID bedId,UUID encounter,UUID patient) throws SQLException {
+  recorded(c,a,kind,wardId,encounter,patient);
+  EncounterAdmissionGateway.AdmissionFacts f;
+  try{f=gateway.admissionOf(a,encounter,patient).orElse(null);}
+  catch(RuntimeException e){throw new BedOccupancyJdbc.Refused("unavailable");}
+  if(f==null)throw new BedOccupancyJdbc.Refused("encounter_unverified");
+  if(!encounter.equals(f.encounterId())||!patient.equals(f.patientId()))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
+  // A patient in a bed can be moved until the bed is freed, also with the discharge planned or signed: only the holder of an open stay is transferred.
+  if(kind==Kind.ADMIT&&f.stage()!=Stage.ACTIVE||f.onLeave())throw new BedOccupancyJdbc.Refused("encounter_not_active");
+  if(kind==Kind.ADMIT){
+   if(!f.admissionApproved())throw new BedOccupancyJdbc.Refused("admission_not_approved");
+   if(!bedId.equals(f.proposedBedId()))throw new BedOccupancyJdbc.Refused("bed_not_proposed");
+  }
+  requireNotHeld(c,a,bedId,encounter);
+ }
+ /**
+  * The guard of a woman admitted in labour (MA7): everything above except the question to the visit. Her visit is admitted to this bed in the very
+  * transaction of the placement ({@link org.medicuria.longitudinal.api.LabourVisit}), where the gateway, which reads on a connection of its own,
+  * cannot see it yet. The patient, the death mark, the ward right, the consent rule and a bed held for another visit are checked as always.
+  */
+ public BedOccupancyJdbc.PlacementGuard forLabour(){
+  return (c,a,kind,wardId,bedId,encounter,patient)->{recorded(c,a,kind,wardId,encounter,patient);requireNotHeld(c,a,bedId,encounter);};
+ }
+ /** The checks on what is recorded outside the visit: the patient, the death mark, the ward right and the consent to admission. */
+ private void recorded(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID encounter,UUID patient) throws SQLException {
   try{patients.requireActive(a,patient);}
   catch(org.medicuria.registration.PatientIdentityJdbc.Refused r){
    throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","patient_not_found","permission_denied"->r.code();default->"unavailable";});
@@ -52,18 +76,6 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
     if(!patient.equals(r.getObject(2,UUID.class)))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
    }
   }
-  EncounterAdmissionGateway.AdmissionFacts f;
-  try{f=gateway.admissionOf(a,encounter,patient).orElse(null);}
-  catch(RuntimeException e){throw new BedOccupancyJdbc.Refused("unavailable");}
-  if(f==null)throw new BedOccupancyJdbc.Refused("encounter_unverified");
-  if(!encounter.equals(f.encounterId())||!patient.equals(f.patientId()))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
-  // A patient in a bed can be moved until the bed is freed, also with the discharge planned or signed: only the holder of an open stay is transferred.
-  if(kind==Kind.ADMIT&&f.stage()!=Stage.ACTIVE||f.onLeave())throw new BedOccupancyJdbc.Refused("encounter_not_active");
-  if(kind==Kind.ADMIT){
-   if(!f.admissionApproved())throw new BedOccupancyJdbc.Refused("admission_not_approved");
-   if(!bedId.equals(f.proposedBedId()))throw new BedOccupancyJdbc.Refused("bed_not_proposed");
-  }
-  requireNotHeld(c,a,bedId,encounter);
  }
  /** bed_reserved when the bed is held for another visit: the one the ward board names. Its reservation is released first, or another bed is chosen. */
  private static void requireNotHeld(Connection c,TrustedAccessContext a,UUID bed,UUID encounter) throws SQLException {

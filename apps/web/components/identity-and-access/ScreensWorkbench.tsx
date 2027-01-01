@@ -3,7 +3,7 @@
    reviewed afterwards. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
-import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
+import {Ban,Check,KeyRound,Plus,Send,ShieldAlert,UserPlus,X,type LucideIcon} from "lucide-react";
 import {DrawnList,RowButton} from "./Drawn15";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -173,6 +173,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  useAutoRefresh(()=>refresh(true),state==="ready"&&!busy);
 
  /** Sends one action. A refusal is shown next to the form that sent it (inForm) or as the result of the row action. */
+ /** The form of the page (open an account, ask for a privilege, emergency access): open in front of the list, from the button of the page head. */
+ const [form,setForm]=useState<null|"open"|"priv"|"bg">(null);
  const post=async(p:string,body:unknown,inForm:boolean,after?:()=>void)=>{
   setBusy(true);setNotice(null);setFormError("");
   try{
@@ -188,19 +190,19 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   const missing=department.problem();if(missing){setFormError(missing);return;}
   const step=department.prepare(who(f.subject));
   const saved=await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
-   roles:picked,expiresAt:iso(f.expires)},true,()=>{setF({});setPicked([]);});
+   roles:picked,expiresAt:iso(f.expires)},true,()=>{setF({});setPicked([]);setForm(null);});
   // The account request is kept whatever happens next; only the department step is sent again from its own panel.
   if(saved)await step();
  };
  const submitPriv=async()=>{
   if(!uuid.test(f.subject||"")||!f.proc||!f.cred?.trim()||!f.evidence?.trim()||!f.from||!f.until||Date.parse(f.until)<=Date.parse(f.from)){setFormError(t.invalid);return;}
   await post("privileges",{subjectId:f.subject,procedureCode:f.proc,credentialRef:f.cred,evidenceRef:f.evidence,
-   validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>setF({}));
+   validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>{setF({});setForm(null);});
  };
- const submitBg=async()=>{
+ const submitBg=async(confirm:Ask=ask)=>{
   if(picked.length===0||!f.res||(f.reason||"").trim().length<10||!ack||(askPin&&!f.pin)){setFormError(t.invalid);return;}
-  if(!(await ask({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
-  const opened=await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true,...(askPin?{pin:f.pin}:{})},true,()=>{setF({});setPicked([]);setAck(false);});
+  if(!(await confirm({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
+  const opened=await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true,...(askPin?{pin:f.pin}:{})},true,()=>{setF({});setPicked([]);setAck(false);setForm(null);});
   if(!opened)setF(x=>({...x,pin:""})); // a PIN is typed for one request only
  };
  /** A decision that needs no note: asked in a dialog that names the person, then sent. */
@@ -295,7 +297,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    secondary={<Button icon={X} onClick={closeDlg}>{t.cancel}</Button>}/>
  </form>}</WithInFrontConfirm>}
  </InFrontDialog>;
- return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}>
+ // Page action: in the page head, right of the title; its form opens in front of the list.
+ const headAction=screen==="M33-S02"?{form:"open" as const,label:t.open,icon:UserPlus}:screen==="M33-S04"?{form:"priv" as const,label:t.requestPriv,icon:Plus}
+  :screen==="M33-S07"?{form:"bg" as const,label:t.bgRequest,icon:ShieldAlert}:null;
+ const closeForm=()=>{setForm(null);setFormError("");};
+ return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}
+  acts={headAction&&<button type="button" className="button-primary b" aria-haspopup="dialog" data-open-create="" onClick={()=>{setFormError("");setForm(headAction.form);}}><headAction.icon aria-hidden="true"/><span>{headAction.label}</span></button>}>
   {dialog}
   {recovery}
   {screen==="M33-S01"&&<DrawnList lang={lang} name={t.accounts} cols={[t.subject,t.org,t.roles,t.status,t.expires,t.actions]} stateLabel={x=>stateWord(lang,x)} emptyText={t.none}
@@ -309,7 +316,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
      r=><>{btn(t.verify,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:true}),Check)}
       {btn(t.reject,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:false}),X)}</>)}</Panel>
    {department.panel}
-   <Panel title={t.open}>
+   <InFrontDialog open={form==="open"} onClose={closeForm} title={t.open} icon={UserPlus} lang={lang} busy={busy}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
@@ -317,7 +324,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
      {department.fields}
      {checks(roleCatalog,t.rolesNone)}
      <FormError message={formError}/>
-     <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></Panel></>}
+     <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></InFrontDialog></>}
   {screen==="M33-S04"&&<>
    <DrawnList lang={lang} name={t.privileges} cols={[t.subject,t.procedure,t.credential,t.validFrom,t.validUntil,t.status,t.note2,t.actions]} stateLabel={x=>stateWord(lang,x)} emptyText={t.none}
      rows={rows.map(r=>({key:s(r.privilege_id),state:s(r.status),text:[personOf(r),s(r.procedure_code)].join(" "),
@@ -326,7 +333,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
         <RowButton icon={X} label={t.reject} disabled={busy} onClick={()=>openDlg({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:false})}/></span>:null],
       csv:[personOf(r),s(r.procedure_code),s(r.credential_ref),s(r.valid_from),s(r.valid_until),stateWord(lang,r.status),s(r.decision_note)]}))}/>
     {decision}
-    <Panel title={t.requestPriv}>
+    <InFrontDialog open={form==="priv"} onClose={closeForm} title={t.requestPriv} icon={Plus} lang={lang} busy={busy}>
     {options.length===0?<StateMessage kind="unavailable" message={t.noProcedures}/>:
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitPriv();}}>
      <RequiredNote lang={lang}/>
@@ -335,7 +342,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
        <option value="">—</option>{options.map(o=><option key={o} value={o}>{stateWord(lang,o)}</option>)}</select></Field>
       {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</FormSection>
      <FormError message={dlg?null:formError}/>
-     <FormActions primary={t.requestPriv} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</Panel></>}
+     <FormActions primary={t.requestPriv} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</InFrontDialog></>}
   {screen==="M33-S06"&&<>{rows.length===0?<StateMessage kind="empty" message={t.sessionsEmpty}/>:
    <DrawnList lang={lang} name={t.sessions} cols={[t.actor,t.authenticator,t.lastActivity,t.expires,t.status,t.actions]} stateLabel={x=>x==="REVOKED"?t.revoked:x==="ACTIVE"?t.active:t.ended} emptyText={t.noMatch}
     rows={rows.map(r=>({key:s(r.session_ref),state:sessionState(r),text:personOf(r),
@@ -356,16 +363,16 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
          <RowButton icon={ShieldAlert} label={t.escalate} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:false})}/></>:null}</span>],
       csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).map(v=>stateWord(lang,v)).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
     {decision}
-    <Panel title={t.bgRequest}>
+    <InFrontDialog open={form==="bg"} onClose={closeForm} title={t.bgRequest} icon={ShieldAlert} lang={lang} busy={busy}>
     {options.length===0?<StateMessage kind="unavailable" message={t.bgNoEligible}/>:
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
+    <WithInFrontConfirm>{inFront=><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg(inFront??ask);}}>
      <RequiredNote lang={lang}/>
      {checks(options,t.bgNoEligible)}
      <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}<PatientPicker id="bg-patient" label={t.bgResource} value={f.res??""} onChange={res=>setF(x=>({...x,res}))} lang={lang}/>
       {askPin&&<Field lang={lang} label={t.bgPin} required><input type="password" inputMode="numeric" autoComplete="off" maxLength={12} value={f.pin??""} onChange={e=>{const pin=e.target.value.replace(/\D/g,"");setF(x=>({...x,pin}));}}/></Field>}
       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
      <FormError message={dlg?null:formError}/>
-     <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</Panel>
+     <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</WithInFrontConfirm>}</InFrontDialog>
    <Panel title={t.bgAudit} description={t.bgAuditNote}>
     {bga.state==="loading"&&<StateMessage kind="loading" message={t.bgAuditLoading}/>}
     {bga.state==="forbidden"&&<StateMessage kind="denied" message={t.bgAuditForbidden}/>}

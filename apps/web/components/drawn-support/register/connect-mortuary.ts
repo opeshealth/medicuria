@@ -11,7 +11,7 @@ import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
 import {readTwice} from "../../../lib/read-again.mjs";
-import {facilityDayOf,facilityClock,facilityZone,showTime} from "../../../lib/facility-profile";
+import {facilityDayOf,facilityClock,facilityToday,facilityZone,showTime} from "../../../lib/facility-profile";
 import {nameOf,staffNames} from "./staff-names";
 import {ofBody,type BodyReads} from "./related";
 import {facilityDayText,stateWords} from "./record-words";
@@ -132,8 +132,16 @@ async function deathConfirmation(written:string):Promise<string|null|"none"|"unr
 const base="/workforce/mortuary/";
 const regMap=(r:Rec)=>regRow(r,upper(r.status)!=="DONE"?upper(r.status):str(r.handedOverAt)?"DONE":upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
  {f0:str(r.identifiedName)||f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"});
-const intakeMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
- f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")});
+/** Launch test MO1: the day the body came, and what the death paper says. Asked after the drawn fields; the service keeps them with the intake. */
+const INTAKE_MORE:Field[]=[
+ {k:"dateReceived",l:b("Date received","Date de réception"),t:"date",r:true},
+ {k:"dateOfDeath",l:b("Date of death","Date du décès"),t:"date",r:false},
+ {k:"timeOfDeath",l:b("Time of death","Heure du décès"),t:"time",r:false},
+ {k:"causeOfDeath",l:b("Cause of death, as written on the death paper","Cause du décès, telle qu’écrite sur le document de décès"),t:"text",r:false}];
+/** Shown on the record and on its paper, only where something was written. */
+const intakeFacts=(r:Rec):[Bi,string][]=>INTAKE_MORE.map(x=>[x.l,x.t==="date"&&f(r,x.k)?facilityDayText(f(r,x.k)):f(r,x.k)] as [Bi,string]).filter(x=>x[1]);
+const intakeMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
+ f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")}),facts:intakeFacts(r)});
 const moveMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),onePerson:r.secondPersonRequired===false});
 /** Release of a body nobody could identify: only by this reason, which the second person reads before they authorise. */
 const UNIDENTIFIED:Field={k:"unidentifiedReason",l:b("Body not identified: why it may leave (only then)","Corps non identifié : pourquoi il peut sortir (dans ce cas seulement)"),t:"area",r:false};
@@ -172,7 +180,7 @@ const receive:ActFn=async(row,input,ctx)=>{
  // The hospital's clock, not the device's: HH:MM as the register expects.
  const zone=facilityZone(),time=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",...(zone?{timeZone:zone}:{})}).format(new Date());
  const fields:Record<string,string>={sex,from:str(x.ward)||"Hospital",authorisingDocument:deathRef(x.confirmationId),
-  belongings:x.belongingsListed?"Listed by the ward":"Not listed by the ward",timeReceived:time,...(name?{name,identityEvidence:"Hospital record "+str(x.recordNumber)}:{})};
+  belongings:x.belongingsListed?"Listed by the ward":"Not listed by the ward",timeReceived:time,dateReceived:facilityToday(),...(name?{name,identityEvidence:"Hospital record "+str(x.recordNumber)}:{})};
  let made:Rec;
  try{
   const res=await fetch(PROXY+"registers",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},
@@ -220,9 +228,16 @@ export const MORTUARY:Connectors={
   rights:{create:"m27:intake",act:{a0:"m27:intake",a1:"m27:intake"}},
   act:{a0:receive,a1:step("REFUSE")},
   actFields:(row,id)=>id==="a0"&&isExpected(row)&&!SEX[upper((row.raw as Rec).sex)]?[SEX_SEEN]:[],
-  start:()=>({f6:timeNow()}),
-  create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
-   belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
+  createFields:INTAKE_MORE,
+  start:()=>({f6:timeNow(),dateReceived:facilityToday()}),
+  create:async(i:Input)=>{
+   const got=str(i.dateReceived).trim(),died=str(i.dateOfDeath).trim(),at=str(i.timeOfDeath).trim();
+   // Said here in plain words; the service refuses the same two things.
+   if(at&&!died)return {ok:false,error:"death_time_without_day",status:422};
+   if(died&&got&&died>got)return {ok:false,error:"death_after_received",status:422};
+   return send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
+    belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim(),dateReceived:got,dateOfDeath:died,timeOfDeath:at,causeOfDeath:str(i.causeOfDeath).trim()}});
+  },
   read:async()=>{
    const all=await both("INTAKE",intakeMap,
     c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}));

@@ -22,8 +22,9 @@ export async function sendSurely(put,{look,pause=()=>new Promise(go=>setTimeout(
  return await saved()??{...second,error:"answer_lost"};
 }
 const same=(a,b)=>String(a??"").trim()===String(b??"").trim();
-/** The handover of a stay that still waits, when it is the one just written: same receiver and same words. One stay has at most one open handover. */
+/** The handover of a stay that still waits, when it is the one just written: same receiver (a person, or the next shift of a ward) and same words. One stay has at most one open handover. */
 export function openHandoverLike(rows,body){
- return (Array.isArray(rows)?rows:[]).find(h=>h?.status==="SUBMITTED"&&String(h.receiverId).toLowerCase()===String(body.receiverId).toLowerCase()
+ const id=v=>String(v??"").toLowerCase();
+ return (Array.isArray(rows)?rows:[]).find(h=>h?.status==="SUBMITTED"&&id(h.receiverId)===id(body.receiverId)&&id(h.receiverWardId)===id(body.receiverWardId)
   &&["situation","background","assessment","recommendation"].every(k=>same(h[k],body[k])))??null;
 }

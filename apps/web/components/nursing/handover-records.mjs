@@ -40,9 +40,15 @@ export function ownTodo(old){
  return kept.join("\n").trim();
 }
 /** One refusal of the handover service in plain words, or "" when the code has its own words elsewhere. */
-export const handoverRefusal=(code,lang)=>code!=="handover_open_exists"?"":lang==="fr"
- ?"Une transmission attend déjà d’être acceptée. Laissez le destinataire l’accepter, ou retirez-la (vous ou un collègue du service) avant d’en envoyer une autre."
- :"A handover is already waiting to be accepted. Let the receiver accept it, or withdraw it (you or a colleague on the ward) before sending another.";
+const REFUSALS={
+ handover_open_exists:["A handover is already waiting to be accepted. Let the receiver accept it, or withdraw it (you or a colleague on the ward) before sending another.",
+  "Une transmission attend déjà d’être acceptée. Laissez le destinataire l’accepter, ou retirez-la (vous ou un collègue du service) avant d’en envoyer une autre."],
+ // V1642: a handover given to the next shift of a ward
+ not_on_ward_shift:["This handover was given to the next shift of a ward, and your shift is not planned on that ward now. The ward manager plans the shifts.",
+  "Cette transmission est destinée à la relève d’un service, et votre garde n’est pas planifiée dans ce service en ce moment. Le responsable du service planifie les gardes."],
+ invalid_ward:["This patient no longer holds a bed of the ward you chose. Read the ward again, or name a nurse.",
+  "Ce patient n’occupe plus de lit dans le service choisi. Relisez le service, ou nommez un infirmier."]};
+export const handoverRefusal=(code,lang)=>REFUSALS[code]?.[lang==="fr"?1:0]??"";
 
 /** The one handover of a stay that nobody accepted yet, or null. It stands in the way of a new one until it is accepted or withdrawn. */
 export const openHandover=list=>(Array.isArray(list)?list:[]).find(h=>h&&h.status==="SUBMITTED"&&text(h.handoverId))??null;

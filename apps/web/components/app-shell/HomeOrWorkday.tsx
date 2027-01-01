@@ -20,7 +20,8 @@ export function HomeOrWorkday({children,whenAsked=false}:{children:ReactNode;whe
  useEffect(()=>{if(asked){box.current?.scrollIntoView({block:"start"});box.current?.focus();}},[asked]);
  useEffect(()=>{
   // A transition: the block loads its own code, and until that is here the page stays as it is instead of going blank.
-  const read=()=>{const view=new URLSearchParams(window.location.search).get("view");startTransition(()=>setShow(!view||view==="workday"));};
+  // A desk of the reception is also a view of the same address (?desk=register): the block does not belong under its form either.
+  const read=()=>{const q=new URLSearchParams(window.location.search),view=q.get("view");startTransition(()=>setShow(!q.get("desk")&&(!view||view==="workday")));};
   read();
   window.addEventListener("medicuria:navigation-change",read);window.addEventListener("popstate",read);
   return()=>{window.removeEventListener("medicuria:navigation-change",read);window.removeEventListener("popstate",read);};

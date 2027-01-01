@@ -77,6 +77,7 @@ const READS=[
  [/^nursing\/proxy\/care-plan-settings$/,["nursing_plan:read",RULES],C+"nursing/CarePlanSettings.java","","!a.capabilities().contains(CHANGE)"],
  [/^nursing\/proxy\/doctor-own-report-settings$/,[RULES],C+"nursing/DoctorReportSettings.java","","NursingDb.need(a,CHANGE)"],
  [/^nursing\/proxy\/doctor-report-settings$/,[RULES],C+"nursing/NurseDoctorReportSettings.java","","&&!caps.contains(CHANGE))throw"],
+ [/^nursing\/proxy\/handover-settings$/,["nursing_handover:read",RULES],C+"nursing/NursingHandoverJdbc.java"," settingsView(",'needAny(a,"nursing_handover:read","clinical:workflow_rules")'],
  [/^nursing\/proxy\/policies$/,["nursing_policy:read"],C+"nursing/NursingPolicyJdbc.java","",'NursingDb.need(a,"nursing_policy:read")'],
  [/^nursing\/proxy\/task-reminder-settings$/,[RULES],C+"nursing/NursingTaskReminders.java","","!a.capabilities().contains(CHANGE)"],
  [/^nursing\/proxy\/task-reopen-settings$/,[RULES],C+"nursing/NursingTaskReopenSettings.java","","&&!caps.contains(CHANGE))throw"],

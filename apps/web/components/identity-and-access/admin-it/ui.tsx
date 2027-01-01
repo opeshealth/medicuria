@@ -5,6 +5,7 @@
  */
 import {SavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
+import {PhoneInput} from "../../ui/PhoneInput";
 import {useEffect,useId,useRef,type KeyboardEvent,type ReactNode} from "react";
 import {CircleAlert,Lock,Loader,WifiOff,Ban,LogIn,TriangleAlert} from "lucide-react";
 import {icon} from "./icons";
@@ -108,7 +109,8 @@ export function Field({f,lang,value,onChange,disabled,invalid,errorId}:{f:FieldD
   <option value="">—</option>{optionPairs(f,lang).map(([k,x])=><option key={k} value={k}>{x}</option>)}</select></label>;
  if(f.type==="area")return <label><span>{label}{star}</span><textarea {...common} rows={3} value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
  if(f.type==="file")return <label><span>{label}{star}</span><input {...common} type="file" onChange={e=>onChange(e.target.files?.[0]??null)}/></label>;
- const type=f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":f.type==="tel"?"tel":"text";
+ if(f.type==="tel")return <label><span>{label}{star}</span><PhoneInput disabled={disabled} aria-required={f.req||undefined} aria-invalid={invalid||undefined} aria-describedby={invalid?errorId:undefined} lang={lang} value={typeof value==="string"?value:""} onValueChange={onChange}/></label>;
+ const type=f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":"text";
  return <label><span>{label}{star}</span><DateInput {...common} type={type} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"numeric":undefined} autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export const showOption=(f:FieldDef,v:string,lang:Lang)=>f.type==="select"?L2(v,lang):v;
