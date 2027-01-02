@@ -43,7 +43,7 @@ export const ROUND_TEXT={
  fr:{title:"Issu du tour de salle d'aujourd'hui",stillToCheck:"reste à vérifier : {c}",nothing:"rien n’est listé",unread:"la liste des contrôles n’a pas pu être lue",bed:"Lit",
   handTo:"Transmettre à",choose:"Choisir",add:"À ajouter",send:"Envoyer la transmission",sending:"Envoi…",
   chooseReceiver:"Choisissez qui reçoit la transmission",sentOk:"Transmission envoyée pour {n} patients à {name}. Rien n’est transmis tant qu’elle n’est pas acceptée.",
-  leftTitle:"Non transmis",leftSay:"Ces patients ne sont pas dans la transmission. Vos mots pour eux restent ici jusqu’à ce que vous quittiez cette page. Transmettez chacun avec Rédiger la transmission si c’est encore nécessaire.",
+  leftTitle:"Non transmis",leftSay:"Ces patients ne sont pas dans la transmission. Vos mots pour eux restent ici jusqu’à ce que vous quittiez cette page. Transmettez chacun avec « Écrire la transmission » si c’est encore nécessaire.",
   leftOpen:"Une transmission précédente attend encore son destinataire.",leftBed:"N’occupe plus de lit dans ce service.",leftOther:"Arrivé dans le service ou transmis depuis.",
   newcomer:"Dans le service, mais pas sur la liste au moment d’écrire cette transmission. Lisez le dossier du patient.",
   refused:"Non envoyé : ",defaultRec:"Poursuivez les contrôles encore listés ci-dessus et transmettez tout changement à l’infirmier qui prend le relais.",

@@ -18,6 +18,7 @@ import {ImagingList} from "./ImagingList";
 import {RecordLink} from "../record-detail/RecordDetail";
 import {recordPath} from "../record-detail/detail-routes.mjs";
 import {DETAIL_TEXT} from "../record-detail/record-detail-text";
+import {confirmEnding} from "../ui/confirm-ending";
 
 type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;productCode:string;productDisplayEn?:string;formulation:string;route:string;permittedUse:string;
  restrictions:string[];status:string;supersedesId:string|null;authorId:string;approverId:string|null;decisionNote:string|null;version:number;updatedAt:string;history?:any[]};
@@ -58,6 +59,9 @@ function Inner(){
   ?run<Entry>(()=>call("POST","formulary",{key:key.current,body:{entryKey:f.key,productVersionId:f.pv,productCode:f.pc,formulation:f.form.trim(),route:f.route,permittedUse:f.use.trim(),restrictions:restr}}),d=>{key.current=newKey();setSel(d.id);setF(blank);setDone(t("fm.create"));})
   :run<Entry>(()=>call("POST",`formulary/${e!.id}/update`,{key:key.current,body:{expectedVersion:e!.version,formulation:f.form.trim(),route:f.route,permittedUse:f.use.trim(),restrictions:restr}}),()=>{key.current=newKey();setMode("new");setF(blank);setDone(t("fm.save"));});
  const step=(path:string,body:object)=>run(()=>call("POST",`formulary/${e!.id}/${path}`,{body}),()=>{setRejecting(false);setNote("");setDone(t("common.updated"));});
+ const withdraw=async(x:Entry)=>{
+  if(await confirmEnding(lang,t("fm.withdraw"),x.entryKey+" v"+x.versionNo+" · "+x.formulation,x.status==="APPROVED"?(lang==="fr"?"Ce médicament n’est plus au livret de l’hôpital. Le remettre demande une nouvelle proposition et son approbation.":"This medicine is no longer on the hospital's list. Putting it back needs a new proposal and its approval.")
+   :(lang==="fr"?"Cette proposition est abandonnée.":"This proposal is dropped.")))void step("withdraw",{expectedVersion:x.version});};
  const why=(allowed:string[]):string|null=>!e?t("disabled.select"):allowed.includes(e.status)?null:t("disabled.status",{status:enumLabel(lang,"formulary",e.status)});
  /** Fills the form from the entry shown. Saving makes a new proposal: the approved entry stays in use until another person approves the change. */
  function startEdit(){if(!e)return;setMode("edit");setF({key:e.entryKey,pv:e.productVersionId,pc:e.productCode,form:e.formulation,route:e.route,use:e.permittedUse,restr:e.restrictions.join("\n")});key.current=newKey();}
@@ -125,7 +129,7 @@ function Inner(){
       <ActionButton icon={Send} label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
       <ActionButton icon={Check} label={t("fm.approve")} tone={e.status==="SUBMITTED"?"primary":"secondary"} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
       <ActionButton icon={Pencil} label={t("fm.save")} tone="secondary" reason={why(["DRAFT"])} onClick={startEdit}/>
-      <ActionButton icon={Undo2} label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
+      <ActionButton icon={Undo2} label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void withdraw(e)}/>
       <ActionButton icon={X} label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
      </div></Steps>
      {rejecting&&<div className={styles.formGrid}>

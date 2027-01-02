@@ -33,7 +33,7 @@ Produces hospital statistics, monthly activity reports for the ministry and mana
 - **All registers** leads the hospital director and the acting director to every register of the hospital, by department, with a search. It holds links only and no figure.
 - The statistician prepares the monthly report. The hospital director signs it before it leaves; the preparer cannot sign, unless the hospital switches `stat_report_needs_second_person` off. A signed report is never changed: a correction makes a new revision.
 - The hospital mortality report is in Print lists, group Hospital statistics: by period and department, in English and French, on paper and for Excel (written 2 January 2027, not yet checked).
-- The draft layout of the monthly activity report is version 0.2; a report prepared on 0.1 is still drawn on 0.1. Its amounts are in the currency of the hospital's setting. Staff in post is still empty: the statistician has no right to staff figures.
+- The draft layout of the monthly activity report is version 0.2; a report prepared on 0.1 is still drawn on 0.1. Its amounts are in the currency of the hospital's setting. Staff in post comes from Human Resources as a number only (right `m24:statistics_read`, written 2 January 2027, not yet run with a database); staff whose file is confidential are not in it.
 - Medicuria has no direct link to DHIS2. The statistician takes the file, uploads it in DHIS2 and records the answer.
 - Notifiable diseases are listed as drafts for the weekly report.
 - An indicator of the analytics pages gives a number only after its definition and its source are approved.

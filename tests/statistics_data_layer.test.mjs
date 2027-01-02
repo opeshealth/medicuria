@@ -51,8 +51,9 @@ const facility="Hôpital \"Exemple\" <Douala> & annexe";
 const find=(rows,key,breakdown="")=>rows.find(r=>r.indicatorKey===key&&r.breakdown===breakdown);
 
 // ---------- areas ----------
-test("the registry maps sixteen endpoint areas to their service and one upstream path each",()=>{
- assert.equal(Object.keys(areas.ENDPOINT_AREAS).length,16);
+test("the registry maps seventeen endpoint areas to their service and one upstream path each",()=>{
+ assert.equal(Object.keys(areas.ENDPOINT_AREAS).length,17);
+ assert.equal(areas.upstreamPath("staff"),"/api/v1/hr/statistics/staff");
  assert.equal(areas.upstreamPath("inpatient"),"/api/v1/clinical/statistics/inpatient");
  assert.equal(areas.upstreamPath("quality"),"/api/v1/clinical/statistics/quality");
  assert.equal(areas.upstreamPath("blood"),"/api/v1/operations/statistics/blood");
@@ -562,7 +563,7 @@ test("a waiting time says its unit",()=>{
 test("every row of the monthly activity layout reads an indicator its service gives, or says by name that it is not captured",()=>{
  const S="services/",src={clinical:["OutpatientArea","TriageArea","InpatientArea","MortalityArea","MaternityArea","LaboratoryArea","ImagingArea","ClinicalQualityArea"].map(n=>S+"clinical-core/src/main/java/org/medicuria/statistics/"+n+".java"),
   other:[S+"operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",S+"pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",S+"programmes-core/src/main/java/org/medicuria/programmes/ProgrammeStatistics.java",
-   S+"referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",S+"scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatistics.java",S+"specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStatistics.java"]};
+   S+"referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",S+"scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatistics.java",S+"specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStatistics.java",S+"hr-payroll-core/src/main/java/org/medicuria/hr/StaffStatistics.java"]};
  const java=[...src.clinical,...src.other].map(f=>readFileSync(new URL("../"+f,import.meta.url),"utf8")).join("\n");
  // Keys are written whole, or after a prefix constant (P+"dispensing_events", A+"booked"); the waiting times are a name and its four endings.
  const known=new Set([...java.matchAll(/"([a-z]+\.[a-z][a-z0-9_]*)"/g)].map(m=>m[1]));

@@ -33,6 +33,33 @@ test("an expired paper at a mortuary release: the check stays and the page says 
  assert.match(store,/freshIdentityForRelease\(actor,before\)/);
  assert.match(issue,/version==1&&rows\.getFirst\(\)\.get\("released_at"\)==null/,"the identification can be issued again while the body is here");
 });
+test("the two release papers are issued again only as a repeat of the first, while the body is here",()=>{
+ const issue=java("operations-core/src/main/java/org/medicuria/operations/MortuaryEvidenceApi.java"),page=web("MortuaryWorkbench.tsx");
+ assert.match(issue,/if\(stale&&!\(bodyHere&&releasePaperRenewed\(/);
+ assert.match(issue,/for_action=\? AND proof_kind=\? "\+\s*"AND expected_version=\? AND external_ref=\? AND recipient_ref=\?/);
+ assert.match(page,/same step, case version, reference and recipient/);assert.match(page,/même étape, la même version du dossier/);
+});
+test("a failed biological test stops the steriliser, in the database too, and lists the sets to check again",()=>{
+ const key="cssd_failed_biological_test_stops_steriliser",cssd=java("operations-core/src/main/java/org/medicuria/operations/M14CssdService.java");
+ const sql=read("services/operations-core/db/migration/V1991__m14_failed_biological_test_stops_the_steriliser.sql");
+ const entry=JSON.parse(read("registers/facility-settings.d/theatre-cssd.json")).find(x=>x.key===key);
+ assert.equal(entry.default,1);assert.match(web("surgery-and-theatre/M14ConfigPanel.tsx"),new RegExp('key:"'+key+'"'));
+ assert.match(sql,new RegExp("hospital_setting\\(NEW\\.cell_id,NEW\\.facility_id,'M14','"+key+"',1\\)=1"));
+ assert.match(sql,/CHECK\(NOT \(biological_stop AND biological_failed\)\)/);
+ assert.equal(cssd.split("M14CssdRules.requireBiologicalTest(").length-1,2,"at the start and at the release");
+ assert.match(cssd,/theatre\.onShiftOrAll\(a,"m14:configure"\)/);
+ const page=web("surgery-and-theatre/TheatreCssd.tsx"),data=web("surgery-and-theatre/cssd-data.ts");
+ for(const words of ["Sets to check again","Boîtes à revérifier","Stopped: biological test failed","Arrêté : test biologique échoué"])assert.ok(page.includes(words),words);
+ assert.match(data,/m14_cssd_biological_test_failed:\[/);assert.match(web("surgery-and-theatre/CaseSterileSets.tsx"),/s\.checkAgain/);
+ assert.match(read("apps/workforce-mobile/src/drawn/wire/ward/common.ts"),/m14_cssd_biological_test_failed: /);
+});
+test("a ward handover names who was left out and keeps the nurse's words on the page",()=>{
+ const page=web("nursing/NurseHandoverRound.tsx"),jdbc=java("clinical-core/src/main/java/org/medicuria/nursing/NursingHandoverJdbc.java");
+ assert.match(java("clinical-core/src/main/java/org/medicuria/nursing/NursingHttpHandler.java"),/"leftOut",res\.leftOut\(\)/);
+ for(const reason of ["NOT_IN_BED","HANDOVER_OPEN","NOT_INCLUDED"])assert.ok(jdbc.includes('"'+reason+'"'),reason);
+ assert.match(page,/data-ho-left-out=""/);assert.match(page,/words:\[wrote\?\.situation,extra\.trim\(\)\]/);
+ for(const k of ["leftTitle","leftSay","leftOpen","leftBed","leftOther","newcomer"])assert.equal(page.split(k+":\"").length-1,2,k+" in English and French");
+});
 test("a late reaction reaches the doctor, and a round not done does not end the others",()=>{
  assert.match(java("operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"),/r\.reaction_open AND r\.status IN\('ADMINISTERED','COMPLETED'\)/);
  const tasks=java("clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java");

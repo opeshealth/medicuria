@@ -17,6 +17,7 @@ import {ageOf} from "../../../lib/registry/patient-search";
 import {identityAge} from "../../../lib/consultation/queue-row-words.mjs";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {ConsentCheckNotice} from "../../../components/triage/ConsentCheckNotice";
+import {StandardValuesNote} from "../../../components/triage/StandardValuesNote";
 import {consentUnanswered} from "../../../lib/triage/consent-unanswered.mjs";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
@@ -121,6 +122,17 @@ export default function TriageQueueWorkspace(){
  const noteText=note?(({x2,c,t} as Record<string,Record<string,unknown>>)[note.from][note.key] as string|undefined)??"":"";
  /** The signed assessments, read once for the count at the top of the page and for the list at its foot. */
  const signed=useSignedCases(phase==="ready");
+ /** Whether the priorities shown are the published standard levels, not yet confirmed by the hospital (V1670). Not read: nothing is said. */
+ const [standard,setStandard]=useState(false);
+ useEffect(()=>{
+  if(phase!=="ready")return;
+  const c=new AbortController();
+  void fetch("/api/clinical/triage/acuity-labels",{headers:{Accept:"application/json"},...fetchOpts,signal:c.signal}).then(async r=>{
+   const v=r.status===200?await r.json() as {active?:{standard?:unknown}|null}:null;
+   if(!c.signal.aborted)setStandard(v?.active?.standard===true);
+  }).catch(()=>{});
+  return()=>c.abort();
+ },[phase]);
  async function annotate(result:Row[],controller:AbortController){
   // Annotations are per patient: one call for each patient group, so a case is only ever annotated in its own patient's scope.
   const groups=new Map<string,string[]>();
@@ -449,6 +461,7 @@ export default function TriageQueueWorkspace(){
        <td data-label={t.actions}><button type="button" className="button-secondary" aria-pressed={arriving===a.patientId} onClick={()=>{setArriving(a.patientId);setArrivingTicket(a.arrivalId);}}><Check aria-hidden="true"/>{t.arrivalPick}</button></td></tr>)}</tbody></table></div>)}
     {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} arrivalId={arrivingTicket} lang={locale} onRecorded={()=>{setFPay("all");void load(true);}}/>)}
    </InFrontDisclosure></div>
+   <StandardValuesNote show={standard&&Object.values(ann).some(a=>a.priority)} lang={locale}/>
    {rows.length>0&&(annUnread||nameUnread)&&<StateMessage kind="unavailable" message={t.partUnread} onRetry={()=>void load(true)} lang={locale}/>}
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
    {/* The list of signed assessments below counts the same open cases: said once for both. */}

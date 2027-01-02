@@ -19,7 +19,8 @@ OPTIONAL = {"sourceStatus"}
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass"),
                ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason"),
                ("Handover", "occurredAt"), ("Handover", "witnessProof"), ("Handover", "collectedBy"), ("Handover", "recipientName"), ("Handover", "recipientPhone"), ("Handover", "paymentOverrideReason"),
-               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note"), ("OpeningDecision", "note")}
+               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note"), ("OpeningDecision", "note"),
+               ("DecideMovement", "witnessId"), ("DecideMovement", "witnessProof")}
 NOTES = {
     "secondPersonRead": ("Whether the pharmacy needs a second person: stock (movements, moves, counts, a batch out of quarantine), settings (rules and lists of reasons), problems (outcome of "
                          "a problem, closing a supply), supplier (claims and the supplier's answer) and reference (facts, interactions and substitutes of a medicine). Each is {required, version, reason, changedAt, request}: request is a wish to switch it off that waits for another person (requestId, reason, requestedBy, requestedAt) or null. required true and version 0 until the "
@@ -47,7 +48,14 @@ NOTES = {
                       "_MARKERS or _RETURNERS (an empty list passes). 503 job_holders_unavailable: who holds them could not be read. Both only where the service is connected to the identity database."),
     "feedLift": ("The prescribing service checked the order again after the change that stopped this supply, and it passed. stopNumber says which stop of this supply it ends. The stop ends only "
                  "while the supply still waits and nobody has started to settle it. 409 stop_not_received: the stop itself has not arrived yet, send again."),
-    "movementList": "Every movement waiting for a second person, then the 200 latest decided ones.",
+    "movementList": ("Every movement waiting for a second person, then the 200 latest decided ones. Each carries expiryDate and unit of its batch, witnessId and witnessedAt (null: no witness was "
+                     "recorded; decidedBy is who approved, never the witness), and witnessNeeded: this waiting movement destroys a controlled medicine, so its approval must name a witness."),
+    "decideMovement": ("Approving the destruction of a medicine that is or ever was controlled (a RETURN with returnOutcome DESTROY, or an ADJUST_OUT for damage, expiry or any reason that is not a count, "
+                       "a loss, a correction or a return to the supplier) needs witnessId and witnessProof, the sign-in service's proof (PHARMACY_WITNESS) for SHA-256 of "
+                       "m13-destruction-witness-v1|movementId|approver. Not a setting. 409 witness_required; 403 witness_must_be_independent for the writer or the approver; 403 witness_not_confirmed; "
+                       "403 witness_pin_refused; 503 witness_pin_unavailable. To reject needs no witness."),
+    "decideCount": ("409 count_destroys_controlled: the reason of a missing quantity names damage, expiry or destruction of a controlled medicine. That is a stock movement with a witness; reject the "
+                    "count, record it, and count again."),
     "transferList": "Every transfer waiting for a second person, then the 200 latest decided ones.",
     "releaseReservation": ("Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it. A supply that is ready "
                            "(AUTHORIZED) and was never collected is freed here too: 409 release_reason_required without a reason, 409 stop_requested after a stop from the prescriber. "

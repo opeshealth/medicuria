@@ -108,7 +108,10 @@ public final class QueueCalls {
      +"WHERE s.staff_id=? AND s.removed_at IS NULL AND s.staff_role IN ('NURSE','TRIAGE_OFFICER') AND p.active GROUP BY s.point_id",r->r.getObject(1,UUID.class),a.actorId());
    UUID point=mine.size()==1?mine.get(0):SafetySql.one(c,"SELECT point_id FROM consultation_queue_calls WHERE subject_id=? AND stage='TRIAGE' AND point_id IS NOT NULL ORDER BY called_at DESC LIMIT 1",
      r->r.getObject(1,UUID.class),caseId).orElse(null);
-   return record(c,a,command,"TRIAGE",caseId,patient,point,outcome,now);
+   Call call=record(c,a,command,"TRIAGE",caseId,patient,point,outcome,now);
+   // The doctor's call has the audit of the queue step that made it; this one is a transaction of its own.
+   ConsultationJdbc.audit(c,a,call.callId(),patient,"triage.call_recorded",outcome,now);
+   return call;
   });
  }
 

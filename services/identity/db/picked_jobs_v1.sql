@@ -2,23 +2,26 @@
 -- Safe to apply again. Undo: services/identity/undo/U_picked_jobs_v1.sql
 --
 -- A hospital picks in the control panel which jobs take a decision (operations: money and purchases; pharmacy: second person and counter sale;
--- laboratory: who validates). Each pick is refused when nobody holds it at that moment, but the last holder can leave later. The services copy
+-- laboratory: who validates; audit record: who reviews). Each pick is refused when nobody holds it at that moment, but the last holder can leave later. The services copy
 -- their picks in force here (note_picked_jobs; the service keeps the setting, this is only its copy), so that
 --  * the page that takes a job or an account away can say beforehand what is left without anybody (picks_left_without). It never stops the step;
 --  * the administrators get one notice a day while a pick has no holder (picked_job_notices, called by staff-signin that words it).
 -- A pick that leaves a decision with whoever holds the right (BY_RIGHT), or that names no job, has nobody to miss and is not kept.
--- The login that reads the grant feed may write this copy and nothing else. The names below are those of the settings register.
+-- The login that reads the grant feed may write this copy and nothing else. The audit service has no login here: staff-signin asks and notes for it
+-- (audit_pick_held, note_audit_pick; AuditPickController). The names below are those of the settings register.
 BEGIN;
 DO $g$ BEGIN
  IF to_regprocedure('medicuria_identity.running_stand_ins(uuid,uuid,uuid)') IS NULL THEN RAISE EXCEPTION 'apply director_stand_in_v1.sql first'; END IF;
 END $g$;
 CREATE TABLE IF NOT EXISTS medicuria_identity.picked_jobs(
  cell_id uuid NOT NULL, facility_id uuid NOT NULL,
- source varchar(12) NOT NULL CHECK(source IN('OPERATIONS','PHARMACY','LABORATORY')),
+ source varchar(12) NOT NULL,
  pick_key varchar(60) NOT NULL,
  jobs text[] NOT NULL CHECK(cardinality(jobs) BETWEEN 1 AND 64),
  noted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,pick_key));
+ALTER TABLE medicuria_identity.picked_jobs DROP CONSTRAINT IF EXISTS picked_jobs_source_check;
+ALTER TABLE medicuria_identity.picked_jobs ADD CONSTRAINT picked_jobs_source_check CHECK(source IN('OPERATIONS','PHARMACY','LABORATORY','AUDIT'));
 ALTER TABLE medicuria_identity.picked_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE medicuria_identity.picked_jobs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS m33_cell_scope ON medicuria_identity.picked_jobs;
@@ -52,11 +55,12 @@ CREATE OR REPLACE FUNCTION medicuria_identity.picked_job_names() RETURNS TABLE(n
   (21,'OPERATIONS','blood_policy_decision_jobs','Blood bank rules','Règles de la banque de sang',ARRAY['HOSPITAL_RULES']),
   (22,'OPERATIONS','document_approval_jobs','Documents and signing keys','Documents et clés de signature',ARRAY['HOSPITAL_RULES']),
   (23,'OPERATIONS','message_route_decision_jobs','Where messages go','Destination des messages',ARRAY['HOSPITAL_RULES']),
-  (24,'OPERATIONS','transport_exception_decision_jobs','Problems during a trip','Problèmes pendant un trajet',ARRAY['INCIDENTS'])
+  (24,'OPERATIONS','transport_exception_decision_jobs','Problems during a trip','Problèmes pendant un trajet',ARRAY['INCIDENTS']),
+  (25,'AUDIT','m34.audit.reviewJobs','Review exports, holds and retention of the audit record','Examiner les exports, les gels et la conservation du journal d’audit',ARRAY[]::text[])
 $$;
 
 -- The jobs one person counts for in one pick, as the service of that pick counts them. Operations: the jobs given and running, and the director's while
--- they stand in with that kind of decision. Pharmacy and laboratory: the jobs the sign-in names in the token (staff_current_jobs); in the pharmacy whoever
+-- they stand in with that kind of decision. Pharmacy, laboratory and audit record: the jobs the sign-in names in the token (staff_current_jobs); in the pharmacy whoever
 -- approves stock and reviews the rules also heads it (pharmacy-core, Actor.jobCodes), as no such job is given.
 CREATE OR REPLACE FUNCTION medicuria_identity.pick_jobs_of(p_cell uuid,p_fac uuid,p_key text,p_actor uuid) RETURNS text[] LANGUAGE sql STABLE AS $$
  SELECT CASE k.source WHEN 'OPERATIONS' THEN
@@ -87,7 +91,7 @@ CREATE OR REPLACE FUNCTION medicuria_identity.note_picked_jobs(p_cell uuid,p_fac
 DECLARE v_gone integer; v_put integer;
 BEGIN
  PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
- IF p_source IS NULL OR p_source NOT IN('OPERATIONS','PHARMACY','LABORATORY') OR p_picks IS NULL OR jsonb_typeof(p_picks)<>'object'
+ IF p_source IS NULL OR p_source NOT IN('OPERATIONS','PHARMACY','LABORATORY','AUDIT') OR p_picks IS NULL OR jsonb_typeof(p_picks)<>'object'
   OR EXISTS(SELECT 1 FROM jsonb_each(p_picks) e WHERE jsonb_typeof(e.value)<>'array'
    OR NOT EXISTS(SELECT 1 FROM medicuria_identity.picked_job_names() k WHERE k.source=p_source AND k.pick_key=e.key)) THEN
   RAISE EXCEPTION 'INVALID_REQUEST' USING ERRCODE='22023'; END IF;
@@ -103,6 +107,16 @@ BEGIN
  GET DIAGNOSTICS v_put=ROW_COUNT;
  RETURN v_gone+v_put>0;
 END $$;
+
+-- For staff-signin, which asks and notes on behalf of the audit service: the one pick of that service and no other. An empty list takes the copy out.
+CREATE OR REPLACE FUNCTION medicuria_identity.audit_pick_held(p_cell uuid,p_fac uuid,p_jobs text[]) RETURNS boolean LANGUAGE plpgsql STABLE AS $$
+BEGIN
+ PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
+ RETURN medicuria_identity.pick_held(p_cell,p_fac,'m34.audit.reviewJobs',p_jobs,NULL);
+END $$;
+CREATE OR REPLACE FUNCTION medicuria_identity.note_audit_pick(p_cell uuid,p_fac uuid,p_jobs text[]) RETURNS boolean LANGUAGE sql AS $$
+ SELECT medicuria_identity.note_picked_jobs(p_cell,p_fac,'AUDIT',jsonb_build_object('m34.audit.reviewJobs',to_jsonb(p_jobs)))
+$$;
 
 -- The picks that have a holder now and would have none once this person stops. p_kind: ACCOUNT (the account is suspended or closed, p_ref its id),
 -- STAFF (the person with this staff ID leaves or their record is removed), JOB (this one job ends, p_ref the assignment). Only for whoever may read
@@ -165,7 +179,8 @@ DO $f$
 DECLARE s text; part text[];
 BEGIN
  FOREACH s IN ARRAY ARRAY['picked_job_names()|','pick_jobs_of(uuid,uuid,text,uuid)|','pick_held(uuid,uuid,text,text[],uuid)|','any_pharmacy_job_held(uuid,uuid,text[])|grant_feed_reader',
-  'note_picked_jobs(uuid,uuid,text,jsonb)|grant_feed_reader','picks_left_without(uuid,uuid,uuid,text,text)|m33_screens_runtime','picked_job_notices(uuid,date)|m33_screens_runtime'] LOOP
+  'note_picked_jobs(uuid,uuid,text,jsonb)|grant_feed_reader','audit_pick_held(uuid,uuid,text[])|m33_screens_runtime','note_audit_pick(uuid,uuid,text[])|m33_screens_runtime',
+  'picks_left_without(uuid,uuid,uuid,text,text)|m33_screens_runtime','picked_job_notices(uuid,date)|m33_screens_runtime'] LOOP
   part:=string_to_array(s,'|');
   EXECUTE format('ALTER FUNCTION medicuria_identity.%s SECURITY DEFINER SET search_path=pg_catalog,medicuria_identity,pg_temp',part[1]);
   EXECUTE format('REVOKE ALL ON FUNCTION medicuria_identity.%s FROM PUBLIC',part[1]);

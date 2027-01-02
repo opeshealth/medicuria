@@ -13,6 +13,10 @@ BEGIN
   INTO n;
  IF n>0 THEN RAISE EXCEPTION 'V009 is in use: % rows',n; END IF;
 END $u$;
+DROP TRIGGER facility_settings_off_needs_two ON medicuria_offline.facility_settings;
+DROP FUNCTION medicuria_offline.switching_off_needs_two();
+DROP TABLE medicuria_offline.second_person_off_requests;
+DROP FUNCTION medicuria_offline.keep_off_request();
 DROP TRIGGER conflicts_second_person ON medicuria_offline.conflicts;
 DROP FUNCTION medicuria_offline.conflict_second_person();
 CREATE OR REPLACE FUNCTION medicuria_offline.protect_device() RETURNS trigger LANGUAGE plpgsql AS $t$

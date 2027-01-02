@@ -101,6 +101,9 @@ export const toDestroy=(m:Row):boolean=>s(m.status)==="APPROVED"&&(s(m.movementT
 /** The witness of a destruction: only the one named on the movement. Who approved it was not there for that reason, so the approver is never printed as the witness. */
 const witnessOf=(m:Row)=>s(m.witnessId);
 
+/** The witness column of the controlled register: the recorded witness, or the plain words that there is none. The approver has a column of their own. */
+const witnessWords=(d:DocData,x:Row)=>witnessOf(x)?by(d,witnessOf(x)):"Témoin non enregistré · Witness not recorded";
+
 /** The reference printed on a paper: the batch number, or the reference of a count. A list or a report has none, and none is invented. */
 export function docReference(id:DocId,d:DocData):string{
  if(id==="shelf"||id==="calllist")return s(d.batch?.batchNo);
@@ -157,21 +160,21 @@ export function docTable(id:DocId,d:DocData):DocTable{
     // Each medicine opens with the balance carried over; each line then says what is left after it.
     const rows=(d.register.medicines as Row[]).flatMap(m=>{
      const name=d.med(m.productCode)+" ("+amount(2,m.unit).replace(/^2 /,"")+")";
-     return [[name,day(d.register!.from),"Solde reporté · Balance brought forward","","","",plain(m.opening)],
+     return [[name,day(d.register!.from),"Solde reporté · Balance brought forward","","","","",plain(m.opening)],
       ...(m.lines as Row[]).map(x=>[name+" · "+s(x.batchNo),at(d,x.at),
        s(x.patientRef)?d.person(x.patientRef)+(s(x.recipientName)||s(x.recipientRef)?" → "+(s(x.recipientName)||s(x.recipientRef)):"")+(s(x.givenInErrorAt)?" · Remis par erreur · Given in error":""):bilingual(x.entryType)+(s(x.sourceRef)?" · "+s(x.sourceRef):""),
        (num(x.change)>0?"+ ":"− ")+plain(String(Math.abs(num(x.change)))),
-       // A stock movement was made by the person who proposed it; the ledger line itself is written by the one who approved, the witness.
-       by(d,x.proposedBy||x.actorId),by(d,x.witnessId),plain(x.balance)])];});
-    return {period:`${day(d.register.from)} – ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
+       // A stock movement was made by the person who proposed it; the ledger line itself is written by the one who approved, who is not its witness.
+       by(d,x.proposedBy||x.actorId),by(d,x.decidedBy),witnessWords(d,x),plain(x.balance)])];});
+    return {period:`${day(d.register.from)} – ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Approuvé par · Approved by","Témoin · Witness","Solde · Balance"],rows,
      second:{title:"Soldes finaux · Closing balances",head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),amount(m.closing,m.unit)])}};
    }
    const outs=(d.summary?.controlledOuts as Row[]|undefined)??[];
    const bals=(d.summary?.controlled as Row[]|undefined)??[];
-   return {head:["Médicament · Medicine","Lot · Batch","Patient","Sortie · Out","Par · By","Témoin · Witness"],
-    rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),amount(x.quantity,x.unit),by(d,x.handedOverBy),by(d,x.witnessId)]),
-     // Stock movements of controlled medicines (receipts, returns, adjustments) with the second person who approved them.
-     ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),bilingual(x.movementType)+" · "+(s(x.sourceRef)||bilingual(x.reasonCode)),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+amount(x.quantity,x.unit),by(d,x.proposedBy),by(d,x.witnessId)])],
+   return {head:["Médicament · Medicine","Lot · Batch","Patient","Sortie · Out","Par · By","Approuvé par · Approved by","Témoin · Witness"],
+    rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),amount(x.quantity,x.unit),by(d,x.handedOverBy),"—",witnessWords(d,x)]),
+     // Stock movements of controlled medicines (receipts, returns, adjustments): who wrote them, who approved them, and the witness of a destruction.
+     ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),bilingual(x.movementType)+" · "+(s(x.sourceRef)||bilingual(x.reasonCode)),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+amount(x.quantity,x.unit),by(d,x.proposedBy),by(d,x.decidedBy),witnessWords(d,x)])],
     second:{title:"Soldes actuels · Balances now",head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),amount(b.available,b.unit)])}};}
   case "moves":{
    return {head:["N°","Type","Médicament · Medicine","Qté · Qty","Motif · Reason","Par · By","État · State"],

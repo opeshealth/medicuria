@@ -43,7 +43,7 @@ test("goods sent back are in one place: the stores are told of a return, and a r
  assert.match(s,/if \("RETURNED"\.equals\(req\.kind\(\)\)\) tellStores\(a, code, /);assert.match(s,/'RETURN','department-stock'/);
  assert.match(s,/if \(from\.isEmpty\(\)\) return;/,"a batch is never invented");
  assert.match(s,/fields->>'fromBook' IS NOT NULL", a\.cell\(\), a\.facility\(\), reference\)\.isEmpty\(\)\) return;/,"a return the department wrote is not taken twice");
- assert.match(c,/if\("RETURN"\.equals\(kind\)\)DepartmentStockService\.returnedItem\(jdbc,actor,unit,item,/);
+ assert.match(c,/if\("ISSUE"\.equals\(kind\)\)DepartmentStockService\.issuedItem\(jdbc,actor,unit,item,[^\n]+\n\s+else DepartmentStockService\.returnedItem\(jdbc,actor,unit,item,/);
  assert.match(page,/line\.storesTold\?w\.storesTold:w\.storesNotTold/);
 });
 

@@ -2,7 +2,8 @@
 import {facilityToday} from "../../../lib/facility-profile.ts";
 import type {PillTone} from "../dw/Dw";
 
-export type Component={kind:string;code:string;amount:string};
+/** taxable, cnps: sent only when false (an allowance that counts for no tax, or for no CNPS). */
+export type Component={kind:string;code:string;amount:string;taxable?:boolean;cnps?:boolean};
 export type Line={id:string;staffId:string;staffNumber:string;/** The staff ID people sign in with (staffId is the record). */signInId?:string|null;familyName:string;givenName?:string;currency:string;gross:string;totalDeductions:string;net:string;employerCharges?:string;breakdown:Component[]};
 export type Variance={previousRunId?:string|null;previousPeriodStart?:string;previousPeriodEnd?:string;currencyChanged?:boolean;totalGrossDelta?:string;totalNetDelta?:string;staffCountDelta?:number;
  lines:{staffId:string;staffNumber?:string;kind:string;previousNet?:string;net?:string;netDelta?:string}[];truncated?:boolean};
@@ -16,7 +17,8 @@ export type Run={id:string;runNo:number;periodId:string;employerCode:string;coun
  paysMe?:boolean;/** The reader has no staff file, so the service cannot tell whether a line is theirs. */ownPayUnknown?:boolean;heldPayWaiting?:boolean;heldPayIsMine?:boolean;heldStaffId?:string|null;heldApprovedBy?:string|null;heldApprovedAt?:string|null;
  submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance;
  /** Before the approval: who has not left but has no line, and how many approved advances were never marked as paid out. */
- leftOut?:{people:{staffId:string;staffNumber:string;givenName?:string;familyName:string;status:string}[];advancesNotPaidOut:number};
+ leftOut?:{people:{staffId:string;staffNumber:string;givenName?:string;familyName:string;status:string;/** The approved salary grade of somebody who is not paid, with its monthly amount. */gradeCode?:string|null;gradeAmount?:string|null}[];advancesNotPaidOut:number};
+ /** The pay day of the settings when the run was calculated. */plannedPayDate?:string|null;/** Set when the run pays the 13th month: BASE or AVERAGE. */thirteenthMonthBase?:string|null;
  /** False when the hospital switched off both payment files. */paymentFile?:boolean;/** Language of the payslip: EN, FR or BOTH. */slipLanguage?:string|null};
 /** What a first month or a first rate form starts from: the approved rule set, else the one waiting, so nobody types a code that then matches nothing. */
 export function payHome(rules:readonly RuleSet[]):{employer:string;country:string;currency:string}{
@@ -57,15 +59,28 @@ export function monthDays(day:string,add=0):{start:string;end:string}{
  * The day new rates start: the first of this month, because a run needs one rule set that covers its whole month (rates starting on the 22nd can
  * never pay that month). When rates already start this month or later, the month after them.
  */
-export function ratesStart(today:string,current?:Pick<RuleSet,"effectiveFrom">):string{
+export function ratesStart(today:string,current?:Pick<RuleSet,"effectiveFrom"|"oldMeaning">):string{
  const first=monthDays(today).start;
- return current&&current.effectiveFrom>=first?monthDays(current.effectiveFrom,1).start:first;
+ // Rates of the old meaning pay nobody any more, so the ones that replace them may start in the same month.
+ return current&&!current.oldMeaning&&current.effectiveFrom>=first?monthDays(current.effectiveFrom,1).start:first;
 }
 export type Period={id:string;employerCode:string;countryCode:string;currency:string;periodStart:string;periodEnd:string;status:string;version:number};
 export type Adjustment={id:string;staffId?:string;staffNumber?:string;familyName?:string;kind:string;amount:string;currency?:string;reason:string;status:string;requestedBy?:string|null;
- approvedBy?:string|null;version:number;correctsRunId?:string|null;periodId?:string};
+ approvedBy?:string|null;version:number;correctsRunId?:string|null;periodId?:string;taxable?:boolean;cnpsCounted?:boolean;repeatUntil?:string|null;repeatStoppedFrom?:string|null};
 export type RuleSet={id:string;countryCode:string;employerCode:string;ruleVersion:number;currency:string;effectiveFrom:string;rules:Record<string,unknown>|null;sourceReference:string;status:string;
- createdBy?:string|null;approvedBy?:string|null;version:number};
+ createdBy?:string|null;approvedBy?:string|null;version:number;/** Approved when CAC, IRPP, RAV and TDL meant something else: no real pay run uses it any more. */oldMeaning?:boolean};
+/** The figures of a month that were worked out and not kept. */
+export type PayPreview={periodId:string;periodStart:string;periodEnd:string;currency:string;staffCount:number;totalGross:string;totalNet:string;totalEmployerCharges:string;ruleVersion:number;oldMeaning:string[];
+ plannedPayDate?:string|null;thirteenthMonthBase?:string|null;lines:{staffId:string;staffNumber:string;familyName:string;givenName?:string|null;gross:string;totalDeductions:string;net:string}[];leftOut?:Run["leftOut"]};
+/** The approved rates a run would use; those of the old meaning only when there are no others. */
+export const ratesInUse=(rules:readonly RuleSet[])=>rules.filter(x=>x.status==="APPROVED").sort((a,b)=>Number(a.oldMeaning===true)-Number(b.oldMeaning===true)||b.effectiveFrom.localeCompare(a.effectiveFrom)||b.ruleVersion-a.ruleVersion)[0];
+/** True when a real run of this month would be refused because all the rates that cover it have the old meaning. */
+export const onlyOldRates=(p:Pick<Period,"employerCode"|"countryCode"|"periodEnd">,rules:readonly RuleSet[])=>
+ ratesInUse(rules.filter(x=>x.employerCode===p.employerCode&&x.countryCode===p.countryCode&&x.effectiveFrom<=p.periodEnd))?.oldMeaning===true;
+/** The last days of the months an allowance that starts in this period can repeat to. */
+export const repeatMonths=(periodEnd:string,n=36)=>Array.from({length:n},(_,i)=>monthDays(periodEnd,i+1).end);
+/** The first days of the months from which an approved repeating allowance can be stopped. */
+export const stopMonths=(periodEnd:string,until:string)=>repeatMonths(periodEnd,60).map(x=>monthDays(x).start).filter(x=>x<=until);
 export type Payment={id:string;status:string;staffNumber:string;amount:string;currency:string;reference:string;accountMask:string;providerRef?:string|null;confirmedAt?:string|null;failureReason?:string|null};
 export type AccountChange={id:string;staffId:string;staffNumber?:string;familyName?:string;givenName?:string;accountMask?:string;status:string;requestedBy?:string|null;decidedBy?:string|null;version:number;createdAt?:string|null};
 export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};

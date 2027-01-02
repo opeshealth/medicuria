@@ -709,10 +709,12 @@ public class StockOfficeReadsService {
   out.put("bandDays", limits);
   out.put("byExpiry", list(cte + "SELECT " + bands + " END AS label,"
     + "q.currency,sum(q.\"valueMinor\")::bigint AS \"valueMinor\",count(*) AS count FROM q WHERE q.\"daysToExpiry\"<=" + before + " GROUP BY 1,2 ORDER BY min(q.\"daysToExpiry\")", p));
-  out.put("destroyedThisYear", list("SELECT trim(c.currency) AS currency,round(sum(x.quantity*" + COST + "))::bigint AS \"valueMinor\",count(*) AS count FROM " + S + "stock_disposals x"
-    + " JOIN " + S + "stock_balances b ON b.cell_id=x.cell_id AND b.facility_id=x.facility_id AND b.item_id=x.item_id AND b.lot_code=x.lot_code AND b.bin_code=x.bin_code" + LOT_COST_JOINS
-    + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND x.method<>'RETURN_TO_SUPPLIER' AND EXISTS(SELECT 1 FROM " + S + "stock_movements m WHERE m.cell_id=x.cell_id AND m.facility_id=x.facility_id"
-    + "  AND m.reference_code='DISPOSAL-'||x.disposal_id::text AND date_trunc('year',m.occurred_at AT TIME ZONE ?)=date_trunc('year',clock_timestamp() AT TIME ZONE ?)) GROUP BY 1 ORDER BY 1", a.cell(), a.facility(), zone, zone));
+  // Valued as the losses are: what the goods cost when they left, otherwise the average cost of the item.
+  out.put("destroyedThisYear", list("SELECT trim(c.currency) AS currency,round(sum(m.quantity*COALESCE(m.unit_cost_minor::numeric,c.weighted_avg_minor)))::bigint AS \"valueMinor\",count(DISTINCT x.disposal_id) AS count FROM " + S + "stock_disposals x"
+    + " JOIN " + S + "stock_movements m ON m.cell_id=x.cell_id AND m.facility_id=x.facility_id AND m.reference_code='DISPOSAL-'||x.disposal_id::text AND m.movement='ADJUST' AND m.direction='DECREASE'"
+    + " LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=m.cell_id AND c.facility_id=m.facility_id AND c.item_id=m.item_id"
+    + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND x.method<>'RETURN_TO_SUPPLIER'"
+    + " AND date_trunc('year',m.occurred_at AT TIME ZONE ?)=date_trunc('year',clock_timestamp() AT TIME ZONE ?) GROUP BY 1 ORDER BY 1", a.cell(), a.facility(), zone, zone));
  }
  /** Report tab "Requests": how many, how urgent, and how much of what was approved has been issued. */
  private void requestReport(Map<String, Object> out, Object[] scope) {

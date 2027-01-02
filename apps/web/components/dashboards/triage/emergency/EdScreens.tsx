@@ -37,6 +37,7 @@ import {usePriorityRight} from "../../../../lib/triage/priority-names";
 import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
 import {consentUnanswered,consentWords} from "../../../../lib/triage/consent-unanswered.mjs";
 import type {EmText} from "./emergency-text";
+import {confirmEnding} from "../../../ui/confirm-ending";
 
 /** The case last opened, for "Resume" on My work. In memory only: it names a patient. */
 const lastCase=sessionMemory<[string,string]>("medicuria.emergency.resume");
@@ -199,7 +200,7 @@ export function ArrivalView(){
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert",{run:{prealert:recordPre}})}/>}>
    {Array.isArray(pre.value)?(pre.value.length?<Table cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} rows={pre.value.map(p=>({key:p.alertId,cells:[showTime(p.expectedAt),p.what,p.from,
      p.outcome?<Pill key="o" tone={p.outcome==="ARRIVED"?"ok":undefined}>{p.outcome==="ARRIVED"?tr("Arrived","Arrivé"):tr("Cancelled","Annulée")}</Pill>
-      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED").then(e=>setNotice(e?refusalText(e,L==="fr"):""))}/></Row>]}))}/>
+      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void confirmEnding(L,tr("Cancel the pre-alert","Annuler la pré-alerte"),p.what+" · "+p.from,tr("The team no longer expects this ambulance.","L’équipe n’attend plus cette ambulance.")).then(yes=>{if(yes)void preCmd.close(p.alertId,"CANCELLED").then(e=>setNotice(e?refusalText(e,L==="fr"):""));})}/></Row>]}))}/>
      :<Empty>{tr("No ambulance announced.","Aucune ambulance annoncée.")}</Empty>)
     :<NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={pre.value===undefined?t.loading:t.unavailable}/>}
   </Card>

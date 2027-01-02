@@ -13,19 +13,26 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {get,phaseOf,type Phase} from "./theatre-data";
 
-export type CssdSet={setId:string;code:string;name:string;pieces:number;state:string;lastCycleId:string|null;sterileUntil:string|null;reservedCaseId:string|null;version:number};
+export type CssdSet={setId:string;code:string;name:string;pieces:number;state:string;lastCycleId:string|null;sterileUntil:string|null;reservedCaseId:string|null;version:number;
+ /** Sterilised between the last passing biological test and a failed one (V1991); absent from an older service. */checkAgain?:boolean};
 export type CssdCycle={cycleId:string;code:string;sterilizerId:string;sterilizerName:string;programme:string;state:string;startedAt:string;startedBy:string;
  temperatureC:string|null;pressureBar:string|null;holdingMinutes:string|null;indicator:string|null;valuesBy:string|null;valuesAt:string|null;
  decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;recalledAt:string|null;recallReason:string|null;version:number;setIds:string[]};
 export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number;
- /** The equipment record of the machine and what maintenance holds now (V1830); absent from an older service. */assetRef?:string|null;heldByMaintenance?:boolean;heldKind?:string|null};
+ /** The equipment record of the machine and what maintenance holds now (V1830); absent from an older service. */assetRef?:string|null;heldByMaintenance?:boolean;heldKind?:string|null;
+ /** Result of the newest biological test, null when there is none (V1991). */lastBiologicalTest?:string|null};
+/** One set to check again after a failed biological test, with the operations it was given to. */
+export type SetToCheck={setId:string;setCode:string;name:string;setState:string|null;cycleId:string;cycleCode:string;startedAt:string;sterilizerId:string;sterilizerName:string;
+ operations:{caseId:string;patientRef:string;procedureCode:string;roomCode:string|null;scheduledStart:string|null;state:string;used:boolean}[]};
 export type EquipmentRecords={items:{assetRef:string;title:string|null}[]};
 export type CssdHistory={at:string;by:string;action?:string;kind?:string;result?:string|null;note?:string|null;fromState?:string|null;toState?:string|null;caseId?:string|null;cycleId?:string|null;sterilizerName?:string};
 export type CssdUse={caseId:string;setId?:string;scheduledStart:string|null;patientRef:string;procedureCode:string;roomCode:string|null;state:string};
 export type Programme={code:string;en:string;fr:string};
 export type SetDetails={set:CssdSet;cycle:CssdCycle|null;usedFor:CssdUse[];history:CssdHistory[];today:string};
 export type CycleDetails={cycle:CssdCycle;load:{setId:string;code:string;name:string;state:string}[];patients:CssdUse[];history:CssdHistory[]};
-export type Machines={items:CssdMachine[];history:CssdHistory[];dailyTestRequired:boolean;today:string};
+export type Machines={items:CssdMachine[];history:CssdHistory[];dailyTestRequired:boolean;today:string;failedBiologicalTestStops?:boolean;toCheckAgain?:SetToCheck[]};
+/** A steriliser that may not run or have a load released now: its last biological test failed and the hospital lets that stop it. */
+export const stoppedByTest=(data:Machines|null|undefined,m:CssdMachine)=>!!data?.failedBiologicalTestStops&&m.lastBiologicalTest==="FAIL";
 export type BioTests={items:{testId:string;at:string;result:string;by:string;sterilizerName:string}[]};
 
 const base="/api/operations/proxy/M14/";
@@ -85,6 +92,7 @@ export function cssdError(lang:"en"|"fr",code:string):string{
   m14_cssd_second_person_required:[w13("en","Another person releases."),w13("fr","Another person releases.")],
   m14_cssd_indicator_failed:[w13("en","This load cannot be released: fail it."),w13("fr","This load cannot be released: fail it.")],
   m14_cssd_daily_test_missing:[w13("en","Do today’s test first."),w13("fr","Do today’s test first.")],
+  m14_cssd_biological_test_failed:["The last biological test of this steriliser failed. No cycle starts and no load is released until a passing test is recorded on the page Sterilisers. You can fail the load.","Le dernier test biologique de ce stérilisateur a échoué. Aucun cycle ne démarre et aucune charge n’est libérée avant qu’un test réussi soit noté à la page Stérilisateurs. Vous pouvez refuser la charge."],
   m14_cssd_maintenance_overdue:["This steriliser's maintenance is overdue.","La maintenance de ce stérilisateur est en retard."],
   m14_cssd_steriliser_out_of_service:[w13("en","This machine is out of service."),w13("fr","This machine is out of service.")],
   m14_cssd_set_not_packed:["Only packed sets can be loaded.","Seules les boîtes emballées peuvent être chargées."],

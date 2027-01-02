@@ -403,10 +403,7 @@ public class OperationsStatisticsService {
   amounts(r,"finance.payer_allocated_amount",grouped("SELECT x.currency AS d_currency,x.status AS d_status,x.amount_minor AS amt FROM "+S+"m19_payer_allocations x "+scope+
    "AND x.allocated_at>=? AND x.allocated_at<?","COALESCE(sum(amt),0)",cur,List.of("status"),in),digits,active);
   // A bill opened without a visit number stands for one visit.
-  counts(r,"finance.visits_covered_by_payer",grouped("SELECT COALESCE(c.encounter_ref,c.account_id) AS visit FROM "+S+"m19_payer_allocations x "+
-   "JOIN "+S+"m19_invoices i ON i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.invoice_id=x.invoice_id "+
-   "JOIN "+S+"m19_accounts c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.account_id=i.account_id "+scope+
-   "AND x.status IN('ALLOCATED','SETTLED') AND x.allocated_at>=? AND x.allocated_at<?","count(DISTINCT visit)",NONE,NONE,in));
+  counts(r,"finance.visits_covered_by_payer",List.of(new Cell(new TreeMap<>(),money.visitsCoveredByPayers(a,p.start(),p.end()))));
   r.quality("finance.invoices_unsettled_over_30d","Patients' invoices issued more than 30 days ago and not settled",
    "Factures de patients émises depuis plus de 30 jours et non soldées",
    owed.stream().filter(x->x.ageDays()>30).mapToLong(MoneyMovements.Owed::invoices).sum());

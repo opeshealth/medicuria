@@ -606,5 +606,8 @@ class InsurancePgIntegrationTest{
   assertEquals(all.stream().map(c->c.get("id")).toList(),java.util.stream.Stream.concat(first.stream(),next.stream()).map(c->c.get("id")).toList());
   assertEquals(0,store.claims(who(CLERK),null,2,3).size(),"past the end there is nothing");
   assertEquals(2,store.claims(who(CLERK),"DRAFT",2,-5).size(),"a part before the first row is the first rows");
+  assertEquals(3,store.claims(who(CLERK),PATIENT,null,100,0).size());assertEquals(3,store.claims(who(CLERK),PATIENT,"DRAFT",100,0).size());
+  assertEquals(0,store.claims(who(CLERK),PATIENT,"SETTLED",100,0).size());
+  assertEquals(0,store.claims(who(CLERK),UUID.randomUUID(),null,100,0).size(),"another patient's claims are not among them");
  }
 }

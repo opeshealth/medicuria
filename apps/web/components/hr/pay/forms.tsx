@@ -13,6 +13,16 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk"|"settlementPaid";
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
+/** Where the standard figure of a field of the rates form comes from. The accountant confirms it; another person approves the rates. */
+const RATE_SOURCE:Record<string,[string,string]>={
+ ...Object.fromEntries(["cnpsEmp","cnpsEr","family","accident","cnpsCap"].map(k=>[k,["Cameroon CNPS law","loi CNPS du Cameroun"]])),
+ proExp:["General Tax Code, DGI","Code général des impôts, DGI"],allowance:["General Tax Code, DGI","Code général des impôts, DGI"],cac:["General Tax Code, 10 % of the income tax","Code général des impôts, 10 % de l’IRPP"],
+ taxFrom:["Ministry of Finance, 62,000 threshold","ministère des Finances, seuil de 62 000"]};
+/** The rates form says of each figure it was opened with that it is a standard value, until somebody writes another one. */
+export const standardHint=(name:string,start:string|undefined,now:string|undefined,l:(en:string,fr:string)=>string):string|undefined=>{
+ const src=RATE_SOURCE[name];
+ return src&&start&&now===start?l(`Standard value, to be confirmed by the accountant. Source: ${src[0]}.`,`Valeur standard, à confirmer par le comptable. Source : ${src[1]}.`):undefined;};
+
 export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,initial}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
  /** approved salary grades (value = grade id), with the highest step of each, for "Change grade or step" (V737) */
  gradeOptions?:[string,string,number?][];
@@ -42,7 +52,7 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
    // Each grade keeps the highest step it was approved with (setting pay_grade_max_step).
    n("step",l("Step","Échelon"),{from:v=>{const top=gradeOptions?.find(g=>g[0]===v.grade)?.[2];return top===undefined?{}:{max:top,label:l(`Step (0 to ${top})`,`Échelon (0 à ${top})`)};}})],reason:t("nc.grades")},
   typeNew:{title:l("New allowance type","Nouveau type"),submit:save,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
-   n("amount",l("Usual amount","Montant usuel")),{name:"taxable",label:l("Taxable","Imposable"),type:"check"}],reason:t("nc.allowances")},
+   n("amount",l("Usual amount","Montant usuel")),{name:"taxable",label:l("Taxable","Imposable"),type:"check"},{name:"cnps",label:l("Counts for CNPS","Compte pour la CNPS"),type:"check",value:"1"}],reason:t("nc.allowances")},
   allowanceGive:{title:l("Give an allowance","Attribuer une prime"),submit:send,fields:[who,sel("code",l("Allowance","Prime"),[]),n("amount",l("Monthly amount","Montant mensuel"))],reason:t("nc.allowances")},
   overtime:{title:l("Overtime","Heures supplémentaires"),submit:send,fields:[who,{name:"date",label:l("Date","Date"),type:"date",required:true},n("hours",l("Hours","Heures"),{min:0.5,max:24}),
    sel("rate",l("Rate","Taux"),[["ot1",l(...bands.first)],["ot2",l(...bands.next)],["ot3",l("Weekday, beyond","Semaine, au-delà")],
@@ -86,5 +96,5 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
   putInUse:{title:l("Put into use","Mettre en service"),submit:l("Put into use","Mettre en service"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:t("nc.bank")},
  };
  const s=spec[kind];
- return <PayForm title={s.title} intro={s.intro} fields={[...(first??[]),...s.fields]} initial={initial} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
+ return <PayForm title={s.title} intro={s.intro} fields={[...(first??[]),...(kind==="rates"?s.fields.map(f=>({...f,from:(v:Values)=>{const hint=standardHint(f.name,initial?.[f.name],v[f.name],l);return hint?{hint}:{};}})):s.fields)]} initial={initial} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
 }

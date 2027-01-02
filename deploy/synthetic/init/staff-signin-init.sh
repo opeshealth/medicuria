@@ -44,6 +44,9 @@ sh /init/hr-signin-link.sh "$S"
 # The patient portal's read-only secret for the list of switched-off modules. portal-signin-link.sh also runs alone (live).
 # Recreate staff-signin when it says "changed".
 sh /init/portal-signin-link.sh "$S"
+# The audit service's own secret: who holds the jobs that review the audit record. audit-signin-link.sh also runs alone (live).
+# Recreate staff-signin and audit-core when it says "changed".
+sh /init/audit-signin-link.sh "$S"
 # clinical-core and pharmacy-core each get only the derived key that verifies a witness's PIN proof. witness-keys.sh also runs alone (live).
 # Recreate the two services when it says "changed".
 sh /init/witness-keys.sh "$S"

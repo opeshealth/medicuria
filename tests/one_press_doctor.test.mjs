@@ -684,14 +684,16 @@ test("Consultation page: refused reads are not sent; the admission asked for and
  const asked=[];
  for(const may of [false,true]){
   asked.length=0;
-  const world=serve({route:p=>{asked.push(p);return /beds\/proxy\/admission-requests/.test(p)?{items:may?[{encounterId:V,patientId:P,reason:"Severe malaria"}]:[],truncated:false}:/beds\/proxy\/placement/.test(p)?404:/scheduling\/proxy\/follow-ups/.test(p)?[{followUpId:T,patientRef:P,dueOn:"2026-12-30",reason:"Check the wound",status:"OPEN",stands:"DUE",appointmentId:null},{followUpId:R,patientRef:V,dueOn:"2026-12-30",reason:"Someone else",status:"OPEN",appointmentId:null}]:undefined;}});
+  const world=serve({route:p=>{asked.push(p);return /beds\/proxy\/admission-requests/.test(p)?{items:may?[{encounterId:V,patientId:P,reason:"Severe malaria"}]:[],truncated:false}:/beds\/proxy\/placement/.test(p)?404:/scheduling\/proxy\/follow-ups/.test(p)?[{followUpId:T,patientRef:P,dueOn:"2026-12-30",reason:"Check the wound",status:"OPEN",stands:"DUE",appointmentId:null},{followUpId:"e0000000-0000-4000-8000-000000000009",patientRef:P,dueOn:"2026-11-02",reason:"Blood sugar again",status:"OPEN",stands:"MISSED",appointmentId:null},{followUpId:R,patientRef:V,dueOn:"2026-12-30",reason:"Someone else",status:"OPEN",appointmentId:null}]:undefined;}});
   world.admission=true;
   const word=may?"available":"role";
   const page=await show(h(ViewerAccess.Provider,{value:{"read.patientCover":word,"read.insurers":word,"read.healthIds":word}},h(Overview,{patientId:P,encounterId:V,locale:"en"})));await wait(900);
   for(const read of [/insurance\/proxy\/coverages/,/insurance\/proxy\/payers/,/health-id-links/])assert.equal(asked.some(p=>read.test(p)),may,String(read));
   assert.match(page.host.querySelector("[data-band-waiting]")?.textContent??"",may?/Admission requested, waiting for a bed/:/the ward was not told: press Admit/);
-  await press(anyButton("Full record"));const tab=[...page.host.querySelectorAll("[role=tab]")].find(b=>/follow-up/i.test(b.textContent));assert.match(tab.textContent,/1/,"counted");await press(tab);
+  await press(anyButton("Full record"));const tab=[...page.host.querySelectorAll("[role=tab]")].find(b=>/follow-up/i.test(b.textContent));assert.match(tab.textContent,/2/,"counted, the overdue one too");await press(tab);
   assert.match(page.host.querySelector("[data-follow-ups]")?.textContent??page.host.textContent,/Check the wound/);assert.doesNotMatch(page.host.textContent,/Someone else/);
+  assert.match(page.host.querySelector("[data-follow-ups]").textContent,/Overdue, not seen yet · Blood sugar again/);
+  assert.ok(asked.some(p=>p.includes("follow-ups")&&p.includes("patient="+P.toLowerCase())&&!p.includes("from=")),"the service picks the patient, and no start day hides an overdue one");
   await page.close();
  }
 });

@@ -131,7 +131,7 @@ public class Platform {
     case "route_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","completer_must_be_independent","tenant_scope_denied","cell_scope_denied"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","approver_must_be_independent","completer_must_be_independent","second_person_required","tenant_scope_denied","cell_scope_denied"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

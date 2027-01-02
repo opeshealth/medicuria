@@ -30,6 +30,7 @@ import {StaffPhotoEditor} from "./StaffPhoto";
 import {useSubmit} from "./use-submit";
 import styles from "./profile.module.css";
 import {departmentName,jobTitle} from "../../lib/service-names";
+import {confirmEnding} from "../ui/confirm-ending";
 
 // The existing browser-only preferences screen, reused as it is (one preferences form in the app).
 const StaffPreferences=nextDynamic(()=>import("../../app/workforce/clinical/StaffPreferences"));
@@ -245,7 +246,7 @@ export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];on
     <Facts rows={[[t.kind,KIND_LABEL[c.kind]?.[lang]],[t.number,c.number],[t.issuer,c.issuer],[t.issuedOn,day(c.issuedOn)],[t.expiresOn,day(c.expiresOn)],[t.documentRef,c.documentRef]]}/>
     {c.decisionNote&&<p>{t.note}: {c.decisionNote}</p>}
     {c.status!=="WITHDRAWN"&&<div className={styles.actions}><button type="button" className={styles.secondary} disabled={withdraw.busy}
-     onClick={()=>void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""))}><Trash2 aria-hidden="true" className="icon-md"/>{t.withdraw}</button></div>}
+     onClick={()=>void confirmEnding(lang,t.withdraw,c.title+(c.number?" · "+c.number:""),lang==="fr"?"Elle quitte votre dossier. L’ajouter de nouveau demande un nouveau contrôle.":"It leaves your file. Adding it again needs a new check.").then(yes=>{if(yes)void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""));})}><Trash2 aria-hidden="true" className="icon-md"/>{t.withdraw}</button></div>}
    </li>)}</ul>}
    <FormError message={withdraw.failure?errorText(withdraw.failure,lang):null}/>
   </Panel>

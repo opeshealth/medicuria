@@ -98,7 +98,7 @@ function SettleForm({r,stock,med,quarantine,done}:{r:Row;stock:Row[]|null;med:Me
   </div>)}
   {lines.length<50&&<Bar><B icon={Plus} onClick={()=>setLines(x=>[...x,{key:Math.max(...x.map(y=>y.key))+1,batch:"",place:back?first:"",quantity:""}])}>{say("Another batch","Un autre lot")}</B></Bar>}
   <Field label={say("Note (needed when a quantity is missing)","Note (obligatoire s’il manque une quantité)")}><textarea rows={2} maxLength={400} value={note} onChange={e=>{setNote(e.target.value);setErr("");}}/></Field>
-  <Note icon={s(r.waitReason)==="CONTROLLED"?Users:Info}>{s(r.waitReason)==="CONTROLLED"?say("A controlled medicine always needs a second person, who stands in the register as the witness.","Un médicament contrôlé exige toujours une seconde personne, inscrite au registre comme témoin."):secondPersonWords(two.stock,say("The stock changes only after another person agrees.","Le stock ne change qu’après l’accord d’une autre personne."),"note",lang)}</Note>
+  <Note icon={s(r.waitReason)==="CONTROLLED"?Users:Info}>{s(r.waitReason)==="CONTROLLED"?say("A controlled medicine always needs a second person, whom the register names as the one who approved.","Un médicament contrôlé exige toujours une seconde personne, inscrite au registre comme celle qui a approuvé."):secondPersonWords(two.stock,say("The stock changes only after another person agrees.","Le stock ne change qu’après l’accord d’une autre personne."),"note",lang)}</Note>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={go}>{say("Propose","Proposer")}</Ok></>;
 }
 /** Another person agrees, and the stock changes; or refuses, and the line waits again. */

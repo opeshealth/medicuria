@@ -43,7 +43,7 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 
 ## Settings
 
-13 settings, from the settings register.
+14 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -51,6 +51,7 @@ Other pages in the menus: Equipment register, Commissioning, Work orders, Mainte
 | `facility_categories` | Facility request categories | `[{"code": "ELECTRICAL", "en": "Electrical", "fr": "Électr...` | on a page |
 | `hold_reasons` | Reasons for an equipment hold | `[{"code": "MANUFACTURER_RECALL", "en": "Manufacturer reca...` | on a page |
 | `m23.maintenancePolicy` | Preventive maintenance intervals | `Safe default per safety class` | on a page |
+| `maintenance_plan_decision_jobs` | Jobs that approve maintenance plans | `BY_RIGHT` | on a page |
 | `planner_horizon_days` | Days ahead that maintenance is planned | `30` | on a page |
 | `planner_stale_minutes` | Minutes without a planner run before it is shown as stale | `120` | on a page |
 | `commissioning_proof_by_records_office` | The records office confirms the inspection before new equipment is put into service (1 = yes, 0 = no: the technician who records the tests does) | `0` | on a page |
@@ -88,6 +89,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- **Parts of a repair and the stores: written, not checked** (2 January 2027). A part on a work order asks the stores for it, or leaves the stock of the maintenance department (see [stores](stores.md)); the list of parts shows the number and state of that request. Before, that list showed empty cells.
 - The hospital must enter its equipment and maintenance plans.
 - Launch test repair of 28 December 2026 (EQ1), written and not yet checked on the demo: a fault without a registered machine on the web form "Report a fault". The service already kept such faults (facility requests); no table changed.
 - "Report a fault" is offered to the jobs that hold `m23:create` (nurses, ward managers, maintenance). Giving it to every job is a change of the job rights, not done.

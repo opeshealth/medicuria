@@ -510,7 +510,7 @@ paths:
     post:
       operationId: changeReviewSettings
       summary: Change which jobs review exports, holds and retention
-      description: In force for new requests and written in the audit log. A person who would gain the review by the change is refused. A repeat with the same key changes nothing.
+      description: In force for new requests and written in the audit log. A person who would gain the review by the change is refused. A repeat with the same key changes nothing. Staff sign-in is asked whether anybody holds one of the picked jobs - 422 picked_jobs_without_holder when nobody does, 503 job_holders_unavailable when it cannot be read; nothing is saved then. BY_RIGHT always passes.
       x-permission: m34:activity_all
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:

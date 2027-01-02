@@ -10,7 +10,7 @@
       "get": {
         "operationId": "listM14CssdSets",
         "summary": "Instrument sets",
-        "description": "Sets of this facility, ordered by code, with today's date of the facility database. Permission: m14:read.",
+        "description": "Sets of this facility, ordered by code, with today's date of the facility database. checkAgain is true for a sterile or issued set whose load ran between the last passing biological test and a failed one. Permission: m14:read.",
         "security": [
           {
             "staffBearer": []
@@ -424,7 +424,7 @@
       "post": {
         "operationId": "startM14CssdCycle",
         "summary": "Start a cycle",
-        "description": "The steriliser must be in service, its maintenance not overdue and (setting cssd_daily_test_required, default on) today's daily test passed. Every set must be PACKED; each goes to LOADED. The programme must be one of the setting cssd_programmes. Permission: m14:readiness or m14:intraop. A steriliser runs one cycle at a time (m14_cssd_steriliser_busy, V1075).",
+        "description": "The steriliser must be in service, its maintenance not overdue and (setting cssd_daily_test_required, default on) today's daily test passed. With the setting cssd_failed_biological_test_stops_steriliser (default on), a steriliser whose last biological test failed is refused (422 m14_cssd_biological_test_failed) until a passing test is recorded; the database checks the same (V1991). Every set must be PACKED; each goes to LOADED. The programme must be one of the setting cssd_programmes. Permission: m14:readiness or m14:intraop. A steriliser runs one cycle at a time (m14_cssd_steriliser_busy, V1075).",
         "security": [
           {
             "staffBearer": []
@@ -662,7 +662,7 @@
       "post": {
         "operationId": "decideM14CssdCycle",
         "summary": "Release or fail",
-        "description": "CHECK to RELEASED or FAILED, by a person other than the one who started the cycle, unless the hospital lets one person do both (setting cssd_release_needs_second_person = 0; the database checks the same, V1673). RELEASE needs a passing indicator; its sets become STERILE until today plus the setting cssd_sterile_shelf_life_days, stamped on the cycle. FAIL needs a note and sends every set back to DIRTY. Permission: m14:readiness or m14:intraop.",
+        "description": "CHECK to RELEASED or FAILED, by a person other than the one who started the cycle, unless the hospital lets one person do both (setting cssd_release_needs_second_person = 0; the database checks the same, V1673). RELEASE needs a passing indicator. With the setting cssd_failed_biological_test_stops_steriliser (default on), a steriliser whose last biological test failed is refused (422 m14_cssd_biological_test_failed) until a passing test is recorded; the database checks the same (V1991). FAIL stays possible. The released sets become STERILE until today plus the setting cssd_sterile_shelf_life_days, stamped on the cycle. FAIL needs a note and sends every set back to DIRTY. Permission: m14:readiness or m14:intraop.",
         "security": [
           {
             "staffBearer": []
@@ -828,7 +828,7 @@
       "get": {
         "operationId": "listM14CssdSterilisers",
         "summary": "Sterilisers",
-        "description": "Machines with their daily test, maintenance date and state, and their append-only history. Each machine carries assetRef (its equipment record of M23, or null), heldByMaintenance (boolean) and heldKind (SAFETY_RECALL, OUT_OF_SERVICE_HOLD or null) as maintenance holds it now; a hold only shows and refuses nothing. Permission: m14:read.",
+        "description": "Machines with their daily test, maintenance date and state, and their append-only history. Each machine carries assetRef (its equipment record of M23, or null), heldByMaintenance (boolean) and heldKind (SAFETY_RECALL, OUT_OF_SERVICE_HOLD or null) as maintenance holds it now; a hold only shows and refuses nothing. lastBiologicalTest is PASS, FAIL or null. failedBiologicalTestStops tells whether a failed test stops the machine. toCheckAgain lists the sets of released loads run between the last passing biological test and a failed one (setId, setCode, name, setState or null when sterilised again since, cycle, steriliser) with their operations (caseId, patientRef, procedureCode, roomCode, scheduledStart, state, used); a recalled load leaves the list. Permission: m14:read.",
         "security": [
           {
             "staffBearer": []
@@ -1275,7 +1275,7 @@
       "post": {
         "operationId": "recordM14CssdBiologicalTest",
         "summary": "Biological test",
-        "description": "Records a biological indicator result for a machine. Permission: m14:readiness or m14:intraop.",
+        "description": "Records a biological indicator result for a machine. After FAIL the theatre staff are told, and the holders of m14:configure learn which sets to check again and which were already used in an operation (set codes, days and rooms, no patient); setsToCheck is their number. Permission: m14:readiness or m14:intraop.",
         "security": [
           {
             "staffBearer": []

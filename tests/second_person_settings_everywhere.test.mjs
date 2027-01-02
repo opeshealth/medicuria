@@ -47,6 +47,20 @@ test("new pay rules take the hours of a working month from the setting when they
  assert.match(java("hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java"),/rules\.put\("monthlyHours",/);
  assert.doesNotMatch(read("apps/web/components/hr/pay/data.ts"),/monthlyHours:/);
 });
+test("sharing, backups, links with other systems and installations: on as shipped, stamped on the row, switched off by two people",()=>{
+ const SETS=[["privacy-second-person.json","privacy-core","V014__m32_sharing_and_keeping_periods_by_one_person_are_settings.sql","privacy/PersonRules.java",["disclosure_review","retention_policy"]],
+  ["reliability-second-person.json","reliability-core","V612__m40_backup_and_recovery_steps_by_one_person_are_settings.sql","reliability/FacilitySettings.java",["backup_check","restore","recovery_start","recovery_reopen"]],
+  ["integration-second-person.json","integration-management-core","V405__m35_second_person_of_connections_is_a_setting.sql","integrationmanagement/IntegrationStore.java",["partner","api_publish","mapping","message_review","replay_review","event_type","dead_letter"]],
+  ["fleet-second-person.json","cell-lifecycle-core","V006__m39_second_person_of_installations_is_a_setting.sql","fleet/FacilitySettings.java",["installation_request","installation_check","installation_config","release","installation_move"]]];
+ for(const [file,service,migration,code,keys] of SETS){
+  const v=sql(service,migration),src=java(service+"/src/main/java/org/medicuria/"+code);
+  for(const k of keys){const key=k+"_needs_second_person",s=setting(file,key);assert.equal(s.default,1);assert.equal(s.approval,"two-person");assert.ok(v.includes("'"+key+"'"),key);assert.ok(src.includes('"'+key+'"'),key);}
+  if(service!=="privacy-core")assert.match(v,/CREATE TRIGGER facility_settings_off_needs_two/,service);
+ }
+ // Never a choice: an erasure, the access of an application, the receipt of a fence.
+ assert.match(java("privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java"),/Never here[^*]*erasure/);
+ assert.match(java("cell-lifecycle-core/src/main/java/org/medicuria/fleet/CellFenceService.java"),/must_be_independent/);
+});
 test("every setting of the hospital stands under a topic, and each topic is used",()=>{
  const topics=JSON.parse(read("registers/facility-settings-topics.json")).topics,left=[];
  const shown=new Map(JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")).map(s=>[s.key,s]));

@@ -83,6 +83,7 @@ const READS=[
  [/^nursing\/proxy\/task-reminder-settings$/,[RULES],C+"nursing/NursingTaskReminders.java","","!a.capabilities().contains(CHANGE)"],
  [/^nursing\/proxy\/task-reopen-settings$/,[RULES],C+"nursing/NursingTaskReopenSettings.java","","&&!caps.contains(CHANGE))throw"],
  [/^nursing\/proxy\/ward-round-settings$/,[RULES],C+"nursing/WardRoundJdbc.java","settings(TrustedAccessContext a)","!a.capabilities().contains(READ)&&!a.capabilities().contains(SETTINGS)"],
+ [/^fleet\/proxy\/facility-settings$/,["m39:fleet_read","m39:config_manage","m39:config_approve"],src("cell-lifecycle-core","fleet")+"FacilitySettings.java","view(Actor a)","if(!mayEdit(a))a.require(Perm.FLEET_READ)"],
  [/^nutrition\/proxy\/facility-settings$/,["m26:worklist_read","m26:settings_manage"],src("nutrition-core","nutrition")+"FacilitySettings.java","view(Actor a)","if(!a.grants().contains(Perm.SETTINGS_MANAGE))a.require(Perm.WORKLIST_READ)"],
  [/^offline\/proxy\/facility-settings$/,["m38:sync_read","m38:contract_manage"],src("offline-sync-core","offline")+"FacilitySettings.java","view(Actor a)","if(!a.has(Perm.CONTRACT_MANAGE))a.require(Perm.SYNC_READ)"],
  [/^operations\/proxy\/M14\/config$/,["m14:read","m14:configure","m14:settings_manage","m14:configure_approve"],O+"M14Service.java"," listConfig(","m14:configure_approve"],

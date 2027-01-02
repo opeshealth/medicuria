@@ -109,6 +109,13 @@ public class GovernanceService {
    // Nobody gives themselves the decision: a person who would decide under the new choice, and does not now, cannot make that choice.
    if(decidesAs(a.grants(),decider)!=null&&decidesAs(a.grants(),before.decider())==null)throw new Violation("own_access_forbidden");
    boolean content=r.contentSecondPerson()==null?before.contentSecondPerson():r.contentSecondPerson(),pack=r.packageSecondPerson()==null?before.packageSecondPerson():r.packageSecondPerson();
+   if((before.contentSecondPerson()&&!content||before.packageSecondPerson()&&!pack)&&db.rows("SELECT 1 AS one FROM medicuria_content.second_person_off_requests WHERE revision=? AND content_second_person=? AND package_second_person=? AND requested_by<>?",before.revision(),content,pack,a.id()).isEmpty()){
+    // V564: the first person asks, another person sends the same change. Nothing of this form is saved until then.
+    if(db.jdbc.update("INSERT INTO medicuria_content.second_person_off_requests(cell_id,facility_id,revision,content_second_person,package_second_person,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),before.revision(),content,pack,a.id())!=1)throw new Violation("second_person_required");
+    db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"ASK_OFF",null,"WAITING",before.revision()+1,m("contentSecondPerson",content,"packageSecondPerson",pack));
+    return new Reply(202,view(a,before));
+   }
    int next=r.expectedRevision()+1;
    db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval,governance_decider,content_second_person,package_second_person) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode,decider,content,pack);

@@ -341,7 +341,7 @@ public class PrivacyStore {
    return new Reply(200,Map.of("expired",due.size()));
   });
  }
- /** Approves or refuses a request to share. Needs m32:disclosure_review and never the person who asked. The consent is checked again at this moment. */
+ /** Approves or refuses a request to share. Needs m32:disclosure_review; another person than the one who asked, unless the hospital chose otherwise (V014). The consent is checked again at this moment. */
  public Reply reviewDisclosure(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:disclosure_review");
   if(decision==null)throw new Problem("invalid_decision");
@@ -349,7 +349,8 @@ public class PrivacyStore {
    var d=row("disclosures",actor,id);
    version(d,decision.expectedVersion());
    if(!Set.of("PENDING","REVIEW_REQUIRED").contains(d.get("status")))throw new Problem("invalid_transition");
-   if(actor.id().equals(d.get("requester_id")))throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(d.get("requester_id"));
+   if(alone&&(actor.id().equals(d.get("subject_ref"))||!oneMay(actor,PersonRules.SHARING)))throw new Problem("independent_checker_required");
    if(decision.approve()){
     scopedActive(actor,(UUID)d.get("directive_id"),
      new Disclosure((UUID)d.get("subject_ref"),(UUID)d.get("directive_id"),
@@ -362,6 +363,7 @@ public class PrivacyStore {
     "WHERE id=? AND cell_id=? AND facility_id=?",status,actor.id(),
     decision.approve()?"AUTHORIZED":decision.reason(),id,actor.cell(),actor.facility());
    event(actor,key,"disclosure",id,status,decision.expectedVersion()+1);
+   if(alone)event(actor,key,"disclosure",id,"SHARING_DECIDED_WITHOUT_SECOND_PERSON",decision.expectedVersion()+1);
    return new Reply(200,result("disclosures",actor,id));
   });
  }
@@ -478,7 +480,7 @@ public class PrivacyStore {
    return new Reply(201,result("retention_policies",actor,insertPolicy(actor,key,p)));
   });
  }
- /** Puts a retention rule in force. Needs m32:retention_review and never the person who wrote it. */
+ /** Puts a retention rule in force. Needs m32:retention_review; another person than the one who wrote it, unless the hospital chose otherwise (V014). */
  public Reply activatePolicy(Actor actor,UUID key,UUID id,Version v){
   actor.requireSetting("m32:retention_review");
   if(v==null)throw new Problem("invalid_version");
@@ -486,11 +488,13 @@ public class PrivacyStore {
    var p=row("retention_policies",actor,id);
    version(p,v.expectedVersion());
    if(!"DRAFT".equals(p.get("status")))throw new Problem("invalid_transition");
-   if(actor.id().equals(p.get("creator_id")))throw new Problem("independent_checker_required");
+   boolean alone=actor.id().equals(p.get("creator_id"));
+   if(alone&&!oneMay(actor,PersonRules.KEEPING))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_privacy.retention_policies SET status='ACTIVE',version=version+1,"+
     "reviewer_id=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"retention_policy",id,"ACTIVATE",v.expectedVersion()+1);
+   if(alone)event(actor,key,"retention_policy",id,"KEEPING_PERIOD_WITHOUT_SECOND_PERSON",v.expectedVersion()+1);
    return new Reply(200,result("retention_policies",actor,id));
   });
  }

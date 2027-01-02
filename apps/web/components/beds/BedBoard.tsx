@@ -871,7 +871,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     onRoundRecorded={()=>loadBeds(activeWard.wardId)}
    /></div>}
   {screen==="M04-S04"&&state==="ready"&&activeWard&&bedView!=="rounds"&&<div data-inpatients-drawn="">
-   <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>b.bed).join(" · "):t.noFreeBeds}</p></div>
+   <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>{const words=cleaningWords(b).replace(" · ","");return b.bed+(words?" ("+words+")":"");}).join(" · "):t.noFreeBeds}</p></div>
    {mayNurse&&<WardCarePlans lang={lang} beds={beds} nameOf={id=>patientLabel(who[id],lang)}/>}
    {/* The sheet for the nurses who take over: every bed with a patient and its warning score, seen before it is printed. */}
    <PrintRow><PrintListButton l={lang} title={["Handover sheet","Feuille de relève"]} cols={[["Bed","Lit"],["Patient","Patient"],["Warning score","Score d’alerte"]]}

@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
-import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -137,8 +136,6 @@ public final class FluidBalance {
    time(s,14,e.startedAt());time(s,15,e.endedAt());
    s.executeUpdate();
   }
-  // The command audit, in the transaction of the change: without its record the change is not saved.
-  SafetyAudit.record(c,a,patient,"M04","fluid_balance.recorded",e.command(),"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,id);
  }
 }

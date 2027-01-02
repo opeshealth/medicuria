@@ -1432,6 +1432,7 @@ public final class ImagingJdbc {
    exec(c,"INSERT INTO imaging_price_requests (tenant_id,facility_id,price_request_id,command_id,charge_code,proposed_minor,reason,requested_by,requested_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,chargeCode,proposedMinor,reason.strip(),a.actorId(),java.sql.Timestamp.from(now),ref);
    outbox(c,a,ref,id,1,"imaging.price_change_requested",command,m("priceRequestId",id.toString(),"chargeCode",chargeCode,"proposedMinor",proposedMinor,"reason",reason.strip(),"requestedBy",a.actorId().toString()));
+   audit(c,a,null,"m12.price.change_requested",command,ref);
    return new Result(id,false);
   });
  }

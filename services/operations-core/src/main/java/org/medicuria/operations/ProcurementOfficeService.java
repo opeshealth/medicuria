@@ -250,11 +250,12 @@ public final class ProcurementOfficeService {
   return q(a, page.sql("invoiceRef,purchaseRef,supplierTitle", "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
-    // Received value: from the match when there is one, else from the goods accepted so far at the order price; empty while nothing arrived.
-    + "o.amount_minor AS \"orderedMinor\",COALESCE(m.accepted_minor,(SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)::numeric*l.unit_price_minor)::bigint"
+    // Received value: the goods accepted less those refused later, at the order price, also after the match. Only a match without receipt lines (an older
+    // order) gives its own figure; empty while nothing arrived.
+    + "o.amount_minor AS \"orderedMinor\",COALESCE((SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)::numeric*l.unit_price_minor)::bigint"
     + " FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
     + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
-    + " WHERE rl.cell_id=v.cell_id AND rl.facility_id=v.facility_id AND rl.item_id=v.item_id)) AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
+    + " WHERE rl.cell_id=v.cell_id AND rl.facility_id=v.facility_id AND rl.item_id=v.item_id),m.accepted_minor) AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
     + "CASE WHEN m.match_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"
     + " AND f.subject_id=v.item_id AND f.form_kind='INVOICE_MATCH' AND f.fields->>'outcome'='MATCHED') THEN 'MATCHED'"
     + " WHEN EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id"
@@ -366,7 +367,7 @@ public final class ProcurementOfficeService {
     + " GROUP BY i.id,i.fields->>'title',i.status ORDER BY i.fields->>'title' LIMIT ?", soon, a.cell(), a.facility(), limit);
   });
  }
- /** Three-way position per ordered requisition, judged against the match_tolerance_percent setting. */
+ /** Three-way position per ordered requisition, judged against the match_tolerance_percent setting. A match counts whether it was made on the invoice page or on the order. */
  public List<Map<String, Object>> threeWay(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
   return store.scoped(a, () -> {
@@ -377,7 +378,10 @@ public final class ProcurementOfficeService {
      + " JOIN medicuria_operations.procurement_lines l ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
      + " WHERE rl.cell_id=i.cell_id AND rl.facility_id=i.facility_id AND rl.item_id=i.id),0) AS \"acceptedMinor\","
      + "v.amount_minor AS \"invoiceMinor\",v.currency,"
-     + "CASE WHEN m.match_id IS NULL THEN 'WAITING' ELSE 'MATCHED' END AS matchState"
+     + "CASE WHEN m.match_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id"
+     + " AND f.subject_id=o.item_id AND f.form_kind='INVOICE_MATCH' AND f.fields->>'outcome'='MATCHED') THEN 'MATCHED'"
+     + " WHEN EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id"
+     + " AND f.subject_id=o.item_id AND f.form_kind='INVOICE_MATCH') THEN 'DIFFERENCE' ELSE 'WAITING' END AS matchState"
      + " FROM medicuria_operations.procurement_orders o JOIN medicuria_operations.items i"
      + "  ON i.cell_id=o.cell_id AND i.facility_id=o.facility_id AND i.id=o.item_id"
      + " LEFT JOIN medicuria_operations.procurement_invoices v ON v.cell_id=o.cell_id AND v.facility_id=o.facility_id AND v.item_id=o.item_id"

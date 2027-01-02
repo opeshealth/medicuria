@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
-import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -72,8 +71,6 @@ public final class DischargePlan {
     t,f,encounter,rev,p.command(),patient,p.plannedDate(),go,med,fu,aw,a.actorId(),now)){s.executeUpdate();}
   try(PreparedStatement s=ps(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'discharge_plan',?,?,'discharge.plan_recorded',1,?,'{}'::jsonb)",
     t,f,UUID.randomUUID(),encounter,(long)rev,p.command())){s.executeUpdate();}
-  // The command audit, in the transaction of the change: without its record the change is not saved.
-  SafetyAudit.record(c,a,patient,"M04","discharge.plan_recorded",p.command(),"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,rev);
  }
 }

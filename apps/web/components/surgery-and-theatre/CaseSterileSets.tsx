@@ -34,7 +34,7 @@ export function CaseSterileSets({caseId,lang,canReserve=true}:{caseId:string;lan
    :<>{pick(lang,"No sterile set is free now. Sterilisation must release a load first: ","Aucune boîte stérile n’est libre. La stérilisation doit d’abord libérer une charge : ")}<Link href={THEATRE_ROUTES.sets}>{w("Instrument sets")}</Link></>}</p>}
   {canReserve&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"||offered.length===0} onClick={()=>setCommand(newCommand())}><Scissors aria-hidden="true"/><span>{w("Reserve a sterile set")}</span></button></div>}
   {command&&<FormDialog title={w("Reserve a sterile set")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setCommand(null)}
-   fields={[{name:"set",label:w("Set"),type:"select",required:true,options:offered.map(s=>[s.setId,s.code+" · "+s.name+" · "+s.sterileUntil] as [string,string])}]}
+   fields={[{name:"set",label:w("Set"),type:"select",required:true,options:offered.map(s=>[s.setId,s.code+" · "+s.name+" · "+s.sterileUntil+(s.checkAgain?" · "+pick(lang,"TO CHECK AGAIN: biological test failed","À REVÉRIFIER : test biologique échoué"):"")] as [string,string])}]}
    onSubmit={async v=>{
     const s=offered.find(x=>x.setId===v.set);if(!s)return pick(lang,"Choose a sterile set.","Choisissez une boîte stérile.");
     const err=await post("cases/"+encodeURIComponent(caseId)+"/sets",{commandId:command,setId:s.setId,expectedVersion:s.version});

@@ -18,10 +18,10 @@ type Values={/** Absent from a service of an earlier release. */governanceDecide
 const W={
  en:{title:"Clinical rules and reviews",sub:"Who writes and approves the prescribing rule package, and how long reviews stay valid. Two different people always review it.",
   loading:"Reading the clinical settings",failed:"The clinical settings could not be read.",denied:"Your job cannot read these settings. The hospital director, the facility administrator or the IT administrator can.",
-  notAllowed:"You may not change these settings. The hospital director, the facility administrator or the IT administrator can.",save:"Save clinical settings",saved:"Saved. The new settings apply now.",stale:"Someone else changed these settings. The latest values are shown; check them and save again."},
+  notAllowed:"You may not change these settings. The hospital director, the facility administrator or the IT administrator can.",save:"Save clinical settings",saved:"Saved. The new settings apply now.",asked:"Asked. It applies after another person saves the same change here. Nothing has changed yet.",waits:"You already asked for this. Another person must save the same change.",stale:"Someone else changed these settings. The latest values are shown; check them and save again."},
  fr:{title:"Règles et revues cliniques",sub:"Qui rédige et approuve les règles de prescription, et la durée de validité des revues. Deux personnes différentes la revoient toujours.",
   loading:"Lecture des paramètres cliniques",failed:"Les paramètres cliniques n’ont pas pu être lus.",denied:"Votre poste ne peut pas lire ces paramètres. Le directeur de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique le peut.",
-  notAllowed:"Vous ne pouvez pas modifier ces paramètres. Le directeur de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique le peut.",save:"Enregistrer les paramètres cliniques",saved:"Enregistré. Les nouveaux paramètres s’appliquent maintenant.",stale:"Quelqu’un d’autre a modifié ces paramètres. Les dernières valeurs sont affichées ; vérifiez-les et enregistrez à nouveau."},
+  notAllowed:"Vous ne pouvez pas modifier ces paramètres. Le directeur de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique le peut.",save:"Enregistrer les paramètres cliniques",saved:"Enregistré. Les nouveaux paramètres s’appliquent maintenant.",asked:"Demandé. Le changement s’applique quand une autre personne enregistre la même modification ici. Rien n’a encore changé.",waits:"Vous l’avez déjà demandé. Une autre personne doit enregistrer la même modification.",stale:"Quelqu’un d’autre a modifié ces paramètres. Les dernières valeurs sont affichées ; vérifiez-les et enregistrez à nouveau."},
 } as const;
 const within=(v:string,max:number)=>/^[0-9]{1,4}$/.test(v)&&Number(v)>=1&&Number(v)<=max;
 
@@ -46,7 +46,8 @@ export function GovernanceSettingsForm({locale}:{locale:Locale}){
   e.preventDefault();if(busy||!ready)return;setBusy(true);setMsg(null);
   const r=await call<Values>("POST","governance/settings",{body:{competencyMaxDays:Number(competency),approvalMaxDays:Number(approval),expectedRevision:read.revision,rulePackageApproval:mode,...(decider?{governanceDecider:decider}:{}),...(content===undefined?{}:{contentSecondPerson:content}),...(pack===undefined?{}:{packageSecondPerson:pack})}});
   setBusy(false);
-  if(r.ok){setMsg({ok:true,text:t.saved});await load();return;}
+  if(r.ok){setMsg({ok:true,text:r.status===202?t.asked:t.saved});await load();return;}
+  if(r.code==="second_person_required"){setMsg({ok:false,text:t.waits});return;}
   if(r.code==="stale_version"){setMsg({ok:false,text:t.stale});await load();return;}
   setMsg({ok:false,text:r.code!=="own_access_forbidden"&&(r.status===401||r.status===403)?t.notAllowed:translate(locale,errorKey(r.code))});
  };

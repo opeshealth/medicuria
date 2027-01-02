@@ -24,6 +24,7 @@ const OPS="operations-core/src/main/java/org/medicuria/operations/FacilitySettin
 const RECORDS={analytics:["analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java","Change"],"billing-and-cashier":[OPS,"Change"],"blood-bank":[OPS,"Change"],operations:[OPS,"Change"],
  hr:["hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java","Change"],integrations:["integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java","SettingChange"],
  nutrition:["nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java","Change"],offline:["offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java","Change"],
+ fleet:["cell-lifecycle-core/src/main/java/org/medicuria/fleet/FacilitySettings.java","Change"],
  privacy:["privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java","Change"],programmes:["programmes-core/src/main/java/org/medicuria/programmes/FacilitySettings.java","Change"],
  reliability:["reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java","Change"]};
 const proxyOf=address=>address.split("/")[2],route=name=>read(`apps/web/app/api/${name}/proxy/[...segments]/route.ts`);

@@ -19,6 +19,7 @@ export const SERVICES:Service[]=[
  {id:"content",url:"/api/content/proxy/governance/settings/history",module:"M30",en:"Clinical review",fr:"Validation clinique",log:/^m30[.]content[|]/,noReason:true},
  {id:"integration",url:"/api/integrations/proxy/facility-settings/history",module:"M35",en:"Links with other systems",fr:"Liens avec d’autres systèmes",log:/^m35[.]integration[|]/},
  {id:"offline",url:"/api/offline/proxy/facility-settings/history",module:"M38",en:"Offline work",fr:"Travail hors ligne",log:/^m38[.]offline[|]/},
+ {id:"fleet",url:"/api/fleet/proxy/facility-settings/history",module:"M39",en:"Installations",fr:"Installations",log:/^m39[.]fleet[|]/},
  {id:"reliability",url:"/api/reliability/proxy/facility-settings/history",module:"M40",en:"Server and backups",fr:"Serveur et sauvegardes",log:/^m40[.]reliability[|]/},
  {id:"programmes",url:"/api/programmes/proxy/facility-settings/history",module:"PROGRAMMES",en:"Health programmes",fr:"Programmes de santé",log:/^programmes[.]exchange[|]/},
  {id:"portal",url:"/api/patient-portal/proxy/admin/settings/history",module:"M18",en:"Patient portal",fr:"Portail patient",log:/^m18[.]portal[|]/}

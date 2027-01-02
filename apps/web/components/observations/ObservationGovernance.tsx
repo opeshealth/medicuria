@@ -17,8 +17,9 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {handoffText,observationReason} from "../../lib/observations/source-reasons.mjs";
 import {DISCARD_REASONS,RELEASE_REASONS} from "../../lib/observations/resolution-reasons";
 import {MEASUREMENT_CHOICES,unitsOf} from "../../lib/observations/measurement-choices.mjs";
+import {confirmEnding} from "../ui/confirm-ending";
 
-/** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
+/** M06 reviewed-policy governance and quarantine panels. A number is typed by a clinician or taken over from a published sheet by two people; none is defaulted here.
  * The record service enforces who may decide (one or two people for a rule: workflow rule observation.policy_second_person). Denied roles see a neutral denied state. */
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"conflict"|"refused"|"unavailable"|"invalid";
 type Shown=Exclude<Phase,"idle"|"ready">;
@@ -153,6 +154,60 @@ export function QuarantineQueue(){
  </section>;
 }
 
+type StandardLimit={code:string;unit:string;lower:string|null;upper:string|null;ageFromMonths:number|null;ageToMonths:number|null;sourceRef:string};
+type StandardSource={sourceRef:string;title:string;year:string;url:string};
+const STANDARD={
+ en:{title:"Standard critical limits, to be confirmed by the medical director",note:"Not in force: no alert is raised with them yet. They are the high-risk signs of a published triage sheet, made for the first look at a patient. Choose the lines that suit your hospital and send them; another person then activates them. A limit your hospital entered is never replaced.",
+  choose:"Choose",when:"Critical when",age:"Age",source:"Source",below:"below",above:"above",or:"or",months:"months",years:"years",over:"and over",to:"to under",send:"Send the chosen lines for approval",sent:"Sent. Another person must activate them.",part:"Not all lines were sent. The ones still listed were not sent.",unread:"The standard limits could not be read."},
+ fr:{title:"Limites critiques standard, à confirmer par le directeur médical",note:"Pas en vigueur : elles ne déclenchent encore aucune alerte. Ce sont les signes à haut risque d’une fiche de triage publiée, faite pour le premier regard sur un patient. Choisissez les lignes qui conviennent à votre hôpital et envoyez-les ; une autre personne les active ensuite. Une limite saisie par votre hôpital n’est jamais remplacée.",
+  choose:"Choisir",when:"Critique si",age:"Âge",source:"Source",below:"inférieur à",above:"supérieur à",or:"ou",months:"mois",years:"ans",over:"et plus",to:"à moins de",send:"Envoyer les lignes choisies pour approbation",sent:"Envoyé. Une autre personne doit les activer.",part:"Toutes les lignes n’ont pas été envoyées. Celles encore affichées ne l’ont pas été.",unread:"Les limites standard n’ont pas pu être lues."}} as const;
+/** Published critical limits until the hospital has confirmed its own. The service lists them; each chosen line becomes an ordinary proposal. */
+function StandardLimits({lang,waiting,done}:{lang:"en"|"fr";/** What waits for a decision: when it changes, the list is read again. */waiting:unknown;done:()=>Promise<void>}){
+ const x=STANDARD[lang];
+ const [found,setFound]=useState<{limits:StandardLimit[];sources:StandardSource[]}|null>(null),[failed,setFailed]=useState(false),[off,setOff]=useState<string[]>([]),[said,setSaid]=useState<""|"sent"|"part">(""),[busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{
+  try{
+   const r=await fetch("/api/clinical/observation-governance/critical-limits/standard",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(r.status===401||r.status===403){setFound(null);setFailed(false);return;} // the page itself says so
+   const j=r.status===200?await r.json():null;
+   if(!j||!Array.isArray(j.limits)||!Array.isArray(j.sources))throw new Error("shape");
+   setFound(j);setFailed(false);
+  }catch{setFailed(true);}
+ },[]);
+ useEffect(()=>{void load();},[load,waiting]);
+ const key=(l:StandardLimit)=>[l.code,l.unit,l.ageFromMonths,l.ageToMonths].join("|");
+ const chosen=(found?.limits??[]).filter(l=>!off.includes(key(l)));
+ const span=(m:number)=>m<12?m+" "+x.months:m/12+" "+x.years;
+ const age=(l:StandardLimit)=>l.ageFromMonths===null||l.ageToMonths===null?t[lang].everyAge:l.ageToMonths>=1800?span(l.ageFromMonths)+" "+x.over:span(l.ageFromMonths)+" "+x.to+" "+span(l.ageToMonths);
+ const critical=(l:StandardLimit)=>[l.lower!==null&&x.below+" "+l.lower,l.upper!==null&&x.above+" "+l.upper].filter(Boolean).join(" "+x.or+" ")+" "+l.unit;
+ const name=(c:string)=>MEASUREMENT_CHOICES.find(m=>m.code===c)?.[lang]??c;
+ const send=async()=>{
+  setBusy(true);setSaid("");let all=true;
+  for(const l of chosen){
+   const body:Record<string,unknown>={kind:"CRITICAL",code:l.code,unit:l.unit,sourceRef:l.sourceRef};
+   if(l.lower!==null)body.lower=l.lower;
+   if(l.upper!==null)body.upper=l.upper;
+   if(l.ageFromMonths!==null&&l.ageToMonths!==null){body.ageFromMonths=l.ageFromMonths;body.ageToMonths=l.ageToMonths;}
+   const intent=requestIntent("POST","observation-governance/policies",body);
+   try{
+    const r=await post("/api/clinical/observation-governance/policies",{commandId:clientIntents.id(intent),...body});
+    clientIntents.settle(intent,r.status);
+    if(r.status!==200){all=false;break;}
+   }catch{all=false;break;}
+  }
+  await load();await done();setSaid(all?"sent":"part");setBusy(false);
+ };
+ if(failed)return <StateMessage kind="error" message={x.unread} onRetry={()=>{void load();}} lang={lang}/>;
+ const word=said&&<p role={said==="part"?"alert":"status"}>{x[said]}</p>;
+ if(!found||!found.limits.length)return word||null;
+ return <section aria-label={x.title} data-standard-vital-limits=""><h3>{x.title}</h3><p role="note">{x.note}</p>
+  <div className="syn-m06-scroll"><table className="list-rows"><caption className="visually-hidden">{x.title}</caption><thead><tr><th scope="col">{x.choose}</th><th scope="col">{t[lang].code}</th><th scope="col">{x.age}</th><th scope="col">{x.when}</th><th scope="col">{x.source}</th></tr></thead>
+   <tbody>{found.limits.map(l=>{const k=key(l),s=found.sources.find(y=>y.sourceRef===l.sourceRef);return <tr key={k}>
+    <td><input type="checkbox" aria-label={x.choose+": "+name(l.code)+", "+age(l)} checked={!off.includes(k)} disabled={busy} onChange={()=>setOff(o=>o.includes(k)?o.filter(y=>y!==k):[...o,k])}/></td>
+    <td>{name(l.code)}</td><td>{age(l)}</td><td>{critical(l)}</td><td>{s?<a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>:l.sourceRef}</td></tr>;})}</tbody></table></div>
+  {word}
+  <button type="button" className="button button-secondary" disabled={busy||!chosen.length} onClick={()=>{void send();}}><Send aria-hidden="true"/>{x.send} ({chosen.length})</button></section>;
+}
 /** Reference limits for each kind of reading: propose a version, then approve, reject or retire it. The service decides who may approve. */
 export function PolicyReview(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
@@ -232,7 +287,7 @@ export function PolicyReview(){
      <input aria-label={x.note} value={notes[p.policyId]??""} maxLength={512} onChange={e=>setNotes(n=>({...n,[p.policyId]:e.target.value}))}/>
      {p.status==="PROPOSED"&&<><button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"activate");}}><Check aria-hidden="true"/>{x.activate}</button>
       <button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"reject");}}><X aria-hidden="true"/>{x.rejectP}</button></>}
-     {p.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>;
+     {p.status==="ACTIVE"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void confirmEnding(lang,x.retire,measurement(p.code)+" · "+stateLabel(p.kind,lang)+" · "+x.version+" "+p.version,lang==="fr"?"Cette limite n’est plus appliquée aux mesures tant qu’une autre version n’est pas approuvée.":"This limit is no longer applied to readings until another version is approved.").then(yes=>{if(yes)void decide(p.policyId,"retire");})}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>;
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-p-h" data-real-screen-id="M06-S03">
   <header><h2 id="m06-p-h">{x.pTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   {/* The action of the page stands at its top, above the lists; the form opens in front. */}
@@ -243,6 +298,7 @@ export function PolicyReview(){
   <div role="status" aria-live="polite" data-clinical-status={phase}>{SHOWN.includes(phase)?"":x[phase as Shown]}{msg&&<span> {msg}</span>}</div>
   {waiting&&waiting.length===0&&<p>{x.noneWaiting}</p>}
   {waiting&&waiting.length>0&&table(x.waiting,waiting)}
+  {waiting&&<StandardLimits lang={lang} waiting={waiting} done={readWaiting}/>}
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>
    {/* Typed, with the known codes offered: a rule written earlier under another code must still be found and retired. */}
    <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" list="m06-measurements" onChange={e=>setLookup(e.target.value)}/></label>

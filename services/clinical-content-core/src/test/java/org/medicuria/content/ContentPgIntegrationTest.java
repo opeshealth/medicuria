@@ -545,7 +545,10 @@ class ContentPgIntegrationTest {
   UUID v=drugVersion();
   Actor one=a(authorId,Perm.FORM_EDIT,Perm.FORM_APPROVE,Perm.FORM_READ),boss=a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY,Perm.GOV_READ,Perm.FORM_EDIT,Perm.FORM_APPROVE);
   Map<String,Object> before=submitted(one,"SP-BEFORE",v);
-  new GovernanceService(db).putSettings(boss,k(),new GovernanceService.SettingsRequest(1096,366,0,null,null,false,null));
+  var gov=new GovernanceService(db);var off=new GovernanceService.SettingsRequest(1096,366,0,null,null,false,null);Actor asks=a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY,Perm.GOV_READ);
+  assertEquals(202,gov.putSettings(asks,k(),off).status(),"the first person only asks");
+  assertEquals("second_person_required",code(()->gov.putSettings(asks,k(),off)));
+  assertEquals(200,gov.putSettings(boss,k(),off).status());
   assertEquals("approver_must_be_independent",code(()->formulary.decide(one,k(),id(before),new FormularyService.Decision(ver(before),true,null))),"an older record keeps its rule");
   Map<String,Object> after=submitted(one,"SP-AFTER",v);
   assertEquals("APPROVED",body(ok(formulary.decide(one,k(),id(after),new FormularyService.Decision(ver(after),true,null)))).get("status"));

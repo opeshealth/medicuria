@@ -7,7 +7,6 @@ import java.time.ZoneOffset;
 import java.util.*;
 import org.medicuria.facility.api.VisitDoctor;
 import org.medicuria.facility.api.VisitDoctorReads;
-import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -168,8 +167,6 @@ public final class StayDetails {
     t,f,encounter,rev,ch.command(),patient,reason,ch.responsibleDoctor(),diet,allergies,ch.resuscitationStatus(),prescriber,a.actorId(),now,beside)){s.executeUpdate();}
   try(PreparedStatement s=ps(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'stay_details',?,?,'stay.details_changed',1,?,'{}'::jsonb)",
     t,f,UUID.randomUUID(),encounter,(long)rev,ch.command())){s.executeUpdate();}
-  // The command audit, in the transaction of the change: without its record the change is not saved.
-  SafetyAudit.record(c,a,patient,"M04","stay.details_changed",ch.command(),"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,rev);
  }
 }

@@ -38,10 +38,14 @@ Lets work go on when the internet or the server cannot be reached, then brings t
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `conflict_reasons` | Reasons for a conflict decision | `[{"code": "CLINICAL_REVIEW", "en": "Clinical review", "fr...` | on a page |
+| `device_second_person_required` | A second person confirms a new device (1 = yes, 0 = no) | `1` | on a page |
 | `device_session_minutes` | Longest time a device works without the server, in minutes (also suggested when it is registered) | `480` | on a page |
 | `device_stale_minutes` | Minutes without contact before a device is shown as stale | `60` | on a page |
+| `entry_second_person_required` | A second person confirms offline entries and settles conflicts (1 = yes, 0 = no) | `1` | on a page |
 | `mobile.outsideUpdates` | Phone apps fetch new versions from the app builder's servers abroad | off | at installation |
 | `mobile.pausedForm.ttlHours` | Hours a paused form is kept on a staff phone before it is erased | `12` | at installation |
+| `move_second_person_required` | A second person approves moving a record to another site (1 = yes, 0 = no) | `1` | on a page |
+| `rules_second_person_required` | A second person approves the rules for offline work (1 = yes, 0 = no) | `1` | on a page |
 | `web.staffAppDownload` | Address of the staff app offered on the sign-in page | a download address, given at installation | at installation |
 
 How settings work: [configuration](../04-configuration.md).

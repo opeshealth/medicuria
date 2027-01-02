@@ -20,11 +20,12 @@ export function expiredLines(stock,moves,today){
 }
 /** How many may be proposed now: beyond the movements the service lists, a line already waiting could not be recognised and would be proposed twice. */
 export const roomFor=moves=>Math.max(0,Math.min(AT_ONCE,MOVES_READ-moves.filter(m=>s(m.status)==="PROPOSED").length));
-/** The removals another person proposed for expired batches: what `me` may approve together. A line for more than what is left is decided on its own. */
+/** The removals another person proposed for expired batches: what `me` may approve together. A line for more than what is left is decided on its own, and so is a
+ * controlled medicine: its witness confirms each destruction with their own PIN (witnessNeeded, from the service). */
 export function expiredToApprove(moves,stock,today,me){
  const held=new Map(stock.map(b=>[key(b),b]));
  return moves.filter(m=>{const b=held.get(key(m));
-  return s(m.status)==="PROPOSED"&&s(m.movementType)==="ADJUST_OUT"&&me!==null&&s(m.proposedBy).toLowerCase()!==s(me).toLowerCase()&&b&&isExpired(b,today)&&num(m.quantity)<=num(b.available);});
+  return s(m.status)==="PROPOSED"&&s(m.movementType)==="ADJUST_OUT"&&m.witnessNeeded!==true&&me!==null&&s(m.proposedBy).toLowerCase()!==s(me).toLowerCase()&&b&&isExpired(b,today)&&num(m.quantity)<=num(b.available);});
 }
 /** A failure that every next line would meet too. */
 const STOPS=new Set(["permission_denied","busy","signed_out","module_not_authorized","cell_not_integrated","reason_not_configured","movement_reasons_not_configured","facility_zone_not_configured"]);
@@ -39,4 +40,6 @@ export async function sendEach(post,items,commandOf,onStep){
  return {done,failed,stopped:false};
 }
 export const removalOf=(b,reasonCode,source)=>["movements",{movementType:"ADJUST_OUT",batchId:s(b.batchId).toLowerCase(),locationCode:s(b.locationCode),quantity:String(+num(b.available).toFixed(4)),sourceRef:source,reasonCode}];
+/** The waiting destructions that need a witness, one at a time. */
+export const waitingForWitness=moves=>moves.filter(m=>s(m.status)==="PROPOSED"&&m.witnessNeeded===true);
 export const approvalOf=m=>["movements/"+s(m.movementId).toLowerCase()+"/decision",{approve:true,note:null}];

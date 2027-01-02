@@ -155,10 +155,11 @@ test("papers write quantities, places and dates as people read them, in both lan
 test("the controlled register names who received a delivery and who approved it, never one person twice",()=>{
  const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
  const d={today:"2026-12-25",soonDays:90,med:()=>"DIAZEPAM",person:()=>"Test Patient",staff:id=>({t:"Technician",p:"Pharmacist"})[id],clock:v=>v,register:{from:"2026-12-01",to:"2026-12-25",medicines:[{productCode:"D",unit:"UNIT",opening:"0",closing:"35",lines:[
-  {batchNo:"B1",at:"2026-12-25",entryType:"RECEIPT",change:"40",actorId:"p",proposedBy:"t",witnessId:"p",balance:"40"},
+  {batchNo:"B1",at:"2026-12-25",entryType:"RECEIPT",change:"40",actorId:"p",proposedBy:"t",decidedBy:"p",balance:"40"},
   {batchNo:"B1",at:"2026-12-25",entryType:"DISPENSE",patientRef:"x",change:"-5",actorId:"p",witnessId:"t",balance:"35"}]}]}};
  const rows=docTable("controlled",d).rows;
- assert.deepEqual(rows[1].slice(4,6),["Technician","Pharmacist"]);assert.deepEqual(rows[2].slice(4,6),["Pharmacist","Technician"]);
+ // By, approved by, witness: three columns. Who approved a delivery is never printed as its witness.
+ assert.deepEqual(rows[1].slice(4,7),["Technician","Pharmacist","Témoin non enregistré · Witness not recorded"]);assert.deepEqual(rows[2].slice(4,7),["Pharmacist","—","Technician"]);
 });
 test("a count of one medicine is named by the medicine, a shelf by its name, in the language of the reader",()=>{
  const P="apps/web/components/pharmacy/",{countScope}=loader()(P+"drawn/prints-data.ts"),code="90C362D8-C6C0-4145-8EC6-701A99553E88",med=c=>c===code?"DOLIPRANE":String(c);

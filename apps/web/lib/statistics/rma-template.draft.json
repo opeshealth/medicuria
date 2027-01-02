@@ -229,7 +229,7 @@
         {"id": "fin_payers", "label": {"en": "Amount charged to payers ({currency})", "fr": "Montant mis à la charge des tiers payants ({currency})"},
          "source": {"area": "finance", "indicator": "finance.payer_allocated_amount", "breakdown": {"currency": "HOSPITAL"}}},
         {"id": "fin_staff_in_post", "label": {"en": "Staff in post at the end of the month", "fr": "Personnel en poste en fin de mois"},
-         "source": null}
+         "source": {"area": "staff", "indicator": "staff.in_post"}}
       ]
     }
   ],

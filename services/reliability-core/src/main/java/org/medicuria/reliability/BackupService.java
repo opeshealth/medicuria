@@ -48,7 +48,7 @@ public class BackupService {
   return b;
  }
  /**
-  * Records the result of every check of a backup. Needs the verify right and never the person who recorded it. For integrity the digest given must equal
+  * Records the result of every check of a backup. Needs the verify right; another person than the one who recorded it, unless the hospital chose otherwise (V612). For integrity the digest given must equal
   * the recorded one; saying "passed" is not enough.
   */
  public Reply verify(Actor a,UUID cmd,UUID id,Verification v){
@@ -58,7 +58,8 @@ public class BackupService {
   return db.command(a,cmd,"BACKUP_VERIFY|"+id,v,()->{
    Map<String,Object> b=db.rows("SELECT * FROM medicuria_reliability.backups WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(!"RECORDED".equals(b.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(b.get("recordedBy")))throw new Violation("verifier_must_be_independent");
+   boolean alone=a.id().equals(b.get("recordedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"backup_check_needs_second_person"))throw new Violation("verifier_must_be_independent");
    boolean all=true;
    for(Check c:v.checks()){
     String result=c.result();
@@ -71,7 +72,7 @@ public class BackupService {
    }
    String to=all?"VERIFIED":"VERIFICATION_FAILED";
    db.jdbc.update("UPDATE medicuria_reliability.backups SET status=?,verified_by=?,version=version+1 WHERE id=?",to,a.id(),id);
-   db.audit(a,cmd,"BACKUP",id,all?"VERIFY":"VERIFY_FAILED","RECORDED",to,((Number)b.get("version")).longValue()+1,m());
+   db.audit(a,cmd,"BACKUP",id,(all?"VERIFY":"VERIFY_FAILED")+(alone?"_WITHOUT_SECOND_PERSON":""),"RECORDED",to,((Number)b.get("version")).longValue()+1,m());
    return new Reply(200,view(id));
   });
  }

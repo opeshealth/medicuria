@@ -120,7 +120,7 @@ public class AuditPlatform{
     case "idempotency_collision","stale_version","invalid_transition","stale_source_sequence",
        "audit_attestation_required","audit_chain_invalid","active_legal_hold",
        "export_expired","export_range_incomplete"->HttpStatus.CONFLICT;
-    case "db_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied",ReviewHolders.UNREAD->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",e.code()));

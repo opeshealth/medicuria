@@ -51,12 +51,12 @@ test("a log line that names its setting is shown with the name of the setting an
  for(const lang of ["en","fr"])for(const a of ["CHANGE","CHANGED","PROPOSE","APPROVE","REJECT"]){const s=speak("SETTING_"+a+"__MIN_REST_HOURS",lang);assert.deepEqual(s.unknown,[],a);assert.doesNotMatch(s.text,/_|rest/i);}
  // The relay is told, for each of these services, which column of the row holds the setting.
  const src=JSON.parse(read("services/audit-relay/config/sources.json")).sources;
- assert.deepEqual(src.filter(s=>s.setting).map(s=>s.key).sort(),["m24.hr","m26.nutrition","m28.analytics","m38.offline","m40.reliability","ops.facility-settings","programmes.exchange"]);
+ assert.deepEqual(src.filter(s=>s.setting).map(s=>s.key).sort(),["m24.hr","m26.nutrition","m28.analytics","m38.offline","m39.fleet","m40.reliability","ops.facility-settings","programmes.exchange"]);
 });
 test("the web lets each question through, with these filters and no other",async()=>{
  const from="2026-12-01T23:00:00.000Z",to="2026-12-26T23:00:00.000Z",ask=id=>new URL(H.serviceUrl(service(id),A,{from,to},50),"http://x").searchParams;
  const policy=m=>import("../apps/web/lib/"+m+"/proxy-policy.ts");
- for(const id of ["hr","nutrition","analytics","offline","reliability","content"]){
+ for(const id of ["hr","nutrition","analytics","offline","fleet","reliability","content"]){
   const p=await policy(id),path=id==="content"?"governance/settings/history":"facility-settings/history";
   assert.equal(p.isAllowed("GET",path),true,id);
   assert.deepEqual([...p.safeQuery(ask(id),path).keys()].sort(),["from","limit","offset","staff","to"],id);assert.equal(p.safeQuery(new URLSearchParams("facility=1"),path),null);
@@ -66,7 +66,7 @@ test("the web lets each question through, with these filters and no other",async
  assert.match(read("apps/web/app/api/operations/proxy/[...segments]/route.ts"),/extraGet\.push\(\/\^facility-settings\\\/history\$\/\)/);
 });
 test("each service reads its own table with the right that opens its settings, and keeps to the hospital of the session",()=>{
- const J=[["hr-payroll-core","hr","SettingHistory","ROSTER_READ"],["nutrition-core","nutrition","SettingHistory","WORKLIST_READ"],["analytics-core","analytics","SettingHistory","STAT_READ"],["offline-sync-core","offline","SettingHistory","SYNC_READ"],["programmes-core","programmes","SettingHistory","CONNECTION_READ"],["reliability-core","reliability","SettingHistory","HEALTH_READ"],["clinical-content-core","content","SettingHistory","GOV_SETTINGS"],["integration-management-core","integrationmanagement","SettingHistory","m35:read"],["portal-core","portal","SettingHistory","m18:portal_settings"],["operations-core","operations","FacilitySettingHistory","readPermission"]];
+ const J=[["hr-payroll-core","hr","SettingHistory","ROSTER_READ"],["nutrition-core","nutrition","SettingHistory","WORKLIST_READ"],["analytics-core","analytics","SettingHistory","STAT_READ"],["offline-sync-core","offline","SettingHistory","SYNC_READ"],["cell-lifecycle-core","fleet","SettingHistory","FLEET_READ"],["programmes-core","programmes","SettingHistory","CONNECTION_READ"],["reliability-core","reliability","SettingHistory","HEALTH_READ"],["clinical-content-core","content","SettingHistory","GOV_SETTINGS"],["integration-management-core","integrationmanagement","SettingHistory","m35:read"],["portal-core","portal","SettingHistory","m18:portal_settings"],["operations-core","operations","FacilitySettingHistory","readPermission"]];
  for(const [dir,pkg,name,right] of J){
   const src=read(`services/${dir}/src/main/java/org/medicuria/${pkg}/${name}.java`);
   assert.ok(src.includes(right),dir);assert.match(src,/cell_id=\? AND \w\.facility_id=\?/,dir);assert.match(src,/scoped\(a,/,dir);assert.doesNotMatch(src,/INSERT|UPDATE |DELETE/,dir);

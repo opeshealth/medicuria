@@ -105,13 +105,18 @@ From the settings register.
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `credit_decision_jobs` | Jobs that decide credit and exemptions | `BY_RIGHT` | on a page |
+| `discount_decision_jobs` | Jobs that decide discounts | `BY_RIGHT` | on a page |
+| `money_back_decision_jobs` | Jobs that decide refunds, cancelled invoices, corrections and supplier bills | `BY_RIGHT` | on a page |
 | `month_lock_by` | Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `FINANCE_MANAGER` | on a page |
 | `counter_sales_accepted` | The pharmacy may send counter sales, to customers who are not patients, to the cashier (1 = yes, 0 = no) | `1` | on a page |
 | `counter_sale_discounts_allowed` | A discount may be given on a counter sale (1 = yes, 0 = no) | `0` | on a page |
 | `counter_sale_cancel_second_person` | The cancellation of an unpaid counter sale is asked by one person and decided by another (1 = yes, 0 = no: one person cancels it) | `0` | on a page |
 | `counter_sale_cancel_by` | Jobs that may cancel the unpaid bill of a counter sale (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `COUNTER_SALE` | on a page |
 | `month_lock_second_person` | The lock of a month waits until another person confirms it (1 = yes, 0 = no: one person locks). Opening a month again always takes two people | `1` | on a page |
+| `price_and_setup_decision_jobs` | Jobs that approve prices and the billing setup | `BY_RIGHT` | on a page |
 | `services_accept_unverified_transfer` | The laboratory, imaging, the pharmacy and the procedures accept a transfer or mobile payment before a second person has checked it (1 = yes, 0 = no: they show "Not paid" until the check is done) | `1` | on a page |
+| `shift_approval_jobs` | Jobs that close the shift of another cashier | `BY_RIGHT` | on a page |
 | `supplier_bill_payer` | Jobs that may pay an approved supplier bill (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `CASHIER,FINANCE_MANAGER` | on a page |
 | `supplier_bill_payer_separate` | A supplier bill is paid by another person than those who recorded, signed or approved it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `transaction_number_min_length` | Shortest transaction number accepted for a payment that is not cash | `6` | on a page |
@@ -187,6 +192,7 @@ From the settings register.
 | `cashier_may_change_settings` | A cashier may change the billing settings (1 = yes, 0 = no) | `0` | on a page |
 | `refund_needs_second_person` | A refund is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `invoice_cancellation_needs_second_person` | The cancellation of an invoice is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `transfer_check_jobs` | Jobs that check transfers and mobile payments | `BY_RIGHT` | on a page |
 | `transfer_check_needs_second_person` | A payment that did not come in cash is checked by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `credit_exemption_needs_second_person` | Credit and exemptions are decided by another person than the one who asked for them (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `dispute_needs_second_person` | A disputed invoice is answered by another person than the one who recorded the dispute (1 = yes, 0 = no: the same person may) | `1` | on a page |

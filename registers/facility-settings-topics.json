@@ -862,7 +862,19 @@
     "match": "."
    }
   ],
+  "M39": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
+  ],
   "M35": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
    {
     "en": "Deliveries to partners",
     "fr": "Envois aux partenaires",

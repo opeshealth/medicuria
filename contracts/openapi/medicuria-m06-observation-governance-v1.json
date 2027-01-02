@@ -1728,6 +1728,152 @@
     }
    }
   },
+  "/api/v1/clinical/observation-critical-limits/standard": {
+   "get": {
+    "operationId": "listStandardCriticalLimits",
+    "summary": "Critical limits of a published triage sheet the hospital may still send for approval. They judge nothing until somebody sends one and another person activates it (V1671). A measurement the hospital has, or had, its own limit for is left out.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_read",
+    "responses": {
+     "200": {
+      "description": "Published limits and their sources",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "limits",
+          "sources"
+         ],
+         "properties": {
+          "limits": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "code",
+             "unit",
+             "lower",
+             "upper",
+             "ageFromMonths",
+             "ageToMonths",
+             "sourceRef"
+            ],
+            "properties": {
+             "code": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             },
+             "lower": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Decimal; null when there is no lower limit."
+             },
+             "upper": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Decimal; null when there is no upper limit."
+             },
+             "ageFromMonths": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "description": "First month of life the limit is for; null for every age (V1237)."
+             },
+             "ageToMonths": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "description": "Month of life the limit stops at, not included; null for every age."
+             },
+             "sourceRef": {
+              "type": "string",
+              "description": "Goes unchanged into the proposal; the numbers must then be those of the list."
+             }
+            }
+           }
+          },
+          "sources": {
+           "type": "array",
+           "maxItems": 20,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "sourceRef",
+             "title",
+             "year",
+             "url"
+            ],
+            "properties": {
+             "sourceRef": {
+              "type": "string"
+             },
+             "title": {
+              "type": "string"
+             },
+             "year": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/observation-device-verification": {
    "get": {
     "operationId": "getObservationDeviceVerification",

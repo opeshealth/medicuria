@@ -1086,6 +1086,7 @@
   },
   "/api/v1/pharmacy/counts/{id}/decision": {
    "post": {
+    "description": "409 count_destroys_controlled: the reason of a missing quantity names damage, expiry or destruction of a controlled medicine. That is a stock movement with a witness; reject the count, record it, and count again.",
     "operationId": "decideCount",
     "parameters": [
      {
@@ -2838,7 +2839,7 @@
   },
   "/api/v1/pharmacy/movements": {
    "get": {
-    "description": "Every movement waiting for a second person, then the 200 latest decided ones.",
+    "description": "Every movement waiting for a second person, then the 200 latest decided ones. Each carries expiryDate and unit of its batch, witnessId and witnessedAt (null: no witness was recorded; decidedBy is who approved, never the witness), and witnessNeeded: this waiting movement destroys a controlled medicine, so its approval must name a witness.",
     "operationId": "movementList",
     "parameters": [],
     "responses": {
@@ -2976,6 +2977,7 @@
   },
   "/api/v1/pharmacy/movements/{id}/decision": {
    "post": {
+    "description": "Approving the destruction of a medicine that is or ever was controlled (a RETURN with returnOutcome DESTROY, or an ADJUST_OUT for damage, expiry or any reason that is not a count, a loss, a correction or a return to the supplier) needs witnessId and witnessProof, the sign-in service's proof (PHARMACY_WITNESS) for SHA-256 of m13-destruction-witness-v1|movementId|approver. Not a setting. 409 witness_required; 403 witness_must_be_independent for the writer or the approver; 403 witness_not_confirmed; 403 witness_pin_refused; 503 witness_pin_unavailable. To reject needs no witness.",
     "operationId": "decideMovement",
     "parameters": [
      {
@@ -3007,6 +3009,18 @@
          },
          "note": {
           "type": "string"
+         },
+         "witnessId": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "witnessProof": {
+          "type": [
+           "string",
+           "null"
+          ]
          }
         },
         "required": [

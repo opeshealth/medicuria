@@ -336,11 +336,24 @@ class AuditPgIntegrationTest {
  /** V012: a pick of jobs narrows who reviews; the right and the second person stay, and the database checks the job. */
  @Test void aPickOfJobsNarrowsWhoReviewsAnExport(){
   UUID stream=key();accepted(event(stream,1));
-  var jobs=new ReviewJobs(store,new JdbcTemplate(ds("medicuria_audit_runtime","m34-ci-only")));
+  var held=new java.util.concurrent.atomic.AtomicReference<Boolean>();
+  var holders=new ReviewHolders(new ReviewHolders.SignIn(){
+   @Override public boolean held(UUID cell,UUID facility,List<String> asked){if(held.get()==null)throw new IllegalStateException("away");return held.get();}
+   @Override public void note(UUID cell,UUID facility,List<String> asked){}
+  });
+  var jobs=new ReviewJobs(store,new JdbcTemplate(ds("medicuria_audit_runtime","m34-ci-only")),holders);
   var boss=actor(key(),"m34:activity_all");
   assertEquals("BY_RIGHT",jobs.settings(boss).get("jobs"));
   assertEquals("invalid_review_jobs",assertThrows(Problem.class,()->jobs.change(boss,key(),new ReviewJobs.Change("JOB_CLEANER",0,"Synthetic reason"))).code());
-  jobs.change(boss,key(),new ReviewJobs.Change("JOB_PRIVACY_AUDIT_OFFICER",0,"Synthetic reason"));
+  var pick=new ReviewJobs.Change("JOB_PRIVACY_AUDIT_OFFICER",0,"Synthetic reason");
+  assertEquals("job_holders_unavailable",assertThrows(Problem.class,()->jobs.change(boss,key(),pick)).code());
+  held.set(false);
+  assertEquals("picked_jobs_without_holder",assertThrows(Problem.class,()->jobs.change(boss,key(),pick)).code());
+  assertEquals(0,jobs.settings(boss).get("version"),"nothing was saved");
+  held.set(true);UUID once=key();
+  var saved=jobs.change(boss,once,pick);
+  held.set(false);
+  assertEquals(body(saved),body(jobs.change(boss,once,pick)),"a repeat gets the first answer");
   var r=store.requestExport(request,key(),new ExportRequest(stream,"AUDIT_REVIEW","REGULATOR",1,1,Instant.now().plusSeconds(3600)));
   assertEquals("review_job_required",assertThrows(Problem.class,()->store.reviewExport(review,key(),id(r),new Decision(1,true,"AUTHORIZED"))).code());
   var officer=new Actor(REVIEWER,CELL,FAC,Set.of("m34:export_review"),Set.of("JOB_PRIVACY_AUDIT_OFFICER"));

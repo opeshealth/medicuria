@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 class JobHeldController {
-  private static final Pattern REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-  private static final Pattern JOB = Pattern.compile("JOB_[A-Z0-9_]{2,44}");
+  static final Pattern REF = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+  static final Pattern JOB = Pattern.compile("JOB_[A-Z0-9_]{2,44}");
   private static final int MOST = 10;
   private final java.util.function.Supplier<UUID> cell;
   private final String secret, url, user, password;
@@ -43,7 +43,7 @@ class JobHeldController {
         .body(EmergencyAccessOverviewController.json(body));
   }
   /** The values of a comma-separated question, or null when one of them is not what it should be. */
-  private static List<String> values(String asked, Pattern form) {
+  static List<String> values(String asked, Pattern form) {
     List<String> out = new ArrayList<>();
     if (asked == null || asked.isEmpty()) return out;
     for (String v : asked.split(",", -1)) { if (out.size() == MOST || !form.matcher(v).matches()) return null; out.add(v); }

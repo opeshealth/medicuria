@@ -3,8 +3,8 @@
 --    emergency_exception_decision_jobs; M15 blood_policy_decision_jobs; M31 document_approval_jobs; M29 message_route_decision_jobs (rights of M37); M25
 --    transport_exception_decision_jobs. As in V1940: BY_RIGHT ships and keeps today's answer; a change takes two people; nobody gains a decision by their own change.
 --  * Where the hospital director is picked, whoever stands in for the director decides too, when that kind of decision was handed over. The identity
---    service copies it into staff_job_holders as JOB_STAND_IN_<decision> (stand_in_holders). Prices and refunds are also told by JOB_HOSPITAL_DIRECTOR beside
---    JOB_STAND_IN_DIRECTOR. An acting director of the earlier way (gov_delegations) counts on the days they are named for.
+--    service copies it into staff_job_holders as JOB_STAND_IN_<decision> (stand_in_holders): one name per decision, never
+--    the director's own job. An acting director of the earlier way (gov_delegations) counts on the days they are named for.
 --  * A written decision is checked against the setting of that moment. Stored rows are not changed.
 -- The earlier service keeps working: it stores none of these settings. Needs V1940. Undo: U1941.
 BEGIN;
@@ -35,8 +35,7 @@ CREATE FUNCTION medicuria_operations.acts_for_director(c uuid,f uuid,person uuid
 $f$;
 -- Does this person count as the director for these kinds of decision?
 CREATE FUNCTION medicuria_operations.decides_as_director(c uuid,f uuid,person uuid,kinds text[]) RETURNS boolean LANGUAGE sql STABLE AS $f$
- SELECT (medicuria_operations.m19_holds_job(c,f,person,'JOB_HOSPITAL_DIRECTOR')
-   AND (NOT medicuria_operations.m19_holds_job(c,f,person,'JOB_STAND_IN_DIRECTOR') OR 'PRICES_REFUNDS'=ANY(kinds)))
+ SELECT medicuria_operations.m19_holds_job(c,f,person,'JOB_HOSPITAL_DIRECTOR')
   OR EXISTS(SELECT 1 FROM unnest(kinds) k(kind) WHERE medicuria_operations.m19_holds_job(c,f,person,'JOB_STAND_IN_'||k.kind))
   OR (medicuria_operations.acts_for_director(c,f,person) AND EXISTS(SELECT 1 FROM medicuria_operations.gov_delegations d WHERE d.cell_id=c AND d.facility_id=f AND d.delegate_id=person
    AND d.state='ACTIVE' AND current_date BETWEEN d.starts_on-1 AND d.ends_on+1))

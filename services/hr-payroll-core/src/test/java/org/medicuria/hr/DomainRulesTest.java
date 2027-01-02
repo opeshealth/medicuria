@@ -77,6 +77,50 @@ class DomainRulesTest {
   PayLine low=calc(cameroon(),"MONTHLY","60000",none());
   assertEquals("57480",low.net().toPlainString());assertFalse(lines(low).containsKey("IRPP"));assertFalse(lines(low).containsKey("CFC"));
  }
+ private static final java.util.Set<String> CNPS_CODES=java.util.Set.of("CNPS","CNPS_EMP","CNPS_PF","CNPS_AT");
+ private static PayLine with(Adjustment more){
+  return Domain.calculate(Domain.spec(cameroon()),"XAF",List.of(new PayPart("MONTHLY",new BigDecimal("200000"),null,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,List.of())),new BigDecimal("22"),List.of(more),CNPS_CODES);
+ }
+ /** A salary of 200,000 with an allowance of 50,000, by the two marks of its type. */
+ @Test void anAllowanceIsTaxedAndCountedForCnpsByItsOwnMarks(){
+  BigDecimal fifty=new BigDecimal("50000");
+  // Neither mark: every deduction is that of 200,000 alone, and the allowance is paid whole: 179,708 + 50,000.
+  PayLine none=with(new Adjustment("ALLOWANCE",fifty,false,false));
+  assertEquals("250000",none.gross().toPlainString());assertEquals("8400",lines(none).get("CNPS"));assertEquals("2000",lines(none).get("CFC"));assertEquals("8993",lines(none).get("IRPP"));
+  assertEquals("229708",none.net().toPlainString());
+  // CNPS only: 4.2 % of 250,000 is 10,500; taxable 140,000 - 10,500 - 41,666.67 = 87,833.33, at 10 % 8,783; CAC 878.
+  PayLine cnps=with(new Adjustment("ALLOWANCE",fifty,false,true));
+  assertEquals("10500",lines(cnps).get("CNPS"));assertEquals("17500",lines(cnps).get("CNPS_PF"));assertEquals("8783",lines(cnps).get("IRPP"));assertEquals("878",lines(cnps).get("CAC"));assertEquals("227839",cnps.net().toPlainString());
+  // Tax only: CNPS stays 8,400; taxable 175,000 - 8,400 - 41,666.67 = 124,933.33, at 10 % 12,493; CAC 1,249; CFC 2,500.
+  PayLine tax=with(new Adjustment("ALLOWANCE",fifty,true,false));
+  assertEquals("8400",lines(tax).get("CNPS"));assertEquals("2500",lines(tax).get("CFC"));assertEquals("12493",lines(tax).get("IRPP"));assertEquals("1249",lines(tax).get("CAC"));assertEquals("225358",tax.net().toPlainString());
+  LineItem paid=none.items().stream().filter(i->i.code().equals("ADJ_ALLOWANCE")).findFirst().orElseThrow();
+  assertFalse(paid.taxable());assertFalse(paid.cnps());
+ }
+ /** Nine months at 200,000 and three at 260,000; then somebody who started on 1 April; then on 16 June. */
+ @Test void theThirteenthMonthWorkedByHand(){
+  List<MonthBase> year=new java.util.ArrayList<>();
+  for(int i=0;i<12;i++)year.add(new MonthBase(new BigDecimal(i<9?"200000":"260000"),30,30));
+  assertEquals(0,new BigDecimal("260000").compareTo(Domain.thirteenthMonth(false,true,year)));
+  assertEquals(0,new BigDecimal("215000").compareTo(Domain.thirteenthMonth(true,true,year)),"(9 x 200,000 + 3 x 260,000) / 12");
+  List<MonthBase> april=year.subList(3,12);
+  assertEquals(0,new BigDecimal("195000").compareTo(Domain.thirteenthMonth(false,true,april)),"9 twelfths of 260,000");
+  assertEquals(0,new BigDecimal("165000").compareTo(Domain.thirteenthMonth(true,true,april)),"(6 x 200,000 + 3 x 260,000) / 12");
+  assertEquals(0,new BigDecimal("260000").compareTo(Domain.thirteenthMonth(false,false,april)),"without the share of the year");
+  List<MonthBase> june=new java.util.ArrayList<>(List.of(new MonthBase(new BigDecimal("240000"),15,30)));
+  for(int i=0;i<6;i++)june.add(new MonthBase(new BigDecimal("240000"),31,31));
+  assertEquals(0,new BigDecimal("130000").compareTo(Domain.thirteenthMonth(false,true,june)),"6.5 twelfths of 240,000");
+  assertEquals(0,Domain.thirteenthMonth(false,true,List.of()).signum());
+  // Paid with a salary of 200,000 it counts for tax and CNPS like other pay: the month is worked out as 400,000.
+  PayLine both=with(new Adjustment("THIRTEENTH_MONTH",new BigDecimal("200000"))),same=calc(cameroon(),"MONTHLY","400000",none());
+  assertEquals("200000",lines(both).get("ADJ_THIRTEENTH_MONTH"));assertEquals("16800",lines(both).get("CNPS"));assertEquals(same.net(),both.net());assertEquals(same.employerCharges(),both.employerCharges());
+ }
+ @Test void ratesOfTheOldMeaningAreTold(){
+  assertEquals(List.of(),Domain.oldMeaning("CM",cameroon()));
+  Map<String,Object> old=rules("XAF","HALF_UP",0,"173.33",comp("CAC","DEDUCTION","PERCENT_OF_GROSS","rate","0.01"),comp("IRPP","DEDUCTION","BRACKETS","brackets",List.of(br(null,"0.10"))),
+   comp("RAV","DEDUCTION","BRACKETS","brackets",List.of(br(null,"0.01"))),comp("TDL","DEDUCTION","BRACKETS","brackets",List.of(br(null,"0.01"))));
+  assertEquals(List.of("CAC","IRPP","RAV","TDL"),Domain.oldMeaning("CM",old));assertEquals(List.of(),Domain.oldMeaning("ZZ",old),"another country keeps its own components");
+ }
  /** Contributions count the pay that is really paid. */
  @Test void unpaidLeaveCarriesNoContributionsOrTax(){
   // 400,000 less 11 of 22 days is the pay of 200,000, with the same deductions as a salary of 200,000.

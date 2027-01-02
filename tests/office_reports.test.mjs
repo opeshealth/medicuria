@@ -90,3 +90,16 @@ test("a register printed from a part of a list says so, and a destruction names 
  assert.match(src("services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java"),/f\.form_kind='DESTRUCTION' AND f\.subject_id=d\.disposal_id/);
  assert.match(src("apps/web/components/stock-office/StockDetailPages.tsx"),/nameOf\(lines\[0\]\.witnessId\)/);
 });
+test("letters say only what is true, claims are asked for one patient, and an export carries the hospital's date",async()=>{
+ const {readFileSync}=await import("node:fs"),src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const file=src("apps/web/components/hr/people/StaffFile.tsx");
+ assert.match(file,/const notEmployed=s\.status==="TERMINATED"\?/);assert.match(file,/refusal\(kind\)\?p\.fail\(refusal\(kind\)!\)/);assert.match(file,/has worked at this hospital as \$\{job\} since/);
+ assert.match(src("apps/web/components/billing-and-cashier/cx/Accounts.tsx"),/useIns\(patientRefOf\(d\)\?"claims":null,\{limit:100,patientRef:str\(d\.patientRef\)\}\)/);
+ assert.match(src("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java"),/medicuria_insurance\.claims WHERE cell_id=\? AND facility_id=\? AND patient_ref=\?/);
+ const books=src("apps/web/components/billing-and-cashier/cx/Books.tsx");
+ assert.match(books,/"ledger-export-"\+facilityToday\(\)/);assert.doesNotMatch(books,/download=[^;]*toISOString/);
+ assert.match(src("apps/web/components/print/print-release.ts"),/kind\+"-"\+facilityToday\(\)/);
+ const stock=src("apps/web/components/stock-office/StockReportTabs.tsx");
+ assert.match(stock,/Number\(lost\.movementsWithoutCost\?\?0\)>0/);assert.match(stock,/uncosted>0&&/);
+ assert.match(src("apps/web/components/hr/pay/docs.ts"),/m\(lang,run\.totalNet,c\)\]\]:\[\]/);
+});

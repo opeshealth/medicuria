@@ -65,6 +65,7 @@ import {itemName} from "./stock-item-search";
 import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
 import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
 import {jobTitle} from "../../lib/service-names";
+import {confirmEnding} from "../ui/confirm-ending";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -900,6 +901,7 @@ function RestOfBatch({lot, lang}: {lot: string; lang: Lang}) {
   return () => { live = false; };
  }, [lot]);
  async function free() {
+  if (!await confirmEnding(lang, fr ? "Libérer le reste du lot" : "Free the rest of the batch", lot + " · " + str(hold!.heldQuantity) + (str(hold!.reason) ? " · " + str(hold!.reason) : ""), fr ? "La quantité bloquée retourne en rayon et peut de nouveau être servie." : "The held quantity goes back on the shelf and can be issued again.")) return;
   setBusy(true); setProblem(null);
   try { await post(OFFICE + "recalls/" + str(hold!.recallId) + "/close", {commandId: uuidV4()}); setFreed(true); }
   catch (e) { const code = e instanceof OperationsError ? e.message : "operations_unavailable";
@@ -1063,7 +1065,7 @@ function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => voi
    : <><Table caption={monthsTitle} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
      rows={periods.rows.map((r, i) => ({key: str(r.month) + i, cells: [<button key="m" type="button" className={css.link} aria-pressed={selMonth === str(r.month)} onClick={() => setSelMonth(str(r.month))}>{monthName(str(r.month))}</button>, pill(codeWord(r.state, lang), str(r.state) === "CLOSED" && str(r.signedBy) ? "ok" : str(r.state) === "CLOSED" ? "warn" : ""), who(r.closedBy), who(r.signedBy),
       noMonth && (str(r.state) === "OPEN" || !r.signedBy) ? <small key="n" className={css.sub}>{notYours}</small>
-      : str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()})}>{L.close}</button>
+      : str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void confirmEnding(lang, L.close, monthName(str(r.month)), lang === "fr" ? "Aucun bouton ne rouvre un mois clôturé." : "No button opens a closed month again.").then(yes => { if (yes) void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()}); })}>{L.close}</button>
        : !r.signedBy ? r.ownDecisionAllowed !== true && !!me && str(r.closedBy).toLowerCase() === me.toLowerCase() ? L.other : <button key="s" type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/sign", {month: str(r.month), commandId: uuidV4()})}>{r.ownDecisionAllowed === true ? L.signOwn : L.sign}</button> : "—"]}))}/>
     {selMonth && <div className={css.bar}><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void exportPeriod(selMonth)}>{L.exportCsv}</button></div>}
    </>}
@@ -1592,7 +1594,7 @@ function RecallsPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
       <label className={css.filter}>{L.decision}<input className={css.select} value={decisions[str(r.recallId)] ?? ""} onChange={e => setDecisions(o => ({...o, [str(r.recallId)]: e.target.value}))}/></label>
       <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!(decisions[str(r.recallId)] ?? "").trim()} onClick={() => void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/excursion-decision", {decision: (decisions[str(r.recallId)] ?? "").trim(), commandId: uuidV4()}); })}>{L.decide}</button></>}
      {mine(r) ? <p className={css.line}>{str(r.kind) === "EXCURSION" ? (fr ? "Vous avez bloqué ce lot : une autre personne décide et le clôture." : "You held this batch: another person decides and closes it.") : fr ? "Vous avez ouvert ce dossier : une autre personne le clôture." : "You opened this record: another person closes it."}</p>
-      : <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/close", {commandId: uuidV4()}); })}>{L.close}</button>}
+      : <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void confirmEnding(lang, L.close, str(r.lot) + (str(r.reason) ? " · " + str(r.reason) : ""), fr ? "La quantité bloquée retourne en rayon et peut de nouveau être servie." : "The held quantity goes back on the shelf and can be issued again.").then(yes => { if (yes) void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/close", {commandId: uuidV4()}); }); })}>{L.close}</button>}
      <Link className={cx("button-secondary", css.rowBtn)} href={"/workforce/stores/recall-and-quarantine/" + str(r.recallId) + "/print"}><Printer aria-hidden="true"/>{L.print}</Link>
     </div>}
    </div>)}

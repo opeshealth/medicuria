@@ -239,9 +239,13 @@ export function StaffFile({id}:{id:string}){
   {[[t("Staff ID","Matricule"),idOf(s)],[t("Name","Nom"),name],[t("Job","Poste"),job],[t("Department","Service"),deptName],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],[t("Status","Statut"),st.l[lang==="fr"?1:0]]].map(r=><tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td></tr>)}</tbody></table>});
  // Both letters certify the hire date: none is opened while that date is not known.
  const noLetter=certificateRefusal(s,lang==="fr");
- const letter=(kind:"cert"|"attest")=>noLetter?p.fail(noLetter):p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+idOf(s),
+ /** An attestation says that the person is employed now: none for somebody who left or has not started. A work certificate needs work that was done. */
+ const notEmployed=s.status==="TERMINATED"?t("This person has left: give a work certificate instead.","Cette personne est partie : remettez plutôt un certificat de travail."):s.status==="ONBOARDING"?t("This person has not started work yet.","Cette personne n’a pas encore pris son service."):null;
+ const refusal=(kind:"cert"|"attest")=>noLetter??(kind==="attest"||s.status==="ONBOARDING"?notEmployed:null);
+ const letter=(kind:"cert"|"attest")=>refusal(kind)?p.fail(refusal(kind)!):p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+idOf(s),
   title:kind==="cert"?t("WORK CERTIFICATE","CERTIFICAT DE TRAVAIL"):t("EMPLOYMENT ATTESTATION","ATTESTATION D’EMPLOI"),body:
-  <p>{kind==="cert"?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${job}, from ${fmtDate(s.hireDate,lang)}${s.terminationDate?" to "+fmtDate(s.terminationDate,lang):""}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${job}, du ${fmtDate(s.hireDate,lang)}${s.terminationDate?" au "+fmtDate(s.terminationDate,lang):""}.`)
+  <p>{kind==="cert"?s.terminationDate?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${job}, from ${fmtDate(s.hireDate,lang)} to ${fmtDate(s.terminationDate,lang)}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${job}, du ${fmtDate(s.hireDate,lang)} au ${fmtDate(s.terminationDate,lang)}.`)
+   :t(`We certify that ${name} (${idOf(s)}) has worked at this hospital as ${job} since ${fmtDate(s.hireDate,lang)}.`,`Nous certifions que ${name} (${idOf(s)}) travaille dans cet hôpital comme ${job} depuis le ${fmtDate(s.hireDate,lang)}.`)
    :t(`We certify that ${name} (${idOf(s)}) is employed at this hospital as ${job}, in ${deptName}, since ${fmtDate(s.hireDate,lang)}.`,`Nous attestons que ${name} (${idOf(s)}) est employé(e) dans cet hôpital comme ${job}, au service ${deptName}, depuis le ${fmtDate(s.hireDate,lang)}.`)}</p>});
 
  return <>

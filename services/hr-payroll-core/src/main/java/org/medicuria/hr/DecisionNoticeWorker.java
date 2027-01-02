@@ -141,6 +141,11 @@ public class DecisionNoticeWorker implements SmartLifecycle {
    catch(InterruptedException e){Thread.currentThread().interrupt();}
    catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"decision notices not sent this time: "+e.getClass().getSimpleName());}
   },pollMillis,pollMillis,TimeUnit.MILLISECONDS);
+  // the reminder of the pay day is written like any other notice and sent by the pass above
+  exec.scheduleWithFixedDelay(()->{
+   try{PayCalendar.remind(db);}
+   catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"pay day reminder not written this time: "+e.getClass().getSimpleName());}
+  },1,60,TimeUnit.MINUTES);
  }
  @Override public synchronized void stop(){
   running=false;

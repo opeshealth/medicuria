@@ -64,6 +64,6 @@ test("only a job that adds insurers is offered it",()=>{
  const may=permissions=>featureStatuses({insurance:{ok:true,permissions}})["read.insurerActivate"];
  assert.notEqual(may(["m20:read","m20:payer_activate"]),"role");assert.equal(may(["m20:read","m20:configure"]),"role");
  assert.match(page,/disabled=\{!!noApprove\} reason=\{noApprove\} onClick=\{\(\)=>void post\("rule-review\//);
- assert.match(page,/disabled=\{!!noAdd\} reason=\{noAdd\} onClick=\{\(\)=>void post\("rule-retire\//);
+ assert.match(page,/disabled=\{!!noAdd\} reason=\{noAdd\} onClick=\{\(\)=>void retireRule\(r\)\}/);assert.match(page,/confirmEnding\([\s\S]{0,300}post\("rule-retire\//);
  assert.equal(page.match(/disabled=\{!!noAdd\}/g).length,1);
 });

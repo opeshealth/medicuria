@@ -61,6 +61,22 @@ class FollowUpIntegrationTest{
   assertThrows(Denied.class,()->follow.change(doc,UUID.randomUUID(),id,new FollowUpStore.Change("CANCEL",2,null),today),"closed stays closed");
   assertThrows(Exception.class,()->admin.update("DELETE FROM medicuria_schedule.follow_ups"));
  }
+ @Test void onePatientsFollowUpsShowEveryDoctorsWithTheOverdueFirst(){
+  UUID patient=UUID.randomUUID();
+  var doc=as(DOCTOR,FAC,"m02:waitlist");
+  follow.create(doc,UUID.randomUUID(),new FollowUpStore.NewFollowUp(patient,today.plusDays(9),"Later",null),today);
+  var closed=follow.create(doc,UUID.randomUUID(),new FollowUpStore.NewFollowUp(patient,today,"Closed",null),today);
+  follow.change(doc,UUID.randomUUID(),UUID.fromString(body(closed).get("followUpId").toString()),new FollowUpStore.Change("DONE",1,null),today);
+  follow.create(doc,UUID.randomUUID(),new FollowUpStore.NewFollowUp(patient,today.plusDays(1),"Soon",null),today);
+  follow.create(doc,UUID.randomUUID(),new FollowUpStore.NewFollowUp(UUID.randomUUID(),today,"Somebody else",null),today);
+  var reader=as(DOCTOR2,FAC,"m02:waitlist","m02:read_patient");
+  var seen=follow.list(reader,null,null,50,today.plusDays(5),patient);
+  assertEquals(List.of("Soon","Later","Closed"),seen.stream().map(r->r.get("reason")).toList(),"nobody booked them: first, by due day; the closed one last");
+  assertEquals("MISSED",seen.get(0).get("stands"),"overdue");
+  assertEquals("Soon",follow.list(reader,null,null,1,today.plusDays(5),patient).get(0).get("reason"),"the limit keeps the overdue one");
+  assertEquals(0,follow.list(as(DOCTOR2,FAC,"m02:waitlist"),null,null,50,today,patient).size(),"without the right to read the patient: only one's own");
+  assertEquals(0,follow.list(reader,null,null,200,today).size(),"the right to read one patient does not open the whole list");
+ }
  @Test void wrongRoleAndBadInputAreRefused(){
   assertThrows(Denied.class,()->follow.create(as(DESK,FAC,"m02:read"),UUID.randomUUID(),new FollowUpStore.NewFollowUp(PATIENT,today,"Why","+237600000000"),today));
   var doc=as(DOCTOR,FAC,"m02:waitlist");

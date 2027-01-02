@@ -72,15 +72,18 @@ export function StockReportTabs({lang}:{lang:Lang}){
    body=<><div className={css.grid}>
     {card("usage",by,worth(rows,unitName),d=><Bars label={by} data={d} show={show(rows)}/>,show(rows))}
     {card("share",share,worth(rows,unitName),d=><StockRing label={share} data={d} show={show(rows)}/>,show(rows),true)}</div>
-    {unpriced>0&&<Line>{t("Units issued with no recorded cost, not counted in the value: ","Unités sorties sans coût enregistré, non comptées dans la valeur : ")+count(unpriced)}</Line>}</>;
+    {unpriced>0&&<Line>{t("Units issued with no recorded cost, not counted in the value: ","Unités sorties sans coût enregistré, non comptées dans la valeur : ")+count(unpriced)}</Line>}
+    {Number(lost.movementsWithoutCost??0)>0&&<Line>{t("Losses with no recorded cost, not counted in the value: ","Pertes sans coût enregistré, non comptées dans la valeur : ")+count(lost.movementsWithoutCost)}</Line>}</>;
   }else if(tab==="expiry"){
    const by=t("Value at risk by expiry date","Valeur à risque par date de péremption"),name=(x:string)=>expiryBand(x,fr),days=(Array.isArray(a.bandDays)?a.bandDays:[30,90,180]).map(Number),first=days[0],last=days[days.length-1];
+   const uncosted=rowsOf(a.byExpiry).filter(r=>r.valueMinor==null).reduce((n,r)=>n+Number(r.count??0),0);
    kpis=[tile("batches",CalendarClock,t("Batches at risk","Lots à risque"),count(a.batchesAtRisk),undefined,"warn"),tile("risk",Coins,t("Value at risk","Valeur à risque"),money(a.valueAtRisk),undefined,"urg"),
     tile("gone",Trash2,t("Destroyed","Détruit"),money(a.destroyedThisYear),t("this year","cette année"))];
    for(const [k,v] of worth(a.byExpiry,name))lines.push([by,k,show(a.byExpiry)(v)]);
    body=<><Card id="stock-report-expiry" title={by}>{worth(a.byExpiry,name).some(x=>x[1]>0)?<Cols label={by} data={worth(a.byExpiry,name)} show={show(a.byExpiry)}/>:none}
     <Line>{days.length>1?t(`Action: use first or transfer (${first+1} to ${last} days), return to the supplier (within ${first} days), dispose (expired).`,`Action : utiliser d’abord ou transférer (${first+1} à ${last} jours), retourner au fournisseur (sous ${first} jours), détruire (périmé).`)
-     :t(`Action: return to the supplier (within ${first} days), dispose (expired).`,`Action : retourner au fournisseur (sous ${first} jours), détruire (périmé).`)}</Line></Card></>;
+     :t(`Action: return to the supplier (within ${first} days), dispose (expired).`,`Action : retourner au fournisseur (sous ${first} jours), détruire (périmé).`)}</Line>
+    {uncosted>0&&<Line>{t("Batches with no recorded cost, not counted in the value: ","Lots sans coût enregistré, non comptés dans la valeur : ")+count(uncosted)}</Line>}</Card></>;
   }else if(tab==="requests"){
    const status=(x:string)=>OFFICE_STATUS[lang][x as keyof (typeof OFFICE_STATUS)["en"]]??x,st=t("By status","Par état"),dep=t("By department","Par département");
    kpis=[tile("all",ClipboardList,t("Requests","Demandes"),count(a.requests)),tile("waiting",Clock,t("Waiting","En attente"),count(a.waiting),undefined,"warn"),

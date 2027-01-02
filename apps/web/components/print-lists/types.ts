@@ -9,12 +9,13 @@ export type Lang="en"|"fr";
 /** English, French. */
 export type Bi=[string,string];
 /** The colours of a printed value. Each also carries a word or a letter, never the colour alone. */
-export type Tone="low"|"normal"|"high"|"danger"|"muted";
+export type Tone="low"|"normal"|"high"|"danger"|"muted"|"critical";
 export type Cell=string|number|null|undefined|{text:string;tone?:Tone;bold?:boolean};
 export type Col={label:Bi;align?:"right"|"center";/** Share of the width, e.g. "12%". */width?:string;/** Kept in one line (codes, dates, amounts). */nowrap?:boolean};
 export type Section={title?:string;rows:Cell[][]};
 export type Sheet={cols:Col[];sections:Section[];/** The box above the table: what the list covers, totals. Label and value, in the asked language. */facts?:[string,string][];
  /** What the colours mean. */legend?:{tone:Tone;text:string}[];/** Sentences under the table: what was left out and why. */notes?:string[];
+ /** In red above the table: this list is not complete, or a part could not be read. */alerts?:string[];
  /** A sheet to write on by hand: taller lines, a box round every cell. */blank?:boolean;
  /** A report of figures: the number of lines is not written beside a group, where it would read as one of its figures. */plainGroups?:boolean;
  /** Columns added to every line of the Excel file only: what the paper says once in its box (the period, the department). */inFile?:[Bi,string][]};

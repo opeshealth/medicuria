@@ -77,4 +77,43 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION medicuria_content.activation_second_person() FROM PUBLIC;
 CREATE TRIGGER activations_second_person BEFORE INSERT ON medicuria_content.activations FOR EACH ROW EXECUTE FUNCTION medicuria_content.activation_second_person();
+
+-- Switching a second person off takes two people: the first asks, another person sends the same change. Nothing is ever edited or removed here.
+CREATE TABLE medicuria_content.second_person_off_requests(
+ cell_id uuid NOT NULL, facility_id uuid NOT NULL,
+ revision integer NOT NULL CHECK(revision>=0),
+ content_second_person boolean NOT NULL,
+ package_second_person boolean NOT NULL,
+ requested_by uuid NOT NULL,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(cell_id,facility_id,revision,content_second_person,package_second_person)
+);
+CREATE FUNCTION medicuria_content.keep_off_request() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN RAISE EXCEPTION 'a request to switch a second person off is permanent' USING ERRCODE='integrity_constraint_violation'; END $t$;
+REVOKE ALL ON FUNCTION medicuria_content.keep_off_request() FROM PUBLIC;
+CREATE TRIGGER second_person_off_requests_keep BEFORE UPDATE OR DELETE ON medicuria_content.second_person_off_requests FOR EACH ROW EXECUTE FUNCTION medicuria_content.keep_off_request();
+CREATE TRIGGER second_person_off_requests_no_truncate BEFORE TRUNCATE ON medicuria_content.second_person_off_requests FOR EACH STATEMENT EXECUTE FUNCTION medicuria_content.keep_off_request();
+ALTER TABLE medicuria_content.second_person_off_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_content.second_person_off_requests FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_content.second_person_off_requests FROM PUBLIC;
+CREATE POLICY second_person_off_requests_scope ON medicuria_content.second_person_off_requests FOR ALL TO medicuria_content_runtime
+ USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT ON medicuria_content.second_person_off_requests TO medicuria_content_runtime;
+CREATE FUNCTION medicuria_content.switching_off_needs_two() RETURNS trigger LANGUAGE plpgsql AS $t$
+DECLARE was_content boolean:=true; was_package boolean:=true;
+BEGIN
+ SELECT g.content_second_person,g.package_second_person INTO was_content,was_package FROM medicuria_content.governance_settings g
+  WHERE g.cell_id=NEW.cell_id AND g.facility_id=NEW.facility_id AND g.revision=NEW.revision-1;
+ IF ((coalesce(was_content,true) AND NOT NEW.content_second_person) OR (coalesce(was_package,true) AND NOT NEW.package_second_person))
+  AND NOT EXISTS(SELECT 1 FROM medicuria_content.second_person_off_requests q WHERE q.cell_id=NEW.cell_id AND q.facility_id=NEW.facility_id AND q.revision=NEW.revision-1
+   AND q.content_second_person=NEW.content_second_person AND q.package_second_person=NEW.package_second_person AND q.requested_by<>NEW.actor_id) THEN
+  RAISE EXCEPTION 'm30_setting_needs_second_person' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_content.switching_off_needs_two() FROM PUBLIC;
+CREATE TRIGGER governance_settings_off_needs_two BEFORE INSERT ON medicuria_content.governance_settings FOR EACH ROW EXECUTE FUNCTION medicuria_content.switching_off_needs_two();
+DO $fence$ BEGIN
+ IF to_regprocedure('medicuria_content_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_content_fence.m39_attach_cell_write_fence(); END IF;
+END $fence$;
 COMMIT;

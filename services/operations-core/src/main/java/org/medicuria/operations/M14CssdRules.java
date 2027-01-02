@@ -107,6 +107,10 @@ final class M14CssdRules {
   if(maintenanceDue==null||maintenanceDue.isBefore(today))throw new WorkflowViolation("m14_cssd_maintenance_overdue");
   if(dailyTestRequired&&!(today.equals(dailyTestOn)&&"PASS".equals(dailyResult)))throw new WorkflowViolation("m14_cssd_daily_test_missing");
  }
+ /** After a failed biological test the machine starts nothing and no load of it is released until a test passes (setting, on as shipped; V1991). */
+ static void requireBiologicalTest(String lastResult,boolean failedTestStops){
+  if(failedTestStops&&"FAIL".equals(lastResult))throw new WorkflowViolation("m14_cssd_biological_test_failed");
+ }
  /** Step details of a set (V1075): Method and "Visibly clean and dry" when cleaned; pieces counted and "Indicator placed inside" when packed. */
  record StepDetails(String method,Boolean cleanDry,Integer pieces,Boolean indicator,String condition){
   static final StepDetails NONE=new StepDetails(null,null,null,null,null);

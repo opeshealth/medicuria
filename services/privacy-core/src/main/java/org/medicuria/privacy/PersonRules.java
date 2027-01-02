@@ -10,15 +10,16 @@ import org.springframework.web.bind.annotation.*;
 import static org.medicuria.privacy.Rules.*;
 
 /**
- * Where the privacy office asks for a second person (V013). Each rule ships 1: another person decides. With 0 the same person may, when they hold the right.
+ * Where the privacy office asks for a second person (V013, V014). Each rule ships 1: another person decides. With 0 the same person may, when they hold the right.
  * Switching a rule off takes a reason and a second person; switching it on takes one. PostgreSQL reads the same rules and refuses the same things.
- * Never here, because no hospital may choose it: consent itself, the review of emergency access, complaints and incidents, disclosures and erasure.
+ * Never here, because no hospital may choose it: consent itself, the review of emergency access, complaints and incidents, one's own record, and erasure.
  */
 @RestController
 @RequestMapping("/api/v1/privacy/facility-settings")
 public class PersonRules {
  static final String CASES="case_closing_needs_second_person",HOLDS="hold_release_needs_second_person",CONSENTS="consent_steps_need_second_person",
-  EVIDENCE="evidence_issue_needs_second_person",EVIDENCE_RULES="evidence_settings_need_second_person";
+  EVIDENCE="evidence_issue_needs_second_person",EVIDENCE_RULES="evidence_settings_need_second_person",
+  SHARING="disclosure_review_needs_second_person",KEEPING="retention_policy_needs_second_person";
  /** The rules in the order of the page, with their words in English and French. */
  private static final Map<String,String[]> WORDS=new LinkedHashMap<>();
  static{
@@ -32,6 +33,10 @@ public class PersonRules {
    "Une attestation destinée à l'extérieur est délivrée par une autre personne que celle qui l'a demandée (sinon, la même personne peut le faire)"});
   WORDS.put(EVIDENCE_RULES,new String[]{"The rules for issuing proofs are approved by another person than the one who proposed them (if not, the same person may)",
    "Les règles de délivrance des attestations sont approuvées par une autre personne que celle qui les a proposées (sinon, la même personne peut le faire)"});
+  WORDS.put(SHARING,new String[]{"A request to share a patient's data is decided by another person than the one who asked (if not, the same person may)",
+   "Une demande de communication des données d'un patient est décidée par une autre personne que celle qui l'a faite (sinon, la même personne peut le faire)"});
+  WORDS.put(KEEPING,new String[]{"A keeping period is put in force by another person than the one who wrote it (if not, the same person may)",
+   "Une durée de conservation est mise en vigueur par une autre personne que celle qui l'a rédigée (sinon, la même personne peut le faire)"});
  }
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Answer(UUID proposalId,String decision,String note){}

@@ -191,7 +191,22 @@ public class IntegrationStore{
    SettingSpec.number("default_deadline_seconds","Delivery deadline when none is given, in seconds","Délai de livraison par défaut, en secondes",retry.defaultDeadlineSeconds(),60,MAX_DEADLINE_SECONDS),
    SettingSpec.number("delivery_max_attempts","Tries before a message stops and waits for a person","Essais avant qu’un message s’arrête et attende une personne",MAX_ATTEMPTS,1,MOST_ATTEMPTS),
    SettingSpec.codes("partner_types","Partner types","Types de partenaire",24,Set.of(),"HOSPITAL","Hospital","Hôpital","LABORATORY","Laboratory","Laboratoire",
-    "PAYER","Payer","Payeur","GOVERNMENT","Government","Administration","VENDOR","Vendor","Fournisseur"));
+    "PAYER","Payer","Payeur","GOVERNMENT","Government","Administration","VENDOR","Vendor","Fournisseur"),
+   // V405: the second person of each step. Access of an application and the reference of its key are no choice.
+   SettingSpec.number("partner_needs_second_person","A partner is verified and enabled by other people than the one who registered it (if not, the same person may)",
+    "Un partenaire est vérifié et activé par d’autres personnes que celle qui l’a enregistré (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("api_publish_needs_second_person","An interface is published by another person than its author (if not, the same person may)",
+    "Une interface est publiée par une autre personne que son auteur (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("mapping_needs_second_person","A translation of fields is validated and approved by other people than its author (if not, the same person may)",
+    "Une correspondance de champs est validée et approuvée par d’autres personnes que son auteur (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("message_review_needs_second_person","A message held aside is accepted by another person than the one who received it (if not, the same person may)",
+    "Un message mis en attente est accepté par une autre personne que celle qui l’a reçu (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("replay_review_needs_second_person","Sending a message again is approved by another person than the one who asked (if not, the same person may)",
+    "Le renvoi d’un message est approuvé par une autre personne que celle qui l’a demandé (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("event_type_needs_second_person","A kind of message is put in use or taken out of use by another person than its author (if not, the same person may)",
+    "Un type de message est mis en service ou retiré par une autre personne que son auteur (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("dead_letter_needs_second_person","An undelivered message is settled by another person than the one who recorded it (if not, the same person may)",
+    "Un message non remis est traité par une autre personne que celle qui l’a enregistré (sinon, la même personne peut le faire)",1,0,1));
  }
  private Map<String,Map<String,Object>> settingRows(){
   Map<String,Map<String,Object>> rows=new HashMap<>();
@@ -210,13 +225,29 @@ public class IntegrationStore{
   var rows=settingRows();List<Map<String,Object>> out=new ArrayList<>();
   for(SettingSpec s:specs()){
    var r=rows.get(s.key());
-   out.add(s.view(r==null?s.fallback():decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   Object value=r==null?s.fallback():decode((String)r.get("value"));long version=r==null?0:((Number)r.get("version")).longValue();
+   Map<String,Object> one=new LinkedHashMap<>(s.view(value,s.fallback(),version));
+   if(switchesOff(s.key(),value,0L)){
+    var asked=jdbc.queryForList("SELECT requested_by,reason FROM medicuria_integration.second_person_off_requests WHERE setting_key=? AND base_version=?",s.key(),version);
+    one.put("proposal",asked.isEmpty()?null:Map.of("proposed",0L,"reason",asked.getFirst().get("reason"),"mine",a.id().equals(asked.getFirst().get("requested_by")),"sendAgain",true));
+   }
+   out.add(one);
   }
   Map<String,Object> m=new LinkedHashMap<>();m.put("settings",out);m.put("canEdit",a.permissions().contains("m35:configure"));return m;
  }
+ /** True when the hospital lets one person do both steps of this rule (V405). Call inside the transaction of the step. */
+ private boolean oneMay(String setting){return ((Number)inForce().get(setting)).longValue()==0;}
+ /** The activity log says when one person did both steps. */
+ private static String how(String action,boolean alone){return alone?action+"_WITHOUT_SECOND_PERSON":action;}
+ private static boolean switchesOff(String key,Object now,Object next){
+  return key.endsWith("_needs_second_person")&&((Number)now).longValue()==1&&((Number)next).longValue()!=1;
+ }
+ private boolean anotherAsked(Actor a,String key,long version){
+  return !jdbc.queryForList("SELECT 1 FROM medicuria_integration.second_person_off_requests WHERE setting_key=? AND base_version=? AND requested_by<>?",key,version,a.id()).isEmpty();
+ }
  /**
   * Saves one setting, with a reason and its history. Needs m35:configure. The first wait may not be longer than the longest wait, and a screen that
-  * shows an older version is refused.
+  * shows an older version is refused. Switching a second person off is only asked by the first person (202); another person sends the same change.
   */
  public Reply changeSetting(Actor a,UUID key,String settingKey,SettingChange c){
   a.require("m35:configure");
@@ -233,13 +264,20 @@ public class IntegrationStore{
    Map<String,Object> next=inForce();next.put(settingKey,value);
    if(((Number)next.get("retry_base_seconds")).longValue()>((Number)next.get("retry_cap_seconds")).longValue())throw new Problem("setting_order_invalid");
    String encoded=encode(value);
+   UUID settingId=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+settingKey).getBytes(StandardCharsets.UTF_8));
+   if(switchesOff(settingKey,now==null?s.fallback():decode((String)now.get("value")),value)&&!anotherAsked(a,settingKey,version)){
+    if(jdbc.update("INSERT INTO medicuria_integration.second_person_off_requests(cell_id,facility_id,setting_key,base_version,reason,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),settingKey,version,reason,a.id())!=1)throw new Problem("second_person_required");
+    audit(a,key,"facility_setting",settingId,"ASK_OFF",version+1);
+    return new Reply(202,settingsView(a));
+   }
    if(now==null)jdbc.update("INSERT INTO medicuria_integration.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",
      a.cell(),a.facility(),settingKey,encoded,a.id());
    else jdbc.update("UPDATE medicuria_integration.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",
      encoded,a.id(),settingKey);
    jdbc.update("INSERT INTO medicuria_integration.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
     "VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),settingKey,version+1,now==null?null:now.get("value"),encoded,reason,a.id(),key);
-   audit(a,key,"facility_setting",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+settingKey).getBytes(StandardCharsets.UTF_8)),"CHANGE",version+1);
+   audit(a,key,"facility_setting",settingId,"CHANGE",version+1);
    return new Reply(200,settingsView(a));
   });
  }
@@ -283,13 +321,16 @@ public class IntegrationStore{
     (before.equals("ENABLED")&&next.equals("SUSPENDED"))||
     (before.equals("SUSPENDED")&&next.equals("RETIRED"))))
     throw new Problem("invalid_transition");
+   boolean alone=switch(next){
+    case "VERIFIED"->a.id().equals(p.get("created_by"));
+    case "ENABLED"->a.id().equals(p.get("created_by"))||a.id().equals(p.get("verified_by"));
+    default->false;
+   };
+   if(alone&&!oneMay("partner_needs_second_person"))throw new Problem("independent_checker_required");
    if("VERIFIED".equals(next)){
-    if(a.id().equals(p.get("created_by")))throw new Problem("independent_checker_required");
     proof(a,req.proofId(),"PARTNER_KYB",(String)p.get("partner_code"),null,null,null);
    }
    if("ENABLED".equals(next)){
-    if(a.id().equals(p.get("created_by"))||a.id().equals(p.get("verified_by")))
-     throw new Problem("independent_checker_required");
     proof(a,(UUID)p.get("proof_id"),"PARTNER_KYB",(String)p.get("partner_code"),null,null,null);
    }
    String actorField=switch(next){
@@ -302,7 +343,7 @@ public class IntegrationStore{
     "VERIFIED".equals(next)?
      new Object[]{next,a.id(),req.proofId(),a.cell(),a.facility(),id}:
      new Object[]{next,a.id(),a.cell(),a.facility(),id});
-   audit(a,key,"partner",id,next,req.expectedVersion()+1);
+   audit(a,key,"partner",id,how(next,alone),req.expectedVersion()+1);
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
@@ -322,18 +363,19 @@ public class IntegrationStore{
    return reply(201,id,"DRAFT",1);
   });
  }
- /** Publishes a draft interface. Needs m35:api_publish and never its author. */
+ /** Publishes a draft interface. Needs m35:api_publish; another person than its author, unless the hospital chose otherwise (V405). */
  public Reply publish(Actor a,UUID key,UUID id,Version req){
   a.require("m35:api_publish");
   if(req==null)throw new Problem("invalid_version");
   return command(a,key,"PUBLISH_API",List.of(id,req),()->{
    var item=row(a,"api_products",id);version(item,req.expectedVersion());
    if(!"DRAFT".equals(item.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(item.get("created_by")))throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(item.get("created_by"));
+   if(alone&&!oneMay("api_publish_needs_second_person"))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_integration.api_products SET status='PUBLISHED',version=version+1,"+
     "published_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"api_product",id,"PUBLISH",req.expectedVersion()+1);
+   audit(a,key,"api_product",id,how("PUBLISH",alone),req.expectedVersion()+1);
    return reply(200,id,"PUBLISHED",req.expectedVersion()+1);
   });
  }
@@ -421,7 +463,7 @@ public class IntegrationStore{
    return reply(201,id,"DRAFT",1);
   });
  }
- /** Validates, then approves, a translation. Three different people: author, validator and approver. */
+ /** Validates, then approves, a translation. Three different people, author, validator and approver, unless the hospital chose otherwise (V405). */
  public Reply mappingAction(Actor a,UUID key,UUID id,String op,Version req){
   a.require("validate".equals(op)?"m35:mapping_validate":"m35:mapping_approve");
   if(req==null)throw new Problem("invalid_version");
@@ -433,12 +475,12 @@ public class IntegrationStore{
    };
    if(!((before.equals("DRAFT")&&next.equals("VALIDATED"))||
     (before.equals("VALIDATED")&&next.equals("APPROVED"))))throw new Problem("invalid_transition");
-   if(a.id().equals(m.get("created_by"))||(next.equals("APPROVED")&&a.id().equals(m.get("validated_by"))))
-    throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(m.get("created_by"))||(next.equals("APPROVED")&&a.id().equals(m.get("validated_by")));
+   if(alone&&!oneMay("mapping_needs_second_person"))throw new Problem("independent_checker_required");
    String col=next.equals("VALIDATED")?"validated_by":"approved_by";
    jdbc.update("UPDATE medicuria_integration.mapping_versions SET status=?,version=version+1,"+
     col+"=? WHERE cell_id=? AND facility_id=? AND id=?",next,a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"mapping",id,next,req.expectedVersion()+1);
+   audit(a,key,"mapping",id,how(next,alone),req.expectedVersion()+1);
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
@@ -463,14 +505,15 @@ public class IntegrationStore{
    return reply(201,id,"QUARANTINED",1);
   });
  }
- /** Accepts a message that is held aside. Needs m35:message_review and never the person who received it. The proof is checked again. */
+ /** Accepts a message that is held aside. Needs m35:message_review; another person than the one who received it, unless the hospital chose otherwise (V405). The proof is checked again. */
  public Reply reviewMessage(Actor a,UUID key,UUID id,Version req){
   a.require("m35:message_review");
   if(req==null)throw new Problem("invalid_version");
   return command(a,key,"REVIEW_MESSAGE",List.of(id,req),()->{
    var m=row(a,"messages",id);version(m,req.expectedVersion());
    if(!"QUARANTINED".equals(m.get("status")))throw new Problem("message_not_quarantined");
-   if(a.id().equals(m.get("received_by")))throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(m.get("received_by"));
+   if(alone&&!oneMay("message_review_needs_second_person"))throw new Problem("independent_checker_required");
    var partner=row(a,"partners",(UUID)m.get("partner_id"));
    if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
    proof(a,(UUID)m.get("source_proof_id"),"SOURCE_MESSAGE",(String)partner.get("partner_code"),
@@ -478,7 +521,7 @@ public class IntegrationStore{
    jdbc.update("UPDATE medicuria_integration.messages SET status='ACCEPTED',"+
     "version=version+1,reviewed_by=? WHERE cell_id=? AND facility_id=? AND id=?",
     a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"message",id,"ACCEPT",req.expectedVersion()+1);
+   audit(a,key,"message",id,how("ACCEPT",alone),req.expectedVersion()+1);
    return reply(200,id,"ACCEPTED",req.expectedVersion()+1);
   });
  }
@@ -519,14 +562,15 @@ public class IntegrationStore{
    return reply(201,id,"REQUESTED",1);
   });
  }
- /** Approves or refuses that request. Needs m35:replay_review and never the person who asked. An approval sends nothing by itself. */
+ /** Approves or refuses that request. Needs m35:replay_review; another person than the one who asked, unless the hospital chose otherwise (V405). An approval sends nothing by itself. */
  public Reply reviewReplay(Actor a,UUID key,UUID id,Decision req){
   a.require("m35:replay_review");
   if(req==null)throw new Problem("invalid_decision");
   return command(a,key,"REVIEW_REPLAY",List.of(id,req),()->{
    var r=row(a,"replay_requests",id);version(r,req.expectedVersion());
    if(!"REQUESTED".equals(r.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(r.get("requested_by")))throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(r.get("requested_by"));
+   if(alone&&!oneMay("replay_review_needs_second_person"))throw new Problem("independent_checker_required");
    var m=row(a,"messages",(UUID)r.get("message_id"));
    if(!"QUARANTINED".equals(m.get("status")))throw new Problem("message_not_quarantined");
    if(req.approve()){
@@ -541,7 +585,7 @@ public class IntegrationStore{
    jdbc.update("UPDATE medicuria_integration.replay_requests SET status=?,version=version+1,"+
     "reviewed_by=?,reviewed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     next,a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"replay",id,next,req.expectedVersion()+1);
+   audit(a,key,"replay",id,how(next,alone),req.expectedVersion()+1);
    // An approval does not transmit, retry, or acknowledge a network message.
    return new Reply(200,Map.of("id",id.toString(),"status",next,
     "version",req.expectedVersion()+1,"dispatched",false,"credentialsIssued",false));
@@ -585,14 +629,15 @@ public class IntegrationStore{
    };
    if(!((before.equals("DRAFT")&&next.equals("ACTIVE"))||(before.equals("ACTIVE")&&next.equals("RETIRED"))))
     throw new Problem("invalid_transition");
-   if(a.id().equals(e.get("created_by")))throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(e.get("created_by"));
+   if(alone&&!oneMay("event_type_needs_second_person"))throw new Problem("independent_checker_required");
    if("ACTIVE".equals(next)&&e.get("mapping_version_id")!=null&&
      !"APPROVED".equals(row(a,"mapping_versions",(UUID)e.get("mapping_version_id")).get("status")))
     throw new Problem("mapping_not_approved");
    jdbc.update("UPDATE medicuria_integration.event_types SET status=?,version=version+1,"+
     ("ACTIVE".equals(next)?"activated_by":"retired_by")+"=? WHERE cell_id=? AND facility_id=? AND id=?",
     next,a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"event_type",id,next,req.expectedVersion()+1);
+   audit(a,key,"event_type",id,how(next,alone),req.expectedVersion()+1);
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
@@ -860,7 +905,7 @@ public class IntegrationStore{
   return out;
  }
  /**
-  * Decides on an undelivered message: drop it or recommend a new request. Needs m35:dead_letter_resolve and never the person who created the entry.
+  * Decides on an undelivered message: drop it or recommend a new request. Needs m35:dead_letter_resolve; another person than the one who created the entry, unless the hospital chose otherwise (V405).
   * Nothing is sent.
   */
  public Reply resolveDeadLetter(Actor a,UUID key,UUID id,DeadLetterDecision req){
@@ -870,11 +915,12 @@ public class IntegrationStore{
   return command(a,key,"RESOLVE_DEAD_LETTER",List.of(id,req),()->{
    var d=row(a,"dead_letters",id);version(d,req.expectedVersion());
    if(!"OPEN".equals(d.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(d.get("created_by")))throw new Problem("independent_checker_required");
+   boolean alone=a.id().equals(d.get("created_by"));
+   if(alone&&!oneMay("dead_letter_needs_second_person"))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_integration.dead_letters SET status='RESOLVED',resolution=?,"+
     "version=version+1,resolved_by=?,resolved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     req.resolution(),a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"dead_letter",id,req.resolution(),req.expectedVersion()+1);
+   audit(a,key,"dead_letter",id,how(req.resolution(),alone),req.expectedVersion()+1);
    return reply(200,id,"RESOLVED",req.expectedVersion()+1);
   });
  }

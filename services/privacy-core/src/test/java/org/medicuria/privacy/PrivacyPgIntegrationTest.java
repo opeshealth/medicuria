@@ -61,6 +61,7 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql")));
    s.execute(Files.readString(Path.of("db","migration","V006__m32_evidence_issuance.sql")));
    s.execute(Files.readString(Path.of("db","migration","V013__m32_second_person_checks_are_settings.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V014__m32_sharing_and_keeping_periods_by_one_person_are_settings.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -273,6 +274,22 @@ class PrivacyPgIntegrationTest {
   assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.releaseHold(hold,key(),next,new Version(1))).code());
   assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_privacy.person_rule_changes(change_id,cell_id,facility_id,setting_key,value,base_version,reason,asked_by,state,version,decided_by,decided_at) "+
    "VALUES(?,?,?,'hold_release_needs_second_person',0,2,'Alone and at once',?,'IN_FORCE',3,?,now())",key(),CELL,FAC,CREATOR,APPROVER));
+ }
+ /** V014: sharing and keeping periods follow a choice of the hospital; an erasure never does. */
+ @Test void sharingAndKeepingPeriodsByOnePersonOnlyWhereTheHospitalChoseIt(){
+  var rules=new PersonRules(store,Clock.systemUTC());
+  UUID consent=rid(authorized());
+  var asked=store.requestDisclosure(request,key(),new Disclosure(SUBJECT,consent,"CARE","HOSPITAL","READ","CLINICAL_SUMMARY"));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.reviewDisclosure(a(CREATOR,"m32:disclosure_review"),key(),rid(asked),new Decision(1,true,"AUTHORIZED"))).code());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.disclosures SET status='APPROVED',reviewer_id=requester_id,version=version+1 WHERE id=?",rid(asked)));
+  var made=store.createPolicy(a(CREATOR,"m32:retention_manage"),key(),new RetentionPolicy("BILLING",100,"ERASE","CONFIGURED-POLICY-REF-1"));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.activatePolicy(a(CREATOR,"m32:retention_review"),key(),rid(made),new Version(1))).code());
+  switchOff(rules,PersonRules.SHARING);switchOff(rules,PersonRules.KEEPING);
+  store.reviewDisclosure(a(CREATOR,"m32:disclosure_review"),key(),rid(asked),new Decision(1,true,"AUTHORIZED"));
+  store.activatePolicy(a(CREATOR,"m32:retention_review"),key(),rid(made),new Version(1));
+  assertEquals(1,alone(rid(asked)));assertEquals(1,alone(rid(made)));
  }
  @Test void privacyCaseRequiresIndependentClosureAndIsImmutable(){
   var created=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"COMPLAINT","PRIVACY_REVIEW"));

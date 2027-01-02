@@ -112,6 +112,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '202':
+          description: Asked; switching a *_needs_second_person setting off waits until another person sends the same change
         '201':
           $ref: '#/components/responses/Result'
         '404':

@@ -688,8 +688,69 @@ class PharmacyPgIntegrationTest {
   assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=proposed_by,decided_at=now() WHERE movement_id=?",mv));
   UUID ends=id(config.propose(pharm,k(),"PRODUCT_CONTROL",new ConfigService.Propose("SYN-CTRL",Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","10","unit",UNIT),"synthetic citation")),"configId");
   assertEquals("controlled_needs_two_people",refused(()->config.review(pharm,k(),ends,new ConfigService.Review(true,null))));
-  stock.decideMovement(second,k(),mv,new StockService.Decide(true,null));
+  assertEquals("witness_required",refused(()->stock.decideMovement(second,k(),mv,new StockService.Decide(true,null))),"two people, and the witness of the destruction");
+  stock.decideMovement(second,k(),mv,destroyed(mv,second,UUID.randomUUID()));
   same("9",bal(b,"on_hand"));
+ }
+ /** The approval of a destruction, with the PIN proof of its witness as the sign-in service signs it. */
+ static StockService.DecideMovement destroyed(UUID movement,Actor approver,UUID witness){
+  byte[] p=("v1|"+witness+"|"+WitnessPin.PURPOSE+"|"+WitnessPin.destructionHash(movement,approver.id())+"|"+Instant.now().plusSeconds(120).getEpochSecond()+"|"+UUID.randomUUID()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  var b=java.util.Base64.getUrlEncoder().withoutPadding();
+  return new StockService.DecideMovement(true,null,witness,b.encodeToString(p)+"."+b.encodeToString(WitnessPin.hmac(WITNESS_KEY,p)));
+ }
+ Map<String,Object> moved(UUID movement){return stock.movements(pharm).stream().filter(r->movement.toString().equals(String.valueOf(r.get("movementId")))).findFirst().orElseThrow();}
+ static final String APPROVE="UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=?,decided_at=now(),controlled_medicine=false WHERE movement_id=?";
+ /** Owner's safety rules, section 5: a controlled medicine is destroyed only in front of a third person. The register never calls the approver a witness. */
+ @Test void aControlledMedicineIsDestroyedOnlyInFrontOfAWitness(){
+  configure("SYN-CTRL",true,"10");active("MOVEMENT_REASONS","ADJUST_OUT",Map.of("codes",List.of("EXPIRED_WRITE_OFF","LOST")));
+  active("MOVEMENT_REASONS","RETURN",Map.of("codes",List.of("SYN_RETURN")));
+  UUID b=batch("SYN-CTRL","SYN-CTRL-W",days(60),"10"),witness=UUID.randomUUID();
+  UUID mv=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("ADJUST_OUT",b,LOC,"2","SYN-SOURCE","EXPIRED_WRITE_OFF")),"movementId");
+  assertEquals(true,moved(mv).get("witnessNeeded"));assertEquals(UNIT,moved(mv).get("unit"));assertEquals(days(60).toString(),moved(mv).get("expiryDate").toString());
+  assertEquals("witness_required",refused(()->stock.decideMovement(second,k(),mv,new StockService.Decide(true,null))));
+  for(Actor one:List.of(pharm,second))assertEquals("witness_must_be_independent",refused(()->stock.decideMovement(second,k(),mv,destroyed(mv,second,one.id()))));
+  assertEquals("witness_not_confirmed",refused(()->stock.decideMovement(second,k(),mv,new StockService.DecideMovement(true,null,witness,null))));
+  assertEquals("witness_pin_refused",refused(()->stock.decideMovement(second,k(),mv,destroyed(UUID.randomUUID(),second,witness))),"the proof belongs to one movement");
+  assertEquals("witness_pin_refused",refused(()->stock.decideMovement(second,k(),mv,new StockService.DecideMovement(true,null,witness,proof(witness,mv,second.id())))),"a proof made for a hand-over is no proof here");
+  // The database refuses the same, also when the service says that the medicine is not controlled.
+  assertEquals("23514",attempt(second,APPROVE,second.id(),mv));
+  assertEquals("23514",attempt(second,"UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=?,decided_at=now() WHERE movement_id=?",second.id(),mv));
+  for(UUID one:List.of(pharm.id(),second.id()))assertEquals("23514",attempt(second,"UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=?,decided_at=now(),controlled_medicine=true,witness_id=?,witness_proof_hash=repeat('a',64),witnessed_at=now() WHERE movement_id=?",second.id(),one,mv));
+  assertEquals("23514",attempt(second,"UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=?,decided_at=now(),controlled_medicine=true,witness_id=? WHERE movement_id=?",second.id(),witness,mv),"a name without its proof");
+  same("10",bal(b,"on_hand"));
+  UUID key=k();
+  stock.decideMovement(second,key,mv,destroyed(mv,second,witness));stock.decideMovement(second,key,mv,destroyed(mv,second,witness));
+  same("8",bal(b,"on_hand"));
+  assertEquals(witness.toString(),moved(mv).get("witnessId").toString());assertNotNull(moved(mv).get("witnessedAt"));assertEquals(false,moved(mv).get("witnessNeeded"));
+  assertEquals(witness.toString(),scalar("SELECT details->>'witnessId' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='APPROVED'",mv));
+  assertEquals("23514",attempt(second,"UPDATE medicuria_pharmacy.movement_requests SET witness_id=gen_random_uuid() WHERE movement_id=?",mv),"the witness is never changed afterwards");
+  // A return that is not put back is a destruction too; it is rejected without a witness. A loss destroys nothing: it needs its two people only.
+  UUID back=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("RETURN",b,LOC,"1","SYN-SOURCE","SYN_RETURN",null,"DESTROY","DAMAGED",UUID.randomUUID(),null)),"movementId");
+  assertEquals("witness_required",refused(()->stock.decideMovement(second,k(),back,new StockService.Decide(true,null))));
+  stock.decideMovement(second,k(),back,new StockService.Decide(false,"not this one"));
+  UUID lost=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("ADJUST_OUT",b,LOC,"1","SYN-SOURCE","LOST")),"movementId");
+  assertEquals(false,moved(lost).get("witnessNeeded"));
+  stock.decideMovement(second,k(),lost,new StockService.Decide(true,null));
+  // The register: who approved and who was the witness are two people, and where none was recorded none is named.
+  String today=LocalDate.now(ZoneOffset.UTC).toString();
+  var page=(Map<?,?>)((List<?>)supply.register(pharm,today,today).get("medicines")).getFirst();
+  var gone=((List<?>)page.get("lines")).stream().map(l->(Map<?,?>)l).filter(l->"ADJUST_OUT".equals(l.get("entryType"))).toList();
+  assertEquals(2,gone.size());
+  for(var l:gone){
+   assertEquals(second.id().toString(),l.get("decidedBy").toString());
+   assertEquals("LOST".equals(l.get("reasonCode"))?null:witness.toString(),l.get("witnessId")==null?null:l.get("witnessId").toString());
+  }
+ }
+ /** A count with the reason "damaged" would take the medicine out of the books without anybody beside it. */
+ @Test void aCountNeverDestroysAControlledMedicine(){
+  configure("SYN-CTRL",true,"10");
+  UUID b=batch("SYN-CTRL","SYN-CTRL-C",days(60),"10"),c=id(counts.startCount(pharm,k(),new CountsCounsellingService.StartCount("SYN-CTRL",LOC)),"countId");
+  counts.submitCount(pharm,k(),c,new CountsCounsellingService.SubmitCount(List.of(new CountsCounsellingService.CountLineInput(b,LOC,"8",null,null))));
+  counts.countReasons(pharm,k(),c,new CountsCounsellingService.CountReasons(List.of(new CountsCounsellingService.CountLineInput(b,LOC,null,"DAMAGED","Two ampoules broken"))));
+  assertEquals("count_destroys_controlled",refused(()->counts.decideCount(second,k(),c,new CountsCounsellingService.DecideCount(true,null))));
+  assertEquals("23514",attempt(second,"UPDATE medicuria_pharmacy.stock_counts SET status='APPROVED',decided_by=?,decided_at=now() WHERE count_id=?",second.id(),c));
+  counts.decideCount(second,k(),c,new CountsCounsellingService.DecideCount(false,"a stock movement with a witness"));
+  same("10",bal(b,"on_hand"));
  }
  /** One person takes the control rule out of use and then moves the medicine alone: refused at each step, by the service and by the database. */
  @Test void retiringAControlRuleNeverOpensTheMedicineToOnePerson(){
@@ -708,7 +769,8 @@ class PharmacyPgIntegrationTest {
   // A new rule for it, whatever it says, needs two people as well.
   UUID higher=id(config.propose(pharm,k(),"PRODUCT_CONTROL",new ConfigService.Propose("SYN-CTRL",Map.of("controlled",true,"witnessRequired",true,"maxDispenseQuantity","500","unit",UNIT),"synthetic citation")),"configId");
   assertEquals("controlled_needs_two_people",refused(()->config.review(pharm,k(),higher,new ConfigService.Review(true,null))));
-  stock.decideMovement(second,k(),mv,new StockService.Decide(true,null));
+  assertEquals("witness_required",refused(()->stock.decideMovement(second,k(),mv,new StockService.Decide(true,null))),"two people, and the witness of the destruction");
+  stock.decideMovement(second,k(),mv,destroyed(mv,second,UUID.randomUUID()));
   same("9",bal(b,"on_hand"));
  }
  /** The batch carries the product code, the control rule the id of the list entry: one medicine. */

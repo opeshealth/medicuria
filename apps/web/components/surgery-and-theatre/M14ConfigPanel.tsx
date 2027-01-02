@@ -206,6 +206,8 @@ const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,stri
   {key:"theatre_consent_exception_confirm_hours",drawn:"Emergency consent exception confirmed within",unit:["hours","heures"]}],
  steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
   {key:"cssd_daily_test_required",drawn:"Daily test",choice:[["Yes","Oui"],["No","Non"]]},
+  // V1991: after a failed biological test nothing starts and nothing is released until a test passes (safety check, on by default).
+  {key:"cssd_failed_biological_test_stops_steriliser",drawn:"Biological test",choice:[["A failed test stops the steriliser","Un test non conforme arrête le stérilisateur"],["Warning only","Avertissement seulement"]]},
   // V1673: a hospital with one person in sterilisation may let the starter of a cycle release it.
   {key:"cssd_release_needs_second_person",drawn:"Release or fail",choice:[["By a second person","Par une seconde personne"],["No second person","Sans seconde personne"]]},
   {key:"recovery_handover_needs_second_person",drawn:"Hand over from recovery",choice:[["To a second person","À une seconde personne"],["No second person","Sans seconde personne"]]}],

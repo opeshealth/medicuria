@@ -65,6 +65,16 @@ public class M19MoneyFigures implements MoneyFigures,MoneyMovements {
    Timestamp.from(at),zone.getId(),zone.getId(),a.cell(),a.facility()));
  }
 
+ @Override public long visitsCoveredByPayers(OperationWorkflow.Actor a,Instant from,Instant to){
+  if(!a.permissions().contains("ops:statistics_read"))a.require("m19:read");
+  if(from==null||to==null||!to.isAfter(from))throw new WorkflowViolation("invalid_range");
+  Long visits=core.scoped(a,()->core.jdbc.queryForObject("SELECT count(DISTINCT COALESCE(c.encounter_ref::text,c.account_id::text)) FROM medicuria_operations.m19_payer_allocations x "+
+   "JOIN medicuria_operations.m19_invoices i ON i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.invoice_id=x.invoice_id "+
+   "JOIN medicuria_operations.m19_accounts c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.account_id=i.account_id "+
+   "WHERE x.cell_id=? AND x.facility_id=? AND x.status IN('ALLOCATED','SETTLED') AND x.allocated_at>=? AND x.allocated_at<?",Long.class,a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to)));
+  return visits==null?0:visits;
+ }
+
  @Override public List<Map<String,Object>> supplierBillsToPay(OperationWorkflow.Actor a){
   if(!a.permissions().contains("gov:read"))a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT btrim(c.code) AS currency,c.minor_digits AS \"minorDigits\",COALESCE(sum(e.net_minor+e.tax_minor),0)::bigint AS \"toPayMinor\",count(e.expense_id) AS bills,"+

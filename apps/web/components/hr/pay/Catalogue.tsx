@@ -11,7 +11,7 @@ import {departmentName} from "../../../lib/service-names";
 import {DwCard,DwPill,DwTable} from "../dw/Dw";
 import {Acts,ActionFail,M24,NotConnected,PayBtn,PayForm,useApi,useCommand,usePay,refusal,type FieldSpec} from "./kit";
 
-export type CatalogueRow={id:string;code:string;nameEn:string;nameFr:string;usualAmount?:string;taxable?:boolean;extraPercent?:string;band?:string|null;status:string;version:number};
+export type CatalogueRow={id:string;code:string;nameEn:string;nameFr:string;usualAmount?:string;taxable?:boolean;cnpsCounted?:boolean;extraPercent?:string;band?:string|null;status:string;version:number};
 export type Declaration={id:string;kind:string;payMonth:string;amount:string;currency:string;runId?:string|null;status:string;preparedBy:string;filedBy?:string|null;receiptRef?:string|null;version:number};
 export type ReportSummary={latestRun:{id:string;periodStart:string;currency:string}|null;byDepartment:{code:string;name:string;people:number;gross:string;net:string}[];
  byMonth:{month:string;currency:string;people:number;gross:string;net:string}[];paymentMethods:{method:string;people:number}[];costSplit:{base:string;allowances:string;overtime:string;employerCharges:string}|null};
@@ -58,7 +58,7 @@ export function MethodChart(){
 /** The drawn "New type" form (code, names, usual amount, taxable) sends an allowance type proposal; a second person puts it into use. */
 export async function sendAllowanceType(v:Record<string,string>,lang:Parameters<typeof refusal>[0]):Promise<string|null>{
  if(!validMoney(v.amount??""))return refusal(lang,{ok:false,kind:"invalid",status:422,code:"invalid_amount",details:[]} as never);
- const r=await post("allowance-types",{code:v.code,nameEn:v.en,nameFr:v.fr,usualAmount:v.amount,taxable:v.taxable==="true"||v.taxable==="on"||v.taxable==="1"});
+ const r=await post("allowance-types",{code:v.code,nameEn:v.en,nameFr:v.fr,usualAmount:v.amount,taxable:v.taxable==="true"||v.taxable==="on"||v.taxable==="1",cnpsCounted:v.cnps==="1"});
  return refusal(lang,r);
 }
 export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPropose?:boolean}){
@@ -72,12 +72,12 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
  const stLabel=(s:string)=>({PROPOSED:l("Waiting for a second person","En attente d’une seconde personne"),APPROVED:l("In use","En service"),REJECTED:l("Refused","Refusé"),RETIRED:l("Stopped","Retiré")} as Record<string,string>)[s]??s;
  const when=(x:CatalogueRow)=>{const b=OVERTIME_BANDS.find(o=>o[0]===x.band);return b?l(b[1],b[2]):l("Not chosen: this rate pays nobody","Non choisi : ce taux ne paie personne");};
  const rows=(d.data?.items??[]).map(x=>[kind==="overtime"?<span key="w">{when(x)}<small>{x.code}</small></span>:x.code,l(x.nameEn,x.nameFr),
-  ...(kind==="allowance"?[showMoney(x.usualAmount,lang),x.taxable?l("Yes","Oui"):l("No","Non")]:[`+${x.extraPercent} %`]),
+  ...(kind==="allowance"?[showMoney(x.usualAmount,lang),x.taxable?l("Yes","Oui"):l("No","Non"),x.cnpsCounted===false?l("No","Non"):l("Yes","Oui")]:[`+${x.extraPercent} %`]),
   <DwPill key="s" tone={tone(x.status)}>{stLabel(x.status)}</DwPill>,
   <Acts key="a">{x.status==="PROPOSED"&&<><PayBtn label={t("c.approve")} icon={Check} need={M24.rulesApprove} busy={cmd.busy} confirmFor={x.code} onClick={()=>void cmd.run(()=>decide(x,"APPROVE"),d.reload,t("c.approved"))}/>
    <PayBtn label={t("c.refuse")} icon={X} need={M24.rulesApprove} onClick={()=>setForm({row:x,decision:"REJECT"})}/></>}
    {x.status==="APPROVED"&&<PayBtn label={l("Stop using","Retirer")} icon={X} need={M24.rulesApprove} onClick={()=>setForm({row:x,decision:"RETIRE"})}/>}</Acts>]);
- const cols=kind==="allowance"?[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable"),t("c.state"),""]:[l("When","Quand"),l("Name","Nom"),l("Extra","Majoration"),t("c.state"),""];
+ const cols=kind==="allowance"?[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable"),l("Counts for CNPS","Compte pour la CNPS"),t("c.state"),""]:[l("When","Quand"),l("Name","Nom"),l("Extra","Majoration"),t("c.state"),""];
  const fields:FieldSpec[]=[
   ...(kind==="overtime"?[{name:"band",label:l("When","Quand"),type:"select" as const,required:true,options:OVERTIME_BANDS.map(([value,en,fr])=>({value,label:l(en,fr)})),
    hint:l("The pay run pays the other hours at the rate of the first overtime hours when they have none of their own.","La paie applique le taux des premières heures supplémentaires aux autres heures qui n’ont pas le leur.")}]:[]),
@@ -85,7 +85,8 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
   {name:"nameEn",label:l("Name in English","Nom en anglais"),required:true,maxLength:120},
   {name:"nameFr",label:l("Name in French","Nom en français"),required:true,maxLength:120},
   ...(kind==="allowance"?[{name:"amount",label:l("Usual amount","Montant usuel"),required:true},
-   {name:"taxable",label:l("Taxable","Imposable"),type:"select" as const,required:true,options:[{value:"yes",label:l("Yes","Oui")},{value:"no",label:l("No","Non")}]}]
+   {name:"taxable",label:l("Taxable","Imposable"),type:"select" as const,required:true,options:[{value:"yes",label:l("Yes","Oui")},{value:"no",label:l("No","Non")}],hint:l("No: no income tax, council surtax or housing fund is taken on it.","Non : ni IRPP, ni CAC, ni Crédit foncier n’est retenu dessus.")},
+   {name:"cnps",label:l("Counts for CNPS","Compte pour la CNPS"),type:"select" as const,required:true,value:"yes",options:[{value:"yes",label:l("Yes","Oui")},{value:"no",label:l("No","Non")}],hint:l("No: no CNPS contribution is counted on it. Ask the accountant.","Non : aucune cotisation CNPS n’est comptée dessus. Demandez au comptable.")}]
    :[{name:"pct",label:l("Extra, percent","Majoration, pourcentage"),type:"number" as const,required:true,min:0,max:500}]),
   {name:"why",label:l("Why","Motif"),type:"area",maxLength:300}];
  return <DwCard title={kind==="allowance"?l("Allowance types","Types"):l("Rates","Taux")} extra={/* in the card head, never under the list */!noPropose?<PayBtn label={kind==="allowance"?l("Propose a type","Proposer un type"):l("Propose a rate","Proposer un taux")} icon={Plus} need={M24.rulesManage} onClick={()=>setForm("new")}/>:undefined}>
@@ -96,7 +97,7 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
    intro={l("A second person puts it into use.","Une seconde personne le met en service.")} fields={fields} submit={t("c.send")} onClose={()=>setForm(null)}
    onSubmit={async v=>{
     if(kind==="allowance"&&!validMoney(v.amount??""))return l("Enter an amount.","Saisissez un montant.");
-    const body=kind==="allowance"?{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,usualAmount:v.amount,taxable:v.taxable==="yes",reason:v.why}
+    const body=kind==="allowance"?{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,usualAmount:v.amount,taxable:v.taxable==="yes",cnpsCounted:v.cnps!=="no",reason:v.why}
      :{code:v.code,nameEn:v.nameEn,nameFr:v.nameFr,band:v.band,extraPercent:v.pct,reason:v.why};
     const r=await post(path,body);const why=refusal(lang,r);if(!why)d.reload();return why;}}/>}
   {form&&form!=="new"&&<PayForm title={form.decision==="REJECT"?t("c.refuse"):l("Stop using","Retirer")} fields={[{name:"note",label:t("c.reason"),type:"area",required:true,maxLength:300}]}

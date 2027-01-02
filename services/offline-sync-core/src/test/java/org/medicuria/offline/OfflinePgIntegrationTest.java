@@ -649,7 +649,13 @@ class OfflinePgIntegrationTest {
  @Test void aSecondPersonForOfflineWorkIsASettingAndNeverForOnesOwnDevice(){
   Actor one=actor(cell,facility,Perm.CONTRACT_MANAGE,Perm.CONTRACT_APPROVE,Perm.DEVICE_MANAGE,Perm.SYNC_READ);FacilitySettings fs=new FacilitySettings(db);
   Map<String,Object> before=body(ok(sync.createContract(one,k(),new ContractRequest("note.before","note","docs",true,false,false,60))));
-  for(String key:List.of("rules_second_person_required","device_second_person_required"))ok(fs.change(maker,k(),key,new FacilitySettings.Change(0,0L,"One person on site")));
+  for(String key:List.of("rules_second_person_required","device_second_person_required")){
+   var off=new FacilitySettings.Change(0,0L,"One person on site");
+   assertEquals(202,fs.change(one,k(),key,off).status(),"the first person only asks");
+   assertEquals("second_person_required",code(()->fs.change(one,k(),key,off)));
+   assertEquals(0L,count("SELECT count(*) FROM medicuria_offline.facility_settings WHERE setting_key=?",key));
+   assertEquals(200,fs.change(maker,k(),key,off).status());
+  }
   assertEquals("approver_must_be_independent",code(()->sync.decideContract(one,k(),id(before),new Decision(ver(before),true))),"an older record keeps its rule");
   Map<String,Object> after=body(ok(sync.createContract(one,k(),new ContractRequest("note.after","note","docs",true,false,false,60))));
   ok(sync.decideContract(one,k(),id(after),new Decision(ver(after),true)));

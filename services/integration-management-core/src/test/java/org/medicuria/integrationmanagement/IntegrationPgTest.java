@@ -50,7 +50,7 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V400__m35_facility_partner_types.sql")));s.execute(Files.readString(Path.of("db","migration","V404__m35_more_tries_and_a_partner_resumes.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V400__m35_facility_partner_types.sql")));s.execute(Files.readString(Path.of("db","migration","V404__m35_more_tries_and_a_partner_resumes.sql")));s.execute(Files.readString(Path.of("db","migration","V405__m35_second_person_of_connections_is_a_setting.sql")));
   }
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   store=storeWith(runtime,List.of());
@@ -659,6 +659,23 @@ class IntegrationPgTest{
   var elsewhere=new Actor(CHECKER,CELL,UUID.randomUUID(),Set.of("m35:read"));
   assertEquals(30L,((Number)setting(store.settings(elsewhere),"retry_base_seconds").get("value")).longValue());
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_integration.facility_setting_history"));
+ }
+ /** V405: one person does both steps only after two people switched the rule off; the access of an application never follows this choice. */
+ @Test void onePersonDecidesOnlyAfterTwoPeopleSwitchedTheRuleOff(){
+  var one=actor(CREATOR,"m35:configure");var other=actor(CHECKER,"m35:configure");
+  UUID map=id(store.mapping(actor(CREATOR,"m35:mapping_create"),key(),new Mapping("ALONE_MAP","V1","c".repeat(64),"LIS","FHIR")));
+  assertEquals("independent_checker_required",refused(()->store.mappingAction(actor(CREATOR,"m35:mapping_validate"),key(),map,"validate",new Version(1,null))));
+  assertEquals(202,store.changeSetting(one,key(),"mapping_needs_second_person",set(0,0)).status());
+  assertEquals("second_person_required",refused(()->store.changeSetting(one,key(),"mapping_needs_second_person",set(0,0))));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_integration.facility_settings WHERE setting_key='mapping_needs_second_person'",Integer.class));
+  assertEquals(200,store.changeSetting(other,key(),"mapping_needs_second_person",set(0,0)).status());
+  store.mappingAction(actor(CREATOR,"m35:mapping_validate"),key(),map,"validate",new Version(1,null));
+  store.mappingAction(actor(CREATOR,"m35:mapping_approve"),key(),map,"approve",new Version(2,null));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_integration.audit_events WHERE action LIKE '%WITHOUT_SECOND_PERSON'",Integer.class));
+  // The other rules stay on, and the database reads the setting, never the writer's stamp.
+  UUID partner=id(store.partner(actor(CREATOR,"m35:partner_create"),key(),new Partner("ALONE_A","HOSPITAL")));
+  UUID att=proof("ALONE_A","PARTNER_KYB",null,null);
+  assertEquals("independent_checker_required",refused(()->store.partnerAction(actor(CREATOR,"m35:partner_verify"),key(),partner,"verify",new Version(1,att))));
  }
  /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
  @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){

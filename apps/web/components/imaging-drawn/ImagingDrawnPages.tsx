@@ -54,6 +54,7 @@ import {ChartExtras,FormButton,HomeExtras,SortSelect,sorted,type SortBy,PatientE
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../lib/payment-state";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,modOf,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
+import {confirmEnding} from "../ui/confirm-ending";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
 export const PAGE_ICON:Record<ImagingPage,Icon>={"request-queue":Inbox,"screening-review":ShieldCheck,"arrival-queue":DoorOpen,"scanning-queue":ScanLine,"reporting-queue":FileText,
@@ -950,7 +951,22 @@ function ApprovalsPage(){
  const shown=all.filter(x=>(tab==="all"||x.status===tab)&&(!n||[x.configKey,configKindWord(x.configKind,lang),stateLabel(x.status,lang)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.examCode,t.kindLabel,t.versionWord,t.stateLabel,t.draftedBy,t.action];
- const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;setBusyId(x.configId);setNotice("");
+ /** What a retired setting stops, in the words of the department (ImagingJdbc reads only the active version). */
+ const stops=(x:ConfigRowT)=>x.status==="DRAFT"?(lang==="fr"?"Cette proposition est abandonnée. Ce qui est en service le reste.":"This proposal is dropped. What is in use stays in use.")
+  :({SCREENING_PROTOCOL:["Safety questions can no longer be answered for this type of examination until another version is approved.","On ne peut plus répondre aux questions de sécurité pour ce type d’examen tant qu’une autre version n’est pas approuvée."],
+   REPORT_TEMPLATE:["No report can be written for this type of examination until another template is approved.","Aucun compte rendu ne peut être rédigé pour ce type d’examen tant qu’un autre modèle n’est pas approuvé."],
+   CRITICAL_FINDING_DEFINITION:["This critical finding can no longer be chosen.","Cette découverte critique ne peut plus être choisie."],
+   SCHEDULING_RESOURCE:["The room leaves the imaging schedule and can no longer be booked there.","La salle quitte le planning de l’imagerie et ne peut plus y être réservée."],
+   PACS_CONNECTION:["The image system is no longer connected: work lists and images stop.","Le système d’images n’est plus connecté : les listes de travail et les images s’arrêtent."]} as Record<string,[string,string]>)[x.configKind]?.[lang==="fr"?1:0]
+   ??(lang==="fr"?"Elle n’est plus utilisée.":"It is no longer used.");
+ /** The room by its name: its key here is only a record number. */
+ const nameOf=async(x:ConfigRowT)=>{
+  const room=uuid.test(x.configKey)?await scheduling<SchedulingRow[]>("GET","resources",{query:{limit:100}}):null;
+  const found=room?.ok&&Array.isArray(room.data)?room.data.find(r=>r.id===x.configKey):undefined;
+  return [configKindWord(x.configKind,lang),found?serviceName(found,lang):uuid.test(x.configKey)?"":x.configKey,t.versionWord+" "+x.version].filter(Boolean).join(" · ");};
+ const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;
+  if(op==="retire"&&!await confirmEnding(lang,t.retireBtn,await nameOf(x),stops(x)))return;
+  setBusyId(x.configId);setNotice("");
   const r=await postImagingEmpty("config/"+x.configId+"/"+op);setBusyId("");
   setNotice(r.ok?t.saved:refusedWith(t.refused,r.error,refusalText(r.error,lang)));if(r.ok)void load();};
  return <ImagingShell>

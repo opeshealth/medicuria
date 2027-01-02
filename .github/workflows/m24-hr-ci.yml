@@ -17,6 +17,9 @@ on:
       - 'tests/test_m24_openapi_contract.py'
       - 'tests/test_m24_gate_witness.py'
       - 'tools/gen_m24_openapi.py'
+      - 'tools/gen_m24_openapi_extra.yaml'
+      - 'contracts/openapi/medicuria-m24-*-v1.yaml'
+      - 'contracts/openapi/medicuria-statistics-v1.yaml'
       - '.github/workflows/m24-hr-ci.yml'
   pull_request:
     paths:
@@ -32,6 +35,9 @@ on:
       - 'tests/test_m24_openapi_contract.py'
       - 'tests/test_m24_gate_witness.py'
       - 'tools/gen_m24_openapi.py'
+      - 'tools/gen_m24_openapi_extra.yaml'
+      - 'contracts/openapi/medicuria-m24-*-v1.yaml'
+      - 'contracts/openapi/medicuria-statistics-v1.yaml'
       - 'tests/m24_hr_frontend.test.mjs'
       - '.github/workflows/m24-hr-ci.yml'
 permissions:

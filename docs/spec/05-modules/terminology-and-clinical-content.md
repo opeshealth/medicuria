@@ -41,13 +41,15 @@ Pharmacists propose and approve medicines. The medical director decides the clin
 
 ## Settings
 
-4 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
+6 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
 
 | Setting | Meaning | Default |
 |---|---|---|
+| `m30.contentSecondPerson` | A second person approves medicines and code matches, and puts content in use | on |
 | `m30.governance.approvalMaxDays` | Longest review validity (days) | `366` |
 | `m30.governance.competencyMaxDays` | Longest competency validity (days) | `1096` |
 | `m30.governance.decider` | Who decides the clinical governance reviews | `MEDICAL_DIRECTOR` |
+| `m30.packageSecondPerson` | The author of the prescribing rules gives no review of them | on |
 | `m30.rulePackageApproval` | Who writes and approves the prescribing rule package | `THREE_JOBS` |
 
 ## Connections

@@ -140,7 +140,7 @@ export function Ledger(){
   if(exportIsCut(items.length,r.data?.truncated)){toast.fail(exportCutText(lang));return;}
   const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
   const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[str(x.postedAt)?facilityDayOf(str(x.postedAt))+" "+facilityClock(str(x.postedAt)):"",wordOf(x),x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
  const period=<div className="cx-period"><label>{w("From")}<DateInput type="date" className="in" value={from} onChange={e=>{setFrom(e.target.value);setGlAt(0);}}/></label><label>{w("To")}<DateInput type="date" className="in" value={to} onChange={e=>{setTo(e.target.value);setGlAt(0);}}/></label></div>;
  const grid=(head:string[],rows:React.ReactNode[][],cap:string)=><table className="list-rows cx-tb"><caption className="sr">{cap}</caption><thead><tr>{head.map(h=><th key={h} scope="col">{w(h)}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j} data-l={w(head[j])}>{x}</td>)}</tr>)}</tbody></table>;

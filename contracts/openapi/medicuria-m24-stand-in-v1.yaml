@@ -46,6 +46,7 @@ paths:
       operationId: nameDirectorStandIn
       deprecated: true
       summary: No longer records anything. Answers named_in_one_step (409); the person is named at the sign-in service for every service
+      parameters: [{$ref: '#/components/parameters/key'}]
       responses:
         default: {$ref: '#/components/responses/Refused'}
   /director-stand-ins/{id}/end:

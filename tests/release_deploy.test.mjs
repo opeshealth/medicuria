@@ -76,7 +76,7 @@ case "$all" in
  *"GRANT CONNECT"*) cat >/dev/null; note "capture $(sed -n 's/.*DATABASE \([a-z]*\)_.*/\1/p' <<<"$all")"; exit 0 ;;
  *mode=o*) cat >/dev/null; m=$(sed -n 's/.*mode=\([onf]*\).*/\1/p' <<<"$all"); note "payment rules $m"; echo "payment rules switched $m: 0"; exit 0 ;;
  *"secrets-init -s "*) cat >/dev/null; note "rights $(sed -n 's/.*init -s \([a-z]*\) .*/\1/p' <<<"$all")" ;;
- *refresh-personas.sh*) note "roles refreshed" ;; *care-consent-link.sh*) note "consent link"; echo "care consent link: unchanged" ;; *hr-signin-link.sh*) echo "hr sign-in link: unchanged" ;; *portal-signin-link.sh*) echo "portal sign-in link: unchanged" ;; *witness-keys.sh*) echo "witness keys: unchanged" ;;
+ *refresh-personas.sh*) note "roles refreshed" ;; *care-consent-link.sh*) note "consent link"; echo "care consent link: unchanged" ;; *hr-signin-link.sh*) echo "hr sign-in link: unchanged" ;; *portal-signin-link.sh*) echo "portal sign-in link: unchanged" ;; *audit-signin-link.sh*) echo "audit sign-in link: unchanged" ;; *witness-keys.sh*) echo "witness keys: unchanged" ;;
  *" identity-init"*) note "identity"; [ -z "$IDENTITY_SAYS" ] || echo "$IDENTITY_SAYS" >&2 ;; *refresh-ops-grants.sh*) note "operations grants" ;; *audit-links-init*) note "audit links" ;;
 esac
 exit 0

@@ -788,6 +788,16 @@ swap() { # <services>: those that run now and whose image, settings or rights ch
     bash ./readiness.sh --wait 600 "$s" || die "$s did not become ready"
   done
 }
+# Settings are read at start. A service whose settings file has another value than the process that runs (an earlier attempt wrote it and stopped) is
+# swapped too, although neither its image nor its rights changed in this run. Compared inside the container; nothing is printed.
+settings_read() { # <service> <setting>...
+  local id s=$1 v; shift
+  id=$("${DC[@]}" ps -q --status running "$s" | head -n1); [ -n "$id" ] || return 0
+  for v in "$@"; do
+    docker exec "$id" sh -c '. /run/medicuria/service.env; eval "now=\${$1:-}"; [ -z "$now" ] || tr "\0" "\n" </proc/1/environ | grep -qxF -- "$1=$now"' sh "$v" </dev/null >/dev/null 2>&1 ||
+      { echo "$s started before its setting $v was written: it is started again"; REDO+="$s "; return 0; }
+  done
+}
 signin_check() { # the page staff sign in on, from outside; a swap may need a moment
   local code n
   for n in $(seq 12); do
@@ -836,10 +846,17 @@ fi
 HRLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/hr-signin-link.sh </dev/null)
 echo "$HRLINK"
 case "$HRLINK" in *"link: changed"*) REDO+="staff-signin hr-payroll-core " ;; esac
+settings_read staff-signin MEDICURIA_SIGNIN_LEAVING_SECRET
+settings_read hr-payroll-core MEDICURIA_HR_SIGNIN_LEAVING_SECRET
+settings_read operations-core MEDICURIA_M22_PHARMACY_CLIENT_SECRET
 # The read-only secret with which the patient portal asks whether its module is switched off.
 PORTALLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/portal-signin-link.sh </dev/null)
 echo "$PORTALLINK"
 case "$PORTALLINK" in *"link: changed"*) REDO+="staff-signin portal-core " ;; esac
+# The secret with which the audit service asks who holds the jobs that review the audit record.
+AUDITLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/audit-signin-link.sh </dev/null)
+echo "$AUDITLINK"
+case "$AUDITLINK" in *"link: changed"*) REDO+="staff-signin audit-core " ;; esac
 WITNESS=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/witness-keys.sh </dev/null)
 echo "$WITNESS"
 case "$WITNESS" in *"keys: changed"*) REDO+="clinical-core pharmacy-core " ;; esac
@@ -862,6 +879,8 @@ swap privacy-core
 # installs the jobs from the refreshed accounts; the grant sync and each person's next request then rebuild the grants. job_roles_document_kinds_v1.sql
 # is for a hospital commissioned with identity_db_apply.sh: here the same rights come from pilot-roles.catalog, and it must not be applied by hand.
 identity_step
+# It wrote with which login the pharmacy asks who holds a job.
+settings_read pharmacy-core MEDICURIA_M13_STAFF_IDENTITY_DB_PASSWORD MEDICURIA_M13_STAFF_IDENTITY_DB_URL
 REDO+="m33-grant-sync "
 swap m33-grant-sync
 # Before the clinical service, which reads there who may not work, and before the issuer, whose tokens carry a right the earlier HR service does not know.
@@ -980,6 +999,8 @@ for s in operations-core clinical-core pharmacy-core; do
   said=$("${DC[@]}" logs --no-log-prefix --tail 5000 "$s" 2>/dev/null | grep -o 'payment question:.*' | tail -n1 || true)
   case "$said" in *answered*|*"address found"*) echo "$s: $said" ;; *) echo "WARNING: $s: ${said:-payment question: nothing in the log}. Unpaid services may not be held" ;; esac
 done
+# Medicines received by departments, and who holds a job: both must answer, or the release goes back.
+bash ./check-links.sh must || die "a link this release needs does not answer (see above)"
 left_check
 stack_ready || die "the whole stack is not ready (see above)"
 

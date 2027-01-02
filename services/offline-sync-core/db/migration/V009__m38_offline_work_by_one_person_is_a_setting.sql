@@ -86,4 +86,42 @@ BEGIN
 END $t$;
 CREATE TRIGGER conflicts_second_person BEFORE UPDATE ON medicuria_offline.conflicts FOR EACH ROW EXECUTE FUNCTION medicuria_offline.conflict_second_person();
 REVOKE ALL ON FUNCTION medicuria_offline.stamp_single_person(),medicuria_offline.keep_single_person(),medicuria_offline.conflict_second_person() FROM PUBLIC;
+
+-- Switching a second person off takes two people: the first asks, another person sends the same change. Nothing is ever edited or removed here.
+CREATE TABLE medicuria_offline.second_person_off_requests(
+ cell_id uuid NOT NULL, facility_id uuid NOT NULL,
+ setting_key varchar(60) NOT NULL CHECK(setting_key LIKE '%\_second\_person\_required'),
+ base_version bigint NOT NULL CHECK(base_version>=0),
+ reason varchar(300) NOT NULL CHECK(char_length(btrim(reason)) BETWEEN 5 AND 300),
+ requested_by uuid NOT NULL,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(cell_id,facility_id,setting_key,base_version)
+);
+CREATE FUNCTION medicuria_offline.keep_off_request() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN RAISE EXCEPTION 'a request to switch a second person off is permanent' USING ERRCODE='integrity_constraint_violation'; END $t$;
+REVOKE ALL ON FUNCTION medicuria_offline.keep_off_request() FROM PUBLIC;
+CREATE TRIGGER second_person_off_requests_keep BEFORE UPDATE OR DELETE ON medicuria_offline.second_person_off_requests FOR EACH ROW EXECUTE FUNCTION medicuria_offline.keep_off_request();
+CREATE TRIGGER second_person_off_requests_no_truncate BEFORE TRUNCATE ON medicuria_offline.second_person_off_requests FOR EACH STATEMENT EXECUTE FUNCTION medicuria_offline.keep_off_request();
+ALTER TABLE medicuria_offline.second_person_off_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_offline.second_person_off_requests FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_offline.second_person_off_requests FROM PUBLIC;
+CREATE POLICY second_person_off_requests_scope ON medicuria_offline.second_person_off_requests FOR ALL TO medicuria_offline_runtime
+ USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT ON medicuria_offline.second_person_off_requests TO medicuria_offline_runtime;
+CREATE FUNCTION medicuria_offline.switching_off_needs_two() RETURNS trigger LANGUAGE plpgsql AS $t$
+DECLARE was jsonb:='1'::jsonb; base bigint:=0;
+BEGIN
+ IF right(NEW.setting_key,23)<>'_second_person_required' THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' THEN was:=OLD.value; base:=OLD.version; END IF;
+ IF was='1'::jsonb AND NEW.value IS DISTINCT FROM '1'::jsonb AND NOT EXISTS(SELECT 1 FROM medicuria_offline.second_person_off_requests q
+   WHERE q.cell_id=NEW.cell_id AND q.facility_id=NEW.facility_id AND q.setting_key=NEW.setting_key AND q.base_version=base AND q.requested_by<>NEW.updated_by) THEN
+  RAISE EXCEPTION 'm38_setting_needs_second_person: %',NEW.setting_key USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_offline.switching_off_needs_two() FROM PUBLIC;
+CREATE TRIGGER facility_settings_off_needs_two BEFORE INSERT OR UPDATE ON medicuria_offline.facility_settings FOR EACH ROW EXECUTE FUNCTION medicuria_offline.switching_off_needs_two();
+DO $fence$ BEGIN
+ IF to_regprocedure('medicuria_offline_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_offline_fence.m39_attach_cell_write_fence(); END IF;
+END $fence$;
 COMMIT;

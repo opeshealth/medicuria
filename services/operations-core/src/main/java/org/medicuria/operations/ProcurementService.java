@@ -254,7 +254,7 @@ public final class ProcurementService {
     UUID lineStockItem=(UUID)ordered.getFirst().get("stock_item_id");
     // What may still arrive: the ordered quantity less what was accepted, or less what was delivered where refused goods are not replaced (V1953).
     Long open=jdbc.queryForObject("SELECT medicuria_operations.m21_line_to_receive(?,?,?,?)",Long.class,actor.cell(),actor.facility(),itemId,l.lineNo());
-    if(open==null||l.quantityReceived()>open)throw new WorkflowViolation(closedOrder?"order_not_open_for_receipt":"over_receipt");
+    if(open==null||l.quantityReceived()>open)throw new WorkflowViolation(closedOrder&&(open==null||open<=0)?"order_not_open_for_receipt":"over_receipt");
     UUID stockItemId=l.stockItemId()!=null?l.stockItemId():lineStockItem;
     boolean createsStock=l.quantityAccepted()>0&&stockItemId!=null;
     if(createsStock){

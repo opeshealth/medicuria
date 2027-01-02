@@ -246,6 +246,27 @@ final class StockControlPgTest {
   assertTrue(s.adjustments(otherFacility,null,100).isEmpty());
  }
 
+ /** V1952: what arrives and what goes back are together exactly what was sent, and on its way the stock is in neither place. */
+ @Test void aTransferOnItsWayArrivesShortOrComesBackAndNothingVanishes(){
+  ready();var s=svc();UUID item=stock("TR-2");balance(item,"T1","SRC",10,0);
+  var w=actor(maker,"m22:transfer","m22:read");
+  UUID first=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",6,"TRF-WAY-1",UUID.randomUUID(),true)).get("transferId"));
+  assertEquals(4L,onHand(item,"T1","SRC"));assertEquals(0L,onHand(item,"T1","DST"));
+  assertEquals("transfer_more_than_sent",code(()->s.receiveTransfer(w,first,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,7L))));
+  assertEquals("short_reason_required",code(()->s.receiveTransfer(w,first,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,4L))));
+  var short4=new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),"two stayed on the trolley",4L);
+  assertEquals("RECEIVED",s.receiveTransfer(w,first,short4).get("state"));
+  s.receiveTransfer(w,first,short4);
+  assertEquals(6L,onHand(item,"T1","SRC"));assertEquals(4L,onHand(item,"T1","DST"));
+  UUID second=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",5,"TRF-WAY-2",UUID.randomUUID(),true)).get("transferId"));
+  assertEquals("short_reason_required",code(()->s.returnTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null))));
+  assertEquals("RETURNED",s.returnTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),"sent to the wrong room")).get("state"));
+  assertEquals("transfer_already_received",code(()->s.receiveTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,5L))));
+  assertEquals(6L,onHand(item,"T1","SRC"));assertEquals(4L,onHand(item,"T1","DST"));
+  // The database refuses an end that does not add up, whoever writes it.
+  UUID third=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",3,"TRF-WAY-3",UUID.randomUUID(),true)).get("transferId"));
+  assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.stock_transfers SET state='RECEIVED',received_by=?,received_at=now(),received_quantity=1,receive_note='two are gone' WHERE transfer_id=?",maker,third));
+ }
  @Test void transferMovesAvailableStockAtomicallyIsIdempotentAndScopeBound(){
   ready();var s=svc();UUID item=stock("TRF-1");balance(item,"T1","SRC",10,4);
   var w=actor(maker,"m22:transfer","m22:read");

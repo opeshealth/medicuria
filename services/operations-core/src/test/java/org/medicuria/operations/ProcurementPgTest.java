@@ -229,8 +229,28 @@ final class ProcurementPgTest {
   evidence(order.id(),"RECEIVE",4,"purchase_receipt",ref);
   var received=next(s,order,"RECEIVE",officer(),Map.of("receiptRef",ref));
   assertEquals("RECEIVED",received.status());
+  // The 2 refused pieces may come again after the closing, and only they (setting replacement_of_rejected_goods_allowed, 1 as shipped).
+  denied("over_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-3",
+   List.of(new ProcurementService.ReceiptLineInput(1,3,3,"GOOD")),UUID.randomUUID())));
+  setting("replacement_of_rejected_goods_allowed",0);
   denied("order_not_open_for_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-3",
    List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID())));
+  setting("replacement_of_rejected_goods_allowed",1);
+  p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-3",List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID()));
+  // A replacement that is refused in its turn may be replaced; each refused piece is replaced once.
+  p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-4",List.of(new ProcurementService.ReceiptLineInput(1,1,0,"REJECTED")),UUID.randomUUID()));
+  p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-5",List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID()));
+  denied("order_not_open_for_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-6",
+   List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID())));
+  // The database says the same to whoever writes straight to the table.
+  UUID direct=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('a',64),?)",
+   direct,cell,facility,order.id(),ref+"-7",officer);
+  assertThrows(RuntimeException.class,()->admin().update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code) "+
+   "VALUES(?,?,?,?,1,1,1,'GOOD')",direct,cell,facility,order.id()));
+ }
+ private void setting(String key,int value){
+  if(admin().update("UPDATE medicuria_operations.facility_settings SET value=to_jsonb(?::int),version=version+1 WHERE cell_id=? AND facility_id=? AND module_id='M21' AND setting_key=?",value,cell,facility,key)==0)admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21',?,to_jsonb(?::int),?)",cell,facility,key,value,approver);
  }
 
  /** The receiver does not say in which unit he counted: a line ordered in boxes is counted in boxes and becomes pieces, a line in pieces stays pieces. */
@@ -509,6 +529,65 @@ final class ProcurementPgTest {
   assertEquals("RELEASED",office.decideIntake(me,hold,true,decision).get("state"));
   assertEquals("5/0",admin().queryForObject("SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=?",String.class,item));
   assertEquals(1L,alone(item,"INTAKE_DECIDED"));
+ }
+
+ private ProcurementService.ReceiptRequest stock(String ref,UUID item,String lot,int quantity){
+  return new ProcurementService.ReceiptRequest(ref,List.of(new ProcurementService.ReceiptLineInput(1,quantity,quantity,"GOOD",item,lot,"B1",null,null,null,true,true,true,true,null,null,null,null)),UUID.randomUUID());
+ }
+ private UUID held(UUID item){return admin().queryForObject("SELECT hold_id FROM medicuria_operations.stock_intake_holds WHERE stock_item_id=? AND state='HELD'",UUID.class,item);}
+ private String cost(UUID item){return admin().queryForObject("SELECT round(weighted_avg_minor)::text FROM medicuria_operations.stock_item_costs WHERE item_id=?",String.class,item);}
+ /** V1953 and V1954: goods refused at the inspection come again on the same order, are paid once, and never enter the average cost. */
+ @Test void refusedGoodsComeAgainOnTheSameOrderArePaidOnceAndNeverMoveTheAverageCost(){
+  ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));var payments=new ProcurementOfficeService(s,new JdbcTemplate(ds));
+  UUID item=UUID.randomUUID();String tag=item.toString().substring(0,6);
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"RPL-1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  var keeper=actor(UUID.randomUUID(),"m21:receive","m21:read");var inspector=actor(UUID.randomUUID(),"m22:read","m22:adjust");
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  String grn="GRN-RPL-"+tag,inv="INV-RPL-"+tag;
+  p.recordReceipt(keeper,po.id(),stock(grn,item,"R1",10));
+  evidence(po.id(),"RECEIVE",po.version(),"purchase_receipt",grn);
+  var received=next(s,po,"RECEIVE",officer(),Map.of("receiptRef",grn));
+  p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"XAF",UUID.randomUUID()));
+  evidence(received.id(),"MATCH",received.version(),"invoice_matched",inv);
+  assertEquals("MATCHED",next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)).status());
+  // The inspection refuses everything after the match: nothing of it is paid, and the ten come again.
+  office.decideIntake(inspector,held(item),false,new StockOfficeService.IntakeDecisionRequest("wet boxes",UUID.randomUUID()));
+  denied("supplier_payment_goods_refused",()->payments.recordSupplierPayment(approver(),pay(inv,"PAY-A-"+tag,10000)));
+  denied("over_receipt",()->p.recordReceipt(keeper,po.id(),stock(grn+"-2",item,"R2",11)));
+  p.recordReceipt(keeper,po.id(),stock(grn+"-2",item,"R2",10));
+  office.decideIntake(inspector,held(item),true,new StockOfficeService.IntakeDecisionRequest("checked",UUID.randomUUID()));
+  denied("order_not_open_for_receipt",()->p.recordReceipt(keeper,po.id(),stock(grn+"-3",item,"R3",1)));
+  // One order, one invoice, one payment of its amount.
+  payments.recordSupplierPayment(approver(),pay(inv,"PAY-B-"+tag,10000));
+  denied("supplier_payment_exceeds_balance",()->payments.recordSupplierPayment(approver(),pay(inv,"PAY-C-"+tag,1)));
+  assertThrows(WorkflowViolation.class,()->p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv+"-2",10000,"XAF",UUID.randomUUID())));
+  assertEquals("1000",cost(item));
+  // A dearer delivery: waiting it does not move the average, refused neither; released it does.
+  var dear=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,2000);
+  p.recordReceipt(keeper,dear.id(),stock(grn+"-D1",item,"D1",10));
+  assertEquals("1000",cost(item));
+  office.decideIntake(inspector,held(item),false,new StockOfficeService.IntakeDecisionRequest("wrong size",UUID.randomUUID()));
+  assertEquals("1000",cost(item));
+  p.recordReceipt(keeper,dear.id(),stock(grn+"-D2",item,"D2",10));
+  office.decideIntake(inspector,held(item),true,new StockOfficeService.IntakeDecisionRequest("checked",UUID.randomUUID()));
+  assertEquals("1500",cost(item));
+ }
+ /** An invoice for goods that were refused does not match before their replacement is accepted. */
+ @Test void theInvoiceMatchesTheGoodsKeptNotTheGoodsDelivered(){
+  ready();var s=store();var p=procurement(s);var order=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  String grn="GRN-NET-"+order.id().toString().substring(0,6),inv="INV-NET-"+order.id().toString().substring(0,6);
+  p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(grn,List.of(new ProcurementService.ReceiptLineInput(1,10,7,"DAMAGED")),UUID.randomUUID()));
+  evidence(order.id(),"RECEIVE",order.version(),"purchase_receipt",grn);
+  var received=next(s,order,"RECEIVE",officer(),Map.of("receiptRef",grn));
+  p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"XAF",UUID.randomUUID()));
+  evidence(received.id(),"MATCH",received.version(),"invoice_matched",inv);
+  denied("three_way_mismatch",()->next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)));
+  p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(grn+"-2",List.of(new ProcurementService.ReceiptLineInput(1,3,3,"GOOD")),UUID.randomUUID()));
+  assertEquals("MATCHED",next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)).status());
+ }
+ private static ProcurementOfficeService.SupplierPaymentRequest pay(String invoice,String ref,long amount){
+  return new ProcurementOfficeService.SupplierPaymentRequest(invoice,ref,amount,"BANK_TRANSFER",java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1).toString(),null,null,UUID.randomUUID());
  }
 
  /** Setting M21 requisition_approval_needs_second_person (V1730). */

@@ -625,7 +625,7 @@ public final class StockControlService {
     actor.actor(),req.commandId(),hash,costCentre,coolBox,minutesOut);
    // What a voucher gave a department is in its book; what came back no longer is.
    if("ISSUE".equals(kind))DepartmentStockService.issuedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
-   elseDepartmentStockService.returnedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
+   else DepartmentStockService.returnedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
    audit(actor,item,"STOCK_CUSTODY_RECORDED",req.commandId(),"custody|"+hash);
    return custodyView(movementId);
   });

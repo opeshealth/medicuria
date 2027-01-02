@@ -23,6 +23,7 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 - A round of a repeating task that could not be done does not end the others: the next round comes as planned. "Stop repeating" and a cancelled task end them.
 - The nurse writes a nursing note, a transfer note or discharge instructions on Clinical documents and signs it there (Sign beside Save draft; a draft opened from the list also has Sign). The Nurse job holds the right to sign her own note since 28 December 2026 (`job_roles_added_rights_v5.sql`); the choice is the usual one: a nurse signs her own notes. The note service still sends the note to a reviewer where the hospital switched on the second review of notes. Written; not yet checked on the demo or done by a nurse.
 - At the end of the shift the nurse hands over. The handover is complete when the next nurse accepts it.
+- A handover of the whole ward names every patient it does not hold (no longer in a bed, or an earlier handover still waits) and keeps what the nurse wrote for them on the page.
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
 - "Admit in labour" with a bed of the bed board admits the woman in one step (since 28 December 2026): the maternity service continues her visit in progress or opens a new one, requests and approves the admission, and gives the bed, in the same database transaction as the labour, with the ordinary bed event and audit record. She pays when she leaves; her bed days are counted like any inpatient's. A bed that is taken, kept for somebody else, not clean or out of service refuses the whole step, and another bed is chosen. The person needs only the maternity right. Where the hospital asks for a second person on admissions (`workflowRules.encounter.admission_second_person`), a ward right or a consent to admission, the labour is saved, the admission is requested with the bed proposed, and the page says what it waits for. A woman who already holds a bed keeps it and is moved with a transfer.
@@ -45,7 +46,7 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 
 ## Settings
 
-38 settings, from the settings register.
+39 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -87,6 +88,7 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `workflowRules.nursing.handover_withdrawn_by_colleague` | A colleague may withdraw a handover nobody has accepted | on | on a page |
 | `workflowRules.nursing.handover_without_verified_shift` | A handover goes on without a published shift | on | on a page |
 | `workflowRules.nursing.task_rules_second_person` | Another person activates the nursing task rules | on | on a page |
+| `workflowRules.nursing.task_verification_second_person` | Another person checks a finished nursing task | on | on a page |
 | `workflowRules.nursing.task_without_verified_shift` | A nursing task goes on without a published shift | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).

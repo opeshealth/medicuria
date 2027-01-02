@@ -26,14 +26,14 @@ public class StockService {
   public NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode){this(movementType,batchId,locationCode,quantity,sourceRef,reasonCode,null,null);}
  }
  /**
-  * witnessId and witnessProof: only to approve a stock movement. Who stands beside the destruction of a controlled medicine, and the sign-in service's proof that
+  * The decision of a stock movement. witnessId and witnessProof: who stands beside the destruction of a controlled medicine, and the sign-in service's proof that
   * they typed their own staff ID and PIN for this movement ({@link WitnessPin}).
   */
- public record Decide(boolean approve,String note,UUID witnessId,String witnessProof){
-  public Decide(boolean approve,String note){this(approve,note,null,null);}
+ public record DecideMovement(boolean approve,String note,UUID witnessId,String witnessProof){
   /** What a repeated request is compared with: a new PIN gives another proof of the same decision. */
-  Decide request(){return new Decide(approve,note,witnessId,null);}
+  DecideMovement request(){return new DecideMovement(approve,note,witnessId,null);}
  }
+ public record Decide(boolean approve,String note){}
  public record UseFirst(boolean useFirst,String reason){}
  public record SupplierReturn(String quantity,String locationCode,String supplierRef,String reasonCode,String reason){}
  public record NewTransfer(UUID batchId,String sourceLocationCode,String destinationLocationCode,String quantity,String reason){}
@@ -181,14 +181,16 @@ public class StockService {
   * The witness of a destruction; null without one. A controlled medicine is never destroyed without (owner's safety rules: not a setting), and the witness is
   * neither the person who wrote the removal nor the one who approves it. Answers the hash of their proof. The database asks for the same (V1589).
   */
- private String witnessed(Actor a,UUID movement,Object writer,boolean needed,Decide b){
+ private String witnessed(Actor a,UUID movement,Object writer,boolean needed,DecideMovement b){
   if(b.witnessId()==null){if(needed)throw new Violation("witness_required");return null;}
   if(a.id().equals(b.witnessId())||b.witnessId().equals(Db.uuid(writer)))throw new Violation("witness_must_be_independent");
   if(b.witnessProof()==null)throw new Violation("witness_not_confirmed");
   return witnesses.verify(b.witnessProof(),b.witnessId(),WitnessPin.destructionHash(movement,a.id()),db.now());
  }
  /** Another person approves or refuses (or the same one, where the hospital says one is enough); approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
- public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){
+ public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){return decideMovement(a,key,id,new DecideMovement(b.approve(),b.note(),null,null));}
+ /** The same with the witness of a destruction. */
+ public Reply decideMovement(Actor a,UUID key,UUID id,DecideMovement b){
   people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   var ask=people.ask(a,SecondPersonService.STOCK);
   boolean gone=b.approve()&&db.scoped(a,()->destroys(id));

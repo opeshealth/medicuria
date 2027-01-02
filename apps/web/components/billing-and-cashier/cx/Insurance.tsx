@@ -27,6 +27,7 @@ import {facilityInstant} from "../../../lib/facility-profile";
 import {useMayRead,useMayReadAny} from "../../../lib/app-shell/viewer-access";
 import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
+import {confirmEnding} from "../../ui/confirm-ending";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** End of the chosen day on the hospital's clock, as the instant the service stores; Cameroon time until the hospital profile is read. */
@@ -455,6 +456,9 @@ export function InsurersRules(){
   run:async o=>{if(o.kind!=="APPEAL_GROUND"&&!o.system)return w("Fill in:")+" "+w("Code system");const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);
    const r=await post("rule-add/"+o.p,b);if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const cols:Col<R>[]=[{t:w("Insurer"),f:p=><><b>{str(p.name)}</b><small>{str(p.payer_code)}</small></>},{t:w("Pays"),num:true,f:p=>pays(p)},{t:w("Permission needed for"),f:p=>needs(p)},{t:w("Days to claim"),num:true,f:p=>str(p.claim_days)||"—"},{t:w("State"),f:p=><Badge s={st(p)}/>}];
+ const retireRule=async(r:R)=>{
+  if(!await confirmEnding(lang,w("Retire"),[payerName(r.payer_id),ruleWord(str(r.rule_kind)),str(r.code)].filter(Boolean).join(" · "),lang==="fr"?"Cette règle ne s’applique plus aux demandes de cet assureur.":"This rule no longer applies to the claims of this insurer."))return;
+  const x=await post("rule-retire/"+str(r.id),{});done(x.ok?w("Saved"):x.msg);};
  return <Page>
   <Head icon={<Building2 aria-hidden="true"/>} title={w("Insurers & rules")} sub={w(alone?"Insurers, their codes and rules.":"Insurers, their codes and rules. A second person activates.")}><Actions items={[newpay]} open={open} setOpen={setOpen} onDone={done}/></Head>
   {noAdd&&<Note>{noAdd}</Note>}
@@ -466,7 +470,7 @@ export function InsurersRules(){
     <tbody>{allRules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Insurer")}>{payerName(r.payer_id)}</td><td data-l={w("Rule")}>{ruleWord(str(r.rule_kind))}</td><td data-l={w("System")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
      <td data-l={w("State")}><Badge s={r.retired_at?"Retired":r.review_status==="PROPOSED"?"Proposed":r.review_status==="REFUSED"?"Refused":"Active"}/></td>
      <td>{!r.retired_at&&r.review_status==="PROPOSED"&&<Btn label={w("Approve")} icon={<CheckCheck aria-hidden="true"/>} kind="p" disabled={!!noApprove} reason={noApprove} onClick={()=>void post("rule-review/"+str(r.id),{decision:"APPROVED"}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}
-      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!noAdd} reason={noAdd} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>
+      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!noAdd} reason={noAdd} onClick={()=>void retireRule(r)}/>}</td></tr>)}</tbody></table>
    {!allRules.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
    <Actions items={[addRule]} open={open} setOpen={setOpen} onDone={done}/>
   </Card>

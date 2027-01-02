@@ -26,7 +26,8 @@ public class FacilitySettings {
   SettingSpec.text("staff_id_prefix","Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters)","Lettres de l’hôpital au début d’un nouvel identifiant quand le service n’en a pas (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
   // Pay calendar (drawn payroll settings). Industry defaults for Cameroon: salaries paid at month end (day 28 is safe in every month),
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
-  SettingSpec.number("pay_day_of_month","Day of the month salaries are paid (not in use yet)","Jour du mois où les salaires sont payés (pas encore utilisé)",28,1,31),
+  SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),
+  SettingSpec.number("pay_day_reminder_days","Days before the pay day on which whoever prepares pay is reminded (0: never)","Jours avant le jour de paie où la personne qui prépare la paie reçoit un rappel (0 : jamais)",5,0,27),
   SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay (not in use yet)","Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
@@ -35,7 +36,11 @@ public class FacilitySettings {
   SettingSpec.number("leave_days_earned_per_year","Days earned a year","Jours acquis par an",18,0,60),
   SettingSpec.number("leave_notice_days","Notice before leave (days)","Préavis (jours)",15,0,180),
   SettingSpec.number("leave_min_on_duty_per_shift","Minimum on duty per shift (the roster warns below this)","Effectif minimum par poste (le planning alerte en dessous)",1,0,500),
-  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (not in use yet)","Verser un 13e mois (pas encore utilisé)",0,0,1),
+  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month","Verser un 13e mois",0,0,1),
+  // How the 13th month is worked out (V1593). No law fixes it in Cameroon: usual practice, to be confirmed by the accountant.
+  SettingSpec.number("thirteenth_month_pay_month","Month in which the 13th month is paid (1 to 12)","Mois où le 13e mois est versé (1 à 12)",12,1,12),
+  SettingSpec.text("thirteenth_month_base","Base of the 13th month: BASE for the latest base pay, AVERAGE for the average base pay of the year","Base du 13e mois : BASE pour le dernier salaire de base, AVERAGE pour la moyenne des salaires de base de l’année","BASE",4,7,"BASE|AVERAGE"),
+  SettingSpec.number("thirteenth_month_prorata","13th month in proportion to the months worked","13e mois au prorata des mois travaillés",1,0,1),
   // Payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement. Cameroon-standard defaults; each hospital sets its own.
   SettingSpec.number("advance_max_months","Longest repayment of an advance or deduction, in months","Durée maximale de remboursement d’une avance ou retenue, en mois",12,1,120),
   SettingSpec.number("advance_max_percent_of_base","Most that may be taken each month, as a percentage of the monthly base salary","Retenue mensuelle maximale, en pourcentage du salaire de base",33,1,100),
@@ -78,7 +83,7 @@ public class FacilitySettings {
   SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",2,2,3),
   SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file","Payer par fichier de virement",1,0,1),
   SettingSpec.number("pay_mobile_money_enabled","Pay by mobile money file; a file only, no live link","Payer par fichier mobile money ; fichier seulement",1,0,1),
-  SettingSpec.number("pay_hours_per_month","Hours in a working month, for new pay rules that do not say it themselves","Heures dans un mois de travail, pour les nouvelles règles de paie qui ne le disent pas",173,1,744),
+  SettingSpec.number("pay_hours_per_month","Hours in a working month, for new pay rules that do not give it","Heures dans un mois de travail, pour les nouvelles règles de paie qui ne le disent pas",173,1,744),
   // V1500 drawing 11 ACT.r_attach: largest file attached to a pay record (registers/facility-settings.d/hr-pay-attachments.json)
   SettingSpec.number("pay_attachment_max_bytes","Largest file attached to a pay record, in bytes","Taille maximale d’un fichier joint à un dossier de paie, en octets",5242880,1024,52428800),
   // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.

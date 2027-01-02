@@ -12,12 +12,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService", "IsolationReportService", "CellFenceService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService", "IsolationReportService", "CellFenceService", "FacilitySettings", "SettingHistory")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m39:[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
 
 
 def schema_of(t: str):
@@ -67,7 +67,13 @@ for sname, body in services.items():
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
 perm_by_method[("MigrationService", "step")] = PERM_CONST["MIGRATION_OPERATE"]       # SWITCH needs MIGRATION_APPROVE (checked in the service)
 perm_by_method[("MigrationService", "rollback")] = PERM_CONST["MIGRATION_OPERATE"]   # after the switch MIGRATION_APPROVE is needed
-FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService", "isolation": "IsolationReportService", "fences": "CellFenceService"}
+# The settings are read with fleet_read or a right to change them, and changed by whoever proposes or approves configurations (FacilitySettings.mayEdit).
+for one in (("FacilitySettings", "view"), ("SettingHistory", "list")):
+    perm_by_method[one] = PERM_CONST["FLEET_READ"]
+perm_by_method[("FacilitySettings", "change")] = PERM_CONST["CONFIG_MANAGE"]
+ALSO = {("FacilitySettings", "view"): "`m39:config_manage` or `m39:config_approve`", ("SettingHistory", "list"): "`m39:config_manage` or `m39:config_approve`",
+        ("FacilitySettings", "change"): "`m39:config_approve`"}
+FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService", "isolation": "IsolationReportService", "fences": "CellFenceService", "settings": "FacilitySettings", "settingHistory": "SettingHistory"}
 
 paths = {}
 op_ids = set()
@@ -94,7 +100,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         body_ref = rb.group(1).split(".")[-1]
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
-    desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    also = ALSO.get((FIELD_TO_SERVICE[field], method))
+    desc = f"Requires `{perm}`, {also}." if also else f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}
@@ -107,6 +114,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/Invalid"}})
     if op == "migrationStep":
         operation["responses"]["202"] = {"$ref": "#/components/responses/Result"}  # the fence is ordered, not yet confirmed
+    if op == "settingsChange":
+        operation["responses"]["202"] = {"description": "Asked: switching a *_needs_second_person setting off waits until another person sends the same change"}
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:

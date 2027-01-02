@@ -145,7 +145,7 @@ public class Api {
  @PostMapping("/movements")
  public ResponseEntity<Object> proposeMovement(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.NewMovement b,@AuthenticationPrincipal Jwt jwt){return out(stock.proposeMovement(actor(jwt),key(k),req(b)));}
  @PostMapping("/movements/{id}/decision")
- public ResponseEntity<Object> decideMovement(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(stock.decideMovement(actor(jwt),key(k),id,req(b)));}
+ public ResponseEntity<Object> decideMovement(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.DecideMovement b,@AuthenticationPrincipal Jwt jwt){return out(stock.decideMovement(actor(jwt),key(k),id,req(b)));}
  @GetMapping("/batches/{id}/dispenses")
  public ResponseEntity<List<Map<String,Object>>> batchDispenses(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(stock.dispensesOfBatch(actor(jwt),id));}
 

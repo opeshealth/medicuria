@@ -22,4 +22,9 @@ public interface MoneyMovements {
   * by a customer and is not in it. Needs ops:statistics_read or m19:read.
   */
  List<Owed> owedByPatients(OperationWorkflow.Actor viewer,Instant at,ZoneId zone);
+ /**
+  * Visits with a share of a bill given to a payer in [from,to), by the date of the allocation: each visit once, a bill without a visit once by its account.
+  * A share taken back is not counted. Needs ops:statistics_read or m19:read.
+  */
+ long visitsCoveredByPayers(OperationWorkflow.Actor viewer,Instant from,Instant to);
 }

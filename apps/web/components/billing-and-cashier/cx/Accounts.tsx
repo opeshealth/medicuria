@@ -362,7 +362,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
  const payerField=(label:string)=>payers.active.length?{k:"p",label,type:"select" as const,options:payers.active}:{k:"p",label,type:"text" as const};
  // The claim the share belongs to: picked from the patient's open claims, so the insurer's money or a write-off finds the share again. While no
  // claim can be shown, the reference is typed (its full number).
- const claims=useIns("claims",{limit:100}).rows.filter(x=>!!patientRefOf(d)&&str(x.patient_ref)===str(d.patientRef)&&!["CANCELLED","SETTLED"].includes(str(x.status)));
+ const claims=useIns(patientRefOf(d)?"claims":null,{limit:100,patientRef:str(d.patientRef)}).rows.filter(x=>!["CANCELLED","SETTLED"].includes(str(x.status)));
  const claimField={k:"cl",label:w("Claim reference"),optional:true,...(claims.length?{type:"select" as const,options:claims.map(x=>({v:str(x.id),l:short(x.id)+" · "+payers.name(x.payer_id)+" · "+f.money(x.total_minor,x.currency)}))}:{type:"text" as const})};
  // A share without a claim is not counted as cover (PaymentClearance): the departments go on asking for the payment. Said before it is saved.
  const claimMissing=(v:Record<string,string>)=>v.cl?.trim()?null:<Note tone="warn">{w("Without a claim reference this share does not release the patient: the consultation, laboratory, imaging and pharmacy still wait for the payment. Give the claim reference to release them.")}</Note>;

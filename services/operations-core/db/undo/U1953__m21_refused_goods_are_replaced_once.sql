@@ -7,4 +7,5 @@ DROP TRIGGER m21_not_more_than_ordered ON medicuria_operations.procurement_recei
 DROP FUNCTION medicuria_operations.m21_not_more_than_ordered();
 DROP FUNCTION medicuria_operations.m21_line_to_receive(uuid,uuid,uuid,integer);
 DROP FUNCTION medicuria_operations.m21_receipt_line_accepted(uuid,uuid,uuid,integer,bigint);
+ALTER TABLE medicuria_operations.procurement_receipt_lines DROP COLUMN replacement;
 COMMIT;

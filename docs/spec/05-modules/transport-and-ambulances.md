@@ -43,7 +43,7 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 
 ## Settings
 
-11 settings, from the settings register.
+12 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -53,6 +53,7 @@ Other pages in the menus: Transport requests, Dispatch board, Trips and handover
 | `position_stale_minutes` | Minutes before a vehicle position is shown as stale | `15` | on a page |
 | `refuse_unfit_vehicle` | Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no) | `1` | on a page |
 | `register_single_person_allowed` | Let one person take the second-person steps of the drawn transport registers | `0` | on a page |
+| `transport_exception_decision_jobs` | Jobs that settle a problem during a trip | `BY_RIGHT` | on a page |
 | `transport_handover_check` | A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no) | `0` | on a page |
 | `vehicle_check_before_dispatch` | Vehicle check needed before dispatch (1 = yes, 0 = no) | `0` | on a page |
 | `vehicle_check_valid_hours` | Hours a signed vehicle check stays valid for dispatch | `24` | on a page |

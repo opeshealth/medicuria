@@ -42,7 +42,7 @@ The IT administrator and the hospital director. Heads of department change the s
 
 ## Settings
 
-31 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
+32 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
 
 | Setting | Meaning | Default |
 |---|---|---|
@@ -71,6 +71,7 @@ The IT administrator and the hospital director. Heads of department change the s
 | `m29.facilityProfile.timeFormat` | Time format | `24H` |
 | `message_plan_ahead_days` | Days ahead a message may be planned | `30` |
 | `message_resend_hours` | Hours a message that is sent again keeps being tried | `24` |
+| `message_route_decision_jobs` | Jobs that approve where messages go | `BY_RIGHT` |
 | `message_routes_need_second_person` | Who receives the messages of a role is activated by another person than the one who proposed it (if not, the same person may) | `1` |
 | `message_texts_need_second_person` | A message text is activated by another person than the one who wrote it (if not, the same person may) | `1` |
 | `profile_director_change` | What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly) | `1` |

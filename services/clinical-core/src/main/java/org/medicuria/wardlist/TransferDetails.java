@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
-import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -84,8 +83,6 @@ public final class TransferDetails {
     t,f,encounter,rev,e.command(),patient,e.destinationWard(),e.reason().strip(),e.careDuringMove().strip(),e.escortNeeded(),digest,a.actorId(),now)){s.executeUpdate();}
   try(PreparedStatement s=ps(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'transfer_details',?,?,'transfer.details_recorded',1,?,'{}'::jsonb)",
     t,f,UUID.randomUUID(),encounter,(long)rev,e.command())){s.executeUpdate();}
-  // The command audit, in the transaction of the change: without its record the change is not saved.
-  SafetyAudit.record(c,a,patient,"M04","transfer.details_recorded",e.command(),"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,rev);
  }
 }

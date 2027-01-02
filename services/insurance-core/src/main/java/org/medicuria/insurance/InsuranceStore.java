@@ -226,8 +226,13 @@ public class InsuranceStore{
   * amount; null when the hospital recorded no percentage for the insurer. */
  public List<Map<String,Object>> claims(Actor a,String status,int lim){return claims(a,status,lim,0);}
  /** Claims, newest first, {@code lim} rows (at most 100) from row {@code off}: a reader takes every claim in parts. Two claims of one moment keep one order (id). */
- public List<Map<String,Object>> claims(Actor a,String status,int lim,int off){
-  var out=list(a,"claims","status",status,lim,off,"created_at DESC,id");
+ public List<Map<String,Object>> claims(Actor a,String status,int lim,int off){return claims(a,null,status,lim,off);}
+ /** The same, for one patient only when {@code patient} is given: whoever works on a bill finds the claims of that patient, however many the hospital has. */
+ public List<Map<String,Object>> claims(Actor a,UUID patient,String status,int lim,int off){
+  a.require("m20:read");
+  var out=patient==null?list(a,"claims","status",status,lim,off,"created_at DESC,id")
+   :scoped(a,()->rows("SELECT * FROM medicuria_insurance.claims WHERE cell_id=? AND facility_id=? AND patient_ref=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     a.cell(),a.facility(),patient,status,status,limit(lim),Math.max(0,Math.min(off,MAX_OFFSET))));
   Set<String> waiting=scoped(a,()->new HashSet<>(jdbc.queryForList("SELECT claim_id::text FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING'",String.class,a.cell(),a.facility())));
   Map<String,java.math.BigDecimal> percents=new HashMap<>();
   scoped(a,()->jdbc.queryForList("SELECT id::text AS id,patient_share_percent AS percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND patient_share_percent IS NOT NULL",a.cell(),a.facility()))

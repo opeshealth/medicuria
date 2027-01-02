@@ -67,7 +67,7 @@ import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import type {InteractionScreen} from "../../medication/InteractionPanel";
 import {batchCodes,isBatchOf} from "../../../lib/pharmacy/medicine-codes.mjs";
 import {lastDayOf,missingOf,placeCode,receiveInOne,type Delivery,type ReceiveField} from "../../../lib/pharmacy/receive-delivery.mjs";
-import {AT_ONCE,approvalOf,expiredLines,expiredToApprove,removalOf,roomFor,sendEach,type SentAll} from "../../../lib/pharmacy/expired-stock.mjs";
+import {AT_ONCE,approvalOf,expiredLines,expiredToApprove,removalOf,roomFor,sendEach,waitingForWitness,type SentAll} from "../../../lib/pharmacy/expired-stock.mjs";
 import {controlBody,controlOf} from "../../../lib/pharmacy/medicine-control.mjs";
 import {pharmacySettingBody,type PharmacySettingKind} from "../../../lib/pharmacy/settings";
 import {LEVELS_NOT_READ,PHARMACY_STOCK_TEXT,StockCountPage,outOfStock,reservedWords} from "../PharmacyStockPages";
@@ -765,6 +765,7 @@ function MoveDetail({m,med,who,certificate}:{m:Row;med:(c:unknown)=>string;who:(
  const facts:[string,ReactNode][]=[[say("Medicine","Médicament"),<b key="m">{med(m.productCode)}</b>],[say("Batch","Lot"),<Link key="b" className={css.blue} href={batchHref(m.batchId)??"#"}>{s(m.batchNo)||"—"}</Link>],[say("Quantity","Quantité"),qty(m.quantity)],
   [say("Place","Emplacement"),s(m.locationCode)?placeWord(m.locationCode,lang):"—"],[say("Reason","Motif"),s(m.reasonCode)?stateLabel(m.reasonCode,lang):"—"],[say("Source","Source"),sourceWord(m.sourceRef,say)||"—"],
   ...(returnWords(m,say)?[[say("Condition and outcome","État et suite"),returnWords(m,say)] as [string,ReactNode]]:[]),[say("Written by","Écrit par"),by(m.proposedBy,m.proposedAt)],...(s(m.decidedBy)?[[say("Decided by","Décidé par"),by(m.decidedBy,m.decidedAt)] as [string,ReactNode]]:[]),
+  ...(toDestroy(m)||s(m.witnessId)?[[say("Witness","Témoin"),s(m.witnessId)?by(m.witnessId,m.witnessedAt):say("Witness not recorded","Témoin non enregistré")] as [string,ReactNode]]:[]),
   [say("State","État"),<Tag key="s" tone={moveState(m)} text={word(lang,moveState(m))}/>]];
  return <>{facts.map(([k,v])=><Line key={k}><span>{k}</span><span>{v}</span></Line>)}
   {certificate&&toDestroy(m)&&<Bar><B icon={Printer} primary onClick={certificate}>{say("Destruction certificate","Certificat de destruction")}</B></Bar>}</>;
@@ -776,10 +777,22 @@ function ApproveReject({err,busy,decide}:{err:string;busy:boolean;decide:(approv
   <Bar><B icon={X} off={wait} onClick={()=>decide(false)}>{say("Reject","Rejeter")}</B></Bar></>;
 }
 function Decide({m,med,by,done}:{m:Row;med:(c:unknown)=>string;by:string;done:()=>void}){
- const {lang,say}=useSay();const {post,busy}=useIo();const [note,setNote]=useState(""),[err,setErr]=useState("");
+ const {lang,say}=useSay();const {post,busy}=useIo();const [note,setNote]=useState(""),[err,setErr]=useState(""),[wit,setWit]=useState("");const pinRef=useRef<HTMLInputElement>(null);
+ // A controlled medicine is destroyed in front of a witness, who types their own PIN; the PIN is never kept in the page. To reject needs none.
+ const needed=m.witnessNeeded===true;
+ const decide=async(approve:boolean)=>{
+  const pin=pinRef.current?.value??"",named=needed&&approve;
+  if(named&&(!wit.trim()||!pin))return setErr(refusalWords("witness_required",lang));
+  const r=await post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve,note:note.trim()||null},named?{witnessStaffId:wit.trim(),witnessPin:pin}:undefined);
+  if(pinRef.current)pinRef.current.value="";
+  if(r.ok)done();else setErr(refusalWords(r.error,lang));
+ };
  return <><p>{med(m.productCode)} × {qty(m.quantity)} · {sourceWord(m.sourceRef,say)||"—"} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):"—"}<br/>{returnWords(m,say)&&<>{returnWords(m,say)}<br/></>}<small>{say("Proposed by ","Proposé par ")}{by}</small></p>
   <Field label={say("Note","Note")}><textarea rows={3} maxLength={400} value={note} onChange={e=>setNote(e.target.value)}/></Field>
-  <ApproveReject err={err} busy={busy} decide={approve=>void post("movements/"+s(m.movementId).toLowerCase()+"/decision",{approve,note:note.trim()||null}).then(r=>r.ok?done():setErr(refusalWords(r.error,lang)))}/></>;
+  {needed&&<><Note tone="warn" icon={Users}><b>{say("Witness of the destruction (controlled medicine)","Témoin de la destruction (médicament contrôlé)")}.</b> {say("A nurse, pharmacist or doctor who neither wrote nor approves this removal watches the destruction and types their own staff ID and PIN.","Un infirmier, pharmacien ou médecin qui n’a ni écrit ni approuvé cette sortie assiste à la destruction et saisit son propre identifiant et son PIN.")}</Note>
+   <Field label={say("Witness staff ID","Identifiant du témoin")}><input autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} value={wit} onChange={e=>{setWit(e.target.value);setErr("");}}/></Field>
+   <Field label={say("Witness PIN","PIN du témoin")}><input ref={pinRef} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></Field></>}
+  <ApproveReject err={err} busy={busy} decide={approve=>void decide(approve)}/></>;
 }
 function moveList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",open:(m:Row)=>void,who:(id:unknown)=>string,me:string|null,approve:boolean){
  return <List rows={rows} per={8} keyOf={m=>s(m.movementId)} label={say("Movements","Mouvements")} search={m=>s(m.batchNo)+med(m.productCode)+s(m.movementType)+s(m.sourceRef)} chips={[{key:"Proposed",text:say("Proposed","Proposé")},{key:"Approved",text:say("Approved","Approuvé")},{key:"Rejected",text:say("Rejected","Rejeté")}]} chipOf={moveState}
@@ -910,13 +923,14 @@ function RemoveExpiredForm({changed}:{changed:()=>void}){
 function ApproveExpiredForm({changed}:{changed:()=>void}){
  const {say}=useSay();const two=useSecondPerson();const {post}=useIo();const x=useStock();const me=useCurrentStaff();
  const [seen,setSeen]=useState(false),[off,setOff]=useState(new Set<string>()),[err,setErr]=useState(""),[sent,setSent]=useState<SentAll|null>(null),[at,setAt]=useState<number|null>(null);
- const all=x.stock&&x.moves?expiredToApprove(x.moves,x.stock,facilityToday(),two.stock?me:null):null,shown=all?.slice(0,AT_ONCE)??[],picked=shown.filter(r=>!off.has(lineKey(r)));
+ const all=x.stock&&x.moves?expiredToApprove(x.moves,x.stock,facilityToday(),two.stock?me:null):null,alone=waitingForWitness(x.moves??[]).length,shown=all?.slice(0,AT_ONCE)??[],picked=shown.filter(r=>!off.has(lineKey(r)));
  const go=async()=>{
   if(!picked.length||!seen)return setErr(say("Choose at least one line and tick that you checked the boxes.","Choisissez au moins une ligne et cochez que vous avez vérifié les boîtes."));
   setErr("");setSent(null);setAt(0);const r=await sendEach(post,picked,approvalOf,setAt);setAt(null);setSent(r);setSeen(false);x.refresh();if(r.done)changed();
  };
  return <>
   {sent&&<SentWords r={sent} what={say("removals approved. The stock is lower now.","sorties approuvées. Le stock a baissé.")} med={x.med}/>}
+  {alone>0&&<Note icon={Users}>{say(`${alone} waiting removals of controlled medicines need a witness. Approve them one by one under Inventory, Movements.`,`${alone} sorties de médicaments contrôlés en attente exigent un témoin. Approuvez-les une par une dans Inventaire, Mouvements.`)}</Note>}
   {!all?<p className={css.g} role="status">{x.stockRead==="failed"||x.movesRead==="failed"?say(...NOT_READ):say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</p>
   :!all.length?<p>{say("No removal of expired stock waits for you.","Aucune sortie de stock périmé ne vous attend.")}</p>
   :<><PickLines rows={shown} keyOf={lineKey} off={off} setOff={setOff} med={x.med} left={r=>r.quantity} label={say("Expired batches","Lots périmés")}/>

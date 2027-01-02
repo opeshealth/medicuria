@@ -111,7 +111,7 @@ public class Platform {
     case "backup_key_unavailable","backup_credentials_unavailable","backup_storage_unavailable","backup_destination_unavailable","restore_target_unavailable","restore_role_not_restricted","backup_reader_not_restricted","restore_failed"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent","reopener_must_be_independent"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent","reopener_must_be_independent","second_person_required"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

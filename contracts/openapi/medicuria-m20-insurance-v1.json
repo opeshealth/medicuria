@@ -803,6 +803,16 @@
     "x-required-permission": "m20:read",
     "parameters": [
      {
+      "name": "patientRef",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "Only the claims of this patient."
+     },
+     {
       "name": "status",
       "in": "query",
       "required": false,

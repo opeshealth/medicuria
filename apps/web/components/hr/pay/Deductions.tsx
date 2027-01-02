@@ -8,8 +8,8 @@ import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {facilityCurrencyCode,facilityToday} from "../../../lib/facility-profile";
 import {fmtDay} from "../ui";
 import {NcForm} from "./forms";
-import {Acts,ActionFail,Failed,Loading,M24,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
-import {exampleRules,payHome,proposedCnps,ratesStart,type RuleSet} from "./data";
+import {Acts,ActionFail,Alert,Failed,Loading,M24,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
+import {exampleRules,payHome,proposedCnps,ratesInUse,ratesStart,type RuleSet} from "./data";
 import {usePaySettings} from "./hooks";
 import {ratesDocument} from "./ratesDoc";
 
@@ -63,7 +63,7 @@ export function Deductions({embedded,formOnly,onSaved}:{embedded?:boolean;formOn
  if(rules.phase==="failed"&&rules.failure&&!rules.data)return <Failed failure={rules.failure} onRetry={rules.reload}/>;
  const all=rules.data??[];
  const drafts=all.filter(x=>x.status==="DRAFT");
- const current=[...all].filter(x=>x.status==="APPROVED").sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)||b.ruleVersion-a.ruleVersion)[0];
+ const current=ratesInUse(all);
  const home=payHome(all);
  const decide=(r:RuleSet,approve:boolean,note?:string)=>call("POST",`rule-sets/${r.id}/decision`,{body:{expectedVersion:r.version,approve,...(note?{note}:{})}});
  const name=(r:RuleSet)=>`${r.countryCode} · ${r.employerCode} · ${t("ded.version",{v:r.ruleVersion})}`;
@@ -74,6 +74,9 @@ export function Deductions({embedded,formOnly,onSaved}:{embedded?:boolean;formOn
   {embedded&&<Acts><PayBtn kind="p" label={t("ded.propose")} icon={Pencil} need={M24.rulesManage} onClick={()=>setDlg("rates")}/>
    {!formOnly&&<PayBtn label={t("ded.proposeDoc")} icon={FilePlus} need={M24.rulesManage} onClick={()=>setDlg("doc")}/>}</Acts>}
   <ActionFail failure={cmd.failure} onReload={()=>{rules.reload();cmd.clear();}}/>
+  {current?.oldMeaning&&<Alert title={lang==="fr"?"Ces taux approuvés ne paient plus personne":"These approved rates pay nobody any more"}
+   text={lang==="fr"?"Ils ont été approuvés quand la CAC, l’IRPP, la RAV et la TDL avaient un autre sens. Proposez de nouveau les taux, puis faites-les approuver par une autre personne. Le jeu approuvé reste conservé tel quel.":"They were approved when CAC, IRPP, RAV and TDL meant something else. Propose the rates again and have another person approve them. The approved set is kept as it is."}/>}
+  {drafts.length>0&&<p className="fnote">{lang==="fr"?"Avant d’approuver : les chiffres repris des réglages sont des valeurs standard, à confirmer par le comptable.":"Before approving: the figures taken from the settings are standard values, to be confirmed by the accountant."}</p>}
   {drafts.map(r=><div key={r.id} className="tbb"><Clock aria-hidden="true"/><b>{t("ded.waiting")}</b><span>{name(r)} · {fmtDay(r.effectiveFrom)} · {r.sourceReference} · {who(r.createdBy)??"—"}</span>
    <PayBtn kind="p" label={t("c.approve")} icon={Check} need={M24.rulesApprove} busy={cmd.busy} confirmFor={name(r)} onClick={()=>void cmd.run(()=>decide(r,true),saved,t("c.approved"))}/>
    <PayBtn label={t("c.refuse")} icon={X} need={M24.rulesApprove} onClick={()=>setDlg({id:r.id,version:r.version})}/></div>)}

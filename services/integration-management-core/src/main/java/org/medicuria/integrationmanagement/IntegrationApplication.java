@@ -117,7 +117,7 @@ public class IntegrationApplication{
   ResponseEntity<Map<String,String>> error(Problem x){
    int status=switch(x.code){
     case "identity_denied","grant_expired"->401;
-    case "grant_denied","permission_denied","independent_checker_required"->403;
+    case "grant_denied","permission_denied","independent_checker_required","second_person_required"->403;
     case "not_found"->404;
     case "stale_version","invalid_transition","proof_unavailable","partner_not_enabled",
       "api_not_published","idempotency_collision","message_not_quarantined","replay_already_asked",

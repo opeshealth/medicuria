@@ -89,7 +89,7 @@
  {
   "key": "pay_hours_per_month",
   "module": "M24",
-  "labelEn": "Hours in a working month, for new pay rules that do not say it themselves",
+  "labelEn": "Hours in a working month, for new pay rules that do not give it",
   "labelFr": "Heures dans un mois de travail, pour les nouvelles règles de paie qui ne le disent pas",
   "helpEn": "The hourly pay of a monthly salary is the salary divided by this number. It is written into new pay rules, which another person approves. Approved rules keep their own number. Until this is changed, 173.33 is used (40 hours a week).",
   "helpFr": "Le salaire horaire est le salaire mensuel divisé par ce nombre. Il est écrit dans les nouvelles règles de paie, qu’une autre personne approuve. Les règles approuvées gardent leur propre nombre. Tant que ce réglage n’est pas changé, 173,33 est utilisé (40 heures par semaine).",

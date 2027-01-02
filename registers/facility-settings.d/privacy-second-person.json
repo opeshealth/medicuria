@@ -153,5 +153,67 @@
    "read": "/api/privacy/proxy/facility-settings",
    "valuePath": "settings.key=evidence_settings_need_second_person.value"
   }
+ },
+ {
+  "key": "disclosure_review_needs_second_person",
+  "module": "M32",
+  "labelEn": "A request to share a patient's data is decided by another person than the one who asked (if not, the same person may)",
+  "labelFr": "Une demande de communication des données d'un patient est décidée par une autre personne que celle qui l'a faite (sinon, la même personne peut le faire)",
+  "findEn": "share patient data outside second person",
+  "findFr": "partager données patient seconde personne",
+  "helpEn": "On (default): another person decides on a request to share a patient's data. Off: whoever asked may also decide, when their job lets them. The risk: data leaves the hospital and nobody else saw the request. The patient's consent is still checked, and nobody decides on a request about themselves. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne décide d’une demande de partage des données d’un patient. Désactivé : la personne qui demande peut aussi décider, si son poste le permet. Le risque : des données quittent l’hôpital sans que personne d’autre ait vu la demande. Le consentement du patient reste vérifié, et personne ne décide d’une demande qui le concerne. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/facility-settings",
+  "writeApi": "POST /api/v1/privacy/facility-settings/{key} (two-person proposal, decision on …/{key}/decision)",
+  "approval": "two-person",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V014). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/privacy/proxy/facility-settings",
+   "valuePath": "settings.key=disclosure_review_needs_second_person.value"
+  }
+ },
+ {
+  "key": "retention_policy_needs_second_person",
+  "module": "M32",
+  "labelEn": "A keeping period is put in force by another person than the one who wrote it (if not, the same person may)",
+  "labelFr": "Une durée de conservation est mise en vigueur par une autre personne que celle qui l'a rédigée (sinon, la même personne peut le faire)",
+  "findEn": "keeping period records second person",
+  "findFr": "durée de conservation dossiers seconde personne",
+  "helpEn": "On (default): another person puts a keeping period in force. Off: whoever wrote it may also put it in force. The risk: a period that is too short lets records be proposed for erasure too early. An erasure itself always needs two people. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne met une durée de conservation en vigueur. Désactivé : la personne qui l’a écrite peut aussi la mettre en vigueur. Le risque : une durée trop courte propose trop tôt des dossiers à l’effacement. Un effacement demande toujours deux personnes. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/facility-settings",
+  "writeApi": "POST /api/v1/privacy/facility-settings/{key} (two-person proposal, decision on …/{key}/decision)",
+  "approval": "two-person",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. Erasure itself is no choice: it cannot be undone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V014). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/privacy/proxy/facility-settings",
+   "valuePath": "settings.key=retention_policy_needs_second_person.value"
+  }
  }
 ]

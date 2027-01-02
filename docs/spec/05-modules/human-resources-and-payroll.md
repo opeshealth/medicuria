@@ -108,7 +108,7 @@ Menu lines: Waiting for me, Staff, Recruitment, Contracts and letters, Time and 
 | `pay_currency` | Payroll currency (ISO code) (not in use yet) | `XAF` |
 | `pay_day_of_month` | Day of the month salaries are paid (not in use yet) | `28` |
 | `pay_grade_max_step` | Highest step in a salary grade | `12` |
-| `pay_hours_per_month` | Hours in a working month (not in use yet) | `173` |
+| `pay_hours_per_month` | Hours in a working month, for new pay rules that do not give it (173.33 until the hospital saves a number) | `173` |
 | `pay_mobile_money_enabled` | Pay by mobile money file (1 = yes, 0 = no); a file only, no live link | `1` |
 | `pay_register_rounding_scale` | Decimals kept in part-month and settlement amounts (0 for whole francs) | `0` |
 | `pay_run_approval_steps` | Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director) | `2` |
@@ -119,7 +119,7 @@ Menu lines: Waiting for me, Staff, Recruitment, Contracts and letters, Time and 
 | `qualification_second_person_required` | A second person must check a licence or qualification that Human Resources entered (1 = yes, 0 = no) | `1` |
 | `recruitment_approver` | Who decides vacancies, posts, the staffing plan and job offers | `DIRECTOR` |
 | `roster_max_days` | Longest roster, in days | `63` |
-| `roster_second_person_required` | A second person must approve rosters and worked hours (1 = yes, 0 = no) | `1` |
+| `roster_second_person_required` | A second person must approve rosters, swaps of shifts and worked hours (1 = yes, 0 = no) | `1` |
 | `settlement_day_divisor` | Days a monthly salary is divided by for one day's pay | `30` |
 | `settlement_notice_months` | Notice pay owed on dismissal when notice is not worked, in months | `1` |
 | `severance_min_years` | Years of service before end-of-service pay is owed on dismissal | `2` |
@@ -178,6 +178,8 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - [ ] A printed register or list says at its foot how many lines it has, and that it is not complete when the service gave only a part (written 2 January 2027, not opened in a browser).
+- Staff in post for the statistics (`/api/v1/hr/statistics/staff`, right `m24:statistics_read`): numbers by department, no name; confidential files are not counted. Written 2 January 2027, not compiled, not run with a database.
+- An employment attestation is refused for somebody who left or has not started; a work certificate says "since" while the person still works here; the pay register ends with its totals. Written 2 January 2027, not opened in a browser.
 - The shortest rest between two shifts has no starting value (`min_rest_hours`).
 - The hospital must enter its salary rules. Tax and social security rules have no legal approval from this project.
 - No bank or social security service is connected. The accounting entries of a pay run are a list for finance.

@@ -27,6 +27,7 @@ Books theatre, runs the pre-operative checks, records the procedure and anaesthe
 - The three parts of the WHO safety checklist and the final instrument count are always done. They are not settings. The hospital enters the checklist items; whether every first count comes before the incision is a setting.
 - The team records the operation, the anaesthesia, specimens and implants.
 - The outcome is recovery, ward, intensive care or death. Recovery hands the patient over.
+- After a failed biological test a steriliser starts no cycle and no load of it is released until a passing test is recorded (setting, on as shipped; the database checks it too). Failing or recalling a load stays possible. The page Sterilisers lists the sets of its loads since the last passing test as "To check again", with the operations they were used in; the theatre lead gets a message with the set codes, days and rooms. A set leaves the list when its load is recalled.
 - Instrument sets and steriliser cycles have their own pages. They are read again every 30 seconds, not while a form is open, and every set is listed, also beyond the first hundred.
 - A wrong line of the medicines given is corrected once, with a reason, also when the operation is over (V1990). A new medicine is not added then.
 - Printed here: operative summary, signed by the responsible surgeon.
@@ -48,15 +49,17 @@ Other pages in the menus: Instrument sets, Steriliser cycles, Registers and repo
 
 ## Settings
 
-23 settings, from the settings register.
+24 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `cssd_daily_test_required` | A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no) | `1` | on a page |
+| `cssd_failed_biological_test_stops_steriliser` | A steriliser whose last biological test failed starts no cycle and releases no load until a test passes (1 = yes, 0 = only warned) | `1` | on a page |
 | `cssd_programmes` | Steriliser programmes offered when a cycle is started | `["PREVAC_134", "PREVAC_121", "GRAVITY_121"]` | on a page |
 | `cssd_release_needs_second_person` | A steriliser load is released by another person than the one who started the cycle (1 = yes, 0 = no) | `1` | on a page |
 | `cssd_set_max_pieces` | Most pieces an instrument set may hold | `500` | on a page |
 | `cssd_sterile_shelf_life_days` | Days a wrapped set stays usable after its cycle is released | `30` | on a page |
+| `emergency_exception_decision_jobs` | Jobs that confirm an emergency exception in theatre | `BY_RIGHT` | on a page |
 | `m14.config` | Theatre procedures, rooms, checklist and criteria | none (the hospital enters it) | on a page |
 | `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | on a page |
 | `recovery_handover_needs_second_person` | The patient is received from recovery by another person than the one who hands over (1 = yes, 0 = no) | `1` | on a page |
@@ -106,7 +109,8 @@ How settings work: [configuration](../04-configuration.md).
 - The hospital must enter its theatre rooms and procedure list. Theatre refuses to book until then.
 - The operative summary has no contract yet.
 - No readings come from the anaesthesia machine; they are typed.
-- Written on 2 January 2027 and not yet checked on the demo: reading the changes after an interruption (clinical V1680), the correction after the operation (V1990), all instrument sets in the lists.
+- Written on 2 January 2027 and not yet checked on the demo: reading the changes after an interruption (clinical V1680), the correction after the operation (V1990), all instrument sets in the lists, the stop after a failed biological test and the sets to check again (V1991).
+- A set "to check again" is marked in the lists and in the choice for a case, but it can still be reserved or issued until its load is recalled.
 - A whole operation day is not proven in hospital use.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 

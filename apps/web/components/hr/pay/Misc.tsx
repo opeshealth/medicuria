@@ -126,11 +126,16 @@ export function Reports(){
 
 /* ---------------------------------------------------------------- settings */
 /** Kept for later: no calculation reads these yet. The page says so and shows them without a way to change them. */
-const NOT_USED=new Set(["day","cut","m13","cur"]);
+const NOT_USED=new Set(["cut","cur"]);
 const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:string;descFr?:string;rows:{k:string;type:"number"|"toggle"|"select"|"lock"|"text";en:string;fr:string;unit?:[string,string];helpEn?:string;helpFr?:string}[]}[]=[
  {id:"cal",icon:CalendarDays,en:"Pay calendar",fr:"Calendrier de paie",rows:[
-  {k:"day",type:"number",en:"Pay day of the month",fr:"Jour de paie"},{k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour"},
-  {k:"m13",type:"toggle",en:"Pay a 13th month",fr:"13e mois"},{k:"zone",type:"select",en:"Time zone",fr:"Fuseau horaire"},{k:"cur",type:"select",en:"Currency",fr:"Devise"}]},
+  {k:"day",type:"number",en:"Pay day of the month",fr:"Jour de paie",helpEn:"Shown on each payroll as the planned pay date.",helpFr:"Affiché sur chaque paie comme date de paiement prévue."},
+  {k:"remind",type:"number",en:"Reminder before the pay day",fr:"Rappel avant le jour de paie",unit:["days","jours"],helpEn:"To whoever prepares pay, while no payroll of the month is sent for approval. 0: never.",helpFr:"À la personne qui prépare la paie, tant qu’aucune paie du mois n’est soumise. 0 : jamais."},
+  {k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour"},
+  {k:"m13",type:"toggle",en:"Pay a 13th month",fr:"13e mois",helpEn:"No law orders it. The accountant confirms this and the three choices below.",helpFr:"Aucune loi ne l’impose. Le comptable confirme ce choix et les trois suivants."},
+  {k:"m13month",type:"number",en:"Month of the 13th month (1 to 12)",fr:"Mois du 13e mois (1 à 12)",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},
+  {k:"m13base",type:"select",en:"Base of the 13th month",fr:"Base du 13e mois",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},
+  {k:"m13share",type:"toggle",en:"In proportion to the months worked",fr:"Au prorata des mois travaillés",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},{k:"zone",type:"select",en:"Time zone",fr:"Fuseau horaire"},{k:"cur",type:"select",en:"Currency",fr:"Devise"}]},
  {id:"appr",icon:Check,en:"Approval",fr:"Approbation",rows:[
   {k:"steps",type:"select",en:"Approval steps for a run",fr:"Étapes d’approbation d’une paie"},{k:"self",type:"lock",en:"Nobody approves their own pay or change",fr:"Personne n’approuve sa propre paie ni son propre changement"}]},
  {id:"pay",icon:Banknote,en:"Payment methods",fr:"Modes de paiement",rows:[
@@ -155,9 +160,10 @@ export function PaySettings(){
   if(!signal?.aborted&&r.ok)setMayEdit(r.data?.canEdit===true);
   if(!signal?.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,{value:x.value,version:Number(x.version??0)}])));}).catch(()=>undefined),[]);
  useEffect(()=>{const ctl=new AbortController();load(ctl.signal);return()=>ctl.abort();},[load]);
- const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",steps:"pay_run_approval_steps",cur:"pay_currency",
+ const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",remind:"pay_day_reminder_days",m13month:"thirteenth_month_pay_month",m13base:"thirteenth_month_base",m13share:"thirteenth_month_prorata",steps:"pay_run_approval_steps",cur:"pay_currency",
   bank:"pay_bank_transfer_enabled",momo:"pay_mobile_money_enabled",cash:"cash_payment_allowed",hours:"pay_hours_per_month",adv:"advance_max_percent_of_base",slip:"payslip_language"};
  const OPTIONS:Record<string,[string,string,string][]>={steps:[["2","Officer, director","Gestionnaire, directeur"],["3","Officer, accountant, director","Gestionnaire, comptable, directeur"]],
+  m13base:[["BASE","Latest base pay","Dernier salaire de base"],["AVERAGE","Average base pay of the year","Moyenne des salaires de base de l’année"]],
   slip:[["BOTH","English and French","Anglais et français"],["EN","English","Anglais"],["FR","French","Français"]]};
  const zone=useFacilityProfile().timeZone??"";
  const heldOf=(k:string)=>held&&SETTING_OF[k]?held[SETTING_OF[k]]?.value:undefined;

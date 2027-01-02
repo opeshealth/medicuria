@@ -41,6 +41,7 @@ job_roles_added_rights_v4.sql
 job_roles_added_rights_v5.sql
 job_roles_added_rights_v6.sql
 job_roles_added_rights_v7.sql
+job_roles_added_rights_v8.sql
 access_decisions_v1.sql
 module_switch_authority_v1.sql
 emergency_access_settings_v1.sql

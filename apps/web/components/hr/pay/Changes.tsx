@@ -5,6 +5,7 @@ import {useState} from "react";
 import {call,showMoney,validMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {allowanceMarks,allowanceMonths} from "../../../lib/hr/pay-items";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtTime} from "../ui";
@@ -82,7 +83,7 @@ export function ChangeRecord({id}:{id:string}){
  const p=adj.periods.find(x=>x.id===a.periodId);
  const c=String(a.currency??p?.currency??"").trim();
  const rows:[string,string][]=[[t("c.employee"),`${a.familyName??"—"} ${a.staffNumber??""}`],[t("c.state"),enumLabel(lang,"adjst",a.status)],[t("c.askedBy"),who(a.requestedBy)??"—"],[t("c.decidedBy"),who(a.approvedBy)??"—"],
-  [t("c.month"),p?runPeriod(p):"—"],[t("c.kind"),enumLabel(lang,"adj",a.kind)],[t("c.amount"),`${showMoney(a.amount,lang)} ${c}`],[t("c.why"),a.reason]];
+  [t("c.month"),p?runPeriod(p):"—"],[t("c.kind"),enumLabel(lang,"adj",a.kind)],[t("c.amount"),`${showMoney(a.amount,lang)} ${c}`],[t("c.why"),a.reason],...(a.kind==="ALLOWANCE"?[[lang==="fr"?"Versée":"Paid",allowanceMonths(lang,a)],[lang==="fr"?"Impôt et CNPS":"Tax and CNPS",allowanceMarks(lang,{taxable:a.taxable,cnps:a.cnpsCounted})]] as [string,string][]:[])];
  const decide=(approve:boolean,note?:string)=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version,approve,...(note?{note}:{})}});
  return <>
   <Crumb label={t("changes.title")} href={payHref("changes")} id={a.id.slice(0,8)}/>

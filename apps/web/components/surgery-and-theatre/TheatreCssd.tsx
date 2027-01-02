@@ -25,7 +25,7 @@ import type {Cell} from "../print/print-doc";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
 import {csv,dash,screenForState,useTheatreCases,type Phase} from "./theatre-data";
-import {cssdError,newCommand,post,useCssd,useCssdPaged,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type EquipmentRecords,type Machines,type Programme,type SetDetails} from "./cssd-data";
+import {cssdError,newCommand,post,stoppedByTest,useCssd,useCssdPaged,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type EquipmentRecords,type Machines,type Programme,type SetDetails} from "./cssd-data";
 
 /** What the history of a set, a cycle or a steriliser says was done, in words (the codes of the service, V538 and V1290, and of its audit). */
 const ACTION_WORDS:Record<string,[string,string]>={CREATED:["Set added","Boîte ajoutée"],CLEANED:["Cleaned","Nettoyée"],PACKED:["Packed","Emballée"],LOADED:["Loaded into the steriliser","Chargée dans le stérilisateur"],
@@ -70,7 +70,7 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
  const equipment=useCssd<EquipmentRecords>(view==="sterilisers"&&mayAdd?"cssd/equipment-records":null);
  const setDetail=useCssd<SetDetails>(view==="set"&&id?"cssd/sets/"+encodeURIComponent(id):null,live);
  const cycleDetail=useCssd<CycleDetails>(view==="cycle"&&id?"cssd/cycles/"+encodeURIComponent(id):null,live);
- const refs=[...(setDetail.data?.usedFor??[]),...(cycleDetail.data?.patients??[])].map(u=>u.patientRef);
+ const refs=[...(setDetail.data?.usedFor??[]),...(cycleDetail.data?.patients??[]),...(view==="sterilisers"?(machines.data?.toCheckAgain??[]).flatMap(s=>s.operations):[])].map(u=>u.patientRef);
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const openCases=useTheatreCases();
@@ -110,7 +110,7 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
     onSubmit:submit("cssd/sets",v=>{const n=Number(v.pieces);return Number.isInteger(n)&&n>=1&&n<=maxPieces?{name:v.name,pieces:n}:pick(l,"Number of pieces: 1 to "+maxPieces+".","Nombre de pièces : 1 à "+maxPieces+".");})};
    case "startCycle":{
     const packed=(sets.data?.items??[]).filter(s=>s.state==="PACKED");
-    return {title:w("Start a cycle"),ok:w("Start"),fields:[{name:"steriliser",label:w("Steriliser"),type:"select",required:true,options:machineOptions.filter(([mid])=>machines.data?.items.find(m=>m.sterilizerId===mid)?.state==="IN_SERVICE")},
+    return {title:w("Start a cycle"),ok:w("Start"),fields:[{name:"steriliser",label:w("Steriliser"),type:"select",required:true,options:machineOptions.filter(([mid])=>machines.data?.items.some(m=>m.sterilizerId===mid&&m.state==="IN_SERVICE"&&!stoppedByTest(machines.data,m)))},
      {name:"programme",label:w("Programme"),type:"select",required:true,options:programmes.map(p=>[p.code,l==="fr"?p.fr:p.en])},
      ...packed.map(s=>({name:"set:"+s.setId,label:s.code+" · "+s.name,type:"checkbox" as const}))],
      onSubmit:submit("cssd/cycles",v=>{const ids=Object.keys(v).filter(x=>x.startsWith("set:")&&v[x]).map(x=>x.slice(4));
@@ -190,8 +190,8 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
    <Head variant="stock" icon={Box} title={w("Instrument sets")} sub={w("Each set from use back to sterile, traced to the patient.")} actions={open("newSet",w("New set"),Plus,true,undefined,off?pick(l,"Not available yet.","Pas encore disponible."):undefined)}/>
    {gate(sets.phase,()=>void sets.reload())??<ListShell {...q} onChip={q.setChip} onQuery={q.setQuery} onSort={q.setSort} chips={counted} chipsLabel={w("Instrument sets")} disabled={off} shown={shown.length} total={all.length} labels={labels}
     tools={<>{toolBtn(w("Export"),Download,()=>csv("instrument-sets.csv",head,shown.map(s=>[s.code+" "+s.name,String(s.pieces),dash(s.lastCycleId),dash(s.sterileUntil),stateWord(s.state)])),off||!shown.length)}{toolBtn(w("Print list"),Printer,()=>printNurseList(w("Instrument sets"),head,shown.map(s=>[s.code+" · "+s.name,s.pieces,s.lastCycleId?w("Yes"):null,s.sterileUntil,stateWord(s.state)]),l),off)}</>}>
-    {sets.phase==="loading"?loading:shown.length===0?nothing:<Table caption={w("Instrument sets")} cols={[...head,""]} numeric={[1]} rows={shown.map(s=>({key:s.setId,urgent:s.state==="QUARANTINE",cells:[
-     <b key="n">{s.code} · {s.name}</b>,s.pieces,s.lastCycleId?<Link key="c" href={cyclePath(s.lastCycleId)}>{w("Open the cycle")}</Link>:"—",dash(s.sterileUntil),<Pill key="s" tone={setTone(s.state)}>{stateWord(s.state)}</Pill>,
+    {sets.phase==="loading"?loading:shown.length===0?nothing:<Table caption={w("Instrument sets")} cols={[...head,""]} numeric={[1]} rows={shown.map(s=>({key:s.setId,urgent:s.state==="QUARANTINE"||!!s.checkAgain,cells:[
+     <b key="n">{s.code} · {s.name}</b>,s.pieces,s.lastCycleId?<Link key="c" href={cyclePath(s.lastCycleId)}>{w("Open the cycle")}</Link>:"—",dash(s.sterileUntil),<div key="s" className="cx-row"><Pill tone={setTone(s.state)}>{stateWord(s.state)}</Pill>{s.checkAgain&&<Pill tone="critical">{pick(l,"To check again","À revérifier")}</Pill>}</div>,
      <Link key="o" className="button-secondary b" href={setPath(s.setId)}><ClipboardCheck aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}
    </ListShell>}</>);
  }
@@ -206,6 +206,7 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
   const inService=(machines.data?.items??[]).filter(m=>m.state==="IN_SERVICE"),part=pick(l,"could not be read. Reload the page.","n’ont pas pu être lus. Rechargez la page.");
   const stop=off||machines.phase==="loading"||sets.phase==="loading"?"":failed(machines.phase)?pick(l,"The sterilisers ","Les stérilisateurs ")+part:failed(sets.phase)?pick(l,"The instrument sets could not be read. Reload the page.","Les boîtes d’instruments n’ont pas pu être lues. Rechargez la page.")
    :!inService.length?pick(l,"No steriliser is in service. A theatre nurse adds it, or returns it to service, on the page Sterilisers.","Aucun stérilisateur n’est en service. Un infirmier du bloc l’ajoute, ou le remet en service, à la page Stérilisateurs.")
+   :inService.every(m=>stoppedByTest(machines.data,m))?pick(l,"The last biological test failed on every steriliser in service. Record a passing test on the page Sterilisers first.","Le dernier test biologique a échoué sur tous les stérilisateurs en service. Notez d’abord un test réussi à la page Stérilisateurs.")
    :!programmes.length?pick(l,"No steriliser programme is set. The administrator adds the programmes in the hospital settings.","Aucun programme de stérilisation n’est défini. L’administrateur ajoute les programmes dans les réglages de l’hôpital.")
    :!(sets.data?.items??[]).some(s=>s.state==="PACKED")?pick(l,"No set is packed yet. Clean and pack a set on the page Instrument sets, then start the cycle.","Aucune boîte n’est encore emballée. Nettoyez et emballez une boîte à la page Boîtes d’instruments, puis démarrez le cycle.")
    :machines.data?.dailyTestRequired&&!inService.some(m=>m.dailyTestOn===machines.data?.today&&m.dailyTestResult==="PASS")?pick(l,"Today’s test is not passed on any steriliser. Record it on the page Sterilisers first.","Le test du jour n’est réussi sur aucun stérilisateur. Notez-le d’abord à la page Stérilisateurs."):"";
@@ -222,20 +223,27 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
    </ListShell>}</>);
  }
  if(view==="sterilisers"){
-  const list=machines.data?.items??[];const today=machines.data?.today??"";
+  const list=machines.data?.items??[];const today=machines.data?.today??"";const suspect=machines.data?.toCheckAgain??[];
   return frame(<>
    <Head variant="stock" icon={Wrench} title={w("Sterilisers")} sub={w("Daily test before use; maintenance on date.")}/>
    {gate(machines.phase,()=>void machines.reload())??<>
    <Card id="th-machines" title={w("Machines")} actions={mayAdd?open("addMachine",pick(l,"Add a steriliser","Ajouter un stérilisateur"),Plus):undefined}>
-    {machines.phase==="loading"?loading:list.length===0?<Empty>{mayAdd?pick(l,"No steriliser yet. Press Add a steriliser.","Aucun stérilisateur. Appuyez sur Ajouter un stérilisateur."):pick(l,"No steriliser yet. A theatre nurse adds it on this page.","Aucun stérilisateur. Un infirmier du bloc l’ajoute sur cette page.")}</Empty>:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Last cycle"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today,cells:[
+    {machines.phase==="loading"?loading:list.length===0?<Empty>{mayAdd?pick(l,"No steriliser yet. Press Add a steriliser.","Aucun stérilisateur. Appuyez sur Ajouter un stérilisateur."):pick(l,"No steriliser yet. A theatre nurse adds it on this page.","Aucun stérilisateur. Un infirmier du bloc l’ajoute sur cette page.")}</Empty>:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Last cycle"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today||m.lastBiologicalTest==="FAIL",cells:[
      <b key="n">{m.name}</b>,m.dailyTestOn===today?(m.dailyTestResult==="PASS"?w("Passed today"):resultWord(m.dailyTestResult)):pick(l,"Not done today","Pas fait aujourd'hui"),
      (()=>{const last=(cycles.data?.items??[]).filter(c=>c.sterilizerId===m.sterilizerId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return last?last.code+" · "+showTime(last.startedAt):failed(cycles.phase)?pick(l,"Could not be read","N’a pas pu être lu"):w("No cycle.");})(),m.maintenanceDue,
-     <div key="s" className="cx-row"><Pill tone={m.state==="IN_SERVICE"?"done":"critical"}>{m.state==="IN_SERVICE"?pick(l,"In service","En service"):pick(l,"Out of service","Hors service")}</Pill>{m.heldByMaintenance&&<Pill tone="critical">{pick(l,"Held by maintenance","Bloqué par la maintenance")}</Pill>}</div>,
+     <div key="s" className="cx-row"><Pill tone={m.state==="IN_SERVICE"?"done":"critical"}>{m.state==="IN_SERVICE"?pick(l,"In service","En service"):pick(l,"Out of service","Hors service")}</Pill>{m.heldByMaintenance&&<Pill tone="critical">{pick(l,"Held by maintenance","Bloqué par la maintenance")}</Pill>}{m.lastBiologicalTest==="FAIL"&&<Pill tone="critical">{stoppedByTest(machines.data,m)?pick(l,"Stopped: biological test failed","Arrêté : test biologique échoué"):pick(l,"Biological test failed","Test biologique échoué")}</Pill>}</div>,
      <div key="a" className="cx-row">{/* Also out of service: a repaired machine is tested before it goes back into use. */}{open("dailyTest",w("Daily test"),Activity,false,m.sterilizerId)}{open("outOfService",m.state==="IN_SERVICE"?w("Take out of service"):w("Return to service"),Wrench,false,m.sterilizerId)}{equipment.phase==="ready"&&open("equipment",pick(l,"Equipment record","Fiche d'équipement"),Link2,false,m.sterilizerId)}</div>]}))}/>}
    </Card>
    <Card id="th-bio" title={w("Biological tests (weekly)")} actions={open("bioTest",w("Record a test"),CheckCheck,true,undefined,list.length?undefined:pick(l,"No steriliser yet.","Aucun stérilisateur."))}>
     {bio.phase==="loading"?loading:failed(bio.phase)?unread:(bio.data?.items.length??0)===0?nothing:<Table caption={w("Biological tests (weekly)")} cols={[w("Test"),w("Date"),w("Result"),w("By")]} rows={bio.data!.items.map(b=>({key:b.testId,urgent:b.result==="FAIL",cells:[b.sterilizerName,showTime(b.at),<Pill key="r" tone={b.result==="PASS"?"done":"critical"}>{resultWord(b.result)}</Pill>,staffName(b.by)]}))}/>}
    </Card>
+   {/* V1991: the loads since the last passing test. A set leaves this list when its load is recalled, or when it came back unused and is cleaned again. */}
+   {!!suspect.length&&<Card id="th-check" title={pick(l,"Sets to check again","Boîtes à revérifier")+" ("+suspect.length+")"}>
+    <p className="fnote" role="status">{pick(l,"Sterilised since the last passing biological test, before a failed one. Do not use them. Open the cycle and recall the load; then clean and sterilise the sets again. Tell the surgeon of each operation named here.","Stérilisées depuis le dernier test biologique réussi, avant un test échoué. Ne les utilisez pas. Ouvrez le cycle et rappelez la charge ; puis nettoyez et stérilisez de nouveau les boîtes. Prévenez le chirurgien de chaque intervention citée ici.")}</p>
+    <Table caption={pick(l,"Sets to check again","Boîtes à revérifier")} cols={[w("Set"),w("Cycle"),w("State"),pick(l,"Operations","Interventions"),""]} rows={suspect.map(s=>({key:s.cycleId+s.setId,urgent:s.operations.some(o=>o.used),cells:[
+     <b key="n">{s.setCode} · {s.name}</b>,s.cycleCode+" · "+s.sterilizerName+" · "+showTime(s.startedAt),s.setState?<Pill key="s" tone={setTone(s.setState)}>{stateWord(s.setState)}</Pill>:pick(l,"Sterilised again since","Restérilisée depuis"),
+     s.operations.length?<div key="o">{s.operations.map(o=><div key={o.caseId} className="cx-row"><Pill tone={o.used?"critical":"waiting"}>{o.used?pick(l,"Used","Utilisée"):pick(l,"Reserved","Réservée")}</Pill><span>{who(o.patientRef)} · {caseWord("PROCEDURE",o.procedureCode)}{o.roomCode?" · "+caseWord("ROOM",o.roomCode):""}{o.scheduledStart?" · "+showTime(o.scheduledStart):""}</span>{openCase(o)}</div>)}</div>:pick(l,"None","Aucune"),
+     <Link key="c" className="button-secondary b" href={cyclePath(s.cycleId)}><Flame aria-hidden="true"/><span>{w("Open the cycle")}</span></Link>]}))}/></Card>}
    <Card id="th-sthist" title={w("History")}>{historyRows(machines.data?.history??[])}</Card></>}</>);
  }
  if(view==="set"){

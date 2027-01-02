@@ -581,7 +581,7 @@ public final class MaintenanceService {
    requireWorkOrder(a,workOrderId);
    return jdbc.queryForList("SELECT u.usage_id,u.part_ref,u.lot_ref,u.quantity,u.unit,u.stock_movement_ref,u.recorded_at,q.request_no,q.status AS request_status FROM medicuria_operations.pm_parts_usage u "+
     "LEFT JOIN medicuria_operations.stock_requests q ON q.cell_id=u.cell_id AND q.facility_id=u.facility_id AND q.part_usage_ref=u.usage_id "+
-    "WHERE u.cell_id=? AND u.facility_id=? AND u.work_order_ref=? ORDER BY u.recorded_at,u.usage_id LIMIT ?",a.cell(),a.facility(),workOrderId,limit);
+    "WHERE u.cell_id=? AND u.facility_id=? AND u.work_order_ref=? ORDER BY u.recorded_at,u.usage_id LIMIT ?",a.cell(),a.facility(),workOrderId,limit).stream().map(MaintenanceService::clean).toList();
   });
  }
 

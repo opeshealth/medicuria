@@ -12,4 +12,5 @@ export function roomFor(moves:Row[]):number;
 export function expiredToApprove(moves:Row[],stock:Row[],today:string,me:string|null):Row[];
 export function sendEach(post:(route:string,body:Row)=>Promise<{ok:boolean;error:string}>,items:Row[],commandOf:(item:Row)=>Command,onStep?:(sent:number)=>void):Promise<SentAll>;
 export function removalOf(b:Row,reasonCode:string,source:string):Command;
+export function waitingForWitness(moves:Row[]):Row[];
 export function approvalOf(m:Row):Command;

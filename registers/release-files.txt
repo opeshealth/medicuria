@@ -52,6 +52,7 @@ deploy/synthetic/init/force-rls-allowlist.txt
 deploy/synthetic/init/force-rls-check.sh
 deploy/synthetic/init/gen-authority.sh
 deploy/synthetic/init/hr-signin-link.sh
+deploy/synthetic/init/audit-signin-link.sh
 deploy/synthetic/init/identity-init.sh
 deploy/synthetic/init/import-demo-v4.sh
 deploy/synthetic/init/job-access.catalog
@@ -928,6 +929,7 @@ services/identity/db/job_roles_added_rights_v4.sql
 services/identity/db/job_roles_added_rights_v5.sql
 services/identity/db/job_roles_added_rights_v6.sql
 services/identity/db/job_roles_added_rights_v7.sql
+services/identity/db/job_roles_added_rights_v8.sql
 services/identity/db/job_roles_document_kinds_v1.sql
 services/identity/db/job_roles_document_store_v1.sql
 services/identity/db/job_roles_reception_tasks_v1.sql

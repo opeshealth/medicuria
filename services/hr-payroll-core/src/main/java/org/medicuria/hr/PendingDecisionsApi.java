@@ -157,7 +157,7 @@ public class PendingDecisionsApi {
  private static String maker(String column,String table){return "(x."+column+"<>medicuria_hr.session_actor() OR (x.single_person_allowed AND medicuria_hr.alone_refused('"+table+"',to_jsonb(x)) IS NULL))";}
  private static final List<PayItem> PAY_ITEMS=List.of(
   new PayItem("PAY_CHANGE",Perm.PAYROLL_APPROVE,"pay_adjustments","REQUESTED","x.requested_by<>medicuria_hr.session_actor() AND "+NOT_MINE+" AND EXISTS(SELECT 1 FROM medicuria_hr.pay_periods p WHERE p.id=x.period_id AND p.status='OPEN')",
-   "requested_by","'Pay change: '||x.kind||' · '||coalesce("+STAFF_OF+",'—')",STAFF_OF,"x.amount","(SELECT p.currency FROM medicuria_hr.pay_periods p WHERE p.id=x.period_id)","x.reason","x.approved_at","x.approved_by","x.status='REJECTED'","true","NULL::text"),
+   "requested_by","'Pay change: '||x.kind||coalesce(' every month until '||to_char(x.repeat_until,'YYYY-MM'),'')||' · '||coalesce("+STAFF_OF+",'—')",STAFF_OF,"x.amount","(SELECT p.currency FROM medicuria_hr.pay_periods p WHERE p.id=x.period_id)","x.reason","x.approved_at","x.approved_by","x.status='REJECTED'","true","NULL::text"),
   new PayItem("PAY_ADVANCE",Perm.PAYROLL_APPROVE,"pay_advances","REQUESTED","x.requested_by<>medicuria_hr.session_actor() AND "+NOT_MINE,
    "requested_by","'Advance or deduction: '||x.kind||' · '||coalesce("+STAFF_OF+",'—')",STAFF_OF,"x.total_amount",PAID_IN,"x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","true","x.decision_note"),
   // V1591 keeps who sent a settlement back, at the check or at the approval; one sent back earlier has no name and is not in the register.

@@ -10,6 +10,10 @@ DO $u$ BEGIN
   OR EXISTS(SELECT 1 FROM medicuria_content.rule_packages WHERE single_person_allowed)
  THEN RAISE EXCEPTION 'the hospital used this setting: keep V564'; END IF;
 END $u$;
+DROP TRIGGER governance_settings_off_needs_two ON medicuria_content.governance_settings;
+DROP FUNCTION medicuria_content.switching_off_needs_two();
+DROP TABLE medicuria_content.second_person_off_requests;
+DROP FUNCTION medicuria_content.keep_off_request();
 DROP TRIGGER activations_second_person ON medicuria_content.activations;
 DROP FUNCTION medicuria_content.activation_second_person();
 CREATE OR REPLACE FUNCTION medicuria_content.protect_package() RETURNS trigger LANGUAGE plpgsql AS $t$

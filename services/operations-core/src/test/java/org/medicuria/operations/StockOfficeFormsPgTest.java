@@ -270,8 +270,10 @@ final class StockOfficeFormsPgTest {
      receipt, cell, facility, order, note, signer);
   } finally { a.execute("ALTER TABLE medicuria_operations.procurement_receipts ENABLE TRIGGER m21_receipt_order_guard"); }
   // Two packs of ten were delivered.
+  a.execute("ALTER TABLE medicuria_operations.procurement_receipt_lines DISABLE TRIGGER m21_not_more_than_ordered");
   a.update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code,stock_item_id,lot_code,bin_code)"
     + " VALUES(?,?,?,?,1,2,2,'GOOD',?,'OL1','B1')", receipt, cell, facility, order, item);
+  a.execute("ALTER TABLE medicuria_operations.procurement_receipt_lines ENABLE TRIGGER m21_not_more_than_ordered");
   a.update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code,direction)"
     + " VALUES(?,?,?,?,'OL1','B1','RECEIVE',20,?,?,?,'INCREASE')", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), note);
   var buyer = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:adjust", "m21:read", "m21:receive"));

@@ -19,6 +19,7 @@ const SERVICE={ // where the settings of each module API are declared, and the f
  "/api/analytics/proxy/facility-settings":J("analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java"),
  "/api/nutrition/proxy/facility-settings":J("nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java"),
  "/api/offline/proxy/facility-settings":J("offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java"),
+ "/api/fleet/proxy/facility-settings":J("cell-lifecycle-core/src/main/java/org/medicuria/fleet/FacilitySettings.java"),
  "/api/privacy/proxy/facility-settings":J("privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java"),
  "/api/integrations/proxy/facility-settings":J("integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"),
 };
@@ -40,7 +41,10 @@ const folders=new Map();
 // The job picks of operations are named by a constant of DecisionJobs; only a constant that stands in a SettingSpec counts as declared.
 const jobKeys=Object.fromEntries([...read("services/operations-core/src/main/java/org/medicuria/operations/api/DecisionJobs.java").matchAll(/\b([A-Z_]+)="([a-z][a-z0-9_]+_jobs)"/g)].map(m=>[m[1],m[2]]));
 const withJobKeys=text=>text.replace(/SettingSpec\.text\(DecisionJobs\.([A-Z_]+)/g,(all,name)=>jobKeys[name]?`SettingSpec.text("${jobKeys[name]}"`:all);
-const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,withJobKeys(readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>read(dir+"/"+f)).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n")));return folders.get(dir);};
+// A key may also be a constant of a class beside it: SettingSpec.number(MedicineSupplyRelay.TELL, ...).
+const constantOf=(dir,cls,name)=>{const p=dir+"/"+cls+".java";return existsSync(new URL("../"+p,import.meta.url))?read(p).match(new RegExp("\\b"+name+"\\s*=\\s*\"([a-z][a-z0-9_]+)\""))?.[1]:undefined;};
+const withNeighbours=(dir,text)=>text.replace(/(SettingSpec\.[a-zA-Z]+\()([A-Z]\w+)\.([A-Z_]+)/g,(all,call,cls,name)=>{const key=constantOf(dir,cls,name);return key?`${call}"${key}"`:all;});
+const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,withJobKeys(readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>withNeighbours(dir,read(dir+"/"+f))).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n")));return folders.get(dir);};
 test("a module setting is one its service knows, under a key its table and the browser proxy accept",()=>{
  for(const s of settings.filter(x=>x.web.screen==="module")){
   const {base,key}=s.web.module,file=sourceOf(base);

@@ -66,7 +66,8 @@ export function StaffPhotoEditor({staffId,lang,given,family}:{staffId:string|nul
   if(!r.ok){refuse(r.code,errorText(r,lang));if(r.code==="stale_version")tellPhotoChanged();return;}
   delete keys.current[of];setWhy(null);setSaid({bad:false,text:done});tellPhotoChanged();
  }
- const decide=(approve:boolean,note?:string)=>waiting&&void act(base+"/decision",{photoId:waiting.id,expectedVersion:waiting.version,approve,note:note?.trim()||null},approve?t("Photo confirmed.","Photo confirmée."):t("Photo refused.","Photo refusée."));
+ // Only for the photo of somebody else: nobody confirms their own, so "me" has no such address.
+ const decide=(approve:boolean,note?:string)=>waiting&&staffId&&void act(`staff/${staffId}/photo/decision`,{photoId:waiting.id,expectedVersion:waiting.version,approve,note:note?.trim()||null},approve?t("Photo confirmed.","Photo confirmée."):t("Photo refused.","Photo refusée."));
  return <div className={s.box}>
   <div className={s.frame}><StaffFace picture={picture} name={name} initials={initialsOf(given,family)}/></div>
   {waiting&&<div className={s.frame}><img className={s.face} src={waiting.dataUrl} alt={t(`Photo of ${name} waiting for confirmation`,`Photo de ${name} en attente de confirmation`)}/></div>}

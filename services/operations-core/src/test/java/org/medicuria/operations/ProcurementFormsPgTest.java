@@ -176,8 +176,11 @@ final class ProcurementFormsPgTest {
   UUID rc=UUID.randomUUID();
   j.update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('b',64),?)",
    rc,cell,facility,req,"GRN-"+n,maker);
+  // This order is written as received from the start; the service never adds a first delivery to a closed order (V1953).
+  j.execute("ALTER TABLE medicuria_operations.procurement_receipt_lines DISABLE TRIGGER m21_not_more_than_ordered");
   j.update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code) VALUES(?,?,?,?,1,10,10,'GOOD')",
    rc,cell,facility,req);
+  j.execute("ALTER TABLE medicuria_operations.procurement_receipt_lines ENABLE TRIGGER m21_not_more_than_ordered");
   j.update("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) VALUES(?,?,?,?,?,?,'XAF',?)",
    UUID.randomUUID(),cell,facility,req,"INV-"+n,invoiced,recorder);
   return req;
@@ -275,6 +278,21 @@ final class ProcurementFormsPgTest {
  }
 
  /** Budgets page: spent is the accepted deliveries, on order is what has not come, and spent is empty while nothing came. */
+ /** The three-way list knows the match of the invoice page, and the invoice list shows what stayed accepted, not the figure of the day of the match. */
+ @Test void bothKindsOfMatchCountAndTheInvoiceShowsWhatStayedAccepted(){
+  ready();var s=svc();
+  DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var jdbc=new JdbcTemplate(ds);
+  var office=new ProcurementOfficeService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime"),jdbc,StockOfficeCommandsPgTest.TEST_ZONE);
+  UUID onPage=order(1000),off=order(1500),waiting=order(1000);
+  s.match(actor(checker,"m21:match"),onPage,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID()));
+  s.match(actor(checker,"m21:match"),off,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID()));
+  var states=new java.util.HashMap<String,Object>();
+  office.threeWay(actor(checker,"m21:read"),100).forEach(r->states.put(String.valueOf(r.get("itemId")),r.get("matchState")));
+  assertEquals("MATCHED",states.get(onPage.toString()));assertEquals("DIFFERENCE",states.get(off.toString()));assertEquals("WAITING",states.get(waiting.toString()));
+  var inv=office.invoices(actor(checker,"m21:read"),100).stream().filter(r->onPage.toString().equals(r.get("itemId"))).findFirst().orElseThrow();
+  assertEquals(1000L,((Number)inv.get("acceptedMinor")).longValue());
+ }
  @Test void budgetsShowWhatWasReceivedAndWhatIsStillOnOrder(){
   ready();var j=admin();
   DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
@@ -311,6 +329,22 @@ final class ProcurementFormsPgTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.procurement_budgets SET released_minor=0 WHERE facility_id=?",facility));
+ }
+ /** A rejected order cannot be cancelled any more, so the rejection itself gives its budget back, once. */
+ @Test void rejectingAnOrderGivesItsBudgetBack(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID req=item("M21","REQUISITION","ORDERED",maker,"{\"title\":\"synthetic requisition\"}");
+  String centre="CC-"+req.toString().substring(0,8);var j=admin();
+  j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,?,'XAF',5000,1000)",cell,facility,centre);
+  j.update("INSERT INTO medicuria_operations.procurement_orders(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency) VALUES(?,?,?,?,?,1000,'XAF')",
+   cell,facility,req,sup.toString(),"PO-"+req.toString().substring(0,8));
+  j.update("INSERT INTO medicuria_operations.procurement_budget_commitments(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) VALUES(?,?,?,?,?,'XAF',1000,?)",
+   UUID.randomUUID(),cell,facility,req,centre,maker);
+  var no=new ProcurementFormsService.DecisionRequest(false,"too expensive",UUID.randomUUID());
+  s.decideOrder(actor(checker,"m21:approve"),req,no);s.decideOrder(actor(checker,"m21:approve"),req,no);
+  assertEquals(1000L,count("SELECT released_minor FROM medicuria_operations.procurement_budgets WHERE facility_id=? AND cost_centre=?",facility,centre));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
  }
  /** Lines after the second one (moreLines): each is its own line of the requisition; one item on two lines is refused. */
  @Test void requisitionTakesMoreThanTwoLines(){

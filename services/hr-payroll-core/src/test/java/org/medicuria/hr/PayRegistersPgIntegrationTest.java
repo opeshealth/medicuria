@@ -131,7 +131,7 @@ class PayRegistersPgIntegrationTest {
  /** The list of the director ("Waiting for you"): an advance, a pay change, a checked settlement and a salary grade waited on the payroll page only. */
  @Test void whatPayrollPreparesWaitsInTheListOfWhoeverDecidesItAndThenInTheRegister(){
   Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
-  PendingDecisionsApi inbox=new PendingDecisionsApi(db,clock);PayrollService payroll=new PayrollService(db,new TimeService(db));PayRegisters grades=new PayRegisters(db);
+  PendingDecisionsApi inbox=new PendingDecisionsApi(db,clock);PayrollService payroll=new PayrollService(db,new TimeService(db,(Long)null));PayRegisters grades=new PayRegisters(db);
   UUID s=activeStaff("INB1","300000"),account=k();
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",account,s);
   Actor self=a(account,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ,Perm.SELF_PROFILE),both=a(prep.id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);

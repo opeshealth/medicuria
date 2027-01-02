@@ -31,6 +31,20 @@ test("pharmacy and laboratory: every pick of jobs is known, and is asked about b
  const words=read("apps/web/lib/clinical/server-message.ts"),java=read(p+"PickedJobHolders.java");
  for(const code of ["picked_jobs_without_holder","job_holders_unavailable"])assert.ok(words.includes(` ${code}:p(`)&&java.includes(`"${code}"`),code);
 });
+test("audit record: the key of the register, asked before the transaction and refused inside it, by way of staff sign-in only",()=>{
+ const a="services/audit-core/src/main/java/org/medicuria/auditcore/",signin="services/staff-signin/src/main/java/org/medicuria/signin/";
+ const row=JSON.parse(read("registers/facility-settings.d/audit-activity-log.json")).find(s=>s.key==="m34.audit.reviewJobs");
+ assert.deepEqual(of("AUDIT"),[row.key]);assert.equal(names.find(n=>n.source==="AUDIT").fr.includes("journal d’audit"),true);
+ const jobs=read(a+"ReviewJobs.java"),change=jobs.slice(jobs.indexOf("public AuditStore.Reply change("));
+ const at=["holders.refusal(","store.command(","throw new Problem(refused)","INSERT INTO","keep(actor,saved.get())"].map(x=>change.indexOf(x));
+ assert.ok(at.every((x,i)=>x>0&&(i===0||x>at[i-1])),String(at));
+ const holders=read(a+"ReviewHolders.java"),server=read(signin+"AuditPickController.java"),route="/internal/workforce/audit-reviewers";
+ for(const code of ["picked_jobs_without_holder","job_holders_unavailable"])assert.ok(holders.includes(`"${code}"`),code);
+ assert.ok(read(a+"AuditPlatform.java").includes("ReviewHolders.UNREAD->HttpStatus.SERVICE_UNAVAILABLE"));
+ for(const text of [holders,server,read(signin+"StaffTokenGate.java"),read("contracts/openapi/medicuria-staff-signin-audit-v1.yaml")])assert.ok(text.includes(route));
+ for(const f of ["audit_pick_held","note_audit_pick"])assert.ok(server.includes("medicuria_identity."+f+"(?,?,?)")&&sql.includes(`'${f}(uuid,uuid,text[])|m33_screens_runtime'`),f);
+ assert.ok(!/identity_(DB|JDBC)|medicuria_identity\./i.test(holders+read("services/audit-core/src/main/resources/application.yml")),"audit-core has no login there");
+});
 test("the warning names the decisions in both languages, and an unread answer is never taken for nothing",()=>{
  const r={ok:true,status:200,data:{leftWithout:[{key:"a",name_en:"Discounts",name_fr:"Remises"}]}};
  assert.match(picksLeftWords(r,false),/Discounts.*You can go on/);assert.match(picksLeftWords(r,true),/Remises.*Vous pouvez continuer/);

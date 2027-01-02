@@ -624,6 +624,43 @@ final class MaintenancePgIntegrationTest {
   assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.pm_parts_usage WHERE facility_id<>? AND work_order_ref=?",Integer.class,FAC,w.id()));
   assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox o WHERE o.item_id=? AND o.event_type='M23_PM_PART_USAGE_RECORDED' AND o.payload->>'stockDecremented'='false'",Long.class,w.id()));
  }
+ private UUID spare(String title){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,?::jsonb)",
+   id,CELL,FAC,MAKER,MAKER,"{\"title\":\""+title+"\",\"sku\":\"SP-"+id.toString().substring(0,6)+"\",\"unit\":\"piece\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  return id;
+ }
+ /** Settings work_order_part_asks_stores and work_order_part_unit (V1955): one request for one line, and the department's own stock first. */
+ @Test void aSparePartAsksTheStoresOnceOrLeavesTheStockOfTheDepartment(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=assignedWork(s,asset);
+  UUID filter=spare("Air filter 9");spare("Seal ring");
+  var req=new MaintenanceService.PartUsageRequest("AIR-FILTER-9",null,new java.math.BigDecimal("1.5"),"piece",null,UUID.randomUUID());
+  var asked=m.addPartUsage(maker(),w.id(),req);
+  assertEquals("ASKED",asked.get("stores"));assertEquals(2L,((Number)asked.get("quantity")).longValue());assertEquals(false,asked.get("stockDecremented"));
+  m.addPartUsage(maker(),w.id(),req);
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_requests WHERE facility_id=? AND work_order_ref=?",Integer.class,FAC,w.id()));
+  var line=m.partsUsed(maker(),w.id(),50).getFirst();
+  assertEquals("AIR-FILTER-9",line.get("partRef"));assertEquals(asked.get("requestNo"),line.get("requestNo"));assertNotNull(line.get("requestStatus"));
+  assertFalse(admin().queryForObject("SELECT reason FROM medicuria_operations.stock_requests WHERE work_order_ref=?",String.class,w.id()).contains(w.id().toString()),"the request names the repair, not its number");
+  // The stores issue it (by SQL here) and maintenance confirms: it enters the book of the department and leaves it at once, used on that repair.
+  var office=new StockRequestService(s,new JdbcTemplate(runtimeDs));UUID handler=UUID.randomUUID();String no=(String)asked.get("requestNo");
+  office.assignMember(actor(ADMIN_APPROVER,"m22:configure"),"MAINTENANCE",new StockRequestService.MemberRequest(handler,"REQUESTER",UUID.randomUUID()));
+  admin().update("UPDATE medicuria_operations.stock_requests SET status='PICKED',picked_by=?,picked_at=now(),version=version+1 WHERE facility_id=? AND request_no=?",CHECKER,FAC,no);
+  admin().update("UPDATE medicuria_operations.stock_request_lines SET quantity_picked=quantity_approved,quantity_issued=quantity_approved WHERE request_id=(SELECT request_id FROM medicuria_operations.stock_requests WHERE facility_id=? AND request_no=?)",FAC,no);
+  admin().update("UPDATE medicuria_operations.stock_requests SET status='ISSUED',issued_by=?,issued_at=now(),issue_ref='ISS-R1',version=version+1 WHERE facility_id=? AND request_no=?",CHECKER,FAC,no);
+  long version=admin().queryForObject("SELECT version FROM medicuria_operations.stock_requests WHERE facility_id=? AND request_no=?",Long.class,FAC,no);
+  office.confirmReceipt(actor(handler,"m22:request"),no,new StockRequestService.ReceiptRequest(List.of(new StockRequestService.ReceiptLine(1,2)),null,version,UUID.randomUUID()));
+  assertEquals("2,-2",admin().queryForObject("SELECT string_agg(quantity::text,',' ORDER BY quantity DESC) FROM medicuria_operations.department_stock_movements WHERE facility_id=?",String.class,FAC));
+  // The maintenance department already holds the next one: it leaves its book, and nothing is asked.
+  var jdbc=new JdbcTemplate(runtimeDs);var own=new OperationsStore(jdbc,json,new DataSourceTransactionManager(runtimeDs),"medicuria_operations_runtime");
+  own.scoped(maker(),()->{DepartmentStockService.issuedItem(jdbc,maker(),"MAINTENANCE",filter,2,"VOUCHER-1");return null;});
+  var second=assignedWork(s,offlineAsset(s,"HIGH"));
+  assertEquals("FROM_DEPARTMENT",m.addPartUsage(maker(),second.id(),new MaintenanceService.PartUsageRequest("AIR-FILTER-9",null,new java.math.BigDecimal("2"),"piece",null,UUID.randomUUID())).get("stores"));
+  assertEquals(0L,admin().queryForObject("SELECT quantity FROM medicuria_operations.department_stock_balances WHERE facility_id=? AND unit_code='MAINTENANCE'",Long.class,FAC));
+  assertEquals("NOT_A_STOCK_ITEM",m.addPartUsage(maker(),second.id(),new MaintenanceService.PartUsageRequest("UNKNOWN-1",null,new java.math.BigDecimal("1"),"piece",null,UUID.randomUUID())).get("stores"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','work_order_part_asks_stores','0'::jsonb,?)",CELL,FAC,MAKER);
+  assertEquals("OFF",m.addPartUsage(maker(),second.id(),new MaintenanceService.PartUsageRequest("SEAL-RING",null,new java.math.BigDecimal("1"),"piece",null,UUID.randomUUID())).get("stores"));
+ }
  @Test void availabilityIsDerivedFromRecordedStatusEventsAndClippedToTheWindow(){
   ready();var s=store();var m=service(s);
   UUID a1=UUID.randomUUID(),a2=UUID.randomUUID();

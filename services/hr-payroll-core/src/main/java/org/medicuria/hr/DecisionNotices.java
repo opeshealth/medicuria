@@ -87,6 +87,13 @@ final class DecisionNotices {
   for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,j==Job.DIRECTOR?PAYROLL:null,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
    "Whoever checks it cannot approve it afterwards: another person does."+OR+"La personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
  }
+ /** The pay day comes near and no pay of the month was sent for approval. The id names the pay day, so the month has one message however often this runs. */
+ static int payDay(Db db,Actor a,LocalDate day){
+  UUID id=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+day+"|pay-day").getBytes(StandardCharsets.UTF_8));
+  return db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,NULL,?,NULL,?,?,?,?) ON CONFLICT DO NOTHING",
+   id,a.cell(),a.facility(),Job.PAYROLL.code,a.id(),"Salaries are planned for "+DAY.format(day)+" / Les salaires sont prévus pour le "+DAY.format(day),
+   "The pay of this month is not sent for approval yet. Open the page to prepare it."+OR+"La paie de ce mois n’est pas encore soumise à approbation. Ouvrez la page pour la préparer.","/workforce/hr/payroll");
+ }
  /** The same for one person: the head of the department, whose post is a relationship and not a job. */
  static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){
   write(db,a,cmd,person,null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,link);

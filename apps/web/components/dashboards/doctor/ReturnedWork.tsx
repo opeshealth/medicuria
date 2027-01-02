@@ -25,6 +25,7 @@ import {DrawnCard,ThIcon,drawn} from "./DrawnPage";
 import {useJsonRead,type ReadPhase} from "./DrawnMore";
 import {Acts,Btn,Detail,Drawer,Field,cx} from "./drawn/Kit";
 import {TransfusionRequestDrawer} from "./drawn/TransfusionRequestForm";
+import {confirmEnding} from "../../ui/confirm-ending";
 
 type Lang="en"|"fr";
 type Source="rx"|"lab"|"img"|"blood";
@@ -166,7 +167,7 @@ function ReturnedDrawer({item:r,lang,name,what,onClose,onDone}:{item:Returned;la
    {canAnswer&&<Btn primary icon={Send} busy={busy} onClick={answer}>{r.kind==="rx"?t.sendReply:t.resend}</Btn>}
    {orderAgain&&<PatientTaskLink screen={orderAgain} patient={r.patientId} encounter={r.encounterId} className={canAnswer?cx.sm:cx.sm+" "+cx.p}><CornerUpLeft className={cx.i} aria-hidden="true"/>{t.again}</PatientTaskLink>}
    {/* Cancelling closes the request in imaging too: it leaves this list and the department is told (imaging.cancelled). */}
-   {r.kind==="img"&&r.version!==null&&<Btn icon={Ban} busy={busy} onClick={()=>void post("requests/"+r.id+"/cancel",{reasonCode:r.state==="DECLINED"?"SAFETY_REVIEW_DECLINED":"RETURNED_TO_DOCTOR",expectedVersion:r.version})}>{t.cancel}</Btn>}
+   {r.kind==="img"&&r.version!==null&&<Btn icon={Ban} busy={busy} onClick={()=>void confirmEnding(lang,t.cancel,name+" · "+what,lang==="fr"?"L’examen ne sera pas fait. Pour le faire, il faut le demander de nouveau.":"The examination will not be done. To have it done, it must be ordered again.").then(yes=>{if(yes)void post("requests/"+r.id+"/cancel",{reasonCode:r.state==="DECLINED"?"SAFETY_REVIEW_DECLINED":"RETURNED_TO_DOCTOR",expectedVersion:r.version});})}>{t.cancel}</Btn>}
    <Btn onClick={onClose}>{t.close}</Btn>
   </Acts>
  </Drawer>;

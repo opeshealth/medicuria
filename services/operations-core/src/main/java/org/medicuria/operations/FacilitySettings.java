@@ -611,6 +611,9 @@ public final class FacilitySettings {
    // Ships 1, as the service always asked (V538). 0: a hospital with one person in sterilisation can finish its loads (V1673).
    SettingSpec.number("cssd_release_needs_second_person","A steriliser load is released by another person than the one who started the cycle",
     "Une charge de stérilisateur est libérée par une autre personne que celle qui a lancé le cycle",1,0,1),
+   // Ships 1 (safety default): after a failed biological test nothing starts and nothing is released until a test passes (V1991).
+   SettingSpec.number("cssd_failed_biological_test_stops_steriliser","A steriliser whose last biological test failed starts no cycle and releases no load until a test passes",
+    "Un stérilisateur dont le dernier test biologique a échoué ne lance aucun cycle et ne libère aucune charge avant un test réussi",1,0,1),
    // Ships 1, as the service always asked (V084). 0: with one nurse on duty, the person who hands over also receives, and the audit log says so (V1780).
    SettingSpec.number("recovery_handover_needs_second_person","The patient is received from recovery by another person than the one who hands over (if not, the same person may)",
     "Le patient est reçu à la sortie du réveil par une autre personne que celle qui le transmet (sinon, la même personne peut le faire)",1,0,1),

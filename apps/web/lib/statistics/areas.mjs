@@ -3,8 +3,8 @@
 // Every upstream path and every origin variable is in THIS table and nowhere else.
 
 /**
- * @typedef {"clinical"|"operations"|"pharmacy"|"scheduling"|"referrals"|"programmes"|"specialty"} StatService
- * @typedef {"outpatient"|"triage"|"inpatient"|"mortality"|"maternity"|"laboratory"|"imaging"|"quality"|"surgery"|"blood"|"finance"|"pharmacy"|"appointments"|"referrals"|"programmes"|"specialty"} StatArea
+ * @typedef {"clinical"|"operations"|"pharmacy"|"scheduling"|"referrals"|"programmes"|"specialty"|"hr"} StatService
+ * @typedef {"outpatient"|"triage"|"inpatient"|"mortality"|"maternity"|"laboratory"|"imaging"|"quality"|"surgery"|"blood"|"finance"|"pharmacy"|"appointments"|"referrals"|"programmes"|"specialty"|"staff"} StatArea
  * @typedef {{id:string,en:string,fr:string,areas:StatArea[]}} ReportingArea
  */
 
@@ -20,14 +20,15 @@ export const STAT_SERVICES=Object.freeze({
  scheduling:{base:"/api/v1/scheduling/statistics/",originEnv:"MEDICURIA_SCHEDULING_API_ORIGIN"},
  referrals:{base:"/api/v1/referrals/statistics/",originEnv:"MEDICURIA_REFERRAL_API_ORIGIN"},
  programmes:{base:"/api/v1/programmes/statistics/",originEnv:"MEDICURIA_PROGRAMMES_API_ORIGIN"},
- specialty:{base:"/api/v1/specialty/statistics/",originEnv:"MEDICURIA_SPECIALTY_API_ORIGIN"}
+ specialty:{base:"/api/v1/specialty/statistics/",originEnv:"MEDICURIA_SPECIALTY_API_ORIGIN"},
+ hr:{base:"/api/v1/hr/statistics/",originEnv:"MEDICURIA_HR_API_ORIGIN"}
 });
 
 /** Endpoint area -> owning service. @type {Readonly<Record<StatArea,StatService>>} */
 export const ENDPOINT_AREAS=Object.freeze({
  outpatient:"clinical",triage:"clinical",inpatient:"clinical",mortality:"clinical",maternity:"clinical",laboratory:"clinical",imaging:"clinical",quality:"clinical",
  surgery:"operations",blood:"operations",finance:"operations",
- pharmacy:"pharmacy",appointments:"scheduling",referrals:"referrals",programmes:"programmes",specialty:"specialty"
+ pharmacy:"pharmacy",appointments:"scheduling",referrals:"referrals",programmes:"programmes",specialty:"specialty",staff:"hr"
 });
 
 /** The twelve reporting areas, in the order of the specification. @type {ReadonlyArray<ReportingArea>} */
@@ -43,7 +44,7 @@ export const REPORTING_AREAS=Object.freeze([
  {id:"surgery_procedures_blood",en:"Surgery, procedures and blood services",fr:"Chirurgie, actes et transfusion sanguine",areas:["surgery","blood"]},
  {id:"referrals_counter_referrals",en:"Referrals and counter-referrals",fr:"Références et contre-références",areas:["referrals"]},
  {id:"public_health_programmes",en:"Public-health programmes",fr:"Programmes de santé publique",areas:["programmes"]},
- {id:"management_finance_coverage",en:"Management, finance and coverage",fr:"Gestion, finances et couverture",areas:["finance"]}
+ {id:"management_finance_coverage",en:"Management, finance and coverage",fr:"Gestion, finances et couverture",areas:["finance","staff"]}
 ].map(a=>Object.freeze({...a,areas:Object.freeze(a.areas)})));
 
 /** @param {unknown} area @returns {area is StatArea} */

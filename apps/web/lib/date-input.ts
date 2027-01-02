@@ -53,7 +53,7 @@ export function readDateInput(text:string,kind:DateInputKind,f:DateInputFormat):
  const day=y+"-"+two(m)+"-"+two(d);
  rest=rest.trim();
  if(kind==="date")return rest?null:day;
- const clock=readClock(rest,false);
+ const clock=readClock(rest,half(f)&&!stored);
  return clock&&day+"T"+clock;
 }
 /** The colon comes by itself (1405 and 905 are enough); where the hospital writes twelve hours, "a" or "p" after the minutes writes AM or PM. */
@@ -74,6 +74,8 @@ export function typeDateInput(before:string,next:string,kind:DateInputKind,f:Dat
   return next.length>before.length&&/^\d{2,}$/.test(next)?[...next].reduce((t,c)=>typeDateInput(t,t+c,kind,f),""):next;
  if(/[\s/.:-]$/.test(before)&&/[\s/.:-]$/.test(next))return before; // the separator is already there
  if(kind==="time")return typeClock(before,next,f);
+ // The time after a whole date is helped like a time alone where the hospital writes twelve hours.
+ if(kind==="datetime-local"&&half(f)&&/^[\d/-]{10} /.test(before))return next.slice(0,11)+typeClock(before.slice(11),next.slice(11),f);
  if(!/\d$/.test(next))return next;
  const o=order(f),sep=o==="YMD"?"-":"/",whole=o==="YMD"?/^\d{4}-\d{2}-\d{2}$/:/^\d{2}\/\d{2}\/\d{4}$/;
  if(o==="YMD"?/^(\d{4}|\d{4}-\d{2})$/.test(next):/^(\d{2}|\d{2}\/\d{2})$/.test(next))return next+sep;

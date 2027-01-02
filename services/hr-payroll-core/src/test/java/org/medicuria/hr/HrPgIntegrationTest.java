@@ -875,6 +875,23 @@ class HrPgIntegrationTest {
   assertEquals("REJECTED",body(ok(payroll.decide(approver,k(),id(r3),new PayrollService.Decision(ver(r3),false,"wrong overtime")))).get("status"));
   assertEquals("OPEN",st("pay_periods",p));
  }
+ /** V1592: one approval pays an allowance every month to its last day; another person stops it earlier; its marks come from the type. */
+ @Test void aRepeatingAllowanceIsPaidUntilItsLastDayOrUntilItIsStopped(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID oct=openPeriod();
+  UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  UUID dec=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-12-01"),LocalDate.parse("2026-12-31"))))));
+  UUID type=k();
+  admin.update("INSERT INTO medicuria_hr.allowance_types(id,cell_id,facility_id,code,name_en,name_fr,usual_amount,taxable,cnps_counted,status,proposed_by,reason,version) VALUES (?,?,?,'SYNTH_TR','Transport','Transport',30000,false,false,'PROPOSED',?,'test',1)",type,prep.cell(),prep.facility(),prep.id());
+  admin.update("UPDATE medicuria_hr.allowance_types SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=2 WHERE id=?",approver.id(),type);
+  Map<String,Object> x=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s,"ALLOWANCE","30000","Transport",null,type,LocalDate.parse("2026-12-31")))));
+  assertEquals(false,x.get("taxable"));assertEquals(false,x.get("cnpsCounted"));
+  Map<String,Object> yes=body(ok(payroll.decideAdjustment(approver,k(),id(x),new PayrollService.Decision(ver(x),true,null))));
+  assertEquals("480000.0000",String.valueOf(admin.queryForObject("SELECT total_gross FROM medicuria_hr.payroll_runs WHERE id=?",String.class,id(body(ok(payroll.calculate(prep,k(),nov)))))),"400,000 + 50,000 housing + 30,000");
+  assertEquals("run_already_live",code(()->payroll.stopAllowance(approver,k(),id(x),new PayrollService.StopRequest(ver(yes),LocalDate.parse("2026-11-01"),"ends"))));
+  ok(payroll.stopAllowance(approver,k(),id(x),new PayrollService.StopRequest(ver(yes),LocalDate.parse("2026-12-01"),"ends")));
+  assertEquals(0,new BigDecimal("450000").compareTo(new BigDecimal((String)payroll.preview(prep,dec).get("totalGross"))),"stopped from December");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.pay_adjustments SET repeat_until='2027-12-31' WHERE id=?",id(x)));
+ }
  @Test void adjustmentsUnpaidLeaveAndOvertimeFlowIntoThePayslipWithIndependentApproval(){
   UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction",null))));
@@ -3939,6 +3956,24 @@ class HrPgIntegrationTest {
   ok(time.decideLeave(manager,k(),id(l),new TimeService.Decision(1,true,null)));
   assertEquals(1L,time.staffFigures(dir,90).get("onLeaveToday"));
  }
+ @Test void theStatisticianReadsHowManyStaffAreInPostAndNoName(){
+  Actor stat=a(k(),Perm.STATISTICS_READ);var figures=new StaffStatistics(db,clock);
+  activeStaff("SS1","1000");UUID two=activeStaff("SS2","1000"),off=activeStaff("SS3","1000");
+  ok(staff.onboard(officer,k(),new OnboardRequest("SS4","Given","Family",dept,pos,HIRE,"STANDARD",null)));
+  LocalDate day=LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC);
+  assertEquals("3",inPost(figures.report(stat,"staff",day.toString(),day.toString(),"UTC")),"a person still being taken on is not in post");
+  assertEquals("0",inPost(figures.report(stat,"staff",HIRE.minusDays(1).toString(),HIRE.minusDays(1).toString(),"UTC")),"nobody before the first hire: a real zero");
+  admin.update("UPDATE medicuria_hr.staff SET classification='CONFIDENTIAL' WHERE id=?",off);
+  Map<String,Object> r=figures.report(stat,"staff",day.toString(),day.plusDays(20).toString(),"UTC");
+  assertEquals("2",inPost(r),"a confidential file stays hidden, and the label says so");
+  assertEquals(List.of(Map.of(),Map.of("service","WARD1")),((List<?>)r.get("rows")).stream().map(x->((Map<?,?>)x).get("breakdown")).toList());
+  assertFalse(r.toString().contains("SS1")||r.toString().contains(two.toString()),"numbers only");
+  assertEquals("permission_denied",code(()->figures.report(a(k(),Perm.ON_DUTY_READ),"staff",day.toString(),day.toString(),"UTC")));
+  assertEquals("permission_denied",code(()->staff.get(stat,two)),"the right opens no file");
+  assertEquals(404,assertThrows(StaffStatistics.Refused.class,()->figures.report(stat,"pay",day.toString(),day.toString(),"UTC")).status);
+  assertEquals(400,assertThrows(StaffStatistics.Refused.class,()->figures.report(stat,"staff",day.toString(),day.minusDays(1).toString(),"UTC")).status);
+ }
+ private static Object inPost(Map<String,Object> r){return ((Map<?,?>)((List<?>)r.get("rows")).getFirst()).get("value");}
  @Test void anUncheckedPayrollRunIsNotOfferedAndTheOwnPayQuestionIsAnnounced(){
   activeStaff("PR1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));

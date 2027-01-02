@@ -4010,6 +4010,7 @@
   "theatre_medicine_allergy_tick",
   "cssd_daily_test_required",
   "cssd_release_needs_second_person",
+  "cssd_failed_biological_test_stops_steriliser",
   "workflowRules.registration.unmerge_second_person",
   "workflowRules.registration.codes_second_person",
   "workflowRules.imaging.archive_second_person",

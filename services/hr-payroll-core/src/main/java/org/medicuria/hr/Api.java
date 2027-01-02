@@ -211,6 +211,10 @@ public class Api {
  @GetMapping("/periods/{id}/adjustments") public ResponseEntity<Map<String,Object>> adjustments(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.listAdjustments(actor(j),id));}
  @PostMapping("/adjustments") public ResponseEntity<Object> adjustment(@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.AdjustmentRequest b,@AuthenticationPrincipal Jwt j){return out(payroll.requestAdjustment(actor(j),key(k),req(b)));}
  @PostMapping("/adjustments/{id}/decision") public ResponseEntity<Object> adjDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Decision b,@AuthenticationPrincipal Jwt j){return out(payroll.decideAdjustment(actor(j),key(k),id,req(b)));}
+ /** Ends an approved repeating allowance before its last month (V1592). */
+ @PostMapping("/adjustments/{id}/stop") public ResponseEntity<Object> allowanceStop(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.StopRequest b,@AuthenticationPrincipal Jwt j){return out(payroll.stopAllowance(actor(j),key(k),id,req(b)));}
+ /** The figures of a month without keeping them. */
+ @GetMapping("/periods/{id}/preview") public ResponseEntity<Map<String,Object>> payPreview(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.preview(actor(j),id));}
  @GetMapping("/runs") public ResponseEntity<Map<String,Object>> runs(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(payroll.listRuns(actor(j),status,page,size));}
  @GetMapping("/runs/{id}") public ResponseEntity<Map<String,Object>> run(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.getRun(actor(j),id));}
  @PostMapping("/runs/{id}/submit") public ResponseEntity<Object> runSubmit(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Transition b,@AuthenticationPrincipal Jwt j){return out(payroll.submit(actor(j),key(k),id,req(b)));}

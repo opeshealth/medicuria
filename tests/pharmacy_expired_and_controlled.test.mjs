@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {approvalOf,expiredLines,expiredToApprove,isExpired,removalOf,roomFor,sendEach} from "../apps/web/lib/pharmacy/expired-stock.mjs";
+import {approvalOf,expiredLines,expiredToApprove,isExpired,removalOf,roomFor,sendEach,waitingForWitness} from "../apps/web/lib/pharmacy/expired-stock.mjs";
 import {controlBody,controlOf} from "../apps/web/lib/pharmacy/medicine-control.mjs";
 import {inPick,medicineRows} from "../apps/web/lib/pharmacy/medicine-list.ts";
 import {usableBatch} from "../apps/web/components/record-detail/medicine-links.mjs";
@@ -44,6 +44,8 @@ test("the second person approves only what somebody else proposed, for expired b
  const stock=[b("1","2026-01-31"),b("2","2027-12-31"),b("3","2026-01-31","4")],moves=[out("1"),out("2"),out("3"),out("1",{movementId:"MX",proposedBy:"BEA"})];
  assert.deepEqual(expiredToApprove(moves,stock,T,"bea").map(x=>x.movementId),["M1"],"in date and more than what is left are decided one by one");
  assert.deepEqual(expiredToApprove(moves,stock,T,null),[]);
+ const controlled=out("1",{witnessNeeded:true});
+ assert.deepEqual(expiredToApprove([controlled],stock,T,"bea"),[],"a controlled medicine is never approved in a pile: each has its witness");assert.deepEqual(waitingForWitness([controlled,out("3")]),[controlled]);
  assert.deepEqual(approvalOf(out("1")),["movements/m1/decision",{approve:true,note:null}]);
 });
 
@@ -82,7 +84,7 @@ test("the pharmacist may propose a classification; a second person approves it a
  assert.match(sql,/second_person_request_two_people CHECK\(approved IS NOT TRUE OR decided_by <> requested_by\)/);
  // Whatever the setting says: the control rule of a medicine that is or ever was controlled needs two people, in the service and in the database.
  assert.match(people,/if\(both&&"PRODUCT_CONTROL"\.equals\(kind\)\)neverControlled\(a,ask,Set\.of\(key\)\);/);
- assert.match(people,/ever_controlled\([^\n]*throw new Violation\("controlled_needs_two_people"\)/);
+ assert.match(people,/neverControlled\(a,ask\.list\(\),products,"controlled_needs_two_people"\)/);assert.match(people,/ever_controlled\([^\n]*throw new Violation\(refusal,/);
  assert.match(sql,/NEW\.single_person_allowed := NOT controlled AND NOT medicuria_pharmacy\.second_person_required\(/);
  assert.match(sql,/CONSTRAINT TRIGGER control_rule_retired_by_two/);
 });

@@ -6,7 +6,6 @@ BEGIN;
 SET LOCAL lock_timeout='15s';
 ALTER TABLE medicuria_hr.final_settlements ADD COLUMN sent_back_by uuid, ADD COLUMN sent_back_at timestamptz;
 ALTER TABLE medicuria_hr.final_settlements ADD CONSTRAINT settlement_sent_back_whole CHECK((sent_back_by IS NULL)=(sent_back_at IS NULL));
-ALTER TABLE medicuria_hr.final_settlements ADD CONSTRAINT settlement_sent_back_by_another CHECK(sent_back_by IS NULL OR sent_back_by<>entered_by);
 COMMENT ON COLUMN medicuria_hr.final_settlements.sent_back_by IS 'Who sent the settlement back, at the check or at the approval; written by the database';
 CREATE FUNCTION medicuria_hr.settlement_sent_back() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN

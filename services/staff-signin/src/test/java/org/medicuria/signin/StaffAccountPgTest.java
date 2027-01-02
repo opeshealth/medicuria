@@ -343,6 +343,26 @@ class StaffAccountPgTest {
     refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", "somebody"));
   }
 
+  /** The audit service asks for holders and leaves its pick here, with its own secret and for its own hospital only. */
+  @Test void theAuditServiceAsksForHoldersAndLeavesItsPick() throws Exception {
+    String own = "Bearer synthetic-audit-secret-for-tests-only";
+    var audit = new AuditPickController(() -> cell, own.substring(7), url, screensUser, screensPw);
+    String home = cell.toString(), here = fac.toString(), job = "JOB_HR_OFFICER", kept = "pick_key='m34.audit.reviewJobs' AND cell_id='" + cell + "'";
+    assertEquals("{\"held\":false}", ok(audit.held(own, home, here, job)).getBody(), "nobody yet");
+    nurse("job", job);
+    assertEquals("{\"held\":true}", ok(audit.held(own, home, here, "JOB_MEDICAL_DIRECTOR," + job)).getBody());
+    assertEquals("{\"held\":false}", ok(audit.held(own, home, UUID.randomUUID().toString(), job)).getBody(), "another hospital of the cell does not see the job");
+    assertEquals(0, count("picked_jobs", kept), "asking writes nothing");
+    ok(audit.note(own, home, here, job)); ok(audit.note(own, home, here, job));
+    assertEquals(1, count("picked_jobs", kept + " AND source='AUDIT' AND jobs=ARRAY['" + job + "']"));
+    ok(audit.note(own, home, here, ""));
+    assertEquals(0, count("picked_jobs", kept), "by right: nobody can be missing");
+    refusal(401, "unauthorized", audit.held("Bearer web", home, here, job)); refusal(401, "unauthorized", audit.note(null, home, here, job));
+    refusal(403, "scope_denied", audit.note(own, UUID.randomUUID().toString(), here, job));
+    refusal(400, "invalid_request", audit.held(own, home, here, "")); refusal(400, "invalid_request", audit.note(own, home, here, null));
+    refusal(400, "invalid_request", audit.note(own, home, here, "BY_RIGHT"));
+  }
+
   /** picked_jobs_v1.sql: before the last holder of a picked job stops it is said what is left without anybody; afterwards the administrators are told once a day. */
   @Test void aPickedJobThatLosesItsLastHolderIsSaidBeforeAndToldOnceADay() throws Exception {
     String[] n = nurse("job", "JOB_CASHIER"), other = nurse("job", "JOB_NURSE");
@@ -842,3 +862,4 @@ class StaffAccountPgTest {
     assertEquals(1, Integer.parseInt(owner("SELECT count(*) FROM medicuria_identity.director_stand_ins WHERE cell_id=?", cell)));
   }
 }
+           

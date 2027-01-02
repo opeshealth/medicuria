@@ -11,6 +11,14 @@
  },
  "entries": [
   {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StockService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"witness_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "The witness of the destruction of a controlled medicine is neither the person who wrote the removal nor the one who approves it (AGENTS.md section 5). The database refuses the same (V1589)."
+  },
+  {
    "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
    "kind": "duration",
    "text": "ageFromDays\": 14",
@@ -211,6 +219,30 @@
    "reason": "How often the picks in force are copied to the identity database for a warning. It decides nothing and refuses nothing."
   },
   {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/ReviewHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; without an answer nothing is saved."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/ReviewHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service, shorter than the web server waits; without an answer nothing is saved."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/ReviewHolders.java",
+   "kind": "duration",
+   "text": "RETRY_SECONDS=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the copy of the pick is offered again to the sign-in service, for a warning. It decides nothing and refuses nothing."
+  },
+  {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInLimiter.java",
    "kind": "duration",
    "text": "LONGEST_WAIT_SECONDS = 5",
@@ -281,6 +313,14 @@
    "count": 1,
    "category": "example_text",
    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayCalendar.java",
+   "kind": "duration",
+   "text": "minusMonths(12)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The year of the thirteenth month is twelve calendar months, which is arithmetic. The month it is paid, its base and the share by months worked are settings."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
@@ -6662,6 +6702,22 @@
    "reason": "Whether a photo the person added waits for Human Resources is the setting staff_photo_needs_confirmation, read by the service and by the trigger staff_photo_guard (V1590). Nobody ever confirms their own photo (AGENTS.md section 5)."
   },
   {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/OvertimePayers.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; without an answer the page names the jobs only."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/OvertimePayers.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service; without an answer the page names the jobs only."
+  },
+  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
    "kind": "second_person",
    "text": "throw new Violation(\"approver_must_be_independent\"",
@@ -6700,6 +6756,46 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Longest wait for the sign-in service's answer about the use of a staff ID; no answer refuses the removal."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MedicineSupplyRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Pause between two looks at the waiting messages, and the longest wait for the pharmacy's answer. An outage loses nothing: the message stays and is sent again."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MedicineSupplyRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Pause before a message the pharmacy did not take is sent again, so that one fault does not flood it; not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MedicineSupplyRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait to reach the pharmacy service; the message stays and is sent again."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MedicineSupplyRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait for the service token of this connection; the message stays and is sent again."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DepartmentSupplyService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"approver_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "A receipt closed without naming any batch: nothing says which medicine it was, so it may be a controlled one, which always needs two people (AGENTS.md section 5). Every other line follows the hospital's rule STOCK. The database refuses the same (V1588)."
   }
  ]
 }

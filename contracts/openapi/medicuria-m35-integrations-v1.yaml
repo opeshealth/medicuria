@@ -266,6 +266,7 @@ paths:
           description: Values in force after the change.
           content:
             application/json: {schema: {$ref: '#/components/schemas/FacilitySettings'}}
+        '202': {description: 'Asked: switching a *_needs_second_person setting off waits until another person sends the same change'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

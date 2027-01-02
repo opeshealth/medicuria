@@ -67,11 +67,10 @@ final class DecisionJobsPgTest {
  @Test void whoeverStandsInForThePickedDirectorDecidesWhatWasHandedOverAndNothingElse(){
   ready();var f=host.new Fx(false).configured();
   Actor buys=f.actor("m19:read","m21:read"),money=f.actor("m19:read","m21:read"),only=f.actor("m19:read","m21:read");
-  for(Actor a:List.of(buys,money,only))holds(f,a.actor(),"JOB_STAND_IN_DIRECTOR");
-  holds(f,buys.actor(),"JOB_STAND_IN_PURCHASES");holds(f,money.actor(),"JOB_HOSPITAL_DIRECTOR");
+  holds(f,buys.actor(),"JOB_STAND_IN_PURCHASES");holds(f,money.actor(),"JOB_STAND_IN_PRICES_REFUNDS");holds(f,only.actor(),"JOB_STAND_IN_LEAVE");
   pick(f,"M19",DecisionJobs.MONEY_BACK,"JOB_HOSPITAL_DIRECTOR");pick(f,"M21",DecisionJobs.PURCHASE,"JOB_HOSPITAL_DIRECTOR");
   assertEquals(Set.of("m19:read","m21:read","m21:approve"),rights(buys));
-  assertEquals(Set.of("m19:read","m21:read","m19:refund_approve"),rights(money),"prices and refunds are told by the director's job beside the stand-in's");
+  assertEquals(Set.of("m19:read","m21:read","m19:refund_approve"),rights(money));
   assertEquals(only.permissions(),rights(only));
   host.admin().update("UPDATE medicuria_operations.staff_job_holders SET active=false WHERE actor_id=?",buys.actor());
   assertEquals(buys.permissions(),rights(buys),"over with the period");
