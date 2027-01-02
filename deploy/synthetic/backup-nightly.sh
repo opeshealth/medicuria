@@ -227,8 +227,10 @@ else
     if [ -z "$secrets_problem" ] && [ "$secret_files" -lt "$MIN_SECRET_FILES" ]; then
       secrets_problem="the secrets archive holds only $secret_files files (a real secrets volume holds far more)"
     fi
-    if [ -z "$secrets_problem" ] && ! unseal "$part" | tar -xzOf - secrets/clinical-core/service.env 2>/dev/null | grep -c "^export MEDICURIA_TEST_DATA_KEY_B64='..*'" >/dev/null; then
-      secrets_problem="the secrets archive does not hold the patient-data key (clinical-core/service.env)"
+    # In hospital mode the key has a file of its own (init/hospital-mode.sh); before that it stands in the settings of the clinical service.
+    if [ -z "$secrets_problem" ] && ! unseal "$part" | tar -xzOf - secrets/clinical-core/data-key.b64 2>/dev/null | grep -cE '^[A-Za-z0-9+/]{43}=$' >/dev/null \
+       && ! unseal "$part" | tar -xzOf - secrets/clinical-core/service.env 2>/dev/null | grep -c "^export MEDICURIA_TEST_DATA_KEY_B64='..*'" >/dev/null; then
+      secrets_problem="the secrets archive does not hold the patient-data key (clinical-core/service.env or clinical-core/data-key.b64)"
     fi
   fi
 fi

@@ -6,7 +6,8 @@ medicuria:
   reliability:
     server-health:
       probes:  # web is left out: it listens only on its own loopback, so other containers cannot probe it
-        - { name: clinical-core, url: "http://clinical-core:8480/api/v1/clinical/synthetic/mode" }
+        # clinical-core: the page answers with the mode in hospital mode; in test mode it is not found, which also proves that the service runs
+        - { name: clinical-core, url: "http://clinical-core:8480/api/v1/clinical/deployment-mode" }
         - { name: analytics-core, url: "http://analytics-core:8098/synthetic-liveness-probe" }
         - { name: audit-core, url: "http://audit-core:8097/synthetic-liveness-probe" }
         - { name: cell-lifecycle-core, url: "http://cell-lifecycle-core:8100/synthetic-liveness-probe" }

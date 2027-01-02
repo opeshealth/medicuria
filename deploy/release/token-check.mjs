@@ -1,7 +1,7 @@
 // Proves after a swap that the clinical, operations and HR services accept a sign-in token of the issuer that runs now: a page that answers 200 does not.
 // Run by deploy.sh in a throw-away web container, read from stdin, with the secrets volume read-only at /s. Three reads of settings and duty times; it reads
 // no patient, changes nothing and prints no token. No member of staff is signed in: operations and HR are asked with two service logins of the stack, and
-// the clinical service with the stack's own technical account "clinician", through the token exchange the pharmacy uses.
+// the clinical service with the stack's own technical account "clinician", through the token exchange the pharmacy uses (hospital mode: a service login).
 import {readFileSync} from "node:fs";
 import {createPrivateKey,randomUUID,sign} from "node:crypto";
 const S=process.env.TOKEN_CHECK_DIR??"/s",read=p=>readFileSync(`${S}/${p}`,"utf8"),line=(p,id)=>{
@@ -14,7 +14,10 @@ async function token(form){
 }
 function service(id){const [,secret,audience,,facility]=line("issuer/service_clients",id);
  return token({grant_type:"client_credentials",client_id:id,client_secret:secret,audience,medicuria_facility:facility});}
+// In hospital mode nobody can sign in the place of a person: the key is readable by the issuer alone. The clinical service is asked with a service login of its own.
+const HOSPITAL=()=>read("issuer/jwk_kid").startsWith("hospital-issuer-");
 function clinical(){
+ if(HOSPITAL())return service("medicuria-synthetic-m18-chart-choices");
  const [,,sub]=line("issuer/personas.txt","clinician"),[id,secret,pharmacy]=line("issuer/exchange_clients","medicuria-synthetic-m13-release"),now=Math.floor(Date.now()/1000);
  const b=v=>Buffer.from(JSON.stringify(v)).toString("base64url"),head=b({alg:"RS256",typ:"JWT",kid:read("issuer/jwk_kid").trim()})+"."
   +b({iss:issuer,aud:[pharmacy],sub,jti:randomUUID().replaceAll("-",""),iat:now,nbf:now,exp:now+60,auth_time:now,synthetic:true});

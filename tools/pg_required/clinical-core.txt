@@ -129,3 +129,4 @@ DirectorNotesPgIntegrationTest
 TheatreChangeRelayTest
 NursingHandoverToWardPgIntegrationTest
 NutritionContextDeliveryPgIntegrationTest
+HospitalRecordsPgIntegrationTest

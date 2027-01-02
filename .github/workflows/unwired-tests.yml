@@ -239,7 +239,7 @@ jobs:
             tests/settings_cash_denominations.test.mjs \
             tests/settings_editor_value_types.test.mjs \
             tests/settings_view_address.test.mjs \
-            tests/hr_signin_link.test.mjs tests/portal_consent_relay.test.mjs tests/release_deploy.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
+            tests/hr_signin_link.test.mjs tests/portal_consent_relay.test.mjs tests/release_deploy.test.mjs tests/hospital_mode_web.test.mjs tests/hospital_mode_deploy.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
             tests/staff_signin_profile.test.mjs \
             tests/connect_statistics_documents_settings.test.mjs \
             tests/statistics_data_layer.test.mjs \
@@ -673,6 +673,7 @@ jobs:
             hash_pinned_artifacts_eol_test.py \
             image_revision_label_test.py \
             synthetic_issuer_job_switch_test.py \
+            hospital_mode_issuer_test.py \
             synthetic_issuer_staff_signin_test.py \
             test_canonical_screen_paths.py \
             test_gapc_migrator_ledger.py \

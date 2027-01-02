@@ -104,5 +104,33 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "m33.signin.factors",
+  "module": "M33",
+  "labelEn": "Proofs of identity needed to open the clinical record (1 or 2)",
+  "labelFr": "Preuves d’identité demandées pour ouvrir le dossier clinique (1 ou 2)",
+  "helpEn": "1: the staff ID with a password or PIN is enough. 2: only a sign-in with a second proof opens a patient's record; every other person is refused.",
+  "helpFr": "1 : l’identifiant du personnel avec un mot de passe ou un code suffit. 2 : seule une connexion avec une seconde preuve ouvre le dossier d’un patient ; toute autre personne est refusée.",
+  "type": "integer",
+  "default": 1,
+  "min": 1,
+  "max": 2,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M33-S01",
+  "permission": "m29:settings_manage",
+  "effect": "after_restart",
+  "basis": "Staff sign in with their staff ID and a password or PIN (decision of the owner). The sign-in service says truthfully how many proofs were given, so a hospital that asks for two can rely on it.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_HOSPITAL_SIGN_IN_FACTORS; it counts in hospital mode only. No settings screen: it belongs to the server.",
+  "gapFr": "Défini à l'installation par MEDICURIA_HOSPITAL_SIGN_IN_FACTORS ; ne compte qu'en mode hôpital. Pas d'écran de paramètres : il concerne le serveur.",
+  "web": {
+   "read": ""
+  }
  }
 ]

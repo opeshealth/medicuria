@@ -78,6 +78,21 @@ An address outside the hospital's own network is refused. Empty means off. To re
 
 **When the system is down.** Staff write on the paper sheets printed beforehand and enter them later: [offline work](../workflows/22-offline-and-phones.md).
 
+## Hospital mode
+
+An installation starts in test mode and declares that it holds no real patient. An installation with real patients runs in hospital mode instead. A release never switches it on: a person does, once, after the hospital signed this sentence:
+
+> "I, [name], [job] of [hospital], authorise Medicuria to hold and process the real records of our patients at [address] from [date], with the modules [list], under our reference [number]."
+
+1. Make a backup today: `bash deploy/synthetic/backup-nightly.sh`.
+2. Run `bash deploy/live/hospital-mode.sh`. It changes nothing. It says what is missing and what would change: an encrypted backup of today, a named administrator, the reference, day and job from the signed paper, yes or no with a reference for each module, no list of one-time passwords left, and forced row-level security on every table.
+3. Run it with `--apply` at a quiet hour. It asks for what is missing and never fills it in. Everybody signs in again afterwards.
+4. Make a new backup.
+
+In hospital mode the sign-in by job, test accounts, test data and probes do not exist. A test switch beside hospital mode stops the start. The signing key is readable by the sign-in service only, and the key of the patient data keeps its bytes in a file of its own.
+
+Going back: `--back` returns to test mode until the first patient is registered. After that only an earlier release of hospital mode can be put back. A server is restored with the settings of the same mode as its backup.
+
 ## Never
 
 - Never `docker compose down -v`, and never delete a Docker volume. It deletes the records and the keys.
@@ -87,6 +102,6 @@ An address outside the hospital's own network is refused. Empty means off. To re
 
 ## Not proven yet
 
-Installing on an empty machine, restoring a whole server on a spare machine, and going back after a finished release. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
+Installing on an empty machine, restoring a whole server on a spare machine, going back after a finished release, and the switch to hospital mode. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
 
 Step by step for the people involved: [backup, release and going back](../workflows/24-backup-release-and-going-back.md).

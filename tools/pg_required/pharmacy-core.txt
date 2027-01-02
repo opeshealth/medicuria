@@ -13,3 +13,4 @@ ReviewCancelPgIntegrationTest
 MedicineOpeningPgIntegrationTest
 CounterSalePgIntegrationTest
 SecondPersonJobsPgIntegrationTest
+DepartmentSupplyPgIntegrationTest

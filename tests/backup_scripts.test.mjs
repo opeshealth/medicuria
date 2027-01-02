@@ -213,6 +213,15 @@ test('a full run writes an encrypted set that holds every database, the roles an
   assert.doesNotMatch(r.calls.join('\n'), new RegExp(PASSPHRASE), 'the passphrase is never put on a command line');
 });
 
+test('in hospital mode the set holds the patient-data key from its own file, and a set without that key fails', () => {
+  const box = backupBox(), cc = `${box.dir}/vol/secrets/clinical-core`;
+  writeFileSync(`${cc}/service.env`, "export MEDICURIA_HOSPITAL_DATA_KEY_FILE='/run/medicuria/data-key.b64'\n");
+  const none = backupRun(box); assert.notEqual(none.status, 0); assert.match(none.err, /does not hold the patient-data key/);
+  const ok = backupBox(), at = `${ok.dir}/vol/secrets/clinical-core`;
+  writeFileSync(`${at}/service.env`, "export MEDICURIA_HOSPITAL_DATA_KEY_FILE='/run/medicuria/data-key.b64'\n"); writeFileSync(`${at}/data-key.b64`, Buffer.alloc(32, 7).toString('base64') + '\n');
+  const r = backupRun(ok); assert.equal(r.status, 0, r.err);
+});
+
 test('images and attachments are in the set when their folder is named, and a missing folder fails the night', () => {
   const box = backupBox(), docs = `${box.dir}/documents`;
   mkdirSync(`${docs}/2026`, { recursive: true }); writeFileSync(`${docs}/2026/scan.enc`, 'PICTURE-BYTES');

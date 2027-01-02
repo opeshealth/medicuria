@@ -91,7 +91,7 @@ Written by `python tools/tracker.py write` from `registers/tracker.d/` and the c
 | Feature | Who | Level | Accepted when | Left |
 |---|---|---|---|---|
 | See the doctor’s work of the day | Doctor | PARTIAL | The doctor sees patients waiting, results and unfinished notes on one page. | DoctorStockRequests.tsx in apps/web/components/dashboards/doctor/drawn is used by no page |
-| Do a whole consultation on one page | Doctor | PARTIAL | The doctor examines, orders, prescribes and finishes without leaving the page. | A blood request is not made in the consultation: it opens another form; The patient handed from one page to the next is forgotten after 2 minutes |
+| Do a whole consultation on one page | Doctor | PARTIAL | The doctor examines, orders, prescribes and finishes without leaving the page. | A blood request is not made in the consultation: it opens another form; The patient handed from one page to the next is forgotten after 2 minutes; The faster opening of 2 January 2027 is not proven: the shared lock on a real database, the page in a browser, the time on the demo and on the hospital server |
 | Write a note | Doctor, nurse | PARTIAL | The doctor writes a note, leaves, and finds the draft again. | A note cannot be written while the connection is down |
 | Record diagnoses and problems | Doctor | BUILT | The doctor finds a diagnosis by words, records it and closes it later. |  |
 | Sign a note | Doctor | BUILT | The doctor signs a note alone, or with a second person when the hospital asks for it. |  |

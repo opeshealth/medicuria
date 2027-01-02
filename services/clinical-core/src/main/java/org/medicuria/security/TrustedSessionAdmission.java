@@ -34,12 +34,17 @@ public final class TrustedSessionAdmission {
  }
  private final IdentityVerifier verifier;private final PrivilegeSource privileges;
  private final String issuer,audience;
- private final SessionEpochFence epochFence;
+ private final SessionEpochFence epochFence;private final boolean singleFactorAdmitted;
  public TrustedSessionAdmission(IdentityVerifier verifier,PrivilegeSource privileges,String issuer,String audience) {
   this(verifier,privileges,issuer,audience,(id,now)->true);
  }
  /** A live backend MUST use this overload with authoritative revocation checks. */
  public TrustedSessionAdmission(IdentityVerifier verifier,PrivilegeSource privileges,String issuer,String audience,SessionEpochFence epochFence){
+  this(verifier,privileges,issuer,audience,epochFence,false);
+ }
+ /** singleFactorAdmitted: the hospital lets in a sign-in that says it was one factor (staff ID with a password or PIN). Without it such a sign-in is refused. */
+ public TrustedSessionAdmission(IdentityVerifier verifier,PrivilegeSource privileges,String issuer,String audience,SessionEpochFence epochFence,boolean singleFactorAdmitted){
+  this.singleFactorAdmitted=singleFactorAdmitted;
   this.verifier=Objects.requireNonNull(verifier);this.privileges=Objects.requireNonNull(privileges);
   this.epochFence=Objects.requireNonNull(epochFence);
   if(issuer==null||issuer.isBlank()||audience==null||audience.isBlank())throw new IllegalArgumentException("Missing trust pins");
@@ -56,7 +61,7 @@ public final class TrustedSessionAdmission {
    var checked=verifier.verifyOpaqueBearer(opaqueBearer);
    if(checked==null||checked.isEmpty())return Optional.empty();
    var c=checked.get();
-   if(!issuer.equals(c.issuer())||!audience.equals(c.audience())||!c.mfa()||c.revoked()
+   if(!issuer.equals(c.issuer())||!audience.equals(c.audience())||!(c.mfa()||singleFactorAdmitted)||c.revoked()
       ||serverNow.isBefore(c.issuedAt())||!serverNow.isBefore(c.expiresAt())
       ||c.expiresAt().isAfter(c.issuedAt().plusSeconds(3600)))return Optional.empty();
    if(!(epochFence==privileges&&privileges instanceof FencedPrivilegeSource)&&!epochFence.current(c,serverNow))return Optional.empty();

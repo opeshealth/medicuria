@@ -110,3 +110,6 @@ OpeningStockPgTest
 MoneyAtTheSameTimePgTest
 MoneySafetyPgTest
 FolioPgTest
+CounterSalePgTest
+DecisionJobsPgTest
+MedicineSupplyRelayPgTest

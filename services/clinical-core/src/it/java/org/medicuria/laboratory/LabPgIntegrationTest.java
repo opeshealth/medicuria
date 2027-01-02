@@ -1833,7 +1833,9 @@ final class LabPgIntegrationTest {
   UUID third = enter(tech, r3, "SYN-A1", "5.0", "SYN-U");
   assertEquals("verifier_not_qualified", verifyAs(holding(unqualified, Set.of(DOCTOR), "lab:read"), third));
   // The list takes the place of lab.resultReleaseRoles, and an empty list gives the old rule back.
-  assertFalse(pick(fx.ctx(maker), List.of()).waiting());
+  // Whoever would validate again through it cannot empty the list: that is letting oneself in. Somebody without the right to validate can.
+  assertEquals("self_grant_refused", refusal(() -> pick(fx.ctx(maker), List.of())));
+  assertFalse(pick(fx.ctx(maker, "lab:config_propose", "lab:read"), List.of()).waiting());
   assertEquals("permission_denied", verifyAs(doctor, third));
   verify(verifier, third);
  }
@@ -1872,7 +1874,7 @@ final class LabPgIntegrationTest {
   assertEquals("stale_version", refusal(() -> s.change(outsider, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, LabSettingsService.ResultSafety.UNCHANGED, List.of(), "HOSPITAL_POLICY", 1, Instant.now())));
   // The database on its own refuses a list that lets its author in, and a change that does not say so.
   String copy = "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,version,command_id,stat_turnaround_minutes,qc_stop_on_fail,reason_code,changed_by,changed_at,validator_jobs,validator_changer_jobs,validator_changer_could) "
-   + "SELECT tenant_id,facility_id,gen_random_uuid(),version+1,?,stat_turnaround_minutes,qc_stop_on_fail,reason_code,changed_by,now(),ARRAY['JOB_IT_ADMINISTRATOR'],ARRAY['JOB_IT_ADMINISTRATOR'],?::boolean FROM lab_settings_versions ORDER BY version DESC LIMIT 1";
+   + "SELECT tenant_id,facility_id,gen_random_uuid(),version+1,?,stat_turnaround_minutes,qc_stop_on_fail,reason_code,'" + maker + "'::uuid,now(),ARRAY['JOB_IT_ADMINISTRATOR'],ARRAY['JOB_IT_ADMINISTRATOR'],?::boolean FROM lab_settings_versions ORDER BY version DESC LIMIT 1";
   String self = attempt(outsider, copy, UUID.randomUUID(), "false");
   assertTrue(self.startsWith("23514") && self.contains("lab_settings_versions_validator_self_grant"), self);
   assertTrue(attempt(outsider, copy, UUID.randomUUID(), null).startsWith("23514"));

@@ -30,12 +30,15 @@ import org.medicuria.security.*;
  * <p>A person who is not in the file may be a staff member an administrator added on screen: with {@link #withStaff} their rights come from
  * their approved, running jobs in the identity database, read at each request. The file always wins: a person it lists, revoked or not, is
  * never looked up elsewhere.
+ * <p>The hospital mode uses another file, {@link #parseServices}: service identities only, each with its {@code service} name.
  */
 public final class SyntheticRoster implements TrustedSessionAdmission.FencedPrivilegeSource,org.medicuria.registration.PatientRegistryHttpHandler.Posture {
  private record Key(UUID actor,UUID tenant,UUID facility){}
  private record Grant(Set<String> capabilities,Set<UUID> patients,boolean facilityActive,boolean shiftActive,boolean revoked){}
  private static final Pattern CAP=Pattern.compile("^[a-z][a-z0-9._:-]{1,63}$");
  private static final Pattern UUID_RE=Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+ private static final Pattern SERVICE_KEY=Pattern.compile("^grant\\.([0-9]{1,3})\\.(service|actor|tenant|facility|capabilities|patients|facilityActive|shiftActive|revoked)$");
+ private static final Pattern SERVICE_NAME=Pattern.compile("^(?=.{3,80}$)[a-z0-9]+(?:[.-][a-z0-9]+)+$");
  private static final Pattern KEY=Pattern.compile("^grant\\.([0-9]{1,3})\\.(actor|tenant|facility|capabilities|patients|facilityActive|shiftActive|revoked)$");
  /** Patients registered at a facility. A failure is thrown: the request then answers 503. */
  @FunctionalInterface public interface PatientDirectory { Set<UUID> registered(UUID tenant,UUID facility,UUID actor); }
@@ -79,8 +82,19 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
  public static SyntheticRoster load(Path file){
   try{return parse(Files.readAllLines(file,StandardCharsets.UTF_8));}catch(IOException e){throw new SyntheticDeploymentRefused("roster_missing");}
  }
+ /** The service file of a hospital. */
+ public static SyntheticRoster loadServices(Path file){
+  try{return parseServices(Files.readAllLines(file,StandardCharsets.UTF_8));}catch(IOException e){throw new SyntheticDeploymentRefused("roster_missing");}
+ }
+ /**
+  * The file of the hospital mode, schema {@code medicuria.service-roster.v1}: the same lines, and {@code grant.1.service=<name>} for each. A line without a
+  * service name is a person and refuses the file, and a service names no patient. Staff come from {@link #withStaff} alone; their job says whether they
+  * work with the patients of the facility.
+  */
+ public static SyntheticRoster parseServices(List<String> lines){return parse(lines,true);}
  /** Reads the roster file. Any unknown key, duplicate or wildcard permission refuses the whole file. */
- public static SyntheticRoster parse(List<String> lines){
+ public static SyntheticRoster parse(List<String> lines){return parse(lines,false);}
+ private static SyntheticRoster parse(List<String> lines,boolean services){
   Map<String,String> kv=new LinkedHashMap<>();
   for(String raw:lines){
    String line=raw.strip();if(line.isEmpty()||line.startsWith("#"))continue;
@@ -88,19 +102,20 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
    String k=line.substring(0,eq).strip(),v=line.substring(eq+1).strip();
    if(kv.putIfAbsent(k,v)!=null)throw bad("duplicate:"+k);
   }
-  if(!"medicuria.synthetic-roster.v1".equals(kv.remove("schema")))throw bad("schema");
-  if(!"true".equals(kv.remove("synthetic")))throw bad("synthetic_marker");
-  String scope=kv.remove("patientScope");
+  if(!(services?"medicuria.service-roster.v1":"medicuria.synthetic-roster.v1").equals(kv.remove("schema")))throw bad("schema");
+  if(!services&&!"true".equals(kv.remove("synthetic")))throw bad("synthetic_marker");
+  String scope=services?"facility-registered":kv.remove("patientScope");
   if(scope!=null&&!scope.equals("listed")&&!scope.equals("facility-registered"))throw bad("patientScope");
   Map<String,Map<String,String>> byGrant=new TreeMap<>();
   for(var e:kv.entrySet()){
-   var m=KEY.matcher(e.getKey());if(!m.matches())throw bad("unknown_key:"+e.getKey());
+   var m=(services?SERVICE_KEY:KEY).matcher(e.getKey());if(!m.matches())throw bad("unknown_key:"+e.getKey());
    byGrant.computeIfAbsent(m.group(1),x->new HashMap<>()).put(m.group(2),e.getValue());
   }
   if(byGrant.isEmpty()||byGrant.size()>400)throw bad("size");
   Map<Key,Grant> out=new HashMap<>();
   for(var numbered:byGrant.entrySet()){
    var g=numbered.getValue();String number=numbered.getKey();
+   if(services&&!SERVICE_NAME.matcher(g.getOrDefault("service","")).matches())throw new SyntheticDeploymentRefused("roster_lists_person");
    for(String f:List.of("actor","tenant","facility","capabilities","patients","facilityActive","shiftActive","revoked"))if(!g.containsKey(f))throw bad("missing:"+f);
    Key key=new Key(id(g.get("actor")),id(g.get("tenant")),id(g.get("facility")));
    Set<String> caps=new TreeSet<>();
@@ -111,7 +126,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
    else for(String c:g.get("capabilities").split(",",-1)){c=c.strip();if(!CAP.matcher(c).matches()||c.contains("*"))throw bad("capability");caps.add(c);}
    Set<UUID> pats=new HashSet<>();
    if(!g.get("patients").isEmpty())for(String p:g.get("patients").split(",",-1))pats.add(id(p.strip()));
-   if(pats.size()>64)throw bad("patients");
+   if(pats.size()>64||services&&!pats.isEmpty())throw bad("patients");
    Grant grant=new Grant(caps,pats,bool(g.get("facilityActive")),bool(g.get("shiftActive")),bool(g.get("revoked"))||empty);
    Grant other=out.get(key);
    if(other==null||other.capabilities().isEmpty())out.put(key,grant);
@@ -122,6 +137,9 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
  private static UUID id(String s){if(!UUID_RE.matcher(s).matches())throw bad("uuid");return UUID.fromString(s);}
  private static boolean bool(String s){if(s.equals("true"))return true;if(s.equals("false"))return false;throw bad("boolean");}
  public int size(){return grants.size();}
+ /** One line of the file: who, and at which facility. */
+ public record Listed(UUID actor,UUID facility){}
+ public List<Listed> listed(){return grants.keySet().stream().map(k->new Listed(k.actor(),k.facility())).toList();}
 
  /** The rights of a signed-in person, or empty. The file wins; only a person it does not list is looked up in the identity database. */
  @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity i){
@@ -163,7 +181,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
      true,true,true,true,true,true,true,actor.capabilities()));
   };
  }
- public static BearerAdmission admission(TrustedSessionAdmission.IdentityVerifier verifier,SyntheticRoster roster,SyntheticDeploymentConfig cfg){
-  return new BearerAdmission(new TrustedSessionAdmission(verifier,roster,cfg.issuer(),cfg.audience(),roster));
+ public static BearerAdmission admission(TrustedSessionAdmission.IdentityVerifier verifier,SyntheticRoster roster,InstallationProfile cfg){
+  return new BearerAdmission(new TrustedSessionAdmission(verifier,roster,cfg.issuer(),cfg.audience(),roster,cfg.singleFactorAdmitted()));
  }
 }

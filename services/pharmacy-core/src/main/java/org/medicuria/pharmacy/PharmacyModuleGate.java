@@ -29,8 +29,19 @@ public final class PharmacyModuleGate {
  /** The authorisation reference, only when the module is switched on and the reference has the right form. Empty means the module is off. */
  public Optional<String> authorizationRef(){
   String enabled=env.apply(ENABLED_ENV),ref=env.apply(AUTHORIZATION_REF_ENV);
-  if(!"true".equals(enabled)||ref==null||!REF.matcher(ref).matches())return Optional.empty();
+  if(!"true".equals(enabled)||ref==null||!REF.matcher(ref).matches()||placeholderInHospitalMode(ref,env))return Optional.empty();
   return Optional.of(ref);
+ }
+ private static final java.util.Set<String> PLACEHOLDER_WORDS=java.util.Set.of("synthetic","synth","test","tests","testing","ci","example","sample","todo","tbd","dummy","fake","demo","none","null");
+ /** In hospital mode (MEDICURIA_PROFILE=hospital) a value that only fills the place is no reference. Same rule as AuthorizationReference of clinical-core. */
+ static boolean placeholderInHospitalMode(String reference,Function<String,String> env){
+  String profile=env.apply("MEDICURIA_PROFILE");
+  if(profile==null||!"hospital".equalsIgnoreCase(profile.strip()))return false;
+  String lower=reference==null?"":reference.toLowerCase(java.util.Locale.ROOT),joined=lower.replaceAll("[^\\p{L}0-9]","");
+  if(joined.chars().distinct().count()<3)return true;
+  for(String s:new String[]{"synthetic","notauthori","unauthori","changeme","replaceme","placeholder"})if(joined.contains(s))return true;
+  for(String word:lower.split("[^\\p{L}0-9]+"))if(PLACEHOLDER_WORDS.contains(word.replaceAll("[0-9]+$","")))return true;
+  return false;
  }
  public String require(){return authorizationRef().orElseThrow(()->new Violation("module_not_authorized"));}
 

@@ -53,7 +53,7 @@ BEGIN
   IF NOT side=ANY(string_to_array(medicuria_hr.staff_photo_setting('staff_photo_changed_by','SELF,HR'),',')) THEN
    RAISE EXCEPTION 'm24_staff_photo: this hospital does not let % change a staff photo',side USING ERRCODE='integrity_constraint_violation'; END IF;
   IF NEW.confirmation_required<>(own AND medicuria_hr.staff_photo_setting('staff_photo_needs_confirmation','0') NOT IN ('0','false'))
-     OR NEW.status<>CASE WHEN NEW.confirmation_required THEN 'WAITING' ELSE 'CURRENT' END THEN
+     OR NEW.status<>(CASE WHEN NEW.confirmation_required THEN 'WAITING' ELSE 'CURRENT' END) THEN
    RAISE EXCEPTION 'm24_staff_photo: the confirmation this hospital asks for was not respected' USING ERRCODE='integrity_constraint_violation'; END IF;
   IF NEW.max_bytes_setting<>medicuria_hr.staff_photo_setting('staff_photo_max_bytes','5242880')::integer THEN
    RAISE EXCEPTION 'm24_staff_photo: the size limit is the setting in force' USING ERRCODE='integrity_constraint_violation'; END IF;

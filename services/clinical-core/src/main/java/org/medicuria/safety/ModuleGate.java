@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * Dark-by-default gate for a gated module (Issue #71). A module acts only when BOTH
  *   MEDICURIA_&lt;MODULE&gt;_ENABLED=true  (exactly the string "true")  AND
  *   MEDICURIA_&lt;MODULE&gt;_AUTHORIZATION_REF=&lt;non-empty reference of the written authorization&gt;
- * are configured. Anything else is the stable refusal {@value #REFUSAL}. The reference is recorded in the audit trail of every command.
+ * are configured. Anything else is the stable refusal {@value #REFUSAL}. In hospital mode a placeholder is no reference ({@link AuthorizationReference}). The reference is recorded in the audit trail of every command.
  * The configured source is read on every call and no decision is cached, but in production that source is the process environment, which cannot change while the process runs: revoking takes effect only when the process is restarted with the new values.
  */
 public final class ModuleGate {
@@ -26,7 +26,7 @@ public final class ModuleGate {
  public String referenceVariable(){return "MEDICURIA_"+module+"_AUTHORIZATION_REF";}
  public boolean enabled(){
   String flag=env.apply(enableVariable()),ref=env.apply(referenceVariable());
-  return "true".equals(flag)&&ref!=null&&REF.matcher(ref.strip()).matches();
+  return "true".equals(flag)&&ref!=null&&REF.matcher(ref.strip()).matches()&&AuthorizationReference.accepted(ref,env);
  }
  /** The authorization reference to record, or the stable refusal when the module is not authorized. */
  public String authorizationRef(){

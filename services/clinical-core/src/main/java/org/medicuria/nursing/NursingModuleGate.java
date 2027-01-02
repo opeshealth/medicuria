@@ -24,7 +24,7 @@ public final class NursingModuleGate {
   String ref=env.apply(REF_ENV);
   if(ref==null)return Optional.empty();
   ref=ref.strip();
-  return REF.matcher(ref).matches()?Optional.of(ref):Optional.empty();
+  return REF.matcher(ref).matches()&&org.medicuria.safety.AuthorizationReference.accepted(ref,env)?Optional.of(ref):Optional.empty();
  }
  public static boolean wellFormedRef(String ref){return ref!=null&&REF.matcher(ref).matches();}
 }

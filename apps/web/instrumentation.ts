@@ -6,6 +6,9 @@
  */
 export async function register():Promise<void>{
  if(process.env.NEXT_RUNTIME!=="nodejs")return;
+ // An installation with real patients does not start beside a test switch or without the hospital's authorisation.
+ const {refuseMixedStart}=await import("./lib/deployment-mode.mjs");
+ refuseMixedStart(process.env);
  const {installSyntheticPreviewFetch}=await import("./lib/synthetic-preview/install.mjs");
  installSyntheticPreviewFetch();
  // Speed alarm (M40): times every BFF call to a backend API by route template; see docs/operations/PERFORMANCE-TUNING.md.

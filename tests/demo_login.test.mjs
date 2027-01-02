@@ -55,7 +55,7 @@ test("only deploy/synthetic sets the flag",()=>{
  const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){
   const p=d+"/"+n;
   if(statSync(new URL("../"+p,import.meta.url)).isDirectory())walk(p);
-  else if(/MEDICURIA_DEMO_LOGIN(?!_FOR)/.test(read(p)))hits.push(p);
+  else if(/MEDICURIA_DEMO_LOGIN["']?\s*[:=](?!\s*!reset null)/.test(read(p)))hits.push(p); // hospital mode names the flag only to take it away and to refuse it
  }};
  walk("deploy");
  assert.deepEqual(hits,["deploy/synthetic/compose.e2e.yaml"]);

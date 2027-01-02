@@ -5,3 +5,4 @@ HrPgIntegrationTest
 PayRegistersPgIntegrationTest
 LeavingPgIntegrationTest
 StaffRemovalPgIntegrationTest
+StaffPhotoPgIntegrationTest

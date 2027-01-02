@@ -938,6 +938,7 @@
 {"key":"m33.roleProfiles","module":"M33","web":{"screen":"page","read":""}},
 {"key":"m33.screenLock.unlockTries","module":"M33","web":{"screen":"form","read":"/api/identity-and-access/workforce/settings","valuePath":"values.unl"}},
 {"key":"m33.screenLock.idleMinutes","module":"M33","web":{"screen":"form","read":"/api/identity-and-access/workforce/settings","valuePath":"values.lock"}},
+{"key":"m33.signin.factors","module":"M33","web":{"read":""}},
 {"key":"m33.session.maxHours","module":"M33","web":{"screen":"form","read":"/api/identity-and-access/workforce/settings","valuePath":"values.hrs"}},
 {"key":"m33.signin.pinLength","module":"M33","web":{"screen":"form","read":"/api/identity-and-access/workforce/settings","valuePath":"values.len"}},
 {"key":"m33.recovery.codeTries","module":"M33","web":{"screen":"form","read":"/api/identity-and-access/workforce/settings","valuePath":"values.try"}},

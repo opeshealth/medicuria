@@ -1,5 +1,7 @@
 deploy/live/build-images.sh
 deploy/live/deploy-release.sh
+deploy/live/hospital-mode-check.sh
+deploy/live/hospital-mode.sh
 deploy/live/link-staff-accounts.sh
 deploy/live/mark-loaded-hire-dates.sh
 deploy/live/rollback-release.sh
@@ -26,6 +28,7 @@ deploy/synthetic/compose.backup-share.yaml
 deploy/synthetic/compose.e2e.yaml
 deploy/synthetic/compose.errors.yaml
 deploy/synthetic/compose.ha.yaml
+deploy/synthetic/compose.hospital.yaml
 deploy/synthetic/compose.identity.yaml
 deploy/synthetic/compose.images.yaml
 deploy/synthetic/compose.limits.yaml
@@ -39,6 +42,7 @@ deploy/synthetic/data-guards.sh
 deploy/synthetic/enable-charge-capture.sh
 deploy/synthetic/enable-m13-release.sh
 deploy/synthetic/error-watch.sh
+deploy/synthetic/hospital-guard.sh
 deploy/synthetic/hospital-settings.sh
 deploy/synthetic/init/activate-demo-portal.sh
 deploy/synthetic/init/audit-links.sh
@@ -54,6 +58,7 @@ deploy/synthetic/init/demo_dataset.py
 deploy/synthetic/init/force-rls-allowlist.txt
 deploy/synthetic/init/force-rls-check.sh
 deploy/synthetic/init/gen-authority.sh
+deploy/synthetic/init/hospital-mode.sh
 deploy/synthetic/init/hr-signin-link.sh
 deploy/synthetic/init/identity-init.sh
 deploy/synthetic/init/import-demo-v4.sh

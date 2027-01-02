@@ -267,6 +267,7 @@
     "note": "Quarantined tables and unwired code kept for an owner decision (AGENTS.md: nothing disappears without the owner).",
     "packages": [
       "org.medicuria.scheduling",
+      "org.medicuria.hospital",
       "org.medicuria.testdeployment"
     ],
     "tables": [

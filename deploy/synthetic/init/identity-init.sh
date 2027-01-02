@@ -115,9 +115,11 @@ chown -R 1000:1000 "$S/grant-sync"; chmod 500 "$S/grant-sync"; chmod 400 "$S"/gr
 # roster file keep the file. clinical-core reads these settings when it starts.
 if [ -f "$S/clinical-core/service.env" ]; then
   f="$S/clinical-core/service.env"; t=$(mktemp)
-  grep -v 'MEDICURIA_TEST_STAFF_IDENTITY_' "$f" > "$t" || true
-  { echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false' MEDICURIA_TEST_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
-    echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' MEDICURIA_TEST_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
+  # In hospital mode (init/hospital-mode.sh) the same settings have another name, and the clinical service refuses the ones of test mode.
+  M=MEDICURIA_TEST; case "$(cat "$S/issuer/jwk_kid" 2>/dev/null)" in hospital-issuer-*) M=MEDICURIA_HOSPITAL ;; esac
+  grep -vE 'MEDICURIA_(TEST|HOSPITAL)_STAFF_IDENTITY_' "$f" > "$t" || true
+  { echo "export ${M}_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false' ${M}_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
+    echo "export ${M}_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' ${M}_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
   cat "$t" > "$f"; rm -f "$t"   # written in place: owner and mode stay as they were
 fi
 # pharmacy-core asks with the same login whether anybody holds the jobs a hospital picks, and copies its picks (picked_jobs_v1.sql).

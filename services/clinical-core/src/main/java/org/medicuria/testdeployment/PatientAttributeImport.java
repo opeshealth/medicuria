@@ -49,7 +49,7 @@ public final class PatientAttributeImport {
   SyntheticDeploymentConfig cfg;
   try{cfg=SyntheticDeploymentConfig.fromEnvironment(System.getenv());}catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
   var ds=SyntheticTestCompositionRoot.driverManager(cfg);
-  SyntheticTestCompositionRoot.verifyDatabase(ds);
+  SyntheticTestCompositionRoot.verifyDatabase(ds,cfg);
   var keys=new SyntheticKeyResolver(cfg);byte[] token=SyntheticTestCompositionRoot.syntheticLookupKey(cfg.dataKey());
   var store=new org.medicuria.registration.PatientAttributeKeys(){
    @Override public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return keys;}

@@ -33,7 +33,18 @@ public final class Issue71ModuleGateFilter implements Filter, Ordered {
  Issue71ModuleGateFilter(Function<String,String> env){this.env=env;}
  public static boolean authorized(String module,Function<String,String> env){
   String ref=env.apply("MEDICURIA_"+module+"_AUTHORIZATION_REF");
-  return "true".equals(env.apply("MEDICURIA_"+module+"_ENABLED"))&&ref!=null&&REF.matcher(ref.strip()).matches();
+  return "true".equals(env.apply("MEDICURIA_"+module+"_ENABLED"))&&ref!=null&&REF.matcher(ref.strip()).matches()&&!placeholderInHospitalMode(ref,env);
+ }
+ private static final java.util.Set<String> PLACEHOLDER_WORDS=java.util.Set.of("synthetic","synth","test","tests","testing","ci","example","sample","todo","tbd","dummy","fake","demo","none","null");
+ /** In hospital mode (MEDICURIA_PROFILE=hospital) a value that only fills the place is no reference. Same rule as AuthorizationReference of clinical-core. */
+ static boolean placeholderInHospitalMode(String reference,Function<String,String> env){
+  String profile=env.apply("MEDICURIA_PROFILE");
+  if(profile==null||!"hospital".equalsIgnoreCase(profile.strip()))return false;
+  String lower=reference==null?"":reference.toLowerCase(java.util.Locale.ROOT),joined=lower.replaceAll("[^\\p{L}0-9]","");
+  if(joined.chars().distinct().count()<3)return true;
+  for(String s:new String[]{"synthetic","notauthori","unauthori","changeme","replaceme","placeholder"})if(joined.contains(s))return true;
+  for(String word:lower.split("[^\\p{L}0-9]+"))if(PLACEHOLDER_WORDS.contains(word.replaceAll("[0-9]+$","")))return true;
+  return false;
  }
  /** The gated module for a request URI, "" when ungated, null when the URI cannot be normalised (refused). */
  static String moduleFor(String uri){

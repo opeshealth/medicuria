@@ -16,8 +16,11 @@ case "${2:-}" in ''|--images-local) ;; *) echo "unknown argument: $2" >&2; exit 
 export MEDICURIA_BACKUP_HOST_DIR="${MEDICURIA_BACKUP_HOST_DIR:-${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}}"
 export MEDICURIA_IMAGE_PULL=never MEDICURIA_IMAGE_TAG="pre-$SHA" MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
 cd "$STACK"
+# shellcheck source=/dev/null
+. ./hospital-guard.sh
+HOSPITAL=(); if medicuria_hospital_guard; then HOSPITAL=(-f compose.hospital.yaml); fi
 DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml -f compose.live.yaml -f compose.staff-signin.yaml -f compose.identity.yaml
-    -f compose.images.yaml --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
+    ${HOSPITAL[@]+"${HOSPITAL[@]}"} -f compose.images.yaml --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 # The named database volume (once the database was moved to it) and the second backup place, as in deploy/release/deploy.sh.
 if docker volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then DC+=(-f compose.pgdata.yaml); fi
 if [ -n "${MEDICURIA_BACKUP_NETWORK_DIR:-}" ]; then DC+=(-f compose.backup-share.yaml); fi
@@ -26,6 +29,9 @@ if [ "${MEDICURIA_MEMORY_LIMITS:-0}" = 1 ] && [ -f compose.limits.yaml ]; then D
 # What deploy.sh wrote down when it deployed that release: services the migrated database needs, and whether the payment rules came with it.
 notes=$(grep -lF "before deploying $SHA" "${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}"/release-previous-*.env 2>/dev/null || true)
 noted() { [ -n "$notes" ] && tr '\n' '\0' <<<"$notes" | xargs -0 cat 2>/dev/null | grep -xF "$1" >/dev/null; }
+# From hospital mode only to a release that ran in hospital mode, and the other way round.
+if noted "PREVIOUS_PROFILE=hospital"; then [ "${#HOSPITAL[@]}" -gt 0 ]; else [ "${#HOSPITAL[@]}" -eq 0 ]; fi \
+  || { echo "refused: the release before $SHA ran in the other mode (hospital or test) than this installation now. Nothing was changed." >&2; exit 2; }
 rc=0; RESTART=" "
 rights=$([ -z "$notes" ] || tr '\n' '\0' <<<"$notes" | xargs -0 cat 2>/dev/null | sed -n 's/^RIGHTS_BEFORE=//p' | sort | tail -n1)
 if [ -n "$rights" ]; then

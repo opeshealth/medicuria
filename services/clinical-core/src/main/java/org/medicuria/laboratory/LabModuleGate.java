@@ -24,7 +24,7 @@ public final class LabModuleGate {
  /** Present only when the module is explicitly enabled AND authorised. */
  public Optional<String> authorizationRef() {
   String enabled = env.apply(ENABLED_ENV), ref = env.apply(AUTHORIZATION_REF_ENV);
-  if (!"true".equals(enabled) || ref == null || !REF.matcher(ref).matches()) return Optional.empty();
+  if (!"true".equals(enabled) || ref == null || !REF.matcher(ref).matches() || !org.medicuria.safety.AuthorizationReference.accepted(ref, env)) return Optional.empty();
   return Optional.of(ref);
  }
  public boolean enabled() { return authorizationRef().isPresent(); }

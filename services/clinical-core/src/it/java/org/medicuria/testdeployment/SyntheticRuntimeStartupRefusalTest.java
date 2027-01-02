@@ -43,6 +43,17 @@ final class SyntheticRuntimeStartupRefusalTest {
   }
  }
 
+ /** The hospital mode as a process: nothing set, a test switch beside it, or no authorization. */
+ @Test void theHospitalModeRefusesAsAProcess()throws Exception{
+  String hospital="org.medicuria.hospital.HospitalClinicalCoreApplication";
+  for(var c:Map.of("profile_not_hospital",Map.<String,String>of(),"test_switch_present",Map.of("MEDICURIA_PROFILE","hospital","MEDICURIA_TEST_DEPLOYMENT","true"),
+    "authorization_reference_missing",Map.of("MEDICURIA_PROFILE","hospital")).entrySet()){
+   Exit exit=start(hospital,c.getValue());
+   assertEquals(78,exit.code(),exit.output());assertTrue(exit.output().contains("hospital deployment refused: "+c.getKey()),exit.output());
+   assertFalse(exit.output().contains("listening on"),exit.output());
+  }
+ }
+
  /** With nothing but the runtime set (or not set at all), the first gate (the test-deployment flag) refuses, whichever start-up class. */
  @Test void theSameRefusalFromEitherStartUpClassAndNoWebServerStarts()throws Exception{
   String expected="synthetic test deployment refused: test_deployment_flag_missing";
