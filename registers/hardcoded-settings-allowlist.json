@@ -6857,9 +6857,9 @@
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DepartmentSupplyService.java",
    "kind": "second_person",
    "text": "throw new Violation(\"approver_must_be_independent\"",
-   "count": 1,
+   "count": 2,
    "category": "never_setting",
-   "reason": "A receipt closed without naming any batch: nothing says which medicine it was, so it may be a controlled one, which always needs two people (AGENTS.md section 5). Every other line follows the hospital's rule STOCK. The database refuses the same (V1588)."
+   "reason": "A receipt closed without naming any batch, or whose medicine has no code: nothing says which medicine it was, so it may be a controlled one, which always needs two people (AGENTS.md section 5). Every other line follows the hospital's rule STOCK. The database refuses the same (V1588)."
   },
   {
    "file": "services/clinical-core/db/migration/V1695__m11_an_outside_result_is_checked_by_another_person.sql",
