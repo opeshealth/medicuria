@@ -52726,13 +52726,14 @@
   "permission": "m29:settings_manage",
   "effect": "after_restart",
   "basis": "Staff sign in with their staff ID and a password or PIN (decision of the owner). The sign-in service says truthfully how many proofs were given, so a hospital that asks for two can rely on it.",
-  "state": "gap",
+  "state": "installation",
   "clinical": false,
-  "gapEn": "Set at installation as MEDICURIA_HOSPITAL_SIGN_IN_FACTORS; it counts in hospital mode only. No settings screen: it belongs to the server.",
-  "gapFr": "Défini à l'installation par MEDICURIA_HOSPITAL_SIGN_IN_FACTORS ; ne compte qu'en mode hôpital. Pas d'écran de paramètres : il concerne le serveur.",
   "web": {
-   "read": ""
+   "read": "",
+   "screen": "installation"
   },
+  "changedEn": "Set at installation; the server's administrator changes it: MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. It counts once the installation works with real patients, after a restart.",
+  "changedFr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. Il compte dès que l’installation travaille avec de vrais patients, après un redémarrage.",
   "topic": [
    "Sign-in and screen lock",
    "Connexion et verrouillage",
@@ -56837,7 +56838,12 @@
    "read": "/api/reliability/proxy/facility-settings",
    "valuePath": "settings.key=errors_warn_per_hour.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Warnings on speed and errors",
+   "Alertes de vitesse et d’erreurs",
+   3
+  ]
  },
  {
   "key": "disk_warn_free_pct",

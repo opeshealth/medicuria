@@ -69,7 +69,7 @@ test("shared list templates: the create action is given to the page head, before
   before(src,head,list,file);
  }
  // the create button of these templates is the filled one
- assert.match(read("components/identity-and-access/admin-it/Register.tsx"),/<Btn primary label=\{lang==="fr"\?s\.create!\.fr:s\.create!\.en\} icon="plus"/);
+ assert.match(read("components/identity-and-access/admin-it/Register.tsx"),/<Btn primary label=\{forms\.createLabel\} icon="plus"/);
  assert.match(read("components/support-clinics/register/Workspace.tsx"),/const createBtn=scr\.create&&!looks&&mayMake\?<Btn kind="p" ic="plus"/);
 });
 

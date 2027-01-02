@@ -18,7 +18,7 @@ const read=f=>readFileSync(new URL(f,ROOT),"utf8");
 const sent=(dir,call)=>{const found=new Map();for(const f of files(dir,/\.java$/))for(const m of read(f).matchAll(call))if(!found.has(m[1]))found.set(m[1],f);return found;};
 
 // Codes that stop a service at its start or fail inside it: they never reach a person as an answer.
-const START=/^(db_role_denied|roster_missing|synthetic_marker|duplicate_actor|facility_time_zone|clinical_runtime_invalid|token_missing|sha256_unavailable|hmac_unavailable)$|^(database_role|database_not|cell_|background_workers|staff_identity_)|_configuration$|_database_role|least_privileged$/;
+const START=/^(db_role_denied|roster_missing|synthetic_marker|duplicate_actor|facility_time_zone|clinical_runtime_invalid|token_missing|sha256_unavailable|hmac_unavailable|roster_lists_person)$|^data_key_(missing|invalid|file_)|^(database_role|database_not|cell_|background_workers|staff_identity_)|_configuration$|_database_role|least_privileged$/;
 // The installer of specialty packages and its typed records are started by no service yet: no page can receive their codes.
 // The cell forwarder answers another server, never a page.
 const UNUSED=/specialty-core\/.*\/install\/|fleet\/edge\//;

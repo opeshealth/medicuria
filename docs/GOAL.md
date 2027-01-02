@@ -47,7 +47,7 @@ Days of work for the program, from 2 January 2027. Each step starts when the one
 |---|---|---|---|
 | 1 | Tracker, rules and check in force; old documents corrected | 2 January | `python tools/tracker.py verify` passes and every page belongs to a feature |
 | 2 | The repairs already written are checked and go to the demo, then to live | 4 January | The nine desks were walked by hand, one patient from the door to the receipt |
-| 3 | **Hospital mode**: the installation declares itself as what it is, a hospital with real patients, authorised by the hospital with name of the job and day | Date follows when its size is known (2 January) | It starts without any test declaration, and refuses demo sign-in and test accounts |
+| 3 | **Hospital mode**: the installation declares itself as what it is, a hospital with real patients, authorised by the hospital with name of the job and day | 5 January: written on 2 January and switched off; still to rehearse on a copy, there and back. Switched on only with the hospital's own authorisation | It starts without any test declaration, and refuses demo sign-in and test accounts |
 | 4 | The hospital's records of the former system on live, after step 3 | 5 January, moves with step 3 | Counts and sums agree with the former system, and the report says what was not imported and why |
 | 5 | Watching: errors, slowness, server down; load of a full day tried on the demo | 5 January | A made-up fault reached the person who must know, and the figures are written down |
 | 6 | The bad day: power cut, a server lost, going back a version, backup restored on another machine | 6 January | Each was done once, and the record of the day was still complete |

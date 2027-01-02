@@ -299,7 +299,7 @@
    {
     "en": "Warnings on speed and errors",
     "fr": "Alertes de vitesse et d’erreurs",
-    "match": "latency|error_rate|saturation|backlog|speed|signal"
+    "match": "latency|error_rate|errors_warn|saturation|backlog|speed|signal"
    },
    {
     "en": "Incidents and hand-offs",

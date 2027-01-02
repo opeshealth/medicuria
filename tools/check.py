@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAVEN = "maven:3.9-eclipse-temurin-25"
+NODE = "node:26-bookworm"
+NEEDS_DATABASE = "MEDICURIA_POSTGRES_INTEGRATION"
+ON_LINUX = {"tests/release_deploy.test.mjs", "tests/hospital_mode_deploy.test.mjs"}
 REGISTERS = ["check_duplicate_migration_versions.py", "check_migration_order.py", "check_module_boundaries.py", "check_hardcoded_settings.py", "check_backend_runtimes.py"]
 
 
@@ -75,6 +78,15 @@ def plan(a: argparse.Namespace) -> list[tuple[str, list[str], str]]:
         steps += [(f, [sys.executable, f], ".") for f in py]
     if web:
         steps.append(("web types", ["node", "--max-old-space-size=3000", "../../node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.json", "--incremental", "false"], "apps/web"))
+    slow = [t for t in tests if os.name == "nt" and t in ON_LINUX]  # thousands of shell commands: half an hour on Windows, minutes on Linux
+    tests = [t for t in tests if t not in slow]
+    if os.environ.get("MEDICURIA_POSTGRES_INTEGRATION") != "1":  # named, never counted as passed: their workflows start the database
+        need = [t for t in tests if NEEDS_DATABASE in (ROOT / t).read_text(encoding="utf-8")]
+        tests = [t for t in tests if t not in need]
+        if need:
+            print(f"NOT RUN {len(need)} tests that need a database: python tools/local_ci.py --only <workflow>\n" + "\n".join("    " + t for t in need))
+    steps += [(f"{t} on Linux", ["docker", "run", "--rm", "--name", "medicuria-check-linux", "-m", "700m", "--tmpfs", "/tmp:exec,size=400m",
+                                 "-v", f"{ROOT.as_posix()}:/src:ro", "-w", "/src", NODE, "node", "--test", "--test-timeout=1400000", t], ".") for t in slow]
     for i in range(0, len(tests), 100):  # the Windows command line is short
         steps.append((f"web tests {i + 1}-{min(i + 100, len(tests))} of {len(tests)}", ["node", "--test", "--test-concurrency=2", "--test-timeout=300000", *tests[i:i + 100]], "."))
     steps += [(f"compile {s}", compile_command(s), ".") for s in (a.service or services_of(files))]

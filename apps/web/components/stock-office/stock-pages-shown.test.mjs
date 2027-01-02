@@ -300,7 +300,9 @@ for(const lang of ["en","fr"])test("after a lost answer the page says that the g
  rows["office/disposals"]=one("APPROVED");
  await forPerson(["m22:adjust","m22:count"],url=>{if(url.endsWith("/complete")){rows["office/disposals"]=one("COMPLETED");return refused(503,"operations_unavailable");}return answer({});},async posts=>{
   const p=await start();assert.match(p.host.textContent,left);assert.ok(!buttonIn(p.host,complete),"the step is offered again");
-  buttonIn(p.host,free).click();await wait(300);assert.ok(posts.at(-1).url.endsWith("recalls/"+id(8)+"/close"));assert.match(p.host.textContent,usable);p.close();});
+  const asked=posts.length;buttonIn(p.host,free).click();await wait(200);assert.equal(posts.length,asked,"freed before the person confirmed");
+  const sure=[...dom.window.document.querySelectorAll("button")].filter(b=>!p.host.contains(b)&&b.textContent.trim()===free).at(-1);assert.ok(sure,"the page asks first");sure.click();await wait(300);
+  assert.ok(posts.at(-1).url.endsWith("recalls/"+id(8)+"/close"));assert.match(p.host.textContent,usable);p.close();});
  // Pressed again after the lost answer: the service refuses the second time, the record says it is done.
  rows["office/disposals"]=one("APPROVED");
  await forPerson(["m22:count"],()=>{rows["office/disposals"]=one("COMPLETED");return refused(409,"disposal_not_approved");},async()=>{

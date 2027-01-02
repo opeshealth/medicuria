@@ -115,8 +115,8 @@ final class M14CssdRulesTest {
   for(String check:List.of("cssd_failed_biological_test_stops_steriliser","theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick"))
    assertEquals(1L,((Number)specs.get(keys.indexOf(check)).fallback()).longValue(),check);
   assertTrue(specs.get(keys.indexOf("theatre_incident_kinds")).locked().contains("OTHER"));
-  assertEquals(30L,((Number)specs.get(1).fallback()).longValue());
-  assertEquals(1L,((Number)specs.get(2).fallback()).longValue());
-  assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(0).fallback()));
+  assertEquals(30L,((Number)specs.get(keys.indexOf("cssd_sterile_shelf_life_days")).fallback()).longValue());
+  assertEquals(1L,((Number)specs.get(keys.indexOf("cssd_daily_test_required")).fallback()).longValue());
+  assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(keys.indexOf("cssd_programmes")).fallback()));
  }
 }

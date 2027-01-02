@@ -4139,6 +4139,10 @@
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_MEMORY_LIMITS, when the services are started.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
   },
+  "m33.signin.factors": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. It counts once the installation works with real patients, after a restart.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. Il compte dès que l’installation travaille avec de vrais patients, après un redémarrage."
+  },
   "m40.server.errorReceiver": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_ERROR_RECEIVER_DSN, read by the failure watch of the server.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_ERROR_RECEIVER_DSN, lu par la surveillance des pannes du serveur."

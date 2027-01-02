@@ -40,6 +40,8 @@ final class PatientAttributePgIntegrationTest {
  private RegistrationJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  private RegistrationJdbc.Connections indexerScoped(TrustedAccessContext a){return ()->{Connection c=indexerConn();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  private PatientAttributeService svc(TrustedAccessContext a){return new PatientAttributeService(scoped(a),KEYS,5);}
+ /** For a test about what a search finds, with more searches than the limit of svc. */
+ private PatientAttributeService searcher(TrustedAccessContext a){return new PatientAttributeService(scoped(a),KEYS,50);}
  private UUID register(TrustedAccessContext a,String name)throws Exception{
   var d=new RegistrationDraft(name,LocalDate.of(1991,4,3),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,now);
@@ -139,18 +141,18 @@ final class PatientAttributePgIntegrationTest {
 
  @Test void nameAloneAndBirthDateAloneFindTheFacilitysPatients()throws Exception{
   ready();fixtures();var a=who(fac,ALL);UUID p=register(a,"MBARGA \u00c9ric Test"),longer=register(a,"Eric Mbarga Test Junior");register(a,"Other Person");
-  var named=svc(a).searchByName(a,"eric  mbarga-test",now);
+  var named=searcher(a).searchByName(a,"eric  mbarga-test",now);
   assertEquals(List.of(p.toString(),longer.toString()),named.stream().map(m->m.get("patientId")).toList(),"same name first, whatever the order, case and accents");
   assertEquals(List.of("SAME_NAME","NAME_CONTAINS"),named.stream().map(m->m.get("basis")).toList());
-  assertEquals(2,svc(a).searchByName(a,"arga",now).size(),"a part of a word, wherever it stands");assertEquals(2,svc(a).searchByName(a,"mb%ga",now).size(),"punctuation parts two words, it is no wildcard");
+  assertEquals(2,searcher(a).searchByName(a,"arga",now).size(),"a part of a word, wherever it stands");assertEquals(2,searcher(a).searchByName(a,"mb%ga",now).size(),"punctuation parts two words, it is no wildcard");
   // The start of the record reference is a range of the key: the patient is found, the next block is not (V1699 keeps the name key).
-  assertEquals(List.of(p.toString()),svc(a).searchByRecordPrefix(a,p.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT),now).stream().map(m->m.get("patientId")).toList());
-  assertEquals(3,svc(a).searchByBirthDate(a,LocalDate.of(1991,4,3),now).size());
-  assertEquals(List.of(),svc(a).searchByBirthDate(a,LocalDate.of(1991,4,4),now));
+  assertEquals(List.of(p.toString()),searcher(a).searchByRecordPrefix(a,p.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT),now).stream().map(m->m.get("patientId")).toList());
+  assertEquals(3,searcher(a).searchByBirthDate(a,LocalDate.of(1991,4,3),now).size());
+  assertEquals(List.of(),searcher(a).searchByBirthDate(a,LocalDate.of(1991,4,4),now));
   var far=who(fac2,ALL);
-  assertEquals(List.of(),svc(far).searchByName(far,"Mbarga",now));assertEquals(List.of(),svc(far).searchByBirthDate(far,LocalDate.of(1991,4,3),now));
-  assertEquals("invalid_lookup",refused(()->svc(a).searchByName(a," ",now)));
-  var none=who(fac,Set.of("patient:read"));assertEquals("permission_denied",refused(()->svc(none).searchByName(none,"Mbarga",now)));
+  assertEquals(List.of(),searcher(far).searchByName(far,"Mbarga",now));assertEquals(List.of(),searcher(far).searchByBirthDate(far,LocalDate.of(1991,4,3),now));
+  assertEquals("invalid_lookup",refused(()->searcher(a).searchByName(a," ",now)));
+  var none=who(fac,Set.of("patient:read"));assertEquals("permission_denied",refused(()->searcher(none).searchByName(none,"Mbarga",now)));
   assertEquals(1L,count("SELECT count(*) FROM patient_search_audit WHERE tenant_id=? AND outcome='DENIED'",tenant));
  }
 

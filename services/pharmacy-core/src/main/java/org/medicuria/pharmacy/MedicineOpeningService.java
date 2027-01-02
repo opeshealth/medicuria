@@ -415,8 +415,9 @@ public class MedicineOpeningService {
   if(changed!=null&&changed>0)throw new Violation("opening_stock_changed_since_check",List.of(String.valueOf(changed)));
   // Another file may have loaded the same batch and place while this one waited (V1587 refuses it too).
   if(sameLineOnce()){
-   Integer before=db.jdbc.queryForObject("SELECT count(*)::int FROM "+S+"opening_import_lines l WHERE l.import_id=? AND EXISTS(SELECT 1 FROM "+S+"opening_import_lines e JOIN "+S+"opening_imports i ON i.cell_id=e.cell_id AND i.facility_id=e.facility_id AND i.import_id=e.import_id "
-    +"WHERE e.cell_id=l.cell_id AND e.facility_id=l.facility_id AND e.batch_id=l.batch_id AND e.location_code=l.location_code AND e.import_id<>l.import_id AND i.state='APPLIED')",Integer.class,id);
+   // One pass over the lines. Asked line by line, 5,000 lines took over a minute: a file just sent in has no statistics, and the database compared every line with every other.
+   Integer before=db.jdbc.queryForObject("SELECT count(*)::int FROM (SELECT 1 FROM "+S+"opening_import_lines l JOIN "+S+"opening_imports i ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.import_id=l.import_id "
+    +"WHERE i.state='APPLIED' OR l.import_id=? GROUP BY l.cell_id,l.facility_id,l.batch_id,l.location_code HAVING bool_or(l.import_id=?) AND bool_or(l.import_id<>?)) twice",Integer.class,id,id,id);
    if(before!=null&&before>0)throw new Violation("opening_stock_loaded_before",List.of(String.valueOf(before)));
   }
   boolean alone=false;

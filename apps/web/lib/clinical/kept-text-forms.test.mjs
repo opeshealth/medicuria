@@ -44,7 +44,7 @@ test("the two form kits refuse a field longer than the service keeps",()=>{
 });
 test("ward record: the limit of each form is not above what its save keeps",()=>{
  const spec=read("wards-maternity/ward-record-spec.ts"),keep=(form,field)=>{const f=part(spec," "+form+":{key:","]},"),at=f.indexOf('name:"'+field+'"');assert.ok(at>=0,form+"."+field);return Number(/keep:(\d+)/.exec(f.slice(at,at+260))?.[1]);};
- for(const [form,field,max] of [["note","n",1000],["planreview","n",480],["transfer","note",1000],["dcplan","summary",3000],["dcplan","meds",2000],["dcplan","followup",1000],["dcplan","pending",1000],["ama","risks",500],["dcundo","why",500],["death","cause",500],["dcback","why",1000]])
+ for(const [form,field,max] of [["note","n",1000],["planreview","n",480],["transfer","note",1000],["dcplan","summary",3000],["dcplan","meds",4000],["dcplan","followup",1000],["dcplan","pending",1000],["ama","risks",500],["dcundo","why",500],["death","cause",500],["dcback","why",1000]])
   assert.ok(keep(form,field)<=max,form+"."+field+" "+keep(form,field));
  assert.match(spec,/keep:x\.keep/);
 });

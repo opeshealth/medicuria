@@ -268,6 +268,7 @@ final class ObservationSourcesPgIntegrationTest {
   assertFalse(alert(id).resolved(),"accepted by M37 is not acknowledged by a person");
   send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
   captured("100");assertEquals(1L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant),"the limit itself is not a breach");
+  ticking.now=Instant.now();   // the rounds above put the clock far ahead: without this the reminder is due before the first message went out
   UUID named=captured("102");round(relay);
   assertEquals("RESPONSIBLE_CLINICIAN",alert(named).route());assertTrue(peers.messages.values().stream().anyMatch(f->doctor.toString().equals(f.get("recipientRef"))&&((String)f.get("escalationRef")).endsWith(named.toString())));
   // a correction that is itself critical raises its own alert and keeps the first one
