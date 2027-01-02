@@ -8,8 +8,8 @@ set -euo pipefail
 SHA=${1:-}
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { sed -n '3p' "$0" | sed 's/^# *//' >&2; exit 2; }
 shift
-HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd); REG="$REPO/registers/published-images.json"
-export MSYS_NO_PATHCONV=1
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && { pwd -W 2>/dev/null || pwd; }); REG="$REPO/registers/published-images.json"
+export MSYS_NO_PATHCONV=1   # the folder is written as D:/... on Windows (pwd -W): git and docker there do not read /d/...
 die() { echo "FAILED: $*" >&2; exit 1; }
 if [ -f "$REPO/.release-sha" ]; then [ "$(tr -d '\r\n' < "$REPO/.release-sha")" = "$SHA" ] || die "$REPO is release $(cat "$REPO/.release-sha"), not $SHA"
 elif git -C "$REPO" rev-parse HEAD >/dev/null 2>&1; then
