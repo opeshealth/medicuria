@@ -235,7 +235,7 @@ public final class StockOfficeService {
     + "CASE WHEN i.fields->>'coldChain'='true' THEN (SELECT string_agg(y.lot_code,', ' ORDER BY y.expiry NULLS LAST,y.lot_code) FROM (SELECT b.lot_code,min(t.expiry_date) AS expiry"
     + " FROM medicuria_operations.stock_balances b LEFT JOIN medicuria_operations.stock_lots t ON t.cell_id=b.cell_id AND t.facility_id=b.facility_id AND t.item_id=b.item_id AND t.lot_code=b.lot_code"
     + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND b.on_hand>0 GROUP BY b.lot_code) y) END AS lot,"
-    + "r.reorder_point AS \"reorderPoint\",r.max_level AS \"maxLevel\",r.version AS \"reorderVersion\","
+    + "r.reorder_point AS \"reorderPoint\",r.max_level AS \"maxLevel\",r.version AS \"reorderVersion\",i.version AS \"itemVersion\","
     + "p.title_fr AS \"titleFr\",p.purchase_unit AS \"purchaseUnit\",p.issue_unit AS \"issueUnit\","
     + "p.pack_factor::text AS \"packFactor\",p.lot_tracked AS \"lotTracked\",p.expiry_tracked AS \"expiryTracked\","
     + "p.sterile,p.hazardous,p.asset_flag AS \"assetFlag\",p.freeze_sensitive AS \"freezeSensitive\","
@@ -738,8 +738,9 @@ public final class StockOfficeService {
   * A second person releases or refuses a donation (one person where the hospital allows it, stock_exit_needs_second_person). It waits outside the usable stock until then; the release puts it on the shelf with one
   * RECEIVE ledger row under the donation's batch (or its own number when the gift had none), in this transaction.
   */
- public Map<String, Object> decideDonation(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> decideDonation(OperationWorkflow.Actor who, UUID id, boolean accept, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_donation");
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT status,received_by,item_id,item_title,quantity,lot_code,bin_code,expiry_date"
@@ -815,8 +816,9 @@ public final class StockOfficeService {
   * that expires first first; what we borrow or hold on consignment comes in under its own batch. The ledger rows are transfers in and out
   * (a loan is neither a purchase nor a loss) and carry the loan's number.
   */
- public Map<String, Object> approveLoan(OperationWorkflow.Actor a, UUID id, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> approveLoan(OperationWorkflow.Actor who, UUID id, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_loan");
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT status,requested_by,item_id,item_title,kind,quantity,lot_code,bin_code,expiry_date"
@@ -924,8 +926,9 @@ public final class StockOfficeService {
     + "created_at::text AS \"createdAt\" FROM medicuria_operations.stock_quality_complaints q"
     + " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC LIMIT ?", a.cell(), a.facility(), limit));
  }
- public Map<String, Object> reportComplaint(OperationWorkflow.Actor a, UUID id, String reportedTo, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> reportComplaint(OperationWorkflow.Actor who, UUID id, String reportedTo, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_complaint");
   String to = text(reportedTo, 160);
   return store.scoped(a, () -> {
@@ -937,8 +940,9 @@ public final class StockOfficeService {
    return complaintView(id);
   });
  }
- public Map<String, Object> closeComplaint(OperationWorkflow.Actor a, UUID id, String outcome, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> closeComplaint(OperationWorkflow.Actor who, UUID id, String outcome, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_complaint");
   String out = text(outcome, 500);
   return store.scoped(a, () -> {
@@ -1073,8 +1077,9 @@ public final class StockOfficeService {
   * Allows or refuses a disposal somebody else asked for (or the same person, stock_exit_needs_second_person = 0), with an optional reason. m22:disposal_approve decides only: destroying the stock afterwards
   * and every other correction still need m22:adjust.
   */
- public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, String note, UUID commandId) {
-  if (!a.permissions().contains("m22:disposal_approve")) a.require("m22:adjust");
+ public Map<String, Object> decideDisposal(OperationWorkflow.Actor who, UUID id, boolean accept, String note, UUID commandId) {
+  // The director's own right to allow a disposal stays; anybody else decides under a job the hospital picked (M22 stock_decision_approvers).
+  var a = who.permissions().contains("m22:disposal_approve") ? who : StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_disposal");
   String why = note == null || note.isBlank() ? null : text(note, 500);
   return store.scoped(a, () -> {
@@ -1095,8 +1100,9 @@ public final class StockOfficeService {
   });
  }
  /** Completion is the only stock movement: on-hand falls by the disposed quantity, held stock of the batch first, with one ADJUST ledger row. */
- public Map<String, Object> completeDisposal(OperationWorkflow.Actor a, UUID id, String certificateRef, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> completeDisposal(OperationWorkflow.Actor who, UUID id, String certificateRef, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_disposal");
   String cert = text(certificateRef, 160);
   return store.scoped(a, () -> {
@@ -1267,8 +1273,9 @@ public final class StockOfficeService {
   * closes when every department has answered, and its stock is not given back: it must have left by disposal or return to the supplier. A
   * hospital that wants otherwise changes M22 recall_answers_required_to_close and recall_close_releases_stock.
   */
- public Map<String, Object> closeRecall(OperationWorkflow.Actor a, UUID id, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> closeRecall(OperationWorkflow.Actor who, UUID id, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_recall");
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT status,lot_code,started_by,kind,pharmacist_decided_by,closed_by FROM medicuria_operations.stock_recalls WHERE recall_id=? FOR UPDATE", id);
@@ -1313,8 +1320,9 @@ public final class StockOfficeService {
 
  // ---------------------------------------------------------------- period close
  public record PeriodRequest(String month, UUID commandId) {}
- public Map<String, Object> closePeriod(OperationWorkflow.Actor a, PeriodRequest r) {
-  a.require("m22:adjust");
+ public Map<String, Object> closePeriod(OperationWorkflow.Actor who, PeriodRequest r) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_month_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.MONTH);
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_period");
   LocalDate month = date(r.month()).withDayOfMonth(1);
   return store.scoped(a, () -> {
@@ -1343,8 +1351,9 @@ public final class StockOfficeService {
    return periodView(month);
   });
  }
- public Map<String, Object> signPeriod(OperationWorkflow.Actor a, String monthValue, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> signPeriod(OperationWorkflow.Actor who, String monthValue, UUID commandId) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_month_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.MONTH);
   if (monthValue == null || commandId == null) throw new WorkflowViolation("invalid_period");
   LocalDate month = date(monthValue).withDayOfMonth(1);
   return store.scoped(a, () -> {
@@ -1531,6 +1540,41 @@ public final class StockOfficeService {
     +"fields->>'stockClass' AS \"stockClass\",status FROM medicuria_operations.items WHERE id=?",id);
   });
  }
+ public record ItemIdentityRequest(String title,String stockClass,Long expectedVersion,Boolean confirmSimilarName,UUID commandId){}
+ /**
+  * "Edit item": corrects the name and the category of an item. The code never changes. The change is refused when somebody else changed the
+  * item since it was read (stale_version), when the category is not one the stores keep (medicines belong to the pharmacy), and, until the
+  * person confirms it is another item, when another item already has the new name. The stock, its batches and its history are not touched.
+  * The audit record is written in the same transaction. A repeated command answers the item as it stands.
+  */
+ public Map<String,Object> setItemIdentity(OperationWorkflow.Actor a,UUID itemId,ItemIdentityRequest r){
+  a.require("m22:reorder");
+  if(itemId==null||r==null||r.commandId()==null||r.expectedVersion()==null)throw new WorkflowViolation("invalid_item_profile");
+  String title=text(r.title(),240);
+  if(title==null||title.isBlank()||r.stockClass()==null||r.stockClass().isBlank())throw new WorkflowViolation("invalid_item_profile");
+  org.medicuria.operations.domain.StockClassGuard.check(Map.of("stockClass",r.stockClass()),true);
+  return store.scoped(a,()->{
+   // The same lock as a new item: two people cannot give two items the same name together.
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text",a.cell()+":"+a.facility()+":m22-new-item");
+   var rows=jdbc.queryForList("SELECT version,fields->>'sku' AS sku,fields->>'title' AS title,fields->>'stockClass' AS cls FROM medicuria_operations.items"
+    +" WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M22' AND record_type='STOCK_ITEM' FOR UPDATE",a.cell(),a.facility(),itemId);
+   if(rows.size()!=1)throw new WorkflowViolation("not_found");
+   var now=rows.getFirst();
+   boolean same=title.equals(now.get("title"))&&r.stockClass().equals(now.get("cls"));
+   // Already as asked (the same command again, or nothing to change): nothing is written.
+   if(!same){
+    if(num(now.get("version"))!=r.expectedVersion())throw new WorkflowViolation("stale_version");
+    if(!title.equals(now.get("title"))&&!Boolean.TRUE.equals(r.confirmSimilarName())
+      &&duplicateWarnings(a,itemId,String.valueOf(now.get("sku")),title).stream().anyMatch(d->"SIMILAR_TITLE".equals(d.get("kind"))))throw new WorkflowViolation("item_name_exists");
+    if(jdbc.update("UPDATE medicuria_operations.items SET version=version+1,last_actor=?,updated_at=clock_timestamp(),"
+      +"fields=fields||jsonb_build_object('title',?::text,'stockClass',?::text) WHERE cell_id=? AND facility_id=? AND id=? AND version=?",
+      a.actor(),title,r.stockClass(),a.cell(),a.facility(),itemId,r.expectedVersion())!=1)throw new WorkflowViolation("stale_version");
+    audit(a,"M22",itemId,"ITEM_IDENTITY_CHANGED",r.commandId(),"item-identity|"+itemId+"|"+now.get("title")+"|"+now.get("cls")+"|"+title+"|"+r.stockClass());
+   }
+   return jdbc.queryForMap("SELECT id::text AS \"itemId\",fields->>'sku' AS sku,fields->>'title' AS title,fields->>'stockClass' AS \"stockClass\","
+    +"version AS \"itemVersion\" FROM medicuria_operations.items WHERE id=?",itemId);
+  });
+ }
  /** Possible duplicates of an item (another item with the same SKU, or a title that differs only by
   *  case/accents/spacing). Warning data only; nothing is blocked or merged here. */
  private List<Map<String,Object>> duplicateWarnings(OperationWorkflow.Actor a,UUID excludeId,String sku,String title){
@@ -1580,8 +1624,9 @@ public final class StockOfficeService {
  public record IntakeDecisionRequest(String decisionNote,UUID commandId){}
  /** Second-person inspection of quarantined GRN stock: release makes it available (or leaves it with an open recall of the batch), reject removes it
   *  with an offsetting RECEIVE/DECREASE ledger row. The receiver decides their own intake only where the hospital allows it (stock_check_needs_second_person = 0). */
- public Map<String,Object> decideIntake(OperationWorkflow.Actor a,UUID holdId,boolean release,IntakeDecisionRequest r){
-  a.require("m22:adjust");
+ public Map<String,Object> decideIntake(OperationWorkflow.Actor who,UUID holdId,boolean release,IntakeDecisionRequest r){
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if(holdId==null||r==null||r.commandId()==null)throw new WorkflowViolation("invalid_intake_decision");
   String note=r.decisionNote()==null||r.decisionNote().isBlank()?null:r.decisionNote().strip();
   if(note!=null&&note.length()>500)throw new WorkflowViolation("invalid_intake_decision");
@@ -1730,8 +1775,9 @@ public final class StockOfficeService {
   * this transaction. A difference that already has its adjustment is left to that adjustment. Asking for a recount stays the review step
   * (stock-counts/{countId}/review with accept=false).
   */
- public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,String reasonCode,String reason,UUID commandId){
-  a.require("m22:adjust");
+ public Map<String,Object> signCount(OperationWorkflow.Actor who,UUID countId,String reasonCode,String reason,UUID commandId){
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   String rc=reasonCode==null||reasonCode.isBlank()?null:reasonCode.strip();
   if(rc!=null&&!rc.matches("[A-Z0-9_]{1,40}"))throw new WorkflowViolation("invalid_count_signoff");
   String rs=reason==null||reason.isBlank()?null:reason.strip();
@@ -1985,8 +2031,9 @@ public final class StockOfficeService {
  }
  public record ExcursionDecisionRequest(String decision,UUID commandId){}
  /** The pharmacist's recorded decision on an excursion hold; the hold is released by closing the recall. */
- public Map<String,Object> decideExcursion(OperationWorkflow.Actor a,UUID recallId,ExcursionDecisionRequest r){
-  a.require("m22:adjust");
+ public Map<String,Object> decideExcursion(OperationWorkflow.Actor who,UUID recallId,ExcursionDecisionRequest r){
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if(recallId==null||r==null||r.commandId()==null)throw new WorkflowViolation("invalid_excursion");
   String decision=text(r.decision(),500);
   return store.scoped(a,()->{

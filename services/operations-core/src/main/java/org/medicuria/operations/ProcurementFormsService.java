@@ -60,10 +60,16 @@ public final class ProcurementFormsService {
  public record MatchRequest(String note, UUID commandId) {}
  public record QuotationRequest(UUID supplierId, Long totalMinor, String currency, Integer deliveryDays, Boolean noInterest, UUID commandId) {}
  public record ChoiceRequest(UUID supplierId, String reason, String paymentTerms, Integer taxPercent, UUID commandId) {}
+ /** One further line of a requisition (line 3 and after): an item in purchase packs at an estimated price. */
+ public record RequisitionLine(UUID stockItemId, Long packs, Long pricePerPackMinor) {}
  public record RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2,
-   Long pricePerPack2Minor, String reason, String currency, /** The department that pays; left out, the requester's own. */ String costCentre, UUID commandId) {
+   Long pricePerPack2Minor, String reason, String currency, /** The department that pays; left out, the requester's own. */ String costCentre,
+   /** Lines after the second one; left out, one or two lines as before. */ List<RequisitionLine> moreLines, UUID commandId) {
+  public RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2, Long pricePerPack2Minor, String reason, String currency, String costCentre, UUID commandId) {
+   this(stockItemId, packs, pricePerPackMinor, stockItemId2, packs2, pricePerPack2Minor, reason, currency, costCentre, null, commandId);
+  }
   public RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2, Long pricePerPack2Minor, String reason, String currency, UUID commandId) {
-   this(stockItemId, packs, pricePerPackMinor, stockItemId2, packs2, pricePerPack2Minor, reason, currency, null, commandId);
+   this(stockItemId, packs, pricePerPackMinor, stockItemId2, packs2, pricePerPack2Minor, reason, currency, null, null, commandId);
   }
  }
 
@@ -664,11 +670,12 @@ public final class ProcurementFormsService {
  }
 
  // ---------------------------------------------------------------- purchase requisitions
- /** New requisition (drawn newpr): one or two stores items in purchase packs at an estimated price, with the reason. The requisition
+ /** New requisition (drawn newpr): one or more stores items (at most 50) in purchase packs at an estimated price, with the reason. The requisition
   * (M21 REQUISITION, generic store) and its lines (V020, frozen once ordered) are recorded in one transaction; it then follows the
   * requisition workflow (submit, approve). */
- public Map<String, Object> newRequisition(OperationWorkflow.Actor a, RequisitionRequest r) {
-  a.require("m21:create");
+ public Map<String, Object> newRequisition(OperationWorkflow.Actor who, RequisitionRequest r) {
+  // Who may raise a requisition is the hospital's pick of jobs (M21 stock_requisition_jobs); the person carries the rights to create and to send it for this call.
+  var a = StockApprovers.raiser(store, jdbc, who);
   if (r == null || r.stockItemId == null) throw new WorkflowViolation("item_required");
   command(r.commandId());
   String reason = req(r.reason, 2000, "reason_required");
@@ -679,14 +686,27 @@ public final class ProcurementFormsService {
   if (!two && (r.packs2 != null || r.pricePerPack2Minor != null)) throw new WorkflowViolation("item_required");
   if (two && (r.packs2 == null || r.packs2 < 1 || r.packs2 > 1_000_000 || r.stockItemId2.equals(r.stockItemId))) throw new WorkflowViolation("invalid_lines");
   long p2 = two ? money(r.pricePerPack2Minor, "invalid_lines") : 0;
-  long total = Math.addExact(Math.multiplyExact(r.packs, p1), two ? Math.multiplyExact(r.packs2, p2) : 0L);
+  // Lines after the second one (moreLines): each its own item, never one item on two lines.
+  List<RequisitionLine> more = r.moreLines == null ? List.of() : r.moreLines;
+  if (!more.isEmpty() && !two) throw new WorkflowViolation("item_required");
+  if (more.size() > 48) throw new WorkflowViolation("invalid_lines");
+  Set<UUID> ids = new LinkedHashSet<>();
+  ids.add(r.stockItemId);
+  if (two) ids.add(r.stockItemId2);
+  long sum = Math.addExact(Math.multiplyExact(r.packs, p1), two ? Math.multiplyExact(r.packs2, p2) : 0L);
+  for (RequisitionLine m : more) {
+   if (m == null || m.stockItemId() == null) throw new WorkflowViolation("item_required");
+   if (m.packs() == null || m.packs() < 1 || m.packs() > 1_000_000 || !ids.add(m.stockItemId())) throw new WorkflowViolation("invalid_lines");
+   sum = Math.addExact(sum, Math.multiplyExact(m.packs(), money(m.pricePerPackMinor(), "invalid_lines")));
+  }
+  final long total = sum;
   return store.scoped(a, () -> {
    var titles = jdbc.queryForList("SELECT id,fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
      + " AND module_id='M22' AND record_type='STOCK_ITEM' AND id = ANY(?::uuid[])", a.cell(), a.facility(),
-     two ? new String[]{r.stockItemId.toString(), r.stockItemId2.toString()} : new String[]{r.stockItemId.toString()});
-   if (titles.size() != (two ? 2 : 1)) throw new WorkflowViolation("item_not_found");
+     (Object) ids.stream().map(UUID::toString).toArray(String[]::new));
+   if (titles.size() != ids.size()) throw new WorkflowViolation("item_not_found");
    String first = titles.stream().filter(t -> r.stockItemId.equals(t.get("id"))).map(t -> String.valueOf(t.get("title"))).findFirst().orElse("");
-   String title = ("Requisition: " + first + (two ? " +1" : ""));
+   String title = ("Requisition: " + first + (ids.size() > 1 ? " +" + (ids.size() - 1) : ""));
    if (title.length() > 240) title = title.substring(0, 240);
    Map<String, Object> fields = new LinkedHashMap<>();
    fields.put("title", title); fields.put("description", reason); fields.put("currency", cur); fields.put("amountMinor", total);
@@ -704,6 +724,7 @@ public final class ProcurementFormsService {
    List<ProcurementService.LineInput> lines = new ArrayList<>();
    lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, packUnit(a, r.stockItemId)));
    if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, packUnit(a, r.stockItemId2)));
+   for (RequisitionLine m : more) lines.add(new ProcurementService.LineInput(lines.size() + 1, null, m.packs(), m.pricePerPackMinor(), null, m.stockItemId(), packUnit(a, m.stockItemId())));
    if ("DRAFT".equals(now.status())) {
     procurement.recordLines(a, now.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
     // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.

@@ -13,7 +13,8 @@ export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
 /** stepsUnread: the list was read, but not the steps recorded on its records, so a state may be older than shown. */
 export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error";/** The service may hold more records than these. */cut?:boolean;/** A second list of this page that did not answer: named, so that the page never seems complete. */missing?:Bi}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
-export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
+/** text: said after the step in place of "Saved", when the service answered with a result the person must read (a check that passed or failed). */
+export type ActResult={ok:true;shown?:{label:string;value:string;note:string};text?:string}|{ok:false;code:string};
 export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string;
  /** Who stands on an audit line: name, staff ID and job, or the system in words. Given by the page for the registers that name their people in `actorRefs`. */
  actor?:(id:unknown,action?:unknown)=>string;
@@ -23,6 +24,8 @@ export type Wire={
  run:(row:Row,values:Values,ctx:Ctx)=>Promise<ActResult>;
  /** Fields the service needs that the drawing does not have, shown after the drawn ones. */
  add?:FieldDef[];
+ /** Fields asked in place of the drawn ones, where the drawn ones ask for something the service does not take (a Passed or Failed the server finds out itself). */
+ instead?:FieldDef[];
  /** The service takes no reason here: the drawn reason box is not asked, and the form says so. */
  noReason?:boolean;
  check?:(values:Values,ctx:Ctx)=>string|null;
@@ -66,6 +69,10 @@ export type CreateWire={
  load?:()=>Promise<{fields:FieldDef[]}|{code:string}>;
  /** The form only writes a note in the register: nothing is made in the hospital. Said on the form, with why. */
  recordOnly?:boolean;recordOnlyWhy?:Bi;
+ /** Drawn fields the service does not take: they are not asked, so nobody fills in a required box that is thrown away. */
+ without?:readonly string[];
+ /** What the form really does, when its drawn words say less. Shown in the form. */
+ about?:Bi;
 };
 
 export const s=(v:unknown)=>v==null?"":String(v);

@@ -80,6 +80,8 @@ public class InsuranceApi{
  }
  // coverage and eligibility (M20-S01)
  @GetMapping("/coverages") public ResponseEntity<List<Map<String,Object>>> coverages(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)UUID patientRef,@RequestParam(defaultValue="25")int limit){return ok(store.coverages(a(jwt),patientRef,limit));}
+ /** The registration desk: may it record a cover (setting reception_records_cover), and the insurers in use by id and name. */
+ @GetMapping("/coverages/desk") public ResponseEntity<Map<String,Object>> deskInsurers(@AuthenticationPrincipal Jwt jwt){return ok(store.deskInsurers(a(jwt)));}
  @PostMapping("/coverages") public ResponseEntity<Object> createCoverage(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody CoverageRequest r){
   return reply(store.createCoverage(a(jwt),key(key),r.patientRef(),r.payerId(),r.policyRef(),r.memberRef(),r.holderRef(),r.coverageFrom(),r.coverageTo(),r.cardRef()));
  }
@@ -115,7 +117,7 @@ public class InsuranceApi{
   return reply(store.closeAuthorization(a(jwt),key(key),id,r.expectedVersion(),action));
  }
  // claims (M20-S04, S05, S06)
- @GetMapping("/claims") public ResponseEntity<List<Map<String,Object>>> claims(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit){return ok(store.claims(a(jwt),status,limit));}
+ @GetMapping("/claims") public ResponseEntity<List<Map<String,Object>>> claims(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){return ok(store.claims(a(jwt),status,limit,offset));}
  @GetMapping("/claims/{id}") public ResponseEntity<Map<String,Object>> claim(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.claim(a(jwt),id));}
  @GetMapping("/claims/{id}/history") public ResponseEntity<List<Map<String,Object>>> claimHistory(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.history(a(jwt),"CLAIM",id,limit));}
  @PostMapping("/claims") public ResponseEntity<Object> prepare(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ClaimRequest r){

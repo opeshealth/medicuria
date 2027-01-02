@@ -33,7 +33,7 @@ import {STOCK_ICON} from "./StockOfficePages";
 import {ownReasons} from "./stock-settings";
 import {useStockFilters} from "./StockFilterBar";
 import {StockPager,useOwnStaffRecord,useStockDisplay,useStockSettings} from "./StockOfficeShared";
-import {useCapabilities} from "../ui/ActionButton";
+import {DECIDES,useStockRights} from "./stock-who-may";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useCurrencyCode} from "../../lib/facility-currency";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
@@ -190,12 +190,12 @@ export function StockLivePage({page}:{page:LivePage}){
  const load=useCallback(()=>{void fetched().then(setData);},[fetched]);
  const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
- const signedIn=useCurrentStaff(),linked=useOwnStaffRecord().actorId,mine=signedIn??linked,rights=useCapabilities("operations",[page==="adjustments"?"m22:adjust":null]);
+ const signedIn=useCurrentStaff(),linked=useOwnStaffRecord().actorId,mine=signedIn??linked,rights=useStockRights([page==="adjustments"?DECIDES:null]);
  const own=ownReasons(useStockSettings(),lang==="fr");
  const rowActs:RowActions={
   reasonOf:code=>own?.find(o=>o[0]===code)?.[1],
   recount:r=>r.recountSuggested===true&&(alone||!!mine&&str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
-  mayDecide:r=>rights.can("m22:adjust")!==false&&(alone||!mine||str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
+  mayDecide:r=>rights.can(DECIDES)!==false&&(alone||!mine||str(r.requestedBy).toLowerCase()!==mine.toLowerCase()),
   quick:display("stock_show_batch_quick_actions"),
   useFirst:r=>void act(async()=>{await commandOnce(OFFICE+"lots/use-first",{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),

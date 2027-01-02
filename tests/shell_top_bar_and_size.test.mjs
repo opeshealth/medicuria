@@ -39,7 +39,7 @@ test("the pharmacist's menu: Reports opens the pharmacy's own report page, Stock
   assert.equal(report.href,"/workforce/pharmacy/clinical-release-review?view=reports");assert.equal(report.area,"M13");
  }
  const job=nav.drawn["JOB-PHARMACIST"];
- assert.equal(job.sections.length,2);assert.equal(job.sections[1].items.at(-1).en,"Stock requests");
+ assert.equal(job.sections.length,2);assert.equal(job.sections[1].items.at(-1).en,"Request other items from the store");
 });
 test("a home that paints the hospital seal hides the shell's, and no drawing sheet brings a seal of its own",()=>{
  assert.match(css,/:has\(\[data-support-home\],\[data-seal-home\],\[style\*="--hospital-seal"\]\) \.watermark\{display:none\}/);

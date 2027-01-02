@@ -307,8 +307,9 @@ public final class StockControlService {
  /** Checker step: independent approver (unless the hospital lets one person do both) applies (or rejects) the adjustment; applied atomically with a ledger row. */
  public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept){return decideAdjustment(actor,adjustmentId,accept,null);}
  /** The same step with the optional note of the person who decides; it is kept with the decision and shown on the adjustment. */
- public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept,String note){
-  actor.require("m22:adjust");
+ public Map<String,Object> decideAdjustment(OperationWorkflow.Actor who,UUID adjustmentId,boolean accept,String note){
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var actor = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if(adjustmentId==null)throw new WorkflowViolation("invalid_stock_adjustment");
   String words=StockRequestService.note(note);
   return store.scoped(actor,()->{
@@ -666,8 +667,9 @@ public final class StockControlService {
   * supplier, with exactly one ledger row. Only a SERVICEABLE return, or one whose QUARANTINE_REVIEW this decision
   * concludes, can be restocked, and never into an expired lot.
   */
- public Map<String,Object> disposeReturn(OperationWorkflow.Actor actor,UUID movementId,DispositionRequest req){
-  actor.require("m22:adjust");
+ public Map<String,Object> disposeReturn(OperationWorkflow.Actor who,UUID movementId,DispositionRequest req){
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var actor = StockApprovers.decider(store, jdbc, who, StockApprovers.DECISION);
   if(movementId==null||req==null||req.commandId()==null||req.outcome()==null||!OUTCOMES.containsKey(req.outcome()))
    throw new WorkflowViolation("invalid_return_disposition");
   String state=OUTCOMES.get(req.outcome()),ref=code(req.referenceCode()),why=narrative(req.narrative());

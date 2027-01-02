@@ -44,14 +44,15 @@ test("the BFF allows exactly the documented browser routes",()=>{
  let browser=0;
  for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){
   const rel=path.slice(base.length-1);
-  const concrete=path.slice(base.length).replaceAll(/\{(id|order|patient)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{rule}","stock").replace("{days}","7").replace("{from}","2026-12-01").replace("{to}","2026-12-31");
+  const concrete=path.slice(base.length).replaceAll(/\{(id|order|patient)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{rule}","stock").replace("{days}","7").replace("{day}","2026-12-27").replace("{from}","2026-12-01").replace("{to}","2026-12-31").replace("{offset}","0");
   if(NOT_BROWSER.has(method+" "+rel)){assert.ok(!ph.policy("POST",concrete)&&!ph.policy("GET",concrete)||concrete.startsWith("config/PRODUCT"),concrete);continue;}
   browser++;
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- // 83 = the 86 contract routes less the three service feeds. The latest: the supplies of one patient, tell-doctor, not-supplied, given-in-error, ward stock, the delivery of an order, the controlled register, and the check for overdue releases.
- assert.equal(browser,83);
+ // 84 = the 87 contract routes less the three service feeds. The latest: the report figures of one chosen day (28 December 2026); the supplies of one patient, tell-doctor, not-supplied, given-in-error, ward stock, the delivery of an order, the controlled register, and the check for overdue releases.
+ // 92 since the opening stock of medicines from Excel (2 January 2027): its eight routes, all for the browser.
+ assert.equal(browser,92);
  for(const r of ["feed/orders/"+ID,"feed/stop-requests","feed/stop-lifts","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);

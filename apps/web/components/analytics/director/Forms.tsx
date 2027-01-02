@@ -61,6 +61,13 @@ export function directorForms(w:DirectorData&DirectorPieces){
   self_request_refused:["Nobody decides their own request.","Personne ne décide sa propre demande."],
   self_approval_denied:["Nobody decides their own request.","Personne ne décide sa propre demande."],
   maker_checker_denied:["Nobody decides their own request.","Personne ne décide sa propre demande."],
+  // Who must decide instead: these three fell to "Not saved. Check what you wrote", which sent the person to look for a mistake that is not there.
+  maker_checker_required:["Not saved: you asked for this, or it concerns you. Another person who holds this approval must decide it.",
+   "Non enregistré : vous l’avez demandé, ou cela vous concerne. Une autre personne qui détient cette approbation doit décider."],
+  decider_must_be_independent:["Not saved: you asked for this, or took the step before. Another person who holds this approval must decide it; the administrator can say who does.",
+   "Non enregistré : vous l’avez demandé, ou vous avez fait l’étape précédente. Une autre personne qui détient cette approbation doit décider ; l’administrateur peut dire qui."],
+  supplier_payment_same_person:["Not saved: you recorded this invoice, asked for the goods or received them. Another person must approve or record the payment.",
+   "Non enregistré : vous avez saisi cette facture, demandé les articles ou les avez reçus. Une autre personne doit approuver ou enregistrer le paiement."],
   conflict_of_interest_declared:["You declared a conflict of interest here: another person decides.",
    "Vous avez déclaré un conflit d’intérêts ici : une autre personne décide."],
   second_signature_not_needed:["One approval is enough here. Open it again and approve.","Une seule approbation suffit ici. Rouvrez et approuvez."],

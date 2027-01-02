@@ -6,6 +6,8 @@
  * A real list has about 1,800 lines, so the page never reads it whole: the service searches (code, French or English name, accents ignored),
  * filters by category, sorts and pages, and gives the counts; only "Print list" reads every page. Contract: GET price-list, price-list/new-item.
  * An item is a charge code of the service with its prices: "New item" proposes both, and the second person approves both.
+ * The words of an item in use (name, French name, category, unit) change the same way: "Edit item" proposes, another person approves or refuses
+ * (price-list/items/{key}/change, price-list/item-changes, price-list/item-changes/{id}/decision). The name is shown in the page language.
  */
 import {useEffect,useState} from "react";
 import {Archive,CheckCheck,Clock,Pencil,Plus,Printer,Send,Tags,X} from "lucide-react";
@@ -40,6 +42,9 @@ const SORTS=["code","name",null,"price",null,"state"] as const;
 const PROPOSED="Proposed";
 /** When a new price starts: at once when the day is today, else as that day begins at the hospital. */
 export const startOf=(day:string)=>day===facilityToday()?new Date().toISOString():facilityInstant(day,"00:00")??day+"T00:00:00Z";
+/** A change of an item's words that waits for a decision (GET price-list/item-changes). */
+type ItemChange={changeId:string;chargeCode:string;description:string;descriptionFr?:string|null;category?:string|null;unit?:string|null;proposedBy?:string;proposedByMe?:boolean;ownDecisionAllowed?:boolean;
+ currentDescription?:string|null;currentDescriptionFr?:string|null};
 type NewItem={nextCode:string;revenueAccountCode:string|null;sameName:{chargeCode:string;currency:string;status:string;hasPrice:boolean}|null};
 
 export function PriceListPage(){
@@ -63,15 +68,21 @@ export function PriceListPage(){
  const cat=(r:PriceItem):Cat=>catOf(r.group);
  const unit=(r:PriceItem)=>{const kept=UNITS.find(u=>u[0]===r.unit);return kept?w(kept[1]):"—";};
  const tax=(r:PriceItem)=>!r.taxCode?"0%":r.taxRateBp!=null?r.taxRateBp/100+"%":"—";
- /** Whether insurers may cover an item is not recorded on the price list: the drawn column shows a dash, never a guess. */
- const coverWord="—";
+ // Whether insurers may cover an item is not recorded on the price list and no read carries it: the drawn "Insurance" column and the panel's
+ // "Insurers may cover" line showed a dash on every row, on screen and on paper. They are left out until a read gives the answer.
  const price=(r:PriceItem)=>numv(r.unitPriceMinor)===0?w("Free"):f.money(r.unitPriceMinor,r.currency);
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
+ // The changes of an item's words that wait for a second person: shown above the list and in the item's panel, as a proposed price is.
+ const changes=useGet<ItemChange[]>("price-list/item-changes",undefined,[tick]).data;const itemChanges=Array.isArray(changes)?changes:[];
+ const canDecide=flow.can("m19:config_approve")||flow.can("m19:price_approve");
+ const decideChange=async(g:ItemChange,decision:"APPROVE"|"REFUSE",reason?:string):Promise<string>=>{
+  const x=await call("POST","price-list/item-changes/"+encodeURIComponent(g.changeId)+"/decision",{body:reason?{decision,reason}:{decision}});
+  if(!x.ok){setTick(t=>t+1);return refusal(w,x.code);}done(w("Saved"));return "";};
  // A price replaced by a newer one has reached its end: it is not "Active" any more, whatever its stored state.
  const st=(r:{status:string;effectiveUntil?:string|null})=>r.status==="DRAFT"?"Proposed":r.status==="ACTIVE"&&!priceStands(r)?"Ended":stateWord(r.status);
  const cols:Col<PriceItem>[]=[{t:w("Code"),f:r=><code>{r.chargeCode||"—"}</code>,sort:r=>r.chargeCode},
   {t:w("Item"),f:r=><Who n={nm(r)} sub={w(cat(r))} sq icon={CAT_ICON[cat(r)]}/>,sort:r=>nm(r)},{t:w("Unit"),f:unit},
-  {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("Insurance"),f:()=>coverWord},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
+  {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
  const canConfig=flow.can("m19:config"),cashier=reportJob(flow.can,useSidebarRoutes())==="C";
  const noPropose=!canConfig?w("Your job does not change prices."):isClosed(cfg.data,"finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined;
  const income=listOf(ledger.data).filter(x=>str(x.status)==="ACTIVE"&&str(x.account_type)==="REVENUE");const curs=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
@@ -106,7 +117,7 @@ export function PriceListPage(){
   if(op==="retire"&&r.status==="DRAFT"&&r.chargeCodeStatus==="DRAFT"){const c=await call("POST","config/charge-codes/"+encodeURIComponent(r.chargeCode)+"/retire");if(!c.ok){setTick(t=>t+1);toast.fail(refusal(w,c.code));return;}}
   done(w("Saved"));};
  /** The whole list for the print and for Excel; null when it could not be read to its end. */
- const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),coverWord,w(st(r))]})):null;};
+ const printLines=async()=>{const all=await everyPage<PriceItem>("price-list");return all.ok?all.items.map(r=>({key:r.priceId,cells:[r.chargeCode||"—",nm(r),unit(r),price(r),w(st(r))]})):null;};
  // The new price waiting for an active item stands on another line, perhaps on another page: it is read for the item that is open.
  const chosen=list.rows.find(r=>r.priceId===sel);
  const waiting=useGet<Paged<PriceItem>>(chosen&&priceStands(chosen)?"price-list":null,{chargeCode:chosen?.chargeCode,status:"DRAFT",limit:1},[tick]).data?.items?.[0];
@@ -127,13 +138,29 @@ export function PriceListPage(){
     run:async v=>{if(v.from<facilityToday())return w("The start date has passed");return propose(r,v.p,startOf(v.from),v.why);}}};
   const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:flow.can("m19:config_approve")?undefined:w("Your job does not approve prices."),
    form:{title:w("Retire this item"),ok:w("Retire"),info:w("It can no longer be charged. Its past bills stay as they are."),fields:[],run:async()=>{await step(r,"retire");return "";}}};
+  // The words of the item: proposed here, decided by another person, as a price is.
+  const wait=itemChanges.find(g=>g.chargeCode===r.chargeCode);
+  const edit:Act={id:"words",label:w("Edit item"),icon:<Pencil aria-hidden="true"/>,disabled:noPropose??(wait?w("A change of this item already waits for a decision"):undefined),
+   form:{title:w("Edit item"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w(oneDecides?"The item stays as it is until the change is approved.":"The item stays as it is until a second person approves."),
+    fields:[{k:"n",label:w("Name"),type:"text",def:r.description||""},{k:"nf",label:w("French name"),type:"text",def:r.descriptionFr||"",optional:true},
+     {k:"c",label:w("Category"),type:"select",options:CATS.map(c=>({v:c,l:w(c)})),def:cat(r)},{k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)})),def:r.unit||"EACH"}],
+    run:async v=>{const x=await call("POST","price-list/items/"+encodeURIComponent(r.chargeCode)+"/change",{body:{description:v.n.trim(),descriptionFr:v.nf?.trim()||null,category:groupOf(v.c),unit:v.u}});
+     if(!x.ok){setTick(t=>t+1);return x.code==="nothing_changed"?w("Nothing was changed"):x.code==="item_change_waiting"?w("A change of this item already waits for a decision"):refusal(w,x.code);}return "";}}};
+  const mine=wait?.proposedByMe===true,aloneW=mine&&wait?.ownDecisionAllowed===true;
+  const whoW=mine?w("You"):dir.find(str(wait?.proposedBy))?.displayName?.trim()||w("Another person");
+  const refuseW:Act={id:"refw",label:w("Refuse"),icon:<X aria-hidden="true"/>,disabled:canDecide?undefined:w("Your job does not approve prices."),
+   form:{title:w("Refuse this change"),ok:w("Refuse"),fields:[{k:"why",label:w("Reason"),type:"area"}],run:async v=>wait?decideChange(wait,"REFUSE",v.why.trim()):""}};
   return <>
    <div className="cx-who"><span className="cx-mark" aria-hidden="true">{CAT_ICON[cat(r)]}</span><div><h2>{nm(r)}</h2><small>{r.chargeCode} · {w(cat(r))}</small></div></div>
    <Amount label={unit(r)==="—"?w("Price"):w("Price")+", "+unit(r)}>{price(r)}</Amount>
-   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],...(st(r)==="Ended"?[[w("In use until"),f.day(r.effectiveUntil)||"—"] as [string,string]]:[]),[w("Tax"),tax(r)],[w("Insurers may cover"),coverWord]]}/>
+   <KV rows={[[w("State"),<Badge key="s" s={st(r)}/>],[w(str(r.status)==="DRAFT"?"Starts on":"In use since"),f.day(r.effectiveFrom)||"—"],...(st(r)==="Ended"?[[w("In use until"),f.day(r.effectiveUntil)||"—"] as [string,string]]:[]),[w("Tax"),tax(r)]]}/>
    {next&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("New price")} {price(next)} {w("from")} {f.day(next.effectiveFrom)||"—"}, {w("proposed by")} {by}.</Note>}
    {next?decide(next):prop?decide(r):null}
-   <Actions items={[canConfig&&active&&change,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
+   {wait&&<><Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("Item change")}: {[wait.description,wait.descriptionFr,wait.category?w(catOf(wait.category)):null,UNITS.find(u=>u[0]===wait.unit)?w(UNITS.find(u=>u[0]===wait.unit)![1]):null].filter(Boolean).join(" · ")}, {w("proposed by")} {whoW}.</Note>
+    {aloneW&&canDecide&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}
+    <Row><Btn kind="p" label={w(aloneW?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={(mine&&!aloneW)||!canDecide} reason={mine&&!aloneW?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void decideChange(wait,"APPROVE").then(e=>{if(e)toast.fail(e);})}/></Row>
+    <Actions items={[refuseW]} open={open} setOpen={setOpen} onDone={done}/></>}
+   <Actions items={[canConfig&&active&&change,active&&r.chargeCodeStatus==="ACTIVE"&&edit,canConfig&&active&&fee,(canConfig||flow.can("m19:config_approve"))&&active&&retire]} open={open} setOpen={setOpen} onDone={done}/>
   </>;};
  const proposed=whole?.counts?.byState?.DRAFT??0;const groups=(chip===PROPOSED?whole:list)?.counts?.byGroup??{};const chipCounts={All:Object.values(groups).reduce((n,x)=>n+x,0),...Object.fromEntries(CATS.map(c=>[c,groups[groupOf(c)]??0])),[PROPOSED]:proposed};
  const byState=Object.entries(whole?.counts?.byState??{}).map(([k,n])=>[w(st({status:k})),n] as [string,number]);
@@ -142,10 +169,13 @@ export function PriceListPage(){
   <Head icon={<Tags/>} title={w("Price list")} sub={w("Hospital tariff · each hospital sets its own")}>
    {/* Drawn for billing and finance only. A cashier whose account may change prices finds it under More; without that permission it is not shown. */}
    {canConfig&&(!cashier||headOpen==="newp")&&<Actions items={[newItem]} open={headOpen} setOpen={setHeadOpen} onDone={done}/>}
-   <PrintListLink list="billing-prices" className="button-secondary b" label={["Print by department","Imprimer par service"]}/><PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("Insurance"),w("State")]} empty={!whole?.total} load={printLines}/>
+   <PrintListLink list="billing-prices" className="button-secondary b" label={["Print by department","Imprimer par service"]}/><PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("State")]} empty={!whole?.total} load={printLines}/>
    {canConfig&&cashier&&headOpen!=="newp"&&<PageMore always lang={lang==="fr"?"fr":"en"} items={[{key:"newp",icon:Plus,label:w("New item"),onClick:()=>setHeadOpen("newp")}]}/>}
   </Head>
   {list.failure&&<Note tone="urg">{w(readFailed(list.failure))}</Note>}
+  {/* What waits beside the proposed prices: the items whose words a second person must decide. The button finds the item; its panel decides. */}
+  {itemChanges.length>0&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("Item changes waiting for a second person")}: {itemChanges.length}
+   <Row>{itemChanges.slice(0,12).map(g=><Btn key={g.changeId} label={g.chargeCode+" · "+(itemName({description:g.currentDescription,descriptionFr:g.currentDescriptionFr},lang)||g.description)} icon={<Pencil aria-hidden="true"/>} onClick={()=>{setChip("All");list.setTyped(g.chargeCode);}}/>)}</Row></Note>}
   <List label={w("Price list")} rows={list.rows} cols={cols} rowKey={r=>r.priceId} search={()=>""} per={12}
    chips={[...(proposed||chip===PROPOSED?[{key:PROPOSED,label:w(PROPOSED)}]:[]),...CATS.map(k=>({key:k,label:w(k)}))]} chipIcons={{...CAT_ICON,[PROPOSED]:<Clock aria-hidden="true"/>}}
    server={{q:list.typed,onQ:list.setTyped,chip,onChip:setChip,counts:chipCounts,sort,onSort:setSort,page:list.page,onPage:list.onPage,total:list.total,all:whole?.total,hasNext:list.hasNext,busy:list.busy}}

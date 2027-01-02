@@ -34,6 +34,16 @@ class DomainRulesTest {
   assertFalse(director.humanResources());assertFalse(director.approvesAsHr());assertTrue(director.readsPrivate());
   assertTrue(who.apply(java.util.Set.of(Perm.STAFF_APPROVE)).approvesAsHr());assertTrue(who.apply(java.util.Set.of(Perm.STAFF_MANAGE)).humanResources());
  }
+ /** The leader jobs of staff_change_approvers, told by the rights only each job has. The acting director and the HR officer hold none of them. */
+ @Test void eachLeaderJobIsToldByItsRights(){
+  java.util.function.Function<java.util.Set<String>,java.util.Set<String>> jobs=g->new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),g).leaderJobs();
+  assertEquals(java.util.Set.of("DIRECTOR"),jobs.apply(java.util.Set.of(Perm.STAFF_APPROVE,Perm.DEPARTMENT_HEAD_MANAGE,Perm.SETTINGS_MANAGE)));
+  assertEquals(java.util.Set.of("HR"),jobs.apply(java.util.Set.of(Perm.STAFF_APPROVE,Perm.STAFF_MANAGE)));
+  assertEquals(java.util.Set.of("ADMINISTRATOR"),jobs.apply(java.util.Set.of(Perm.STAFF_MANAGE,Perm.SETTINGS_MANAGE)));
+  assertEquals(java.util.Set.of("MEDICAL_DIRECTOR"),jobs.apply(java.util.Set.of(Perm.EXPOSURE_TREAT)));
+  assertEquals(java.util.Set.of(),jobs.apply(java.util.Set.of(Perm.DEPARTMENT_HEAD_MANAGE,Perm.SETTINGS_MANAGE,Perm.STAFF_READ)));
+  assertEquals(java.util.Set.of(),jobs.apply(java.util.Set.of(Perm.STAFF_MANAGE,Perm.STAFF_READ)));
+ }
  @SuppressWarnings("unchecked")
  @Test void exactDecimalArithmeticWithoutBinaryFloatingPointError(){
   var r=rules("XXX","HALF_UP",2,"160",comp("A","EARNING","FIXED","amount","0.10"),comp("B","EARNING","FIXED","amount","0.20"),comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.10"));

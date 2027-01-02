@@ -22,6 +22,7 @@ import {usePeople} from "./Frame";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {icon} from "./icons";
 import {AccountRequestsCard} from "./AccountRequests";
+import {LeaderDecisions} from "./LeaderDecisions";
 import {DecisionsCard,MyRequestsCard} from "./Decisions";
 import {useOrg,useWaiting,fmtDate,type Waiting} from "./lists";
 
@@ -151,10 +152,11 @@ export function WaitingPage(){
  const w=useWaiting(role,caps.phase!=="loading");
  const [kind,setKind]=useState("All");
  const kinds=useMemo(()=>[...new Set(w.items.map(x=>x.c.key))],[w.items]);
- const shown=w.items.filter(x=>kind==="All"||x.c.key===kind);
+ const shown=w.items.filter(x=>kind==="All"||x.c.key===kind),listed=useMemo(()=>new Set(w.items.map(x=>x.r.id)),[w.items]);
  return <>
   <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first.","Les plus anciens d’abord.")} icon={icon("Inbox")}/>
   <AccountRequestsCard/>
+  {w.phase==="ready"&&<LeaderDecisions listed={listed}/>}
   <div className="cx-card">
    {kinds.length>0&&<DwChips label={t("Kind of work","Type de travail")} value={kind} onChange={setKind} chips={[{key:"All",label:t("All","Tous"),count:w.items.length},...kinds.map(k=>({key:k,label:pick(col(k)!.title,lang),count:w.items.filter(x=>x.c.key===k).length}))]}/>}
    {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}

@@ -74,17 +74,20 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
   if(!(optional&&r.status===403))refuse(r.status,r.error);
   return null;
  },[refuse]);
- const post=useCallback(async(route:string,body:Record<string,unknown>={}):Promise<boolean>=>{
+ const lineWhy=useRef("");
+ const post=useCallback(async(route:string,body:Record<string,unknown>={},how?:{line?:boolean}):Promise<boolean>=>{
   if(pending.current)return false;
-  pending.current=true;lastLost.current=false;setBusy(true);setProblem("");
+  pending.current=true;lastLost.current=false;lineWhy.current="";setBusy(true);setProblem("");
   const intent=route+" "+JSON.stringify(body),commandId=commands.current[intent]??=uuidV4();
   try{
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
-   if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
+   if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";
+    // One line of several: the panel is keyed on `changed`, so drawing it anew here would empty every other line that was typed. The form reloads when it is done.
+    if(!how?.line)setChanged(n=>n+1);return true;}
    lastLost.current=LOST_CODE.test(r.error);
    // A refused action is said beside the page; only a refused read closes it.
-   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(refusedWith(t.notSaved+" ",r.error,t.errors[r.error]??serverMessage(r.error,lang)));
+   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error)){const words=refusedWith(t.notSaved+" ",r.error,t.errors[r.error]??serverMessage(r.error,lang));if(how?.line)lineWhy.current=words;else setProblem(words);}
    return false;
   }finally{pending.current=false;setBusy(false);}
  },[refuse,t,lang]);
@@ -99,7 +102,8 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  // A drawn confirmation (the drawing has none of its own; a command that cannot be undone still asks once).
  const [ask,setAsk]=useState<{title:string;message:string;ok:string;resolve:(v:boolean)=>void}|null>(null);
  const confirm=useCallback((request:Parameters<Lab["confirm"]>[0])=>new Promise<boolean>(resolve=>setAsk({title:String(request.title??""),message:String(request.message??""),ok:String(request.confirmLabel??""),resolve})),[]);
- const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,notSavedText,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,notSavedText,confirm]);
+ const lineProblem=useCallback(()=>lineWhy.current,[]),reload=useCallback(()=>setChanged(n=>n+1),[]);
+ const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,lineProblem,reload,notSavedText,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,lineProblem,reload,notSavedText,confirm]);
  const [scanOpen,setScanOpen]=useState(false),[headSlot,setHeadSlot]=useState<HTMLElement|null>(null);
  // The patient handed to this page by the page before (chart, list, alert). Kept in memory for the request panel, never in the address.
  const handed=useRef<{patient:string;encounter?:string|null}|null>(null);

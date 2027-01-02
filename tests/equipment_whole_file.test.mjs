@@ -67,7 +67,7 @@ const src=readFileSync(new URL("../apps/web/components/support-clinics/connectio
 test("the registers read every machine, not the 50 changed last, and the newest checked repair clears a return",()=>{
  assert.match(src,/M23\/items\?limit=100"\+\(page\?"&offset="/);assert.match(src,/===asset\)\.at\(0\);/);
  const door=readFileSync(new URL("../apps/web/app/api/operations/proxy/[...segments]/route.ts",import.meta.url),"utf8");
- assert.match(door,/offsetLists=\(path:string\)=>path==="M23\/items"/);
+ assert.match(door,/offsetLists=\(path:string\)=>[^;\n]*path==="M23\/items"/);
 });
 test("a machine page leads to the fault form, the commissioning and the return; a repair takes parts, costs and papers",()=>{
  assert.match(src,/screen:"work",about:row\.id,right:"m23:create"/);assert.match(src,/screen:"commissioning",record:row\.id/);assert.match(src,/screen:"returns",record:row\.id/);

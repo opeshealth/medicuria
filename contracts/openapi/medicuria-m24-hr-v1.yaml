@@ -1115,11 +1115,13 @@ paths:
     post:
       operationId: changeDecision
       summary: Change decision
-      description: 'Requires `m24:staff_approve`. Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403
-        approver_must_be_independent`) unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by
-        the database): `start_work_second_person_required` (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required`
-        (SUSPEND, REINSTATE). One person alone also needs a linked account on both staff files (`403 second_person_no_account`). A leaving has
-        its own path.'
+      description: 'The job is told by `m24:staff_approve` (director, HR manager), `m24:settings_manage` (administrator) or `m24:exposure_treat`
+        (medical director); a stand-in needs none. Who decides is the setting `staff_change_approvers`: one or more of DIRECTOR, HR, ADMINISTRATOR,
+        MEDICAL_DIRECTOR (DIRECTOR,HR by default), or whoever stands in for the director; anybody else gets `403 permission_denied` with the detail
+        `STAFF_CHANGE_APPROVERS`. Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403 approver_must_be_independent`)
+        unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by the database): `start_work_second_person_required`
+        (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required` (SUSPEND, REINSTATE). One person alone also
+        needs a linked account on both staff files (`403 second_person_no_account`). A leaving has its own path.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1128,7 +1130,10 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:staff_approve
+      x-permission:
+      - m24:staff_approve
+      - m24:settings_manage
+      - m24:exposure_treat
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1899,9 +1904,11 @@ paths:
     post:
       operationId: onboardingStep
       summary: Onboarding step
-      description: Requires `m24:staff_approve` (activate), `m24:staff_manage` (other actions). Not the one who made it (403) unless the setting
-        `people_second_person_required` was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file,
-        and `403 second_person_no_account` when a staff file without a linked account leaves that open.
+      description: 'Requires `m24:staff_manage` (other actions). Not the one who made it (403) unless the setting `people_second_person_required`
+        was off when it was made; then `403 decider_is_subject` when it concerns the caller''s own pay or file, and `403 second_person_no_account`
+        when a staff file without a linked account leaves that open. The step activate: who decides is the setting `staff_change_approvers`: one
+        or more of DIRECTOR, HR, ADMINISTRATOR, MEDICAL_DIRECTOR (DIRECTOR,HR by default), or whoever stands in for the director; anybody else
+        gets `403 permission_denied` with the detail `STAFF_CHANGE_APPROVERS`. Never for the own file (`403 decider_is_subject`).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1933,7 +1940,6 @@ paths:
             schema:
               $ref: '#/components/schemas/ChecklistStep'
       x-permission-by:
-        activate: m24:staff_approve
         other actions: m24:staff_manage
   /roster-swaps/{id}/accept:
     post:
@@ -7534,11 +7540,12 @@ paths:
         it (a head of department needs no permission), the leave of a head or assistant whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`;
         the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the finance check) and OFFER whoever `recruitment_approver` names. A 3-step
         payroll run is listed only after its check; the kinds STAFF_* (dated changes of a staff file, decided with `POST /changes/{id}/decision`,
-        STAFF_LEAVING with `POST /leavings/{id}/decision`) whoever holds `m24:staff_approve`, never for their own file; never an item the caller
-        asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held out of it, and is shown
-        to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller who may decide none of these gets an empty list.
-        Read-only. The notice "Waits for your decision" that the director receives links to `/workforce/hr/approval/{id}` with the `id` of the
-        item in this list; a head or assistant proposal, which this list does not hold, links to `/workforce/hr/approval`.
+        STAFF_LEAVING with `POST /leavings/{id}/decision`) the leaders `staff_change_approvers` names (`decidePermission` is null for one who
+        decides without `m24:staff_approve`), never for their own file; never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY`
+        is the pay of the person who approved a run, held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`).
+        A caller who may decide none of these gets an empty list. Read-only. The notice "Waits for your decision" that the director receives links
+        to `/workforce/hr/approval/{id}` with the `id` of the item in this list; a head or assistant proposal, which this list does not hold,
+        links to `/workforce/hr/approval`.
       responses:
         '200':
           description: OK
@@ -7732,8 +7739,8 @@ paths:
       operationId: openSelfRequests
       summary: Open self-service requests the caller may decide
       description: 'Kinds the caller may decide: CARD_LOST and BADGE_NEW need `m24:staff_manage`, ATTENDANCE_CORRECTION and OVERTIME `m24:attendance_review`,
-        PAY_QUERY `m24:payroll_prepare`, RESIGNATION and TRANSFER `m24:staff_approve`; `m24:self_request_decide` sees all; 403 when none. Each
-        item carries `canDecide`, false for a request the caller made or that is about the caller.'
+        PAY_QUERY `m24:payroll_prepare`, RESIGNATION and TRANSFER the leaders `staff_change_approvers` names; `m24:self_request_decide` sees all
+        others; 403 when none. Each item carries `canDecide`, false for a request the caller made or that is about the caller.'
       responses:
         '200': *id004
         '401': *id002
@@ -7742,18 +7749,16 @@ paths:
     post:
       operationId: decideSelfRequest
       summary: Decide a self-service request (never one's own)
-      description: 'Permission by kind (`x-permission-by-kind`), or `m24:self_request_decide` for all. An approval carries the request out in
-        the same transaction: a lost card stops, corrected times and overtime become an attendance record that is still reviewed, a resignation
-        opens the approved leaving case, a transfer becomes the dated change. The person asked and the caller approves, so no third person is
-        needed. Refused for the asker (`403 decider_must_be_independent`) and for the person it is about (`403 decider_is_subject`). The person
-        gets a message.'
+      description: 'Permission by kind (`x-permission-by-kind`), or `m24:self_request_decide`; RESIGNATION and TRANSFER only by the leaders `staff_change_approvers`
+        names. An approval carries the request out in the same transaction: a lost card stops, corrected times and overtime become an attendance
+        record that is still reviewed, a resignation opens the approved leaving case, a transfer becomes the dated change. The person asked and
+        the caller approves, so no third person is needed. Refused for the asker (`403 decider_must_be_independent`) and for the person it is
+        about (`403 decider_is_subject`). The person gets a message.'
       x-permission: m24:attendance_review
       x-permission-by-kind:
         CARD_LOST: m24:staff_manage
         ATTENDANCE_CORRECTION: m24:attendance_review
         PAY_QUERY: m24:payroll_prepare
-        RESIGNATION: m24:staff_approve
-        TRANSFER: m24:staff_approve
         OVERTIME: m24:attendance_review
         BADGE_NEW: m24:staff_manage
       parameters:

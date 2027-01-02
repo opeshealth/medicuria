@@ -313,4 +313,4 @@ function useSettingsStore(){
  return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv","tpm","ejobs","erh","wit"];
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv","tpm","ejobs","erh","wit","erjobs"];

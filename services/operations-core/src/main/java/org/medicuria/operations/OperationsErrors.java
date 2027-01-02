@@ -52,7 +52,8 @@ public class OperationsErrors {
         "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };
-  return ResponseEntity.status(status).body(Map.of("error",code));
+  // A refusal about one line of a delivery says which line, beside the same code.
+  return ResponseEntity.status(status).body(ex.line()==null?Map.of("error",code):Map.of("error",code,"line",String.valueOf(ex.line())));
  }
  /** A database constraint refused the write: 409 with a stable code. */
  @ExceptionHandler(DataIntegrityViolationException.class)

@@ -323,6 +323,21 @@ extraQuery.push({test:p=>/^M22\/stores\/office\/periods\/(?:checklist|export)$/.
  if(m===null||!/^\d{4}-\d{2}(?:-\d{2})?$/.test(m))return "invalid_period";url.searchParams.set("month",m);return null;
 }});
 extraLimited.push(new RegExp("^M22/stores/lots/"+storesCode+"/trace$"));
+// Opening stock from Excel (V1870): the template, the check of a filled file (writes nothing), sending it in, the files sent and their lines, and the
+// decision of a leader. The file travels as base64 in the JSON body. The service checks m22:receive to send, the leader jobs the hospital picked to apply.
+const m22OpeningFile=/^M22\/stores\/opening-stock(?:\/check)?$/;
+const m22OpeningDecision=new RegExp("^M22/stores/opening-stock/"+uuid+"/decision$");
+const m22OpeningLines=new RegExp("^M22/stores/opening-stock/"+uuid+"/lines$");
+/** Reading and applying a file of several thousand lines takes longer than a click: these three wait up to a minute. A lost answer is safe, the same command answers the first answer. */
+const m22OpeningSlow=(p:string)=>m22OpeningFile.test(p)||m22OpeningDecision.test(p);
+extraGet.push(/^M22\/stores\/opening-stock(?:\/template)?$/,new RegExp("^M22/stores/opening-stock/"+uuid+"(?:/lines)?$"));
+extraPost.push(m22OpeningFile,m22OpeningDecision);
+extraLimited.push(/^M22\/stores\/opening-stock$/,m22OpeningLines);
+extraQuery.push({test:p=>m22OpeningLines.test(p),keys:["offset"],validate:(sp,url)=>{
+ const o=sp.get("offset");
+ if(o!==null){if(!/^\d{1,5}$/.test(o)||Number(o)>20000)return "invalid_range";url.searchParams.set("offset",o);}
+ return null;
+}});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
 // M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.
@@ -654,6 +669,16 @@ const m22Forms=/^M22\/stores\/office\/forms$/;
 extraGet.push(m22Forms,/^M22\/stores\/office\/forms\/(?:staff-options|departments|my-store)$/);
 // Drawn "Edit item" saves the existing item profile (StockOfficeApi POST items/{itemId}/profile; the service checks the permission).
 extraPost.push(new RegExp("^M22/stores/office/items/"+uuid+"/profile$"));
+// "Edit item" also corrects the name and the category (StockOfficeApi POST items/{itemId}/identity; the service checks the right, the version and the name).
+extraPost.push(new RegExp("^M22/stores/office/items/"+uuid+"/identity$"));
+// What the reader may do under the jobs the hospital picked (StockOfficeCommandsApi GET who-may): the answer is about the reader only.
+extraGet.push(/^M22\/stores\/office\/who-may$/);
+// The month of the Usage tab of the stock reports (StockOfficeReadsApi GET reports/usage?month=YYYY-MM).
+extraQuery.push({test:p=>p==="M22/stores/office/reports/usage",keys:["month"],validate:(sp,url)=>{
+ const m=sp.get("month");
+ if(m!==null){if(!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(m))return "invalid_period";url.searchParams.set("month",m);}
+ return null;
+}});
 // Bring items in, and take items, stores and bins out of use or bring them back (StockLifecycleApi).
 const m22Subject="^M22/stores/office/lifecycle/(?:items/"+uuid+"|stores/"+uuid+"|bins/[A-Za-z0-9_.:-]{1,80})";
 extraGet.push(/^M22\/stores\/office\/stores$/,new RegExp(m22Subject+"$"));
@@ -713,7 +738,7 @@ const MAX_PATH_SEGMENTS=9;
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
 // Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi), what to buy
 // (StockOfficeReadsApi reorder-suggestions) and the movements of a stock card.
-const offsetLists=(path:string)=>path==="M23/items"||path==="M31/items"||/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path)||m22DepartmentBook.test(path);
+const offsetLists=(path:string)=>path==="M22/items"||path==="M23/items"||path==="M31/items"||/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path)||m22DepartmentBook.test(path);
 // Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use;
 // the page of one supplier, one item, one batch and one order: ProcurementOfficeApi, ProcurementFormsApi, StockOfficeApi, StockOfficeReadsApi, StockControlApi).
 const wideLists=new RegExp("^(?:M27/registers|M21/procurement/(?:forms|office/(?:contracts|supplier-(?:documents|payments|performance|returns-credit)))|M22/stores/(?:reports/returns-review|lots/"+storesCode+"/trace|office/(?:batches|complaints|supplier-scores))|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
@@ -794,6 +819,8 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    return send("json_required",415);
   // An attachment carries its file (base64); the service checks the hospital's size setting (at most 20 MiB).
   const bound=adminRecordAttach.test(path)?28*1048576:path==="documents"?20*1048576:
+   // An opening stock file (base64): the service checks the hospital's size setting (at most 8 MiB of file).
+   m22OpeningFile.test(path)?12*1048576:
    // The hospital profile carries the seal (64 KB) and the logo (18 KB) as base64: up to 112,000 characters, plus the text fields.
    m29Profile.test(path)||m29ProfileChanges.test(path)?131072:32768;
   const hinted=Number(request.headers.get("content-length")||"0");
@@ -825,7 +852,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    headers:{"Authorization":"Bearer "+token,"Accept":adminRecordFile.test(path)||documentStoreFile.test(path)?"application/octet-stream, application/json":"application/json",
     ...(method!=="GET"?{"Content-Type":"application/json"}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{}),...(hrToken?{"X-Medicuria-Hr-Token":hrToken}:{})},
    ...(method!=="GET"?{body}:{}),
-   cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
+   cache:"no-store",redirect:"error",signal:AbortSignal.timeout(m22OpeningSlow(path)?60000:9000)
   }));
   if(method==="GET"&&(adminRecordFile.test(path)||documentStoreFile.test(path))&&upstream.status===200){
    const bytes=await upstream.arrayBuffer();

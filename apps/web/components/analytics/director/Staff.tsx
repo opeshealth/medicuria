@@ -7,11 +7,14 @@ import {Bars,Btn,Card,Grid,Head,Kpis,Kv,NotConnected,Table,type Kpi} from "../..
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
 import {Busy} from "../../statistics/ui";
+import {HR_PATH} from "../../../lib/hr/people/routes";
 import {PAGE,type DRow,expiringTitle,nOf} from "./shared";
 import type {Director} from "./context";
 
 export function staffPage(w:Director){
- const {staffFig,staffCount,tr,noFigure,L,staffReady,staffSummary,more,onDuty,onLeave,vacant,establishment,dialog,att,attRows,params,chooseDept}=w;
+ const {staffFig,staffCount,tr,noFigure,L,staffReady,staffSummary,more,onDuty,onLeave,vacant,establishment,dialog,att,attRows,params,chooseDept,allowedModule,openPage}=w;
+ /** A tile opens the list behind its number, on the HR page that keeps it (the staff directory, the clock records, the leave), for a job that may open HR. */
+ const list=(href:string)=>allowedModule("M24")?{go:()=>openPage(href)}:{};
  const byDepartment=staffFig&&typeof staffFig==="object"?staffFig.byDepartment as DRow[]:[];
  /** A job without the staff files still sees the number employed: the HR figures count the active people of each department. */
  const employed=typeof staffCount==="number"?staffCount:staffCount!==null&&byDepartment.length?byDepartment.reduce((n,x)=>n+nOf(x.active),0):staffCount;
@@ -32,9 +35,9 @@ export function staffPage(w:Director){
   <Head icon={Users} title={PAGE.staff[L]}
    sub={tr("The numbers, and the workers of each department. HR keeps the files.","Les effectifs, et le personnel de chaque service. Les RH tiennent les dossiers.")}>
    <Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} disabled={!staffReady} onClick={staffSummary}/>{more("staff")}</Head>
-  <Kpis items={[staffTile(tr("Employed","Employés"),Users,employed),// This counts who clocked in; the pages of the doctors, nurses and areas list who is on the roster now.
-   (tile=>typeof onDuty==="number"?{...tile,hint:tr("Clocked in now","Pointés présents")}:tile)(staffTile(tr("On duty now","En service"),Clock,onDuty,"ok")),
-   staffTile(tr("On leave today","En congé"),TreePalm,onLeave),
+  <Kpis items={[{...staffTile(tr("Employed","Employés"),Users,employed),...list("/workforce/hr/directory")},// This counts who clocked in; the pages of the doctors, nurses and areas list who is on the roster now.
+   {...(tile=>typeof onDuty==="number"?{...tile,hint:tr("Clocked in now","Pointés présents")}:tile)(staffTile(tr("On duty now","En service"),Clock,onDuty,"ok")),...list("/workforce/hr/attendance")},
+   {...staffTile(tr("On leave today","En congé"),TreePalm,onLeave),...list(HR_PATH.list("leave"))},
    {...staffTile(tr("Posts vacant","Postes vacants"),UserPlus,vacant,typeof vacant==="number"&&vacant>0?"warn":undefined),
     ...(typeof vacant==="number"?{go:openPosts}:{})}]}/>
   <Grid n={3}>

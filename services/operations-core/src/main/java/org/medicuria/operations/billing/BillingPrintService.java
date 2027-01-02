@@ -398,6 +398,17 @@ public class BillingPrintService {
    s.put("depositRefundsMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_deposit_refunds"+own+" AND status='SETTLED'",Long.class,a.cell(),a.facility(),shiftId));
    s.put("billsPaidMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(net_minor+tax_minor),0) FROM medicuria_operations.m19_expenses"+own+" AND status='PAID'",Long.class,a.cell(),a.facility(),shiftId));
    s.put("cashMovedMinor",core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_treasury_transfers"+own,Long.class,a.cell(),a.facility(),shiftId));
+   // What this cashier took other than cash while the drawer was open: mobile money and card carry no shift (only cash does), so they are read by
+   // the cashier and the time of the shift, as the screen does (CashierService.taken). Read only: the drawer and the stored payments are untouched.
+   s.put("nonCashByTender",core.jdbc.queryForList("SELECT x.tender_code,count(*) AS n,COALESCE(sum(x.amount_minor),0) AS total_minor FROM medicuria_operations.m19_shifts s JOIN LATERAL ("+
+    "SELECT p.tender_code,p.amount_minor FROM medicuria_operations.m19_payments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.status='CONFIRMED' AND p.currency=s.currency "+
+    "AND p.shift_id IS NULL AND p.created_by=s.cashier_id AND p.created_at>=s.opened_at AND p.created_at<COALESCE(s.submitted_at,s.closed_at) "+
+    // Only a way of paying that is not cash (the tender's own kind, as CashierService.CASH_ONLY decides what is cash): cash recorded without a shift is never printed here.
+    "AND EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND t.kind<>'CASH') "+
+    "UNION ALL SELECT d.tender_code,d.amount_minor FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.currency=s.currency "+
+    "AND d.shift_id IS NULL AND d.received_by=s.cashier_id AND d.issued_at>=s.opened_at AND d.issued_at<COALESCE(s.submitted_at,s.closed_at) "+
+    "AND EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=d.cell_id AND t.facility_id=d.facility_id AND t.code=d.tender_code AND t.kind<>'CASH') ) x ON true "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND s.shift_id=? GROUP BY x.tender_code ORDER BY x.tender_code",a.cell(),a.facility(),shiftId));
    return store(c,a,"DOC-M19-03","SHIFT",shiftId,locale,t,s,null,null,dg,cur);
   });
  }
@@ -1103,16 +1114,25 @@ public class BillingPrintService {
   * SHA-256 content digest are also accepted. A code shorter than 16 characters is not accepted. Text that is no number of any kind is
   * answered NOT_FOUND, never an error. With no document number, the most recent copies.
   */
- public Map<String,Object> verify(OperationWorkflow.Actor a,String doc,String code){
+ public Map<String,Object> verify(OperationWorkflow.Actor a,String doc,String code){return verify(a,doc,code,20,0);}
+ /**
+  * Without a document number the stored copies are given in parts, newest first: {@code limit} rows (1 to 100) from {@code offset}. The answer says
+  * how many copies there are in all (recentTotal) and where this part starts (recentOffset), so a reader knows whether there is more. Reads only.
+  */
+ public Map<String,Object> verify(OperationWorkflow.Actor a,String doc,String code,int limit,int offset){
   a.require("m19:read");
   if(doc==null||doc.isBlank()){
+   if(limit<1||limit>100)throw BillingException.bad("invalid_limit");
+   if(offset<0)throw BillingException.bad("invalid_offset");
    return core.scoped(a,()->{
     List<Map<String,Object>> recent=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
      "content_digest AS \"contentDigest\",upper(substr(content_digest,1,16)) AS \"verificationCode\",generated_at AS \"generatedAt\",snapshot::text AS snapshot FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? "+
-     "ORDER BY generated_at DESC,document_id LIMIT 20",a.cell(),a.facility());
+     "ORDER BY generated_at DESC,document_id LIMIT ? OFFSET ?",a.cell(),a.facility(),limit,offset);
     // Every row is a stored copy, so each one is found: the status is said, never left for the screen to guess.
     for(Map<String,Object> r:recent){enrichVerify(a,r);r.put("status","FOUND");}
-    return Map.of("recent",recent);
+    Long total=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
+    Map<String,Object> part=new LinkedHashMap<>();part.put("recent",recent);part.put("recentTotal",total==null?recent.size():total);part.put("recentOffset",offset);
+    return part;
    });
   }
   String sig=code==null||code.isBlank()?null:code.strip().toLowerCase(Locale.ROOT);
@@ -1420,7 +1440,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    put("payer","Insurer","Assureur");put("claim","Claim","Demande");put("validUntil","Valid until","Valide jusqu'au");put("limit","Limit","Plafond");put("book","Books balance","Solde des livres");put("statement","Statement balance","Solde du relevé");put("difference","Difference","Écart");put("fromAccount","From account","Compte source");put("toAccount","To account","Compte destination");put("journalId","Journal entry","Écriture comptable");put("tarifs","Tariffs","Tarifs");put("asOf","As at","Au");put("days","Days","Jours");
    put("noteCoin","Note / coin","Billet / pièce");put("totalCounted","Total counted","Total compté");put("amountDeposited","Amount deposited","Montant versé");put("credited","Credited","Avoirs");
    put("notFinal","INTERIM SUMMARY - NOT A FINAL INVOICE","RÉCAPITULATIF PROVISOIRE - CE N'EST PAS UNE FACTURE DÉFINITIVE");
-   put("depositsGivenBack","Deposits given back","Dépôts rendus");put("billsPaidCash","Bills paid in cash","Factures payées en espèces");put("cashMoved","Cash moved out of the drawer","Espèces sorties de la caisse");
+   put("nonCashNotInDrawer","Mobile money and card, not in the drawer","Mobile money et carte, hors caisse");put("depositsGivenBack","Deposits given back","Dépôts rendus");put("billsPaidCash","Bills paid in cash","Factures payées en espèces");put("cashMoved","Cash moved out of the drawer","Espèces sorties de la caisse");
    put("deposits","Deposits","Dépôts");put("applied","Applied","Imputé");put("depositsHeld","Deposits held","Dépôts détenus");put("unbilled","Not yet invoiced","Non encore facturé");
    put("billedDue","Due on issued invoices","Dû sur les factures émises");put("outstanding","Outstanding","Encours");put("netPayable","Net payable","Net à payer");
    put("note","Note","Note");put("clearance","Payment clearance","Statut de règlement");put("ward","Ward","Service");put("admittedAt","Admitted","Admis");put("releasedAt","Discharged","Sorti");
@@ -1478,7 +1498,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    record Verification(String documentId,String code){}
    /** Wide ledger and statement documents print A4 landscape (@page below); every other copy prints A4 portrait. */
    static final Set<String> WIDE=Set.of("DOC-M19-07","DOC-M19-13","DOC-M19-20","DOC-M19-23","DOC-M19-24","DOC-M19-25","DOC-M19-26","DOC-M19-27","DOC-M19-28","DOC-M19-29","DOC-M19-30");
-   private static final String[] ROW_KEYS={"lines","charges","invoices","payments","refunds","deposits","accounts","paymentsByTender","depositsByTender","depositRefunds","shifts","allocations","rows","totalsByCurrency","invoicesIssued","netByCurrency"};
+   private static final String[] ROW_KEYS={"lines","charges","invoices","payments","refunds","deposits","accounts","paymentsByTender","nonCashByTender","depositsByTender","depositRefunds","shifts","allocations","rows","totalsByCurrency","invoicesIssued","netByCurrency"};
    /** Approximate printed pages from the snapshot's table rows (25 a portrait page, 18 a landscape page); always at least 1. The @page counters print the true numbers. */
    static int approxPages(String code,Map<String,Object> s){
     int rows=0;for(String k:ROW_KEYS)rows+=rows(s.get(k)).size();
@@ -1742,6 +1762,12 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      for(String[] m:new String[][]{{"deposits","depositsMinor"},{"depositsGivenBack","depositRefundsMinor"},{"billsPaidCash","billsPaidMinor"},{"cashMoved","cashMovedMinor"}})
       if(s.get(m[1]) instanceof Number n&&n.longValue()!=0)kv(h,l,m[0],money(n,dg,cur));
      h.append("</section>");
+     // Its own part, outside the drawer: printed only when there was some; a copy stored before this was kept has none.
+     if(!rows(s.get("nonCashByTender")).isEmpty()){
+      h.append("<section><h2>").append(l.apply("nonCashNotInDrawer")).append("</h2><table><thead><tr><th>").append(l.apply("tender")).append("</th><th>").append(l.apply("count")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
+      for(Map<String,Object> r:rows(s.get("nonCashByTender")))h.append("<tr><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(r.get("n"))).append("</td><td>").append(esc(money(r.get("total_minor"),dg,cur))).append("</td></tr>");
+      h.append("</tbody></table></section>");
+     }
     }
     case "DOC-M19-04"->{
      kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));

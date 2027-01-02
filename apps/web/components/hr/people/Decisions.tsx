@@ -6,6 +6,7 @@
  * - "My requests": the letters, data requests, missions and safety reports a person raised for themselves (GET /me/staff-records).
  * - A change of head or assistant that waits for a second person (GET /departments/heads, setting department_head_two_person).
  * - What staff ask about themselves: badge, clock times, pay, overtime, transfer, resignation (GET /self-requests, POST /self-requests/{id}/decision).
+ * - A staff record proposed for deletion (GET /staff-removals, POST /staff-removals/{id}/decision, setting staff_change_approvers).
  * The service says which items this person can decide (canDecide) and checks it again; a refusal needs a note. Nothing here holds a rule.
  */
 import {Check,Plus,ReceiptText,X} from "lucide-react";
@@ -28,6 +29,8 @@ type Plan={id:string;positionId:string;plannedHeadcount:number;reason?:string|nu
 /** A person's own request. The service sends only those this job decides. */
 type OwnRequest={id:string;familyName:string;givenName:string;kind:string;workDate?:string|null;clockIn?:string|null;clockOut?:string|null;toDepartment?:string|null;toPosition?:string|null;canDecide?:boolean;reason:string;requestedAt:string;version:number};
 
+type Removal={id:string;staffNumber:string;givenName:string;familyName:string;reason:string;requestedByName?:string|null;requestedAt:string;version:number;canDecide:boolean};
+
 /** headcount false: the page already lists the headcount proposals (the director’s approvals), so they are not shown a second time. */
 export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  const p=usePeople();const {t,lang}=p;
@@ -36,6 +39,7 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  const [plans,setPlans]=useState<Plan[]|null>(null);
  const [posts,setPosts]=useState<Posts[]>([]);
  const [own,setOwn]=useState<OwnRequest[]>([]);
+ const [removals,setRemovals]=useState<Removal[]>([]);
  const [failed,setFailed]=useState(false);
  // The rights behind each kind (SelfRequestService.permFor); the director decides all of them.
  const decidesOwn=[M24.selfRequestDecide,M24.staffManage,M24.staffApprove,M24.attendanceReview,M24.payrollPrepare].some(x=>p.caps.can(x)===true);
@@ -45,6 +49,8 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   if(!headcount)setPlans([]);
   else void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
   void call<{items:Posts[]}>("GET","departments/heads",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setPosts(r.data.items??[]);else setFailed(true);});
+  // Refused: the hospital picked other leaders, so there is nothing here for this person.
+  void call<{items:Removal[]}>("GET","staff-removals",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;if(r.ok)setRemovals(r.data.items??[]);else if(r.kind==="forbidden")setRemovals([]);else setFailed(true);});
   // Asked only by a job that decides one of the kinds.
   if(!decidesOwn){setOwn([]);if(p.caps.phase==="unknown")setFailed(true);}
   else void call<{items:OwnRequest[]}>("GET","self-requests",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setOwn(r.data.items??[]);else setFailed(true);});
@@ -71,6 +77,8 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
    path:`department-head-changes/${d.pendingId}/decision`,version:d.pendingVersion??1,can:true})),
   ...posts.filter(d=>d.assistantPendingId&&d.assistantPendingCanDecide).map(d=>({key:"a"+d.assistantPendingId,what:d.assistantPendingAction==="END"?t("End of an assistant’s post","Fin de fonction d’un adjoint"):t("Assistant head of department","Adjoint au chef de service"),
    detail:`${departmentName(d.name,lang)} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
+  ...removals.map(x=>({key:"r"+x.id,what:t("Staff record to delete","Fiche à supprimer"),detail:[`${x.givenName} ${x.familyName}`,x.staffNumber,x.reason,x.requestedByName&&t("asked by ","demandé par ")+x.requestedByName].filter(Boolean).join(" · "),at:x.requestedAt,
+   path:`staff-removals/${x.id}/decision`,version:x.version,can:x.canDecide})),
   ...own.map(x=>({key:"q"+x.id,what:ownWord(x.kind,lang==="fr"),detail:[`${x.familyName} ${x.givenName}`,x.toPosition&&`${jobTitle(x.toPosition,lang)}, ${departmentName(x.toDepartment,lang)}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
    path:`self-requests/${x.id}/decision`,version:x.version,can:x.canDecide!==false,
    // a badge is printed at the staff file, because its code is shown once, to whoever prints it

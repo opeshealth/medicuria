@@ -247,6 +247,10 @@
 "The laboratory manager may validate and release results",
 "Le responsable du laboratoire peut valider et diffuser les résultats"
 ],
+"lab.manualEntryWhenQcFailed": [
+"A result typed by hand while the control of its analyser has failed",
+"Un résultat saisi à la main alors que le contrôle de son automate a échoué"
+],
 "lab.samePersonMayReceive": [
 "The person who collected a sample may receive it in the laboratory",
 "La personne qui a prélevé un échantillon peut le réceptionner au laboratoire"
@@ -402,6 +406,10 @@
 "M20:claim_write_off_second_person": [
 "Another person decides that a refused claim is given up",
 "Une autre personne décide l’abandon d’une demande refusée"
+],
+"M20:reception_records_cover": [
+"Reception records the patient's insurance cover",
+"La réception enregistre la couverture d’assurance du patient"
 ],
 "M20:insurer_answer_recorder": [
 "Who records the insurer’s answer to a request",

@@ -1700,6 +1700,96 @@ final class LabPgIntegrationTest {
   }
   assertEquals("ONLINE|false", machine(machine));
  }
+ // ------------------------------------------------------------------ V1643: a value typed by hand after a failed control
+ private LabSettingsService.Changed settingsChange(UUID who, boolean qcStop, String manualQc) {
+  var a = fx.ctx(who);
+  var s = new LabSettingsService(fx.kernel(a));
+  return s.change(a, UUID.randomUUID(), 60, qcStop, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, new LabSettingsService.ResultSafety(null, null, manualQc), "HOSPITAL_POLICY",
+   (Integer) s.view(a).get("version"), Instant.now());
+ }
+ private static LabResultService.Entry typed(String analyte, String reason) {
+  return new LabResultService.Entry("SYN-T1", analyte, "QUANTITY", "5.0", "SYN-U", null, Instant.now().minusSeconds(1), null, null, reason);
+ }
+ private static final String COPY_AS_A2 = "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,unit,observed_at,source,payload_digest,status,entered_by,entered_at,critical_alert_at_entry,manual_qc_reason) "
+  + "SELECT tenant_id,facility_id,?,?,order_id,specimen_id,patient_id,test_code,'SYN-A2',value_kind,value_numeric,unit,observed_at,source,payload_digest,'ENTERED',entered_by,entered_at,critical_alert_at_entry,NULLIF(?::text,'') FROM lab_results WHERE result_id=?";
+ /** lab.manualEntryWhenQcFailed: by default a written reason and another person; ALLOWED by two people; REFUSED refuses. The database stamps and checks the same. */
+ @Test void aValueTypedByHandAfterAFailedControlFollowsTheHospitalsChoice() throws Exception {
+  ready();
+  // Two measurements, so that the same row can be tried a second time under the other one.
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1", "SYN-A2")));
+  var ta = fx.ctx(tech);
+  var va = fx.ctx(verifier);
+  new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now());
+  // The analyser runs SYN-T1: a result of that test was entered on it while its control was good. The analyser is kept on the row.
+  var before = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID onMachine = results(tech).enter(ta, UUID.randomUUID(), before.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", null, Instant.now().minusSeconds(1), "SYN-M1"), Instant.now()).id();
+  assertEquals("SYN-M1", scalar("SELECT analyzer_code FROM lab_results WHERE result_id=?", onMachine));
+  // No failed control: a typed value carries no rule, and a reason sent with it is not kept.
+  var calm = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID free = results(verifier).enter(va, UUID.randomUUID(), calm.specimen(), typed("SYN-A1", "synthetic reason not needed"), Instant.now()).id();
+  assertEquals("none", scalar("SELECT coalesce(manual_qc_setting, manual_qc_reason, 'none') FROM lab_results WHERE result_id=?", free));
+  assertEquals("REASON_AND_SECOND_PERSON", new LabSettingsService(fx.kernel(va)).view(va).get("manualEntryWhenQcFailed"));
+
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  assertEquals("manual_entry_reason_required", refusal(() -> enter(verifier, r, "SYN-A1", "5.0", "SYN-U")));
+  assertEquals("manual_entry_reason_required", refusal(() -> results(verifier).enter(va, UUID.randomUUID(), r.specimen(), typed("SYN-A1", "  x "), Instant.now())), "two letters are no reason");
+  UUID res = results(verifier).enter(va, UUID.randomUUID(), r.specimen(), typed("SYN-A1", "  read on the bench method  "), Instant.now()).id();
+  assertEquals("SYN-M1|REASON_AND_SECOND_PERSON|read on the bench method", scalar("SELECT manual_qc_analyzer_code||'|'||manual_qc_setting||'|'||manual_qc_reason FROM lab_results WHERE result_id=?", res));
+  String read = results(clinician).forOrder(fx.ctx(clinician), r.order()).toString();
+  assertTrue(read.contains("manualQcReason=read on the bench method") && read.contains("manualQcRule=REASON_AND_SECOND_PERSON") && read.contains("manualQcAnalyzerCode=SYN-M1"), read);
+  // The database on its own: the same row without its reason is refused by the check that reads the stamped rule.
+  String noReason = attempt(va, COPY_AS_A2, UUID.randomUUID(), UUID.randomUUID(), "", res);
+  assertTrue(noReason.startsWith("23514") && noReason.contains("lab_results_manual_qc_reason"), noReason);
+  // Another person validates, also where the hospital lets one person validate their own entry.
+  resultSafety(true, null);
+  assertTrue(results(clinician).forOrder(fx.ctx(clinician), r.order()).toString().contains("ownValidationAllowed=false"), "not offered to the person who typed it");
+  assertEquals("separation_of_duties", refusal(() -> verify(verifier, res)));
+  verify(verifier2, res);
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
+  assertTrue(attempt(va, "UPDATE lab_results SET manual_qc_reason='another reason' WHERE result_id=?", res).length() > 2, "the reason never changes");
+  assertEquals("read on the bench method", scalar("SELECT manual_qc_reason FROM lab_results WHERE result_id=?", res));
+
+  // REFUSED: between the two strict choices no check is taken away, one person changes it.
+  assertFalse(settingsChange(maker, true, "REFUSED").waiting());
+  var r2 = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  assertEquals("manual_entry_qc_refused", refusal(() -> results(verifier).enter(va, UUID.randomUUID(), r2.specimen(), typed("SYN-A1", "synthetic reason"), Instant.now())));
+  String refused = attempt(va, COPY_AS_A2, UUID.randomUUID(), UUID.randomUUID(), "synthetic reason", res);
+  assertTrue(refused.startsWith("23514") && refused.contains("manual_entry_qc_refused"), refused);
+  assertEquals("invalid_settings", refusal(() -> settingsChange(maker, true, "SOMETIMES")));
+
+  // ALLOWED takes the check away: two people, in the service and in the database.
+  assertTrue(settingsChange(maker, true, "ALLOWED").waiting());
+  assertEquals("REFUSED", new LabSettingsService(fx.kernel(va)).view(va).get("manualEntryWhenQcFailed"));
+  assertFalse(settingsChange(checker, true, "ALLOWED").waiting());
+  UUID typedFreely = enter(verifier, r2, "SYN-A1", "5.0", "SYN-U");
+  assertEquals("SYN-M1|ALLOWED|none", scalar("SELECT manual_qc_analyzer_code||'|'||manual_qc_setting||'|'||coalesce(manual_qc_reason,'none') FROM lab_results WHERE result_id=?", typedFreely));
+  verify(verifier, typedFreely); // lab.ownResultValidationAllowed is on since above: ALLOWED asks for nothing more
+  // A control that passes again ends it.
+  assertFalse(settingsChange(maker, true, "REASON_AND_SECOND_PERSON").waiting(), "adding the check takes one person");
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  UUID after = enter(verifier, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5.0", "SYN-U");
+  assertEquals("none", scalar("SELECT coalesce(manual_qc_setting,'none') FROM lab_results WHERE result_id=?", after));
+ }
+ /** The setting lab.qcStopOnFail lifts the stop of the failed control only: an analyser also reported unusable stays refused. */
+ @Test void withTheControlStopOffAnAnalyserReportedUnusableIsStillRefused() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ta = fx.ctx(tech);
+  var machines = new LabEquipmentService(fx.kernel(ta));
+  UUID machine = machines.register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  java.util.function.Supplier<String> use = () -> refusal(() -> results(tech).enter(ta, UUID.randomUUID(), r.specimen(),
+    new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", null, Instant.now().minusSeconds(1), "SYN-M1"), Instant.now()));
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  assertTrue(settingsChange(maker, false, null).waiting());
+  assertFalse(settingsChange(checker, false, null).waiting());
+  machines.fault(ta, UUID.randomUUID(), machine, false, "synthetic fault", Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine));
+  assertEquals("analyzer_out_of_service", use.get(), "the stop of the control is off, the fault is not");
+  machines.returnToService(ta, UUID.randomUUID(), machine, null, Instant.now());
+  assertEquals("NO_REFUSAL", use.get(), "with the fault repaired the hospital's choice lets the failed control pass");
+ }
  private static LabQcService.Run control(String outcome) {
   return new LabQcService.Run("SYN-M1", "L1", null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
  }

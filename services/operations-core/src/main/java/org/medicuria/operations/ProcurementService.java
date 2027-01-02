@@ -167,6 +167,11 @@ public final class ProcurementService {
   * short-dated goods without a reason and another person's approval. When it creates stock, the receiver may be neither the requester nor the
   * person who ordered.
   */
+ /** The refusal of one line of a delivery that holds several, with that line's number; a delivery of one line, and a line without a usable number, keep the plain refusal. */
+ private static WorkflowViolation ofLine(WorkflowViolation e,ReceiptLineInput l,boolean several){
+  // Who may receive is about the person, not about a line.
+  return several&&e.line()==null&&l.lineNo()>=1&&!"receiver_is_orderer".equals(e.getMessage())?new WorkflowViolation(e.getMessage(),l.lineNo()):e;
+ }
  private Map<String,Object> recordReceiptOnce(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   actor.require("m21:receive");
   if(request==null||request.lines()==null||request.lines().isEmpty()||request.lines().size()>200)
@@ -175,8 +180,12 @@ public final class ProcurementService {
   Set<Integer> seen=new HashSet<>();
   StringBuilder canonical=new StringBuilder(itemId+"|"+request.receiptRef());
   StringBuilder legacy=new StringBuilder(itemId+"|"+request.receiptRef());
+  // A delivery of several lines: a refusal about one line names it, so the person knows which row to correct.
+  boolean several=request.lines().size()>1;
   for(ReceiptLineInput l:request.lines()){
-   if(l==null||l.lineNo()<1||!seen.add(l.lineNo())||l.quantityReceived()<0||l.quantityReceived()>1_000_000||
+   if(l==null)throw new WorkflowViolation("invalid_receipt");
+   try{
+   if(l.lineNo()<1||!seen.add(l.lineNo())||l.quantityReceived()<0||l.quantityReceived()>1_000_000||
      l.quantityAccepted()<0||l.quantityAccepted()>l.quantityReceived()||!CONDITIONS.contains(l.condition())||
      (l.quantityAccepted()<l.quantityReceived()&&"GOOD".equals(l.condition()))||
      (l.quantityAccepted()==l.quantityReceived()&&("DAMAGED".equals(l.condition())||"REJECTED".equals(l.condition()))))
@@ -187,6 +196,7 @@ public final class ProcurementService {
     try{java.time.LocalDate.parse(l.expiryDate());}catch(RuntimeException e){throw new WorkflowViolation("invalid_receipt");}
    }
    if(l.shortDatedReason()!=null&&l.shortDatedReason().length()>500)throw new WorkflowViolation("invalid_receipt");
+   }catch(WorkflowViolation e){throw ofLine(e,l,several);}
   }
   request.lines().stream().sorted(Comparator.comparingInt(ReceiptLineInput::lineNo)).forEach(l->{
    canonical.append('|').append(l.lineNo()).append(':').append(l.quantityReceived()).append(':')
@@ -234,6 +244,7 @@ public final class ProcurementService {
    if(!orderAudit.isEmpty())ordererId=(UUID)orderAudit.getFirst().get("actor_id");
    boolean separationChecked=false,alone=false;
    for(ReceiptLineInput l:request.lines()){
+    try{
     var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
     if(ordered.size()!=1)throw new WorkflowViolation("receipt_line_unknown");
@@ -288,6 +299,7 @@ public final class ProcurementService {
     if(shortRule!=null)audit(actor,request.commandId(),itemId,req,"SHORT_DATED_"+shortRule,
      sha(receipt+"|"+l.lineNo()+"|"+shortRule+"|"+acceptedBy+"|"+l.shortDatedReason().strip()));
     if(createsStock)createReceiptStock(actor,receipt,request,l,stockItemId,(String)ordered.getFirst().get("unit"),linePrice,supplierRef,orderCurrency,quarantined,expiry);
+    }catch(WorkflowViolation e){throw ofLine(e,l,several);}
    }
    audit(actor,request.commandId(),itemId,req,"GOODS_RECEIPT_RECORDED",digest);
    if(alone)SecondPerson.audit(jdbc,actor,"M21",itemId,"GOODS_RECEIVED_WITHOUT_SECOND_PERSON",request.commandId(),"receipt|"+receipt);

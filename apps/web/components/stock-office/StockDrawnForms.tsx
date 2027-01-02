@@ -17,7 +17,8 @@ import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useCapabilities} from "../ui/ActionButton";
-import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,UNREAD,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {useStockRights} from "./stock-who-may";
+import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,REQUISITION_LINES,RETURN_RIGHT,UNREAD,itemIdentity,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,SETTING_SOURCES,settingOptions,toOptions,type Opt} from "./stock-form-options";
 import {askOnce,listRows} from "./stock-lists";
 import {gapWords} from "./stock-start";
@@ -91,8 +92,12 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
+ /** Edit item: a corrected name or category is its own step of the service, with its own command; the category comes from the same fixed list. */
+ const editItem=page==="items"&&form.id==="edititem";const [identityCommand]=useState(uuidV4);const identitySaved=useRef(false);
  /** New requisition: who has no department of their own names the one that pays here, so that the request goes to its approver at once. */
  const newReq=page==="purchase-requisitions"&&form.id==="newpr";const [payers,setPayers]=useState<Opt[]|null>(null);
+ /** New requisition: the lines added after the two drawn ones (item 3, item 4 and so on). */
+ const [moreLines,setMoreLines]=useState(0);
  /** Who may not ask the stores for goods has no department there: the question is not sent, only to be refused. */
  const asks=useCapabilities("operations",[newReq?"m22:request":null]),mayAsk=asks.can("m22:request"),asking=asks.phase==="loading";
  useEffect(()=>{if(!newReq||asking)return;let live=true;
@@ -115,12 +120,25 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   value:prefill[f.k],
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),
-  options:reasons&&f.k===reasonKey?reasons:page==="items"&&f.k==="cond"?f.opts?.map(([en,frw])=>[en,/°C/.test(en)?storageWords(en,cold,fr):fr?frw:en] as [string,string]):f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
+  options:reasons&&f.k===reasonKey?reasons:page==="items"&&f.k==="cond"?f.opts?.map(([en,frw])=>[en,/°C/.test(en)?storageWords(en,cold,fr):fr?frw:en] as [string,string]):editItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
   // An empty list says so and where it is filled; it is normal in a new hospital.
-  hint:f.source&&!(newItem&&f.k==="cs")&&loaded[f.source]?.length===0&&emptyHint(f.source,!!loaded["unread:"+f.source],fr)||(f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined)}));
- if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
+  hint:f.source&&!((newItem||editItem)&&f.k==="cs")&&loaded[f.source]?.length===0&&emptyHint(f.source,!!loaded["unread:"+f.source],fr)||(f.source&&!((newItem||editItem)&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined)}));
+ if((newItem||editItem)&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
  // The service cannot tell from a reason of the hospital whether the stock goes up or down: the person says it.
  if(reasons&&form.id==="newadj")fields.push({name:"dir",label:fr?"Le stock":"The stock",type:"select",required:true,options:[["DECREASE",fr?"Diminue":"Goes down"],["INCREASE",fr?"Augmente":"Goes up"]]});
+ if(newReq&&moreLines>0){
+  // Added lines stand after the second item, before the reason; they are picked and written as the two drawn lines are.
+  const at=fields.findIndex(f=>f.name==="price2")+1,items=loaded.items,empty=items?.length===0&&emptyHint("items",!!loaded["unread:items"],fr)||undefined;
+  fields.splice(at||fields.length,0,...Array.from({length:moreLines},(_,i)=>i+3).flatMap((n):FieldSpec[]=>[
+   {name:"item"+n,label:(fr?"Article ":"Item ")+n,type:"select",options:items,hint:empty},
+   {name:"packs"+n,label:fr?`Colis d’achat de l’article ${n}`:`Purchase packs of item ${n}`,type:"number"},
+   {name:"price"+n,label:fill(fr?`Prix estimé par colis de l’article ${n}, {currency}`:`Estimated price per pack of item ${n}, {currency}`),type:"number"}]));
+ }
+ /** Add a line, take the last one away: a requisition holds as many items as are needed, up to what the service takes. */
+ const lineButtons=newReq?<p className="fnote" data-requisition-lines="">
+  <button type="button" className="button-secondary b" disabled={moreLines+2>=REQUISITION_LINES} onClick={()=>setMoreLines(n=>n+1)}><Plus aria-hidden="true"/><span>{fr?"Ajouter une ligne":"Add line"}</span></button>{" "}
+  {moreLines>0&&<button type="button" className="button-secondary b" onClick={()=>setMoreLines(n=>n-1)}><X aria-hidden="true"/><span>{fr?`Retirer la ligne ${moreLines+2}`:`Remove line ${moreLines+2}`}</span></button>}{" "}
+  <span>{fr?`${moreLines+2} lignes ; une ligne laissée vide n’est pas envoyée.`:`${moreLines+2} lines; a line left empty is not sent.`}</span></p>:undefined;
  if(payers?.length)fields.push({name:"centre",label:fr?"Service qui paie":"Department that pays",type:"select",required:true,options:payers});
  const sources=[...new Set(form.fields.map(f=>f.source).filter(Boolean))] as string[];
  const why=fr?"ce formulaire ne peut pas encore être enregistré"+(sources.length?" ; listes non lues : "+sources.map(s=>SOURCE[s][1]).join(", "):"")+"."
@@ -153,17 +171,23 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
     // A number that cannot be read is named, with the way to write it.
     if(typeof req==="string"&&req.startsWith(UNREAD))return numberUnread(lang,fields.find(f=>UNREAD+f.name===req)?.label??"",true);
     if(typeof req==="string")return wireSay(req,fr);
+    // Edit item: the corrected name or category first. Saved once; a second press after a later refusal does not send it again.
+    if(editItem&&!identitySaved.current){
+     const identity=itemIdentity(v,row??{});
+     if(typeof identity==="string")return wireSay(identity,fr);
+     if(identity){await call(OFFICE_ITEMS+wid+"/identity",{method:"POST",body:{...identity,commandId:identityCommand}});identitySaved.current=true;onSaved?.();}
+    }
     // Sent on its own line: inside "wire.after?.( … )" the save was skipped for every form without an "after", and the window closed as if it had worked.
     sent=true;const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});unanswered.current=undefined;const left=wire.after?.(answer);
     // Something is still to be done: the form stays open to say so. Pressing again repeats the same command, which the service recognises.
     onSaved?.();if(left)return left[fr?1:0];onClose();return null;
-   }catch(e){if(newItem&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);
+   }catch(e){if((newItem||editItem)&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);
     const code=e instanceof OperationsError?e.message:"operations_unavailable";
     // Sent, but no readable answer: it may be saved. The same command is sent again, so a second press never saves it twice.
     if(sent&&NO_ANSWER.has(code)){unanswered.current=version;return wireSay("answer_unread",fr);}
     unanswered.current=undefined;return wireSay(code,fr);}
   };
-  return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
+  return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} notice={lineButtons} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
  }
  return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={fill(fr?form.fr:form.en)} intro={[...notes,(fr?"Pas encore disponible : ":"Not available yet: ")+why].join(" ")}
   fields={fields} ok={okWord} close={fr?"Fermer":"Close"} notConnected={why} onClose={onClose}/></Dw7>;
@@ -171,7 +195,10 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
 
 /** What the web answers when the service was asked but its answer did not come back or could not be read. */
 const NO_ANSWER:ReadonlySet<string>=new Set(["operations_answer_lost","operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
-const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
+const OFFICE_ITEMS="M22/stores/office/items/";
+const WIRE_MSG:Record<string,[string,string]>={item_not_read:["The item could not be read whole: close this form, open the item again and correct the name there.","L’article n’a pas pu être lu en entier : fermez ce formulaire, rouvrez l’article et corrigez le nom."],
+ stale_version:["Somebody else changed this item in the meantime: close this form and open the item again.","Quelqu’un d’autre a modifié cet article entre-temps : fermez ce formulaire et rouvrez l’article."],item_on_two_lines:["The same item is on two lines: write it once, with all its packs.","Le même article est sur deux lignes : écrivez-le une seule fois, avec tous ses colis."],
+ invalid_lines:["A line cannot be read: check the item, the packs and the price of each line, and that no item is written twice.","Une ligne ne peut pas être lue : vérifiez l’article, les colis et le prix de chaque ligne, et qu’aucun article n’est écrit deux fois."],department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
  reported_to_required:["Name the authority.","Indiquez l’autorité."],outcome_required:["Write the outcome.","Indiquez la conclusion."],
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],
  capability_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
@@ -206,7 +233,7 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
  /** Forms the page already draws elsewhere (its head or its cards): not repeated here. */
  omit?:readonly string[];onSaved?:()=>void}){
  /** On a requisition's comparison the drawn "Choose" sits on each quotation row (QuoteRows), not in the bar. */
- const may=useCapabilities("operations",stockForms(page,record).map(f=>FORM_RIGHT[page+"/"+f.id]));
+ const may=useStockRights(stockForms(page,record).map(f=>FORM_RIGHT[page+"/"+f.id]));
  const list=stockForms(page,record).filter(f=>may.can(FORM_RIGHT[page+"/"+f.id])!==false&&!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
  const quotes=record&&page==="quotations"&&typeof row?.itemId==="string"?<QuoteRows itemId={row.itemId} lang={lang} row={row}/>:null;
  const steps=record||omit?.includes("steps")?[]:PAGE_STEPS[page]??[];
@@ -225,7 +252,7 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
 const listedSupplier=():DrawnForm|undefined=>{const f=(STOCK_FORMS.suppliers??[]).find(x=>x.id==="newsup");return f&&{...f,id:"listedsup",fields:f.fields.filter(x=>x.k!=="n")};};
 /** One drawn form behind its own button, for the page head and the cards the drawing puts a button in. Nothing is drawn for an unknown form. */
 export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,title,start}:{title?:string;/** Opens at once. */start?:boolean;page:string;id:string;lang:Lang;label:string;primary?:boolean;row?:WireRow;refText?:string;onSaved?:()=>void}){
- const [open,setOpen]=useState(!!start);const form=page==="suppliers"&&id==="listedsup"?listedSupplier():(STOCK_FORMS[page]??[]).find(f=>f.id===id);const right=FORM_RIGHT[page+"/"+id],may=useCapabilities("operations",[right]);
+ const [open,setOpen]=useState(!!start);const form=page==="suppliers"&&id==="listedsup"?listedSupplier():(STOCK_FORMS[page]??[]).find(f=>f.id===id);const right=FORM_RIGHT[page+"/"+id],may=useStockRights([right]);
  if(!form||may.can(right)===false)return null;
  const I=iconOf(form.en);
  return <><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} onClick={()=>setOpen(true)}><I aria-hidden="true" strokeWidth={2}/><span>{label}</span></button>

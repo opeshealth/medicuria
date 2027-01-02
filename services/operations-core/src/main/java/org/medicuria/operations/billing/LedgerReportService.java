@@ -440,33 +440,132 @@ public class LedgerReportService {
   });
  }
 
- // ------------------------------------------------------------------ locked months (V514)
+ // ------------------------------------------------------------------ locked months (V514, V1880)
+ private static final String MONTH_SECOND="month_lock_second_person";
+ private boolean locked(OperationWorkflow.Actor a,String period){
+  Long n=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=? AND reopened_at IS NULL",Long.class,a.cell(),a.facility(),period);
+  return n!=null&&n>0;
+ }
  /** Refuses a posting dated in a locked month. Call inside the command, before anything is written. */
  private void assertPeriodOpen(OperationWorkflow.Actor a,LocalDate day){
   String period=String.format("%04d-%02d",day.getYear(),day.getMonthValue());
-  Long n=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=?",Long.class,a.cell(),a.facility(),period);
-  if(n!=null&&n>0)throw BillingException.conflict("period_locked:"+period);
+  if(locked(a,period))throw BillingException.conflict("period_locked:"+period);
  }
- /** Locked months, newest first. */
- public Map<String,Object> periods(OperationWorkflow.Actor a){
-  a.require("m19:read");
-  return core.scoped(a,()->Map.of("items",core.jdbc.queryForList(
-   "SELECT period,note,locked_by AS \"lockedBy\",locked_at::text AS \"lockedAt\" FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? ORDER BY period DESC LIMIT 120",
-   a.cell(),a.facility())));
- }
- /** Locks one month (YYYY-MM) for good: manual journals, reversals and transfers dated in it are refused from now on. */
- public Map<String,Object> lockPeriod(Cmd c,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:post");
-  Body b=Body.of(raw,"period","note");
+ private static UUID periodId(OperationWorkflow.Actor a,String period){return UUID.nameUUIDFromBytes((a.facility()+"|"+period).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+ private static String periodOf(Body b){
   String period=b.text("period",7);
   if(!period.matches("[0-9]{4}-(0[1-9]|1[0-2])"))throw BillingException.bad("invalid_period");
-  return core.command(c,BillingCore.fingerprint("ledger.period.lock","period",period,"body",new TreeMap<>(raw)),()->{
-   try{
-    core.jdbc.update("INSERT INTO "+S+"m19_ledger_periods(cell_id,facility_id,period,note,locked_by) VALUES(?,?,?,?,?)",
-     a.cell(),a.facility(),period,b.optText("note",240),a.actor());
+  return period;
+ }
+ /**
+  * The months that were locked, newest first ({@code locked} false: opened again), the steps asked for them, and what this person may do:
+  * {@code canLock} says whether their job is one the hospital picked (month_lock_by), {@code canDecide} on a step whether they may confirm it
+  * (picked, and not the person who asked).
+  */
+ public Map<String,Object> periods(OperationWorkflow.Actor a){
+  a.require("m19:read");
+  return core.scoped(a,()->{
+   boolean may=MoneyHands.may(core,a,MoneyHands.MONTH);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",core.jdbc.queryForList(
+    "SELECT period,note,locked_by AS \"lockedBy\",locked_at::text AS \"lockedAt\",(reopened_at IS NULL) AS locked,reopened_by AS \"reopenedBy\",reopened_at::text AS \"reopenedAt\" "+
+    "FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? ORDER BY period DESC LIMIT 120",a.cell(),a.facility()));
+   out.put("steps",core.jdbc.queryForList(
+    "SELECT step_id::text AS \"stepId\",period,kind,reason,status,asked_by AS \"askedBy\",asked_at::text AS \"askedAt\",(asked_by=?) AS \"askedByMe\",decided_by AS \"decidedBy\","+
+    "decided_at::text AS \"decidedAt\",decision_note AS \"decisionNote\",(status='ASKED' AND asked_by<>? AND ?::boolean) AS \"canDecide\" "+
+    "FROM "+S+"m19_period_lock_steps WHERE cell_id=? AND facility_id=? ORDER BY asked_at DESC,step_id LIMIT 60",a.actor(),a.actor(),may,a.cell(),a.facility()));
+   out.put("canLock",may);
+   out.put("pickedJobs",MoneyHands.picked(core,a,MoneyHands.MONTH));
+   out.put("secondPerson",FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",MONTH_SECOND)==1);
+   return out;
+  });
+ }
+ private UUID askStep(OperationWorkflow.Actor a,String period,String kind,String reason){
+  UUID step=UUID.randomUUID();
+  try{
+   core.jdbc.update("INSERT INTO "+S+"m19_period_lock_steps(cell_id,facility_id,step_id,period,kind,reason,asked_by) VALUES(?,?,?,?,?,?,?)",a.cell(),a.facility(),step,period,kind,reason,a.actor());
+  }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("period_step_waiting");}
+  return step;
+ }
+ /** Confirms the step and carries it out in the same transaction; the database lets the month change only with its confirmed step (V1880). */
+ private void carryOut(Cmd c,UUID step,String period,String kind,String reason,String note){
+  OperationWorkflow.Actor a=c.actor();
+  core.jdbc.update("UPDATE "+S+"m19_period_lock_steps SET status='CONFIRMED',decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE cell_id=? AND facility_id=? AND step_id=?",
+   a.actor(),note,a.cell(),a.facility(),step);
+  if("LOCK".equals(kind)){
+   // A month that was opened again is locked again on its own row; a month never locked gets its row.
+   int again=core.jdbc.update("UPDATE "+S+"m19_ledger_periods SET note=?,locked_by=?,locked_at=clock_timestamp(),lock_step_id=?,reopened_by=NULL,reopened_at=NULL,reopen_step_id=NULL "+
+    "WHERE cell_id=? AND facility_id=? AND period=? AND reopened_at IS NOT NULL",reason,a.actor(),step,a.cell(),a.facility(),period);
+   if(again==0)try{
+    core.jdbc.update("INSERT INTO "+S+"m19_ledger_periods(cell_id,facility_id,period,note,locked_by,lock_step_id) VALUES(?,?,?,?,?,?)",a.cell(),a.facility(),period,reason,a.actor(),step);
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("period_already_locked");}
-   core.event(c,"LEDGER_PERIOD",UUID.nameUUIDFromBytes((a.facility()+"|"+period).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"LOCKED",null,"LOCKED",null,Map.of("period",period));
+   core.event(c,"LEDGER_PERIOD",periodId(a,period),"LOCKED",null,"LOCKED",null,Map.of("period",period,"stepId",step.toString()));
+  }else{
+   int n=core.jdbc.update("UPDATE "+S+"m19_ledger_periods SET reopened_by=?,reopened_at=clock_timestamp(),reopen_step_id=? WHERE cell_id=? AND facility_id=? AND period=? AND reopened_at IS NULL",
+    a.actor(),step,a.cell(),a.facility(),period);
+   if(n==0)throw BillingException.conflict("period_not_locked");
+   core.event(c,"LEDGER_PERIOD",periodId(a,period),"REOPENED","LOCKED","OPEN",null,Map.of("period",period,"stepId",step.toString(),"reason",reason));
+  }
+ }
+ /**
+  * Locks one month (YYYY-MM): manual journals, reversals and transfers dated in it are refused from then on. The person holds one of the jobs the
+  * hospital picked (month_lock_by). While month_lock_second_person is 1 (shipped) the lock waits until another picked person confirms it
+  * ({@code waiting} true, with the step); at 0 it is locked at once.
+  */
+ public Map<String,Object> lockPeriod(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:read");
+  Body b=Body.of(raw,"period","note");
+  String period=periodOf(b),note=b.optText("note",240);
+  return core.command(c,BillingCore.fingerprint("ledger.period.lock","period",period,"body",new TreeMap<>(raw)),()->{
+   MoneyHands.require(core,a,MoneyHands.MONTH);
+   if(locked(a,period))throw BillingException.conflict("period_already_locked");
+   UUID step=askStep(a,period,"LOCK",note);
+   core.event(c,"LEDGER_PERIOD",periodId(a,period),"LOCK_ASKED",null,"ASKED",null,Map.of("period",period,"stepId",step.toString()));
+   if(FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",MONTH_SECOND)==1)return Map.of("period",period,"locked",false,"waiting",true,"stepId",step.toString());
+   carryOut(c,step,period,"LOCK",note,null);
    return Map.of("period",period,"locked",true);
+  });
+ }
+ /**
+  * Asks to open a locked month again, with the reason. It always waits for another picked person (no setting lifts this). What was posted and
+  * the statements already issued stay as they are; once opened, entries dated in the month are accepted again until it is locked again.
+  */
+ public Map<String,Object> reopenPeriod(Cmd c,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:read");
+  Body b=Body.of(raw,"period","reason");
+  String period=periodOf(b),reason=b.text("reason",240);
+  return core.command(c,BillingCore.fingerprint("ledger.period.reopen","period",period,"body",new TreeMap<>(raw)),()->{
+   MoneyHands.require(core,a,MoneyHands.MONTH);
+   if(!locked(a,period))throw BillingException.conflict("period_not_locked");
+   UUID step=askStep(a,period,"REOPEN",reason);
+   core.event(c,"LEDGER_PERIOD",periodId(a,period),"REOPEN_ASKED","LOCKED","ASKED",null,Map.of("period",period,"stepId",step.toString(),"reason",reason));
+   return Map.of("period",period,"locked",true,"waiting",true,"stepId",step.toString());
+  });
+ }
+ /** Another picked person confirms (CONFIRM) or refuses (REFUSE, with a note) a step that waits; never the person who asked. */
+ public Map<String,Object> decidePeriodStep(Cmd c,UUID stepId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:read");
+  Body b=Body.of(raw,"decision","note");
+  String decision=b.text("decision",8),note=b.optText("note",240);
+  if(!decision.equals("CONFIRM")&&!decision.equals("REFUSE"))throw BillingException.bad("invalid_decision");
+  if(decision.equals("REFUSE")&&note==null)throw BillingException.bad("reason_required");
+  return core.command(c,BillingCore.fingerprint("ledger.period.step","id",stepId,"body",new TreeMap<>(raw)),()->{
+   MoneyHands.require(core,a,MoneyHands.MONTH);
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT period,kind,reason,status,asked_by FROM "+S+"m19_period_lock_steps WHERE cell_id=? AND facility_id=? AND step_id=? FOR UPDATE",a.cell(),a.facility(),stepId);
+   if(rows.isEmpty())throw BillingException.notFound("not_found");
+   Map<String,Object> r=rows.getFirst();
+   String period=(String)r.get("period"),kind=(String)r.get("kind");
+   if(!"ASKED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
+   if(a.actor().equals(r.get("asked_by")))throw BillingException.denied("maker_checker_violation");
+   if(decision.equals("REFUSE")){
+    core.jdbc.update("UPDATE "+S+"m19_period_lock_steps SET status='REFUSED',decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE cell_id=? AND facility_id=? AND step_id=?",
+     a.actor(),note,a.cell(),a.facility(),stepId);
+    core.event(c,"LEDGER_PERIOD",periodId(a,period),kind+"_REFUSED","ASKED","REFUSED",null,Map.of("period",period,"stepId",stepId.toString()));
+    return Map.of("period",period,"stepId",stepId.toString(),"status","REFUSED","locked",locked(a,period));
+   }
+   if("LOCK".equals(kind)&&locked(a,period))throw BillingException.conflict("period_already_locked");
+   carryOut(c,stepId,period,kind,(String)r.get("reason"),note);
+   return Map.of("period",period,"stepId",stepId.toString(),"status","CONFIRMED","locked","LOCK".equals(kind));
   });
  }
 
@@ -512,9 +611,25 @@ public class LedgerReportService {
   * more than it holds, and the expected cash of the shift falls. Without one, cash comes from what was already counted
   * ({@link CashDrawer#countedCashHolds}). The database checks accounts and drawer too (V1326).
   */
- public Map<String,Object> transferMoney(Cmd c,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
-  Body b=Body.of(raw,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId","feeMinor");
+ public Map<String,Object> transferMoney(Cmd c,Map<String,Object> raw){return transferMoney(c,raw,false);}
+ /**
+  * Who may move money: a person whose job the hospital picked (cash_banking_by). The counted cash of a closed shift is banked by the cashier of
+  * that shift or by a person who approves shifts (m19:shift_approve). Call inside the scoped transaction.
+  */
+ void mayMove(OperationWorkflow.Actor a,UUID closedShiftId){
+  MoneyHands.require(core,a,MoneyHands.BANKING);
+  if(closedShiftId==null||a.permissions().contains("m19:shift_approve"))return;
+  Long mine=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? AND cashier_id=?",Long.class,a.cell(),a.facility(),closedShiftId,a.actor());
+  if(mine==null||mine==0)throw BillingException.denied("shift_of_another_cashier");
+ }
+ /**
+  * {@code asked}: the transfer was asked by this person and approved by another (CorrectionRequestService), so who may move was checked when it
+  * was asked. {@code closedShiftId}: a bank deposit of the counted cash of that CLOSED shift, once per shift and never more than was counted (V1880).
+  */
+ Map<String,Object> transferMoney(Cmd c,Map<String,Object> raw,boolean asked){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:read");
+  Body b=Body.of(raw,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId","closedShiftId","feeMinor");
+  UUID closedShiftId=b.optUuid("closedShiftId");
   String kind=b.text("kind",20),from=b.code("fromAccountCode"),to=b.code("toAccountCode"),cur=b.currency("currency"),ref=b.text("reference",160);
   UUID shiftId=b.optUuid("shiftId");
   long amount=b.minor("amountMinor");
@@ -523,8 +638,10 @@ public class LedgerReportService {
   if(!List.of("BANK_DEPOSIT","INTERNAL_TRANSFER","PETTY_CASH").contains(kind))throw BillingException.bad("invalid_kind");
   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
   if(from.equals(to))throw BillingException.bad("same_account");
+  if(closedShiftId!=null&&(shiftId!=null||!"BANK_DEPOSIT".equals(kind)))throw BillingException.bad("invalid_closedShiftId");
   LocalDate today=LocalDate.now(zone(a));
   return core.command(c,BillingCore.fingerprint("treasury.transfer","body",new TreeMap<>(raw)),()->{
+   if(!asked)mayMove(a,closedShiftId);
    assertPeriodOpen(a,today);
    for(String code:List.of(from,to)){
     Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",Long.class,a.cell(),a.facility(),code);
@@ -538,7 +655,20 @@ public class LedgerReportService {
     if(sh.isEmpty())throw BillingException.conflict("open_shift_required");
     if(!cash)throw BillingException.conflict("drawer_holds_cash_only");
     CashDrawer.takeOut(core,a,cur,amount);
-   }else if(cash)CashDrawer.countedCashHolds(core,a,from,cur,amount);
+   }
+   if(closedShiftId!=null){
+    // The shift is locked so that two people banking it at once meet here; the unique index refuses the second in any case.
+    List<Map<String,Object>> sh=core.jdbc.queryForList("SELECT status,currency,counted_cash_minor FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? FOR UPDATE",a.cell(),a.facility(),closedShiftId);
+    if(sh.isEmpty())throw BillingException.notFound("shift_not_found");
+    if(!"CLOSED".equals(sh.getFirst().get("status")))throw BillingException.conflict("shift_not_closed");
+    if(!cash)throw BillingException.conflict("drawer_holds_cash_only");
+    if(!cur.equals(sh.getFirst().get("currency").toString().trim()))throw BillingException.conflict("shift_currency_mismatch");
+    Long done=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_treasury_transfers WHERE cell_id=? AND facility_id=? AND banked_shift_id=?",Long.class,a.cell(),a.facility(),closedShiftId);
+    if(done!=null&&done>0)throw BillingException.conflict("shift_already_banked");
+    if(amount>((Number)sh.getFirst().get("counted_cash_minor")).longValue())throw BillingException.conflict("more_than_counted");
+   }
+   // Asked after the shift itself, so that a shift still open is named as the reason.
+   if(shiftId==null&&cash)CashDrawer.countedCashHolds(core,a,from,cur,amount);
    String feeAcc=null;
    if(fee>0){
     feeAcc=String.valueOf(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bank_charges_account"));
@@ -548,17 +678,19 @@ public class LedgerReportService {
    UUID id=UUID.randomUUID();
    List<Line> lines=fee>0?List.of(new Line(to,amount-fee,0),new Line(feeAcc,fee,0),new Line(from,0,amount)):List.of(new Line(to,amount,0),new Line(from,0,amount));
    UUID journal=core.post(a,"TREASURY_TRANSFER","TREASURY_TRANSFER",id,cur,null,lines);
-   core.jdbc.update("INSERT INTO "+S+"m19_treasury_transfers(cell_id,facility_id,transfer_id,kind,from_account_code,to_account_code,amount_minor,currency,reference,shift_id,journal_id,moved_by,fee_minor,fee_account_code) "+
-    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,kind,from,to,amount,cur,ref,shiftId,journal,a.actor(),fee,feeAcc);
-   core.event(c,"TREASURY_TRANSFER",id,"MOVED",null,"MOVED","m19.treasury_transfer.moved",Map.of("kind",kind,"fromAccountCode",from,"toAccountCode",to,"amountMinor",amount,"feeMinor",fee,"currency",cur,"journalId",journal.toString()));
+   core.jdbc.update("INSERT INTO "+S+"m19_treasury_transfers(cell_id,facility_id,transfer_id,kind,from_account_code,to_account_code,amount_minor,currency,reference,shift_id,journal_id,moved_by,fee_minor,fee_account_code,banked_shift_id) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,kind,from,to,amount,cur,ref,shiftId,journal,a.actor(),fee,feeAcc,closedShiftId);
+   Map<String,Object> moved=new LinkedHashMap<>(Map.of("kind",kind,"fromAccountCode",from,"toAccountCode",to,"amountMinor",amount,"feeMinor",fee,"currency",cur,"journalId",journal.toString()));
+   if(closedShiftId!=null)moved.put("bankedShiftId",closedShiftId.toString());
+   core.event(c,"TREASURY_TRANSFER",id,"MOVED",null,"MOVED","m19.treasury_transfer.moved",moved);
    return Map.of("transferId",id.toString(),"journalId",journal.toString(),"kind",kind,"amountMinor",amount,"currency",cur);
   });
  }
  /** Recent treasury transfers (deposit slips and petty-cash vouchers print from these rows). */
  public Map<String,Object> transfers(OperationWorkflow.Actor a){
   a.require("m19:read");
-  return core.scoped(a,()->Map.of("items",core.jdbc.queryForList(
-   "SELECT transfer_id::text AS \"transferId\",kind,from_account_code AS \"fromAccountCode\",to_account_code AS \"toAccountCode\",amount_minor AS \"amountMinor\",fee_minor AS \"feeMinor\",fee_account_code AS \"feeAccountCode\",currency,reference,shift_id::text AS \"shiftId\",journal_id::text AS \"journalId\",moved_at::text AS \"movedAt\" "+
+  return core.scoped(a,()->Map.of("canMove",MoneyHands.may(core,a,MoneyHands.BANKING),"pickedJobs",MoneyHands.picked(core,a,MoneyHands.BANKING),"items",core.jdbc.queryForList(
+   "SELECT transfer_id::text AS \"transferId\",kind,from_account_code AS \"fromAccountCode\",to_account_code AS \"toAccountCode\",amount_minor AS \"amountMinor\",fee_minor AS \"feeMinor\",fee_account_code AS \"feeAccountCode\",currency,reference,shift_id::text AS \"shiftId\",banked_shift_id::text AS \"bankedShiftId\",journal_id::text AS \"journalId\",moved_at::text AS \"movedAt\" "+
    "FROM "+S+"m19_treasury_transfers WHERE cell_id=? AND facility_id=? ORDER BY moved_at DESC,transfer_id LIMIT 200",a.cell(),a.facility())));
  }
 

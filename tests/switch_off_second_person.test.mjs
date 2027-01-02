@@ -45,9 +45,11 @@ test("a check of the laboratory is finished by the second person with the same c
  for(const bad of [null,{},{...now,version:undefined},{...now,choicesAsked:[{key:"x",field:"__proto__",asked:true}]}])assert.deepEqual(labWaiting(bad,k=>[k,k]),[]);
 });
 test("the laboratory asks for the same checks in the service, the database and the register",()=>{
- const java=read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java"),sql=read("services/clinical-core/db/migration/V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql");
+ const java=read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java"),sql=read("services/clinical-core/db/migration/V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql")
+  // V1643 writes the list again with one line more (lab.manualEntryWhenQcFailed): the lines of V1590 stay, so the two files together name each check once more.
+  +read("services/clinical-core/db/migration/V1643__m11_typed_result_after_a_failed_control.sql").split("CREATE OR REPLACE FUNCTION clinical_second_person_flags")[1].split("\n").filter(l=>l.includes("lab.manualEntryWhenQcFailed")).join("\n");
  const inJava=[...java.matchAll(/new Choice\("([^"]+)", "(\w+)", (true|false),/g)].map(m=>[m[1],m[2],m[3]]),inSql=[...sql.matchAll(/\('([^']+)', 'lab_settings_versions', '\w+', (true|false), (?:true|false)\)/g)].map(m=>[m[1],m[2]]);
- assert.equal(inJava.length,11);assert.deepEqual(inJava.map(x=>[x[0],x[2]]).sort(),inSql.sort());
+ assert.equal(inJava.length,12);assert.deepEqual(inJava.map(x=>[x[0],x[2]]).sort(),inSql.sort());
  const settings=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")),names=JSON.parse(read("apps/web/lib/facility-configuration/rule-names.json"));
  for(const [key,field] of inJava){const s=settings.find(x=>x.key===key);assert.equal(s.web.valuePath,field,key);assert.equal(s.web.write.secondPersonFrom,field+"_waits",key);assert.equal(names[key].length,2,key);}
 });

@@ -43,9 +43,15 @@ function EmergencyAccess({w}:{w:Director}){
   if(people instanceof Map&&/^[0-9a-f]{8}$/i.test(r)){const fit=[...people].filter(([id])=>id.toLowerCase().startsWith(r.toLowerCase()));if(fit.length===1)return fit[0][1];}
   return personName(ref);};
  const cols=[tr("Who","Qui"),tr("When","Quand"),tr("Record","Dossier"),tr("Review","Revue"),""];
+ // The list of this card is the director's own right. Somebody else at this desk who may not read it does not see the card; when the hospital picked
+ // their job to review (m33.emergencyAccess.reviewJobs) the card leads them to the review page, which the identity service opens for them.
+ if(emergency==="denied")return reviewer?<Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc">
+  <p className="fnote" data-emergency-reviewer-only="">{tr("The hospital chose your job to review emergency accesses. They are listed on the review page.","L’hôpital a choisi votre poste pour revoir les accès d’urgence. Ils sont listés sur la page de revue.")}</p>
+  <Btn icon={Eye} label={tr("Review","Revoir")} href={screenPath("M33-S07")}/>
+ </Card>:null;
  return <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc">
   {emergency===null?<Busy/>
-   :emergency==="denied"||emergency==="unavailable"
+   :emergency==="unavailable"
    ?<NcTable cols={cols} why={tr("The emergency accesses could not be read.","Les accès d’urgence n’ont pas pu être lus.")}/>
    :emergency.items.length===0?<Empty>{tr("No emergency access recorded.","Aucun accès d’urgence enregistré.")}</Empty>
    :<><Table cols={cols}
@@ -93,6 +99,8 @@ export function qualityPage(w:Director){
  const categoryWord=(code:string)=>INCIDENT_CATEGORIES.find(c=>c.code===code)?.[L]??whatOf(code,L);
  const CPL:Record<string,[string,string,"ok"|"warn"|"off"]>={OPEN:["Open","Ouverte","warn"],ASSIGNED:["Assigned","Confiée","warn"],ANSWERED:["Answered","Répondue","ok"],
   CLOSED:["Closed","Close","off"]};
+ /** The state of a complaint in words, as its pill says it: for the printed list. */
+ const cplWord=(c:GovRow)=>{const w=CPL[String(c.state)];return w?tr(w[0],w[1]):whatOf(String(c.state),L);};
  const cplPill=(c:GovRow)=>{const w=CPL[String(c.state)];
   return <Pill tone={w?.[2]??"warn"} icon={w&&w[2]!=="warn"?Check:Clock}>{w?tr(w[0],w[1]):whatOf(String(c.state),L)}</Pill>;};
  const CPL_FROM:Record<string,[string,string]>={PATIENT:["Patient","Patient"],FAMILY:["Family","Famille"],VISITOR:["Visitor","Visiteur"],STAFF:["Staff","Personnel"],
@@ -166,7 +174,10 @@ export function qualityPage(w:Director){
    <Head icon={PAGE.quality.icon} title={PAGE.quality[L]}
     sub={tr("Incidents, complaints and every emergency access to a record.","Incidents, réclamations et accès d’urgence.")}>
     <Btn primary icon={Plus} label={tr("Report an incident","Signaler un incident")} onClick={form_("incident")}/>{more("quality")}</Head>
-   <Card title={tr("Incidents","Incidents")} id="qu-inc">
+   {/* "Print list" stands in the head of each list and prints the lines as they are shown (searched, sorted), through the one print preview (doc). */}
+   <Card title={tr("Incidents","Incidents")} id="qu-inc" extra={<Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!incRows.length}
+    onClick={()=>doc(tr("Incidents","Incidents"),<DocTable head={[tr("Incident","Incident"),tr("When","Quand"),tr("Level","Gravité"),tr("State","État")]}
+     rows={incRows.map(i=>[(i.number?incidentNo({number:i.number})+" · ":"")+i.description.slice(0,160),showTime(i.occurredAt),levelWord(i.severity),incidentWord(i)])}/>)}/>}>
     {incidents===null?<Busy/>
      :incidents==="denied"
      ?<StateMessage kind="denied" message={tr("You do not have access to the incident list.","Vous n’avez pas accès à la liste des incidents.")} lang={L}/>
@@ -179,7 +190,10 @@ export function qualityPage(w:Director){
       {listBar("inc",incRows.length,incAll.length)}
       {incRows.length===0?<Empty>{tr("Nothing matches.","Rien ne correspond.")}</Empty>:<Table cols={incidentCols} rows={incRows.map(incidentRow)}/>}
       {incAll.length>=INCIDENTS_READ&&<p className="fnote">{tr("The latest "+INCIDENTS_READ+" reports are read here.","Les "+INCIDENTS_READ+" derniers signalements sont lus ici.")}</p>}</>}</Card>
-   <Card title={tr("Complaints","Réclamations")} id="qu-cpl" extra={<RegisterComplaint lang={L==="fr"?"fr":"en"} onSaved={reread}/>}>
+   <Card title={tr("Complaints","Réclamations")} id="qu-cpl" extra={<><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!Array.isArray(complaints)||!complaints.length}
+    onClick={()=>Array.isArray(complaints)&&doc(tr("Complaints","Réclamations"),<DocTable head={[tr("Complaint","Réclamation"),tr("From","De"),tr("Received","Reçue"),tr("State","État")]}
+     rows={complaints.map(c=>[[String(c.code??""),String(c.subject??"")].filter(Boolean).join(" · "),cplFrom(c),showTime(String(c.createdAt??"")),cplWord(c)])}/>)}/>
+    <RegisterComplaint lang={L==="fr"?"fr":"en"} onSaved={reread}/></>}>
     {Array.isArray(complaints)
      ?(complaints.length===0?<Empty>{tr("No complaint registered.","Aucune réclamation enregistrée.")}</Empty>
       :<Table cols={cplCols}
@@ -190,7 +204,9 @@ export function qualityPage(w:Director){
    </Card>
    <EmergencyAccess w={w}/>
    <PatientNotes tr={tr} personName={personName}/>
-   {allowedModule("M34.activity")&&<Card title={tr("Activity log","Journal d’activité")} id="qu-act">
+   {/* The director's menu has its own line "Activity log" (28 December 2026), and a page never repeats the sidebar: the card stays for the acting
+       director, whose menu has no such line. */}
+   {role!=="director"&&allowedModule("M34.activity")&&<Card title={tr("Activity log","Journal d’activité")} id="qu-act">
     <p>
      {tr("Who did what in every department: sign-ins, records opened, orders, medicines, money and access.",
       "Qui a fait quoi dans chaque service : connexions, dossiers ouverts, demandes, médicaments, argent et accès.")}

@@ -8,18 +8,26 @@
  */
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {ArrowLeft,ArrowRight,Boxes,History,PencilLine,Pill as PillIcon,Plus,Save,SlidersHorizontal} from "lucide-react";
+import {ArrowLeft,ArrowRight,BookOpen,Boxes,History,PencilLine,Pill as PillIcon,Plus,Printer,Save,SlidersHorizontal} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {BOOK_PAGE,PHARMACY_UNIT,askingUnits,failure,getDepartmentBook,getDepartmentStock,getRequestUnits,medicineUnits,recordDepartmentStock,setDepartmentArticle,
  type DepartmentStockItem,type DepartmentStockMovement,type MovementKind,type RequestUnit} from "../../lib/stock-requests/api";
 import {ActionProblem,Done,LoadProblem,NoUnit,PageHead,Pill,css,cx,useCommand,useDates,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
+import {printStockList} from "../stock-office/StockHeadActions";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {DEPARTMENT_STOCK_TEXT,changeText,noteNeeded,type ByHand} from "../../lib/stock-requests/department-stock-text";
 
 const REQUESTS="/workforce/stock-requests";
 const BY_HAND:ByHand[]=["USED","RETURNED","EXPIRED","ADJUSTED"];
+/** The papers of this page, through the one print engine (letterhead, date, who printed). */
+const PAPER={en:{list:"Print list",book:"Print book",listTitle:(d:string)=>"Department stock: "+d,bookTitle:(d:string)=>"Department stock book: "+d,bookOf:(a:string,d:string)=>"Stock book of "+a+": "+d,
+  unit:"Unit",level:"Reorder level",mark:"Low",low:"LOW",none:"NONE",toCount:"to count",notAll:(n:number)=>`This paper holds the ${n} most recent lines; earlier lines are on the screen.`,failed:"The book could not be read to its end: nothing was printed. Try again.",reading:"Reading the book…"},
+ fr:{list:"Imprimer la liste",book:"Imprimer le livre",listTitle:(d:string)=>"Stock du service : "+d,bookTitle:(d:string)=>"Livre de stock du service : "+d,bookOf:(a:string,d:string)=>"Livre de stock de "+a+" : "+d,
+  unit:"Unité",level:"Seuil de commande",mark:"Bas",low:"BAS",none:"VIDE",toCount:"à compter",notAll:(n:number)=>`Ce papier porte les ${n} lignes les plus récentes ; les lignes plus anciennes sont à l’écran.`,failed:"Le livre n’a pas pu être lu jusqu’au bout : rien n’a été imprimé. Réessayez.",reading:"Lecture du livre…"}} as const;
+/** The most pages of the book read for one paper (each BOOK_PAGE lines). */
+const BOOK_PAGES_ON_PAPER=40;
 
 export function DepartmentStock(){
  const {lang,t}=useStockText();
@@ -98,6 +106,27 @@ export function DepartmentStock(){
   const line=await run(["book",unit,article.itemKey,kind,amount,words??""].join("|"),id=>recordDepartmentStock(unit,{itemKey:article.itemKey,kind,quantity:amount,note:words,commandId:id}));
   if(line){setOpen(null);setDone(w.saved(article.name,line.balanceAfter,article.unit));load();}
  }
+ const p=PAPER[lang];const [printing,setPrinting]=useState(false);
+ /** The list on paper: every article the department holds (not only those shown), with its unit, what is held, the reorder level and the low mark. */
+ const printList=()=>printStockList({title:p.listTitle(unitName),lang,cols:[w.article,p.unit,w.holding,p.level,p.mark],
+  rows:items.map(i=>[i.name,i.unit||"—",changeText(i.quantity).replace("+",""),i.reorderLevel==null?"—":String(i.reorderLevel),[i.quantity<=0?p.none:i.low?p.low:"",i.toCount?p.toCount:""].filter(Boolean).join(", ")||"—"])});
+ /** The book on paper: the history of the open article, or of the whole department, read to its end before it is printed. */
+ async function printBook(){
+  const asked=wanted.current,article=only;setPrinting(true);setProblem(null);
+  try{
+   const lines:DepartmentStockMovement[]=[],known=new Set<string>();let whole=false;
+   for(let page=0;page<BOOK_PAGES_ON_PAPER&&!whole;page++){
+    const got=await getDepartmentBook(unit,{itemKey:article,offset:lines.length});
+    for(const m of got)if(!known.has(m.movementId)){known.add(m.movementId);lines.push(m);}
+    whole=got.length<BOOK_PAGE;
+   }
+   if(wanted.current!==asked)return;
+   const name=article?items.find(i=>i.itemKey===article)?.name??"":"";
+   printStockList({title:article?p.bookOf(name,unitName):p.bookTitle(unitName),lang,note:whole?undefined:p.notAll(lines.length),
+    cols:[w.whenCol,w.article,w.what,w.change,w.after,w.by,w.note],
+    rows:lines.map(m=>[when(m.recordedAt),m.name,w.kinds[m.kind],changeText(m.quantity)+(m.unit?" "+m.unit:""),changeText(m.balanceAfter).replace("+","")+(m.unit?" "+m.unit:""),who(m.actorId),[m.reference,about(m)].filter(Boolean).join(" · ")||"—"])});
+  }catch(e){setProblem(failure(e));}finally{setPrinting(false);}
+ }
  const tone=(k:MovementKind)=>k==="RECEIVED"?"good" as const:k==="USED"?"info" as const:k==="ADJUSTED"||k==="CORRECTED"?"warning" as const:"neutral" as const;
  /** What the last column says of a line: the request of a delivery, the dose that wrote the line with its patient, what the book lacked, the note. */
  const about=(m:DepartmentStockMovement)=>{
@@ -117,6 +146,9 @@ export function DepartmentStock(){
    {units.state==="ok"&&askingUnits(units.value).length>0&&stockOn&&<Link className={cx("button-primary",css.btn)} href={REQUESTS+"/new"} data-department-stock-request><Plus aria-hidden="true"/>{w.ask}</Link>}
    {/* Medicines are asked for on the requests page, and only by a department the hospital lets ask (M22 medicine_request_units); the pharmacy asks on its own page. */}
    {units.state==="ok"&&medicineUnits(units.value).some(u=>u.unitCode===unit&&u.unitCode!==PHARMACY_UNIT)&&stockOn&&<Link className={cx("button-secondary",css.btn)} href={REQUESTS+"#department-medicines"} data-department-stock-medicines><PillIcon aria-hidden="true"/>{w.askMedicine}</Link>}
+   {/* The two papers of the page: the list of what is held, and the book (of the open article, else of the whole department). */}
+   <button type="button" className={cx("button-secondary",css.btn)} disabled={held.state!=="ok"||items.length===0} aria-haspopup="dialog" onClick={printList} data-department-stock-print-list><Printer aria-hidden="true"/>{p.list}</button>
+   <button type="button" className={cx("button-secondary",css.btn)} disabled={printing||book.state!=="ok"||book.value.length===0} aria-haspopup="dialog" onClick={()=>void printBook()} data-department-stock-print-book><BookOpen aria-hidden="true"/>{printing?p.reading:p.book}</button>
   </PageHead>
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
   <Done message={done}/>

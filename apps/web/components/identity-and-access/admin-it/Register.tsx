@@ -7,7 +7,8 @@
 import {useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
+import dynamic from "next/dynamic";
+import {useContext,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {printRegister} from "../../print/print-register";
 import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
@@ -15,7 +16,9 @@ import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
 import {showTime} from "../../../lib/facility-profile";
 import {pageOf} from "../../../lib/list-output";
-import {useMayRead} from "../../../lib/app-shell/viewer-access";
+import {ViewerAccess,useMayRead} from "../../../lib/app-shell/viewer-access";
+import {PLANNING} from "../../../lib/identity-and-access/admin-it/planning";
+import {ServerShownAbove} from "../../reliability/ui";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,listColumns,readerWords,registerText,savedWord,stepLabel,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/who-decides";
@@ -33,6 +36,19 @@ import {useAuthorities,useMayWork} from "./use-work";
 import css from "./admin-it.module.css";
 
 type Dlg=FormSpec|null;
+/* The server and the links between services, on the drawn Service health page only: read when that page is opened. */
+const HealthPanels=dynamic(()=>import("../../reliability/HealthPanels").then(m=>m.HealthPanels));
+
+/** A planning register says at its top that nothing else reads it, and where the real thing is made, with a button to each of those pages. */
+function PlanningNotice({page,lang}:{page:string;lang:"en"|"fr"}){
+ const access=useContext(ViewerAccess),plan=PLANNING[page];
+ if(!plan)return null;
+ const open=plan.open.filter(l=>access?.[l.area]!=="role");
+ return <div data-planning-register="">
+  <div className={css.nc} role="note"><Ico name="info"/><div><b>{lang==="fr"?"Registre de planification":"Planning register"}</b><span>{bi(plan.say,lang)}</span></div></div>
+  {open.length>0&&<div className={"cx-row "+css.planOpen}>{open.map(l=><Link key={l.href} className="button-secondary b" href={l.href}><Ico name={l.icon}/><span>{bi(l.label,lang)}</span></Link>)}</div>}
+ </div>;
+}
 
 /**
  * The drawing's second-person rule on screen: a step marked "second" is shown disabled, with "Another person must do this.", to the person
@@ -66,12 +82,12 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   if(page==="templates"&&mayForm("form.templates.create")){router.push(screenPath("M31-S02")+"?forms=open");return;}
   const form=opens("create");if(form){form("create");return;}
   const make=binding?.create;if(!make&&working){working("create");return;}const noteOnly=make?.recordOnly;
-  setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f,...(make?.add??[])],load:make?.load,
-  intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):undefined,
+  setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f.filter(f=>!make?.without?.includes(f.k)),...(make?.add??[])],load:make?.load,
+  intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):bi(make?.about,lang)||undefined,
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:noteOnly?t.noted:t.done}:{ok:false as const,code:r.code};}:undefined}));};
  const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!(a.id):!binding?.acts?.[a.id]&&working?working(a.id):setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
   done:binding?.acts?.[a.id]?.recordOnly?t.noted:undefined,
-  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
+  subject:row.title,fields:binding?.acts?.[a.id]?.instead??a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. A correction changes no value,
     so it is called a note and asks only for what was wrong. */
  const [trailVersion,setTrailVersion]=useState(0);
@@ -128,7 +144,8 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
   {forms.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
  </Dw15>
- {below}
+ {/* The Health screen opened below the drawn page leaves out what the drawn page already shows. */}
+ {page==="health"?<ServerShownAbove.Provider value={true}>{below}</ServerShownAbove.Provider>:below}
  </>;
 }
 
@@ -157,12 +174,15 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
   {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
   {/* A device is added by enrolling it: that form lives on its own page. */}
   {page==="devices"&&canCreate(SPEC.screens.enrolments,role)&&<Btn primary label={bi([SPEC.screens.enrolments.create!.en,SPEC.screens.enrolments.create!.fr],lang)} icon="plus" onClick={()=>router.push(pageHref("enrolments"))}/>}
-  {s.tools.map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
+  {/* A drawn tool is a button only when a service carries it out (bindings: tools). The two that none does, Explore logs and traces and View API
+      catalogue, opened a form whose Confirm could never be pressed: they are not shown. */}
+  {s.tools.filter(x=>BINDINGS[page]?.tools?.[x.id]).map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
   <OlderFormsButton lang={lang}/>
  </>;
  const ready=phase==="ready";
  return <>
   <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
+  <PlanningNotice page={page} lang={lang}/>
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
   {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
@@ -172,6 +192,8 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
   {ready&&page==="audit"&&<p className="fnote">{lang==="fr"?"Cette page montre les 100 dernières écritures. Une recherche vide ici ne prouve rien : pour chercher plus loin, ouvrez ":"This page shows the latest 100 entries. Finding nothing here proves nothing: to search further back, open "}
    <Link className="lnk" href="/workforce/activity-log">{lang==="fr"?"le journal d’activité":"the activity log"}</Link>.</p>}
   {ready&&page==="templates"&&<UsualTemplates lang={lang} onDone={()=>void data.reloadAll()}/>}
+  {/* Nothing posts to the health board on a one-hospital installation: the server, its disk and certificate, and the links between services are what this page can truly show. */}
+  {page==="health"&&phase!=="forbidden"&&phase!=="signin"&&<HealthPanels/>}
   {ready&&page==="backups"&&<LiveHandRuns locale={lang} asked={forms.asked} onEnded={()=>void data.reload()}/>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>

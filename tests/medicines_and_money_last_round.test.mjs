@@ -31,7 +31,8 @@ test("taking them back works in the order 1395, then 1394",()=>{
 test("the storekeeper stops the use of a batch; ending it and correcting the stock stay with others",()=>{
  const s=read(ops+"StockOfficeService.java"),f=read(ops+"StockOfficeFormsService.java");
  for(const m of ["startRecall","startQuarantine","startExcursion"])assert.match(s,new RegExp(m+"\\([^{]*\\{\\s+requireHold\\(a\\);"),m);
- assert.match(s,/closeRecall\([^{]*\{\s+a\.require\("m22:adjust"\)/);
+ // Who ends it is the hospital's pick of jobs (stock_decision_approvers), asked before anything is read or written.
+ assert.match(s,/closeRecall\([^{]*\{\s+(?:\/\/[^\n]*\n\s+)?var a = StockApprovers\.decider\(store, jdbc, who, StockApprovers\.DECISION\);/);
  assert.match(f,/HOLDS = Set\.of\("QUARANTINE", "BATCH_RECALL"\)/);
  assert.match(f,/case "QUARANTINE" -> office\.startQuarantine/);
 });

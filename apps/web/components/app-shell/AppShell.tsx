@@ -9,6 +9,7 @@ import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
+import {conditionsOf,forgetNavConditions,hiddenByCondition,readNavConditions} from "../../lib/app-shell/nav-conditions.mjs";
 import jobCards from "../../lib/job-cards.json";
 import {homePath as roleHomePath,homeArea,roleHomes,sameView,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -83,8 +84,10 @@ const ROLE_MENUS=roleNav.roles as unknown as Record<string,{name?:string;groups:
 /* setting: a drawn item a hospital setting can hide (for example m01.reception.stockRequestsScreen): read from "read" ({settings:[{key,value}]}),
  * hidden while its value equals hideWhen; shown when the setting cannot be read, which is the registered default. Hides only, grants nothing. */
 /* showWhen: the opposite rule, for an item the drawing hides by default: shown only while the value equals showWhen, hidden while unread. */
+/* when: a line only for whoever the hospital picked (lib/app-shell/nav-conditions.mjs): a named condition the server answers for this person, asked
+ * after the first paint and kept for the session; hidden until it is answered yes. Hides only, grants nothing. */
 type DrawnItemSetting={key:string;hideWhen?:string;showWhen?:string;read:string};
-type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical"|"pharmacyQueue";match?:"exact";gap?:number;setting?:DrawnItemSetting};
+type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical"|"pharmacyQueue";match?:"exact";gap?:number;setting?:DrawnItemSetting;when?:string};
 /** after: items the drawing places below Help (the 13 December drawings end with "Stock requests"); the same rules as section items. */
 /** place: the line the drawing puts under the hospital in the top bar (cashier, billing and finance drawing: Cashier, Billing and insurance, Finance).
  * bar: a drawing's own top bar (pharmacy drawing): the white logo on a full-height sidebar, a wide search with a barcode button, the bell, a hospital
@@ -434,7 +437,19 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // a hosted server, or a setting that could not be read, stays plain "Online". The server reads it with the person, so the word is right at once.
  const onPremises=state.person?state.person.onPremises===true:menuSettings["m01.facility.installationType"]==="ON_PREMISES";
  const connectionWord=!online?t.offline:onPremises?t.onlineLocal:t.online;
- const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&(item.setting.showWhen!==undefined?menuSettings[item.setting.key]!==item.setting.showWhen:menuSettings[item.setting.key]===item.setting.hideWhen);
+ // Lines for whoever the hospital picked (DrawnItem.when): asked when the browser is idle after the first paint, once per person; hidden until answered yes.
+ const [whenAnswers,setWhenAnswers]=useState<{person:string;answers:Record<string,boolean>}|null>(null);
+ const whenNames=state.signedIn&&drawn?conditionsOf(drawn).join("\n"):"",whenPerson=state.signedIn?state.staffId??null:null;
+ useEffect(()=>{
+  if(!whenNames||!whenPerson)return;
+  let live=true;
+  const ask=()=>{void readNavConditions(whenNames.split("\n"),whenPerson).then(answers=>{if(live)setWhenAnswers({person:whenPerson,answers});});};
+  const idle=typeof window.requestIdleCallback==="function"?window.requestIdleCallback(ask,{timeout:2000}):null,timer=idle===null?window.setTimeout(ask,0):null;
+  return()=>{live=false;if(idle!==null)window.cancelIdleCallback(idle);if(timer!==null)window.clearTimeout(timer);};
+ },[whenNames,whenPerson]);
+ // An answer belongs to the person it was asked for: after another sign-in in the same tab the lines stay hidden until that person is answered.
+ const navWhen=whenAnswers&&whenAnswers.person===whenPerson?whenAnswers.answers:null;
+ const hiddenBySetting=(item:DrawnItem)=>hiddenByCondition(item,navWhen)||!!item.setting&&(item.setting.showWhen!==undefined?menuSettings[item.setting.key]!==item.setting.showWhen:menuSettings[item.setting.key]===item.setting.hideWhen);
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.
@@ -593,7 +608,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const receptionist=useMemo(()=>reception?{name:personName,job:titleLine}:null,[reception,personName,titleLine]);
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.
- const forgetSession=()=>{forgetSearchWords();try{sessionStorage.removeItem(SCOPE_STORE);window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
+ const forgetSession=()=>{forgetSearchWords();forgetNavConditions();try{sessionStorage.removeItem(SCOPE_STORE);window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
  // Screen lock (doctor and nurse drawings): the lock button and the idle timer cover the screen and keep the sign-in; the person's own
  // PIN unlocks it (checked by the staff sign-in service). Where that is not configured, the button falls back to the session-lock screen.
  const [locked,setLocked]=useState(false);

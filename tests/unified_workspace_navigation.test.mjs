@@ -265,7 +265,7 @@ const RIGHT_LINES={"M25.request":["Transport requests",["R01","R02","R03","R04",
  "M06.limits":["Alert limits",["R40"]],"M18.read":["Patient portal",["R37"]],"M23.report":["Report a fault",["R06","R07","R57"]]};
 const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]),["programmes","available"],
  // Finer rights a drawn line can name as its area (module-status.mjs).
- ...["M34.exports","M34.holds","pharmacy.adminRequests","gov.confirmEntry","M10.maternity","M22.request",...Object.keys(RIGHT_LINES)].map(id=>[id,"available"])]);
+ ...["M34.exports","M34.holds","M34.activity","pharmacy.adminRequests","gov.confirmEntry","M10.maternity","M22.request",...Object.keys(RIGHT_LINES)].map(id=>[id,"available"])]);
 const sectionLabels=rail=>[...rail.matchAll(/<div data-menu-section="[^"]*"[^>]*><p class="sideLabel">([^<]*)<\/p>/g)].map(m=>m[1]);
 const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&#x27;","'").replaceAll("&amp;","&"));
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
@@ -279,7 +279,8 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
    const rail=sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:profile}}));
    assert.match(rail,new RegExp('data-role-menu="'+profile+'" data-drawn-menu'));
    assert.deepEqual(sectionLabels(rail),plan.sections.filter(s=>s.en).map(s=>s[language]),profile+" "+language+": drawn section titles");
-   assert.deepEqual(drawnItems(rail),[...plan.sections.flatMap(s=>s.items.filter(i=>!i.setting?.showWhen).map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
+   assert.deepEqual(drawnItems(rail),[...// A line for whoever the hospital picked ("when") stays hidden until the server answers yes: it is not in the first render.
+   plan.sections.flatMap(s=>s.items.filter(i=>!i.setting?.showWhen&&!i.when).map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
    assert.equal(/data-shell-help/.test(rail),plan.help,profile+": Help at the foot only where drawn");
    assert.doesNotMatch(rail,/<button(?![^>]*>[\s\S]*data-phone-tools)[^>]*data-shell-all-areas/,"All my pages is in the account menu, not on the sidebar");
@@ -298,8 +299,9 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // and Stock requests is drawn below it.
  assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
  const financeRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-FINANCEMANAGER"}}));
- assert.deepEqual(sectionLabels(financeRail),["Finance","Insurance","Books"]);
- assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help","Stock requests","Approval queue","Recall and quarantine"]);
+ // Finance audit F7: Patient accounts is in the menu, and the billing pages stand under "Billing" instead of "Insurance".
+ assert.deepEqual(sectionLabels(financeRail),["Finance","Billing","Insurance","Books"]);
+ assert.deepEqual(drawnItems(financeRail),["Approvals","Patient accounts","Invoices","Receipts & refunds","My shift","Price list","Cover & permission","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help","Stock requests","Approval queue","Recall and quarantine"]);
  // The finance manager holds no right to ask the stores for goods: the line is not offered, because its page would refuse (27 December 2026).
  const {"M22.request":asks,...noRequests}=allAvailable();
  assert.ok(!drawnItems(sidebar(render({statuses:noRequests,extra:{roleProfile:"JOB-FINANCEMANAGER"}}))).includes("Stock requests")&&asks==="available");
@@ -309,7 +311,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  // Owner decision, 16 Dec 2026: the billing officer has no claims work even when insurance is on; the insurance officer has it.
  const billingRail=drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
  // Billing setup is not in the officer's drawing: the job proposes prices and set-up (m19:config) and had no other way to the page (22 December 2026).
- assert.deepEqual(billingRail,["Patient accounts","Charges","Invoices","Price list","Reports","Billing setup","Help","Stock requests"]);
+ assert.deepEqual(billingRail,["Patient accounts","Charges","Invoices","Approvals","Price list","Reports","Billing setup","Help","Stock requests"]);
  // A drawn item this session may not open is not shown (a menu grants nothing).
  const narrow=drawnItems(sidebar(render({statuses:{M05:"available"},extra:{roleProfile:"R01"}})));
  assert.ok(narrow.includes("Consultations")&&!narrow.includes("Ward & beds"),narrow.join());
@@ -360,23 +362,23 @@ const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a
 // The director and the administrators see all staff and beds (owner, 22 December 2026).
 const SEE_ALL=["Staff list","Beds and wards","Former system records"],// 24 December 2026: the eight registers drawing 15 gives the director, with the two pages where something waits for them; and a line for every page the
 // administrator's rights already opened.
- DIRECTOR_REGISTERS=["Configuration changes","Access reviews","Data erasure requests","Module competency","Audit evidence exports","Retention, holds and disposal","Recovery","IT incidents"],
- ADMIN_ADDED=["Requests from the pharmacy","Employment record","Audit search","Prices","Insurance payers and plans","Hospital catalogues"],
+ DIRECTOR_REGISTERS=["Configuration changes","Access reviews","Emergency access review","Data erasure requests","Module competency","Audit evidence exports","Retention, holds and disposal","Recovery","IT incidents"],
+ ADMIN_ADDED=["Requests from the pharmacy","Employment record","Audit search","Prices","Insurance payers and plans","Hospital catalogues","Opening stock"],
  IT_ADDED=["Message templates","System checks before opening","Move a site to another system","System settings","System activity log"],
- OWNER_EXTRA={R38:[...SEE_ALL,"All registers",...DIRECTOR_REGISTERS,"Document template approval","New hospital set-up"],R39:[...SEE_ALL,...ADMIN_ADDED],R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
+ OWNER_EXTRA={R38:[...SEE_ALL,"All registers",...DIRECTOR_REGISTERS,"Document template approval","New hospital set-up","Activity log","Backups","Opening stock"],R39:[...SEE_ALL,...ADMIN_ADDED],R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
 test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
  const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Control panel","Settings","Notifications","Help"];
  const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));
  const job=labels(nav.drawn["JOB-ITADMINISTRATOR"]);
  assert.deepEqual(job,[...admin.filter(l=>!foot.includes(l)),...engineer,...IT_ADDED,...foot.filter(l=>l!=="Settings")]);
  assert.equal(new Set(job).size,job.length,"no line twice");
- for(const language of ["en","fr"])assert.deepEqual(drawnItems(sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:"JOB-ITADMINISTRATOR"}}))),nav.drawn["JOB-ITADMINISTRATOR"].sections.flatMap(s=>s.items.map(i=>i[language])),language);
+ for(const language of ["en","fr"])assert.deepEqual(drawnItems(sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:"JOB-ITADMINISTRATOR"}}))),nav.drawn["JOB-ITADMINISTRATOR"].sections.flatMap(s=>s.items.filter(i=>!i.when).map(i=>i[language])),language);
 });
 test("the administrator's menus have headings and lose no line; the director has the drawn registers as one group (24 December 2026)",()=>{
  const heads=key=>nav.drawn[key].sections.map(s=>s.en),items=(key,head)=>nav.drawn[key].sections.find(s=>s.en===head).items.map(i=>i.en);
  assert.deepEqual(heads("R39"),["People and access","Hospital set-up","Documents",null]);
  assert.deepEqual(heads("JOB-ITADMINISTRATOR"),["People and access","Hospital set-up","Documents","Systems and devices",null]);
- assert.deepEqual(items("R38","Administration registers").slice(0,8),DIRECTOR_REGISTERS);
+ assert.deepEqual(items("R38","Administration registers").slice(0,DIRECTOR_REGISTERS.length),DIRECTOR_REGISTERS);
  for(const key of ["R38","R39","JOB-ITADMINISTRATOR"])for(const s of nav.drawn[key].sections){
   assert.equal(!!s.en,!!s.fr);
   for(const i of s.items){assert.ok(i.en&&i.fr&&i.icon,key+" "+i.en);assert.ok(source.includes(i.icon)||readFileSync(path.join(root,"apps/web/components/app-shell/drawn-icons.mjs"),"utf8").includes(i.icon),key+": icon "+i.icon);}
@@ -452,7 +454,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
   assert.ok(row,file+": role "+role+" is in the drawing's menu table");
   const drawing=row.slice(prefix.length).replace(/\s*\|\s*$/,"").replace(/ \(\d+\)/g,"");
   // The drawing as it opens (the .html) wins over its INTEGRATION.md where they differ (INTEGRATOR-GUIDE.md): the table of 15 lacks one item the drawing has.
-  const extra=[...plan.sections.flatMap(x=>x.items.filter(i=>RIGHT_LINES[i.area]).map(i=>i.en)),...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??OWNER_EXTRA[Object.keys(OWNER_EXTRA).find(k=>nav.drawn[k]===plan)]??[]),...SEE_ALL.filter(l=>plan.sections.some(x=>x.items.some(i=>i.en===l)))];
+  const extra=[...plan.sections.flatMap(x=>x.items.filter(i=>RIGHT_LINES[i.area]||i.when&&!drawing.includes(i.en)).map(i=>i.en)),...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??OWNER_EXTRA[Object.keys(OWNER_EXTRA).find(k=>nav.drawn[k]===plan)]??[]),...SEE_ALL.filter(l=>plan.sections.some(x=>x.items.some(i=>i.en===l)))];
   // One control panel for the director and the administrators (owner, 26 December 2026, drawing 23): the drawn settings line keeps its place and has the new name.
   const drawnName=l=>l==="Control panel"?(file==="12-director"?"Hospital settings":"Settings"):l;
   assert.equal([plan.home.en,...plan.sections.flatMap(s=>s.items.map(i=>drawnName(i.en)))].filter(label=>!extra.includes(label)).join(", "),drawing,profile+": the menu is the drawing's, in order");
@@ -462,7 +464,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
    const html=render({language,statuses:allAvailable(),extra:{roleProfile:profile}}),rail=sidebar(html);
    assert.match(rail,new RegExp('data-role-menu="'+profile+'" data-drawn-menu'),profile);
    assert.match(html,/<div class="shell"[^>]*data-drawn-set="b"/,profile+": the shell carries the drawn set");
-   assert.deepEqual(drawnItems(rail),plan.sections.flatMap(s=>s.items.filter(shown).map(i=>i[language])),profile+" "+language+": drawn items in the drawn order");
+   assert.deepEqual(drawnItems(rail),plan.sections.flatMap(s=>s.items.filter(i=>shown(i)&&!i.when).map(i=>i[language])),profile+" "+language+": drawn items in the drawn order");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
    assert.doesNotMatch(rail,/data-shell-help|data-shell-all-areas/,profile);
   }

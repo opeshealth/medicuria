@@ -55,6 +55,7 @@ const READS=[
  [/^diagnoses\/proxy\/settings\/work-by-job$/,["authority:read","authority:work_by_job"],C+"facility/PractitionerRegistryJdbc.java"," workByJob(",'if(!a.capabilities().contains(JOB_SETTING_RIGHT))need(a,"authority:read")'],
  [/^hospital-settings\/proxy\/workflow-rules$/,[RULES,"clinical:record_access_rule"],C+"workflowrules/WorkflowRules.java"," view(","!a.capabilities().contains(CHANGE)&&!a.capabilities().contains(RECORD_ACCESS)"],
  [/^hr\/proxy\/facility-settings$/,["m24:roster_read","m24:settings_manage"],HR+"FacilitySettings.java","view(Actor a)","if(!a.has(Perm.SETTINGS_MANAGE))a.require(Perm.ROSTER_READ)"],
+ [/^hr\/proxy\/director-stand-ins$/,["m24:settings_manage"],HR+"StandInService.java","Map<String,Object> list(Actor a","requireNames(a)"],
  [/^hr\/proxy\/shift-templates$/,["m24:roster_read","m24:settings_manage"],HR+"TimeService.java","templates(Actor a)","!a.has(Perm.ROSTER_READ)&&!a.has(Perm.SETTINGS_MANAGE)"],
  [/^hr\/proxy\/rule-sets$/,["m24:payroll_read","m24:rules_manage","m24:rules_approve","m24:settings_manage"],HR+"PayrollService.java","listRuleSets(Actor a)","!a.has(Perm.SETTINGS_MANAGE)&&!a.has(Perm.RULES_MANAGE)&&!a.has(Perm.RULES_APPROVE)"],
  [/^identity-and-access\/workforce\/settings$/,["m33:settings_manage"],"staff-signin/src/main/java/org/medicuria/signin/AdminSettingsController.java","","authorizeSetter(auth, actor, facility"],

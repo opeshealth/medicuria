@@ -191,11 +191,17 @@ const READS=Object.freeze({
  "read.offlineSettings":["offline",["m38:sync_read"]],
  "read.hospitalSettings":["operations",["m29:settings_manage"]],
  "read.restrictedSpecialty":["specialty",["m17:restricted_specialty"]],
- // The Health ID links (OHN) of a patient: the reception lists ask only when the job holds this right.
- "read.healthIds":["programmes",["programmes:identity:read"]],
+ // The Health ID links (OHN) of a patient: the reception lists ask only when the job holds one of these rights. The desk's own narrow right
+ // (programmes:healthid:read) reads only while the hospital's setting programmes.reception_reads_health_id is on; the service then answers
+ // "shown":false instead of refusing, so the page shows a dash.
+ "read.healthIds":["programmes",["programmes:identity:read","programmes:healthid:read"]],
+ // How many records are linked to a Health ID (the chart of the reception reports): the full right only. The desk's narrow right does not count records.
+ "read.healthIdCounts":["programmes",["programmes:identity:read"]],
  // The insurance cover of the patient in front of the person (card facts), and the hospital's list of insurers.
  "read.patientCover":["insurance",["m20:read","m20:cover_read"]],
  "read.insurers":["insurance",["m20:read"]],
+ // The registration desk records a cover itself while the hospital's setting reception_records_cover is on (the service answers whether it is).
+ "read.coverDesk":["insurance",["m20:cover_record_desk"]],
  // Adding an insurer and changing its rules. The finance manager puts an insurer in use and does not add one.
  "read.insurerAdd":["insurance",["m20:configure"]],
  // Approving a rule somebody else added: the second person, the finance manager in the standard set-up.

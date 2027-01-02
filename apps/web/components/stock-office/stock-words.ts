@@ -29,7 +29,7 @@ const WORDS:Record<string,[string,string]>={
  ADJUST:["Adjusted","Ajustement"],TRANSFER_OUT:["Transfer out","Transfert, départ"],TRANSFER_IN:["Transfer in","Transfert, arrivée"],
  RETURN_RESTOCKED:["Return put back in stock","Retour remis en stock"],RETURN_DISPOSED:["Return destroyed","Retour détruit"],
  INCREASE:["Added","Ajout"],DECREASE:["Removed","Retrait"],
- COUNT_VARIANCE:["Count variance","Écart d’inventaire"],DAMAGE:["Damaged","Endommagé"],LOSS:["Loss","Perte"],LOST:["Lost","Perdu"],FOUND:["Found","Retrouvé"],DATA_CORRECTION:["Data correction","Correction de données"],EXPIRED_WRITE_OFF:["Expired, written off","Périmé, sorti du stock"],
+ COUNT_VARIANCE:["Count variance","Écart d’inventaire"],OPENING_BALANCE:["Opening stock","Stock d’ouverture"],DAMAGE:["Damaged","Endommagé"],LOSS:["Loss","Perte"],LOST:["Lost","Perdu"],FOUND:["Found","Retrouvé"],DATA_CORRECTION:["Data correction","Correction de données"],EXPIRED_WRITE_OFF:["Expired, written off","Périmé, sorti du stock"],
  // suppliers, contracts, documents, urgency
  SUPPLIER_DRAFT:["Waiting for approval","En attente d’approbation"],SUPPLIER_QUALIFIED:["Approved","Approuvé"],SUPPLIER_SUSPENDED:["Suspended","Suspendu"],
  RUNNING:["Running","En cours"],ENDING_SOON:["Ending soon","Bientôt échu"],ENDED:["Ended","Terminé"],EXPIRING_SOON:["Expires soon","Expire bientôt"],VALID:["Valid","Valide"],
@@ -102,3 +102,13 @@ export function batchChips(r:Fact):number[]{
 export const matchStateOf=(r:Fact):string=>String(r.matchState??r.matchstate??"");
 /** The drawn chips of an invoice: 1 to match, 2 matched, 3 does not match. The service compares the amounts with the hospital's tolerance: they are not compared again here. */
 export const invoiceChips=(r:Fact):number[]=>[matchStateOf(r)==="MATCHED"?2:matchStateOf(r)==="DIFFERENCE"?3:1];
+/**
+ * A purchase is stored under a title the service writes in English ("Requisition: Gloves +2", "Reorder: 3 item(s) below reorder level").
+ * Its fixed words are said in the reader's language; the name of the item stays as written. Any other title is left as it is.
+ */
+export function purchaseTitle(v:unknown,lang:"en"|"fr"):string{
+ const s=typeof v==="string"?v:"";
+ const low=/^Reorder: (\d+) item\(s\) below reorder level$/.exec(s);
+ if(low){const n=Number(low[1]);return lang==="fr"?`Réapprovisionnement : ${n} article${n>1?"s":""} sous le seuil de commande`:`Reorder: ${n} item${n===1?"":"s"} below reorder level`;}
+ return lang==="fr"?s.replace(/^Requisition: /,"Demande d’achat : "):s;
+}

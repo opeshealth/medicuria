@@ -58,7 +58,7 @@ test("the technician's Inventory and Procurement open the pharmacy's drawn pages
  const pharmacist=roleNav.drawn["JOB-PHARMACIST"].sections.flatMap(x=>x.items).find(i=>i.ids?.includes("M22-S01"));
  assert.equal(of("M22-S01").length,1);
  for(const k of ["en","fr","href","area"])assert.equal(of("M22-S01")[0][k],pharmacist[k],k);
- assert.equal(of("M21-S01")[0].en,"Procurement");
+ assert.equal(of("M21-S01")[0].en,"Request medicines from the store");
  assert.deepEqual(pharmacyRoute("M21-S01",{}),{page:"procurement"});
  assert.deepEqual(pharmacyRoute("M22-S01",{}),{page:"inventory"});
  // No address is kept back from the drawn pages for this job: the exception that opened the general forms is gone.
@@ -72,7 +72,9 @@ test("the technician's Inventory and Procurement open the pharmacy's drawn pages
 test("the technician still reaches the drawn purchase requisitions, from a worded button that needs the right to write one",()=>{
  for(const p of ["m21:read","m21:create"])assert.ok(held("pharmtech","operations").includes(p),p);
  const page=read("apps/web/components/stores/PharmacyMedicineRequests.tsx");
- assert.match(page,/useCapabilities\("operations",\["m21:create"\]\)/);
+ assert.match(page,/rights=useStockRights\(\[RAISES\]\),buys=/);
+ // The hospital picks who raises a requisition; the right to write one answers when the stores could not be asked.
+ assert.match(read("apps/web/components/stock-office/stock-who-may.ts"),/\[RAISES\]:"m21:create"/);
  assert.match(page,/buys&&<B icon=\{FilePlus\} href="\/workforce\/procurement\/purchase-requisitions">\{say\("Purchase requisitions","Demandes d’achat"\)\}/);
  // The page's own gate: procurement must be open to the job, which it is for a holder of any procurement right.
  assert.match(read("apps/web/components/stock-office/StockPageRoute.tsx"),/statuses\[area\];\n if\(access==="role"\|\|access==="off"\)redirect/);

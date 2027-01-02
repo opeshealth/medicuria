@@ -159,6 +159,8 @@ public class CashierService {
     // The drawer's day in full (drawing 12, daily closing): cash in, cash paid out (refunds, deposits given back, supplier bills) and cash handed on.
     RECEIVED+"+"+DEPOSITS+" AS \"cashReceivedMinor\","+DEPOSITS+" AS \"cashDepositsMinor\","+REFUNDS+"+"+DEPOSIT_REFUNDS+"+"+BILLS+" AS \"cashPaidOutMinor\","+
     REFUNDS+"+"+DEPOSIT_REFUNDS+" AS \"cashRefundsMinor\","+BILLS+" AS \"cashBillsMinor\","+MOVED+" AS \"cashMovedMinor\","+TO_BANK+" AS \"cashToBankMinor\","+
+    // The counted cash of the closed shift that was carried to the bank afterwards (V1880: once per shift); null while it was not.
+    "(SELECT t.amount_minor FROM medicuria_operations.m19_treasury_transfers t WHERE t.cell_id=s.cell_id AND t.facility_id=s.facility_id AND t.banked_shift_id=s.shift_id) AS \"bankedMinor\","+
     // The hospital's own day, so a drawer closed after midnight UTC is not counted on the day before.
     "(s.closed_at AT TIME ZONE ?::text)::date::text AS \"closingDay\" "+
     "FROM (SELECT n.*,row_number() OVER(ORDER BY n.opened_at,n.shift_id) AS shift_no FROM medicuria_operations.m19_shifts n WHERE n.cell_id=? AND n.facility_id=?) s "+
@@ -166,7 +168,7 @@ public class CashierService {
     "ORDER BY "+(period?"s.closed_at":"s.opened_at")+" DESC LIMIT ?",zone,a.cell(),a.facility(),status,status,span.from(),span.from(),span.until(),span.until(),period?PERIOD_SHIFTS+1:100);
    if(rows.size()>PERIOD_SHIFTS)throw BillingException.conflict("period_too_long");
    Map<UUID,List<Map<String,Object>>> taken=taken(a,rows.stream().filter(r->!"CLOSED".equals(r.get("status"))).map(r->r.get("shiftId").toString()).toList());
-   boolean second=secondPersonCloses(a);
+   boolean second=secondPersonCloses(a),banker=MoneyHands.may(core,a,MoneyHands.BANKING);
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
@@ -183,6 +185,13 @@ public class CashierService {
     m.put("mine",mine);
     m.put("canSubmit",mine&&"OPEN".equals(st)&&a.permissions().contains("m19:cashier"));
     m.put("canClose",!"CLOSED".equals(st)&&(mine?!second:a.permissions().contains("m19:shift_approve")));
+    // Banking the counted cash of a closed shift: a person whose job the hospital picked (cash_banking_by), the cashier of the shift or a
+    // person who approves shifts, once. The reason a closed button shows is said (LedgerReportService.transferMoney checks it again).
+    if("CLOSED".equals(st)){
+     String closed=r.get("bankedMinor")!=null?"ALREADY_BANKED":r.get("countedCashMinor")==null||((Number)r.get("countedCashMinor")).longValue()<=0?"NOTHING_COUNTED"
+      :!banker?"NOT_PICKED":!mine&&!a.permissions().contains("m19:shift_approve")?"OTHER_CASHIER":null;
+     m.put("canBank",closed==null);m.put("bankClosedReason",closed);
+    }
     out.add(m);
    }
    return out;
@@ -626,6 +635,69 @@ public class CashierService {
    answer.put("today",today.toString());answer.put("days",days);answer.put("timeZone",tz);answer.put("currencies",new ArrayList<>(out.values()));
    return answer;
   });
+ }
+ /**
+  * GET payments/totals?from=YYYY-MM-DD&to=YYYY-MM-DD: the same answer, and beside it {@code period}: the money of those hospital days (both included)
+  * per currency, by way of paying, by category of the bill and by the person who recorded it, for the reports of a chosen period. Both days must be
+  * given, at most 366 days apart. The same rules as today's figures: confirmed payments on the day they were confirmed, deposits on the day they were
+  * received and in fields of their own, nothing a second person marked "Not received", currencies never added together. Reads only.
+  */
+ public Map<String,Object> totals(OperationWorkflow.Actor a,int days,String from,String to){
+  boolean noFrom=from==null||from.isBlank(),noTo=to==null||to.isBlank();
+  if(noFrom&&noTo)return totals(a,days);
+  a.require("m19:read");
+  if(noFrom||noTo)throw BillingException.bad("invalid_period");
+  // The time zone may come from another service: read before the transaction.
+  LedgerSpan span=LedgerSpan.of(from,to,billing.zone(a));
+  // 366 days, both ends included; one hour more for a day the clocks change.
+  if(span.until().getTime()-span.from().getTime()>366L*86_400_000L+3_600_000L)throw BillingException.bad("period_too_long");
+  Map<String,Object> answer=totals(a,days);
+  String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? "+ARRIVED_PAYMENT;
+  String kept="WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+ARRIVED_DEPOSIT;
+  Object[] q={a.cell(),a.facility(),span.from(),span.until()},twice={a.cell(),a.facility(),span.from(),span.until(),a.cell(),a.facility(),span.from(),span.until()};
+  List<Map<String,Object>> currencies=core.scoped(a,()->{
+   Map<String,Map<String,Object>> out=new TreeMap<>();
+   java.util.function.Function<Map<String,Object>,Map<String,Object>> of=row->out.computeIfAbsent(row.get("currency").toString().trim(),k->{
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("currency",k);m.put("amountMinor",0L);m.put("receipts",0L);m.put("depositsMinor",0L);m.put("depositReceipts",0L);m.put("givenBackMinor",0L);
+    for(String part:List.of("byTender","depositsByTender","byCategory","byCashier"))m.put(part,new ArrayList<Map<String,Object>>());
+    return m;});
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,p.tender_code,t.kind,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+
+     "JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+where+"GROUP BY 1,2,3 ORDER BY 1,2",q)){
+    Map<String,Object> c=of.apply(r);long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
+    Map<String,Object> m=amount("tenderCode",r.get("tender_code"),amount,receipts);m.put("kind",r.get("kind"));list(c,"byTender").add(m);
+    c.merge("amountMinor",amount,(o,n)->(Long)o+(Long)n);c.merge("receipts",receipts,(o,n)->(Long)o+(Long)n);
+   }
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT d.currency,d.tender_code,sum(d.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_folio_deposits d "+kept+"GROUP BY 1,2 ORDER BY 1,2",q)){
+    Map<String,Object> c=of.apply(r);long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
+    list(c,"depositsByTender").add(amount("tenderCode",r.get("tender_code"),amount,receipts));
+    c.merge("depositsMinor",amount,(o,n)->(Long)o+(Long)n);c.merge("depositReceipts",receipts,(o,n)->(Long)o+(Long)n);
+   }
+   String back="SELECT currency,amount_minor FROM medicuria_operations.%s WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<?";
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,sum(x.amount_minor) AS amount FROM ("+back.formatted("m19_refunds")+" UNION ALL "+back.formatted("m19_deposit_refunds")+") x GROUP BY 1",twice))
+    of.apply(r).put("givenBackMinor",((Number)r.get("amount")).longValue());
+   // Who recorded the money: the person who took the payment at the desk, or who received the deposit. Payments and deposits stand apart, as everywhere.
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,x.cashier,sum(x.paid) AS amount,sum(x.receipts) AS receipts,sum(x.kept) AS deposits,sum(x.kept_receipts) AS deposit_receipts FROM ("+
+     "SELECT p.currency,p.created_by AS cashier,p.amount_minor AS paid,1 AS receipts,0 AS kept,0 AS kept_receipts FROM medicuria_operations.m19_payments p "+where+
+     "UNION ALL SELECT d.currency,d.received_by,0,0,d.amount_minor,1 FROM medicuria_operations.m19_folio_deposits d "+kept+") x GROUP BY 1,2 ORDER BY 1,2",twice)){
+    Map<String,Object> m=amount("cashierId",String.valueOf(r.get("cashier")),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue());
+    m.put("depositsMinor",((Number)r.get("deposits")).longValue());m.put("depositReceipts",((Number)r.get("deposit_receipts")).longValue());list(of.apply(r),"byCashier").add(m);
+   }
+   // A payment is shared over the categories of its bill, as for today.
+   List<Map<String,Object>> bills=core.jdbc.queryForList("SELECT p.currency,p.invoice_id,sum(p.amount_minor) AS amount FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",q);
+   Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,bills.stream().map(r->(UUID)r.get("invoice_id")).toList());
+   Map<String,Map<String,Long>> shares=new TreeMap<>();
+   for(Map<String,Object> r:bills){
+    Map<String,Long> into=shares.computeIfAbsent(r.get("currency").toString().trim(),k->new HashMap<>());
+    BillCategories.share(categories.getOrDefault((UUID)r.get("invoice_id"),List.of()),((Number)r.get("amount")).longValue()).forEach((k,v)->into.merge(k,v,Long::sum));
+   }
+   shares.forEach((cur,by)->{for(String k:BillCategories.ORDER)if(by.getOrDefault(k,0L)!=0){Map<String,Object> m=new LinkedHashMap<>();m.put("category",k);m.put("amountMinor",by.get(k));list(out.get(cur),"byCategory").add(m);}});
+   List<Map<String,Object>> all=new ArrayList<>(out.values());return all;
+  });
+  Map<String,Object> period=new LinkedHashMap<>();
+  period.put("from",from.strip());period.put("to",to.strip());period.put("currencies",currencies);
+  answer.put("period",period);
+  return answer;
  }
  private static Map<String,Object> amount(String key,Object value,long amount,long receipts){
   Map<String,Object> m=new LinkedHashMap<>();m.put(key,value);m.put("amountMinor",amount);m.put("receipts",receipts);return m;

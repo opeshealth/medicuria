@@ -333,6 +333,7 @@
     "V1631__m10_antenatal_card_fields.sql": "ad5c6e0126cc9752193684d8fa09a3a8c8de62e7c001759f93234638fb57a02c",
     "V1640__m08_ward_orders_from_department_stock.sql": "1c8283ac290fc6ae550c21edbfd01c6d31a1ab6a2c0847ec3613f16b0a864435",
     "V1641__m08_ward_controlled_medicines_supply.sql": "054a86348796f28a214cd12015e716e7410cd8cbb12156e999adf7d4a072cbbf",
-    "V1642__m10_handover_to_the_next_shift_of_the_ward.sql": "876f84027f4860f489e80a865c14a121185a7b6950fae2d3d7cd00b483420611"
+    "V1642__m10_handover_to_the_next_shift_of_the_ward.sql": "876f84027f4860f489e80a865c14a121185a7b6950fae2d3d7cd00b483420611",
+    "V1643__m11_typed_result_after_a_failed_control.sql": "2881ae78ee8de298550bc8ec37c70384285ded5fa8aefce35775962f96d8b2e3"
   }
 }

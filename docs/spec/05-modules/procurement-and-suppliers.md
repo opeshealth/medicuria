@@ -42,7 +42,7 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 
 ## Settings
 
-23 settings, from the settings register.
+24 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -69,6 +69,7 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 | `receipt_needs_second_person` | Goods are received into stock by another person than the one who asked for or ordered them (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `requisition_approval_needs_second_person` | A purchase request is approved or refused by another person than the one who asked (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `two_signatures_need_second_person` | The two signatures of a large purchase are given by two people (1 = yes, 0 = no: one person may give both) | `1` | on a page |
+| `stock_requisition_jobs` | Jobs that may raise a purchase requisition, from Reorder or by hand (one or more of STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN) | `STORES_MANAGER,PROCUREMENT_OFFICER,PHARMACY_TECHNICIAN` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -96,6 +97,9 @@ How settings work: [configuration](../04-configuration.md).
 - [ ] The same work is done once in French.
 
 ## Not built or not proven
+
+- **Who may raise a requisition is a pick of jobs: written, not checked** (2 January 2027). `stock_requisition_jobs` replaces the one right `m21:create` for a new requisition, by hand and from Reorder. The job is told by the rights of the verified grant (head of the stores: `m22:approve` with `m22:receive`; procurement officer: `m21:order`; pharmacy technician: `m21:create` without `m21:order`), never by the request. A picked person who holds no right to send a requisition has a Reorder requisition sent for approval at once; its approval by another person is unchanged. Not compiled, PostgreSQL tests written and not run, not seen on the demo.
+- A requisition takes up to fifty lines (`moreLines`), and the refusal of one line of a delivery of several lines names the line: written, not checked.
 
 - No supplier is connected electronically.
 - The hospital must enter its suppliers and prices.

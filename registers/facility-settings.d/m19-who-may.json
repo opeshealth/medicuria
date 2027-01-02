@@ -1,0 +1,211 @@
+[
+ {
+  "key": "supplier_bill_payer",
+  "module": "M19",
+  "labelEn": "Jobs that may pay an approved supplier bill",
+  "labelFr": "Postes pouvant payer une facture fournisseur approuvée",
+  "helpEn": "Who pays a supplier bill once it is approved. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director. A person without a drawer pays by bank transfer or mobile money: cash always leaves the payer’s own open shift. This pick gives nobody a drawer.",
+  "helpFr": "Qui paie une facture fournisseur une fois approuvée. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital. Une personne sans caisse paie par virement ou mobile money : les espèces sortent toujours du poste de caisse ouvert du payeur. Ce choix ne donne de caisse à personne.",
+  "findEn": "pay supplier bill expense who payer cashier finance manager director",
+  "findFr": "payer facture fournisseur dépense qui payeur caissier responsable financier directeur",
+  "type": "TEXT",
+  "default": "CASHIER,FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now only the right m19:cashier could pay (ExpenseService.pay), so the finance manager, who has the Expenses page, could not: the default is both. The read of a bill says canPay and why it is closed.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=supplier_bill_payer.value"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  }
+ },
+ {
+  "key": "cash_banking_by",
+  "module": "M19",
+  "labelEn": "Jobs that may carry cash to the bank and move money between accounts",
+  "labelFr": "Postes pouvant porter les espèces à la banque et déplacer l’argent entre comptes",
+  "helpEn": "Who records a bank deposit, a transfer between accounts or petty cash. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director. The counted cash of a closed shift is banked once, by the cashier of that shift or by a person who approves shifts, and never more than was counted. Cash from an open drawer is moved only by its own cashier.",
+  "helpFr": "Qui enregistre un versement en banque, un transfert entre comptes ou une petite caisse. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital. Les espèces comptées d’un poste clôturé sont versées une seule fois, par le caissier de ce poste ou par une personne qui approuve les postes, et jamais plus que le montant compté. Les espèces d’une caisse ouverte ne sont déplacées que par son caissier.",
+  "findEn": "bank deposit banking cash transfer move money who closed shift",
+  "findFr": "banque versement espèces transfert déplacer argent qui poste clôturé",
+  "type": "TEXT",
+  "default": "CASHIER,FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now only the right m19:cashier could move money (LedgerReportService.transferMoney), so nobody could bank a drawer after it was closed by a cashier who had left: the default is both. PostgreSQL holds once-per-shift and the counted amount (V1880).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cash_banking_by.value"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  }
+ },
+ {
+  "key": "month_lock_by",
+  "module": "M19",
+  "labelEn": "Jobs that may lock a month of the books and ask to open it again",
+  "labelFr": "Postes pouvant verrouiller un mois comptable et demander sa réouverture",
+  "helpEn": "Who locks a month, confirms the lock of another person, and asks or confirms the opening again of a locked month. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director.",
+  "helpFr": "Qui verrouille un mois, confirme le verrouillage demandé par une autre personne, et demande ou confirme la réouverture d’un mois verrouillé. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital.",
+  "findEn": "lock month period close books reopen who",
+  "findFr": "verrouiller mois période clôture comptabilité réouverture qui",
+  "type": "TEXT",
+  "default": "FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now anyone with m19:post (cashiers included) could lock a month for good; closing the books is the finance manager’s work in usual practice, so the default is the finance manager.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=month_lock_by.value"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  }
+ },
+ {
+  "key": "supplier_bill_payer_separate",
+  "module": "M19",
+  "labelEn": "A supplier bill is paid by another person than those who recorded, signed or approved it (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une facture de fournisseur est payée par une autre personne que celles qui l’ont saisie, signée ou approuvée (1 = oui, 0 = non : la même personne peut le faire)",
+  "helpEn": "On (default): the person who recorded, signed or approved a bill cannot pay it. Off: a picked person may pay a bill they recorded or approved. Risk when off: one person can approve a bill and let the money leave; switch it off only where the hospital has too few people.",
+  "helpFr": "Activé (défaut) : la personne qui a saisi, signé ou approuvé une facture ne peut pas la payer. Désactivé : une personne choisie peut payer une facture qu’elle a saisie ou approuvée. Risque si désactivé : une seule personne peut approuver une facture et faire sortir l’argent ; à désactiver seulement lorsque l’hôpital a trop peu de personnel.",
+  "findEn": "pay supplier bill separate duties recorder approver payer",
+  "findFr": "payer facture fournisseur séparation des tâches saisie approbation payeur",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "approval": "two-person",
+  "basis": "Separation of duties between approving and paying is the usual accounting control; ships 1. The rule in force is stamped on the bill when it is paid and PostgreSQL checks it (V1880, m19_expense_payer_is_another). Changing it takes a proposal with a reason and a second person.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=supplier_bill_payer_separate.value"
+  }
+ },
+ {
+  "key": "month_lock_second_person",
+  "module": "M19",
+  "labelEn": "The lock of a month waits until another person confirms it (1 = yes, 0 = no: one person locks)",
+  "labelFr": "Le verrouillage d’un mois attend la confirmation d’une autre personne (1 = oui, 0 = non : une seule personne verrouille)",
+  "helpEn": "On (default): one picked person asks for the lock and another picked person confirms it. Off: a picked person locks the month alone. Opening a locked month again always takes a reason and two people, whatever this setting says.",
+  "helpFr": "Activé (défaut) : une personne choisie demande le verrouillage et une autre personne choisie le confirme. Désactivé : une personne choisie verrouille le mois seule. La réouverture d’un mois verrouillé demande toujours un motif et deux personnes, quel que soit ce réglage.",
+  "findEn": "lock month period close second person confirm reopen",
+  "findFr": "verrouiller mois période clôture seconde personne confirmer réouverture",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "approval": "two-person",
+  "basis": "Closing a month is reviewed by a second person in usual accounting practice; ships 1. The rule in force is stamped on the step when it is asked and PostgreSQL checks it; a month changes only with its confirmed step (V1880). Changing the setting takes a proposal with a reason and a second person.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=month_lock_second_person.value"
+  }
+ }
+]

@@ -55,6 +55,14 @@ class AdminSettingsController {
     }));
   }
 
+  /** Would this list make the person a reviewer of emergency accesses through a job they hold? Nobody gives that to themselves. */
+  private boolean makesOwnReviewer(String facility, String actor, String jobs) throws java.sql.SQLException {
+    return "true".equals(staff.inTx(UUID.fromString(facility), c -> {
+      if (!"true".equals(StaffAdminController.one(c, "SELECT (to_regprocedure('medicuria_identity.emergency_review_jobs_open_own(uuid,uuid,text)') IS NOT NULL)::text"))) return "false";
+      return StaffAdminController.one(c, "SELECT medicuria_identity.emergency_review_jobs_open_own(?,?,?)::text", cell.get(), UUID.fromString(actor), jobs);
+    }));
+  }
+
   /** The values in force, the change that waits and the recent changes. Refused unless the person has administrator authority or the right for this page. */
   @GetMapping("/internal/workforce/settings")
   ResponseEntity<String> read(jakarta.servlet.http.HttpServletRequest q, @RequestHeader(value = "Authorization", required = false) String auth,
@@ -87,6 +95,7 @@ class AdminSettingsController {
     for (String k : AdminSettingsStore.KEYS) if (form.containsKey(k)) values.put(k, form.get(k));
     try {
       if (values.get("ejobs") != null && opensOwnEmergencyAccess(facility, actor, values.get("ejobs"))) return ownAccess();
+      if (values.get("erjobs") != null && makesOwnReviewer(facility, actor, values.get("erjobs"))) return ownAccess();
       return answer(200, Map.of("status", store.propose(cell.get(), UUID.fromString(actor), UUID.fromString(command), values, form.get("reason"))));
     } catch (Exception e) { return failed(e); }
   }
@@ -112,6 +121,8 @@ class AdminSettingsController {
       if (approve && rights.contains(DIRECTOR_OVERVIEW) && "true".equals(store.proposedValue(cell.get(), id, "drv"))) return ownAccess();
       String jobs = approve ? store.proposedValue(cell.get(), id, "ejobs") : null;
       if (jobs != null && opensOwnEmergencyAccess(facility, actor, jobs)) return ownAccess();
+      String reviewers = approve ? store.proposedValue(cell.get(), id, "erjobs") : null;
+      if (reviewers != null && makesOwnReviewer(facility, actor, reviewers)) return ownAccess();
       return answer(200, Map.of("status", store.decide(cell.get(), id, UUID.fromString(actor), UUID.fromString(command), approve, note)));
     } catch (Exception e) { return failed(e); }
   }

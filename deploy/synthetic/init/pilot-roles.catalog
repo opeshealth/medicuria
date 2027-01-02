@@ -27,7 +27,11 @@ registrar|clinical||facility:view,consultation:arrival,consultation:manage,patie
 # receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
 admissionapprover|clinical||patient:read
 # The desk compares the insurance card with the recorded cover of the patient in front of it: one patient at a time, no list, no claim.
-registrar|insurance||m20:cover_read
+# m20:cover_record_desk: the desk records a cover itself only while the hospital switched on "Reception records the patient's insurance cover" (off at the start).
+registrar|insurance||m20:cover_read,m20:cover_record_desk
+# The desk reads the Health ID (OHN) a patient already has, to say it and print it on the patient card: that one read, while the hospital's setting
+# programmes.reception_reads_health_id is on (owner, 28 December 2026). No search at OHN, no request, no link: those stay with programmes:identity:*.
+registrar|programmes||programmes:healthid:read
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m22:request,m19:payer_share,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request,m21:read,m21:match,m37:inbox
@@ -547,6 +551,8 @@ registrar|hr||m24:visitor_read,m24:visitor_issue
 clinician|programmes||programmes:surveillance:command
 # Whoever decides a merge sees how much the closed record still holds: numbers only, no list and no name.
 identityadmin|scheduling||m02:merge_check
+# The medical records officer reads the Health ID a patient already has, like the registration desk (setting programmes.reception_reads_health_id).
+identityadmin|programmes||programmes:healthid:read
 identityadmin|operations||m19:merge_check
 identityadmin|insurance||m20:merge_check
 identityadmin|pharmacy||pharmacy.merge_check.read

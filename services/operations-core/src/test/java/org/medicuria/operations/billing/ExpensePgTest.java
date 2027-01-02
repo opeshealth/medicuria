@@ -92,7 +92,7 @@ final class ExpensePgTest {
   UUID id=o.record("INV-5");
   code("capability_denied",()->o.expenses.approve(f.c(o.cashier),id,f.m()));
   o.expenses.approve(f.c(o.approver),id,f.m());
-  code("capability_denied",()->o.expenses.pay(f.c(o.approver),id,f.m("tenderCode","BANK","paymentRef","VIR-TEST")));
+  code("not_picked:supplier_bill_payer",()->o.expenses.pay(f.c(o.approver),id,f.m("tenderCode","BANK","paymentRef","VIR-TEST")));
  }
 
  @Test void aRetryWithTheSameKeyRecordsOneBill(){
@@ -132,5 +132,46 @@ final class ExpensePgTest {
   assertEquals(false,bill.get("canApprove"));assertEquals(true,o.expenses.detail(o.approver,id).get("canApprove"));
   assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("INSERT INTO medicuria_operations.m19_expenses(cell_id,facility_id,expense_id,voucher_number,vendor_name,category_code,description,net_minor,tax_minor,vat_mode,vat_rate_bp,custom_vat_allowed,currency,created_by) "+
    "VALUES(?,?,?,999,'Test Vendor','A_EXP','Wrong tax',1000,50,'STANDARD',1925,true,'XTS',?)",f.cell,f.fac,UUID.randomUUID(),UUID.randomUUID()));
+ }
+
+ private void pick(BillingPgTest.Fx f,String key,String jobs){
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,to_jsonb(?::text),?) "+
+   "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1,updated_by=EXCLUDED.updated_by",f.cell,f.fac,key,jobs,UUID.randomUUID());
+ }
+ /** V1880: the hospital picks the jobs that pay (supplier_bill_payer); a picked leader has no drawer; whoever recorded or approved the bill never pays it. */
+ @Test void theHospitalPicksWhoPaysAndTheOneWhoRecordedOrApprovedNeverPays(){
+  ready();var o=new Office();var f=o.f;
+  var manager=f.actor("m19:finance_manager","m19:refund_approve","m19:read");
+  var director=f.actor("m19:cash_bank_read","m19:refund_approve","m19:read");
+  var desk=f.actor("m19:cashier","m19:post","m19:read");
+  Map<String,Object> bank=f.m("tenderCode","BANK","paymentRef","VIR-TEST"),cash=f.m("tenderCode","CASH","paymentRef","PC-TEST");
+  UUID id=o.record("INV-P1");o.expenses.approve(f.c(o.approver),id,f.m());
+  // Shipped: the cashier and the finance manager. The director is not picked, and the read says why the button is closed.
+  code("not_picked:supplier_bill_payer",()->o.expenses.pay(f.c(director),id,bank));
+  assertEquals(false,o.expenses.detail(director,id).get("canPay"));assertEquals("NOT_PICKED",o.expenses.detail(director,id).get("payClosedReason"));
+  assertEquals(true,o.expenses.detail(manager,id).get("canPay"));assertEquals(false,o.expenses.detail(manager,id).get("canPayCash"));
+  // The pick opens no drawer: the leader pays by bank, never in cash.
+  code("open_shift_required",()->o.expenses.pay(f.c(manager),id,cash));
+  assertEquals("PAID",((Map<?,?>)o.expenses.pay(f.c(manager),id,bank).get("expense")).get("status"));
+  // The one who approved does not pay.
+  UUID approved=o.record("INV-P2");o.expenses.approve(f.c(manager),approved,f.m());
+  assertEquals("OWN_BILL",o.expenses.detail(manager,approved).get("payClosedReason"));
+  code("payer_recorded_or_approved",()->o.expenses.pay(f.c(manager),approved,bank));
+  // The one who recorded does not pay.
+  UUID recorded=UUID.fromString(String.valueOf(((Map<?,?>)o.expenses.record(f.c(desk),o.body("INV-P3")).get("expense")).get("expenseId")));
+  o.expenses.approve(f.c(o.approver),recorded,f.m());
+  code("payer_recorded_or_approved",()->o.expenses.pay(f.c(desk),recorded,bank));
+  // The database holds the same rule, whoever writes: the recorder as payer is refused by the check.
+  UUID someJournal=f.core.scoped(o.reader,()->f.core.jdbc.queryForObject("SELECT journal_id FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND expense_id=?",UUID.class,f.cell,f.fac,id));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("UPDATE medicuria_operations.m19_expenses SET status='PAID',paid_by=created_by,paid_at=clock_timestamp(),paid_tender_code='BANK',payment_ref='X',journal_id=?,version=version+1 "+
+   "WHERE cell_id=? AND facility_id=? AND expense_id=?",someJournal,f.cell,f.fac,recorded));
+  // Another pick: only the director. The cashier is now refused, the director pays.
+  pick(f,"supplier_bill_payer","DIRECTOR");
+  code("not_picked:supplier_bill_payer",()->o.expenses.pay(f.c(o.cashier),approved,bank));
+  assertEquals("PAID",((Map<?,?>)o.expenses.pay(f.c(director),approved,bank).get("expense")).get("status"));
+  // A hospital with few people lifts the separation (supplier_bill_payer_separate 0): the stamp on the bill lets the check through.
+  pick(f,"supplier_bill_payer","CASHIER");f.setting("supplier_bill_payer_separate",0);
+  assertEquals("PAID",((Map<?,?>)o.expenses.pay(f.c(desk),recorded,bank).get("expense")).get("status"));
+  f.balancedLedger();
  }
 }

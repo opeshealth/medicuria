@@ -1,5 +1,5 @@
 "use client";
-import {ArchiveRestore,Check,DatabaseBackup,Layers,Play,ShieldCheck} from "lucide-react";
+import {ArchiveRestore,Check,DatabaseBackup,Layers,Play,ShieldCheck,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
@@ -8,9 +8,10 @@ import {HandRuns,askForAll,openRuns,startedLines} from "../facility-configuratio
 import type {Row,Run} from "../facility-configuration/control-panel/Backups";
 import {partWord} from "./state-words";
 import {enumLabel} from "../../lib/reliability/i18n";
+import {InFrontDialog} from "../dashboards/kit";
 
 type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[];keyRef?:string|null;runs?:Run[]};
-type Rr={id:string;backupId:string;target:string;status:string;requestedBy:string;approvedBy:string|null;outcome:string|null;version:number;createdAt:string};
+type Rr={id:string;backupId:string;target:string;reason?:string|null;status:string;requestedBy:string;approvedBy:string|null;outcome:string|null;version:number;createdAt:string};
 const REF=/^[a-z0-9][a-z0-9._-]{1,80}$/;
 
 /** M40-S03 actions: start an encrypted backup of a configured database on the server and follow it, verify it from its file, and run a two-person restore. The server enforces every permission and independence rule. */
@@ -23,6 +24,8 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
  const keyRef=keyTyped??sched.data?.keyRef??"";
  const recent=useLoad<Page<Row>>(s=>call("GET","backups",{query:{kind:"FULL",size:100},signal:s}),[]);
  const [told,setTold]=useState<{bad:boolean;text:string}[]>([]);
+ // A restore is asked about in front before it runs: which backup, and what it does. It runs once.
+ const [asking,setAsking]=useState<Rr|null>(null);
  const runs=openRuns(sched.data?.runs??[],recent.data?.items??[]),working=runs.working.length;
  // While a backup runs its state is read every few seconds; when one ends, the lists of the page are read again.
  const changed=useRef(onChanged);changed.current=onChanged;
@@ -46,6 +49,9 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
   setTold(startedLines(r,lang));setBusy(false);sched.reload();
  };
  const running=lang==="fr"?"Une sauvegarde est déjà en cours.":"A backup is already running.";
+ const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+ /** When the backup of a restore request was taken, from the backups this page already read. */
+ const takenAt=(r:Rr)=>(recent.data?.items??[]).find(b=>b.id===r.backupId)?.finishedAt??null;
  const createWhy=!target||!REF.test(keyRef)?t("disabled.input"):runs.working.some(r=>r.target===target)?running:null;
  const verifyWhy=!selected?t("disabled.select"):selected.status!=="RECORDED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):readiness.trim().length<3?t("disabled.input"):null;
  const requestWhy=!selected?t("disabled.select"):selected.status!=="VERIFIED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):reason.trim().length<5?t("disabled.input"):null;
@@ -78,9 +84,27 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
     <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rr",r.status)}</Badge> <span>{partWord(lang,r.target)}</span> {fmtTime(lang,r.createdAt)}
     {r.outcome&&<> · {t("bk.outcome")}: <span className={styles.mono}>{r.outcome}</span></>}
     {r.status==="REQUESTED"&&<ActionButton label={t("bk.approveAction")} icon={Check} tone="secondary" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/approval`,{expectedVersion:r.version},()=>t("enum.rr.APPROVED"))}/>}
-    {r.status==="APPROVED"&&<ActionButton label={t("bk.runAction")} icon={Play} tone="danger" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/execution`,{expectedVersion:r.version},d=>t("bk.restoreDone",{outcome:String(d.outcome??"")}))}/>}
+    {r.status==="APPROVED"&&<ActionButton label={t("bk.runAction")} icon={Play} tone="danger" busy={busy} onClick={()=>setAsking(r)}/>}
    </li>)}</ul>}
   <ActionError failure={fail} onReload={()=>{sched.reload();rrs.reload();}}/>
   {msg&&<Notice>{msg}</Notice>}
+  <InFrontDialog open={asking!==null} onClose={()=>setAsking(null)} title={say("Run this restore?","Lancer cette restauration ?")} icon={ArchiveRestore} lang={lang} busy={busy} dirty={false} initialFocus="close">
+   {asking&&<div data-restore-confirm="">
+    <dl className={styles.kv}>
+     <dt>{say("Part of the system","Partie du système")}</dt><dd>{partWord(lang,asking.target)}</dd>
+     <dt>{say("Backup taken","Sauvegarde du")}</dt><dd>{takenAt(asking)?fmtTime(lang,takenAt(asking)!):say("Time not read","Heure non lue")}</dd>
+     <dt>{say("Asked on","Demandée le")}</dt><dd>{fmtTime(lang,asking.createdAt)}</dd>
+     {asking.reason&&<><dt>{t("bk.restoreReason")}</dt><dd>{asking.reason}</dd></>}
+    </dl>
+    <p>{say("The server opens this backup, checks it, and loads all of it into the empty restore database of this part of the system. The data the hospital works with today is not changed by this step.",
+     "Le serveur ouvre cette sauvegarde, la contrôle, puis la charge en entier dans la base de restauration vide de cette partie du système. Les données avec lesquelles l’hôpital travaille aujourd’hui ne sont pas modifiées par cette étape.")}</p>
+    <p>{say("It can take several minutes and runs once: if it is refused or fails, a new request and a new approval are needed. It is refused when the restore database is not empty.",
+     "Cela peut prendre plusieurs minutes et ne se lance qu’une fois : en cas de refus ou d’échec, il faut une nouvelle demande et une nouvelle approbation. C’est refusé si la base de restauration n’est pas vide.")}</p>
+    <div className={styles.actions}>
+     <button type="button" className="button-secondary" disabled={busy} onClick={()=>setAsking(null)}><X aria-hidden="true"/>{say("Do not run","Ne pas lancer")}</button>
+     <ActionButton label={t("bk.runAction")} icon={Play} tone="danger" busy={busy} onClick={()=>{const r=asking;void run("POST",`restore-requests/${r.id}/execution`,{expectedVersion:r.version},d=>t("bk.restoreDone",{outcome:String(d.outcome??"")})).then(()=>setAsking(null));}}/>
+    </div>
+   </div>}
+  </InFrontDialog>
  </section>;
 }

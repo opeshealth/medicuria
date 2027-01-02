@@ -2687,11 +2687,13 @@ paths:
     get:
       operationId: hidIssuedLinks
       summary: Health ID links for a list of patients
-      description: Requires programmes:identity:read. Returns the OHN Health ID link of each patient in the caller's cell and facility (row-level security). status
-        is LINKED once a second person approved the link (also while its removal waits) and PROPOSED while it waits; a refused or removed link is not returned. Read-only,
-        no audit. Medicuria never makes up a Health ID.
+      description: Requires programmes:identity:read, or the registration desk's own programmes:healthid:read. The desk's right reads only while the hospital's setting
+        reception_reads_health_id is 1 (the default); with 0 the answer is 200 with no items and shown false, never a refusal, so the desk shows a dash. Returns the
+        OHN Health ID link of each patient in the caller's cell and facility (row-level security). status is LINKED once a second person approved the link (also while
+        its removal waits) and PROPOSED while it waits; a refused or removed link is not returned. Read-only, no audit. Medicuria never makes up a Health ID.
       x-permission:
       - programmes:identity:read
+      - programmes:healthid:read
       parameters:
       - name: patientRef
         in: query
@@ -2721,7 +2723,12 @@ paths:
                 type: object
                 required:
                 - items
+                - shown
                 properties:
+                  shown:
+                    type: boolean
+                    description: false only for the registration desk while the hospital's setting reception_reads_health_id is 0. The items are then empty and say
+                      nothing about the patients.
                   items:
                     type: array
                     items:
@@ -7254,6 +7261,7 @@ x-permissions:
 - programmes:finance:read
 - programmes:followup:command
 - programmes:followup:read
+- programmes:healthid:read
 - programmes:identity:approve
 - programmes:identity:command
 - programmes:identity:read

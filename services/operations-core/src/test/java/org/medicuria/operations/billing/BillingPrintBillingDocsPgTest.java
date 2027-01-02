@@ -228,4 +228,21 @@ final class BillingPrintBillingDocsPgTest {
   code("not_found",()->s.printExpenseVoucher(f.c(p),UUID.randomUUID(),"en"));
   code("not_found",()->s.printExpenseVoucher(f.c(p),f.account(),"en"));
  }
+ /** Finance audit F4g: the stored copies are read in parts, newest first, with their number in all; a part outside the bounds is refused. */
+ @SuppressWarnings("unchecked") @Test void storedCopiesAreReadInPartsNewestFirstWithTheirTotal(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  template(f,s,"P11");
+  f.openShift(f.cashierA,0);
+  UUID pay=f.id(f.pay(f.cashierA,f.issuedInvoice(),"BANK",2200,"CK-9","externalRef","ck-9"),"paymentId");
+  // The receipt and two more copies of it: three stored copies.
+  for(int i=0;i<3;i++)s.printReceipt(f.c(p),pay,"en");
+  var first=s.verify(p,null,null,2,0);var next=s.verify(p,null,null,2,2);
+  assertEquals(3L,((Number)first.get("recentTotal")).longValue());assertEquals(0,first.get("recentOffset"));assertEquals(2,next.get("recentOffset"));
+  List<Map<String,Object>> a=(List<Map<String,Object>>)first.get("recent"),b=(List<Map<String,Object>>)next.get("recent");
+  assertEquals(2,a.size());assertEquals(1,b.size());
+  assertFalse(a.stream().anyMatch(x->x.get("documentId").equals(b.getFirst().get("documentId"))),"no copy stands in two parts");
+  // The old call is the first 20, as before.
+  assertEquals(3,((List<?>)s.verify(p,null,null).get("recent")).size());
+  code("invalid_limit",()->s.verify(p,null,null,0,0));code("invalid_limit",()->s.verify(p,null,null,101,0));code("invalid_offset",()->s.verify(p,null,null,20,-1));
+ }
 }

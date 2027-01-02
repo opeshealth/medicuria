@@ -411,6 +411,38 @@
       "minimum": 0,
       "maximum": 1000000000000
      },
+     "moreLines": {
+      "type": "array",
+      "maxItems": 48,
+      "description": "Lines after the second one, in the order written (line 3, 4, ...). Allowed only with a second item; an item may stand on one line only, else invalid_lines. Left out or empty: one or two lines, as before.",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "stockItemId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "packs": {
+         "type": "integer",
+         "format": "int64",
+         "minimum": 1,
+         "maximum": 1000000
+        },
+        "pricePerPackMinor": {
+         "type": "integer",
+         "format": "int64",
+         "minimum": 0,
+         "maximum": 1000000000000
+        }
+       },
+       "required": [
+        "stockItemId",
+        "packs",
+        "pricePerPackMinor"
+       ]
+      }
+     },
      "reason": {
       "type": "string",
       "maxLength": 2000
@@ -2240,7 +2272,7 @@
   "/api/v1/operations/M21/procurement/forms/requisitions": {
    "post": {
     "operationId": "ProcurementFormsApi_newRequisition",
-    "summary": "New purchase requisition with one or two stores items (drawn newpr)",
+    "summary": "New purchase requisition with one to fifty stores items (drawn newpr)",
     "tags": [
      "ProcurementFormsApi"
     ],
@@ -2250,7 +2282,7 @@
      }
     ],
     "x-java-controller": "ProcurementFormsApi",
-    "x-required-permission": "m21:create",
+    "x-required-permission": "a job picked in the setting M21 stock_requisition_jobs (one or more of STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN; the job is told by the caller's verified rights, never by the request). Shipped: all three.",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
     "responses": {
      "201": {

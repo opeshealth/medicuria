@@ -230,6 +230,11 @@ public final class StockOfficeApi {
  public Map<String, Object> itemProfile(@PathVariable UUID itemId, @RequestBody StockOfficeService.ItemProfileRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.saveItemProfile(actor(jwt), itemId, r);
  }
+ /** Edit item: the name and the category; the code never changes. */
+ @PostMapping("/items/{itemId}/identity")
+ public Map<String, Object> itemIdentity(@PathVariable UUID itemId, @RequestBody StockOfficeService.ItemIdentityRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.setItemIdentity(actor(jwt), itemId, r);
+ }
  @GetMapping("/duplicate-check")
  public List<Map<String, Object>> duplicateCheck(@RequestParam(required = false) String sku,
    @RequestParam(required = false) String title, @AuthenticationPrincipal Jwt jwt) {

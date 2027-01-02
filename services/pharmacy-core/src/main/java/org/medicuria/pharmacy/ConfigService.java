@@ -59,6 +59,8 @@ public class ConfigService {
     if(body.keySet().equals(Set.of("minutes"))){if(!(body.get("minutes") instanceof Integer n)||n<0||n>1440)throw new Violation("invalid_configuration");return;}
     // MEDICINE_EXPIRY_WARNING_DAYS takes {"days":1..730}.
     if(body.keySet().equals(Set.of("days"))){if(!(body.get("days") instanceof Integer d)||d<1||d>730)throw new Violation("invalid_configuration");return;}
+    // OPENING_STOCK_MAX_ROWS and OPENING_STOCK_MAX_KB take {"count":n}; each has its own bounds (MedicineOpeningService.settingFits, checked with the key in propose).
+    if(body.keySet().equals(Set.of("count"))){if(!(body.get("count") instanceof Integer))throw new Violation("invalid_configuration");return;}
     // PARTIAL_REASON_REQUIRED, COUNSELLING_BLOCKS_HANDOVER and TECHNICIAN_MAY_DISPENSE take {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
     if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
@@ -80,6 +82,10 @@ public class ConfigService {
   return switch(key){
    case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER,DispenseService.TECHNICIAN_MAY_DISPENSE,DispenseService.MEDICINES_WAIT_FOR_PAYMENT->"required";
    case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
+   // Opening stock from Excel: OPENING_STOCK_MAX_ROWS, OPENING_STOCK_MAX_KB, OPENING_STOCK_EXPIRED_ALLOWED and OPENING_STOCK_APPROVERS (codes of leader jobs).
+   case MedicineOpeningService.MAX_ROWS,MedicineOpeningService.MAX_KB->"count";
+   case MedicineOpeningService.EXPIRED_ALLOWED->"required";
+   case MedicineOpeningService.APPROVERS->"codes";
    case DispenseService.MEDICINE_EXPIRY_WARNING_DAYS->"days";
    case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR,
     DispenseService.SUBSTITUTION_SECOND_PERSON,DispenseService.RECIPIENT_NAME_REQUIRED,SupplyService.NOT_SUPPLIED_REASONS,StockService.QUARANTINE_PLACES,StockService.RETURN_DEFAULT->"codes";
@@ -109,6 +115,7 @@ public class ConfigService {
   if(DispenseService.DISPENSING_KIND.equals(kind)&&!b.body().containsKey(dispensingShape(ck)))throw new Violation("invalid_code");
   if(DispenseService.SECOND_CHECK_SCOPE.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!(b.body().get("codes") instanceof List<?> scope&&scope.size()==1&&DispenseService.SECOND_CHECK_SCOPES.contains(String.valueOf(scope.getFirst()))))throw new Violation("invalid_configuration");
   if(DispenseService.DISPENSING_KIND.equals(kind)&&!oneOf(ck,b.body().get("codes")))throw new Violation("invalid_configuration");
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&!MedicineOpeningService.settingFits(ck,b.body()))throw new Violation("invalid_configuration");
   if(DispenseService.COUNSELLING_REQUIRED_FOR.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!counsellingCases(b.body().get("codes")))throw new Violation("invalid_configuration");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");

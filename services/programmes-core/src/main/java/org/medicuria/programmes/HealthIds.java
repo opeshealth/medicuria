@@ -106,9 +106,12 @@ public class HealthIds {
  static final int MAX_REFS=100;
  /** The Health IDs linked to these patients, a link still waiting for approval included. */
  public Map<String,Object> issuedLinks(Actor a,String refs){
-  a.require(Perm.IDENTITY_READ);
+  // The registration desk reads with its own narrow right, and only while the hospital's setting is on. With the setting off its answer is empty and
+  // says so ("shown":false), so the page shows a dash and never "not linked"; a person with neither right is refused.
+  boolean full=a.has(Perm.IDENTITY_READ);
+  if(!full)a.require(Perm.HEALTH_ID_READ);
   var ids=refs(refs);
-  return db.scoped(a,()->m("items",db.rows("SELECT patient_ref AS \"patientRef\",external_identifier AS \"healthId\",CASE WHEN status='PROPOSED' THEN 'PROPOSED' ELSE 'LINKED' END AS \"status\",COALESCE(decided_at,created_at) AS \"linkedAt\" FROM "+S+"identity_links"
+  return db.scoped(a,()->!full&&FacilitySettings.current(db).get(FacilitySettings.RECEPTION_READS_HEALTH_ID)!=1?m("items",List.of(),"shown",false):m("shown",true,"items",db.rows("SELECT patient_ref AS \"patientRef\",external_identifier AS \"healthId\",CASE WHEN status='PROPOSED' THEN 'PROPOSED' ELSE 'LINKED' END AS \"status\",COALESCE(decided_at,created_at) AS \"linkedAt\" FROM "+S+"identity_links"
    +" WHERE issuer=? AND status IN('PROPOSED','LINKED','UNLINK_PROPOSED') AND patient_ref=ANY(?::uuid[]) ORDER BY patient_ref",ISSUER,(Object)ids.stream().map(UUID::toString).toArray(String[]::new))));
  }
  /** Parses the comma list; a blank, malformed or over-long list is refused (422 invalid_patient_ref). Duplicates collapse. */

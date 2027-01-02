@@ -46,7 +46,7 @@ public class PendingDecisionsApi {
    List<Map<String,Object>> out=new ArrayList<>();
    leave(a,out);   // also for a head of department, who holds no permission for it
    if(recruits&&DecisionRules.decidesRecruitment(db,a))recruitment(a,out);
-   if(a.has(Perm.STAFF_APPROVE))changes(a,out);
+   if(DecisionRules.decidesStaffChanges(db,a))changes(a,out);
    if(pay)payroll(a,out);
    return out;
   });
@@ -103,13 +103,13 @@ public class PendingDecisionsApi {
  }
  /** The dated changes of a staff file, by the kind shown in the inbox. */
  static final Map<String,String> STAFF_CHANGES=Map.of("ACTIVATE","STAFF_START","SUSPEND","STAFF_SUSPENSION","REINSTATE","STAFF_RETURN","TRANSFER","STAFF_TRANSFER","TERMINATE","STAFF_LEAVING","REHIRE","STAFF_REHIRE");
- /** The changes that wait. The same three rules as StaffService.decideChange and LeavingService.decide: the right, not one's own request (unless the hospital chose one person, V1563), not one's own file. */
+ /** The changes that wait. The same three rules as StaffService.decideChange and LeavingService.decide: a leader the hospital picked, not one's own request (unless the hospital chose one person, V1563), not one's own file. */
  private void changes(Actor a,List<Map<String,Object>> out){
   for(var r:db.rows("SELECT c.id,c.kind,s.given_name||' '||s.family_name AS who,p.title AS post,c.effective_date,c.reason,c.requested_by,"+NAME_OF.formatted("c.requested_by")+" AS asker,c.created_at,c.version "+CHANGE_FROM+
     "WHERE c.status='REQUESTED' AND (c.requested_by<>? OR (c.single_person_allowed AND c.kind<>'TERMINATE' AND medicuria_hr.one_person_may_decide(c.staff_id))) AND NOT medicuria_hr.leaving_is_own(c.staff_id) ORDER BY c.created_at,c.id LIMIT ?",a.id(),LIMIT)){
-   Map<String,Object> m=item(STAFF_CHANGES.get(r.get("kind")),r.get("id"),changeTitle(r),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),Perm.STAFF_APPROVE);
-   m.put("who",r.get("who"));
-   if(a.readsPrivate())m.put("reason",r.get("reason"));   // private, as in the list of changes
+   Map<String,Object> m=item(STAFF_CHANGES.get(r.get("kind")),r.get("id"),changeTitle(r),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),
+    a.has(Perm.STAFF_APPROVE)?Perm.STAFF_APPROVE:null);   // null: decided as another picked leader, or as stand-in
+   m.put("who",r.get("who"));m.put("reason",r.get("reason"));   // private, and shown to the person who must decide it
    out.add(m);
   }
  }

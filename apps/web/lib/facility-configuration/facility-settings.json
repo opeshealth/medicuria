@@ -16928,6 +16928,108 @@
   ]
  },
  {
+  "key": "lab.manualEntryWhenQcFailed",
+  "approval": "two-person",
+  "module": "M11",
+  "labelEn": "A result typed by hand while the control of its analyser has failed",
+  "labelFr": "Un résultat saisi à la main alors que le contrôle de son automate a échoué",
+  "findEn": "manual entry quality control failed QC analyser stopped typed by hand reason second person refuse",
+  "findFr": "saisie manuelle contrôle qualité échoué CQ automate arrêté à la main motif seconde personne refuser",
+  "type": "enum",
+  "values": [
+   "ALLOWED",
+   "REASON_AND_SECOND_PERSON",
+   "REFUSED"
+  ],
+  "default": "REASON_AND_SECOND_PERSON",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner order after the launch test (round 6): the question becomes a setting. ISO 15189:2022, clause 7.3.7 (validity of results, internal quality control: patient results are held back when the control fails) gives the default: a written reason, and another person validates, whatever lab.ownResultValidationAllowed says. Until V1643 a person who chose Manual passed every control stop. It applies when no analyser is named and an analyser with a failed control runs the test: a result of that test was entered on it, or a message of that test came from it; an analyser with no such history counts for every test (nothing else links a test to an analyser yet). Stored on lab_settings_versions.manual_entry_when_qc_failed; the database stamps the rule in force on the result (lab_results.manual_qc_setting, with the analyser and the reason), refuses REFUSED itself and checks the reason and the second person from that stamp. Going to ALLOWED takes the check away and waits for a second person (V1590 list, V1643); the two strict choices are changed by one person. The stop for a result entered on the analyser itself is another setting (lab.qcStopOnFail).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "It applies when nobody names an analyser for the result (Manual) and an analyser that runs this test has a failed control. Allowed: nothing more is asked. With a reason and a second person: the person writes why, the validator reads it, and another person validates. Refused: the result waits until a control passes.",
+  "helpFr": "Ce choix s’applique quand aucun automate n’est indiqué pour le résultat (Manuel) et qu’un automate qui réalise cette analyse a un contrôle en échec. Autorisé : rien de plus n’est demandé. Avec un motif et une seconde personne : la personne écrit pourquoi, le validateur le lit, et une autre personne valide. Refusé : le résultat attend qu’un contrôle réussisse.",
+  "allowed": "Allowed, with a written reason and a second person for the validation, or refused",
+  "allowedFr": "Autorisé, avec un motif écrit et une seconde personne pour la validation, ou refusé",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "manualEntryWhenQcFailed",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
+    "secondPersonFrom": "manualEntryWhenQcFailed_waits",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "manualEntryWhenQcFailed",
+      "labelEn": "A result typed by hand while the control of its analyser has failed",
+      "labelFr": "Un résultat saisi à la main alors que le contrôle de son automate a échoué",
+      "optionLabels": {
+       "ALLOWED": [
+        "Allowed, nothing more is asked",
+        "Autorisé, rien de plus n’est demandé"
+       ],
+       "REASON_AND_SECOND_PERSON": [
+        "Allowed with a written reason, and another person validates",
+        "Autorisé avec un motif écrit, et une autre personne valide"
+       ],
+       "REFUSED": [
+        "Refused until a control passes",
+        "Refusé jusqu’à ce qu’un contrôle réussisse"
+       ]
+      },
+      "type": "select",
+      "required": true,
+      "options": [
+       "ALLOWED",
+       "REASON_AND_SECOND_PERSON",
+       "REFUSED"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Validation and quality control",
+   "Validation et contrôle de qualité",
+   3
+  ]
+ },
+ {
   "key": "lab.samePersonMayReceive",
   "approval": "two-person",
   "module": "M11",
@@ -20764,7 +20866,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.counselling.blocksHandover",
@@ -20792,7 +20899,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.queue.prescriptionGroupMinutes",
@@ -20819,7 +20931,148 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
+ },
+ {
+  "key": "m13.openingStock.approvers",
+  "module": "M13",
+  "labelEn": "Leaders who may apply an opening stock file of medicines",
+  "labelFr": "Responsables pouvant appliquer un fichier de stock d’ouverture de médicaments",
+  "findEn": "approve approval opening stock excel upload medicines who decides head pharmacist pharmacist director administrator",
+  "findFr": "approuver approbation stock ouverture excel envoi médicaments qui décide pharmacien responsable directeur administrateur",
+  "helpEn": "Any person holding one of the jobs ticked here may apply or refuse an opening stock file that somebody else sent in. The person who sent the file never applies it, unless the pharmacy lets one person approve stock changes, and never when the file holds a controlled medicine.",
+  "helpFr": "Toute personne occupant un des postes cochés ici peut appliquer ou refuser un fichier de stock d’ouverture envoyé par quelqu’un d’autre. La personne qui a envoyé le fichier ne l’applique jamais, sauf si la pharmacie laisse une seule personne approuver les changements de stock, et jamais quand le fichier contient un médicament contrôlé.",
+  "type": "LIST",
+  "default": [
+   "HEAD_PHARMACIST"
+  ],
+  "clinical": true,
+  "allowed": "One or more of the head pharmacist, a pharmacist who approves stock, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le pharmacien responsable, un pharmacien qui approuve le stock, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner orders of 28 December 2026: stock is loaded from Excel, and the hospital picks among its leaders who may approve. The head pharmacist is the shipped pick: the person answerable for the medicines (good pharmacy practice, WHO TRS 961 Annex 8). The finance manager holds no right in the pharmacy and cannot be picked. Governed configuration kind DISPENSING, key OPENING_STOCK_APPROVERS; the database reads the pick itself and stamps it on the decided file (pharmacy V1583).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Opening stock from Excel",
+   "Stock d’ouverture depuis Excel",
+   0
+  ]
+ },
+ {
+  "key": "m13.openingStock.maxRows",
+  "module": "M13",
+  "labelEn": "Most filled lines in one opening stock file of medicines",
+  "labelFr": "Nombre maximal de lignes remplies dans un fichier de stock d’ouverture de médicaments",
+  "helpEn": "A file with more filled lines is refused before anything is read into the pharmacy. Split a longer list into several files. The medicines nobody filled in are not counted.",
+  "helpFr": "Un fichier comptant plus de lignes remplies est refusé avant toute lecture. Répartissez une liste plus longue sur plusieurs fichiers. Les médicaments non remplis ne sont pas comptés.",
+  "type": "INTEGER",
+  "default": 5000,
+  "clinical": false,
+  "allowed": "1 to 20000 lines",
+  "allowedFr": "1 à 20 000 lignes",
+  "basis": "A hospital pharmacy holds about 850 medicines and a few batches of each; 5,000 lines are checked and applied in one transaction within the time a person waits. The upper bound 20,000 is the CHECK of opening_imports.row_count (pharmacy V1583). Governed configuration kind DISPENSING, key OPENING_STOCK_MAX_ROWS.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "unitEn": "lines",
+  "unitFr": "lignes",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Opening stock from Excel",
+   "Stock d’ouverture depuis Excel",
+   0
+  ]
+ },
+ {
+  "key": "m13.openingStock.maxFileKb",
+  "module": "M13",
+  "labelEn": "Largest opening stock file of medicines, in kilobytes",
+  "labelFr": "Taille maximale d’un fichier de stock d’ouverture de médicaments, en kilo-octets",
+  "helpEn": "A larger file is refused. An Excel workbook of 5,000 lines is about 300 kilobytes.",
+  "helpFr": "Un fichier plus grand est refusé. Un classeur Excel de 5 000 lignes pèse environ 300 kilo-octets.",
+  "type": "INTEGER",
+  "default": 2048,
+  "clinical": false,
+  "allowed": "64 to 8192 kilobytes",
+  "allowedFr": "64 à 8192 kilo-octets",
+  "basis": "Bounds what the service unpacks and reads for one request (OWASP ASVS 12.1, file size limits). 2 MiB holds several times the shipped 5,000 lines; the web door lets at most 12 MiB of request through. Governed configuration kind DISPENSING, key OPENING_STOCK_MAX_KB.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "unitEn": "kilobytes",
+  "unitFr": "kilo-octets",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Opening stock from Excel",
+   "Stock d’ouverture depuis Excel",
+   0
+  ]
+ },
+ {
+  "key": "m13.openingStock.expiredAllowed",
+  "module": "M13",
+  "labelEn": "An opening stock file of medicines may hold batches that have already expired",
+  "labelFr": "Un fichier de stock d’ouverture de médicaments peut contenir des lots déjà périmés",
+  "helpEn": "Off: a line whose batch has expired, or expires today, is an error, and the file cannot be sent in until it is removed. On: the batch is loaded and shows as expired; it can only be moved to a quarantine place and is never given to a patient.",
+  "helpFr": "Désactivé : une ligne dont le lot est périmé, ou expire aujourd’hui, est une erreur, et le fichier ne peut pas être envoyé tant qu’elle y figure. Activé : le lot est chargé et apparaît comme périmé ; il ne peut être déplacé que vers un emplacement de quarantaine et n’est jamais remis à un patient.",
+  "type": "BOOLEAN",
+  "default": false,
+  "clinical": true,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "WHO good storage and distribution practices (TRS 1025, Annex 7): expired medicines are kept apart and not taken into usable stock. Refusing is the shipped default; a hospital that wants its expired stock on the books, to destroy it with a record, switches it on. The pharmacy never reserves or hands over an expired batch whatever this says. Governed configuration kind DISPENSING, key OPENING_STOCK_EXPIRED_ALLOWED.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Opening stock from Excel",
+   "Stock d’ouverture depuis Excel",
+   0
+  ]
  },
  {
   "key": "m13.dispensing.partialReasonRequired",
@@ -20846,7 +21099,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.partialReasons",
@@ -20878,7 +21136,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.medicinesWaitForPayment",
@@ -20907,7 +21170,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.secondCheckScope",
@@ -20936,7 +21204,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.secondPerson.stock",
@@ -20990,7 +21263,12 @@
    },
    "screen": "form"
   },
-  "safety": true
+  "safety": true,
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.secondPerson.settings",
@@ -21044,7 +21322,12 @@
    },
    "screen": "form"
   },
-  "safety": true
+  "safety": true,
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.secondPerson.problems",
@@ -21098,7 +21381,12 @@
    },
    "screen": "form"
   },
-  "safety": true
+  "safety": true,
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.secondPerson.supplier",
@@ -21150,7 +21438,12 @@
     ]
    },
    "screen": "form"
-  }
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.secondPerson.reference",
@@ -21204,7 +21497,12 @@
    },
    "screen": "form"
   },
-  "safety": true
+  "safety": true,
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.dispensing.technicianMayDispense",
@@ -21232,7 +21530,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.handover.witnessJobs",
@@ -21335,7 +21638,12 @@
    },
    "valuePath": "values.wit",
    "screen": "form"
-  }
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   1
+  ]
  },
  {
   "key": "m13.dispensing.substitutionSecondPerson",
@@ -21362,7 +21670,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.recipientNameRequired",
@@ -21389,7 +21702,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.notSuppliedReasons",
@@ -21422,7 +21740,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Dispensing and counselling",
+   "Délivrance et conseil",
+   3
+  ]
  },
  {
   "key": "m13.dispensing.returnDefault",
@@ -21449,7 +21772,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Stock, expiry and returns",
+   "Stock, péremption et retours",
+   2
+  ]
  },
  {
   "key": "m13.dispensing.quarantinePlaces",
@@ -21478,7 +21806,12 @@
   "web": {
    "screen": "page",
    "read": ""
-  }
+  },
+  "topic": [
+   "Stock, expiry and returns",
+   "Stock, péremption et retours",
+   2
+  ]
  },
  {
   "key": "m13.stock.expiryWarningDays",
@@ -25083,7 +25416,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25115,7 +25448,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25145,7 +25478,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25177,7 +25510,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25209,7 +25542,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25239,7 +25572,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25269,7 +25602,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25422,7 +25755,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -25458,7 +25791,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25507,7 +25840,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25554,7 +25887,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25611,7 +25944,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25649,7 +25982,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -25687,7 +26020,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -25718,7 +26051,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -25758,7 +26091,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -25795,7 +26128,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -25862,7 +26195,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25929,7 +26262,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -25967,7 +26300,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -26005,7 +26338,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26045,7 +26378,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26083,7 +26416,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26121,7 +26454,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26160,7 +26493,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26199,7 +26532,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -26239,7 +26572,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -26277,7 +26610,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -26334,7 +26667,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -26416,7 +26749,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   8
+   9
   ]
  },
  {
@@ -26454,7 +26787,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -26492,7 +26825,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   8
+   9
   ]
  },
  {
@@ -26532,7 +26865,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26570,7 +26903,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26608,7 +26941,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26646,7 +26979,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26874,7 +27207,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26913,7 +27246,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26951,7 +27284,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -26989,7 +27322,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -27027,7 +27360,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   2
+   3
   ]
  },
  {
@@ -27065,7 +27398,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27127,7 +27460,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27162,7 +27495,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -27200,7 +27533,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27238,7 +27571,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27276,7 +27609,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27332,7 +27665,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -27388,7 +27721,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -27444,7 +27777,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -27482,7 +27815,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -27520,7 +27853,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -27558,7 +27891,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -27596,7 +27929,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27634,7 +27967,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -27672,7 +28005,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   6
+   7
   ]
  },
  {
@@ -27711,7 +28044,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -27749,7 +28082,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -27787,7 +28120,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -27825,7 +28158,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -27863,7 +28196,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -27901,7 +28234,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   6
+   7
   ]
  },
  {
@@ -28116,7 +28449,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28334,7 +28667,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28373,7 +28706,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28411,7 +28744,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28449,7 +28782,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   8
+   9
   ]
  },
  {
@@ -28487,7 +28820,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -28525,7 +28858,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -28563,7 +28896,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28601,7 +28934,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   8
+   9
   ]
  },
  {
@@ -28641,7 +28974,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28681,7 +29014,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28719,7 +29052,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28757,7 +29090,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28795,7 +29128,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28833,7 +29166,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   6
+   7
   ]
  },
  {
@@ -28872,7 +29205,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28910,7 +29243,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   4
+   5
   ]
  },
  {
@@ -28948,7 +29281,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -28986,7 +29319,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   6
+   7
   ]
  },
  {
@@ -29024,7 +29357,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29062,7 +29395,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29100,7 +29433,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29138,7 +29471,266 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
+  ]
+ },
+ {
+  "key": "supplier_bill_payer",
+  "module": "M19",
+  "labelEn": "Jobs that may pay an approved supplier bill",
+  "labelFr": "Postes pouvant payer une facture fournisseur approuvée",
+  "helpEn": "Who pays a supplier bill once it is approved. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director. A person without a drawer pays by bank transfer or mobile money: cash always leaves the payer’s own open shift. This pick gives nobody a drawer.",
+  "helpFr": "Qui paie une facture fournisseur une fois approuvée. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital. Une personne sans caisse paie par virement ou mobile money : les espèces sortent toujours du poste de caisse ouvert du payeur. Ce choix ne donne de caisse à personne.",
+  "findEn": "pay supplier bill expense who payer cashier finance manager director",
+  "findFr": "payer facture fournisseur dépense qui payeur caissier responsable financier directeur",
+  "type": "TEXT",
+  "default": "CASHIER,FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now only the right m19:cashier could pay (ExpenseService.pay), so the finance manager, who has the Expenses page, could not: the default is both. The read of a bill says canPay and why it is closed.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=supplier_bill_payer.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "supplier_bill_payer"
+   },
+   "screen": "module"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  },
+  "topic": [
+   "Who may pay, bank and lock the month",
+   "Qui peut payer, verser en banque et verrouiller le mois",
+   0
+  ]
+ },
+ {
+  "key": "cash_banking_by",
+  "module": "M19",
+  "labelEn": "Jobs that may carry cash to the bank and move money between accounts",
+  "labelFr": "Postes pouvant porter les espèces à la banque et déplacer l’argent entre comptes",
+  "helpEn": "Who records a bank deposit, a transfer between accounts or petty cash. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director. The counted cash of a closed shift is banked once, by the cashier of that shift or by a person who approves shifts, and never more than was counted. Cash from an open drawer is moved only by its own cashier.",
+  "helpFr": "Qui enregistre un versement en banque, un transfert entre comptes ou une petite caisse. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital. Les espèces comptées d’un poste clôturé sont versées une seule fois, par le caissier de ce poste ou par une personne qui approuve les postes, et jamais plus que le montant compté. Les espèces d’une caisse ouverte ne sont déplacées que par son caissier.",
+  "findEn": "bank deposit banking cash transfer move money who closed shift",
+  "findFr": "banque versement espèces transfert déplacer argent qui poste clôturé",
+  "type": "TEXT",
+  "default": "CASHIER,FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now only the right m19:cashier could move money (LedgerReportService.transferMoney), so nobody could bank a drawer after it was closed by a cashier who had left: the default is both. PostgreSQL holds once-per-shift and the counted amount (V1880).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cash_banking_by.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "cash_banking_by"
+   },
+   "screen": "module"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  },
+  "topic": [
+   "Who may pay, bank and lock the month",
+   "Qui peut payer, verser en banque et verrouiller le mois",
+   0
+  ]
+ },
+ {
+  "key": "month_lock_by",
+  "module": "M19",
+  "labelEn": "Jobs that may lock a month of the books and ask to open it again",
+  "labelFr": "Postes pouvant verrouiller un mois comptable et demander sa réouverture",
+  "helpEn": "Who locks a month, confirms the lock of another person, and asks or confirms the opening again of a locked month. Tick one or more jobs: the cashier (whoever holds a drawer: the cashier, and the billing officer where that job has the cashier's right), the finance manager, the hospital director.",
+  "helpFr": "Qui verrouille un mois, confirme le verrouillage demandé par une autre personne, et demande ou confirme la réouverture d’un mois verrouillé. Cochez un ou plusieurs postes : le caissier (toute personne qui tient une caisse : le caissier, et l’agent de facturation lorsque ce poste a le droit de caisse), le responsable financier, le directeur de l’hôpital.",
+  "findEn": "lock month period close books reopen who",
+  "findFr": "verrouiller mois période clôture comptabilité réouverture qui",
+  "type": "TEXT",
+  "default": "FINANCE_MANAGER",
+  "min": 7,
+  "max": 40,
+  "allowed": "One or more of the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked among the leaders in the control panel, never an on/off switch. A job is told by the right only that job holds, read from the verified grant and never from the request (drawer: m19:cashier; finance manager: m19:finance_manager; hospital director: m19:cash_bank_read), as stock_decision_approvers does. Read by billing.MoneyHands. There is no chief cashier job in the job list today, so that job is not offered. Until now anyone with m19:post (cashiers included) could lock a month for good; closing the books is the finance manager’s work in usual practice, so the default is the finance manager.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=month_lock_by.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "month_lock_by"
+   },
+   "screen": "module"
+  },
+  "tick": [
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  },
+  "topic": [
+   "Who may pay, bank and lock the month",
+   "Qui peut payer, verser en banque et verrouiller le mois",
+   0
+  ]
+ },
+ {
+  "key": "supplier_bill_payer_separate",
+  "module": "M19",
+  "labelEn": "A supplier bill is paid by another person than those who recorded, signed or approved it (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une facture de fournisseur est payée par une autre personne que celles qui l’ont saisie, signée ou approuvée (1 = oui, 0 = non : la même personne peut le faire)",
+  "helpEn": "On (default): the person who recorded, signed or approved a bill cannot pay it. Off: a picked person may pay a bill they recorded or approved. Risk when off: one person can approve a bill and let the money leave; switch it off only where the hospital has too few people.",
+  "helpFr": "Activé (défaut) : la personne qui a saisi, signé ou approuvé une facture ne peut pas la payer. Désactivé : une personne choisie peut payer une facture qu’elle a saisie ou approuvée. Risque si désactivé : une seule personne peut approuver une facture et faire sortir l’argent ; à désactiver seulement lorsque l’hôpital a trop peu de personnel.",
+  "findEn": "pay supplier bill separate duties recorder approver payer",
+  "findFr": "payer facture fournisseur séparation des tâches saisie approbation payeur",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "approval": "two-person",
+  "basis": "Separation of duties between approving and paying is the usual accounting control; ships 1. The rule in force is stamped on the bill when it is paid and PostgreSQL checks it (V1880, m19_expense_payer_is_another). Changing it takes a proposal with a reason and a second person.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=supplier_bill_payer_separate.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "supplier_bill_payer_separate"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Who may pay, bank and lock the month",
+   "Qui peut payer, verser en banque et verrouiller le mois",
+   0
+  ]
+ },
+ {
+  "key": "month_lock_second_person",
+  "module": "M19",
+  "labelEn": "The lock of a month waits until another person confirms it (1 = yes, 0 = no: one person locks)",
+  "labelFr": "Le verrouillage d’un mois attend la confirmation d’une autre personne (1 = oui, 0 = non : une seule personne verrouille)",
+  "helpEn": "On (default): one picked person asks for the lock and another picked person confirms it. Off: a picked person locks the month alone. Opening a locked month again always takes a reason and two people, whatever this setting says.",
+  "helpFr": "Activé (défaut) : une personne choisie demande le verrouillage et une autre personne choisie le confirme. Désactivé : une personne choisie verrouille le mois seule. La réouverture d’un mois verrouillé demande toujours un motif et deux personnes, quel que soit ce réglage.",
+  "findEn": "lock month period close second person confirm reopen",
+  "findFr": "verrouiller mois période clôture seconde personne confirmer réouverture",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "approval": "two-person",
+  "basis": "Closing a month is reviewed by a second person in usual accounting practice; ships 1. The rule in force is stamped on the step when it is asked and PostgreSQL checks it; a month changes only with its confirmed step (V1880). Changing the setting takes a proposal with a reason and a second person.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=month_lock_second_person.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "month_lock_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Who may pay, bank and lock the month",
+   "Qui peut payer, verser en banque et verrouiller le mois",
+   0
   ]
  },
  {
@@ -29179,7 +29771,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29220,7 +29812,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29261,7 +29853,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29302,7 +29894,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29343,7 +29935,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29384,7 +29976,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   0
+   1
   ]
  },
  {
@@ -29434,7 +30026,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   7
+   8
   ]
  },
  {
@@ -29534,7 +30126,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29626,7 +30218,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29718,7 +30310,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29810,7 +30402,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29900,7 +30492,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29930,7 +30522,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29960,7 +30552,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   3
+   4
   ]
  },
  {
@@ -29998,7 +30590,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -30036,7 +30628,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   1
+   2
   ]
  },
  {
@@ -30074,7 +30666,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -30112,7 +30704,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   5
+   6
   ]
  },
  {
@@ -30578,6 +31170,60 @@
   }
  },
  {
+  "key": "reception_records_cover",
+  "module": "M20",
+  "labelEn": "Reception records the patient's insurance cover",
+  "labelFr": "La réception enregistre la couverture d’assurance du patient",
+  "helpEn": "Off: only the insurance desk records a cover; the registration desk reads it and sends the patient there with the card. On: the registration desk also records the insurer, the policy and member numbers and the dates of validity for the patient in front of it. It still cannot change or end a cover, open an insurer or see claims.",
+  "helpFr": "Désactivé : seul le bureau des assurances enregistre une couverture ; la réception la lit et y envoie le patient avec sa carte. Activé : la réception enregistre aussi l’assureur, les numéros de police et d’adhérent et les dates de validité du patient présent. Elle ne peut toujours pas modifier ni clore une couverture, ouvrir un assureur ou voir les demandes de remboursement.",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: reception_records_cover, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "A recorded cover decides who pays, so it is the insurance desk's work unless the hospital says otherwise (owner, 28 December 2026: the hospital chooses in the control panel). Off at the start. On, the desk uses its own narrow right m20:cover_record_desk; the service refuses it while the setting is off (InsuranceStore.createCoverage) and the database refuses a cover marked recorded_at_desk while it is off (insurance-core V1303). A change is a proposal another person approves.",
+  "state": "form_here",
+  "web": {
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "reception_records_cover"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Reception records the patient's insurance cover",
+      "labelFr": "La réception enregistre la couverture d’assurance du patient",
+      "type": "boolean",
+      "currentPath": "settings.key=reception_records_cover.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "settings.key=reception_records_cover.value",
+   "screen": "form"
+  }
+ },
+ {
   "key": "insurer_answer_recorder",
   "module": "M20",
   "labelEn": "Who records the insurer’s answer to a request",
@@ -30708,7 +31354,12 @@
    },
    "valuePath": "minQuotes",
    "screen": "form"
-  }
+  },
+  "topic": [
+   "Purchasing rules and code lists",
+   "Règles d’achat et listes de codes",
+   4
+  ]
  },
  {
   "key": "m21.codeSets",
@@ -30733,7 +31384,12 @@
   "web": {
    "screen": "page",
    "read": "/api/operations/proxy/M21/procurement/code-sets"
-  }
+  },
+  "topic": [
+   "Purchasing rules and code lists",
+   "Règles d’achat et listes de codes",
+   4
+  ]
  },
  {
   "key": "supplier_payment_needs_match",
@@ -30766,7 +31422,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_payment_needs_match.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "supplier_payment_separate_people",
@@ -30800,7 +31461,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_payment_separate_people.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "two_signatures_above_minor",
@@ -30838,7 +31504,12 @@
     "key": "two_signatures_above_minor"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "supplier_invoice_needs_second_person",
@@ -30874,7 +31545,12 @@
     "key": "supplier_invoice_needs_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "order_needs_budget",
@@ -30904,7 +31580,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=order_needs_budget.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "procurement_forms_single_person_allowed",
@@ -30934,7 +31615,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=procurement_forms_single_person_allowed.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "supplier_change_confirmation",
@@ -30965,7 +31651,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_change_confirmation.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "quotation_validity_days",
@@ -30995,7 +31686,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=quotation_validity_days.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "supplier_approval_opens_orders",
@@ -31025,7 +31721,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_approval_opens_orders.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Suppliers and their papers",
+   "Fournisseurs et leurs documents",
+   3
+  ]
  },
  {
   "key": "supplier_approval_needs_valid_documents",
@@ -31055,7 +31756,70 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_approval_needs_valid_documents.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Suppliers and their papers",
+   "Fournisseurs et leurs documents",
+   3
+  ]
+ },
+ {
+  "key": "stock_requisition_jobs",
+  "labelEn": "Jobs that may raise a purchase requisition",
+  "labelFr": "Postes pouvant établir une demande d’achat",
+  "findEn": "purchase requisition raise ask reorder who stores manager procurement officer pharmacy technician",
+  "findFr": "demande achat établir réapprovisionnement qui responsable magasin acheteur technicien pharmacie",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may raise a purchase requisition, from the Reorder page or by hand. The requisition is still approved by somebody else, as the hospital decided.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut établir une demande d’achat, depuis la page Réapprovisionnement ou à la main. La demande reste approuvée par quelqu’un d’autre, comme l’hôpital l’a décidé.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,PROCUREMENT_OFFICER,PHARMACY_TECHNICIAN",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the procurement officer and the pharmacy technician",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, l’acheteur et le technicien en pharmacie",
+  "basis": "Owner order of 28 December 2026: who may do it is picked among jobs in the control panel. Until now the procurement officer and the pharmacy technician could raise a requisition (right m21:create) and the head of the stores, who sees what runs low, could not: the default is all three. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; procurement officer: m21:order; pharmacy technician: m21:create without m21:order). Read by StockApprovers for ProcurementFormsService.newRequisition and StockOfficeCommandsService.reorderRequisitions; the approval of a requisition and its second-person rule are unchanged.",
+  "module": "M21",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "PROCUREMENT_OFFICER",
+   "PHARMACY_TECHNICIAN"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "PROCUREMENT_OFFICER": [
+    "Procurement officer",
+    "Acheteur"
+   ],
+   "PHARMACY_TECHNICIAN": [
+    "Pharmacy technician",
+    "Technicien en pharmacie"
+   ]
+  },
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M21/facility-settings",
+    "key": "stock_requisition_jobs"
+   },
+   "read": "/api/operations/proxy/M21/facility-settings",
+   "valuePath": "settings.key=stock_requisition_jobs.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Who may ask for a purchase",
+   "Qui peut demander un achat",
+   0
+  ]
  },
  {
   "key": "match_tolerance_percent",
@@ -31087,7 +31851,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=match_tolerance_percent.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "delivery_on_time_grace_days",
@@ -31117,7 +31886,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=delivery_on_time_grace_days.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "contract_ending_soon_days",
@@ -31147,7 +31921,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=contract_ending_soon_days.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Suppliers and their papers",
+   "Fournisseurs et leurs documents",
+   3
+  ]
  },
  {
   "key": "purchasing_rules_need_second_person",
@@ -31182,7 +31961,12 @@
     "key": "purchasing_rules_need_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "supplier_approval_needs_second_person",
@@ -31217,7 +32001,12 @@
     "key": "supplier_approval_needs_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "receipt_needs_second_person",
@@ -31252,7 +32041,12 @@
     "key": "receipt_needs_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "requisition_approval_needs_second_person",
@@ -31287,7 +32081,12 @@
     "key": "requisition_approval_needs_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "two_signatures_need_second_person",
@@ -31322,7 +32121,12 @@
     "key": "two_signatures_need_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Second person and signatures",
+   "Deuxième personne et signatures",
+   1
+  ]
  },
  {
   "key": "return_reasons",
@@ -31378,7 +32182,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=return_reasons.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Orders, deliveries and payment",
+   "Commandes, livraisons et paiement",
+   2
+  ]
  },
  {
   "key": "supplier_document_kinds",
@@ -31439,7 +32248,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_document_kinds.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Suppliers and their papers",
+   "Fournisseurs et leurs documents",
+   3
+  ]
  },
  {
   "key": "delivery_proof_by_records_office",
@@ -31472,7 +32286,12 @@
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=delivery_proof_by_records_office.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Suppliers and their papers",
+   "Fournisseurs et leurs documents",
+   3
+  ]
  },
  {
   "key": "m22.reorderLevels",
@@ -31709,6 +32528,285 @@
   ]
  },
  {
+  "key": "opening_stock_second_person",
+  "labelEn": "An opening stock file is applied by another person than the one who sent it in (1 = yes, 0 = the same person may)",
+  "labelFr": "Un fichier de stock d’ouverture est appliqué par une autre personne que celle qui l’a envoyé (1 = oui, 0 = la même personne le peut)",
+  "helpEn": "On: the storekeeper sends the checked file in and a leader applies it; the stock only enters the stores then. Off: the file is applied as soon as it is sent in. Which leaders may apply is chosen in \"Leaders who may apply an opening stock file\".",
+  "helpFr": "Activé : le magasinier envoie le fichier vérifié et un responsable l’applique ; le stock n’entre au magasin qu’à ce moment. Désactivé : le fichier est appliqué dès son envoi. Les responsables autorisés sont choisis dans « Responsables pouvant appliquer un fichier de stock d’ouverture ».",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Owner order of 28 December 2026 (stock is loaded from Excel). An opening file creates stock and stock value without a purchase, so a second person is the shipped default, as for a stock adjustment (adjustment_needs_second_person). Read by OpeningStockService and stamped on each file by PostgreSQL (stock_opening_imports.single_person_allowed, operations V1870): the check decided_by <> uploaded_by OR single_person_allowed reads the stamp.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_second_person"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_second_person.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_approvers",
+  "labelEn": "Leaders who may apply an opening stock file",
+  "labelFr": "Responsables pouvant appliquer un fichier de stock d’ouverture",
+  "findEn": "approve approval opening stock excel upload who decides stores manager finance manager director administrator",
+  "findFr": "approuver approbation stock ouverture excel envoi qui décide responsable magasin finances directeur administrateur",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may apply or refuse an opening stock file somebody else sent in. The person who sent the file never applies it, unless one person is allowed to do both.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut appliquer ou refuser un fichier de stock d’ouverture envoyé par quelqu’un d’autre. La personne qui a envoyé le fichier ne l’applique jamais, sauf si une seule personne est autorisée à faire les deux.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,FINANCE_MANAGER",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the finance manager, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, le responsable financier, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner order of 28 December 2026: who may approve is picked among the leaders in the control panel, as staff_leave_approver picks who decides leave. Default the head of the stores and the finance manager, so the hospital can finish loading on its first day without waiting for one person. A job is told by the right only that job holds (head of the stores: m22:approve with m22:receive; finance manager: m22:adjust; hospital director: m22:disposal_approve; administrator: m22:settings_manage). Read by OpeningStockService; PostgreSQL stamps the pick on the file at the decision and refuses a decision under a job that is not in it (stock_opening_imports_approver, operations V1870).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "FINANCE_MANAGER",
+   "HOSPITAL_DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ]
+  },
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_approvers"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_approvers.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_max_rows",
+  "labelEn": "Most lines in one opening stock file",
+  "labelFr": "Nombre maximal de lignes dans un fichier de stock d’ouverture",
+  "helpEn": "A file with more lines is refused before anything is read into the stores. Split a longer list into several files.",
+  "helpFr": "Un fichier plus long est refusé avant toute lecture. Répartissez une liste plus longue sur plusieurs fichiers.",
+  "type": "INTEGER",
+  "default": 5000,
+  "min": 1,
+  "max": 20000,
+  "basis": "A hospital store holds some hundreds to a few thousand item and batch lines; 5,000 lines are checked and applied in one transaction within the time a person waits. The upper bound 20,000 is the CHECK of stock_opening_imports.row_count (operations V1870).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "unitEn": "lines",
+  "unitFr": "lignes",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_max_rows"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_max_rows.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_max_file_kb",
+  "labelEn": "Largest opening stock file, in kilobytes",
+  "labelFr": "Taille maximale d’un fichier de stock d’ouverture, en kilo-octets",
+  "helpEn": "A larger file is refused. An Excel workbook of 5,000 lines is about 300 kilobytes.",
+  "helpFr": "Un fichier plus grand est refusé. Un classeur Excel de 5 000 lignes pèse environ 300 kilo-octets.",
+  "type": "INTEGER",
+  "default": 2048,
+  "min": 64,
+  "max": 8192,
+  "basis": "Bounds what the service unpacks and reads for one request (OWASP ASVS 12.1, file size limits). 2 MiB holds several times the shipped 5,000 lines; the web door lets at most 8 MiB through.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "unitEn": "kilobytes",
+  "unitFr": "kilo-octets",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_max_file_kb"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_max_file_kb.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_expired_batch_allowed",
+  "labelEn": "An opening stock file may hold batches that have already expired (1 = yes, 0 = such a line is refused)",
+  "labelFr": "Un fichier de stock d’ouverture peut contenir des lots déjà périmés (1 = oui, 0 = une telle ligne est refusée)",
+  "helpEn": "Off: a line whose expiry date is before today is an error, and the file cannot be sent in until it is removed. On: the batch is loaded and shows as expired, so it can be disposed of through the stores.",
+  "helpFr": "Désactivé : une ligne dont la date de péremption est passée est une erreur, et le fichier ne peut pas être envoyé tant qu’elle y figure. Activé : le lot est chargé et apparaît comme périmé, pour être éliminé par le magasin.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "WHO good storage and distribution practices (TRS 1025, Annex 7): expired goods are kept apart and not taken into usable stock. Refusing is the shipped default; a hospital that wants its expired stock on the books, to destroy it with a record, switches it on.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_expired_batch_allowed"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_expired_batch_allowed.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_new_location_allowed",
+  "labelEn": "An opening stock file may name a location the stores do not know yet (1 = yes, 0 = such a line is refused)",
+  "labelFr": "Un fichier de stock d’ouverture peut nommer un emplacement que le magasin ne connaît pas encore (1 = oui, 0 = une telle ligne est refusée)",
+  "helpEn": "Off: every location in the file must be a shelf or bin added on \"Stores and bins\", or one that already holds stock. On: a new location code is accepted as written and belongs to no store until it is added there.",
+  "helpFr": "Désactivé : chaque emplacement du fichier doit être un rayon ou casier ajouté dans « Magasins et rayons », ou contenir déjà du stock. Activé : un nouveau code d’emplacement est accepté tel quel et n’appartient à aucun magasin tant qu’il n’y est pas ajouté.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "A typing mistake in a location would otherwise make a shelf that does not exist; the list of locations is the hospital’s own reference data. Off by default; a hospital that has not yet drawn its shelves may switch it on for its first load.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_new_location_allowed"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_new_location_allowed.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
+  "key": "opening_stock_currency",
+  "labelEn": "Currency of the unit costs in an opening stock file",
+  "labelFr": "Devise des coûts unitaires d’un fichier de stock d’ouverture",
+  "helpEn": "The three capital letters of the currency, for example XAF. The unit cost column of the file is read in this currency.",
+  "helpFr": "Les trois lettres majuscules de la devise, par exemple XAF. La colonne du coût unitaire est lue dans cette devise.",
+  "type": "TEXT",
+  "default": "XAF",
+  "min": 0,
+  "max": 3,
+  "allowed": "The three letters of a currency, such as XAF",
+  "allowedFr": "Les trois lettres d’une monnaie, par exemple XAF",
+  "basis": "The first hospital keeps its books in CFA francs (XAF, no decimals, ISO 4217). The stores keep a cost with its currency on each batch; this names it for a file, which has one cost column.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_currency"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_currency.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
   "key": "adjustment_needs_second_person",
   "module": "M22",
   "labelEn": "A stock adjustment is decided by another person than the one who asked for it or counted (1 = yes, 0 = no: the same person may)",
@@ -31782,6 +32880,132 @@
    "Requests from departments",
    "Demandes des services",
    0
+  ]
+ },
+ {
+  "key": "stock_decision_approvers",
+  "labelEn": "Leaders who may decide in the stores",
+  "labelFr": "Responsables pouvant décider au magasin",
+  "findEn": "approve approval decide who adjustment count sign donation gift loan return disposal recall release quarantine stores manager finance manager director administrator",
+  "findFr": "approuver approbation décider qui ajustement inventaire signer don prêt retour destruction rappel libération quarantaine responsable magasin finances directeur administrateur",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may decide a stock adjustment, sign a count, accept a gift, approve a loan, decide what becomes of returned goods, decide and finish a disposal or a recall, and release goods held on arrival. The other rules stay: nobody decides their own request where a second person is required.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut décider un ajustement de stock, signer un inventaire, accepter un don, approuver un prêt, décider du sort des marchandises retournées, décider et terminer une destruction ou un rappel, et libérer les marchandises retenues à l’arrivée. Les autres règles restent : personne ne décide sa propre demande lorsqu’une deuxième personne est exigée.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,FINANCE_MANAGER",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the finance manager, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, le responsable financier, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner order of 28 December 2026: who may approve is picked among the leaders in the control panel, never an on/off switch. Until now only the finance manager could decide (right m22:adjust), so the head of the stores, who has the pages, could not finish the work: the default is both. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; finance manager: m22:adjust; hospital director: m22:disposal_approve; administrator: m22:settings_manage), as opening_stock_approvers does. Read by StockApprovers for StockOfficeService, StockControlService and StockRequestService; the second-person rules of each record and their database checks are unchanged.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "FINANCE_MANAGER",
+   "HOSPITAL_DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ]
+  },
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "stock_decision_approvers"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=stock_decision_approvers.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Who may decide in the stores",
+   "Qui peut décider au magasin",
+   5
+  ]
+ },
+ {
+  "key": "stock_month_approvers",
+  "labelEn": "Leaders who may close and sign the month of the stores",
+  "labelFr": "Responsables pouvant clôturer et signer le mois du magasin",
+  "findEn": "month period close sign who approve stores manager finance manager director administrator",
+  "findFr": "mois période clôture signer qui approuver responsable magasin finances directeur administrateur",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may close the month of the stores and sign a closed month. Where a second person is required, the one who closed the month does not sign it.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut clôturer le mois du magasin et signer un mois clôturé. Lorsqu’une deuxième personne est exigée, celle qui a clôturé le mois ne le signe pas.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,FINANCE_MANAGER",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the finance manager, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, le responsable financier, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner order of 28 December 2026: who may approve is picked among the leaders in the control panel. Default the head of the stores and the finance manager, as for the other decisions of the stores. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; finance manager: m22:adjust; hospital director: m22:disposal_approve; administrator: m22:settings_manage), as opening_stock_approvers does. Read by StockApprovers for StockOfficeService.closePeriod and signPeriod; stock_month_needs_second_person and its database check are unchanged.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "FINANCE_MANAGER",
+   "HOSPITAL_DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ]
+  },
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "stock_month_approvers"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=stock_month_approvers.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Who may decide in the stores",
+   "Qui peut décider au magasin",
+   5
   ]
  },
  {
@@ -33221,7 +34445,12 @@
    },
    "screen": "module"
   },
-  "safety": true
+  "safety": true,
+  "topic": [
+   "Who may decide in the stores",
+   "Qui peut décider au magasin",
+   5
+  ]
  },
  {
   "key": "stock_month_needs_second_person",
@@ -33256,7 +34485,12 @@
     "key": "stock_month_needs_second_person"
    },
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Who may decide in the stores",
+   "Qui peut décider au magasin",
+   5
+  ]
  },
  {
   "key": "expiry_warning_days",
@@ -33989,7 +35223,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -34033,7 +35267,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -34290,7 +35524,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -34476,7 +35710,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -34512,7 +35746,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -34548,7 +35782,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -34766,7 +36000,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -34805,7 +36039,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -34844,7 +36078,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -34883,7 +36117,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -34921,7 +36155,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -35009,7 +36243,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -35046,7 +36280,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35083,7 +36317,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35120,7 +36354,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35157,7 +36391,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35194,7 +36428,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35300,7 +36534,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -35358,7 +36592,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35395,7 +36629,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35431,7 +36665,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35508,7 +36742,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35560,7 +36794,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35597,7 +36831,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35633,7 +36867,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -35673,7 +36907,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35757,6 +36991,166 @@
   ]
  },
  {
+  "key": "staff_change_approvers",
+  "module": "M24",
+  "labelEn": "Leaders who approve staff changes and new staff records",
+  "labelFr": "Responsables qui approuvent les changements de personnel et les nouvelles fiches",
+  "helpEn": "Tick one or more leaders. Any of them can approve a new staff record, a transfer, a suspension, a leaving, or the deletion of a record made by mistake. Nobody approves what they asked for, or their own file.",
+  "helpFr": "Cochez un ou plusieurs responsables. Chacun peut approuver une nouvelle fiche, une mutation, une suspension, un départ ou la suppression d’une fiche créée par erreur. Personne n’approuve sa propre demande ni sa propre fiche.",
+  "findEn": "who approves new staff transfer leaving suspension approval director administrator medical director human resources",
+  "findFr": "qui approuve nouveau personnel mutation départ suspension approbation directeur administrateur médecin-chef ressources humaines",
+  "tick": [
+   "DIRECTOR",
+   "HR",
+   "ADMINISTRATOR",
+   "MEDICAL_DIRECTOR"
+  ],
+  "optionLabels": {
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "HR": [
+    "HR manager",
+    "Responsable des ressources humaines"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ],
+   "MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ]
+  },
+  "type": "TEXT",
+  "default": "DIRECTOR,HR",
+  "min": 2,
+  "max": 44,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner order of 28 December 2026: the hospital picks between its leaders who may approve. The director and the HR manager are shipped because they hold m24:staff_approve today. A job is told by the rights only it has: director m24:staff_approve with m24:department_head_manage; HR manager m24:staff_approve; administrator m24:settings_manage without those two; medical director m24:exposure_treat. Whoever asked never approves, whatever the setting.",
+  "allowed": "One or more of the hospital director, the HR manager, the administrator and the medical director",
+  "allowedFr": "Un ou plusieurs parmi le directeur de l’hôpital, le responsable des ressources humaines, l’administrateur et le directeur médical",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "staff_change_approvers"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=staff_change_approvers.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Joining, leaving and staff IDs",
+   "Arrivées, départs et identifiants",
+   7
+  ]
+ },
+ {
+  "key": "director_home_tiles",
+  "module": "M24",
+  "labelEn": "Figures at the top of the director’s home, in order",
+  "labelFr": "Chiffres en haut de l’accueil du directeur, dans l’ordre",
+  "helpEn": "Tick the figures to show. They stand in the order you tick them: to move one to the end, clear it and tick it again. A figure the person has no right to read stays away.",
+  "helpFr": "Cochez les chiffres à afficher. Ils suivent l’ordre dans lequel vous les cochez : pour en placer un à la fin, décochez-le puis cochez-le de nouveau. Un chiffre que la personne n’a pas le droit de lire ne s’affiche pas.",
+  "findEn": "director home page tiles figures cash beds safety waiting order",
+  "findFr": "accueil directeur page chiffres encaissements lits sécurité attente ordre",
+  "tick": [
+   "WAITING",
+   "CASH_YESTERDAY",
+   "BEDS",
+   "SAFETY"
+  ],
+  "optionLabels": {
+   "WAITING": [
+    "Waiting for you",
+    "En attente de vous"
+   ],
+   "CASH_YESTERDAY": [
+    "Cash received yesterday",
+    "Encaissements d’hier"
+   ],
+   "BEDS": [
+    "Beds occupied",
+    "Lits occupés"
+   ],
+   "SAFETY": [
+    "Open safety matters",
+    "Incidents ouverts"
+   ]
+  },
+  "type": "TEXT",
+  "default": "WAITING,CASH_YESTERDAY,BEDS,SAFETY",
+  "min": 4,
+  "max": 34,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner drawing 12-director: these four figures in this order. Display only: it opens no figure to anybody.",
+  "allowed": "One or more of the four figures",
+  "allowedFr": "Un ou plusieurs des quatre chiffres",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "director_home_tiles"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=director_home_tiles.value",
+   "screen": "module"
+  },
+  "topic": [
+   "The director",
+   "Le directeur",
+   3
+  ]
+ },
+ {
+  "key": "m24.directorStandIns",
+  "module": "M24",
+  "labelEn": "Who stands in for the director",
+  "labelFr": "Qui remplace le directeur",
+  "helpEn": "Name a person, the days, and what they decide for the director: staff changes, leave, or both. Nobody names themselves, and nobody decides their own matter.",
+  "helpFr": "Désignez une personne, les jours et ce qu’elle décide à la place du directeur : changements de personnel, congés, ou les deux. Personne ne se désigne soi-même ni ne décide de sa propre affaire.",
+  "findEn": "deputy replace director away absence acting delegation",
+  "findFr": "intérim adjoint absence du directeur délégation remplaçant",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/director-stand-ins",
+  "writeApi": "POST /api/v1/hr/director-stand-ins",
+  "screenId": "M24-S03",
+  "permission": "m24:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner order of 28 December 2026. Covers the decisions of Human Resources; purchases, stock, prices and refunds follow the acting director of the operations service.",
+  "table": "medicuria_hr.director_stand_ins",
+  "state": "working",
+  "web": {
+   "screen": "page",
+   "read": "/api/hr/proxy/director-stand-ins"
+  },
+  "topic": [
+   "The director",
+   "Le directeur",
+   3
+  ]
+ },
+ {
   "key": "pay_register_rounding_scale",
   "module": "M24",
   "labelEn": "Decimals kept in part-month and settlement amounts (0 for whole francs)",
@@ -35790,7 +37184,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -35827,7 +37221,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -35862,7 +37256,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -35897,7 +37291,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -35932,7 +37326,7 @@
   "topic": [
    "Joining, leaving and staff IDs",
    "Arrivées, départs et identifiants",
-   6
+   7
   ]
  },
  {
@@ -35970,7 +37364,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36008,7 +37402,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36044,7 +37438,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36081,7 +37475,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36117,7 +37511,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36153,7 +37547,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36191,7 +37585,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36227,7 +37621,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36263,7 +37657,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36299,7 +37693,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36335,7 +37729,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36371,7 +37765,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36409,7 +37803,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36447,7 +37841,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36485,7 +37879,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36523,7 +37917,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36561,7 +37955,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36599,7 +37993,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36637,7 +38031,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -36675,7 +38069,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36727,7 +38121,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36779,7 +38173,7 @@
   "topic": [
    "CNPS and tax",
    "CNPS et impôts",
-   3
+   4
   ]
  },
  {
@@ -36817,7 +38211,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -36853,7 +38247,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -36891,7 +38285,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -36929,7 +38323,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -36965,7 +38359,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -37001,7 +38395,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -37037,7 +38431,7 @@
   "topic": [
    "Pay",
    "Paie",
-   5
+   6
   ]
  },
  {
@@ -37073,7 +38467,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -37111,7 +38505,7 @@
   "topic": [
    "Overtime, advances and end of service",
    "Heures supplémentaires, avances et fin de service",
-   4
+   5
   ]
  },
  {
@@ -37149,7 +38543,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -37260,7 +38654,7 @@
   "topic": [
    "Staff files, visitors and safety",
    "Dossiers du personnel, visiteurs et sécurité",
-   7
+   8
   ]
  },
  {
@@ -45657,14 +47051,19 @@
   ]
  },
  {
-  "key": "m33.emergencyAccess.directorReviews",
+  "key": "m33.emergencyAccess.reviewJobs",
   "module": "M33",
-  "labelEn": "The hospital director may review emergency accesses",
-  "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
-  "helpEn": "On: the hospital director is told of an emergency access and can review it; nobody reviews their own. Off: the privacy officer and the access reviewer do it; the director only reads the list.",
-  "helpFr": "Activé : le directeur est informé d’un accès d’urgence et peut l’examiner ; personne n’examine le sien. Désactivé : l’agent de confidentialité et le vérificateur des accès le font ; le directeur lit seulement la liste.",
-  "type": "boolean",
-  "default": false,
+  "labelEn": "Who reviews emergency access",
+  "labelFr": "Qui examine les accès d’urgence",
+  "findEn": "break glass reviewer review leader director privacy officer medical director approve",
+  "findFr": "bris de glace examinateur examen responsable directeur confidentialité directeur médical valider",
+  "helpEn": "Pick the leaders who review an emergency access after it ended: the hospital director, the medical director, the privacy and audit officer, the ward manager or the IT administrator. At least one stays. Nobody reviews their own access, and nobody adds a job they hold themselves. A change always needs a second person.",
+  "helpFr": "Choisissez les responsables qui examinent un accès d’urgence après sa fin : le directeur de l’hôpital, le directeur médical, l’agent de confidentialité et d’audit, le responsable de service ou l’administrateur informatique. Il en reste toujours au moins un. Personne n’examine son propre accès, et personne n’ajoute un poste qu’il occupe lui-même. Un changement exige toujours une seconde personne.",
+  "type": "text",
+  "default": "JOB_HOSPITAL_DIRECTOR,JOB_PRIVACY_AUDIT_OFFICER",
+  "approval": "two-person",
+  "allowed": "Hospital director, Medical director, Privacy and audit officer, Ward manager, IT administrator (one or more)",
+  "allowedFr": "Directeur de l’hôpital, Directeur médical, Agent de confidentialité et d’audit, Responsable de service, Administrateur informatique (un ou plusieurs)",
   "scope": "facility",
   "ownerService": "staff-signin",
   "readApi": "GET /internal/workforce/settings",
@@ -45672,7 +47071,93 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Off keeps today's rule: the privacy officer and the access reviewer review, the director only reads the list. On lets the hospital director review and be told that a review waits. Never a setting: nobody reviews their own access (review_break_glass). The acting director is not included. staff-signin V442; AdministrationSettingsSync copies it to the identity database (access_decisions_v1.sql).",
+  "basis": "Owner's decision of 28 December 2026: the hospital picks among its leaders who reviews. Industry practice: the privacy officer and the head of the institution review break-glass access the next working day. Until a hospital chooses, the privacy and audit officer and (while m33.emergencyAccess.directorReviews is on) the hospital director review; a hospital without a privacy officer job starts with the director alone. Once chosen, the list decides and the earlier switch only adds the director to it or takes the director out. A person two database operators named as reviewer (bg_authorities.can_review) still reviews. Never a setting: nobody reviews their own access (review_break_glass, SELF_REVIEW_FORBIDDEN); the list is never empty (set_emergency_review_jobs changes nothing for a list without a job of the hospital); nobody gives the review to a job they hold (emergency_review_jobs_open_own); the change is decided by a second person whatever the hospital chose for other settings (settings_proposals.single_person_allowed, checked by the table, V434). staff-signin V447 keeps the choice; AdministrationSettingsSync first reads the jobs in force in the identity database, then copies each change there (emergency_access_reviewers_v1.sql, job_access.may_review_emergency_access), where bg_assert_authority checks it at every review.",
+  "table": "medicuria_identity.job_access.may_review_emergency_access",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPerson": true,
+    "fields": [
+     {
+      "name": "values.erjobs",
+      "labelEn": "Who reviews emergency access",
+      "labelFr": "Qui examine les accès d’urgence",
+      "type": "text",
+      "tick": [
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_WARD_MANAGER"
+      ],
+      "optionLabels": {
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ],
+       "JOB_WARD_MANAGER": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "currentPath": "values.erjobs",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "values.erjobs",
+   "screen": "form"
+  },
+  "topic": [
+   "Emergency access",
+   "Accès d’urgence",
+   2
+  ]
+ },
+ {
+  "key": "m33.emergencyAccess.directorReviews",
+  "module": "M33",
+  "labelEn": "The hospital director reviews emergency accesses",
+  "labelFr": "Le directeur de l’hôpital examine les accès d’urgence",
+  "helpEn": "On (default): the hospital director is told of an emergency access and reviews it; nobody reviews their own. Off: only the privacy officer and the access reviewer named for the hospital do it, and the director only reads the list. Switching it off always takes two people.",
+  "helpFr": "Activé (défaut) : le directeur est informé d’un accès d’urgence et l’examine ; personne n’examine le sien. Désactivé : seuls l’agent de confidentialité et le vérificateur des accès désignés pour l’hôpital le font, et le directeur lit seulement la liste. La désactivation exige toujours deux personnes.",
+  "type": "boolean",
+  "default": true,
+  "approval": "two-person",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "On from the start (owner, 28 December 2026; staff-signin V447): the other reviewers exist only when two database operators named them, so with the setting off a new hospital had nobody to review, and every emergency access must be reviewed afterwards. Industry practice: the review belongs to the privacy officer or the head of the institution. Never a setting: nobody reviews their own access (review_break_glass, SELF_REVIEW_FORBIDDEN), and the review itself. Switching it off takes a second person whatever the hospital chose for its other settings; the database checks it on the proposal (V434). The acting director is not included. staff-signin V442; AdministrationSettingsSync copies it to the identity database (access_decisions_v1.sql).",
   "table": "medicuria_signin.admin_settings.director_reviews_emergency",
   "state": "form_here",
   "clinical": false,
@@ -45687,8 +47172,8 @@
     "fields": [
      {
       "name": "values.drv",
-      "labelEn": "The hospital director may review emergency accesses",
-      "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+      "labelEn": "The hospital director reviews emergency accesses",
+      "labelFr": "Le directeur de l’hôpital examine les accès d’urgence",
       "type": "boolean",
       "currentPath": "values.drv",
       "asText": true
@@ -48209,7 +49694,12 @@
    "read": "/api/reliability/proxy/facility-settings",
    "valuePath": "settings.key=processor_warn_pct.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
+  ]
  },
  {
   "key": "processor_crit_pct",
@@ -48239,7 +49729,12 @@
    "read": "/api/reliability/proxy/facility-settings",
    "valuePath": "settings.key=processor_crit_pct.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
+  ]
  },
  {
   "key": "memory_warn_pct",
@@ -48269,7 +49764,12 @@
    "read": "/api/reliability/proxy/facility-settings",
    "valuePath": "settings.key=memory_warn_pct.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
+  ]
  },
  {
   "key": "memory_crit_pct",
@@ -48299,7 +49799,12 @@
    "read": "/api/reliability/proxy/facility-settings",
    "valuePath": "settings.key=memory_crit_pct.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
+  ]
  },
  {
   "key": "handOffs.lateAfterMinutes",
@@ -49956,6 +51461,43 @@
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
    0
+  ]
+ },
+ {
+  "key": "programmes.reception_reads_health_id",
+  "module": "PROGRAMMES",
+  "labelEn": "Reception sees the patient's Health ID (0 off, 1 on)",
+  "labelFr": "La réception voit l’identifiant santé du patient (0 désactivé, 1 activé)",
+  "findEn": "OHN health id registration desk receptionist patient card print read",
+  "findFr": "OHN identifiant santé accueil réceptionniste carte du patient imprimer lire",
+  "helpEn": "On (default): the registration desk reads the Health ID a patient already has, in the patients list, on the patient's panel and on the printed patient card. It reads only: it never creates, searches or links one. Off: the desk shows a dash, and only staff with the right to read Health ID links see it.",
+  "helpFr": "Activé (défaut) : l’accueil lit l’identifiant santé que le patient possède déjà, dans la liste des patients, sur la fiche du patient et sur la carte imprimée. Lecture seule : il n’en crée, n’en cherche et n’en lie jamais. Désactivé : l’accueil voit un tiret, et seul le personnel ayant le droit de lire les liens d’identifiant santé le voit.",
+  "type": "integer",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "X-F-P08",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Owner's decision of 28 December 2026. On by default: the Health ID is an identifier the registration desk must be able to read off and print on the patient card (industry practice: the desk handles patient identifiers; it is read only here). The desk reads with its own narrow right programmes:healthid:read, never with programmes:identity:read, which also opens the search at OHN and the requests. Enforced by the service at the one read GET /identity/health-id-links (HealthIds.issuedLinks reads the setting in the same scoped transaction; row-level security limits the rows to the facility). With the setting off the desk gets an empty answer marked shown:false, not a refusal.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/programmes/proxy/facility-settings",
+    "key": "reception_reads_health_id"
+   },
+   "read": "/api/programmes/proxy/facility-settings",
+   "valuePath": "settings.key=reception_reads_health_id.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Health coverage and Health ID",
+   "Couverture santé et identifiant de santé",
+   1
   ]
  },
  {

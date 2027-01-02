@@ -10,7 +10,7 @@ import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ChevronLeft,ChevronRight} from "lucide-react";
-import {ArrowLeftRight,BookOpen,Building2,Calculator,CalendarClock,Download,Eye,FileCheck,FileText,Flag,Landmark,Lock,Plus,Printer,Send,Smartphone,Undo2,Wallet,Checks as CheckCheck,Banknote,X} from "./icons";
+import {ArrowLeftRight,BookOpen,Building2,Calculator,CalendarClock,Download,Eye,FileCheck,FileText,Flag,Landmark,Lock,LockOpen,Plus,Printer,Send,Smartphone,Undo2,Wallet,Checks as CheckCheck,Banknote,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
@@ -75,8 +75,8 @@ export function Ledger(){
  const tb=trialRows.filter(r=>!cur||!str(r.currency)||str(r.currency).trim()===cur).map(r=>{const o=numv(r.openingDebitMinor)-numv(r.openingCreditMinor),d=numv(r.debitMinor),c=numv(r.creditMinor);
   return {code:str(r.accountCode),name:str(r.name??r.accountName),cls:str(r.syscohadaClass)||str(r.accountCode).slice(0,1),kept:r.openingDebitMinor!=null,o,d,c,x:o+d-c};});
  const sub=useGet<{items?:R[];currency?:string}>(tab==="Patients, insurers, suppliers"?"ledger/subledger":null,{kind:subKind,currency:cur||undefined},[tab,subKind,tick]);
- const periods=useGet<{items?:R[]}>(tab==="Months"||tab==="Journals"?"ledger/periods":null,undefined,[tab,tick]);
- const transfers=useGet<{items?:R[]}>(tab==="Cash & transfers"?"ledger/transfers":null,undefined,[tab,tick]);
+ const periods=useGet<{items?:R[];steps?:R[];canLock?:boolean;secondPerson?:boolean}>(tab==="Months"||tab==="Journals"?"ledger/periods":null,undefined,[tab,tick]);
+ const transfers=useGet<{items?:R[];canMove?:boolean}>(tab==="Cash & transfers"?"ledger/transfers":null,undefined,[tab,tick]);
  const shiftsNow=useGet<R[]>(tab==="Cash & transfers"?"shifts":null,undefined,[tab,tick]);
  const m=(n:number)=>f.money(n,cur);/* A balance below zero is red with its minus. */const signed=(n:number)=><span className={belowZero(n)}>{m(n)}</span>;const amt=(n:number)=>n?f.bare(n,cur):"";
  const inRange=(e:JournalEntry)=>(!from||day(e.postedAt)>=from)&&(!to||day(e.postedAt)<=to);
@@ -91,13 +91,9 @@ export function Ledger(){
  const openEntry=(id:string,at:string)=>{setSeek({id,day:at,acc:glAcc});setJr("All");setOpen(null);setSel(id);setTab("Journals");};
  const openAccount=(code:string)=>{setAcc(code);setGlAt(0);setOpen(null);setSel(null);setTab("General ledger");};
  // Months: a row without a state is a locked month (the service first listed only those).
- const periodRows=listOf(periods.data?.items);const isLocked=(p:R)=>str(p.state)!=="OPEN";
+ const periodRows=listOf(periods.data?.items);const isLocked=(p:R)=>str(p.state)!=="OPEN"&&p.locked!==false;
  const lockedDay=(d:string)=>periodRows.some(p=>isLocked(p)&&str(p.period)===d.slice(0,7));
  const monthName=(p:string)=>{const [y,n]=p.split("-").map(Number);return new Date(Date.UTC(y,n-1,1)).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"});};
- // Opening balances wait for a second person when the service has that step (setting ledger_opening_balance_approval, default on, as drawn).
- const openingKept=setting("ledger_opening_balance_approval")!=null;const openingApproval=numv(setting("ledger_opening_balance_approval"))===1;
- const openings=useGet<{items?:R[]}>(openingKept&&tab==="Journals"?"ledger/opening-balances":null,undefined,[tab,tick]);
- const waitingOpenings=listOf(openings.data).filter(x=>str(x.status)==="PROPOSED");
  // Insurer names for the insurers' accounts; without them the stored reference is shown.
  const wantPayers=tab==="Patients, insurers, suppliers"&&subKind==="INSURERS";
  useEffect(()=>{if(!wantPayers)return;let live=true;void insApi<R[]>("GET","payers",{query:{limit:100}}).then(r=>{if(live&&r.ok)setPayers(listOf(r.data));});return()=>{live=false;};},[wantPayers]);
@@ -124,26 +120,16 @@ export function Ledger(){
   * (SYSCOHADA class 10, the lowest such code in the chart); the journal is OD, posted through the same append-only ledger service. */
  const capital=accounts.map(a=>str(a.code)).filter(c=>/^10/.test(c)).sort()[0];
  const opening:Act={id:"open_bal",label:w("Opening balance"),icon:<Flag aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),
-  form:{title:w("Opening balance"),ok:openingApproval?w("Save for approval"):w("Post entry"),info:w("Entered once, when the hospital starts. The other side goes to capital."),
-   fields:[{k:"a",label:w("Account"),type:"select",options:openingKept?accOpts:accOpts.filter(o=>o.v!==capital),none:noAccounts},{k:"n",label:w("Amount"),type:"money"},{k:"why",label:w("Source document"),type:"text"},
+  form:{title:w("Opening balance"),ok:w("Post entry"),info:w("Entered once, when the hospital starts. The other side goes to capital."),
+   fields:[{k:"a",label:w("Account"),type:"select",options:accOpts.filter(o=>o.v!==capital),none:noAccounts},{k:"n",label:w("Amount"),type:"money"},{k:"why",label:w("Source document"),type:"text"},
     {k:"dt",label:w("Date"),type:"date"},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined}],
-   run:async o=>{if(!capital&&!openingKept)return w("No capital account (class 10) in the chart of accounts");
+   run:async o=>{if(!capital)return w("No capital account (class 10) in the chart of accounts");
     const acc_=accounts.find(a=>str(a.code)===o.a);if(!acc_)return w("Fill in:")+" "+w("Account");
     const n=toMinor(o.n,decimalsFor(digits,o.cur));if(!n.ok||n.minor<=0)return w("Fill in:")+" "+w("Amount");
     const src=o.why.trim();if(!src)return w("Fill in:")+" "+w("Source document");
     const debit=/ASSET|EXPENSE/.test(str(acc_.accountType??acc_.account_type));
-    if(openingKept){// The service knows the capital account and the approval rule.
-     const x=await call("POST","ledger/opening-balances",{body:{accountCode:o.a,currency:o.cur,side:debit?"DEBIT":"CREDIT",amountMinor:n.minor,asOf:o.dt,sourceDocument:src}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}
     const lines=debit?[{accountCode:o.a,debitMinor:n.minor,creditMinor:0},{accountCode:capital,debitMinor:0,creditMinor:n.minor}]:[{accountCode:capital,debitMinor:n.minor,creditMinor:0},{accountCode:o.a,debitMinor:0,creditMinor:n.minor}];
     const r=await call("POST","ledger/journals",{body:{journalCode:"OD",reference:src.slice(0,60),postedAt:o.dt+"T12:00:00Z",label:w("Opening balance")+": "+src,currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
- /** Second person: approve or refuse a waiting opening balance. The service refuses the person who asked. */
- const decideOpening:Act={id:"open_dec",label:w("Opening balances to approve")+": "+waitingOpenings.length,icon:<CheckCheck aria-hidden="true"/>,
-  disabled:!can?w("Your job does not post to the books."):waitingOpenings.every(x=>x.requestedByMe===true)?w("You asked for it: another person decides."):undefined,
-  form:{title:w("Opening balances to approve"),ok:w("Save decision"),icon:<CheckCheck aria-hidden="true"/>,info:w("The person who asked can never decide."),
-   fields:[{k:"id",label:w("Opening balance"),type:"select",wide:true,options:waitingOpenings.filter(x=>x.requestedByMe!==true).map(x=>({v:str(x.openingBalanceId),l:str(x.accountCode)+" "+str(x.accountName)+" · "+w(str(x.side)==="DEBIT"?"Debit":"Credit")+" "+f.money(x.amountMinor,x.currency)+" · "+str(x.sourceDocument)}))},
-    {k:"d",label:w("Decision"),type:"select",options:[{v:"APPROVE",l:w("Approve")},{v:"REJECT",l:w("Refuse")}]},{k:"n",label:w("Note"),type:"area",optional:true}],
-   run:async o=>{if(o.d==="REJECT"&&!o.n.trim())return w("Give the reason for refusing");
-    const r=await call("POST","ledger/opening-balances/"+o.id+"/decision",{body:{decision:o.d,note:o.n.trim()||undefined}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const printSt=async(view:string,title:string)=>{const e=await pr.print("print/ledger/statements",title,{view,currency:cur||undefined,...(view==="gl"?{accountCode:glAcc}:{}),from:from?dayAt(from):undefined,until:to?dayAt(to,1):undefined});if(e)toast.fail(refusal(w,e));};
  const exportCsv=async()=>{const r=await call<{items?:R[]}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
   if(!r.ok){toast.fail(refusal(w,r.code));return;}
@@ -190,7 +176,7 @@ export function Ledger(){
   const cols:Col<JournalEntry>[]=[{t:w("Entry"),f:e=><><b>{e.entryNumber||e.entryId.slice(0,8)}</b><small>{written(e.postedAt)}</small></>,sort:e=>day(e.postedAt)},{t:w("Journal"),f:codeOf},{t:w("Label"),f:e=><>{wordOf(e)}{reversal(e)&&<> <Badge s="Reversed"/></>}</>},
    {t:w("Amount"),num:true,f:e=>m(e.lines.reduce((s,l)=>s+l.debitMinor,0)),sort:e=>e.lines.reduce((s,l)=>s+l.debitMinor,0)},{t:w("By"),f:by}];
   body=<><Card>{period}<div className="cx-chips bare" role="group" aria-label={w("Journals")}>{["All",...JOURNALS].map(k=><button key={k} type="button" aria-pressed={jr===k} onClick={()=>setJr(k)}>{k==="All"?w("All"):k}</button>)}</div>
-   <Actions items={[entry,opening,waitingOpenings.length>0&&decideOpening]} open={open} setOpen={setOpen} onDone={done}/></Card>
+   <Actions items={[entry,opening]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Journals")} rows={rows} more={journals.more} cols={cols} rowKey={e=>e.entryId} search={e=>e.entryNumber+" "+wordOf(e)+" "+e.lines.map(l=>l.accountCode).join(" ")} empty={w("No entry")} sel={sel} onSel={setSel}
     panel={e=>{const back=reversal(e);const rev:Act={id:"rev",label:w("Reverse"),icon:<Undo2 aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),form:{title:w("Reverse this entry"),ok:w("Post the reversal"),icon:<Undo2 aria-hidden="true"/>,info:w("A mirror entry is posted today. The original never changes."),fields:[{k:"why",label:w("Why"),type:"area"}],run:async o=>{const r=await call("POST","ledger/journals/"+e.entryId+"/reverse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};return <><h2>{e.entryNumber||e.entryId.slice(0,8)}</h2><KV rows={[[w("Date"),day(e.postedAt)],[w("Journal"),codeOf(e)],[w("Label"),wordOf(e)],[w("Reference"),e.reference||"—"],[w("Posted by"),by(e)],...(back?[[w("Reversed by"),back.entryNumber] as [string,string]]:[])]}/>
      {grid(["Account","Debit","Credit"],e.lines.map(l=>[l.accountCode+" "+(accounts.find(a=>str(a.code)===l.accountCode)?.name??""),amt(l.debitMinor),amt(l.creditMinor)]),e.entryNumber)}
@@ -225,7 +211,7 @@ export function Ledger(){
   const moneyOpts=moneyAccounts(accounts,ways.active).map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}));
   // Cash leaves the own open drawer, or it was counted before: only a person with an open shift is asked which.
   const drawer=shs.find(s=>s.mine===true&&str(s.status)==="OPEN");
-  const move:Act={id:"transfer",label:w("Move money"),icon:<ArrowLeftRight aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
+  const move:Act={id:"transfer",label:w("Move money"),icon:<ArrowLeftRight aria-hidden="true"/>,kind:"p",disabled:transfers.data?.canMove===false?w("Your job is not picked for this step. The control panel says who may."):undefined,
    form:{title:w("Move money"),ok:w("Record transfer"),info:w("Drawer to safe, safe to bank, mobile money to bank. A slip is printed."),
     fields:[{k:"kind",label:w("Kind"),type:"select",options:[{v:"BANK_DEPOSIT",l:w("Deposit to bank")},{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")}],def:"INTERNAL_TRANSFER"},
      {k:"from",label:w("From"),type:"select",options:moneyOpts,none:noAccounts},{k:"to",label:w("To"),type:"select",options:moneyOpts,none:noAccounts},
@@ -263,17 +249,36 @@ export function Ledger(){
   // While the service lists only the locked months, the last twelve calendar months that are not locked are offered.
   const [ty,tm]=facilityToday().split("-").map(Number);
   const choices=openMonths.length?openMonths:Array.from({length:12},(_,k)=>new Date(Date.UTC(ty,tm-1-k,1)).toISOString().slice(0,7)).filter(p=>!lockedDay(p));
-  const lock:Act={id:"lock",label:w("Lock a month"),icon:<Lock aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not post to the books."),
-   form:{title:w("Lock a month"),ok:w("Lock"),info:w("After locking, nothing can be posted or reversed in that month."),
+  // Who may lock is the hospital's pick (setting month_lock_by); the read says whether this person is picked.
+  const mayLock=periods.data?.canLock,notPicked=mayLock===false?w("Your job is not picked for this step. The control panel says who may."):mayLock===undefined&&!can?w("Your job does not post to the books."):undefined;
+  const two=periods.data?.secondPerson!==false;
+  const lockedMonths=periodRows.filter(isLocked).map(p=>str(p.period));
+  const steps=listOf(periods.data?.steps);
+  const decide=async(st:R,decision:"CONFIRM"|"REFUSE",note?:string)=>{const r=await call("POST","ledger/period-steps/"+str(st.stepId)+"/decision",{body:{decision,...(note?{note}:{})}});
+   if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";};
+  const reopen:Act={id:"reopen",label:w("Open a month again"),icon:<LockOpen aria-hidden="true"/>,disabled:notPicked??(lockedMonths.length?undefined:w("No month is locked.")),
+   form:{title:w("Open a month again"),ok:w("Ask"),info:w("Another person must confirm. What was posted and the statements already issued stay as they are."),
+    fields:[{k:"per",label:w("Month"),type:"select",options:lockedMonths.map(p=>({v:p,l:monthName(p)}))},{k:"why",label:w("Reason"),type:"area"}],
+    run:async o=>{if(!o.why?.trim())return w("Fill in:")+" "+w("Reason");const r=await call("POST","ledger/periods/reopen",{body:{period:o.per,reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Sent. Another person must confirm."));return "";}}};
+  const refuseStep=(st:R):Act=>({id:"norm"+str(st.stepId),label:w("Refuse"),icon:<X aria-hidden="true"/>,disabled:st.canDecide===true?undefined:st.askedByMe===true?w("You asked: another person decides."):notPicked,
+   form:{title:w("Refuse"),ok:w("Refuse"),fields:[{k:"why",label:w("Why"),type:"area"}],run:async o=>o.why?.trim()?decide(st,"REFUSE",o.why.trim()):w("Fill in:")+" "+w("Why")}});
+  const lock:Act={id:"lock",label:w("Lock a month"),icon:<Lock aria-hidden="true"/>,kind:"p",disabled:notPicked,
+   form:{title:w("Lock a month"),ok:w(two?"Ask":"Lock"),info:w(two?"Another person must confirm the lock. After locking, nothing can be posted or reversed in that month.":"After locking, nothing can be posted or reversed in that month."),
     fields:[{k:"per",label:w("Month"),type:"select",options:choices.map(p=>({v:p,l:monthName(p)}))},{k:"c",label:w("Trial balance checked and reconciliations closed"),type:"check"},{k:"n",label:w("Note"),type:"area",optional:true}],
-    run:async o=>{const r=await call("POST","ledger/periods",{body:{period:o.per,note:o.n.trim()||undefined}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    run:async o=>{const r=await call<R>("POST","ledger/periods",{body:{period:o.per,note:o.n.trim()||undefined}});if(!r.ok)return refusal(w,r.code);done(w(r.data?.waiting===true?"Sent. Another person must confirm.":"Saved"));return "";}}};
   body=<Card>{periods.failure?<Note tone="urg">{w(readFailed(periods.failure))}</Note>
    :periods.loading&&periods.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :periodRows.length?grid(["Month","State","Entries"],periodRows.map(p=>[monthName(str(p.period)),
      <span key="s"><Badge s={isLocked(p)?"Closed":"Open"}/>{isLocked(p)&&<small> {[dir.find(str(p.lockedBy))?.displayName,f.day(p.lockedAt),str(p.note)].filter(Boolean).join(" · ")}</small>}</span>,
      p.entryCount==null?"—":String(numv(p.entryCount))]),w("Months"))
    :<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}
-  <Actions items={[lock]} open={open} setOpen={setOpen} onDone={done}/>
+  <Actions items={[lock,reopen]} open={open} setOpen={setOpen} onDone={done}/>
+  {steps.length>0&&<><h3>{w("Locks and openings asked")}</h3>{grid(["Month","Request","Asked by","State","Action"],steps.map(st=>{const waiting=str(st.status)==="ASKED";return [monthName(str(st.period)),
+    <span key="k">{w(str(st.kind)==="REOPEN"?"Open again":"Lock")}{str(st.reason)&&<small> · {str(st.reason)}</small>}</span>,
+    [dir.find(str(st.askedBy))?.displayName,f.day(st.askedAt)].filter(Boolean).join(" · ")||"—",
+    <span key="s"><Badge s={waiting?"Waiting":str(st.status)==="CONFIRMED"?"Approved":"Refused"}/>{!waiting&&<small> {[dir.find(str(st.decidedBy))?.displayName,f.day(st.decidedAt),str(st.decisionNote)].filter(Boolean).join(" · ")}</small>}</span>,
+    waiting?<span key="a" className="cx-row"><Btn label={w("Confirm")} icon={<CheckCheck aria-hidden="true"/>} kind="p" disabled={st.canDecide!==true} reason={st.askedByMe===true?w("You asked: another person decides."):notPicked}
+      onClick={()=>void decide(st,"CONFIRM").then(e=>{if(e)toast.fail(e);})}/><Actions items={[refuseStep(st)]} open={open} setOpen={setOpen} onDone={done}/></span>:"—"];}),w("Locks and openings asked"))}</>}
   <Note>{w("Year-end closing and the tax return file (DSF) are not available yet.")}</Note></Card>;}
  else{const is=(stm.data?.incomeStatement??{}) as R,bs=(stm.data?.balanceSheet??{}) as R;const lines=(l:unknown)=>listOf(l).map(r=><Line key={str(r.code)+str(r.name)} a={str(r.code)==="RESULT"?w("Result of the period"):str(r.code)+" "+str(r.name)} b={signed(numv(r.amountMinor))}/>);
   // The official SYSCOHADA lines and the VAT card (setting ledger_show_official_layout, default 1); without them the page is the drawn two cards and note.
@@ -372,8 +377,10 @@ export function Expenses(){
      run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("Bill and delivery checked");const r=await call("POST","expenses/"+str(e.expenseId)+"/first-signature",{body:{}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
     const refuse:Act={id:"refex",label:w("Refuse"),icon:<X aria-hidden="true"/>,form:{title:w("Refuse"),ok:w("Refuse"),info:w("Nothing is booked and nothing will be paid."),fields:[{k:"why",label:w("Why"),type:"area"}],
      run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/refuse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
-    const pay:Act={id:"payex",label:w("Pay"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay bills."),
-     form:{title:w("Record payment"),ok:w("Record and print voucher"),icon:<Printer aria-hidden="true"/>,fields:[{k:"how",label:w("Paid by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Reference"),type:"text"}],
+    // Who may pay is the hospital's pick (setting supplier_bill_payer); the bill says whether this person may and why not (canPay, payClosedReason).
+    const payWays=tenders.active.filter(x=>e.canPayCash!==false||str(x.kind)!=="CASH");
+    const pay:Act={id:"payex",label:w("Pay"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:str(e.payClosedReason)==="NOT_PICKED"?w("Your job is not picked for this step. The control panel says who may."):str(e.payClosedReason)==="OWN_BILL"?w("You recorded or approved this bill: another person pays it."):e.canPay===false?w("Your job does not pay bills."):undefined,
+     form:{title:w("Record payment"),ok:w("Record and print voucher"),icon:<Printer aria-hidden="true"/>,info:e.canPayCash===false?w("You have no drawer: pay by bank or mobile money. Cash leaves a cashier's open shift."):undefined,fields:[{k:"how",label:w("Paid by"),type:"select",options:payWays.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Reference"),type:"text"}],
       run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/pay",{body:{tenderCode:o.how,paymentRef:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);
        const p=await pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher"));done(p?refusal(w,p):w("Saved"));return "";}}};
     return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),band(e)],

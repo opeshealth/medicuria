@@ -44,7 +44,7 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-135 other contract files are in `contracts/openapi`: 135 written as OpenAPI 3.1.0.
+136 other contract files are in `contracts/openapi`: 136 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
@@ -124,7 +124,8 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m24-hr-v1.yaml`](../../contracts/openapi/medicuria-m24-hr-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-leaving-v1.yaml`](../../contracts/openapi/medicuria-m24-leaving-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m24-self-requests-v1.json`](../../contracts/openapi/medicuria-m24-self-requests-v1.json) | 3.1.0 | 1.1.0 |
-| [`medicuria-m24-staff-removal-v1.yaml`](../../contracts/openapi/medicuria-m24-staff-removal-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m24-staff-removal-v1.yaml`](../../contracts/openapi/medicuria-m24-staff-removal-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m24-stand-in-v1.yaml`](../../contracts/openapi/medicuria-m24-stand-in-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m26-nutrition-v1.yaml`](../../contracts/openapi/medicuria-m26-nutrition-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m27-mortuary-registers-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m27-mortuary-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-v1.yaml) | 3.1.0 | 1.0.0-draft |

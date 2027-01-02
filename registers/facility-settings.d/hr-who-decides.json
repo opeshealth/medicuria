@@ -73,5 +73,126 @@
   "basis": "Owner order of 25 December 2026: the head of the department answers, otherwise the hospital director or human resources, never the person themselves. HEAD is a relationship to one department (or the assistant standing in), not a permission. Where no head is named, or the head is away and nobody stands in, the holder of m24:department_head_manage answers. The holder of m24:leave_decide always can. Nobody decides their own leave or a request they entered (Java and database, V1543).",
   "allowed": "The head of the department, or human resources only",
   "allowedFr": "Le chef du service, ou les ressources humaines seulement"
+ },
+ {
+  "key": "staff_change_approvers",
+  "module": "M24",
+  "labelEn": "Leaders who approve staff changes and new staff records",
+  "labelFr": "Responsables qui approuvent les changements de personnel et les nouvelles fiches",
+  "helpEn": "Tick one or more leaders. Any of them can approve a new staff record, a transfer, a suspension, a leaving, or the deletion of a record made by mistake. Nobody approves what they asked for, or their own file.",
+  "helpFr": "Cochez un ou plusieurs responsables. Chacun peut approuver une nouvelle fiche, une mutation, une suspension, un départ ou la suppression d’une fiche créée par erreur. Personne n’approuve sa propre demande ni sa propre fiche.",
+  "findEn": "who approves new staff transfer leaving suspension approval director administrator medical director human resources",
+  "findFr": "qui approuve nouveau personnel mutation départ suspension approbation directeur administrateur médecin-chef ressources humaines",
+  "tick": [
+   "DIRECTOR",
+   "HR",
+   "ADMINISTRATOR",
+   "MEDICAL_DIRECTOR"
+  ],
+  "optionLabels": {
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "HR": [
+    "HR manager",
+    "Responsable des ressources humaines"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ],
+   "MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ]
+  },
+  "type": "TEXT",
+  "default": "DIRECTOR,HR",
+  "min": 2,
+  "max": 44,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner order of 28 December 2026: the hospital picks between its leaders who may approve. The director and the HR manager are shipped because they hold m24:staff_approve today. A job is told by the rights only it has: director m24:staff_approve with m24:department_head_manage; HR manager m24:staff_approve; administrator m24:settings_manage without those two; medical director m24:exposure_treat. Whoever asked never approves, whatever the setting.",
+  "allowed": "One or more of the hospital director, the HR manager, the administrator and the medical director",
+  "allowedFr": "Un ou plusieurs parmi le directeur de l’hôpital, le responsable des ressources humaines, l’administrateur et le directeur médical"
+ },
+ {
+  "key": "director_home_tiles",
+  "module": "M24",
+  "labelEn": "Figures at the top of the director’s home, in order",
+  "labelFr": "Chiffres en haut de l’accueil du directeur, dans l’ordre",
+  "helpEn": "Tick the figures to show. They stand in the order you tick them: to move one to the end, clear it and tick it again. A figure the person has no right to read stays away.",
+  "helpFr": "Cochez les chiffres à afficher. Ils suivent l’ordre dans lequel vous les cochez : pour en placer un à la fin, décochez-le puis cochez-le de nouveau. Un chiffre que la personne n’a pas le droit de lire ne s’affiche pas.",
+  "findEn": "director home page tiles figures cash beds safety waiting order",
+  "findFr": "accueil directeur page chiffres encaissements lits sécurité attente ordre",
+  "tick": [
+   "WAITING",
+   "CASH_YESTERDAY",
+   "BEDS",
+   "SAFETY"
+  ],
+  "optionLabels": {
+   "WAITING": [
+    "Waiting for you",
+    "En attente de vous"
+   ],
+   "CASH_YESTERDAY": [
+    "Cash received yesterday",
+    "Encaissements d’hier"
+   ],
+   "BEDS": [
+    "Beds occupied",
+    "Lits occupés"
+   ],
+   "SAFETY": [
+    "Open safety matters",
+    "Incidents ouverts"
+   ]
+  },
+  "type": "TEXT",
+  "default": "WAITING,CASH_YESTERDAY,BEDS,SAFETY",
+  "min": 4,
+  "max": 34,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner drawing 12-director: these four figures in this order. Display only: it opens no figure to anybody.",
+  "allowed": "One or more of the four figures",
+  "allowedFr": "Un ou plusieurs des quatre chiffres"
+ },
+ {
+  "key": "m24.directorStandIns",
+  "module": "M24",
+  "labelEn": "Who stands in for the director",
+  "labelFr": "Qui remplace le directeur",
+  "helpEn": "Name a person, the days, and what they decide for the director: staff changes, leave, or both. Nobody names themselves, and nobody decides their own matter.",
+  "helpFr": "Désignez une personne, les jours et ce qu’elle décide à la place du directeur : changements de personnel, congés, ou les deux. Personne ne se désigne soi-même ni ne décide de sa propre affaire.",
+  "findEn": "deputy replace director away absence acting delegation",
+  "findFr": "intérim adjoint absence du directeur délégation remplaçant",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/director-stand-ins",
+  "writeApi": "POST /api/v1/hr/director-stand-ins",
+  "screenId": "M24-S03",
+  "permission": "m24:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner order of 28 December 2026. Covers the decisions of Human Resources; purchases, stock, prices and refunds follow the acting director of the operations service.",
+  "table": "medicuria_hr.director_stand_ins",
+  "state": "working"
  }
 ]

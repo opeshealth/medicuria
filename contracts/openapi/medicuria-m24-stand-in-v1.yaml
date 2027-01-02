@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M24 Who stands in for the hospital director
+  version: 1.0.0
+  description: |
+    The director or the administrator names a person who stands in for the director in Human Resources, from one day to another, and for which
+    decisions: `STAFF_CHANGES` (what `staff_change_approvers` covers, where the hospital picked the director) and `LEAVE` (the leave the director
+    decides). Purchases, stock to destroy, prices, refunds and budgets are not decided here: they follow the acting director of the operations
+    service (`/governance/delegations`), so they are not offered as a choice.
+
+    **The right is the period.** Nothing is added to the person's sign-in. The service and the database ask at each decision whether the period
+    runs (the hospital's own clock, first midnight to the one after the last day), so it ends by itself or when somebody ends it. Each decision is
+    stamped `STAND_IN` by the database and written in its audit record.
+
+    **Rules that are never settings.** Nobody names themselves. A stand-in never decides their own request, file or leave. Two stand-ins never
+    cover the same decision on the same day. A row is ended, never changed or deleted.
+
+    Hospital scope comes from the verified token and forced row-level security. Every POST needs `Idempotency-Key`; a repeated key returns the
+    first answer. Every change writes its audit record and its outbox row in the same transaction. The person named gets a message; the director
+    gets one too when the administrator named the person.
+servers:
+- url: /api/v1/hr
+security:
+- bearer: []
+paths:
+  /director-stand-ins:
+    get:
+      operationId: listDirectorStandIns
+      summary: Who stands in, stood in or will stand in, newest period first (the director or the administrator)
+      parameters:
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/StandIn'}}
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer}
+        default: {$ref: '#/components/responses/Refused'}
+    post:
+      operationId: nameDirectorStandIn
+      summary: Name who stands in for the director (the director or the administrator, never themselves)
+      parameters: [{$ref: '#/components/parameters/key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [staffId, startsOn, endsOn, decisions, reason]
+              properties:
+                staffId: {type: string, format: uuid, description: An active staff file with a linked sign-in}
+                startsOn: {type: string, format: date, description: Today or later}
+                endsOn: {type: string, format: date, description: 'The last day, included; less than a year after startsOn'}
+                decisions: {type: array, minItems: 1, uniqueItems: true, items: {$ref: '#/components/schemas/Decision'}}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '201':
+          description: Named
+          content: {application/json: {schema: {$ref: '#/components/schemas/StandIn'}}}
+        default: {$ref: '#/components/responses/Refused'}
+  /director-stand-ins/{id}/end:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: endDirectorStandIn
+      summary: End it now, also before its first day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion: {type: integer}
+      responses:
+        '200':
+          description: Ended
+          content: {application/json: {schema: {$ref: '#/components/schemas/StandIn'}}}
+        default: {$ref: '#/components/responses/Refused'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Refused:
+      description: >-
+        `error` is a code: permission_denied (403), own_access_forbidden (403; naming oneself), not_found (404), staff_record_not_linked (the
+        person is not active or has no sign-in), duplicate_record (409; somebody already stands in on these days for one of these decisions),
+        stale_version (409), invalid_transition (409; already over), invalid_field (422; details: the field), idempotency_key_required,
+        idempotency_collision.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties: {error: {type: string}, details: {type: array, items: {type: string}}}
+  schemas:
+    Decision: {type: string, enum: [STAFF_CHANGES, LEAVE]}
+    StandIn:
+      type: object
+      required: [id, staffId, startsOn, endsOn, decisions, reason, namedBy, namedAt, version, state]
+      properties:
+        id: {type: string, format: uuid}
+        staffId: {type: string, format: uuid}
+        staffNumber: {type: [string, 'null']}
+        givenName: {type: [string, 'null']}
+        familyName: {type: [string, 'null']}
+        startsOn: {type: string, format: date}
+        endsOn: {type: string, format: date}
+        decisions: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+        reason: {type: string}
+        namedBy: {type: string, format: uuid}
+        namedByName: {type: [string, 'null']}
+        namedAt: {type: string, format: date-time}
+        endedAt: {type: [string, 'null'], format: date-time}
+        version: {type: integer}
+        state: {type: string, enum: [UPCOMING, ACTIVE, ENDED, EXPIRED]}

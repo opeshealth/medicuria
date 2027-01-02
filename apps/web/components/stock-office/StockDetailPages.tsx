@@ -24,13 +24,14 @@ import {StockShell} from "./StockShell";
 import {stockRecordName} from "./stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
-import {codeWord,dueDay,matchStateOf,stockDay} from "./stock-words";
+import {codeWord,dueDay,matchStateOf,purchaseTitle,stockDay} from "./stock-words";
 import {facilityDayOf,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useStockDisplay,useStockRuleOff,useStockUnitNames} from "./StockOfficeShared";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
 import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {useCapabilities} from "../ui/ActionButton";
+import {DECIDES,useStockRights} from "./stock-who-may";
 import {countDecision} from "./count-decision";
 import {STOCK_ICON} from "./StockOfficePages";
 import {StockLinkedRecords} from "./StockLinkedRecords";
@@ -146,7 +147,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
  const title = kind === "comparison" ? (lang === "fr" ? "Comparaison des devis" : "Quotation comparison") : kind === "order" ? (lang === "fr" ? "Bon de commande" : "Purchase order") : (lang === "fr" ? "Demande d’achat" : "Purchase requisition");
  const back = kind === "order" ? "/workforce/procurement/purchase-orders" : kind === "comparison" ? "/workforce/procurement/quotations" : "/workforce/procurement/purchase-requisitions";
  return <StockShell>
-  <Head variant="stock" icon={kind === "order" ? STOCK_ICON["purchase-orders"] : kind === "comparison" ? STOCK_ICON.quotations : STOCK_ICON["purchase-requisitions"]} title={title} sub={read.state.state === "ok" ? str(read.state.value.order?.purchaseRef) || str(read.state.value.order?.title) || read.state.value.summary?.lines[0]?.description : undefined} actions={<>{kind === "order" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-orders/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Bon de commande (imprimer)" : "Purchase order (print)"}</Link>}
+  <Head variant="stock" icon={kind === "order" ? STOCK_ICON["purchase-orders"] : kind === "comparison" ? STOCK_ICON.quotations : STOCK_ICON["purchase-requisitions"]} title={title} sub={read.state.state === "ok" ? str(read.state.value.order?.purchaseRef) || purchaseTitle(read.state.value.order?.title, lang) || read.state.value.summary?.lines[0]?.description : undefined} actions={<>{kind === "order" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-orders/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Bon de commande (imprimer)" : "Purchase order (print)"}</Link>}
    {kind === "requisition" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/purchase-requisitions/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Demande d’achat (imprimer)" : "Requisition (print)"}</Link>}
    {kind === "comparison" && <Link className={cx("button-secondary", css.btn)} href={"/workforce/procurement/quotations/" + itemId + "/print"}><Printer aria-hidden="true"/>{lang === "fr" ? "Demande de devis (imprimer)" : "RFQ (print)"}</Link>}
    {backBtn(back, w)}</>}/>
@@ -258,10 +259,10 @@ export function CountDetail({countId}: {countId: string}) {
  const lang = useLang(), w = W[lang]; const nameOf = useNameOf();
  const [problem, setProblem] = useState<string | null>(null);
  const read = useRead(async () => { const rows = await listRows(OFFICE + "counts?limit=100"); return rows.find(r => str(r.countId) === countId) ?? null; }, [countId]);
- const me = useCurrentStaff(), rights = useCapabilities("operations", ["m22:adjust"]), oneMay = useStockRuleOff("stock_count_needs_second_person"); const [busy, setBusy] = useState(false);
+ const me = useCurrentStaff(), rights = useStockRights([DECIDES]), oneMay = useStockRuleOff("stock_count_needs_second_person"); const [busy, setBusy] = useState(false);
  // Refuses the count, so that the shelf is counted again. The stock is not changed.
  const recount = async () => { setBusy(true); setProblem(null); try { await post("integrations/M22/stock-counts/" + countId + "/review", {accept: false}); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); } };
- const row = read.state.state === "ok" ? read.state.value : null, step = row ? countDecision(row, {me, mayAdjust: rights.can("m22:adjust"), oneMay}) : "none";
+ const row = read.state.state === "ok" ? read.state.value : null, step = row ? countDecision(row, {me, mayAdjust: rights.can(DECIDES), oneMay}) : "none";
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON["stock-counts"]} title={lang === "fr" ? "Feuille de comptage" : "Count sheet"} sub={read.state.state === "ok" && read.state.value ? stockRecordName(read.state.value, dayOf(read.state.value.requestedAt, lang), nameOf(read.state.value.requestedBy)) : undefined} actions={<><Link className={cx("button-secondary", css.btn)} href={"/workforce/stores/stock-counts/" + countId + "/print"}><Printer aria-hidden="true"/>{w.print}</Link>{backBtn("/workforce/stores/count-reconciliation", w)}</>}/>
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>

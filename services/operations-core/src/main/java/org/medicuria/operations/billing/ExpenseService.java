@@ -25,6 +25,8 @@ public class ExpenseService {
  static final String TWO_SIGNATURES="two_signatures_above_minor";
  /** Another person than the one who recorded a bill signs, approves or refuses it (ships 1). */
  static final String BILL="supplier_bill_needs_second_person";
+ /** 1 (shipped): the payer is another person than the one who recorded, signed or approved the bill. The database reads the same rule from its stamp on the bill (V1880). */
+ static final String PAYER_SEPARATE="supplier_bill_payer_separate";
  private final BillingCore core;
  public ExpenseService(BillingCore core){this.core=core;}
 
@@ -47,13 +49,13 @@ public class ExpenseService {
  private Map<String,Object> row(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND e.expense_id=?",a.actor(),a.cell(),a.facility(),id);
   if(r.isEmpty())throw BillingException.notFound("not_found");
-  return view(a,r.getFirst(),limit(core,a),core.oneMay(a,BILL));
+  return view(a,r.getFirst(),limit(core,a),core.oneMay(a,BILL),MoneyHands.may(core,a,MoneyHands.PAYER),core.oneMay(a,PAYER_SEPARATE));
  }
  /**
   * One bill as the caller sees it, with the steps the service will accept from them: a person who may sign, approve or refuse, not the one who
   * recorded the bill unless the hospital lets one person do both, and a person who may pay once it is approved. The screen offers only those steps; every command checks them again.
   */
- private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r,long limit,boolean oneMay){
+ private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r,long limit,boolean oneMay,boolean picked,boolean payerMayBeSame){
   Map<String,Object> m=clean(r);
   boolean draft="DRAFT".equals(m.get("status")),decides=draft&&(oneMay||!Boolean.TRUE.equals(m.get("recordedByMe")))&&a.permissions().contains("m19:refund_approve");
   String stage=draft?stage(limit,((Number)m.get("totalMinor")).longValue(),m.get("firstSignedBy")):null;
@@ -62,7 +64,15 @@ public class ExpenseService {
   m.put("canApprove",decides&&!"FIRST_SIGNATURE".equals(stage)&&!a.actor().equals(m.get("firstSignedBy")));
   m.put("canRefuse",decides);
   m.put("ownDecisionAllowed",oneMay);
-  m.put("canPay","APPROVED".equals(m.get("status"))&&a.permissions().contains("m19:cashier"));
+  // Paying: a person whose job the hospital picked (supplier_bill_payer), and not the one who recorded, signed or approved this bill while
+  // supplier_bill_payer_separate is on. The reason a closed button shows is said, so the screen can say it too.
+  boolean approved="APPROVED".equals(m.get("status"));
+  boolean own=a.actor().equals(m.get("createdBy"))||a.actor().equals(m.get("approvedBy"))||a.actor().equals(m.get("firstSignedBy"));
+  String closed=!approved?null:!picked?"NOT_PICKED":own&&!payerMayBeSame?"OWN_BILL":null;
+  m.put("canPay",approved&&closed==null);
+  m.put("payClosedReason",closed);
+  // Cash leaves a drawer only: a person without the cashier's right pays by bank or mobile money.
+  m.put("canPayCash",a.permissions().contains("m19:cashier"));
   return m;
  }
  /**
@@ -124,13 +134,15 @@ public class ExpenseService {
   return core.scoped(a,()->{
    String scope=readScope(a);
    if("NONE".equals(scope))throw BillingException.denied("expense_list_not_allowed");
-   UUID own="OWN".equals(scope)?a.actor():null;long signatures=limit(core,a);boolean one=core.oneMay(a,BILL);
+   UUID own="OWN".equals(scope)?a.actor():null;long signatures=limit(core,a);boolean one=core.oneMay(a,BILL),picked=MoneyHands.may(core,a,MoneyHands.PAYER),same=core.oneMay(a,PAYER_SEPARATE);
    List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=ANY(string_to_array(?::text,','))) AND (?::uuid IS NULL OR e.created_by=?::uuid OR e.paid_by=?::uuid) "+
-    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit,offset).stream().map(r->view(a,r,signatures,one)).toList();
+    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit,offset).stream().map(r->view(a,r,signatures,one,picked,same)).toList();
    Set<String> cur=new TreeSet<>();for(Map<String,Object> i:items)cur.add(String.valueOf(i.get("currency")));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur.size()==1?cur.iterator().next():"");
    out.put("scope",scope);
+   // Whether this person's job is one the hospital picked to pay supplier bills (supplier_bill_payer): the menu shows Expenses to a picked cashier.
+   out.put("canPayBills",picked);
    out.put("items",items);
    return out;
   });
@@ -290,16 +302,21 @@ public class ExpenseService {
 
  /**
   * POST expenses/{id}/pay: Dr expense account, Cr the tender's ledger account; records who paid, when, how and the payment reference. A bill paid in
-  * cash is paid from the payer's own open shift, never with more than its drawer holds.
+  * cash is paid from the payer's own open shift, never with more than its drawer holds. The payer holds one of the jobs the hospital picked
+  * (supplier_bill_payer) and, while supplier_bill_payer_separate is on, is not the person who recorded, signed or approved the bill (V1880).
   */
  public Map<String,Object> pay(Cmd c,UUID id,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  OperationWorkflow.Actor a=c.actor();a.require("m19:read");
   Body b=Body.of(raw,"tenderCode","paymentRef","expectedVersion");
   String tender=b.code("tenderCode"),ref=b.text("paymentRef",160);
   return core.command(c,BillingCore.fingerprint("expense.pay","id",id,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> r=lock(a,id);
    expected(b,r);
+   MoneyHands.require(core,a,MoneyHands.PAYER);
    if(!"APPROVED".equals(r.get("status")))throw BillingException.conflict("not_approved");
+   if(!core.oneMay(a,PAYER_SEPARATE)&&(a.actor().equals(r.get("created_by"))||a.actor().equals(r.get("approved_by"))||Boolean.TRUE.equals(core.jdbc.queryForObject(
+     "SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_expense_signatures WHERE cell_id=? AND facility_id=? AND expense_id=? AND signer=?)",Boolean.class,a.cell(),a.facility(),id,a.actor()))))
+    throw BillingException.denied("payer_recorded_or_approved");
    List<Map<String,Object>> tt=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",a.cell(),a.facility(),tender);
    if(tt.isEmpty())throw BillingException.notConfigured("tender_not_configured");
    // A provider-confirmed tender (card gateway) is not a way to pay a supplier from here.

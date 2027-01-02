@@ -47,6 +47,14 @@ public final class LabSettingsService {
  /** lab.ownResultValidationAllowed default (registers/facility-settings.d/lab-results-safety.json): OFF, another person validates. */
  static final boolean DEFAULT_OWN_RESULT_VALIDATION = false;
 
+ /**
+  * lab.manualEntryWhenQcFailed (registers/facility-settings.d/lab-manual-entry-qc-failed.json, V1643): what happens to a result typed by hand for a test
+  * whose analyser has a failed control. Default: a written reason and another person's validation.
+  */
+ static final String MANUAL_QC_ALLOWED = "ALLOWED", MANUAL_QC_REASON = "REASON_AND_SECOND_PERSON", MANUAL_QC_REFUSED = "REFUSED";
+ static final String DEFAULT_MANUAL_QC = MANUAL_QC_REASON;
+ static final Set<String> MANUAL_QC_CHOICES = Set.of(MANUAL_QC_ALLOWED, MANUAL_QC_REASON, MANUAL_QC_REFUSED);
+
  /** lab.outsideLabSecondPerson default (registers/facility-settings.d/lab-one-person.json): ON, another person approves an outside laboratory. */
  static final boolean DEFAULT_OUTSIDE_LAB_SECOND_PERSON = true;
 
@@ -86,18 +94,20 @@ public final class LabSettingsService {
  /** One check of the laboratory that a second person must agree to take away: its key in the register, its name in the request, its value that takes the check away. */
  record Choice(String key, String field, boolean loose, boolean value) {}
  /** Every such check with the value it has or would have. clinical_second_person_flags (V1590) holds the same list and refuses the row itself. */
- private static List<Choice> choices(boolean qcStop, boolean analyserSecond, boolean phone, boolean retireSecond, boolean managerValidates, boolean emptyLines, boolean ownReceipt, boolean ownReview, boolean paperSecond, boolean outsideSecond, boolean ownResult) {
+ private static List<Choice> choices(boolean qcStop, boolean analyserSecond, boolean phone, boolean retireSecond, boolean managerValidates, boolean emptyLines, boolean ownReceipt, boolean ownReview, boolean paperSecond, boolean outsideSecond, boolean ownResult, boolean manualQcFree) {
   return List.of(new Choice("lab.qcStopOnFail", "qcStopOnFail", false, qcStop), new Choice("lab.analyserSecondPerson", "analyserSecondPerson", false, analyserSecond),
    new Choice("lab.criticalPhoneAcknowledgement", "phoneAcknowledgement", true, phone), new Choice("lab.retireSecondPerson", "retireSecondPerson", false, retireSecond),
    new Choice("m08.manager.mayValidate", "managerMayValidate", true, managerValidates), new Choice("lab.emptyResultLinesAllowed", "emptyLinesAllowed", true, emptyLines),
    new Choice("lab.samePersonMayReceive", "samePersonMayReceive", true, ownReceipt), new Choice("lab.managerMayApproveOwnProposal", "managerMayApproveOwnProposal", true, ownReview),
    new Choice("lab.paperRequestCallSecondPerson", "paperRequestCallSecondPerson", false, paperSecond), new Choice("lab.outsideLabSecondPerson", "outsideLabSecondPerson", false, outsideSecond),
-   new Choice("lab.ownResultValidationAllowed", "ownResultValidationAllowed", true, ownResult));
+   new Choice("lab.ownResultValidationAllowed", "ownResultValidationAllowed", true, ownResult),
+   // Three values; the check is taken away only by ALLOWED, so the yes or no here is "is it ALLOWED" (lab_settings_versions.manual_entry_qc_free).
+   new Choice("lab.manualEntryWhenQcFailed", "manualEntryWhenQcFailed", true, manualQcFree));
  }
  /** The same list with the values in force. */
  private static List<Choice> choices(Connection c, Current cur) throws SQLException {
   return choices(cur.qcStopOnFail(), cur.analyserSecondPerson(), cur.phoneAcknowledgement(), cur.department().retireSecondPerson(), managerMayValidate(c), emptyLinesAllowed(c),
-   samePersonMayReceive(c), managerMayApproveOwn(c), paperCallSecondPerson(c), outsideLabSecondPerson(c), ownResultValidation(c));
+   samePersonMayReceive(c), managerMayApproveOwn(c), paperCallSecondPerson(c), outsideLabSecondPerson(c), ownResultValidation(c), MANUAL_QC_ALLOWED.equals(manualEntryWhenQcFailed(c)));
  }
 
  private final LabKernel k;
@@ -168,6 +178,11 @@ public final class LabSettingsService {
   Boolean v = one(c, "SELECT paper_call_second_person FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
   return v == null ? DEFAULT_PAPER_CALL_SECOND_PERSON : v;
  }
+ /** lab.manualEntryWhenQcFailed in force (V1643). The database reads the same row (lab_manual_entry_when_qc_failed) and stamps the rule on the result. */
+ static String manualEntryWhenQcFailed(Connection c) throws SQLException {
+  String v = one(c, "SELECT manual_entry_when_qc_failed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getString(1));
+  return v == null ? DEFAULT_MANUAL_QC : v;
+ }
  /** lab.ownResultValidationAllowed in force (V1246). The database stamps and checks it on the validation; the qualification of the person still applies. */
  static boolean ownResultValidation(Connection c) throws SQLException {
   Boolean v = one(c, "SELECT own_result_validation_allowed FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
@@ -226,6 +241,7 @@ public final class LabSettingsService {
    out.put("managerMayApproveOwnProposal", managerMayApproveOwn(c));
    out.put("paperRequestCallSecondPerson", paperCallSecondPerson(c));
    out.put("ownResultValidationAllowed", ownResultValidation(c));
+   out.put("manualEntryWhenQcFailed", manualEntryWhenQcFailed(c));
    // The minutes that apply to an alert written now, and which of the two places they come from.
    Escalation esc = escalation(c);
    out.put("criticalEscalationMinutes", (esc.seconds() + 59) / 60);
@@ -277,8 +293,15 @@ public final class LabSettingsService {
   public OnePerson(Boolean samePersonMayReceive, Boolean managerMayApproveOwnProposal, Boolean paperRequestCallSecondPerson) { this(samePersonMayReceive, managerMayApproveOwnProposal, paperRequestCallSecondPerson, null); }
  }
  /** The V1246 choices about results. In a change, a null member means "not sent": the value in force is kept. */
- public record ResultSafety(Boolean ownResultValidationAllowed, Integer criticalEscalationMinutes) {
+ public record ResultSafety(Boolean ownResultValidationAllowed, Integer criticalEscalationMinutes, String manualEntryWhenQcFailed) {
   static final ResultSafety UNCHANGED = new ResultSafety(null, null);
+  /** The V1246 choices alone: lab.manualEntryWhenQcFailed (V1643) is not sent and keeps its value. */
+  public ResultSafety(Boolean ownResultValidationAllowed, Integer criticalEscalationMinutes) { this(ownResultValidationAllowed, criticalEscalationMinutes, null); }
+  /** Written as before V1643, and the new choice only when sent, so the digest of an earlier request does not change. */
+  String sent() {
+   return (ownResultValidationAllowed == null && criticalEscalationMinutes == null ? "" : "|ResultSafety[ownResultValidationAllowed=" + ownResultValidationAllowed + ", criticalEscalationMinutes=" + criticalEscalationMinutes + "]")
+    + (manualEntryWhenQcFailed == null ? "" : "|manualEntryWhenQcFailed=" + manualEntryWhenQcFailed);
+  }
  }
  /** Appended only when sent; the V1550 member stands apart, so the digest of an earlier request does not change. */
  private static String onePersonSent(OnePerson p) {
@@ -295,6 +318,7 @@ public final class LabSettingsService {
   String ref = k.guard(a, "lab:config_propose");
   sent.check();
   if (safety.criticalEscalationMinutes() != null && (safety.criticalEscalationMinutes() < 1 || safety.criticalEscalationMinutes() > 1440)) throw new Refused("invalid_settings");
+  if (safety.manualEntryWhenQcFailed() != null && !MANUAL_QC_CHOICES.contains(safety.manualEntryWhenQcFailed())) throw new Refused("invalid_settings");
   if (statMinutes < 1 || statMinutes > 1440 || reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_settings");
   String d = digest("lab.settings.change", String.valueOf(statMinutes), String.valueOf(qcStop), reasonCode, String.valueOf(expectedVersion)
    + (analyserSecondPerson == null ? "" : "|analyserSecondPerson=" + analyserSecondPerson) + (phoneAcknowledgement == null ? "" : "|phoneAcknowledgement=" + phoneAcknowledgement)
@@ -304,7 +328,7 @@ public final class LabSettingsService {
    + (managerMayValidate == null ? "" : "|managerMayValidate=" + managerMayValidate)
    + (emptyLinesAllowed == null ? "" : "|emptyLinesAllowed=" + emptyLinesAllowed)
    + onePersonSent(onePerson)
-   + (ResultSafety.UNCHANGED.equals(safety) ? "" : "|" + safety));
+   + safety.sent());
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.settings.change", d);
    if (done != null) return new Changed(done, true, false);
@@ -320,12 +344,15 @@ public final class LabSettingsService {
     fromPanel = safety.criticalEscalationMinutes() != null || escalationFromPanel(c),
     ownResult = safety.ownResultValidationAllowed() == null ? ownResultValidation(c) : safety.ownResultValidationAllowed();
    int escalation = safety.criticalEscalationMinutes() == null ? criticalEscalationMinutes(c) : safety.criticalEscalationMinutes();
+   String manualQcNow = manualEntryWhenQcFailed(c), manualQc = safety.manualEntryWhenQcFailed() == null ? manualQcNow : safety.manualEntryWhenQcFailed();
    boolean analyserSecond = analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phone = phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement;
    // V1590: a check that would be taken away waits for another person. Every wish of this change is kept, and nothing else of it is saved.
    Map<String, Boolean> before = new HashMap<>();
    for (Choice choice : choices(c, cur)) before.put(choice.key(), choice.value());
-   boolean waits = false, others = statMinutes != cur.statTurnaroundMinutes() || !dep.equals(withRetire(cur.department(), dep.retireSecondPerson())) || escalation != criticalEscalationMinutes(c) || fromPanel != escalationFromPanel(c);
-   for (Choice choice : choices(qcStop, analyserSecond, phone, dep.retireSecondPerson(), mayValidate, emptyAllowed, ownReceipt, ownReview, paperCall, outsideSecond, ownResult)) {
+   boolean waits = false, others = statMinutes != cur.statTurnaroundMinutes() || !dep.equals(withRetire(cur.department(), dep.retireSecondPerson())) || escalation != criticalEscalationMinutes(c) || fromPanel != escalationFromPanel(c)
+    // Between the two strict values no check is taken away: an ordinary change. Going to ALLOWED is held by the choice below.
+    || (!manualQc.equals(manualQcNow) && !MANUAL_QC_ALLOWED.equals(manualQc) && !MANUAL_QC_ALLOWED.equals(manualQcNow));
+   for (Choice choice : choices(qcStop, analyserSecond, phone, dep.retireSecondPerson(), mayValidate, emptyAllowed, ownReceipt, ownReview, paperCall, outsideSecond, ownResult, MANUAL_QC_ALLOWED.equals(manualQc))) {
     if (choice.value() == before.get(choice.key())) continue;
     if (choice.value() != choice.loose()) { others = true; continue; }
     try { waits |= WorkflowRules.choiceWaits(c, a, wishId(command, choice.key()), choice.key(), cur.version(), reasonCode, now); }
@@ -335,11 +362,11 @@ public final class LabSettingsService {
    if (waits && others) throw new Refused("send_change_alone");
    if (waits) return new Changed(command, false, true);
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel,manual_entry_when_qc_failed,manual_entry_qc_free) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
     analyserSecond, phone, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel);
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel, manualQc, MANUAL_QC_ALLOWED.equals(manualQc));
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
    return new Changed(id, false, false);

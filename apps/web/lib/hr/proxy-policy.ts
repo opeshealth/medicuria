@@ -37,6 +37,8 @@ const GET_ROUTES = [
  "me/departments", "departments/gaps", `departments/${uuid}/staff`, `departments/${uuid}/lead-history`, "rosters/awaiting-approval",
  // V1539 people who leave
  "leavings", `leavings/${uuid}`, `staff/${uuid}/leaving`, `staff/${uuid}/removal`,
+ // V1571 proposed removals and what else waits for a picked leader; who stands in for the director
+ "staff-removals", "pending-decisions", "director-stand-ins",
  // V1500 attachments of a pay record (upload and download go through app/api/hr/pay-attachments, which allows larger bodies)
  "pay-attachments/(?:runs|adjustments|advances|settlements|declarations|periods|payments|part-month|pay-questions)/[A-Za-z0-9._:|-]{1,120}"
 ].map(re);
@@ -48,6 +50,7 @@ const POST_ROUTES = [
  `departments/${uuid}/assistant`, `departments/${uuid}/assistant/end`, `department-assistant-changes/${uuid}/decision`, `staff/${uuid}/department-role`,
  // V1539 people who leave
  `staff/${uuid}/removal`, `staff-removals/${uuid}/decision`, `staff/${uuid}/credentials`,
+ "director-stand-ins", `director-stand-ins/${uuid}/end`,
  `staff/${uuid}/leaving`, `leavings/${uuid}/(?:decision|urgent|vacate-shifts|cancel|complete|ask-access-again|open-work)`, `leavings/${uuid}/steps/[A-Z_]{4,16}`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,`staff/${uuid}/account-link`,

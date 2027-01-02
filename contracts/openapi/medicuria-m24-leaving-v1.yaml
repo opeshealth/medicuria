@@ -96,7 +96,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
     post:
       operationId: decideLeaving
-      summary: Approve or refuse (`m24:staff_approve`, never the person who recorded it)
+      summary: Approve or refuse (the leaders the setting `staff_change_approvers` names, never the person who recorded it)
       requestBody:
         required: true
         content:
@@ -185,7 +185,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
     post:
       operationId: cancelLeaving
-      summary: The person stays; only before the employment has ended (`m24:staff_approve`)
+      summary: The person stays; only before the employment has ended (the leaders the setting `staff_change_approvers` names)
       requestBody: {$ref: '#/components/requestBodies/Why'}
       responses:
         '200': {$ref: '#/components/responses/Case'}

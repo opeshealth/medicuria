@@ -138,6 +138,6 @@ test("the notice of an access request is installed after the sign-in service tha
  const deploy=read("deploy/release/deploy.sh"),init=read("deploy/synthetic/init/identity-init.sh");
  assert.match(deploy,/-e MEDICURIA_IDENTITY_LATE=0 identity-init/);
  assert.match(deploy,/swap "\$\{G_WEB\[@\]\}"\n\[ "\$SIGNIN_LAST" = 0 \] \|\| swap "\$\{G_SIGNIN\[@\]\}"\nidentity_late\n\}/);
- assert.match(init,/access_decisions_v1 module_switch_authority_v1 emergency_access_settings_v1 access_request_notice_v1; do/);assert.match(init,/MEDICURIA_IDENTITY_LATE:-1/);
- assert.match(read("services/identity/db/restore-order.txt"),/access_decisions_v1\.sql\nmodule_switch_authority_v1\.sql\nemergency_access_settings_v1\.sql\naccess_request_notice_v1\.sql\n$/);
+ assert.match(init,/access_decisions_v1 module_switch_authority_v1 emergency_access_settings_v1 emergency_access_reviewers_v1 access_request_notice_v1; do/);assert.match(init,/MEDICURIA_IDENTITY_LATE:-1/);
+ assert.match(read("services/identity/db/restore-order.txt"),/access_decisions_v1\.sql\nmodule_switch_authority_v1\.sql\nemergency_access_settings_v1\.sql\nemergency_access_reviewers_v1\.sql\naccess_request_notice_v1\.sql\n$/);
 });

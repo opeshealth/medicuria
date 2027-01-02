@@ -233,6 +233,8 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
    <Btn label={again?w("Print copy (marked DUPLICATE)"):w("Print receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>void printReceipt()}/>
    {(state==="Refunded"||state==="Partly refunded")&&back.last&&<><Btn label={w("Print credit note")} icon={<FileMinus aria-hidden="true"/>} onClick={()=>void print("print/credit-notes/"+str(back.last?.refundId),w("Credit note and refund"))}/>
     <Btn label={w("Print cash pay-out slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/cash-authorizations/"+str(back.last?.refundId),w("Cash payment authorization"))}/></>}
+   {/* The slip is signed when the money is handed over, so it prints as soon as the refund is approved (the service makes it for an approved cash refund). */}
+   {state==="Refund approved"&&refund&&paidCash&&<Btn label={w("Print cash pay-out slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/cash-authorizations/"+str(refund.refundId),w("Cash payment authorization"))}/>}
    {numv(r.balanceAfterMinor)>0&&<Btn label={w("Print part-payment slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/advance-acknowledgments/"+str(p.paymentId),w("Advance acknowledgment"))}/>}
    <RecordLink href={recordPath("payment",str(p.paymentId))} label={w("Open record")}/>
   </Row>

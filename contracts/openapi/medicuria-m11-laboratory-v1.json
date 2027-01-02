@@ -406,7 +406,7 @@
   "/api/v1/clinical/lab/orders": {
    "get": {
     "operationId": "listLabOrders",
-    "summary": "Latest orders of the facility. newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
+    "summary": "Latest orders of the facility. newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), firstReceivedAt (when the laboratory received its first sample that was not refused, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -554,7 +554,7 @@
   "/api/v1/clinical/lab/orders/status/{status}": {
    "get": {
     "operationId": "listLabOrdersByStatus",
-    "summary": "Orders in one derived status, or with WITH_RESULTS every order that has a result to read: finished, or still waiting for a sample while another one is verified or an outside answer is reviewed (V1510). newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
+    "summary": "Orders in one derived status, or with WITH_RESULTS every order that has a result to read: finished, or still waiting for a sample while another one is verified or an outside answer is reviewed (V1510). newestUnreported is the id of the newest result the latest report does not carry (a verified value of an order that still waits for a sample, one added since, or a reviewed outside answer), null when there is none (V1510). Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), firstReceivedAt (when the laboratory received its first sample that was not refused, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -603,7 +603,7 @@
   "/api/v1/clinical/lab/patients/{id}/orders": {
    "get": {
     "operationId": "listLabOrdersOfPatient",
-    "summary": "Orders of one patient, with those of a record that was merged into this one: patientId is the record an order was filed under, chartPatientId the patient asked for. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
+    "summary": "Orders of one patient, with those of a record that was merged into this one: patientId is the record an order was filed under, chartPatientId the patient asked for. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), firstReceivedAt (when the laboratory received its first sample that was not refused, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count. reportAcknowledged says whether somebody confirmed reading the latest report, and orderedByMe whether the caller asked for the order; the caller also sees the orders they asked for of patients no longer in their list. For a holder of lab:specimen, and for the doctor on their own orders, an order whose sample is awaited also gives paymentState (billing's word: PAID, PART_PAID, NOT_PAID, INSURED, EXEMPT, NO_PRICE, NOT_CHARGED, or UNKNOWN when billing did not answer; never an amount), paysLater (admitted, emergency, or an urgent order of a doctor of the hospital) and paymentHolds (the sample waits for the payment) (V1249).",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1170,7 +1170,7 @@
   "/api/v1/clinical/lab/orders/{id}/results": {
    "get": {
     "operationId": "listLabResults",
-    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT. paperSheet is the number of the paper sheet a value was copied from, or null (V1398)",
+    "summary": "Results of an order with provenance: analyzerCode (the analyser named at the entry, null when typed by hand), manualQcAnalyzerCode, manualQcRule and manualQcReason (V1643: a value typed by hand while the control of that analyser had failed, the rule in force then and the written reason, null otherwise; with REASON_AND_SECOND_PERSON ownValidationAllowed is false), valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT. paperSheet is the number of the paper sheet a value was copied from, or null (V1398)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2687,7 +2687,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246: the minutes that apply now; readerMayRelease: whether this reader may validate and release under resultReleaseRoles and managerMayValidate; criticalEscalationSource says from where: PANEL = this setting, TIMER = an ESCALATION_TIMER approved before the hospital set it, DEFAULT), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), paperRequestCallSecondPerson (V1252, off by default), outsideLabSecondPerson (V1550, on by default: another person approves an outside laboratory), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller. choicesAsked lists the checks somebody asked to take away and that wait for another person (key, field, asked, by, at, reasonCode); <field>_waits says whether taking that check away now would wait (V1590). Also read with lab:config_propose or lab:config_review; no result is in it.",
+    "summary": "Laboratory settings in force: manualEntryWhenQcFailed (V1643: ALLOWED, REASON_AND_SECOND_PERSON by default, or REFUSED), ownResultValidationAllowed (off by default) and criticalEscalationMinutes (V1246: the minutes that apply now; readerMayRelease: whether this reader may validate and release under resultReleaseRoles and managerMayValidate; criticalEscalationSource says from where: PANEL = this setting, TIMER = an ESCALATION_TIMER approved before the hospital set it, DEFAULT), samePersonMayReceive and managerMayApproveOwnProposal (V1221, both on by default), paperRequestCallSecondPerson (V1252, off by default), outsideLabSecondPerson (V1550, on by default: another person approves an outside laboratory), STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, managerMayValidate (V1208) and emptyLinesAllowed (V1213, on by default: a test may be released with empty lines when at least one is verified; stamped on each new order). readerIsSupervisor and settingsShown say what applies to the caller. choicesAsked lists the checks somebody asked to take away and that wait for another person (key, field, asked, by, at, reasonCode); <field>_waits says whether taking that check away now would wait (V1590). Also read with lab:config_propose or lab:config_review; no result is in it.",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2724,7 +2724,7 @@
    },
    "post": {
     "operationId": "changeLabSettings",
-    "summary": "Store a new version of the laboratory settings with a reason (optimistic version). A switch that is not sent keeps its value. Taking a check away (qcStopOnFail, analyserSecondPerson, retireSecondPerson, paperRequestCallSecondPerson or outsideLabSecondPerson off; phoneAcknowledgement, managerMayValidate, emptyLinesAllowed, samePersonMayReceive, managerMayApproveOwnProposal or ownResultValidationAllowed on) takes two people while the rule settings.switch_off_second_person is on: 202 and nothing changes until another person makes the same change on the same version. Such a change is sent without other changes (send_change_alone)",
+    "summary": "Store a new version of the laboratory settings with a reason (optimistic version). A switch that is not sent keeps its value. Taking a check away (qcStopOnFail, analyserSecondPerson, retireSecondPerson, paperRequestCallSecondPerson or outsideLabSecondPerson off; phoneAcknowledgement, managerMayValidate, emptyLinesAllowed, samePersonMayReceive, managerMayApproveOwnProposal or ownResultValidationAllowed on; manualEntryWhenQcFailed to ALLOWED) takes two people while the rule settings.switch_off_second_person is on: 202 and nothing changes until another person makes the same change on the same version. Such a change is sent without other changes (send_change_alone)",
     "x-required-capability": "lab:config_propose",
     "x-outbox-events": [
      "lab.settings.changed"
@@ -2803,6 +2803,19 @@
          },
          "managerMayValidate": {
           "type": "boolean"
+         },
+         "manualEntryWhenQcFailed": {
+          "type": [
+           "string",
+           "boolean"
+          ],
+          "enum": [
+           "ALLOWED",
+           "REASON_AND_SECOND_PERSON",
+           "REFUSED",
+           true
+          ],
+          "description": "lab.manualEntryWhenQcFailed (V1643): a result typed by hand for a test that an analyser with a failed control runs is allowed, needs a written reason and another person for the validation (default), or is refused. Going to ALLOWED takes two people; true means ALLOWED (the second person who finishes that wish sends true, as for every other check)"
          },
          "outsideLabSecondPerson": {
           "type": "boolean"
@@ -4339,7 +4352,7 @@
   "/api/v1/clinical/lab/specimens/{id}/results": {
    "post": {
     "operationId": "enterLabResult",
-    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246)",
+    "summary": "Enter a raw result (FHIR Observation shape); flags only from governed policies, for the recorded sex and age of the patient. A critical value alerts the ordering doctor at once, marked as not yet validated (V1246). With an analyser named: qc_failed (409) while its control has failed and qcStopOnFail is on, analyzer_out_of_service (409) when it was reported unusable, also with qcStopOnFail off (V1643). Without an analyser (typed by hand), for a test that an analyser with a failed control runs, lab.manualEntryWhenQcFailed applies (V1643): manual_entry_qc_refused (409) when REFUSED, manual_entry_reason_required (422) when a reason of 3 to 300 characters is needed and missing; the rule in force is stamped on the result by the database. An analyser runs a test when a result of that test was entered on it or a message of that test came from it; an analyser with no such history counts for every test. The supersede and the amendment of a result follow the same rule",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.result.entered",
@@ -4418,6 +4431,12 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "manualQcReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Why the value is typed by hand although the control of an analyser that runs this test has failed (lab.manualEntryWhenQcFailed, V1643). Needed when the hospital asks for a reason; kept with the result and shown to the validator; not kept when no control has failed"
          },
          "methodCode": {
           "type": "string",
@@ -4708,6 +4727,12 @@
           "type": "string",
           "format": "uuid"
          },
+         "manualQcReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Why the value is typed by hand although the control of an analyser that runs this test has failed (lab.manualEntryWhenQcFailed, V1643). Needed when the hospital asks for a reason; kept with the result and shown to the validator; not kept when no control has failed"
+         },
          "methodCode": {
           "type": "string",
           "maxLength": 400
@@ -4752,7 +4777,7 @@
   "/api/v1/clinical/lab/results/{id}/verifications": {
    "post": {
     "operationId": "verifyLabResult",
-    "summary": "Second step: verify or return a result (entry != verifier unless the hospital switched ownResultValidationAllowed on, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
+    "summary": "Second step: verify or return a result (entry != verifier unless the hospital switched ownResultValidationAllowed on; always another person for a value typed by hand after a failed control under REASON_AND_SECOND_PERSON, V1643; qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
      "lab.notice.results_ready",
@@ -5085,6 +5110,12 @@
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "manualQcReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Why the value is typed by hand although the control of an analyser that runs this test has failed (lab.manualEntryWhenQcFailed, V1643). Needed when the hospital asks for a reason; kept with the result and shown to the validator; not kept when no control has failed"
          },
          "methodCode": {
           "type": "string",

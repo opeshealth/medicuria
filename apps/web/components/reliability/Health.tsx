@@ -5,7 +5,8 @@ import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {stateWord} from "./state-words";
 import {ServerPanel} from "./ServerPanel";
 import {ServiceLinks} from "./ServiceLinks";
-import {Badge,Empty,FailureView,Loading,RlFrame,styles,toneFor,useLoad,useRl} from "./ui";
+import {useContext} from "react";
+import {Badge,Empty,FailureView,Loading,RlFrame,ServerShownAbove,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
@@ -38,17 +39,18 @@ function Failover(){
 /** State of every service, and the number of open incidents. */
 function Body(){
  const {t,lang}=useRl();
+ // Under the drawn Service health page the server and the links between services already stand on that page: they are not shown twice.
+ const above=useContext(ServerShownAbove);
  const b=useLoad<Board>(s=>call<Board>("GET","health-board",{signal:s}),[]);
  const open=useLoad<Page<unknown>>(s=>call("GET","incidents",{query:{status:"OPEN",size:1},signal:s}),[]);
  if(b.phase==="loading"&&!b.data)return <Loading/>;
  // The board alone failed: the server, the links, the standby database and the settings have answers of their own.
  if(b.phase==="failed"||!b.data)return <><FailureView failure={b.failure!} onRetry={b.reload}/>
-  {b.failure?.kind!=="unauthorized"&&b.failure?.kind!=="forbidden"&&<><ServerPanel/><ServiceLinks/><Failover/><ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/></>}</>;
+  {b.failure?.kind!=="unauthorized"&&b.failure?.kind!=="forbidden"&&<>{!above&&<><ServerPanel/><ServiceLinks/></>}<Failover/><ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/></>}</>;
  const sv=b.data.services;
  const num=(v:string|number|undefined)=>v===undefined?"—":String(v);
  return <>
-  <ServerPanel/>
-  <ServiceLinks/>
+  {!above&&<><ServerPanel/><ServiceLinks/></>}
   <ul className={styles.hub}>
    {(["HEALTHY","DEGRADED","DOWN","UNKNOWN"] as const).map(h=><li key={h} className={styles.card}>
     <h3><Badge tone={toneFor(h)}>{enumLabel(lang,"health",h)}</Badge></h3><strong className={styles.mono}>{sv.filter(x=>x.health===h).length}</strong></li>)}

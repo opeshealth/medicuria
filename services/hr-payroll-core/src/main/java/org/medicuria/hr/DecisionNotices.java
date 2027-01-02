@@ -21,6 +21,7 @@ final class DecisionNotices {
   HELD_PAY=new Matter("Pay held for another approver","Paie en attente d’un autre approbateur",true),
   HEAD=new Matter("Head of department","Chef de service",false),ASSISTANT=new Matter("Assistant head of department","Adjoint au chef de service",false),
  CONTRACT=new Matter("Contract","Contrat",false),
+  REMOVAL=new Matter("Staff record to delete","Fiche du personnel à supprimer",true),
   CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
  /** The dated changes of a staff file that a second person decides: each kind by its own name. */
  static final Map<ChangeKind,Matter> CHANGE=Map.of(ChangeKind.ACTIVATE,new Matter("Start of work","Prise de service",true),ChangeKind.SUSPEND,new Matter("Suspension","Suspension",true),ChangeKind.REINSTATE,new Matter("Return from suspension","Retour de suspension",false),
@@ -89,6 +90,19 @@ final class DecisionNotices {
   Matter leave=leave(from,to);
   write(db,a,cmd,(UUID)person,null,leave.en()+(lastDay==null?": cancelled":": ends on "+DAY.format(lastDay))+" / "+leave.fr()+(lastDay==null?" : annulé":" : se termine le "+DAY.format(lastDay)),
    "The days you did not take are yours again. Open the page to read the reason."+OR+"Les jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
+ }
+ /** Tells the person that they stand in for the director from one day to another, or that it has ended. Who was named is written in the director's list. */
+ static void standIn(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to,boolean ended,UUID person){
+  if(ended)write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
+   "Requests that wait are decided by the director again."+OR+"Les demandes en attente sont de nouveau décidées par le directeur.","/workforce/my-profile");
+  else write(db,a,cmd,person,null,"You stand in for the director from "+DAY.format(from)+" to "+DAY.format(to)+" / Vous remplacez le directeur du "+DAY.format(from)+" au "+DAY.format(to),
+   "On these days the staff requests the director decides wait for you as well. Open the page to see them."+OR
+    +"Ces jours-là, les demandes de personnel que le directeur décide vous attendent aussi. Ouvrez la page pour les voir.",DecisionRules.WAITING_PAGE);
+ }
+ /** The director is told when the administrator named the stand-in. */
+ static void standInNamed(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to){
+  write(db,a,cmd,null,Job.DIRECTOR,"Somebody was named to stand in for you from "+DAY.format(from)+" to "+DAY.format(to)+" / Une personne a été désignée pour vous remplacer du "+DAY.format(from)+" au "+DAY.format(to),
+   "The administrator named this person. Open the page to see who, and to end it."+OR+"L’administrateur a désigné cette personne. Ouvrez la page pour voir qui, et pour y mettre fin.","/workforce/analytics/director");
  }
  private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
   // the same command, receiver and matter always give the same id, which is also the command id at the notification service

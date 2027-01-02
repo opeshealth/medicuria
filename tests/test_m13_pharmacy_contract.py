@@ -31,10 +31,10 @@ class Contract(unittest.TestCase):
         got = {(m, p) for p, ops in SPEC["paths"].items() for m in ops}
         want = {(v, gen.BASE + p) for v, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 86)  # among the latest: second-person, second-person/{rule}, second-person/requests/{id}/decision, patients/{patient}/dispenses, orders/{order}/not-supplied, dispenses/{id}/given-in-error, ward-stock-uses, controlled-register, feed/stop-lifts
+        self.assertEqual(len(got), 95)  # among the latest: opening-stock (8 routes: list, template, check, send, one, lines, printed, decision), reports/summary/day/{day}, second-person, second-person/{rule}, second-person/requests/{id}/decision, patients/{patient}/dispenses, orders/{order}/not-supplied, dispenses/{id}/given-in-error, ward-stock-uses, controlled-register, feed/stop-lifts
 
     def test_mappings_all_parsed(self):
-        source = "\n".join((SVC / "src/main/java/org/medicuria/pharmacy" / n).read_text(encoding="utf-8") for n in ("Api.java", "SupplyApi.java"))
+        source = "\n".join((SVC / "src/main/java/org/medicuria/pharmacy" / n).read_text(encoding="utf-8") for n in ("Api.java", "SupplyApi.java", "MedicineOpeningApi.java"))
         self.assertEqual(len(re.findall(r"@(Get|Post|Put)Mapping\(", source)), len(gen.routes()))
 
     def test_bodies_are_closed_and_offer_no_scope(self):

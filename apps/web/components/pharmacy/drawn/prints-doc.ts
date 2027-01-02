@@ -25,6 +25,15 @@ export function medicineLabel(x:{patient?:string|null;facts:[string,string][];ho
    ...(x.notes??[]).map(n=>drawn(`<p style="font-size:9.5px">${escapeText(n)}</p>`))],
   record:{kind:x.record,ref:x.ref,title:"Dispensing label"}};
 }
+/** Several medicine labels as ONE print job: each label on a sheet of its own (the engine starts a new label at every "sheet"), in the order given.
+ *  A label that could not be read keeps its sheet and says so with the reference of its supply, so no box leaves without anyone noticing. */
+export function labelsDoc(labels:{id:string;doc:PrintDoc|null}[]):PrintDoc{
+ const first=labels.find(l=>l.doc)?.doc;
+ const unread=(id:string)=>drawn(`<p style="border:1.5px solid;padding:1px 6px;font-weight:700">Étiquette non lue · Label not read</p><p style="font-size:13px">Réf. ${escapeText(id.slice(0,8).toUpperCase())}</p><p style="font-size:9.5px">Imprimez-la depuis la dispensation · Print it from the dispense</p>`);
+ return {kind:"label",label:first?.label??{width:100,height:75},title:{fr:"Étiquette de dispensation",en:"Dispensing label"},department:PHARMACY,bilingual:true,
+  sections:labels.flatMap((l,i):Section[]=>[...(i?[{type:"sheet"} as Section]:[]),...(l.doc?l.doc.sections:[unread(l.id)])]),
+  record:{kind:"PHARMACY_LABELS",ref:labels[0]?.id,title:"Dispensing labels"}};
+}
 /** One paper. printed: how often it was printed in this session; from the second print it says so. */
 export function pharmacyDoc(id:DocId,d:DocData,printed:number):PrintDoc{
  const meta=docMeta(id),table=docTable(id,d),reference=docReference(id,d),kind=("PHARMACY_"+id).toUpperCase(),ref=docRecord(id,d);

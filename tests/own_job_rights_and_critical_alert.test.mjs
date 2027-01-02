@@ -29,5 +29,5 @@ test("the laboratory service says that it alerts at the entry; an alert is requi
  assert.equal(JSON.parse(read("registers/migration-sha256-lock.json")).files[file],sha(sql));
  assert.match(sql,/NEW\.status = 'VERIFIED' AND NEW\.interpretation IN/);
  assert.match(sql,/TG_OP = 'INSERT' AND NEW\.critical_alert_at_entry AND/);
- assert.match(read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabResultService.java"),/INSERT INTO lab_results \([^)]*critical_alert_at_entry\) VALUES \([^)]*,true\)"/);
+ assert.match(read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabResultService.java"),/INSERT INTO lab_results \([^)]*critical_alert_at_entry,analyzer_code,manual_qc_reason\) VALUES \([^)]*,true,\?,\?\)"/);
 });

@@ -1,0 +1,22 @@
+[
+ {
+  "key": "reception_records_cover",
+  "module": "M20",
+  "labelEn": "Reception records the patient's insurance cover",
+  "labelFr": "La réception enregistre la couverture d’assurance du patient",
+  "helpEn": "Off: only the insurance desk records a cover; the registration desk reads it and sends the patient there with the card. On: the registration desk also records the insurer, the policy and member numbers and the dates of validity for the patient in front of it. It still cannot change or end a cover, open an insurer or see claims.",
+  "helpFr": "Désactivé : seul le bureau des assurances enregistre une couverture ; la réception la lit et y envoie le patient avec sa carte. Activé : la réception enregistre aussi l’assureur, les numéros de police et d’adhérent et les dates de validité du patient présent. Elle ne peut toujours pas modifier ni clore une couverture, ouvrir un assureur ou voir les demandes de remboursement.",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: reception_records_cover, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "A recorded cover decides who pays, so it is the insurance desk's work unless the hospital says otherwise (owner, 28 December 2026: the hospital chooses in the control panel). Off at the start. On, the desk uses its own narrow right m20:cover_record_desk; the service refuses it while the setting is off (InsuranceStore.createCoverage) and the database refuses a cover marked recorded_at_desk while it is off (insurance-core V1303). A change is a proposal another person approves."
+ }
+]

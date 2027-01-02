@@ -43,6 +43,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^counts/"+U+"$"),
  new RegExp("^counselling$"),
  new RegExp("^reports/summary/(1|7|30)$"),
+ // One chosen day of the hospital's calendar (the daily dispensing report of an earlier day).
+ new RegExp("^reports/summary/day/\\d{4}-\\d{2}-\\d{2}$"),
  new RegExp("^admin-requests$"),
  // Prescriptions the pharmacy has not received, with the reason.
  new RegExp("^order-deliveries$"),
@@ -52,6 +54,12 @@ const GET_ROUTES:RegExp[]=[
  /^controlled-register\/\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/,
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/reference$"),
  new RegExp("^medicine-reference/(pending|active)$"),
+ // Opening stock of medicines from Excel: the files sent in, the template, one file, its lines a hundred at a time, and all its lines for the print.
+ new RegExp("^opening-stock$"),
+ new RegExp("^opening-stock/template$"),
+ new RegExp("^opening-stock/"+U+"$"),
+ new RegExp("^opening-stock/"+U+"/lines/(0|[1-9][0-9]{0,4})$"),
+ new RegExp("^opening-stock/"+U+"/printed$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -92,6 +100,10 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^order-deliveries/"+U+"/send-again$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/(reference|relations)$"),
  new RegExp("^medicine-(reference|relations)/"+U+"/(decision|retire)$"),
+ // Opening stock from Excel: the check of a file (writes nothing), sending it in, and the decision of a leader.
+ new RegExp("^opening-stock$"),
+ new RegExp("^opening-stock/check$"),
+ new RegExp("^opening-stock/"+U+"/decision$"),
 ];
 export const PHARMACY_UPSTREAM_BASE="/api/v1/pharmacy/";
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
@@ -112,5 +124,14 @@ export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return 
  * The most characters one answer may have. The service sends some lists whole, never cut (Db.whole, at most 10,000 rows): the stock with every
  * batch, and the active medicine reference. A hospital with a few thousand batches passes 1 MiB, and the home then said "could not be read".
  */
-const WHOLE_LISTS=/^(?:stock|medicine-reference\/(?:pending|active)|config\/[A-Z_]{4,30}|(?:batches|patients)\/[a-f0-9-]{36}\/dispenses|controlled-register\/[0-9-]{10}\/[0-9-]{10})$/;
+/**
+ * The opening-stock routes that carry a file (as base64 in JSON): the most bytes of such a request. The hospital's own limit is lower and is the
+ * service's to check (setting DISPENSING/OPENING_STOCK_MAX_KB, at most 8192 KiB, which is 11 MiB as base64). Every other request keeps 8 KiB.
+ */
+const OPENING_FILE=/^opening-stock(?:\/check)?$/;
+export function requestLimit(method:"GET"|"POST",route:string):number{return method==="POST"&&OPENING_FILE.test(route)?12*1048576:8192;}
+/** Checking or applying a file of some thousand lines is one transaction: the door waits a minute for it, and nine seconds for anything else. */
+const OPENING_SLOW=/^opening-stock(?:\/check|\/template|\/[a-f0-9-]{36}\/(?:decision|printed))?$/;
+export function answerWaitMs(route:string):number{return OPENING_SLOW.test(route)?60000:9000;}
+const WHOLE_LISTS=/^(?:stock|opening-stock\/(?:check|template)|opening-stock\/[a-f0-9-]{36}\/printed|medicine-reference\/(?:pending|active)|config\/[A-Z_]{4,30}|(?:batches|patients)\/[a-f0-9-]{36}\/dispenses|controlled-register\/[0-9-]{10}\/[0-9-]{10})$/;
 export function answerLimit(route:string):number{return WHOLE_LISTS.test(route)?12*1048576:1048576;}

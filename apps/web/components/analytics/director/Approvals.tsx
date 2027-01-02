@@ -12,8 +12,9 @@ import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {showTime} from "../../../lib/facility-profile";
 import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,AttachmentsCard} from "./shared";
-import {keepsNote,refusable} from "./decisions";
+import {keepsNote,movesMoney,refusable} from "./decisions";
 import {DecideCard,type Case} from "./DecideCard";
+import {alsoWaiting,alsoWaitingCard} from "./AlsoWaiting";
 import type {Director} from "./context";
 
 export function approvalsPage(w:Director){
@@ -53,7 +54,11 @@ export function approvalsPage(w:Director){
  /** Deputy (drawn ACT.approve for ROLE deputy): above the two-signature limit the deputy gives the second signature once the first is recorded
   *  (inbox stage SECOND_SIGNATURE); before that the button says "The director signs first.". The service refuses a second signature by the first signer. */
  const second=role==="deputy"&&!!twoNeeded;
- const apCase:Case|null=apItem&&mayDecide?{title:apTitle(apItem),canRefuse:refusable(apItem),keepsNote:keepsNote(apItem),askOwnPay:apItem.ownPayUnknown===true,noteMax:apItem.source==="M19"?240:undefined,version:apItem.version,send:decideOpen,
+ /** Money leaves the hospital with these approvals (refund, payroll, supplier's bill): the question names what is paid and how much. A first signature pays nothing yet. */
+ const apSure=apItem&&movesMoney(apItem)&&apItem.stage!=="FIRST_SIGNATURE"?{title:tr("Approve this payment?","Approuver ce paiement ?"),
+  message:apTitle(apItem)+" · "+tr("amount: ","montant : ")+moneyText(apItem)+" · "+tr("asked by ","demandé par ")+askedBy(apItem)
+   +tr(". Once approved, the money can be paid.",". Une fois approuvé, l’argent peut être versé.")}:undefined;
+ const apCase:Case|null=apItem&&mayDecide?{title:apTitle(apItem),confirm:apSure,canRefuse:refusable(apItem),keepsNote:keepsNote(apItem),askOwnPay:apItem.ownPayUnknown===true,noteMax:apItem.source==="M19"?240:undefined,version:apItem.version,send:decideOpen,
   yes:second?{label:tr("Give second signature","Seconde signature"),icon:Signature,why:apItem.stage==="FIRST_SIGNATURE"?tr("The director signs first.","Le directeur signe d’abord."):undefined}
    :{label:tr("Approve","Approuver"),icon:Check}}:null;
  /** The request that follows this one, urgent first, so that one decision leads to the next without passing by the list. */
@@ -85,7 +90,7 @@ export function approvalsPage(w:Director){
   {apItem?.openQuestion!=null&&<Banner icon={MessageCircleQuestion} title={tr("More information asked","Complément demandé")}>
    {String((apItem.openQuestion as DRow).question??"")}</Banner>}
   {!mayDecide&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>
-   {tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
+   {tr("You can read, not decide, until the director names you.","Vous pouvez lire, mais pas décider, tant que le directeur ne vous a pas désigné.")}</Banner>}
   <div className="home2">
    <div>
     <Card title={tr("Request","Demande")} id="ap-req">
@@ -139,10 +144,10 @@ export function approvalsPage(w:Director){
     x.decidedAt?(/REJECT|REFUS/.test(String(x.decision))?tr("Refused","Refusé"):tr("Approved","Approuvé")):apState(x)]);
    return <>
     <Head icon={PAGE.approvals.icon} title={PAGE.approvals[L]}
-     sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur.")}>
+     sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur. Personne n’approuve sa propre demande.")}>
      {more("approvals")}</Head>
     {!mayDecide&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>
-     {tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
+     {tr("You can read, not decide, until the director names you.","Vous pouvez lire, mais pas décider, tant que le directeur ne vous a pas désigné.")}</Banner>}
     {/* Weekly rosters sent by the heads of department; the card is absent when the hospital has chosen another approver. */}
     {role!=="deputy"&&<PeopleFrame profile="director"><RostersWaitingCard/></PeopleFrame>}
     <div className="cx-card">
@@ -177,6 +182,9 @@ export function approvalsPage(w:Director){
     <ListTools>{exportList("approvals",approvalCols.slice(0,4),plain)}
      <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!rows.length}
       onClick={()=>doc(PAGE.approvals[L],<DocTable head={approvalCols.slice(0,4)} rows={plain}/>)}/></ListTools>
+    {/* The decisions the inbox does not list (settings, monthly reports, account entries, erasure requests, evidence exports, recovery plans), each
+        with its number and the page where it is decided. The staff changes and the choices of a head are drawn by the card below. */}
+    {alsoWaitingCard(w,alsoWaiting(w,"approvals"))}
     {/* Staff changes HR proposed wait for the director too; the headcount proposals are in the list above. */}
     {role==="director"&&<PeopleFrame profile="director"><DecisionsCard headcount={false}/></PeopleFrame>}</>;})();
 }

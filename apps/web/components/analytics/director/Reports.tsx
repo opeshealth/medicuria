@@ -10,6 +10,7 @@ import {displayValue} from "../../../lib/statistics/table.mjs";
 import {Busy} from "../../statistics/ui";
 import {PeriodPicker} from "../../statistics/PeriodPicker";
 import {StateMessage} from "../../dashboards/kit";
+import {DateInput} from "../../ui/DateInput";
 import {fetchTwice,readTwice} from "../../../lib/read-again.mjs";
 import {PAGE,type DRow,dmy,addDays,dayStart,summaryFigure,AttachmentsCard} from "./shared";
 import {listReportTypes,listReports,type StatReport} from "../../../lib/statistics/reports";
@@ -51,7 +52,8 @@ function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has 
 
 export function reportsPage(w:Director){
  const {sv,outReports,tr,rpOne,doc,today,todaySum,day,period,L,m,cur,notRead,inbox,incidents,lowStock,stockShort,dayRows,key,go,mayDecide,form_,personName,tick,more,periodItem,periodBar,
-  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep,choice,setChoice}=w;
+  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep,choice,setChoice,
+  reportDay,setReportDay,dailyDay}=w;
  /** The last step of a report that was approved here: it has left the hospital. */
  const markSent=(x:DRow)=>openFor({title:tr("Mark sent","Marquer envoyé"),intro:String(x.title??"")+" · "+String(x.destination??""),submit:tr("Save","Enregistrer"),fields:[],
   run:()=>gov("reports/"+String(x.reportId)+"/sent",{expectedVersion:x.version}).then(e=>e?refusal(e):reread())});
@@ -63,18 +65,25 @@ export function reportsPage(w:Director){
  const rp=rpOne();
  const rpPeriod=(x:DRow)=>dmy(x.periodFrom)+" – "+dmy(x.periodTo);
  const rpName=rp?String(rp.title??tr("Report","Rapport")):tr("Report","Rapport");
- /** The drawn daily report: the day's money, what waits, the open incidents and the items that are short; then the day's activity. What was not read says so. */
- const dailyReport=()=>doc(tr("Daily report","Rapport journalier")+" · "+dmy(today),<><DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]} rows={[
-  [tr("Money received today","Encaissements du jour"),summaryFigure(todaySum,"receivedMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
-  [tr("Paid back to patients today","Remboursé aux patients ce jour"),Array.isArray(todaySum)&&todaySum.some(x=>x.paidBackMinor==null)?tr("Not recorded","Non enregistré"):summaryFigure(todaySum,"paidBackMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
+ /** The drawn daily report: the day's money, what waits, the open incidents and the items that are short; then the day's activity. What was not read says so.
+  *  For a past day (the date chosen beside the button) the money and the activity are those of that day. What waits, the open incidents and the short
+  *  stock are known only as they stand now, so a past day's report leaves them out and says so: today's state is never printed under another date. */
+ const past=dailyDay!==today;
+ const dailyReport=()=>doc(tr("Daily report","Rapport journalier")+" · "+dmy(dailyDay),<><DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]} rows={[
+  [past?tr("Money received that day","Encaissements de ce jour"):tr("Money received today","Encaissements du jour"),summaryFigure(todaySum,"receivedMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
+  [past?tr("Paid back to patients that day","Remboursé aux patients ce jour-là"):tr("Paid back to patients today","Remboursé aux patients ce jour"),Array.isArray(todaySum)&&todaySum.some(x=>x.paidBackMinor==null)?tr("Not recorded","Non enregistré"):summaryFigure(todaySum,"paidBackMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
+  ...(past?[]:[
   [tr("Requests waiting","Demandes en attente"),inbox&&typeof inbox==="object"?String(inbox.items.length):notRead],
   [tr("Incidents open","Incidents ouverts"),Array.isArray(incidents)?String(incidents.filter(i=>i.status!=="CLOSED").length):notRead],
   [tr("Ward cupboards below their level","Armoires de service sous leur seuil"),lowStock===null?notRead:String(lowStock)],
   [tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),typeof stockShort.stores==="number"?String(stockShort.stores):notRead],
-  [tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),typeof stockShort.medicines==="number"?String(stockShort.medicines):notRead]]}/>
-  <DocTable head={[tr("Activity today","Activité du jour"),tr("Value","Valeur")]}
+  [tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),typeof stockShort.medicines==="number"?String(stockShort.medicines):notRead]])]}/>
+  <DocTable head={[past?tr("Activity of the day","Activité de la journée"):tr("Activity today","Activité du jour"),tr("Value","Valeur")]}
    rows={dayRows.filter(r=>r.breakdown===""&&r.status!=="NOT_CAPTURED").map(r=>[r.indicator,displayValue(r,L)])}/>
-  {day.failed.length>0&&<p className="note">{tr("Part of today’s activity could not be read.","Une partie de l’activité du jour n’a pas pu être lue.")}</p>}</>);
+  {past&&<p className="note">{tr("A report of a past day: the requests waiting, the open incidents and the stock below its level are known only as they stand today, and are not printed here.",
+   "Rapport d’un jour passé : les demandes en attente, les incidents ouverts et le stock sous son seuil ne sont connus que dans leur état d’aujourd’hui, et ne sont pas imprimés ici.")}</p>}
+  {day.failed.length>0&&<p className="note">{past?tr("Part of that day’s activity could not be read.","Une partie de l’activité de ce jour n’a pas pu être lue.")
+   :tr("Part of today’s activity could not be read.","Une partie de l’activité du jour n’a pas pu être lue.")}</p>}</>);
  return key?<>
   <Crumb items={[{label:PAGE.reports[L],go:()=>go("reports")}]} current={rpName}/>
   <Head icon={PAGE.reports.icon} title={rpName} sub={rp?String(rp.destination??"")+" · "+rpPeriod(rp):""}>{rp&&rpState(rp)}
@@ -121,14 +130,18 @@ export function reportsPage(w:Director){
    {/* A report is always about a period: the choice stands open here, not behind "More". */}
    {periodBar||<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>}
    <Card title={tr("Documents","Documents")} id="rp-docs"><Row>
-    <Btn icon={Printer} label={tr("Daily report","Rapport du jour")} onClick={dailyReport}
-     disabled={day.loading||todaySum===null||inbox===null||incidents===null||belowPar===null||stockShort.stores===null||stockShort.medicines===null}/>
+    {/* The day of the daily report: today, or any day before it. The other documents follow the period chosen above. */}
+    <label className="fsel" htmlFor="rp-day">{tr("Day of the daily report","Jour du rapport journalier")}
+     <DateInput id="rp-day" type="date" max={today||undefined} value={reportDay||today} onChange={e=>setReportDay(e.target.value&&e.target.value<today?e.target.value:"")}/></label>
+    <Btn icon={Printer} label={past?tr("Daily report of ","Rapport journalier du ")+dmy(dailyDay):tr("Daily report","Rapport du jour")} onClick={dailyReport}
+     disabled={day.loading||todaySum===null||!past&&(inbox===null||incidents===null||belowPar===null||stockShort.stores===null||stockShort.medicines===null)}/>
     <Btn icon={Printer} label={tr("Activity report","Rapport d’activité")} onClick={()=>figureDoc(tr("Activity report","Rapport d’activité"),perRows)}
      disabled={period.loading} why={!period.loading&&!perRows.length?tr("No activity figure could be read for this period.","Aucun chiffre d’activité n’a pu être lu pour cette période."):undefined}/>
     <Btn icon={Printer} label={tr("Finance summary","Synthèse financière")} onClick={financeDoc}
      disabled={!financeReady}/>
     <Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} disabled={!staffReady} onClick={staffSummary}/>
-    <Btn icon={Printer} label={tr("Register of decisions","Registre des décisions")} disabled={!range||!zone}
+    {/* The two reads give what the signed-in person decided, nobody else's decisions: the paper is named for what it holds. */}
+    <Btn icon={Printer} label={tr("My decisions","Mes décisions")} disabled={!range||!zone}
      onClick={()=>{if(!range||!zone)return;const q="?from="+encodeURIComponent(dayStart(range.from,zone))+"&to="+encodeURIComponent(dayStart(addDays(range.to,1),zone));
       const get=(u:string)=>fetchTwice(u,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"})
        .then(r=>r.status===200?r.body:null) as Promise<{items?:DRow[]}|null>;
@@ -138,20 +151,20 @@ export function reportsPage(w:Director){
         ?{items:[...ops.items,...(hr&&Array.isArray(hr.items)?hr.items:[])].sort((x,y)=>String(x.decidedAt??"").localeCompare(String(y.decidedAt??"")))}:null;
        if(!b
         ||!Array.isArray(b.items)){
-         dialog(tr("Register of decisions","Registre des décisions"),
-          <NotConnected title={tr("Not read","Non lu")} why={tr("The register of decisions could not be read.","Le registre des décisions n’a pas pu être lu.")}/>);
+         dialog(tr("My decisions","Mes décisions"),
+          <NotConnected title={tr("Not read","Non lu")} why={tr("Your decisions could not be read.","Vos décisions n’ont pas pu être lues.")}/>);
          return;}
        const hrRead=!!hr&&Array.isArray(hr.items);
        /* A governance line holds only the internal number of its record, so its kind is printed in words. */
-       doc(tr("Register of decisions","Registre des décisions"),
+       doc([tr("My decisions","Mes décisions"),w.state.person?.name].filter(Boolean).join(" · "),
         <>
          {!hrRead&&<p className="note" data-hr-unread>
-          {tr("The staff (HR) decisions could not be read: this register holds the operations decisions only.",
-           "Les décisions du personnel (RH) n’ont pas pu être lues : ce registre ne contient que les décisions des opérations.")}
+          {tr("Your staff (HR) decisions could not be read: this paper holds your operations decisions only.",
+           "Vos décisions du personnel (RH) n’ont pas pu être lues : ce document ne contient que vos décisions des opérations.")}
          </p>}
          <DocTable head={[tr("When","Quand"),tr("Kind","Type"),tr("Request","Demande"),tr("Decision","Décision")]}
           rows={b.items.map(x=>[showTime(String(x.decidedAt??"")),kindWord(x),x.source==="GOV"?"—":apTitle(x),whatOf(String(x.decision??""),L)])}/>
-       </>);});}}/>
+       </>,dmy(range.from)+" – "+dmy(range.to));});}}/>
    </Row></Card>
    <Card title={tr("Reports waiting to leave","Rapports en attente")} id="rp-wait">
     {Array.isArray(outReports)&&outReports.length>0&&listBar("rp",rpRows.length,outReports.length)}

@@ -60,6 +60,12 @@ public final class LedgerReportApi {
  @PostMapping("/ledger/periods") public Map<String,Object> lockPeriod(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return ledger.lockPeriod(cmd(jwt,k),body);
  }
+ @PostMapping("/ledger/periods/reopen") public Map<String,Object> reopenPeriod(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.reopenPeriod(cmd(jwt,k),body);
+ }
+ @PostMapping("/ledger/period-steps/{id}/decision") public Map<String,Object> decidePeriodStep(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return ledger.decidePeriodStep(cmd(jwt,k),id(id),body);
+ }
  @PostMapping("/ledger/transfers") public Object transferMoney(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   Cmd c=cmd(jwt,k);return corrections.ask("TREASURY_TRANSFER",c,c.id(),body,()->ledger.transferMoney(c,body));
  }

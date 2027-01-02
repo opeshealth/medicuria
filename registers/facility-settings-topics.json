@@ -2,6 +2,7 @@
  "about": "Sub-headings of the settings of a module on the settings page. A setting stands under the first topic whose words are found in its key; one without a topic stands last, under Other rules. tools/build_facility_settings.py writes the topic into each setting.",
  "topics": {
   "M19": [
+   {"en": "Who may pay, bank and lock the month", "fr": "Qui peut payer, verser en banque et verrouiller le mois", "match": "^(supplier_bill_payer|supplier_bill_payer_separate|cash_banking_by|month_lock_by|month_lock_second_person)$"},
    {"en": "Second person for money decisions", "fr": "Seconde personne pour les décisions d’argent", "match": "^(refund|invoice_cancellation|transfer_check|credit_exemption|dispute|supplier_bill)_needs_second_person$"},
    {"en": "Currencies, prices and discounts", "fr": "Devises, prix et remises", "match": "^currenc|tariff|charge-codes|tax-rates|tender|^price|_price$|discount|director_fee|cash_denominations"},
    {"en": "Discharge and bed days", "fr": "Sortie et journées d’hospitalisation", "match": "^discharge_|bed_day|night_releases"},
@@ -16,18 +17,27 @@
    {"en": "Rosters and shifts", "fr": "Plannings et gardes", "match": "roster|shift|swap|on_duty|on_duty_per|min_rest|attendance|payroll_none"},
    {"en": "Heads of department", "fr": "Chefs de service", "match": "^department_"},
    {"en": "Leave", "fr": "Congés", "match": "leave_(days|notice|approver)|head_leave|staff_leave"},
+   {"en": "The director", "fr": "Le directeur", "match": "^director"},
    {"en": "CNPS and tax", "fr": "CNPS et impôts", "match": "cnps|tax_|declaration"},
    {"en": "Overtime, advances and end of service", "fr": "Heures supplémentaires, avances et fin de service", "match": "overtime|advance|severance|settlement"},
    {"en": "Pay", "fr": "Paie", "match": "pay|acct_|thirteenth|bank_layout"},
-   {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal"},
+   {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal|staff_change"},
    {"en": "Staff files, visitors and safety", "fr": "Dossiers du personnel, visiteurs et sécurité", "match": "visitor|occupational|exposure|expiry|directory|TimeZone"}
   ],
   "M22": [
    {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption|department_stock|ward_stock"},
-   {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)"},
+   {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)|opening_stock"},
    {"en": "Counts, recalls and adjustments", "fr": "Inventaires, rappels et ajustements", "match": "^count_|stock_count_needs|recount|adjustment_(needs|reasons)|recall|retire|reorder|single_person"},
    {"en": "Accounts of the stores", "fr": "Comptabilité du magasin", "match": "stores_journal"},
-   {"en": "What the stock pages show", "fr": "Ce que montrent les pages du stock", "match": "stock_show"}
+   {"en": "What the stock pages show", "fr": "Ce que montrent les pages du stock", "match": "stock_show"},
+   {"en": "Who may decide in the stores", "fr": "Qui peut décider au magasin", "match": "stock_(decision|month)_approvers|stock_(excursion|month)_needs_second_person"}
+  ],
+  "M21": [
+   {"en": "Who may ask for a purchase", "fr": "Qui peut demander un achat", "match": "stock_requisition_jobs"},
+   {"en": "Second person and signatures", "fr": "Deuxième personne et signatures", "match": "second_person|single_person|two_signatures|separate_people|supplier_change_confirmation"},
+   {"en": "Orders, deliveries and payment", "fr": "Commandes, livraisons et paiement", "match": "payment|order_needs|match_tolerance|quotation|delivery_on_time|return_reasons"},
+   {"en": "Suppliers and their papers", "fr": "Fournisseurs et leurs documents", "match": "supplier|contract|delivery_proof"},
+   {"en": "Purchasing rules and code lists", "fr": "Règles d’achat et listes de codes", "match": "procurementPolicy|codeSets"}
   ],
   "M01": [
    {"en": "Patient registration and numbers", "fr": "Enregistrement et numéros des patients", "match": "registration|installationType|identityDocumentType"},
@@ -50,7 +60,7 @@
   "M40": [
    {"en": "Backups", "fr": "Sauvegardes", "match": "backup|Backup"},
    {"en": "Standby database", "fr": "Base de secours", "match": "failover"},
-   {"en": "Server and certificate", "fr": "Serveur et certificat", "match": "server|disk|certificate"},
+   {"en": "Server and certificate", "fr": "Serveur et certificat", "match": "server|disk|certificate|^processor_|^memory_"},
    {"en": "Warnings on speed and errors", "fr": "Alertes de vitesse et d’erreurs", "match": "latency|error_rate|saturation|backlog|speed|signal"},
    {"en": "Incidents and hand-offs", "fr": "Incidents et transmissions", "match": "ack_|handOffs"}
   ],
@@ -58,7 +68,7 @@
    {"en": "Critical results", "fr": "Résultats critiques", "match": "critical|CRITICAL|ESCALATION"},
    {"en": "Samples and orders", "fr": "Échantillons et demandes", "match": "REJECTION|labAutoAccept|payment_before|samePersonMayReceive|Turnaround|paperRequest"},
    {"en": "Tests and reference values", "fr": "Analyses et valeurs de référence", "match": "REFERENCE|TEST$|retire|emptyResult"},
-   {"en": "Validation and quality control", "fr": "Validation et contrôle de qualité", "match": "Release|Validat|qcStop|analyser|managerMay|outsideLab"},
+   {"en": "Validation and quality control", "fr": "Validation et contrôle de qualité", "match": "Release|Validat|qcStop|QcFailed|analyser|managerMay|outsideLab"},
    {"en": "What the laboratory pages show", "fr": "Ce que montrent les pages du laboratoire", "match": "show|settingsVisible|stockRequests|reagent"}
   ],
   "M15": [
@@ -102,6 +112,12 @@
    {"en": "Letterhead", "fr": "En-tête des documents", "match": "branding"},
    {"en": "Signatures and keys", "fr": "Signatures et clés", "match": "ey|igna|signing|Provider|operative|documentRules"},
    {"en": "Templates and keeping of documents", "fr": "Modèles et conservation des documents", "match": "template|retention|usual|Titles|print|document_store|admin_"}
+  ],
+  "M13": [
+   {"en": "Opening stock from Excel", "fr": "Stock d’ouverture depuis Excel", "match": "openingStock"},
+   {"en": "Who does two steps alone", "fr": "Qui fait deux étapes seul", "match": "secondPerson|handover"},
+   {"en": "Stock, expiry and returns", "fr": "Stock, péremption et retours", "match": "m13\\.stock|quarantinePlaces|returnDefault"},
+   {"en": "Dispensing and counselling", "fr": "Délivrance et conseil", "match": "dispensing|counselling|queue"}
   ],
   "M14": [
    {"en": "Operating list and team", "fr": "Programme et équipe opératoire", "match": "list_start|turnover|team|displace|surgeon|operating_doctor|ward_manager|^config|config$"},

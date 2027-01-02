@@ -373,6 +373,8 @@ public class InsuranceRegisterStore{
  }
  /** The setting "a second person approves claims" (V1300). */
  static final String CLAIM_KEY="claim_second_person_required";
+ /** Whether the registration desk records a patient's insurance cover (V1303); off until a proposal another person approved says otherwise. */
+ static final String DESK_KEY="reception_records_cover";
  /**
   * Must another person approve a claim? The newest approved decision, else what the hospital decided earlier for every register step, else no: a hospital
   * with one insurance officer can send its claims from the first day. The database marks an approval of one's own work (self_approved).
@@ -393,6 +395,7 @@ public class InsuranceRegisterStore{
    var all=new ArrayList<Map<String,Object>>(List.<Map<String,Object>>of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",CLAIM_KEY,"value",claimSecondPerson(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),
     Map.of("key",ANSWER_KEY,"value",store.answerRule(a),"choices",ANSWER_CHOICES)));
    for(String step:SECOND_PERSON)all.add(Map.of("key",step,"value",!store.onePerson(a,step)));
+   all.add(Map.of("key",DESK_KEY,"value",store.deskRecordsCover(a)));
    m.put("settings",all);
    // The page shows "Record the answer" only to a person who may take the step, and says who it waits for otherwise.
    m.put("mayRecordAnswer",answerSide(a.permissions(),store.answerRule(a))!=null);m.put("canEdit",a.permissions().contains("m20:configure"));
@@ -404,7 +407,7 @@ public class InsuranceRegisterStore{
  /** Proposes a new value for a register setting, with a reason. Needs m20:configure. Nothing changes until another person approves it. */
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
   boolean num=p!=null&&NUMBER_KEY.equals(p.key()),who=p!=null&&ANSWER_KEY.equals(p.key());
-  if(p==null||(p.key()!=null&&!num&&!who&&!CLAIM_KEY.equals(p.key())&&!SECOND_PERSON.contains(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(p==null||(p.key()!=null&&!num&&!who&&!CLAIM_KEY.equals(p.key())&&!DESK_KEY.equals(p.key())&&!SECOND_PERSON.contains(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
   if(who?p.choice()==null||!ANSWER_CHOICES.contains(p.choice()):num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
@@ -413,7 +416,7 @@ public class InsuranceRegisterStore{
    if(who)noOwnGain(a,p.choice());
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,text_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),who?ANSWER_KEY:num?NUMBER_KEY:CLAIM_KEY.equals(p.key())||SECOND_PERSON.contains(p.key())?p.key():"register_single_person_allowed",num||who?null:p.value(),num?p.number():null,who?p.choice():null,why,a.id(),key);
+    id,a.cell(),a.facility(),who?ANSWER_KEY:num?NUMBER_KEY:CLAIM_KEY.equals(p.key())||DESK_KEY.equals(p.key())||SECOND_PERSON.contains(p.key())?p.key():"register_single_person_allowed",num||who?null:p.value(),num?p.number():null,who?p.choice():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });

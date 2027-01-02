@@ -1,0 +1,141 @@
+[
+ {
+  "key": "stock_decision_approvers",
+  "labelEn": "Leaders who may decide in the stores",
+  "labelFr": "Responsables pouvant décider au magasin",
+  "findEn": "approve approval decide who adjustment count sign donation gift loan return disposal recall release quarantine stores manager finance manager director administrator",
+  "findFr": "approuver approbation décider qui ajustement inventaire signer don prêt retour destruction rappel libération quarantaine responsable magasin finances directeur administrateur",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may decide a stock adjustment, sign a count, accept a gift, approve a loan, decide what becomes of returned goods, decide and finish a disposal or a recall, and release goods held on arrival. The other rules stay: nobody decides their own request where a second person is required.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut décider un ajustement de stock, signer un inventaire, accepter un don, approuver un prêt, décider du sort des marchandises retournées, décider et terminer une destruction ou un rappel, et libérer les marchandises retenues à l’arrivée. Les autres règles restent : personne ne décide sa propre demande lorsqu’une deuxième personne est exigée.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,FINANCE_MANAGER",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the finance manager, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, le responsable financier, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner order of 28 December 2026: who may approve is picked among the leaders in the control panel, never an on/off switch. Until now only the finance manager could decide (right m22:adjust), so the head of the stores, who has the pages, could not finish the work: the default is both. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; finance manager: m22:adjust; hospital director: m22:disposal_approve; administrator: m22:settings_manage), as opening_stock_approvers does. Read by StockApprovers for StockOfficeService, StockControlService and StockRequestService; the second-person rules of each record and their database checks are unchanged.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "FINANCE_MANAGER",
+   "HOSPITAL_DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ]
+  }
+ },
+ {
+  "key": "stock_month_approvers",
+  "labelEn": "Leaders who may close and sign the month of the stores",
+  "labelFr": "Responsables pouvant clôturer et signer le mois du magasin",
+  "findEn": "month period close sign who approve stores manager finance manager director administrator",
+  "findFr": "mois période clôture signer qui approuver responsable magasin finances directeur administrateur",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may close the month of the stores and sign a closed month. Where a second person is required, the one who closed the month does not sign it.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut clôturer le mois du magasin et signer un mois clôturé. Lorsqu’une deuxième personne est exigée, celle qui a clôturé le mois ne le signe pas.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,FINANCE_MANAGER",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the finance manager, the hospital director and the administrator",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, le responsable financier, le directeur de l’hôpital et l’administrateur",
+  "basis": "Owner order of 28 December 2026: who may approve is picked among the leaders in the control panel. Default the head of the stores and the finance manager, as for the other decisions of the stores. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; finance manager: m22:adjust; hospital director: m22:disposal_approve; administrator: m22:settings_manage), as opening_stock_approvers does. Read by StockApprovers for StockOfficeService.closePeriod and signPeriod; stock_month_needs_second_person and its database check are unchanged.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "FINANCE_MANAGER",
+   "HOSPITAL_DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ]
+  }
+ },
+ {
+  "key": "stock_requisition_jobs",
+  "labelEn": "Jobs that may raise a purchase requisition",
+  "labelFr": "Postes pouvant établir une demande d’achat",
+  "findEn": "purchase requisition raise ask reorder who stores manager procurement officer pharmacy technician",
+  "findFr": "demande achat établir réapprovisionnement qui responsable magasin acheteur technicien pharmacie",
+  "helpEn": "Tick one or more jobs. Any person holding one of the jobs ticked here may raise a purchase requisition, from the Reorder page or by hand. The requisition is still approved by somebody else, as the hospital decided.",
+  "helpFr": "Cochez un ou plusieurs postes. Toute personne occupant un des postes cochés ici peut établir une demande d’achat, depuis la page Réapprovisionnement ou à la main. La demande reste approuvée par quelqu’un d’autre, comme l’hôpital l’a décidé.",
+  "type": "TEXT",
+  "default": "STORES_MANAGER,PROCUREMENT_OFFICER,PHARMACY_TECHNICIAN",
+  "min": 13,
+  "max": 80,
+  "allowed": "One or more of the head of the stores, the procurement officer and the pharmacy technician",
+  "allowedFr": "Un ou plusieurs parmi le responsable du magasin, l’acheteur et le technicien en pharmacie",
+  "basis": "Owner order of 28 December 2026: who may do it is picked among jobs in the control panel. Until now the procurement officer and the pharmacy technician could raise a requisition (right m21:create) and the head of the stores, who sees what runs low, could not: the default is all three. A job is told by the right only that job holds, read from the verified grant and never from the request (head of the stores: m22:approve with m22:receive; procurement officer: m21:order; pharmacy technician: m21:create without m21:order). Read by StockApprovers for ProcurementFormsService.newRequisition and StockOfficeCommandsService.reorderRequisitions; the approval of a requisition and its second-person rule are unchanged.",
+  "module": "M21",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "tick": [
+   "STORES_MANAGER",
+   "PROCUREMENT_OFFICER",
+   "PHARMACY_TECHNICIAN"
+  ],
+  "optionLabels": {
+   "STORES_MANAGER": [
+    "Head of the stores",
+    "Responsable du magasin"
+   ],
+   "PROCUREMENT_OFFICER": [
+    "Procurement officer",
+    "Acheteur"
+   ],
+   "PHARMACY_TECHNICIAN": [
+    "Pharmacy technician",
+    "Technicien en pharmacie"
+   ]
+  }
+ }
+]

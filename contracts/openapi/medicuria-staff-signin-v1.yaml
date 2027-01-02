@@ -803,16 +803,17 @@ paths:
                 rci: {type: string, enum: ['true', 'false'], description: 'The IT desk may issue a recovery code (m33.recovery.itDeskIssues)'}
                 epr: {type: string, enum: ['true', 'false'], description: 'The PIN is asked again before emergency access (m33.emergencyAccess.pinRecheck)'}
                 sp: {type: string, enum: ['true', 'false'], description: 'A settings change needs a second person (identity.settings_second_person_required)'}
-                drv: {type: string, enum: ['true', 'false'], description: 'The hospital director may review emergency accesses, never their own (m33.emergencyAccess.directorReviews, V442)'}
+                drv: {type: string, enum: ['true', 'false'], description: 'The hospital director reviews emergency accesses, never their own (m33.emergencyAccess.directorReviews, V442). On from the start (V447); switching it off always takes a second person. With erjobs chosen it says whether the director is in that list'}
                 tpm: {type: string, description: 'Sign-in tries a minute from one network address, 20 to 300 (m33.signin.triesPerMinutePerAddress, V445). In force within 15 seconds'}
                 ejobs: {type: string, maxLength: 1200, pattern: '^JOB_[A-Z0-9_]+(,JOB_[A-Z0-9_]+)*$', description: 'Jobs that may ask for emergency access (m33.emergencyAccess.requestJobs, V445). Nobody adds a job they hold themselves'}
                 wit: {type: string, maxLength: 600, pattern: '^job[a-z]+(,job[a-z]+)*$', description: 'Jobs that may witness a controlled medicine at the pharmacy (m13.handover.witnessJobs, V444). Only jobs of registered staff, and never none. Whoever holds the right to witness by their job may always do so'}
+                erjobs: {type: string, maxLength: 400, pattern: '^JOB_[A-Z0-9_]+(,JOB_[A-Z0-9_]+)*$', description: 'Leadership jobs whose holders review emergency accesses (m33.emergencyAccess.reviewJobs, V447): JOB_HOSPITAL_DIRECTOR, JOB_MEDICAL_DIRECTOR, JOB_PRIVACY_AUDIT_OFFICER, JOB_WARD_MANAGER, JOB_IT_ADMINISTRATOR. Never empty; always decided by a second person; nobody adds a job they hold themselves; nobody reviews their own access'}
                 erh: {type: string, description: 'Hours to review an emergency access after it ended, 1 to 720 (m33.emergencyAccess.reviewHours, V445). The review itself is never off'}
       responses:
         '200': {description: 'PENDING, APPLIED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
         '400': {description: invalid_request}
         '401': {description: unauthorized (back-channel secret)}
-        '403': {description: 'authority_denied, or own_access_forbidden (a director switching drv on, or somebody adding their own job to ejobs)'}
+        '403': {description: 'authority_denied, or own_access_forbidden (a director switching drv on, or somebody adding their own job to ejobs or erjobs)'}
         '409': {description: change_waiting or signin_settings_missing}
         '422': {description: reason_required, invalid_value or nothing_changed}
         '503': {description: not_configured or unavailable}

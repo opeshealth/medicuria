@@ -3,7 +3,7 @@
  * line of time: the activity log, asked for changes of settings only, and the services that keep the values before and after themselves
  * (settings-history-services.ts). Each service decides whether this person may read it. A log line whose change a service tells is shown once, with the
  * values. A source that does not answer is named, and the others are still shown. */
-import {ArrowRight,ChevronLeft,ChevronRight,RefreshCw,RotateCcw} from "lucide-react";
+import {ArrowRight,ChevronLeft,ChevronRight,Printer,RefreshCw,RotateCcw,Search} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import register from "../../../lib/facility-configuration/facility-settings.json";
 import {call as operations} from "../../../lib/facility-configuration/api";
@@ -21,6 +21,7 @@ import {StateMessage} from "../../dashboards/kit";
 import {settingLabel,settingValue} from "../../identity-and-access/admin-it/settings-words";
 import {readAuthorities} from "../../identity-and-access/admin-it/use-work";
 import {DateInput} from "../../ui/DateInput";
+import {printRegister} from "../../print/print-register";
 import {areaName} from "../SettingsRegister";
 import {AREA,SECTIONS,SECTION_OF,fieldWord,type Locale,type SectionKey} from "../text";
 import {Head,Pill,styles,words,type PanelProps,type Tone} from "./parts";
@@ -37,6 +38,13 @@ type Problem="login"|"denied"|"offline"|"failed"|null;
 type Category=""|"modules"|"workflows"|"unsaid"|SectionKey;
 type ModuleLog={log?:{id:string;from:boolean;to:boolean;reason:string;changedBy:string;changedAt:string}[]};
 type RuleView={rules?:{key:string;enabled:boolean;defaultOn:boolean;version:number;changedAt:string|null;changedBy:string|null;reasonCode:string|null}[]};
+/** Letters as typed in a search: small, without accents. */
+const fold=(text:string)=>text.normalize("NFD").replace(/\p{M}+/gu,"").toLowerCase();
+/** The setting a person looks for: every typed word stands in the name of the setting, its work area or the words of the change. */
+export const settingFits=(line:{name:string;lines:string[];area:string},typed:string):boolean=>{
+ const words=fold(typed).split(/\s+/).filter(Boolean),text=fold([line.name,line.area,...line.lines].join(" "));
+ return words.every(w=>text.includes(w));
+};
 const problemOf=(status:number,code:string):Problem=>status===401?"login":status===403?"denied":code==="offline"?"offline":"failed";
 const REGISTER=register as unknown as Setting[],BY_KEY=settingsByKey(REGISTER);
 /** The work areas whose settings operations keeps: those the answer does not name are closed to this job. */
@@ -60,6 +68,8 @@ async function readOn(src:Source,asked:Asked,key:string):Promise<Source>{
   return {...src,entries,next:got.next===null?null:String(got.next),last:end?Date.parse(end.at):null,modules:got.modules};
  }catch{return stop("offline");}
 }
+/** A chosen day as the hospital writes its dates. */
+const showDay=(day:string)=>{const at=facilityInstant(day,"00:00");return at?showTime(at,{part:"date"}):day;};
 const instantsOf=(a:Asked)=>({from:facilityInstant(a.from,"00:00"),to:facilityInstant(dayAfter(a.to),"00:00")});
 const RULES=new Map(REGISTER.filter(s=>s.key.startsWith("workflowRules.")).map(s=>[s.key.slice("workflowRules.".length),s]));
 
@@ -98,6 +108,8 @@ async function readKnown(locale:Locale):Promise<{known:Known[];failed:boolean}>{
 export function History({locale,go}:PanelProps){
  const tr=words(locale),t=AREA[locale],zone=useFacilityProfile().timeZone??null;
  const [asked,setAsked]=useState<Asked|null>(null),[category,setCategory]=useState<Category>(""),[page,setPage]=useState(0),[turn,setTurn]=useState(0);
+ // The setting looked for, as it is typed. It narrows what was read; "Look further back" reads on for it, as for a category.
+ const [typed,setTyped]=useState("");
  const [people,setPeople]=useState<People|null>(null),[extra,setExtra]=useState<{known:Known[];failed:boolean}|null>(null);
  const [st,setSt]=useState<{sources:Source[];busy:boolean}>({sources:[],busy:true});
  const run=useRef(0),held=useRef<{key:string;sources:Source[]}>({key:"",sources:[]});
@@ -134,15 +146,17 @@ export function History({locale,go}:PanelProps){
   return [...own,...log].filter(l=>l.ms>after).sort((a,b)=>b.ms-a.ms||(a.id<b.id?1:-1));
  },[locale,extra]);
  const linesRef=useRef(linesOf);linesRef.current=linesOf;
+ const fits=useCallback((l:Line,word:string)=>!word.trim()||settingFits({name:l.name,lines:l.lines,area:l.module?areaName(l.module,locale):""},word),[locale]);
+ const fitsRef=useRef(fits);fitsRef.current=fits;
  const wrong=!!asked&&asked.from>asked.to;
  const key=useMemo(()=>asked&&!wrong?JSON.stringify(historyQuery(asked.staff,instantsOf(asked))):"",[asked,wrong]);
 
  /** Reads on until there are enough lines to show, every source ended, or enough was read for one press. */
- const fill=useCallback(async(need:number,c:Category,from:Asked)=>{
+ const fill=useCallback(async(need:number,c:Category,from:Asked,word="")=>{
   const mine=++run.current,h=held.current;
   for(let n=0;n<READS_PER_PRESS;n++){
    const next=toRead(h.sources);
-   if(!next.length||linesRef.current(h.sources).filter(l=>!c||l.section===c||l.also===c).length>=need)break;
+   if(!next.length||linesRef.current(h.sources).filter(l=>(!c||l.section===c||l.also===c)&&fitsRef.current(l,word)).length>=need)break;
    setSt({sources:h.sources,busy:true});
    const read=await Promise.all(h.sources.filter(s=>next.includes(s.id)).map(s=>readOn(s,from,h.key)));
    if(mine!==run.current)return;
@@ -158,9 +172,10 @@ export function History({locale,go}:PanelProps){
  },[key,asked,category,turn,fill]);
 
  const refresh=()=>{held.current={key:"",sources:[]};setTurn(n=>n+1);};
- const found=useMemo(()=>linesOf(st.sources).filter(l=>!category||l.section===category||l.also===category),[st.sources,linesOf,category]);
+ const found=useMemo(()=>linesOf(st.sources).filter(l=>(!category||l.section===category||l.also===category)&&fits(l,typed)),[st.sources,linesOf,category,fits,typed]);
+ const narrowed=!!category||!!typed.trim();
  const shown=found.slice(page*SHOWN,(page+1)*SHOWN),more=st.sources.some(s=>!s.stopped&&s.next!==null),back=horizon(st.sources);
- const step=(n:number)=>{setPage(n);if(found.length<(n+1)*SHOWN&&more&&asked)void fill((n+1)*SHOWN,category,asked);};
+ const step=(n:number)=>{setPage(n);if(found.length<(n+1)*SHOWN&&more&&asked)void fill((n+1)*SHOWN,category,asked,typed);};
  // One message for the whole page only when nothing answered; otherwise the sources without an answer are named above the lines.
  const all=st.sources.length>0&&st.sources.every(s=>s.stopped&&!s.rows.length&&!s.entries.length),has=(p:Problem)=>st.sources.some(s=>s.problem===p);
  const problem:Problem=has("login")?"login":!all?null:has("failed")?"failed":has("offline")?"offline":"denied";
@@ -172,10 +187,22 @@ export function History({locale,go}:PanelProps){
  const change=(part:Partial<Asked>)=>setAsked(a=>a&&{...a,...part});
  const open=(section:Category,module:string|null)=>section==="unsaid"||!section?undefined:()=>module==="M29"?go("profile","areaProfile"):module&&module!=="M33"?go(section,module):go(section);
  const ends=tr("Your sign-in has ended. Sign in again.","Votre session est terminée. Connectez-vous à nouveau.");
+ const printList=()=>{
+  if(!asked)return;
+  const chosen=[showDay(asked.from)+" – "+showDay(asked.to),category?tr("Category: ","Catégorie : ")+(category==="modules"?t.modules:category==="workflows"?t.workflows:category==="unsaid"?tr("Setting not named in the log","Paramètre non précisé dans le journal"):t[category as keyof typeof t] as string):"",
+   asked.staff?tr("Person: ","Personne : ")+who(asked.staff):"",typed.trim()?tr("Setting: ","Paramètre : ")+typed.trim():"",
+   more?tr("Changes read so far; older ones may exist.","Changements lus jusqu’ici ; il peut en exister de plus anciens."):""].filter(Boolean);
+  printRegister({title:t.history,filters:chosen,table:{columns:[tr("When","Quand"),tr("Who","Qui"),tr("Setting","Paramètre"),tr("Step","Étape"),tr("Change","Changement"),tr("Reason","Motif")],
+   rows:found.map(l=>[showTime(l.at),who(l.by),[l.name,l.module&&areaName(l.module,locale)!==l.name?areaName(l.module,locale):""].filter(Boolean).join(" · "),STEPS[l.step][locale==="fr"?1:0],l.lines.join(" ; "),l.why])}},locale);
+ };
 
  return <>
-  <Head about="history" locale={locale} title={t.history} note={tr("Who changed what, when and why.","Qui a changé quoi, quand et pourquoi.")}></Head>
+  <Head about="history" locale={locale} title={t.history} note={tr("Who changed what, when and why.","Qui a changé quoi, quand et pourquoi.")}>
+   {/* The list on paper: every change read so far for these choices, through the one print engine, with the choices written on it. */}
+   <button type="button" className="button-secondary" aria-haspopup="dialog" disabled={!found.length} onClick={printList}><Printer aria-hidden="true"/>{tr("Print list","Imprimer la liste")}</button>
+  </Head>
   {asked&&problem!=="denied"&&<div className={own.filters}>
+   <label>{tr("Setting","Paramètre")}<span className={own.find}><Search aria-hidden="true"/><input type="search" value={typed} maxLength={80} autoComplete="off" placeholder={tr("Name of the setting","Nom du paramètre")} onChange={e=>{setTyped(e.target.value);setPage(0);}}/></span></label>
    <label>{tr("Category","Catégorie")}<select value={category} onChange={e=>setCategory(e.target.value as Category)}><option value="">{tr("Every category","Toutes les catégories")}</option>
     <option value="modules">{t.modules}</option><option value="workflows">{t.workflows}</option>{SECTIONS.map(s=><option key={s} value={s}>{t[s as keyof typeof t] as string}</option>)}<option value="unsaid">{tr("Setting not named in the log","Paramètre non précisé dans le journal")}</option></select></label>
    <label>{tr("Person","Personne")}<select value={asked.staff} onChange={e=>change({staff:e.target.value})}><option value="">{tr("Everyone","Tout le monde")}</option>{staff.map(p=><option key={p.ref} value={p.ref}>{p.name}</option>)}</select></label>
@@ -207,9 +234,9 @@ export function History({locale,go}:PanelProps){
    </li>;})}</ul>}
 
   {!problem&&!wrong&&asked&&!st.busy&&(found.length>0||more)&&<nav className={own.pages} aria-label={tr("Pages of the history","Pages de l’historique")}>
-   <span className={styles.n} role="status">{shown.length?tr("Changes ","Changements ")+(page*SHOWN+1)+"–"+(page*SHOWN+shown.length):""}{category&&more&&Number.isFinite(back)?(shown.length?" · ":"")+tr("Looked back to ","Recherche effectuée jusqu’au ")+showTime(new Date(back).toISOString()):""}</span>
+   <span className={styles.n} role="status">{shown.length?tr("Changes ","Changements ")+(page*SHOWN+1)+"–"+(page*SHOWN+shown.length):""}{narrowed&&more&&Number.isFinite(back)?(shown.length?" · ":"")+tr("Looked back to ","Recherche effectuée jusqu’au ")+showTime(new Date(back).toISOString()):""}</span>
    <span><button type="button" className="button-secondary" disabled={page===0} onClick={()=>step(page-1)}><ChevronLeft aria-hidden="true"/>{tr("Newer","Plus récent")}</button>
-    {category&&more&&found.length<(page+1)*SHOWN?<button type="button" className="button-secondary" onClick={()=>void fill((page+1)*SHOWN,category,asked)}><RotateCcw aria-hidden="true"/>{tr("Look further back","Chercher plus loin")}</button>
+    {narrowed&&more&&found.length<(page+1)*SHOWN?<button type="button" className="button-secondary" onClick={()=>void fill((page+1)*SHOWN,category,asked,typed)}><RotateCcw aria-hidden="true"/>{tr("Look further back","Chercher plus loin")}</button>
     :<button type="button" className="button-secondary" disabled={found.length<=(page+1)*SHOWN&&!more} onClick={()=>step(page+1)}>{tr("Older","Plus ancien")}<ChevronRight aria-hidden="true"/></button>}</span></nav>}
  </>;
 }

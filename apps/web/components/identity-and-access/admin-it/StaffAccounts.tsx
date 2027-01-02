@@ -147,7 +147,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const changed=()=>{void load();void onChange();};
  const give=async()=>{setBusy(true);try{setGiven(await givePasswords([a]));}finally{setBusy(false);}changed();};
  const ask=async()=>{if(!link.file)return;setBusy(true);const r=await askHrLink(link.file,a.user_ref);setBusy(false);
-  (r.ok?say:notice.fail)(r.ok?t("Human Resources were asked to link the staff file.","Le lien avec le dossier a été demandé aux ressources humaines."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
+  (r.ok?say:notice.fail)(r.ok?t("The link to the staff file was asked for. The hospital director accepts it.","Le lien avec le dossier a été demandé. Le directeur de l’hôpital l’accepte."):t("The link could not be asked for. Try again.","Le lien n’a pas pu être demandé. Réessayez."));void readLink();};
  const requests=requestsWaiting([a]),mine=requests.filter(canDecide),block=requests.map(blockOf).find(Boolean);
  const dept=(id:string|null|undefined)=>org?departmentName(org.departments.find(d=>d.id===id)?.name,lang)??"—":id?t("Not shown","Non affiché"):"—";
  // A job is ended by whoever prepares accounts or may take access away (staff_administrator_authority_v1.sql).
@@ -158,7 +158,8 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
   {heading:t("Details","Détails"),rows:[[t("Name","Nom"),personOf(a)],[t("Staff ID","Matricule"),a.staff_id],[t("State","État"),state.text],[t("Human Resources file","Dossier RH"),words[link.state]],
    [t("Prepared by","Préparé par"),[a.created_by_name,a.created_at&&showTime(a.created_at)].filter(Boolean).join(" · ")],[t("Decided by","Décidé par"),[a.decided_by_name,a.decided_at&&showTime(a.decided_at)].filter(Boolean).join(" · ")]]},
   {heading:t("Jobs","Postes"),rows:a.jobs.map(j=>[jobName(j,lang),[dept(j.department_id),[day(j.starts_at,lang),day(j.ends_at,lang)||t("No end","Sans fin")].filter(Boolean).join(" – "),jobState(lang,j.status).text].filter(x=>x&&x!=="—").join(" · ")] as [string,string])}]},lang);
- const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),waiting:t("Waiting for Human Resources to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par les ressources humaines (En attente pour moi, Comptes de connexion)"),
+ const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),/* Accepting a link needs the right to approve staff records (ProfileService.decideLink: m24:staff_approve), which the hospital director's job holds, not the HR officer's. */
+  waiting:t("Waiting for the hospital director to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par le directeur de l’hôpital (En attente pour moi, Comptes de connexion)"),
   none:t("Not linked yet","Pas encore lié"),no_file:t("No staff file carries this staff ID","Aucun dossier ne porte ce matricule"),unknown:t("Your job cannot read the staff file, or it did not answer","Votre poste ne peut pas lire le dossier, ou il n’a pas répondu")};
  return <>
   <p className="crumb"><button type="button" className="lnk" onClick={()=>router.push(pageHref("accounts"))}>{t("Staff accounts","Comptes du personnel")}</button> / {personOf(a)}</p>

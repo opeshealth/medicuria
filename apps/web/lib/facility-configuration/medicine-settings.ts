@@ -19,7 +19,8 @@ const EVIDENCE=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,127}$/;
 export const evidenceFits=(text:string)=>EVIDENCE.test(evidenceOf(text));
 
 // ---- Pharmacy (kind DISPENSING) ----
-export type PharmacyRule={key:string;kind:"switch"|"number"|"days"|"choice"|"ticks"|"codes"|"places";standard:boolean|number|string|string[];words?:Record<string,Pair>;
+export type PharmacyRule={key:string;kind:"switch"|"number"|"days"|"count"|"choice"|"ticks"|"codes"|"places";standard:boolean|number|string|string[];words?:Record<string,Pair>;
+ /** For a count: the least and the most the service takes, and what is counted. */range?:[number,number];unit?:Pair;
  /** What a lower value means for the patient, said before it is sent. */weaker?:{when:(value:unknown)=>boolean;text:Pair}};
 const off=(v:unknown)=>v===false;
 /** Each registered setting of the pharmacy, with the name its service keeps and the value that applies until a version is approved. */
@@ -45,13 +46,20 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
   weaker:{when:v=>v==="BACK_TO_STOCK",text:["A medicine that left the pharmacy could be given to another patient.","Un médicament sorti de la pharmacie pourrait être remis à un autre patient."]}},
  // StockService accepts the place named QUARANTINE until the hospital names its own; starting from it, a hospital that adds one shelf does not lose it.
  "m13.dispensing.quarantinePlaces":{key:"QUARANTINE_PLACES",kind:"places",standard:["QUARANTINE"]},
+ // Opening stock of medicines from Excel (MedicineOpeningService): who may apply a file, its limits, and whether an expired batch is taken.
+ "m13.openingStock.approvers":{key:"OPENING_STOCK_APPROVERS",kind:"ticks",standard:["HEAD_PHARMACIST"],words:{HEAD_PHARMACIST:["Head pharmacist","Pharmacien responsable"],PHARMACIST:["Pharmacist who approves stock","Pharmacien qui approuve le stock"],
+  HOSPITAL_DIRECTOR:["Hospital director","Directeur de l’hôpital"],ADMINISTRATOR:["Administrator","Administrateur"]}},
+ "m13.openingStock.maxRows":{key:"OPENING_STOCK_MAX_ROWS",kind:"count",standard:5000,range:[1,20000],unit:["lines","lignes"]},
+ "m13.openingStock.maxFileKb":{key:"OPENING_STOCK_MAX_KB",kind:"count",standard:2048,range:[64,8192],unit:["kilobytes","kilo-octets"]},
+ "m13.openingStock.expiredAllowed":{key:"OPENING_STOCK_EXPIRED_ALLOWED",kind:"switch",standard:false,weaker:{when:v=>v===true,text:["Batches that have already expired will enter the pharmacy’s stock book. They still cannot be given to a patient.","Des lots déjà périmés entreront dans le stock de la pharmacie. Ils ne peuvent toujours pas être remis à un patient."]}},
 };
 /** The value a stored version carries, in the form the control shows. */
 export function ruleValue(rule:PharmacyRule,body:unknown):unknown{
- const b=(body??{}) as {required?:unknown;minutes?:unknown;days?:unknown;codes?:unknown[]};
+ const b=(body??{}) as {required?:unknown;minutes?:unknown;days?:unknown;count?:unknown;codes?:unknown[]};
  if(rule.kind==="switch")return b.required;
  if(rule.kind==="number")return b.minutes;
  if(rule.kind==="days")return b.days;
+ if(rule.kind==="count")return b.count;
  if(rule.kind==="choice")return b.codes?.[0];
  return Array.isArray(b.codes)?b.codes.filter(c=>rule.kind!=="ticks"||c!=="NONE"):undefined;
 }
@@ -61,7 +69,10 @@ export function pharmacyProposal(rule:PharmacyRule,value:unknown,source:string):
  if(rule.kind==="switch")body=typeof value==="boolean"?{required:value}:null;
  else if(rule.kind==="number"){const n=String(value??"").trim();body=/^\d{1,4}$/.test(n)&&Number(n)<=1440?{minutes:Number(n)}:null;}
  else if(rule.kind==="days"){const n=String(value??"").trim();body=/^\d{1,3}$/.test(n)&&Number(n)>=1&&Number(n)<=730?{days:Number(n)}:null;}
+ else if(rule.kind==="count"){const n=String(value??"").trim(),[least,most]=rule.range??[1,20000];body=/^\d{1,5}$/.test(n)&&Number(n)>=least&&Number(n)<=most?{count:Number(n)}:null;}
  else if(rule.kind==="choice")body=typeof value==="string"&&!!rule.words?.[value]?{codes:[value]}:null;
+ // The leaders who apply an opening stock file: at least one is ticked, and there is no "none".
+ else if(rule.kind==="ticks"&&rule.key==="OPENING_STOCK_APPROVERS"){const list=value as string[];body=list.length?{codes:list}:null;}
  else if(rule.kind==="ticks"){const list=value as string[];body={codes:list.length?list:["NONE"]};}
  else{
   const list=[...new Set(value as string[])];

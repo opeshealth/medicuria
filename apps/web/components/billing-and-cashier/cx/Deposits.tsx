@@ -31,7 +31,9 @@ export const heldDeposits=(folio:unknown)=>listOf((folio as R|undefined)?.deposi
 export const dueBills=(folio:unknown)=>listOf((folio as R|undefined)?.invoices).filter(i=>str(i.status)==="ISSUED"&&numv(i.patientDueMinor)>0);
 
 /** "Use the deposit": takes held money off a bill of the same account. Not offered when nothing is held or no issued bill is owed. */
-export function depositToBillAct({w,money,digits,can,deposits,bills,done}:{w:Words;money:Money;digits:DecimalsMap;can:Can;deposits:R[];bills:R[];done:()=>void}):Act|null{
+/** `issue`: for a bill that has no invoice yet (its row carries `toIssue: true`), the step that issues it, the same one a payment uses: the
+ * cashier presses once, the invoice is issued and the deposit is taken off it. */
+export function depositToBillAct({w,money,digits,can,deposits,bills,done,issue}:{w:Words;money:Money;digits:DecimalsMap;can:Can;deposits:R[];bills:R[];done:()=>void;issue?:()=>Promise<{id:string;error:string}>}):Act|null{
  if(!deposits.length||!bills.length)return null;
  const cur=str(deposits[0].currency).trim();const dec=decimalsFor(digits,cur);
  const first=Math.min(numv(deposits[0].availableMinor),numv(bills[0].patientDueMinor));
@@ -39,12 +41,18 @@ export function depositToBillAct({w,money,digits,can,deposits,bills,done}:{w:Wor
   form:{title:w("Use the deposit on a bill"),ok:w("Take off the bill"),icon:<PiggyBank aria-hidden="true"/>,info:w("The money is already in the hospital. The bill goes down by this amount."),
    disabled:dec===null?w("The decimal places of this currency are not known: nothing can be taken until the currency list is read."):undefined,
    fields:[{k:"dep",label:w("Deposit"),type:"select",options:deposits.map(d=>({v:str(d.depositId),l:receiptNo(d.receiptNumber,true)+" · "+w("left")+" "+money(d.availableMinor,cur)})),def:str(deposits[0].depositId)},
-    {k:"inv",label:w("Bill"),type:"select",options:bills.map(i=>({v:str(i.invoiceId),l:(str(i.invoiceNumber)||str(i.invoiceId).slice(0,8).toUpperCase())+" · "+money(i.patientDueMinor,i.currency)})),def:str(bills[0].invoiceId)},
+    {k:"inv",label:w("Bill"),type:"select",options:bills.map(i=>({v:str(i.invoiceId),l:(i.toIssue===true?w("This bill"):str(i.invoiceNumber)||str(i.invoiceId).slice(0,8).toUpperCase())+" · "+money(i.patientDueMinor,i.currency)})),def:str(bills[0].invoiceId)},
     {k:"amt",label:w("Amount"),type:"money",def:dec===null?undefined:minorToMajorInput(first,dec)}],
    run:async v=>{const d=deposits.find(x=>str(x.depositId)===v.dep),i=bills.find(x=>str(x.invoiceId)===v.inv);if(!d||!i)return w("Fill in:")+" "+w("Bill");
     const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");
     const most=Math.min(numv(d.availableMinor),numv(i.patientDueMinor));if(m.minor>most)return w("No more than")+" "+money(most,cur);
-    const r=await call("POST","deposits/"+v.dep+"/applications",{body:{invoiceId:v.inv,amountMinor:m.minor}});if(!r.ok)return depositRefusal(w,r.code);done();return "";}}};
+    // A bill without an invoice gets it now, as when money is taken; a second press uses the same invoice.
+    let invoiceId=v.inv;
+    if(i.toIssue===true){if(!issue)return w("Fill in:")+" "+w("Bill");const made=await issue();if(made.error)return made.error;invoiceId=made.id;}
+    const r=await call("POST","deposits/"+v.dep+"/applications",{body:{invoiceId,amountMinor:m.minor}});
+    // The invoice was issued and the deposit was not taken off it: nothing is lost, the bill stays on the desk and the same button works again.
+    if(!r.ok)return depositRefusal(w,r.code)+(i.toIssue===true?" "+w("The bill is issued and still owed, and the deposit is untouched. Press again, or take the payment."):"");
+    done();return "";}}};
 }
 /** "Ask for a refund" of what is left of one deposit: a request, decided on Approvals by another person. */
 export function askDepositRefundAct({w,money,digits,can,deposit,done}:{w:Words;money:Money;digits:DecimalsMap;can:Can;deposit:R;done:()=>void}):Act{

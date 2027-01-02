@@ -31,6 +31,9 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 - Returns wait in quarantine. Counts and corrections keep their reason.
 - A recalled batch stays held and cannot be released.
 - Medicine lists are never deleted; an administrator changes their status.
+- Opening stock of medicines from Excel (owner, 28 December 2026; written 2 January 2027): the pharmacist downloads a workbook that already holds one line for each approved medicine of the hospital, types the batch, the expiry date, the quantity, the unit cost and the location of what is on the shelf, and uploads it. The check writes nothing and shows the lines with an error first. A medicine that is not on the approved list is an error line ("add it to the medicines list first"); a medicine is never created or removed from a file. Lines left empty are not loaded.
+- A file without an error is sent in and waits for a leader the hospital picked (`m13.openingStock.approvers`, head pharmacist as shipped). When it is applied, every line becomes a batch and an approved receipt (reason `OPENING_STOCK`) in the pharmacy's own stock register, asked by the person who sent the file and approved by the person who applied it, all in one transaction with one audit record. The same file is applied once.
+- The person who sent a file applies it alone only where the hospital lets one person approve stock changes (`m13.secondPerson.stock` off) and the file holds no controlled medicine. A file with a controlled medicine always needs the second person: its lines stand in the controlled register with both names.
 - If the reply to a release is lost, the medicine is not given twice: the case goes to reconciliation.
 
 ## Screens
@@ -44,8 +47,9 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 | Dispensing, problems | `/workforce/pharmacy/dispensing-exceptions` |
 | Stock & Expiry | `/workforce/pharmacy/medication-stock-and-expiry` |
 | Returns & Waste | `/workforce/pharmacy/medication-receipt-return-and-adjustment` |
+| Opening stock of medicines from Excel | `/workforce/pharmacy/opening-stock` |
 
-Other pages in the menus: Inventory, Reports, Settings.
+Other pages in the menus: Inventory, Request medicines from the store, Request other items from the store, Reports, Settings. The two store pages carry the same words in every pharmacy menu, on the page and in the drawing (2 January 2027; before, they were called Procurement and Stock requests).
 
 ## Settings
 
@@ -73,6 +77,10 @@ Other pages in the menus: Inventory, Reports, Settings.
 | `m13.secondPerson.supplier` | A second person approves claims to a supplier | on | on a page |
 | `m13.secondPerson.reference` | A second person approves the facts of a medicine | on | on a page |
 | `m13.stock.expiryWarningDays` | Days before expiry when a medicine is shown as expiring soon | `90` | on a page |
+| `m13.openingStock.approvers` | Leaders who may apply an opening stock file of medicines | head pharmacist | on a page |
+| `m13.openingStock.maxRows` | Most filled lines in one opening stock file | `5000` | on a page |
+| `m13.openingStock.maxFileKb` | Largest opening stock file, in kilobytes | `2048` | on a page |
+| `m13.openingStock.expiredAllowed` | An opening stock file may hold expired batches | off | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -102,11 +110,15 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- Opening stock of medicines from Excel, written 2 January 2027 (pharmacy V1583, `MedicineOpeningService`, page `/workforce/pharmacy/opening-stock`): its tests with a real database pass (2 January 2027), with a file of 5,000 lines; the page was not opened in a browser and the template was not opened in Excel (its structure was checked by a script). Known limits: the hospital must add `OPENING_STOCK` to its reasons for a receipt before the first file is sent in; the finance manager holds no right in the pharmacy and cannot be picked as approver; the unit cost is kept on the file's lines only, in the hospital's currency, because the pharmacy's stock register holds no cost; the unit of a medicine is typed by staff when the pharmacy has no batch of it yet (units are never guessed); staff names do not print on the list of an applied file, only the job.
 - 28 December 2026, written and not yet checked on the demo: ward orders supplied from department stock are left out of the queue (V1640 of clinical-core; the feed relay notes them as left out, `DEPARTMENT_STOCK_ORDER`). The step "Taken from the ward stock" of the nurse (pharmacy stock places, `ward_stock_uses`) stays for orders the pharmacy holds; it is not offered for an order the department supplies.
 - Controlled medicines of ward orders still come to the queue (clinical V1641), unless the hospital switches `workflowRules.medication.ward_controlled_from_department_stock` on.
 - Each medicine needs a control rule (controlled or not, largest quantity). Without one it stands in the queue but cannot be reserved. The first-day clinical set-up page lists the medicines without a rule.
 - The hospital's lists of preparation checks and recipient checks must be in force, or preparing and handing over are refused.
 - Paying first needs a price for each medicine. Without one the hand-over waits.
+- Written after the code audit of 28 December 2026 and not yet checked on the demo: “Dispense all” prints every label in one print job; a prescription held for payment is not offered as the next one; the medicine of a change is found by typing; the dispensing report of yesterday or another day (`GET reports/summary/day/{day}`, Java not compiled); the hand-overs file in the language of the page.
+- Who the second person may be is not a choice of jobs yet. Whether a second person is needed is a setting for stock, rules, problems, supplier claims, medicine facts (`m13.secondPerson.*`) and a change of medicine (`m13.dispensing.substitutionSecondPerson`); the second person is whoever holds the approving right of that step. The service knows a pharmacist from a technician by their rights only, and no head pharmacist job is known to it.
+- A sale without a prescription is not built. There is no mark “sold without a prescription” on a medicine, no walk-in customer and no sale record.
 - Automatic tests use invented data; they are not hospital approval.
 
 ## For developers

@@ -4,7 +4,8 @@ const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9
 export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
 const reads=new RegExp("^(rules|terms|eligibility|authorization|auth-history|claim|claim-history|merge-check)/"+uuid+"$");
-const plainReads=new Set(["payers","coverages","eligibility","authorizations","claims","claim-writeoffs"]);
+// coverage-desk: what the registration desk needs to record a cover (setting reception_records_cover, right m20:cover_record_desk).
+const plainReads=new Set(["coverage-desk","payers","coverages","eligibility","authorizations","claims","claim-writeoffs"]);
 /** Drawn registers of drawing 17 (V537): the list of one screen, the steps of one case, a new case, a drawn step. */
 const registerRead=new RegExp("^(register-settings|registers/(eligibility|preauth|tracking|claims|submissions|appeals)|register-steps/"+uuid+")$");
 const registerWrite=new RegExp("^(register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
@@ -33,6 +34,7 @@ export function upstreamRoute(route:string):string|null{
  const plain:Record<string,string>={"payer-create":"/payers","coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
  if(plain[route])return base+plain[route];
  if(route==="claim-writeoffs")return base+"/claim-write-offs";
+ if(route==="coverage-desk")return base+"/coverages/desk";
  if(route==="register-create")return base+"/registers/cases";
  if(route==="register-settings")return base+"/registers/settings";
  if(route==="register-setting-propose")return base+"/registers/settings/proposals";
@@ -50,7 +52,7 @@ export function upstreamRoute(route:string):string|null{
  if(postMap[m[1]])return base+postMap[m[1]].replace("#",m[2]);
  return null;
 }
-const ALLOWED_GET=new Set(["limit","status","patientRef"]);
+const ALLOWED_GET=new Set(["limit","offset","status","patientRef"]);
 /** The question a browser may send with an insurance route, or null to refuse it. A command carries none. */
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
@@ -61,6 +63,12 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
   const v=search.get("limit")!;
   if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;
   out.set("limit",v);
+ }
+ // The next part of a list read in parts (claims): a whole number of rows to skip, as far as the service reads.
+ if(search.has("offset")){
+  const v=search.get("offset")!;
+  if(!/^\d{1,6}$/.test(v)||Number(v)>100000)return null;
+  out.set("offset",v);
  }
  if(search.has("status")){
   const v=search.get("status")!;

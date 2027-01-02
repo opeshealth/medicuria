@@ -21,6 +21,11 @@ public final class StockOfficeCommandsApi {
  }
  private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
+ /** What the reader may do under the jobs the hospital picked (stock_decision_approvers, stock_month_approvers, M21 stock_requisition_jobs). */
+ @GetMapping("/who-may")
+ public Map<String, Object> whoMay(@AuthenticationPrincipal Jwt jwt) {
+  return service.whoMay(actor(jwt));
+ }
  @GetMapping("/journal")
  public Map<String, Object> journal(@RequestParam String month, @AuthenticationPrincipal Jwt jwt) {
   return service.journal(actor(jwt), month);

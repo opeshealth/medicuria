@@ -56,7 +56,7 @@ public final class StockOfficeReadsApi {
   return service.losses(actor(jwt), plain(month));
  }
  @GetMapping("/reports/{tab}")
- public Map<String, Object> report(@PathVariable String tab, @AuthenticationPrincipal Jwt jwt) { return service.report(actor(jwt), tab); }
+ public Map<String, Object> report(@PathVariable String tab, @RequestParam(required = false) String month, @AuthenticationPrincipal Jwt jwt) { return service.report(actor(jwt), tab, month); }
  @GetMapping("/list-totals")
  public Map<String, Object> totals(@RequestParam String list, @AuthenticationPrincipal Jwt jwt) { return service.listTotals(actor(jwt), list); }
  @GetMapping("/supplier-scores")

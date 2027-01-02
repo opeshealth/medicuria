@@ -17,6 +17,8 @@ public class FacilitySettings {
  static final String MONEY_SECOND_PERSON="money_second_person_required";
  /** With 1 the author verifies their own entry of a programme register: going to 1 waits for another person. */
  static final String REGISTER_ALONE="register_single_person_verify";
+ /** With 1 the registration desk (right programmes:healthid:read) reads the Health ID a patient already has. With 0 only the holders of programmes:identity:read do. */
+ static final String RECEPTION_READS_HEALTH_ID="reception_reads_health_id";
  /** The value of a rule that lets one person do both steps; reaching it takes two people, here and in the database (V110 loose_setting_needs_two). */
  static final Map<String,Long> LOOSE=Map.of(MONEY_SECOND_PERSON,0L,DECISION_SECOND_PERSON,0L,REGISTER_ALONE,1L);
  record Spec(String key,String labelEn,String labelFr,long fallback,long min,long max){}
@@ -32,6 +34,7 @@ public class FacilitySettings {
   new Spec("receipt_overdue_minutes","Minutes before a message without receipt is raised","Minutes avant le signalement d'un message sans accusé",60,5,10080),
   new Spec("circuit_failures","Failures in a row before sending pauses","Échecs consécutifs avant la pause des envois",5,1,50),
   new Spec("circuit_open_seconds","Length of the pause, in seconds","Durée de la pause, en secondes",300,10,3600),
+  new Spec(RECEPTION_READS_HEALTH_ID,"Reception sees the patient's Health ID","La réception voit l'identifiant santé du patient",1,0,1),
   new Spec("health_id_link","OHN Health ID search, link and request","Recherche, liaison et demande d'identifiant de santé OHN",0,0,1),
   new Spec("uhc_registry_adapter","CSU national registry lookup","Recherche au registre national CSU",0,0,1),
   new Spec("uhc_authority_adapter","Enrolment authority decision lookup","Consultation des décisions de l'autorité d'adhésion",0,0,1),

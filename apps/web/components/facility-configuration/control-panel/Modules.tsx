@@ -1,8 +1,9 @@
 "use client";
 /** Modules (drawing 23): every part of the platform, whether it runs, and the switch that turns it on or off. Staff sign-in keeps the switches and
  * decides who may turn them; whether a service answers comes from the server watch. The two are read apart, so one can fail without the other. */
-import {CircleCheck,CircleHelp,CircleMinus,CircleX,LogIn,Power,SlidersHorizontal} from "lucide-react";
-import {useCallback,useRef,useState} from "react";
+import {CircleCheck,CircleHelp,CircleMinus,CircleX,Hourglass,LogIn,Power,SlidersHorizontal} from "lucide-react";
+import {useCallback,useContext,useRef,useState} from "react";
+import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import register from "../../../lib/facility-configuration/settings-index.json";
@@ -27,6 +28,16 @@ const ADDRESS="/api/identity-and-access/modules";
 const GROUPS=catalog.groups.map(({id,en,fr})=>({id,en,fr}));
 const MODULES:Known[]=catalog.groups.flatMap(g=>[...g.modules.map(m=>({id:m.id,group:g.id,service:m.service})),...(g.id==="clinical"?[{id:"PROGRAMMES",group:g.id,service:"programmes"}]:[])]);
 const ORDER=MODULES.map(m=>m.id);
+/** Modules behind the hospital release gate (lib/issue71-module-gate.mjs): the server opens them only with the hospital's release reference. */
+const GATED=new Set(catalog.groups.flatMap(g=>g.modules).filter(m=>m.gated).map(m=>m.id));
+/**
+ * Switched on by the hospital and still closed by the release gate. The shell already knows it: it marks a module "off" when the hospital switched it
+ * off or when the gate is closed (module-status.mjs), so a gated module whose switch is on and whose status is "off" is waiting for the release
+ * reference. Its service may well answer, but every page of it is refused (503 module_not_authorized): it must not be called running. Read only:
+ * nothing here sets a reference or opens a gate.
+ */
+export const gateClosed=(id:string,on:boolean,statuses:Record<string,string|undefined>|null|undefined):boolean=>on&&GATED.has(id)&&statuses?.[id]==="off";
+const GATE={en:"Waiting for the hospital’s release reference",fr:"En attente de la référence de mise en service de l’hôpital"};
 /** Settings of each module, counted as the settings page lists them. */
 const COUNT:Record<string,number>={};
 for(const s of register as {key:string;module:string}[])
@@ -70,7 +81,7 @@ const STATE:Record<ModuleState,{tone:Tone;icon:Icon;en:string;fr:string}>={
 type Filter="all"|"on"|"off"|"bad";
 
 export function Modules({locale,go}:PanelProps){
- const tr=words(locale),list=useLoad(readModules,[]),health=useLoad(readHealth,[]);
+ const tr=words(locale),list=useLoad(readModules,[]),health=useLoad(readHealth,[]),access=useContext(ViewerAccess);
  const [filter,setFilter]=useState<Filter>("all");
  // The module as it was when the question opened: a list read again meanwhile must not change what is being sent.
  const [asked,setAsked]=useState<ModuleSwitch|null>(null);
@@ -123,7 +134,7 @@ export function Modules({locale,go}:PanelProps){
   {GROUPS.map(g=>{const inside=shown.filter(r=>r.group===g.id);return inside.length>0&&<section key={g.id} aria-label={locale==="fr"?g.fr:g.en}>
    <h3 className={styles.gh}>{locale==="fr"?g.fr:g.en} <small>{inside.length}</small></h3>
    <ul className={styles.rows}>{inside.map(r=>{
-    const name=nameOf(r.id,locale),needs=NEEDS[r.id]??[],n=COUNT[r.id]??0,s=STATE[r.state],waiting=r.state==="unknown"&&!healthRead;
+    const name=nameOf(r.id,locale),needs=NEEDS[r.id]??[],n=COUNT[r.id]??0,s=STATE[r.state],waiting=r.state==="unknown"&&!healthRead,gated=gateClosed(r.id,r.on,access);
     const settings=n+" "+tr(n>1?"settings":"setting",n>1?"paramètres":"paramètre");
     return <li key={r.id} className={styles.row+" "+styles.mod}>
      <div className={styles.what}><div className={styles.headline}><h4>{name}</h4><Explain name={name} lead={r.alwaysOn?tr("The platform cannot work without this module, so it has no switch.","La plateforme ne peut pas fonctionner sans ce module : il n’a pas d’interrupteur."):tr("The hospital uses it for: ","L’hôpital l’utilise pour : ")+lowerFirst(stops(r.id,locale)??name)} locale={locale}>
@@ -132,8 +143,9 @@ export function Modules({locale,go}:PanelProps){
        [tr("Needs","Dépend de"),needs.map(x=>nameOf(x,locale)).join(", ")],[tr("Needed by","Nécessaire à"),dependents(r.id,ORDER).map(x=>nameOf(x,locale)).join(", ")],
        [tr("When it is felt","Quand cela se voit"),takesEffect(locale)],[tr("What to mind","À savoir avant de modifier"),safetyWarning(r.id,locale)??""],
        [tr("Second person","Seconde personne"),tr("No second person: a reason is asked, and the change stays in the history with your name.","Pas de seconde personne : un motif est demandé et la modification reste dans l’historique avec votre nom.")]]}/>}</Explain></div><p>{r.alwaysOn?tr("The platform needs it: it cannot be switched off.","Indispensable à la plateforme : ne peut pas être désactivé.")
-      :needs.length?tr("Needs: ","Dépend de : ")+needs.map(x=>nameOf(x,locale)).join(", "):tr("Works on its own.","Fonctionne seul.")}</p></div>
-     <div className={styles.st}><Pill tone={waiting?"off":s.tone} icon={s.icon}>{waiting?tr("Reading…","Lecture…"):locale==="fr"?s.fr:s.en}</Pill></div>
+      :needs.length?tr("Needs: ","Dépend de : ")+needs.map(x=>nameOf(x,locale)).join(", "):tr("Works on its own.","Fonctionne seul.")}</p>
+      {gated&&<p data-release-gate={r.id}>{tr("Switched on here, but its pages stay closed on this server until the hospital’s release reference is recorded in the server’s settings. The switch on this page cannot open it.","Activé ici, mais ses pages restent fermées sur ce serveur tant que la référence de mise en service de l’hôpital n’est pas enregistrée dans les réglages du serveur. L’interrupteur de cette page ne peut pas l’ouvrir.")}</p>}</div>
+     <div className={styles.st}>{gated?<Pill tone="warn" icon={Hourglass}>{GATE[locale==="fr"?"fr":"en"]}</Pill>:<Pill tone={waiting?"off":s.tone} icon={s.icon}>{waiting?tr("Reading…","Lecture…"):locale==="fr"?s.fr:s.en}</Pill>}</div>
      <div>{n>0&&<button type="button" className={"button-secondary "+own.settings} aria-label={settings+", "+name} onClick={()=>go(SECTION_OF[r.id]??"support",r.id)}><SlidersHorizontal aria-hidden="true"/>{settings}</button>}</div>
      <Switch name={name} on={r.on} locale={locale} locked={r.alwaysOn?tr("Always on","Toujours actif"):undefined} onChange={()=>{setNotice(null);setAsked({id:r.id,on:r.on,alwaysOn:r.alwaysOn,version:r.version});}}/>
     </li>;})}</ul></section>;})}

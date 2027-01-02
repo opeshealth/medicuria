@@ -179,6 +179,30 @@
    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
   },
   {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
+   "kind": "duration",
+   "text": "plusYears(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "A period typed by mistake (a wrong year) is refused; the database keeps the same bound. The hospital chooses the days themselves."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The midnight after the last day: the last day is included."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"own_access_forbidden\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Nobody names themselves as the person who stands in for the director (AGENTS.md section 5)."
+  },
+  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(4)",
@@ -4681,9 +4705,9 @@
    "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
    "kind": "currency",
    "text": "XAF",
-   "count": 1,
+   "count": 2,
    "category": "validation_bound",
-   "reason": "Shipped default of the registered M19 setting currency_display_names (XAF/XOF shown as FCFA, Cameroon practice); administrators change it in Billing setup."
+   "reason": "Shipped default of the registered M19 setting currency_display_names (XAF/XOF shown as FCFA, Cameroon practice); administrators change it in Billing setup. Also the shipped default of the registered M22 setting opening_stock_currency (currency of the unit costs in an opening stock file); administrators change it in the stores settings."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
@@ -5385,9 +5409,9 @@
    "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java",
    "kind": "duration",
    "text": "plusMonths(1)",
-   "count": 1,
+   "count": 2,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic: the end of the month asked for is the first day of the next month; not a hospital choice."
+   "reason": "Calendar arithmetic: the end of the month asked for is the first day of the next month (the month of the period close, and the month chosen on the Usage report); not a hospital choice."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java",

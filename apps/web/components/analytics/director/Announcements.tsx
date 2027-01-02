@@ -49,7 +49,11 @@ function Announcements({w}:{w:Director}){
    <p>{String(x.body??"")}</p></>);
  return <>
   <Head icon={Megaphone} title={PAGE.announce[L]} sub={tr("Messages to staff.","Messages au personnel.")}>
-   <Btn primary icon={Plus} label={tr("New announcement","Nouvelle annonce")} onClick={write} disabled={read===null}/></Head>
+   <Btn primary icon={Plus} label={tr("New announcement","Nouvelle annonce")} onClick={write} disabled={read===null}/>
+   {/* The list has no card head of its own: "Print list" stands in the page head, and prints through the one print preview (doc). */}
+   <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!Array.isArray(anns)||!anns.length}
+    onClick={()=>Array.isArray(anns)&&doc(PAGE.announce[L],<DocTable head={[tr("Title","Titre"),tr("To","À"),tr("Sent","Envoyée"),tr("By","Par"),tr("Received","Reçue")]}
+     rows={anns.map(x=>[String(x.title??""),audienceLabel(x.audience),showTime(String(x.sentAt??"")),personName(x.sentBy),reach(x)||"—"])}/>)}/></Head>
   <div className="cx-card">{anns===null?<Busy/>:Array.isArray(anns)?(anns.length===0?<Empty>{tr("No announcement sent.","Aucune annonce envoyée.")}</Empty>
    :<Table cols={annCols}
     rows={anns.map(x=>({key:String(x.announcementId),

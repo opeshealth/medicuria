@@ -7,6 +7,7 @@ const NO_RIGHT:Bi=["Your job does not allow this step.","Votre poste ne permet p
 const CHANGED:Bi=["Somebody changed this in the meantime. The list is read again; try once more.","Quelqu’un l’a modifié entre-temps. La liste est relue ; réessayez."];
 export const SAYS:Record<string,Bi>={
  reason:["Give a reason of at least 5 characters.","Donnez un motif d’au moins 5 caractères."],
+ evidence_length:["Write the restore exercise or the procedure followed, in 3 to 160 characters.","Écrivez l’exercice de restauration ou la procédure suivie, en 3 à 160 caractères."],
  at:["The service withdraws access at once: choose today, or leave the date for a later change.","Le service retire l’accès tout de suite : choisissez aujourd’hui."],
  closes_today:["The place is closed at once: choose today, or come back on the last day.","Le lieu est fermé tout de suite : choisissez aujourd’hui, ou revenez le dernier jour."],
  days:["Give a whole number of days, from 1 to 365.","Indiquez un nombre entier de jours, de 1 à 365."],

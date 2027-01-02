@@ -26,6 +26,11 @@ const pharmacyAccepts=({key,body,sourceCitation})=>{
  if(sourceCitation.length<3||sourceCitation.length>400)return false;
  if(["COUNSELLING_BLOCKS_HANDOVER","PARTIAL_REASON_REQUIRED","MEDICINES_WAIT_FOR_PAYMENT","TECHNICIAN_MAY_DISPENSE"].includes(key))return only("required")&&typeof body.required==="boolean";
  if(key==="MEDICINE_EXPIRY_WARNING_DAYS")return only("days")&&Number.isInteger(body.days)&&body.days>=1&&body.days<=730;
+ if(key==="OPENING_STOCK_EXPIRED_ALLOWED")return only("required")&&typeof body.required==="boolean";
+ // MedicineOpeningService.settingFits.
+ if(key==="OPENING_STOCK_MAX_ROWS")return only("count")&&Number.isInteger(body.count)&&body.count>=1&&body.count<=20000;
+ if(key==="OPENING_STOCK_MAX_KB")return only("count")&&Number.isInteger(body.count)&&body.count>=64&&body.count<=8192;
+ if(key==="OPENING_STOCK_APPROVERS")return only("codes")&&codes.length>=1&&new Set(codes).size===codes.length&&codes.every(c=>["HEAD_PHARMACIST","PHARMACIST","HOSPITAL_DIRECTOR","ADMINISTRATOR"].includes(c));
  if(key==="PRESCRIPTION_GROUP_MINUTES")return only("minutes")&&Number.isInteger(body.minutes)&&body.minutes>=0&&body.minutes<=1440;
  if(!only("codes")||codes.length<1||codes.length>64||!codes.every(c=>/^[A-Z0-9_.-]{1,40}$/.test(c)))return false;
  if(choice)return codes.length===1&&choice.includes(codes[0]);
@@ -48,6 +53,13 @@ test("each pharmacy rule sends the one value its service takes, under a key the 
  assert.deepEqual(m.pharmacyProposal(rule("dispensing.partialReasons"),[],EVIDENCE),{bad:"value"});
  assert.deepEqual(m.pharmacyProposal(rule("dispensing.returnDefault"),"DESTROY"," "),{bad:"source"});
  assert.ok(rule("dispensing.substitutionSecondPerson").weaker.when("NEVER"));
+ // Opening stock from Excel: a count inside its own bounds, and at least one leader.
+ assert.deepEqual(m.pharmacyProposal(rule("openingStock.maxRows"),"800",EVIDENCE).body.body,{count:800});
+ for(const bad of ["","0","20001","1.5"])assert.deepEqual(m.pharmacyProposal(rule("openingStock.maxRows"),bad,EVIDENCE),{bad:"value"});
+ assert.deepEqual(m.pharmacyProposal(rule("openingStock.maxFileKb"),"63",EVIDENCE),{bad:"value"});
+ assert.deepEqual(m.pharmacyProposal(rule("openingStock.approvers"),[],EVIDENCE),{bad:"value"});
+ assert.deepEqual(m.pharmacyProposal(rule("openingStock.approvers"),["HEAD_PHARMACIST","HOSPITAL_DIRECTOR"],EVIDENCE).body.body,{codes:["HEAD_PHARMACIST","HOSPITAL_DIRECTOR"]});
+ assert.match(read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/MedicineOpeningService.java"),/LEADER_JOBS=List\.of\("HEAD_PHARMACIST","PHARMACIST","HOSPITAL_DIRECTOR","ADMINISTRATOR"\)/);
 });
 test("the standard shown while nothing is approved is the one in the register",()=>{
  for(const [key,rule] of Object.entries(m.PHARMACY_RULES))assert.deepEqual([rule.standard].flat(),[all.find(s=>s.key===key).default].flat(),key);

@@ -19,7 +19,7 @@ OPTIONAL = {"sourceStatus"}
 OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass"),
                ("ReleaseRequest", "allergyUnreadAcknowledged"), ("ReleaseRequest", "substituteCheckDigest"), ("ReleaseRequest", "substituteOverrideReasonCode"), ("ReleaseRequest", "allergyReason"),
                ("Handover", "occurredAt"), ("Handover", "witnessProof"), ("Handover", "collectedBy"), ("Handover", "recipientName"), ("Handover", "recipientPhone"), ("Handover", "paymentOverrideReason"),
-               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note")}
+               ("Reserve", "restFollows"), ("AskDoctor", "hold"), ("NewMovement", "dispenseId"), ("NewMovement", "returnOutcome"), ("NewMovement", "returnCondition"), ("NewMovement", "patientRef"), ("NewMovement", "refundAsked"), ("NotSupplied", "note"), ("OpeningDecision", "note")}
 NOTES = {
     "secondPersonRead": ("Whether the pharmacy needs a second person: stock (movements, moves, counts, a batch out of quarantine), settings (rules and lists of reasons), problems (outcome of "
                          "a problem, closing a supply), supplier (claims and the supplier's answer) and reference (facts, interactions and substitutes of a medicine). Each is {required, version, reason, changedAt, request}: request is a wish to switch it off that waits for another person (requestId, reason, requestedBy, requestedAt) or null. required true and version 0 until the "
@@ -86,6 +86,8 @@ NOTES = {
                    "409 count_scope_too_large above 2000 lines; no_stock_to_count when nothing matches."),
     "dispenseList": ("The dispenses of this facility, unfinished ones first, then the latest handed over, at most 500. Each carries orderedQuantity, partialReasonCode, "
                      "batchNo, prescriptionNumber and, once handed over, handedOverAt, handedOverBy and recipientRef."),
+    "reportSummaryOfDay": ("The figures of reportSummary for one chosen day of the hospital's calendar (day: YYYY-MM-DD, today or earlier), with the day before it as previous; days is 1 and "
+                           "last7 holds the seven days up to that day. 409 invalid_period for a day that is not a date or lies ahead. Permission pharmacy.read."),
     "reportSummary": ("Figures of 1, 7 or 30 days ending today, and the same handed-over figures of the period before (previous). byClass groups by the medicine class of the "
                       "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."
                       " The approved level and group of a medicine apply to every batch of that medicine, whichever of its codes the batch was saved with."
@@ -133,12 +135,38 @@ NOTES = {
                         "overrideRequired, overrideReasonCodes, acknowledgementRequired and digest. Recorded allergies are not compared with the medicine: the person reads them. "
                         "503 substitute_check_unavailable when the approved interaction list could not be read."),
 }
+NOTES.update({
+    "openingStockTemplate": ("The opening stock of medicines from an Excel file (owner, 28 December 2026). The workbook for this hospital: one line for each medicine of the approved "
+                             "medicines list, with its code, its name and the unit the pharmacy already keeps it in; a person types batch, expiry date, quantity, unit cost and location. "
+                             "Answers fileName, mediaType, medicines and contentBase64. 503 medicines_list_unavailable when the medicines list cannot be read. "
+                             "Permission: pharmacy.read, pharmacy.stock.propose, pharmacy.stock.approve, or one of the leader jobs."),
+    "openingStockCheck": ("Reads a filled file (.xlsx or .csv, as base64) and checks every line. Nothing is written. A line is matched on its medicine code: a code the approved "
+                          "medicines list does not hold is the line error medicine_not_on_list (add it to the medicines list first); no medicine is created, changed or removed from a file. "
+                          "A line of the template where nothing was typed is left out (notFilled). Answers the totals and the lines, the ones with an error first (errors: stable codes), "
+                          "secondPersonRequired, approverJobs, reasonConfigured and alreadySent. 422 for a file that cannot be used: opening_file_type_refused, opening_file_macros_refused, "
+                          "opening_file_unreadable, opening_file_too_large, opening_file_too_many_rows, opening_file_headings_missing, opening_file_empty. "
+                          "Limits are the settings DISPENSING/OPENING_STOCK_MAX_ROWS {\"count\":1..20000} (5000 as shipped) and OPENING_STOCK_MAX_KB {\"count\":64..8192} (2048); an expired batch "
+                          "is the line error batch_expired unless DISPENSING/OPENING_STOCK_EXPIRED_ALLOWED {\"required\":true}. Permission pharmacy.stock.propose."),
+    "openingStockSend": ("Sends the file in. It is read and checked again; 422 opening_file_has_errors when a line has an error, 409 opening_reason_not_configured when the hospital's list of "
+                         "receipt reasons (MOVEMENT_REASONS/RECEIPT) does not name OPENING_STOCK. The same file (SHA-256) is sent in once: a second sending answers 200 with alreadySent true. "
+                         "201 WAITING for another person; or 201 APPLIED at once where the hospital's STOCK rule lets one person do both and the file holds no controlled medicine. "
+                         "Permission pharmacy.stock.propose."),
+    "openingStockDecision": ("decision APPLY or REFUSE. Applying writes, in one transaction, every line through the pharmacy's register: the new batches, a RECEIPT movement asked by the sender "
+                             "and approved by this person, and its ledger entry; the controlled medicines register reads those rows. Who may apply: a person holding one of the leader jobs "
+                             "the hospital picked (DISPENSING/OPENING_STOCK_APPROVERS, codes of HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR; HEAD_PHARMACIST as shipped), "
+                             "never the sender, unless one person is enough and no medicine of the file is controlled: 403 approver_must_be_independent, 403 controlled_needs_two_people. "
+                             "The sender may take the file back (REFUSE); a leader's refusal needs a note of 5 letters or more (422 refusal_reason_required). "
+                             "409 opening_stock_changed_since_check when a batch of the file was registered, recalled or quarantined since the check; 409 invalid_transition when it is decided already."),
+    "openingStockList": "The 100 latest files sent in, each with reference, state, totals, who sent and decided it, own, mayApply and mayRefuse; and mayUpload, secondPersonRequired, approverJobs, leaderJobs, reasonConfigured.",
+    "openingStockLines": "The lines of one file, 100 at a time in the order of the file; offset is the number of lines before the first one wanted.",
+    "openingStockPrinted": "Every line of one file, for its printed list. Above 10,000 lines it answers 409 list_too_long instead of a cut list.",
+})
 RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
 
 def records():
     found = {}
-    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService", "CountsCounsellingService", "ReportsService", "SupplyService", "SecondPersonService"):
+    for name in ("ConfigService", "StockService", "DispenseService", "ExceptionService", "CountsCounsellingService", "ReportsService", "SupplyService", "SecondPersonService", "MedicineOpeningService"):
         for match in RECORD.finditer((JAVA / (name + ".java")).read_text(encoding="utf-8")):
             found[(name, match.group(1))] = match.group(2)
     return found
@@ -176,7 +204,7 @@ def schema_type(java):
 
 
 def routes():
-    source = "\n".join((JAVA / name).read_text(encoding="utf-8") for name in ("Api.java", "SupplyApi.java"))
+    source = "\n".join((JAVA / name).read_text(encoding="utf-8") for name in ("Api.java", "SupplyApi.java", "MedicineOpeningApi.java"))
     return [(m.group(1).lower(), m.group(2), m.group(3), m.group(4)) for m in MAPPING.finditer(source)]
 
 

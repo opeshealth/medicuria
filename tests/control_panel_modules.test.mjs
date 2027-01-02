@@ -77,6 +77,8 @@ function useLoad(loader){
  return {...s,reload:React.useCallback(()=>tick(x=>x+1),[])};
 }
 let health;
+/** What the shell knows of each module; null as on a page outside the shell. */
+const AccessContext=React.createContext(null);
 const help=await import("../apps/web/lib/facility-configuration/setting-help.ts");
 const kit={InFrontDialog:({open,title,children})=>open?h("div",{role:"dialog","aria-label":title},children):null,Button:p=>h("a",{href:p.href},p.children),
  StateMessage:p=>h("div",{"data-kind":p.kind},p.message,p.onRetry&&h("button",{onClick:p.onRetry},"retry"))};
@@ -100,6 +102,8 @@ function load(name){
   if(id.endsWith("reliability/client"))return {classify,call:async()=>health};
   if(id.endsWith("/uuid"))return {uuidV4:()=>crypto.randomUUID()};
   if(id.endsWith("reliability/ui"))return {useLoad};
+  // What the shell knows of each module (ViewerAccess): the page reads the release gate from it. Set per test in `statuses`.
+  if(id.endsWith("app-shell/viewer-access"))return {ViewerAccess:AccessContext};
   if(id==="../text")return {SECTION_OF:{M08:"clinical"}};
   return app(id);
  },module,module.exports);
@@ -123,9 +127,9 @@ function service(){
  return s;
 }
 const watched=[...read("deploy/synthetic/backup/server-health.yml").matchAll(/name: ([a-z0-9-]+),/g)].map(m=>({name:m[1],up:m[1]!=="nutrition-core"}));
-async function open({locale="en",go=()=>{},probes={ok:true,data:{services:watched}}}={}){
+async function open({locale="en",go=()=>{},probes={ok:true,data:{services:watched}},statuses=null}={}){
  health=probes;const box=document.createElement("div");document.body.append(box);const view=createRoot(box);
- await act(async()=>{view.render(h(Modules,{locale,go}));});
+ await act(async()=>{view.render(h(AccessContext.Provider,{value:statuses},h(Modules,{locale,go})));});
  const press=el=>act(async()=>{el.click();});
  return {box,press,toggle:name=>box.querySelector(`input[aria-label="${name}"]`),dialog:()=>box.querySelector("[role=dialog]"),
   chip:name=>[...box.querySelectorAll("[role=group] button")].find(b=>b.textContent.startsWith(name)),
@@ -139,6 +143,23 @@ test("all 41 modules are drawn, seven of them without a switch, and the settings
  await p.press(p.box.querySelector('button[aria-label$=", Medication prescribing"]'));assert.deepEqual(asked,[["clinical","M08"]]);
  await p.press(p.chip("With a problem"));assert.deepEqual([...p.box.querySelectorAll("h4")].map(x=>x.textContent),["Catering and diets"]);
  await p.done();
+});
+test("a module switched on but closed by the release gate is not called running: it waits for the hospital's release reference",async()=>{
+ const s=service();
+ // The shell marks a gated module "off" while its release reference is missing; the hospital's own switch is still on.
+ let p=await open({statuses:{M14:"off",M22:"off",M08:"available"}});
+ const row=name=>[...p.box.querySelectorAll("li.row")].find(li=>li.querySelector("h4").textContent===name);
+ assert.match(row("Surgery and theatre").textContent,/Waiting for the hospital’s release reference/);assert.doesNotMatch(row("Surgery and theatre").querySelector(".st").textContent,/Running/);
+ assert.ok(p.box.querySelector('[data-release-gate="M14"]'));assert.equal(p.box.querySelectorAll("[data-release-gate]").length,1,"Stores (M22) has no release gate: its status is not read as one");
+ assert.equal(p.toggle("Surgery and theatre").checked,true,"the hospital's switch is shown as it is");assert.equal(s.sent.length,0,"nothing is sent: the page only reads");
+ await p.done();
+ // Switched off by the hospital: that is the switch, not the gate.
+ s.state.M14={on:false,version:1};p=await open({statuses:{M14:"off"}});
+ assert.equal(p.box.querySelectorAll("[data-release-gate]").length,0);await p.done();
+ s.state.M14={on:true,version:2};p=await open({locale:"fr",statuses:{M14:"off"}});
+ assert.match(p.box.textContent,/En attente de la référence de mise en service de l’hôpital/);await p.done();
+ const page=read(dir+"Modules.tsx");
+ assert.doesNotMatch(page,/AUTHORIZATION_REF|_ENABLED/,"the page reads the state the shell knows; it names no server variable and sets none");
 });
 test("the question says what stops, and a short reason sends nothing",async()=>{
  const s=service(),p=await open();

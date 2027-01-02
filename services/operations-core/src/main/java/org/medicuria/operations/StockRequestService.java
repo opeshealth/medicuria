@@ -1051,8 +1051,9 @@ public final class StockRequestService {
  }
  public record CloseEnquiryRequest(String finding, UUID commandId) {}
  /** Drawn "Close enquiry": what was found, by a person other than the one who reported it (or the same one, stock_request_needs_second_person = 0). Same permission as deciding an adjustment. */
- public Map<String, Object> closeShortDelivery(OperationWorkflow.Actor a, UUID enquiryId, CloseEnquiryRequest req) {
-  a.require("m22:adjust");
+ public Map<String, Object> closeShortDelivery(OperationWorkflow.Actor asker, UUID enquiryId, CloseEnquiryRequest req) {
+  // Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust.
+  var a = StockApprovers.decider(store, jdbc, asker, StockApprovers.DECISION);
   if (enquiryId == null || req == null) throw new WorkflowViolation("invalid_stock_request");
   String finding = reason(req.finding(), "invalid_stock_request");
   requireCommand(req.commandId());

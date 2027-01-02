@@ -24,7 +24,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useSeek,useStartView,useTenders} from "./data";
+import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useEvery,useFmt,useGet,usePaged,useReferenceShort,useSeek,useStartView,useTenders} from "./data";
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
@@ -77,7 +77,9 @@ export function PatientAccounts(){
  const [censusDay,setCensusDay]=useState("");
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);const [headOpen,setHeadOpen]=useState<string|null>(null);
  const accts=usePaged("accounts",{},[tick]);const seek=useSeek("accounts",[tick]);const seen=oneList(a=>str(a.accountId),accts.items,seek.items);
- const debt=useGet<{items?:R[]}>("worklists/patient-debt",{kind:"ALL",limit:200},[tick]);
+ // Every open account with its balance, read part by part until the service has no more (as the finance home does), so no row is left with a dash
+ // and the totals under the list add up all of them. A part that did not answer is said: the figures are then only part of the truth.
+ const debt=useEvery("worklists/patient-debt",{kind:"ALL"},"accountId",[tick]);const debtPartial=debt.data?.complete===false;
  // The patient chosen in the top search: their account opens once, when the list has it.
  const [asked,setAsked]=useState<string|null>(null);
  useEffect(()=>{const p=takeActivePatient();if(p)setAsked(p.patient);},[]);
@@ -125,6 +127,8 @@ export function PatientAccounts(){
  return <Page>
   <Head icon={<FolderPlus/>} title={w("Patient accounts")} sub={w("One running account for each visit or stay")}><Actions items={[newac,census]} open={headOpen} setOpen={setHeadOpen} onDone={done}/></Head>
   {accts.failure&&<Note tone="urg">{w(readFailed(accts.failure))}</Note>}
+  {debt.failure&&<Note tone="urg">{w("The balances could not be read.")+" "+w(readFailed(debt.failure))}</Note>}
+  {debtPartial&&<Note tone="warn">{w("Partial: not every balance could be read. The rows with a dash and the totals below are incomplete.")}</Note>}
   <List label={w("Patient accounts")} loading={accts.loading} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:a=>seek.items.some(x=>x.accountId===a.accountId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={accts.more.has?undefined:accts.total} cols={cols} rowKey={a=>str(a.accountId)} search={a=>rowName(a)+" "+str(a.accountId)+" "+str(a.patientRef)}
    chips={["Outpatient","Inpatient","Emergency"].map(k=>({key:k,label:w(k)}))} chipOf={a=>[kindOf(a,byAcct.get(str(a.accountId)))]} more={accts.more}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={a=><AccountPanel key={str(a.accountId)} a={a} kind={kindOf(a,byAcct.get(str(a.accountId)))} name={rowName(a)} open={open} setOpen={setOpen} done={done}/>}/>
@@ -290,8 +294,9 @@ function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|nul
    run:async()=>{if(str(ch.discountRequestStatus)==="PENDING")return w("A discount is waiting on this charge");const x=await call("POST","charges/"+str(r.chargeId)+"/post",{body:{expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
  const rev:Act={id:"rev",label:st==="Captured"?w("Remove"):w("Reverse"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:reverse_charge")?undefined:w("Your job does not reverse charges."),
   form:{title:w("Reverse this charge"),ok:w("Reverse"),icon:<Undo2 aria-hidden="true"/>,info:w("It stays on record with your name and the reason."),
+   // The service keeps the reason as written text: it is shown and sent in the language of the page, as the reason of a refund is.
    fields:[{k:"why",label:w("Why"),type:"select",options:["Entered by mistake","Service not done","Wrong patient"].map(x=>({v:x,l:w(x)}))}],
-   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:o.why,expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(sentOrSaved(w,x.data));return "";}}};
+   run:async o=>{const x=await call("POST","charges/"+str(r.chargeId)+"/reverse",{body:{reason:w(o.why),expectedVersion:await v()}});if(!x.ok)return refusal(w,x.code);done(sentOrSaved(w,x.data));return "";}}};
  const disc:Act={id:"cdisc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,disabled:flow.can("m19:capture")?undefined:w("Your job does not capture charges."),
   form:{title:w("Ask for a discount on this charge"),ok:w("Send"),icon:<Send aria-hidden="true"/>,fields:[{k:"amt",label:w("Amount"),type:"money"},{k:"why",label:w("Reason"),type:"area"}],
    run:async o=>{const m=toMinor(o.amt,decimalsFor(digits,cur));if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(r.amountMinor))return w("No more than the charge");
@@ -362,7 +367,8 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
  const cancelByRequest=numv(setting("invoice_cancellation_needs_request"))===1;
  // A share other than the agreed one needs the right to approve credit and a reason; the service refuses it otherwise (AgreedShare).
  const whyField=flow.can("m19:coverage_approve")?[{k:"why",label:w("Reason, if the share is not the agreed one"),type:"area" as const,optional:true}]:[];
- const alloc:Act={id:"alloc",label:w("Allocate to payer"),icon:<Split aria-hidden="true"/>,
+ // The service refuses a share from a job without the right (BillingService.requireShare): the button says so before the form is filled in.
+ const alloc:Act={id:"alloc",label:w("Allocate to payer"),icon:<Split aria-hidden="true"/>,disabled:flow.can("m19:payer")||flow.can("m19:payer_share")?undefined:w("Your job does not allocate to payers."),
   form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"},claimField,...whyField],live:claimMissing,
    run:async o=>{const m=toMinor(o.n,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);return post("invoices/"+id+"/allocations",{payerRef:o.p.trim(),amountMinor:m.minor,claimRef:o.cl.trim()||undefined,reason:o.why?.trim()||undefined});}}};
  const allocRows=listOf(d.allocations).filter(x=>str(x.status)==="ALLOCATED");

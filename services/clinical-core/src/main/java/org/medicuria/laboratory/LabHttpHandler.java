@@ -85,6 +85,8 @@ public final class LabHttpHandler implements HttpHandler {
  private static UUID optUuid(Map<String, Object> b, String k) { return b.get(k) == null ? null : uuid(b.get(k)); }
  private static String text(Map<String, Object> b, String k) { if (!(b.get(k) instanceof String s)) throw new IllegalArgumentException(k); return s; }
  private static String optText(Map<String, Object> b, String k) { Object v = b.get(k); if (v == null) return null; if (!(v instanceof String s)) throw new IllegalArgumentException(k); return s; }
+ /** lab.manualEntryWhenQcFailed: one of its three words. The second person who finishes a wish sends what every check sends, true for the loose value: here ALLOWED. */
+ private static String manualQc(Map<String, Object> b) { return Boolean.TRUE.equals(b.get("manualEntryWhenQcFailed")) ? "ALLOWED" : optText(b, "manualEntryWhenQcFailed"); }
  private static boolean bool(Map<String, Object> b, String k) { if (!(b.get(k) instanceof Boolean v)) throw new IllegalArgumentException(k); return v; }
  private static Boolean optBool(Map<String, Object> b, String k) { return b.get(k) == null ? null : (Boolean) bool(b, k); }
  private static Integer optInt(Map<String, Object> b, String k) {
@@ -98,7 +100,7 @@ public final class LabHttpHandler implements HttpHandler {
  private static UUID command(Map<String, Object> b) { return uuid(b.get("commandId")); }
  private static Set<String> s(String... v) { return Set.of(v); }
  private static LabResultService.Entry entry(Map<String, Object> b) {
-  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"), optText(b, "analyzerCode"), optText(b, "paperSheet"));
+  return new LabResultService.Entry(text(b, "testCode"), text(b, "analyteCode"), text(b, "valueKind"), text(b, "value"), optText(b, "unit"), optText(b, "methodCode"), instant(b, "observedAt"), optText(b, "analyzerCode"), optText(b, "paperSheet"), optText(b, "manualQcReason"));
  }
  private static LabReportService.Lineage lineage(Map<String, Object> b) {
   return new LabReportService.Lineage(optUuid(b, "m31DocumentId"), optInt(b, "m31DocumentVersion"), optText(b, "m31ContentDigest"));
@@ -234,8 +236,14 @@ public final class LabHttpHandler implements HttpHandler {
   Set<String> submitOpt = new HashSet<>(entryOpt);
   submitOpt.add("machineNote");
   // Copied from a paper sheet after a power cut (V1398): only what a person types carries it, never a message of an analyser.
-  Set<String> typedOpt = new HashSet<>(entryOpt);
-  typedOpt.add("paperSheet");
+  Set<String> paperOpt = new HashSet<>(entryOpt);
+  paperOpt.add("paperSheet");
+  // Why a value is typed by hand although the control of its analyser has failed (lab.manualEntryWhenQcFailed, V1643): only a person gives it.
+  // One add for each set: tools/gen_m11_openapi.py reads the sets in this shape.
+  Set<String> typedOpt = new HashSet<>(paperOpt);
+  typedOpt.add("manualQcReason");
+  Set<String> amendOpt = new HashSet<>(entryOpt);
+  amendOpt.add("manualQcReason");
   post("/specimens/(" + U + ")/results", entryReq, typedOpt, x -> created(res(new LabResultService(x.k()).enter(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/results/submissions$"), s("sourceSystem", "sourceMessageId", "accessionNo", "testCode", "analyteCode", "valueKind", "value", "observedAt"), submitOpt, x -> {
    Map<String, Object> b = x.body();
@@ -260,7 +268,7 @@ public final class LabHttpHandler implements HttpHandler {
   post("/results/(" + U + ")/critical", s("reason"), s(), x -> created(res(new LabCriticalService(x.k()).mark(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   Set<String> amendReq = new HashSet<>(entryReq);
   amendReq.add("reasonCode");
-  post("/results/(" + U + ")/amendments", amendReq, entryOpt, x ->
+  post("/results/(" + U + ")/amendments", amendReq, amendOpt, x ->
    created(res(new LabResultService(x.k()).amend(x.a(), command(x.body()), x.id(1), entry(x.body()), text(x.body(), "reasonCode"), x.now()))));
   get("/orders/(" + U + ")/results", x -> new Out(200, new LabResultService(x.k()).forOrder(x.a(), x.id(1))));
   // The first result of each named order in one read: a list of orders never asks once per row.
@@ -358,7 +366,7 @@ public final class LabHttpHandler implements HttpHandler {
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
   post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement",
-    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal", "paperRequestCallSecondPerson", "outsideLabSecondPerson", "ownResultValidationAllowed", "criticalEscalationMinutes"), x -> {
+    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate", "emptyLinesAllowed", "samePersonMayReceive", "managerMayApproveOwnProposal", "paperRequestCallSecondPerson", "outsideLabSecondPerson", "ownResultValidationAllowed", "criticalEscalationMinutes", "manualEntryWhenQcFailed"), x -> {
    Map<String, Object> b = x.body();
    Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
@@ -366,7 +374,7 @@ public final class LabHttpHandler implements HttpHandler {
     optBool(b, "showEquipmentAdministration"), optBool(b, "showControlRunTable"), optText(b, "settingsVisibleTo"), optText(b, "stockRequestsPage"), b.get("reagentStoreCategories") == null ? null : list(b, "reagentStoreCategories"));
    var done = new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, optBool(b, "managerMayValidate"), optBool(b, "emptyLinesAllowed"),
     new LabSettingsService.OnePerson(optBool(b, "samePersonMayReceive"), optBool(b, "managerMayApproveOwnProposal"), optBool(b, "paperRequestCallSecondPerson"), optBool(b, "outsideLabSecondPerson")),
-    new LabSettingsService.ResultSafety(optBool(b, "ownResultValidationAllowed"), optInt(b, "criticalEscalationMinutes")), text(b, "reasonCode"), version, x.now());
+    new LabSettingsService.ResultSafety(optBool(b, "ownResultValidationAllowed"), optInt(b, "criticalEscalationMinutes"), manualQc(b)), text(b, "reasonCode"), version, x.now());
    // 202: a check would be taken away; another person makes the same change (V1590).
    return new Out(done.waiting() ? 202 : done.replayed() ? 200 : 201, Map.of("id", done.id().toString(), "replay", done.replayed(), "waiting", done.waiting()));
   });
@@ -416,10 +424,10 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state": case "specimen_closed": case "only_sample": case "specimen_has_results":
    case "payment_required": case "payment_price_missing": case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "patient_deceased": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "second_person_required": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": case "list_too_long": return 409;
+   case "self_review_refused": case "second_person_required": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "manual_entry_qc_refused": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": case "list_too_long": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
-   case "analyzer_not_registered": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": case "send_change_alone": return 422;
+   case "analyzer_not_registered": case "manual_entry_reason_required": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": case "send_change_alone": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }
  }

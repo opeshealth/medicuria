@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
-import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState,answerLimit} from "../../../../../lib/pharmacy/proxy-policy";
+import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState,answerLimit,requestLimit,answerWaitMs} from "../../../../../lib/pharmacy/proxy-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {pharmacyWitnessBody,subjectOf} from "../../../../../lib/pharmacy/witness-pin.mjs";
 /** M13 pharmacy BFF. GATED BUILD (Issue #71): refuses with 503 module_not_authorized unless explicitly enabled AND authorised; 503 cell_not_integrated until a trusted origin exists. */
@@ -55,8 +55,10 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(!/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/.test(key))
    return fail("idempotency_key_required",422);
   const length=Number(request.headers.get("content-length")||"0");
-  if(!Number.isFinite(length)||length>8192)return fail("payload_too_large",413);
-  const read=await readBoundedBody(request,8192);
+  // 8192 bytes, except the two opening-stock routes that carry a file (requestLimit).
+  const most=requestLimit(method,route);
+  if(!Number.isFinite(length)||length>most)return fail("payload_too_large",413);
+  const read=await readBoundedBody(request,most);
   if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
   body=read.text;
   let given:Record<string,unknown>;
@@ -70,7 +72,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  }
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",
-   redirect:"error",signal:AbortSignal.timeout(9000)});
+   redirect:"error",signal:AbortSignal.timeout(answerWaitMs(route))});
   if(![200,201,202,400,401,403,404,405,409,415,422,503].includes(res.status))
    return fail("pharmacy_upstream_unavailable",503);
   const raw=await res.text();

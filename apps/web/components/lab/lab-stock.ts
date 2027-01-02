@@ -12,6 +12,25 @@ export const ALL_DATED_LOTS_DAYS=3650;
 /** The most rows one stores read returns; a read that is full may have more behind it. */
 export const STORES_READ_LIMIT=100;
 
+/** The most pages of one stores report that are read (5,000 lots); a shelf longer than that says it is partial. */
+export const STORES_MAX_PAGES=50;
+/**
+ * Every row of a stores report, page after page: `read(offset)` gives one page of STORES_READ_LIMIT rows. complete: the last page was reached.
+ * A first page that fails throws (the list then says the stores could not be read); a later page that fails keeps what was read and answers
+ * complete:false, so the list says it may be partial and never passes for the whole shelf.
+ */
+export async function readEveryPage(read:(offset:number)=>Promise<unknown>):Promise<{rows:Row[];complete:boolean}>{
+ const out:Row[]=[];
+ for(let page=0;page<STORES_MAX_PAGES;page++){
+  let got:unknown;
+  try{got=await read(page*STORES_READ_LIMIT);}catch(e){if(!page)throw e;return {rows:out,complete:false};}
+  if(!Array.isArray(got))return {rows:out,complete:false};
+  out.push(...got as Row[]);
+  if(got.length<STORES_READ_LIMIT)return {rows:out,complete:true};
+ }
+ return {rows:out,complete:false};
+}
+
 /** One stores lot as the drawn Reagents page shows it, from the M22 expiry/reorder reports. */
 export type StockLot={itemId:string;sku:string;title:string;lot:string;bin:string;onHand:number;reserved:number;held:number;
  expiryDate:string;daysToExpiry:number|null;statusWord:string;low:boolean;unit:string|null};
@@ -29,7 +48,7 @@ export function labMarker(chosen:unknown):(text:string)=>boolean{
 const lotKey=(r:Row)=>[r.itemId,r.lot,r.bin].map(s).join("|");
 export type LabShelf={items:Row[];labItems:Row[];lots:StockLot[];/** The stores may hold more than was read. */partial:boolean;/** The reorder levels were not read: "low" is unknown. */lowUnread:boolean};
 /** reorder: null when that report could not be read. */
-export function labShelf(itemRows:unknown,allLots:unknown,warnedLots:unknown,reorder:unknown,ours:(text:string)=>boolean):LabShelf{
+export function labShelf(itemRows:unknown,allLots:unknown,warnedLots:unknown,reorder:unknown,ours:(text:string)=>boolean,/** Every page of the lots was read (readEveryPage): a long list of lots is then whole, not partial. */lotsComplete=false,/** Every page of the item list was read too. */itemsComplete=false):LabShelf{
  const items=rows(itemRows).filter(r=>r.recordType==="STOCK_ITEM"),byId=new Map(items.map(r=>[s(r.id),r]));
  const low=new Set(rows(reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint)).map(r=>s(r.itemId)));
  const warned=new Set(rows(warnedLots).map(lotKey));
@@ -40,5 +59,5 @@ export function labShelf(itemRows:unknown,allLots:unknown,warnedLots:unknown,reo
    statusWord:days!==null&&days<0||s(r.status)==="EXPIRED"?"EXPIRED":warned.has(lotKey(r))?"EXPIRING":"OK",low:low.has(s(r.itemId)),unit:typeof f.unit==="string"?f.unit:null};
  }).filter(l=>ours(l.sku+" "+l.title));
  const labItems=items.filter(r=>{const f=(r.fields??{}) as Row;return ours(s(f.sku)+" "+s(f.title));});
- return {items,labItems,lots,partial:[itemRows,allLots].some(x=>rows(x).length>=STORES_READ_LIMIT),lowUnread:!Array.isArray(reorder)};
+ return {items,labItems,lots,partial:!itemsComplete&&rows(itemRows).length>=STORES_READ_LIMIT||!lotsComplete&&rows(allLots).length>=STORES_READ_LIMIT,lowUnread:!Array.isArray(reorder)};
 }

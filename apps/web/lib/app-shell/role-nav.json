@@ -1199,6 +1199,13 @@
   "/workforce/stores/approval-queue": [
    "operations",
    "m22:approve"
+  ],
+  "/workforce/stores/opening-stock": [
+   "operations",
+   "m22:read",
+   "m22:adjust",
+   "m22:disposal_approve",
+   "m22:settings_manage"
   ]
  },
  "roles": {
@@ -4999,6 +5006,21 @@
        ]
       },
       {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "CheckCheck",
+       "href": "/workforce/billing/billing-account?tab=approvals",
+       "area": "M19"
+      },
+      {
+       "en": "Expenses",
+       "fr": "Dépenses",
+       "icon": "Wallet",
+       "href": "/workforce/billing/billing-account?tab=expenses",
+       "area": "M19",
+       "when": "paysSupplierBills"
+      },
+      {
        "en": "Price list",
        "fr": "Liste des prix",
        "icon": "Tags",
@@ -5139,16 +5161,16 @@
        ]
       },
       {
-       "en": "Procurement",
-       "fr": "Achats",
+       "en": "Request medicines from the store",
+       "fr": "Demander des médicaments au magasin",
        "icon": "ShoppingCart",
        "ids": [
         "M21-S01"
        ]
       },
       {
-       "en": "Stock requests",
-       "fr": "Demandes de stock",
+       "en": "Request other items from the store",
+       "fr": "Demander d’autres articles au magasin",
        "icon": "Package",
        "ids": [
         "M22-S03"
@@ -5253,6 +5275,13 @@
        ]
       },
       {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/pharmacy/opening-stock",
+       "area": "M13"
+      },
+      {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
@@ -5323,8 +5352,8 @@
        "match": "exact"
       },
       {
-       "en": "Stock requests",
-       "fr": "Demandes de stock",
+       "en": "Request other items from the store",
+       "fr": "Demander d’autres articles au magasin",
        "icon": "Package",
        "area": "M22",
        "ids": [
@@ -5335,7 +5364,7 @@
     }
    ]
   },
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices. 24 December 2026: the administrator menus (R39, JOB-ITADMINISTRATOR) have headings, every line kept; pages their rights opened without a line now have one. The hospital director (R38) has the eight administration registers of drawing 15 as one group, with document template approval and new hospital set-up. The deputy's line Director's account needs the right to confirm an entry (area gov.confirmEntry). area may also name a finer right of module-status.mjs (M34.exports). Lines added on 24 December 2026 because a job had a step to do and no way to it, each shown only with its right: Transport requests (M25.request), Emergency (M03.emergency), Alert limits (M06.limits), Patient portal (M18.read), and Dispatch assignment for the ambulance crew.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices. 24 December 2026: the administrator menus (R39, JOB-ITADMINISTRATOR) have headings, every line kept; pages their rights opened without a line now have one. The hospital director (R38) has the eight administration registers of drawing 15 as one group, with document template approval and new hospital set-up. The deputy's line Director's account needs the right to confirm an entry (area gov.confirmEntry). area may also name a finer right of module-status.mjs (M34.exports). 28 December 2026 (director R38): Activity log (area M34.activity) and Backups stand with the administration registers, because the director reads every action and holds the backup check; neither is an action of a director page. Lines added on 24 December 2026 because a job had a step to do and no way to it, each shown only with its right: Transport requests (M25.request), Emergency (M03.emergency), Alert limits (M06.limits), Patient portal (M18.read), and Dispatch assignment for the ambulance crew. 28 December 2026 (administrator menus R39 and JOB-ITADMINISTRATOR): Prices opens the price list (?tab=prices) for a job that may read billing (area read.billing), else Billing set-up as before; Audit search opens the activity log, the search by person, patient and date, for a job that reads it (area M34.activity), else the audit register; Facility hierarchy, Locations, Service catalogue and Configuration changes are planning registers that no other page reads, so they stand last in Hospital set-up.",
   "R01": {
    "home": {
     "en": "My work",
@@ -6405,8 +6434,15 @@
        ]
       },
       {
-       "en": "Procurement",
-       "fr": "Achats",
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/pharmacy/opening-stock",
+       "area": "M13"
+      },
+      {
+       "en": "Request medicines from the store",
+       "fr": "Demander des médicaments au magasin",
        "icon": "ShoppingCart",
        "ids": [
         "M21-S01",
@@ -6500,8 +6536,8 @@
        "match": "exact"
       },
       {
-       "en": "Stock requests",
-       "fr": "Demandes de stock",
+       "en": "Request other items from the store",
+       "fr": "Demander d’autres articles au magasin",
        "icon": "Package",
        "area": "M22",
        "ids": [
@@ -6556,6 +6592,14 @@
        "ids": [
         "M19-S07"
        ]
+      },
+      {
+       "en": "Expenses",
+       "fr": "Dépenses",
+       "icon": "Wallet",
+       "href": "/workforce/billing/billing-account?tab=expenses",
+       "area": "M19",
+       "when": "paysSupplierBills"
       },
       {
        "en": "Check a document",
@@ -6649,6 +6693,21 @@
        ]
       },
       {
+       "en": "Approvals",
+       "fr": "Approbations",
+       "icon": "CheckCheck",
+       "href": "/workforce/billing/billing-account?tab=approvals",
+       "area": "M19"
+      },
+      {
+       "en": "Expenses",
+       "fr": "Dépenses",
+       "icon": "Wallet",
+       "href": "/workforce/billing/billing-account?tab=expenses",
+       "area": "M19",
+       "when": "paysSupplierBills"
+      },
+      {
        "en": "Price list",
        "fr": "Liste des prix",
        "icon": "Tags",
@@ -6718,25 +6777,23 @@
      ]
     },
     {
-     "en": "Insurance",
-     "fr": "Assurance",
+     "en": "Billing",
+     "fr": "Facturation",
      "items": [
       {
-       "en": "Cover & permission",
-       "fr": "Prise en charge et autorisations",
-       "icon": "ShieldCheck",
+       "en": "Patient accounts",
+       "fr": "Comptes patients",
+       "icon": "Folders",
        "ids": [
-        "M20-S01",
-        "M20-S02",
-        "M20-S03"
+        "M19-S01"
        ]
       },
       {
-       "en": "My shift",
-       "fr": "Mon poste",
-       "icon": "Clock",
+       "en": "Invoices",
+       "fr": "Factures",
+       "icon": "FileText",
        "ids": [
-        "M19-S07"
+        "M19-S03"
        ]
       },
       {
@@ -6749,18 +6806,34 @@
        ]
       },
       {
+       "en": "My shift",
+       "fr": "Mon poste",
+       "icon": "Clock",
+       "ids": [
+        "M19-S07"
+       ]
+      },
+      {
        "en": "Price list",
        "fr": "Liste des prix",
        "icon": "Tags",
        "href": "/workforce/billing/billing-account?tab=prices",
        "area": "M19"
-      },
+      }
+     ]
+    },
+    {
+     "en": "Insurance",
+     "fr": "Assurance",
+     "items": [
       {
-       "en": "Invoices",
-       "fr": "Factures",
-       "icon": "FileText",
+       "en": "Cover & permission",
+       "fr": "Prise en charge et autorisations",
+       "icon": "ShieldCheck",
        "ids": [
-        "M19-S03"
+        "M20-S01",
+        "M20-S02",
+        "M20-S03"
        ]
       },
       {
@@ -6800,6 +6873,14 @@
        "icon": "Wallet",
        "href": "/workforce/billing/billing-account?tab=expenses",
        "area": "M19"
+      },
+      {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22",
+       "when": "approvesOpeningStock"
       },
       {
        "en": "Bank reconciliation",
@@ -7306,6 +7387,13 @@
        "area": "M22"
       },
       {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22"
+      },
+      {
        "en": "Batches and expiry",
        "fr": "Lots et péremption",
        "icon": "CalendarClock",
@@ -7535,6 +7623,13 @@
        "fr": "Articles",
        "icon": "Box",
        "href": "/workforce/stores/items",
+       "area": "M22"
+      },
+      {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
        "area": "M22"
       },
       {
@@ -8663,6 +8758,14 @@
        "href": "/workforce/analytics/director?view=supplies"
       },
       {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22",
+       "when": "approvesOpeningStock"
+      },
+      {
        "en": "Quality and safety",
        "fr": "Qualité et sécurité",
        "icon": "Shield",
@@ -8732,6 +8835,16 @@
        }
       },
       {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S07"
+       ],
+       "href": "/workforce/access/emergency-access-review",
+       "when": "reviewsEmergencyAccess"
+      },
+      {
        "en": "Data erasure requests",
        "fr": "Demandes d’effacement",
        "icon": "UserX",
@@ -8790,6 +8903,22 @@
        "icon": "SquarePlus",
        "ids": [
         "M39-S02"
+       ]
+      },
+      {
+       "en": "Activity log",
+       "fr": "Journal d’activité",
+       "icon": "NotebookText",
+       "href": "/workforce/activity-log",
+       "area": "M34.activity"
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
        ]
       }
      ]
@@ -9354,6 +9483,16 @@
        }
       },
       {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S07"
+       ],
+       "href": "/workforce/access/emergency-access-review",
+       "when": "reviewsEmergencyAccess"
+      },
+      {
        "en": "Notifications",
        "fr": "Notifications",
        "icon": "Bell",
@@ -9854,7 +9993,9 @@
        "ids": [
         "M34-S01",
         "M34-S02"
-       ]
+       ],
+       "href": "/workforce/activity-log",
+       "area": "M34.activity"
       }
      ]
     },
@@ -9869,6 +10010,40 @@
        "ids": [
         "M04-S04"
        ]
+      },
+      {
+       "en": "Prices",
+       "fr": "Tarifs",
+       "icon": "Tag",
+       "ids": [
+        "M19-S08"
+       ],
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "read.billing"
+      },
+      {
+       "en": "Insurance payers and plans",
+       "fr": "Assureurs et régimes",
+       "icon": "Umbrella",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Hospital catalogues",
+       "fr": "Catalogues de l’hôpital",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02"
+       ]
+      },
+      {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22",
+       "when": "approvesOpeningStock"
       },
       {
        "en": "Facility hierarchy",
@@ -9900,30 +10075,6 @@
        "icon": "Rocket",
        "ids": [
         "M29-S04"
-       ]
-      },
-      {
-       "en": "Prices",
-       "fr": "Tarifs",
-       "icon": "Tag",
-       "ids": [
-        "M19-S08"
-       ]
-      },
-      {
-       "en": "Insurance payers and plans",
-       "fr": "Assureurs et régimes",
-       "icon": "Umbrella",
-       "ids": [
-        "M20-S07"
-       ]
-      },
-      {
-       "en": "Hospital catalogues",
-       "fr": "Catalogues de l’hôpital",
-       "icon": "BookOpen",
-       "ids": [
-        "M30-S02"
        ]
       }
      ]
@@ -10082,7 +10233,8 @@
        "icon": "Siren",
        "ids": [
         "M33-S07"
-       ]
+       ],
+       "when": "reviewsEmergencyAccess"
       },
       {
        "en": "Access reviews",
@@ -10208,6 +10360,16 @@
        "icon": "Siren",
        "href": "/workforce/emergency",
        "area": "M03.emergency"
+      },
+      {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S07"
+       ],
+       "href": "/workforce/access/emergency-access-review",
+       "when": "reviewsEmergencyAccess"
       },
       {
        "en": "Reports",
@@ -10539,7 +10701,8 @@
        "icon": "Siren",
        "ids": [
         "M33-S07"
-       ]
+       ],
+       "when": "reviewsEmergencyAccess"
       },
       {
        "en": "Access requests",
@@ -10572,7 +10735,9 @@
        "ids": [
         "M34-S01",
         "M34-S02"
-       ]
+       ],
+       "href": "/workforce/activity-log",
+       "area": "M34.activity"
       }
      ]
     },
@@ -10587,6 +10752,40 @@
        "ids": [
         "M04-S04"
        ]
+      },
+      {
+       "en": "Prices",
+       "fr": "Tarifs",
+       "icon": "Tag",
+       "ids": [
+        "M19-S08"
+       ],
+       "href": "/workforce/billing/billing-account?tab=prices",
+       "area": "read.billing"
+      },
+      {
+       "en": "Insurance payers and plans",
+       "fr": "Assureurs et régimes",
+       "icon": "Umbrella",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Hospital catalogues",
+       "fr": "Catalogues de l’hôpital",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02"
+       ]
+      },
+      {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22",
+       "when": "approvesOpeningStock"
       },
       {
        "en": "Facility hierarchy",
@@ -10618,30 +10817,6 @@
        "icon": "Rocket",
        "ids": [
         "M29-S04"
-       ]
-      },
-      {
-       "en": "Prices",
-       "fr": "Tarifs",
-       "icon": "Tag",
-       "ids": [
-        "M19-S08"
-       ]
-      },
-      {
-       "en": "Insurance payers and plans",
-       "fr": "Assureurs et régimes",
-       "icon": "Umbrella",
-       "ids": [
-        "M20-S07"
-       ]
-      },
-      {
-       "en": "Hospital catalogues",
-       "fr": "Catalogues de l’hôpital",
-       "icon": "BookOpen",
-       "ids": [
-        "M30-S02"
        ]
       }
      ]
@@ -14567,6 +14742,13 @@
        "area": "M22"
       },
       {
+       "en": "Opening stock",
+       "fr": "Stock d’ouverture",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/stores/opening-stock",
+       "area": "M22"
+      },
+      {
        "en": "Batches and expiry",
        "fr": "Lots et péremption",
        "icon": "CalendarClock",
@@ -14634,6 +14816,13 @@
        "icon": "Store",
        "href": "/workforce/procurement/suppliers",
        "area": "M21"
+      },
+      {
+       "en": "Donations",
+       "fr": "Dons",
+       "icon": "HeartHandshake",
+       "href": "/workforce/stores/donations",
+       "area": "M22"
       },
       {
        "en": "Supplier categories",
@@ -14840,6 +15029,13 @@
      "en": "Stock",
      "fr": "Stock",
      "items": [
+      {
+       "en": "Department stock",
+       "fr": "Stock du service",
+       "icon": "Box",
+       "href": "/workforce/stock-requests/department-stock",
+       "area": "M22"
+      },
       {
        "en": "Ward par levels",
        "fr": "Niveaux des services",
@@ -15286,16 +15482,16 @@
        ]
       },
       {
-       "en": "Procurement",
-       "fr": "Achats",
+       "en": "Request medicines from the store",
+       "fr": "Demander des médicaments au magasin",
        "icon": "ShoppingCart",
        "ids": [
         "M21-S01"
        ]
       },
       {
-       "en": "Stock requests",
-       "fr": "Demandes de stock",
+       "en": "Request other items from the store",
+       "fr": "Demander d’autres articles au magasin",
        "icon": "Package",
        "ids": [
         "M22-S03"

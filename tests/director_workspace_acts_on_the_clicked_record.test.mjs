@@ -297,6 +297,10 @@ test("a payroll asks a person without a staff file to say that none of the lines
  await click(button(host,"Approve"));
  assert.equal(sent.length,0,"not sent before the box is ticked");
  await act(async()=>document.querySelector("#dc-own").click());await click(button(host,"Approve"));
+ // A payroll moves money: the approval is asked once in front (28 December 2026), and nothing leaves before the answer.
+ assert.equal(sent.length,0,"not sent before the question in front is answered");
+ assert.match(document.querySelector("dialog").textContent,/Approve this payment\?.*Payroll 2026-12/s);
+ await click([...document.querySelectorAll("dialog button")].find(x=>x.textContent.trim()==="Approve"));
  assert.equal(sent[0].body.notPaidHere,true);
  ANSWERS={};await done();
 });
