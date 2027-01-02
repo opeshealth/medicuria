@@ -1482,27 +1482,23 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
-  return store.scoped(a,()->itemId!=null?inboxRows(a,before,beforeId,limit,itemId):oncePerEvent(a,before,beforeId,limit));
+  return store.scoped(a,()->inboxRows(a,before,beforeId,limit,itemId));
  }
  /** The reference of an observation alert (m06:patient/encounter/observation). Each reminder of it is a new message with the same reference. */
  private static final String REPEATED="m06:";
+ /** The messages n (with their item i) the viewer sees. Values: the viewer's id, "staff:" and the id, the id, whether they hold m37:acknowledge. */
+ private static final String SEEN_BY="(n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
+  "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
+  "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
+  "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD')))))))";
  /**
-  * One page of the inbox in which an observation alert stands once per person: the newest message of it, whether or not that one was acknowledged. The
-  * older reminders keep their record. The page is filled up, so a short page still means the end of the list.
+  * An observation alert stands once per person in the inbox, on every page: the newest message of it, whether or not that one was acknowledged. The older
+  * reminders keep their record and can still be opened by their own address.
   */
- private List<Map<String,Object>> oncePerEvent(OperationWorkflow.Actor a,Instant before,UUID beforeId,int limit){
-  List<Map<String,Object>> out=new ArrayList<>();Set<String> seen=new HashSet<>();Instant at=before;UUID id=beforeId;
-  while(true){
-   var page=inboxRows(a,at,id,limit,null);
-   for(var row:page){
-    String event=(String)row.get("reference");
-    if(event!=null&&event.startsWith(REPEATED)&&!seen.add(row.get("sender_ref")+"|"+event))continue;
-    out.add(row);if(out.size()==limit)return out;
-   }
-   if(page.size()<limit)return out;
-   var last=page.getLast();at=((Timestamp)last.get("created_at")).toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);id=(UUID)last.get("item_id");
-  }
- }
+ private static final String NEWEST_OF_EVENT="(COALESCE(i.fields->>'escalationRef','') NOT LIKE '"+REPEATED+"%' OR n.item_id IN (SELECT DISTINCT ON (i.created_by,i.fields->>'escalationRef') n.item_id "+
+  "FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
+  "WHERE n.cell_id=? AND n.facility_id=? AND i.fields->>'escalationRef' LIKE '"+REPEATED+"%' AND "+SEEN_BY+
+  " ORDER BY i.created_by,i.fields->>'escalationRef',date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC))";
  /**
   * The inbox read, inside the caller's scoped transaction. read_at is the caller's own read mark; it is deliberately not called "read", because a
   * screen that offers Acknowledge only on an unread row must keep offering it after the message was read. actionRequired and noteRequired are the
@@ -1529,12 +1525,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "LEFT JOIN LATERAL (SELECT min(e.occurred_at) AS seen_at FROM medicuria_operations.audit_events e WHERE e.cell_id=n.cell_id AND e.facility_id=n.facility_id AND e.item_id=n.item_id "+
    "AND e.actor_id=? AND e.action='M37_ACKNOWLEDGED') own ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
    "LEFT JOIN LATERAL (SELECT "+EmergencyStatus.STOOD_DOWN+" AS stood_down) ended ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
-   "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
-   "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
-   "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
-   "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
-   "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.actor(),a.actor(),a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
+   "WHERE n.cell_id=? AND n.facility_id=? AND "+SEEN_BY+" AND (?::uuid IS NOT NULL OR "+NEWEST_OF_EVENT+") AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
+   a.actor(),a.actor(),a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),
+   itemId,a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
  }
  /**
   * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as

@@ -15,7 +15,7 @@ final class ObservationPossibleValueTest {
  private void refused(ObservationAdmissionGuard.Decision d){assertEquals(ObservationAdmissionGuard.Outcome.REJECT,d.outcome());assertEquals("IMPOSSIBLE_VALUE",d.reasonCode());}
  @Test void aValueNobodyCanHaveIsRefused(){
   for(String[] r:new String[][]{{"BODY_TEMPERATURE","\u00b0C","50"},{"BODY_TEMPERATURE","\u00b0C","12"},{"BP_SYSTOLIC","mmHg","301"},{"BP_DIASTOLIC","mmHg","201"},
-    {"HEART_RATE","/min","400"},{"RESPIRATORY_RATE","/min","81"},{"SPO2","%","101"},{"SPO2_ROOM_AIR","%","150"},{"SPO2_ON_OXYGEN","%","-1"}})
+    {"HEART_RATE","/min","400"},{"RESPIRATORY_RATE","/min","151"},{"SPO2","%","101"},{"SPO2_ROOM_AIR","%","150"},{"SPO2_ON_OXYGEN","%","-1"}})
    refused(ask("observation.capture_numeric",r[0],r[1],r[2],false));
  }
  @Test void aCorrectionAndAReleasedReadingAreRefusedToo(){
@@ -23,7 +23,7 @@ final class ObservationPossibleValueTest {
   refused(ask("observation.capture_numeric","BODY_TEMPERATURE","\u00b0C","50",true));
  }
  @Test void anExtremeButPossibleValueIsRecorded(){
-  for(String[] r:new String[][]{{"HEART_RATE","/min","0"},{"BODY_TEMPERATURE","\u00b0C","26"},{"BODY_TEMPERATURE","\u00b0C","45"},{"SPO2","%","100"},{"URINE_OUTPUT","mL","900"}})
+  for(String[] r:new String[][]{{"HEART_RATE","/min","0"},{"RESPIRATORY_RATE","/min","96"},{"BODY_TEMPERATURE","\u00b0C","26"},{"BODY_TEMPERATURE","\u00b0C","45"},{"SPO2","%","100"},{"URINE_OUTPUT","mL","900"}})
    assertEquals(ObservationAdmissionGuard.Outcome.ADMIT,ask("observation.capture_numeric",r[0],r[1],r[2],false).outcome(),r[0]+" "+r[2]);
  }
 }

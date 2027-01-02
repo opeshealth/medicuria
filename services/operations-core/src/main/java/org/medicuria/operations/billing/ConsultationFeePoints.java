@@ -185,6 +185,8 @@ public class ConsultationFeePoints {
   * ({@link #askRefund}). A fee not on an issued bill waits for the person working on it.
   */
  private boolean toCorrect(OperationWorkflow.Actor a,Seen x,UUID charge,Map<String,Object> ch){
+  // Held to the end: a cashier's refund or credit note of the same bill waits, so the money is never asked back twice.
+  if(ch.get("invoice_id")!=null)billing.lockInvoice(a,(UUID)ch.get("invoice_id"));
   if(ch.get("invoice_id")==null||!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT status IN('ISSUED','SETTLED') FROM "+T+"m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",Boolean.class,a.cell(),a.facility(),ch.get("invoice_id"))))return false;
   core.jdbc.update("UPDATE "+T+"m19_billable_items SET service_cancelled_at=clock_timestamp(),cancel_outcome='TO_CORRECT' WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=?",a.cell(),a.facility(),ConsultationFeeService.KIND,x.visitRef());
   core.event(cmd(a,"to-correct",charge),"BILLABLE_ITEM",x.visitRef(),"SERVICE_CANCELLED","CHARGED","TO_CORRECT","m19.cancelled_service.to_correct",Map.of("kind",ConsultationFeeService.KIND,"chargeId",charge.toString()));

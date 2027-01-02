@@ -5,7 +5,7 @@
 --  2. lab_qc_level_retirements: a level the laboratory does not use any more would hold the machine for ever. A supervisor says so once, with the reason;
 --     the runs of that level up to then no longer count. A later run of the level counts again. Nothing is deleted, and this alone never returns a machine:
 --     a control must pass afterwards.
---  3. lab_analyzers_qc_release: the database refuses any other way out of a failed control.
+--  3. lab_analyzers_qc_release: the database allows no other way out of a failed control: while a level fails the machine stays stopped.
 -- A patient-safety rule, not a setting (lab.qcStopOnFail stays the hospital's choice of what a failed control stops). No stored row changes: a machine in
 -- use today stays in use. Apply R1691 straight after this file. Undo: db/undo/U1691.
 BEGIN;
@@ -46,8 +46,8 @@ CREATE FUNCTION lab_analyzers_qc_release() RETURNS trigger LANGUAGE plpgsql SET 
 DECLARE failing text;
 BEGIN
  failing := lab_qc_failed_levels(NEW.tenant_id, NEW.facility_id, NEW.analyzer_code);
- IF failing IS NOT NULL THEN
-  RAISE EXCEPTION 'a control level of this analyser still fails: %', failing USING ERRCODE = '23514'; END IF;
+ -- The machine stays stopped. It is not an error: the control that passed is recorded, also by a service of before this file, which asked for the release.
+ IF failing IS NOT NULL THEN NEW.qc_failed := OLD.qc_failed; NEW.status := OLD.status; RETURN NEW; END IF;
  IF NOT EXISTS (SELECT 1 FROM lab_qc_runs p WHERE p.tenant_id = NEW.tenant_id AND p.facility_id = NEW.facility_id AND p.analyzer_code = NEW.analyzer_code
    AND p.outcome = 'PASSED' AND p.recorded_at >= (SELECT coalesce(max(x.recorded_at), '-infinity') FROM lab_qc_runs x
     WHERE x.tenant_id = NEW.tenant_id AND x.facility_id = NEW.facility_id AND x.analyzer_code = NEW.analyzer_code AND x.outcome = 'FAILED')) THEN

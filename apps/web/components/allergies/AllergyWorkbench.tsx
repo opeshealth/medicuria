@@ -102,7 +102,7 @@ export function EntryFields({prefix,d,set,lang,t,mode,short=false}:{prefix:strin
    <Field lang={lang} id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} type="date"/>
    <Select lang={lang} required id={prefix+"-src"} label={t("sourceType")} value={d.sourceType} onChange={up("sourceType")} options={SRC} render={v=>label(lang,"src",v)}/>
    <Field lang={lang} id={prefix+"-sref"} label={t("sourceRef")} value={d.sourceRef} onChange={up("sourceRef")}/>
-   <Field lang={lang} id={prefix+"-reason"} label={t("reasonCode")} value={d.reasonCode} onChange={up("reasonCode")} required={mode==="correct"} hint={t("reasonHint")}/>
+   <Field lang={lang} id={prefix+"-reason"} max={64} label={t("reasonCode")} value={d.reasonCode} onChange={up("reasonCode")} required={mode==="correct"} hint={t("reasonHint")}/>
   </FormSection>
   {!short&&<FormSection legend={t("reactionsHeading")}>{reactions}</FormSection>}
  </>;
@@ -298,7 +298,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}
     <FormSection legend={t("assessKind")} columns={2}>
      <Select lang={lang} required id="al-kind" label={t("assessKind")} value={assess.kind} onChange={v=>setAssess({...assess,kind:v})} options={["NO_KNOWN_ALLERGIES","UNKNOWN"]} render={v=>dict[lang][("kind_"+v) as Key]}/>
-     <Field lang={lang} id="al-areason" label={t("declaredReason")} value={assess.reasonCode} onChange={v=>setAssess({...assess,reasonCode:v})} required={assess.kind==="UNKNOWN"} hint={t("reasonHint")}/>
+     <Field lang={lang} id="al-areason" max={64} label={t("declaredReason")} value={assess.reasonCode} onChange={v=>setAssess({...assess,reasonCode:v})} required={assess.kind==="UNKNOWN"} hint={t("reasonHint")}/>
      <Select lang={lang} id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
      <Field lang={lang} id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></FormSection>
     <div className={styles.actions}><button type="button" disabled={busy||live.length>0||((assess.kind==="UNKNOWN"||assess.reasonCode.trim()!=="")&&!codeFromWords(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
@@ -320,13 +320,13 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <Select lang={lang} required id="al-ctx" label={t("contextType")} value={recon.contextType} onChange={v=>setRecon({...recon,contextType:v})} options={CTX} render={v=>label(lang,"ctx",v)}/>
      <EncounterPicker id="al-cref" lang={lang} label={t("contextRef")} patient={patient} value={recon.contextRef} onChange={v=>setRecon(c=>({...c,contextRef:v}))}/>
      <Select lang={lang} id="al-decl" label={t("declared")} value={recon.declared} onChange={v=>setRecon({...recon,declared:v})} options={DECL} render={v=>dict[lang][("state_"+v) as Key]}/>
-     <Field lang={lang} id="al-dreason" label={t("declaredReason")} value={recon.reasonCode} onChange={v=>setRecon({...recon,reasonCode:v})} required={recon.declared==="UNKNOWN"} hint={t("reasonHint")}/>
+     <Field lang={lang} id="al-dreason" max={64} label={t("declaredReason")} value={recon.reasonCode} onChange={v=>setRecon({...recon,reasonCode:v})} required={recon.declared==="UNKNOWN"} hint={t("reasonHint")}/>
      <Select lang={lang} id="al-rsrc" label={t("sourceType")} value={recon.sourceType} onChange={v=>setRecon({...recon,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
      <Field lang={lang} id="al-rsref" label={t("sourceRef")} value={recon.sourceRef} onChange={v=>setRecon({...recon,sourceRef:v})}/></FormSection>
     <h3>{t("lines")}</h3>
     {live.length===0?<p className={styles.muted}>{t("noEntries")}</p>:live.map(e=>{const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};return <FormSection key={e.allergyId} columns={2} legend={substanceName(e)+" · "+stateLabel(e.verificationStatus,lang)}>
      <Select lang={lang} required id={"al-d-"+e.allergyId} label={t("disposition")} value={d.disposition} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,disposition:v}})} options={DISP} render={v=>label(lang,"disp",v)}/>
-     <Field lang={lang} id={"al-dr-"+e.allergyId} label={t("reasonCode")} required={d.disposition==="REFUTE"||d.disposition==="ENTER_IN_ERROR"} hint={t("reasonHint")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></FormSection>;})}
+     <Field lang={lang} id={"al-dr-"+e.allergyId} max={64} label={t("reasonCode")} required={d.disposition==="REFUTE"||d.disposition==="ENTER_IN_ERROR"} hint={t("reasonHint")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></FormSection>;})}
     <h3>{t("incoming")}</h3>
     {incoming.map((d,i)=><fieldset key={i} className="form-section"><legend>{t("incoming")} {i+1}</legend><EntryFields prefix={"al-in"+i} d={d} set={n=>setIncoming(incoming.map((x,j)=>j===i?n:x))} lang={lang} t={t} mode="new"/></fieldset>)}
     <div className={styles.actions}><button type="button" onClick={()=>setIncoming([...incoming,emptyDraft()])} className={actions.secondary}><Plus className="icon-md" aria-hidden="true"/>{t("addIncoming")}</button><button type="button" disabled={!incoming.length} onClick={()=>setIncoming(incoming.slice(0,-1))} className={actions.secondary}><Minus className="icon-md" aria-hidden="true"/>{t("removeIncoming")}</button></div>
@@ -342,7 +342,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
       ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(codeFromWords(recon.reasonCode)?{reasonCode:codeFromWords(recon.reasonCode)}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();await loadQueue();}));
     }} className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
-    <Field lang={lang} id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason} hint={t("reasonHint")}/>
+    <Field lang={lang} id="al-dec-reason" max={64} label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason} hint={t("reasonHint")}/>
     {reconsFailure?<UnreadList failure={reconsFailure}/>:recons.length===0?<p className={styles.muted} role="status">{t("noReconciliations")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t("contextType")}</th><th scope="col">{t("status")}</th><th scope="col">{t("basisVersion")}</th><th scope="col">{t("declared")}</th><th scope="col">{t("preparedBy")}</th><th scope="col">{t("decidedBy")}</th><th scope="col">{t("confirm")}</th></tr></thead>
      <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{who(r.preparedBy)}</td><td>{who(r.decidedBy)}</td>

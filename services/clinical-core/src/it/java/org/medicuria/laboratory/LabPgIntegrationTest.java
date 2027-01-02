@@ -1980,8 +1980,8 @@ final class LabPgIntegrationTest {
   // The database refuses the same whatever the application does.
   String forced = scalar("SELECT coalesce(lab_qc_failed_levels(tenant_id,facility_id,analyzer_code),'none') FROM lab_analyzers WHERE analyzer_id=?", machine);
   assertEquals("L2", forced);
-  String refused = attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
-  assertTrue(refused.startsWith("23514") && refused.contains("still fails"), refused);
+  attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "the machine stays stopped, and the passed control of a service of before is still recorded");
   qc.record(ta, UUID.randomUUID(), level("L2", "WARNING"), Instant.now());
   assertEquals("OUT_OF_SERVICE|true", machine(machine), "a warning repairs nothing");
   qc.record(ta, UUID.randomUUID(), level("L2", "PASSED"), Instant.now());

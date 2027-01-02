@@ -20,6 +20,8 @@ jobs:
   break-glass-rls:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      MEDICURIA_POSTGRES_INTEGRATION: '1'
     services:
       postgres:
         image: postgres:18.6
@@ -39,5 +41,3 @@ jobs:
           node-version: '22'
       - run: node --test tests/break_glass_postgres.test.mjs
       - run: node --test tests/break_glass_care_scope_postgres.test.mjs
-        env:
-          MEDICURIA_POSTGRES_INTEGRATION: '1'

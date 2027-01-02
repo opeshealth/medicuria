@@ -692,6 +692,15 @@ class PharmacyPgIntegrationTest {
   stock.decideMovement(second,k(),mv,destroyed(mv,second,UUID.randomUUID()));
   same("9",bal(b,"on_hand"));
  }
+ /** A service of before V1589 knows neither the mark nor the witness: going back to it must not stop the destruction of an ordinary medicine. */
+ @Test void anEarlierServiceStillDestroysAnOrdinaryMedicineButNoControlledOne(){
+  configure("SYN-CTRL",true,"10");active("MOVEMENT_REASONS","ADJUST_OUT",Map.of("codes",List.of("EXPIRED_WRITE_OFF")));
+  String before="UPDATE medicuria_pharmacy.movement_requests SET status='APPROVED',decided_by=?,decided_at=now() WHERE movement_id=?";
+  UUID plain=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("ADJUST_OUT",batch("SYN-PLAIN","SYN-PLAIN-W",days(60),"10"),LOC,"2","SYN-SOURCE","EXPIRED_WRITE_OFF")),"movementId");
+  UUID controlled=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("ADJUST_OUT",batch("SYN-CTRL","SYN-CTRL-W",days(60),"10"),LOC,"2","SYN-SOURCE","EXPIRED_WRITE_OFF")),"movementId");
+  assertNotEquals("23514",attempt(second,before,second.id(),plain));
+  assertEquals("23514",attempt(second,before,second.id(),controlled));
+ }
  /** The approval of a destruction, with the PIN proof of its witness as the sign-in service signs it. */
  static StockService.DecideMovement destroyed(UUID movement,Actor approver,UUID witness){
   byte[] p=("v1|"+witness+"|"+WitnessPin.PURPOSE+"|"+WitnessPin.destructionHash(movement,approver.id())+"|"+Instant.now().plusSeconds(120).getEpochSecond()+"|"+UUID.randomUUID()).getBytes(java.nio.charset.StandardCharsets.UTF_8);

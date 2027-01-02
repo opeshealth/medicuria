@@ -268,7 +268,10 @@ public class PayrollService {
     p.get("countryCode"),p.get("employerCode"),Date.valueOf(to));
    if(rs.isEmpty())throw new Violation("rules_not_approved");
    // The newest rates that mean what the form says today; where all are of the old meaning a real run stops here.
-   Map<String,Object> rule=rs.stream().filter(x->oldMeaning(x).isEmpty()).findFirst().orElse(rs.getFirst());
+   Map<String,Object> sound=rs.stream().filter(x->oldMeaning(x).isEmpty()).findFirst().orElse(rs.getFirst());
+   // Rates replace older ones, never newer ones: where rates of the old meaning were approved after these, the month waits for their replacement instead of
+   // being paid with rates the hospital has given up.
+   Map<String,Object> rule=rs.stream().filter(x->((Number)x.get("ruleVersion")).longValue()>((Number)sound.get("ruleVersion")).longValue()&&!oldMeaning(x).isEmpty()).findFirst().orElse(sound);
    if(!preview)refuseOldMeaning(rule.get("countryCode"),rule.get("rules"));
    // One run uses one approved rule set. Applying the last day's rules to
    // earlier days would calculate payroll under a policy not yet effective.

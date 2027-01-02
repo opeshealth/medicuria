@@ -27,6 +27,7 @@ public class DepartmentSupplyService {
  public record Decision(Boolean approve,String note){}
  static final String SUPPLY="SUPPLY",RETURN="RETURN",TO_SETTLE="TO_SETTLE",PROPOSED="PROPOSED",SETTLED="SETTLED",LIST_UNREAD="LIST_UNREAD";
  private static final Pattern UNIT=Pattern.compile("^[A-Z0-9_]{2,32}$");
+ private static final Pattern PRODUCT=Pattern.compile("^[A-Z0-9_.-]{1,80}$");
  private static final int MOST_LINES=50;
  private final Db db;private final MedicineList medicines;private final SecondPersonService people;
  public DepartmentSupplyService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.db=db;this.people=people;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
@@ -88,7 +89,7 @@ public class DepartmentSupplyService {
  /** The batches the line settles itself with, or why a pharmacist has to. */
  private Found find(Actor a,List<MedicineCodes.Entry> list,Told t,String product,String unit,BigDecimal q){
   boolean back=RETURN.equals(t.kind());
-  if(product==null||!product.matches("[A-Z0-9_.-]{1,80}"))return waits("MEDICINE_UNKNOWN");
+  if(product==null||!PRODUCT.matcher(product).matches())return waits("MEDICINE_UNKNOWN");
   // Without the list a controlled name cannot be recognised, so nothing settles itself.
   if(list==null)return waits(medicines.connected()?LIST_UNREAD:"MEDICINE_UNKNOWN");
   MedicineCodes.Match match=MedicineCodes.match(list,product);
@@ -161,12 +162,14 @@ public class DepartmentSupplyService {
    if(l==null||l.batchId()==null)throw new Violation("malformed_request");
    sum.merge(List.of(l.batchId(),Domain.code(l.locationCode(),"invalid_code")),Domain.qty(l.quantity()),BigDecimal::add);
   }
+  List<MedicineCodes.Entry> list=medicines.entries(a); // read with no transaction open
   return db.command(a,key,"department_supply.propose",List.of(id,b),()->{
-   Map<String,Object> d=db.one("SELECT kind,return_to,quantity,state FROM "+S+"department_supplies WHERE supply_id=? FOR UPDATE",id);
+   Map<String,Object> d=db.one("SELECT kind,return_to,quantity,state,product_code FROM "+S+"department_supplies WHERE supply_id=? FOR UPDATE",id);
    if(!TO_SETTLE.equals(d.get("state")))throw new Violation("invalid_transition");
    BigDecimal said=new BigDecimal(d.get("quantity").toString()),total=sum.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add);
    if(total.compareTo(said)>0)throw new Violation("more_than_department_said",List.of(said.toPlainString()));
    if(total.compareTo(said)<0&&note==null)throw new Violation("reason_required");
+   ownMedicine(list,(String)d.get("productCode"),sum.keySet().stream().map(k->(UUID)k.get(0)).distinct().toList());
    List<Map<String,Object>> lines=new ArrayList<>();
    sum.forEach((place,q)->lines.add(m("batchId",place.get(0).toString(),"locationCode",place.get(1),"quantity",q.toPlainString())));
    lines.forEach(l->checkPlace(RETURN.equals(d.get("kind")),(String)d.get("returnTo"),Db.uuid(l.get("batchId")),(String)l.get("locationCode"),new BigDecimal((String)l.get("quantity"))));
@@ -174,6 +177,21 @@ public class DepartmentSupplyService {
    db.audit(a,key,"DEPARTMENT_SUPPLY",id,"PROPOSED",TO_SETTLE,PROPOSED,m("quantity",total.toPlainString()));
    return new Reply(200,m("supplyId",id,"state",PROPOSED));
   });
+ }
+ /**
+  * The batches are batches of the medicine the department wrote, under any of its codes. Where neither the medicines list nor the stock knows that medicine,
+  * the pharmacist says which one it is, and a second person always agrees.
+  */
+ private void ownMedicine(List<MedicineCodes.Entry> list,String product,List<UUID> batches){
+  if(product==null||batches.isEmpty())return;
+  if(list==null&&medicines.connected())throw new Violation("medicines_list_unavailable");
+  MedicineCodes.Match own=MedicineCodes.match(list,product);
+  if(own.ambiguous())return;
+  if(MedicineCodes.named(list,product)==null&&db.rows("SELECT 1 FROM "+S+"batches WHERE product_code IN ("+marks(own.codes().size())+") LIMIT 1",own.codes().toArray()).isEmpty())return;
+  for(UUID id:batches){
+   Map<String,Object> b=db.one("SELECT product_code,batch_no FROM "+S+"batches WHERE batch_id=?",id);
+   if(!own.codes().contains(b.get("productCode"))&&!MedicineCodes.match(list,(String)b.get("productCode")).codes().contains(product))throw new Violation("batch_of_another_medicine",List.of(String.valueOf(b.get("batchNo"))));
+  }
  }
  /** Enough free stock for what left; the right place for what came back. Asked at both steps, because the stock moves in between. */
  private void checkPlace(boolean back,String returnTo,UUID batch,String location,BigDecimal q){
@@ -197,7 +215,7 @@ public class DepartmentSupplyService {
   var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"department_supply.decide",List.of(id,b),()->{
    oneAtATime(a);
-   Map<String,Object> d=db.one("SELECT kind,return_to,quantity,state,proposal,proposed_by FROM "+S+"department_supplies WHERE supply_id=? FOR UPDATE",id);
+   Map<String,Object> d=db.one("SELECT kind,return_to,quantity,state,product_code,proposal,proposed_by FROM "+S+"department_supplies WHERE supply_id=? FOR UPDATE",id);
    if(!PROPOSED.equals(d.get("state")))throw new Violation("invalid_transition");
    if(!b.approve()){
     db.jdbc.update("UPDATE "+S+"department_supplies SET state='TO_SETTLE',proposal=NULL,note=NULL,proposed_by=NULL,proposed_at=NULL,row_version=row_version+1 WHERE supply_id=?",id);
@@ -210,6 +228,12 @@ public class DepartmentSupplyService {
    // No batch named: nothing says which medicine it was, so nobody closes it alone.
    if(places.isEmpty()&&a.id().equals(Db.uuid(d.get("proposedBy"))))throw new Violation("approver_must_be_independent");
    boolean both=people.check(a,ask,d.get("proposedBy"),"approver_must_be_independent",()->places.stream().map(Place::batch).toList());
+   if(both){
+    // The medicine the department wrote counts too: unknown, or controlled, it needs somebody else whatever batch was named.
+    String product=(String)d.get("productCode");
+    if(product==null||!PRODUCT.matcher(product).matches())throw new Violation("approver_must_be_independent");
+    people.neverControlled(a,ask.list(),Set.of(product),"controlled_needs_two_people");
+   }
    places.forEach(p->checkPlace(back,(String)d.get("returnTo"),p.batch(),p.location(),p.quantity()));
    BigDecimal total=places.stream().map(Place::quantity).reduce(BigDecimal.ZERO,BigDecimal::add);
    db.jdbc.update("UPDATE "+S+"department_supplies SET state='SETTLED',settled_by=?,settled_at=?,settled_quantity=?,row_version=row_version+1 WHERE supply_id=?",a.id(),db.ts(db.now()),total,id);

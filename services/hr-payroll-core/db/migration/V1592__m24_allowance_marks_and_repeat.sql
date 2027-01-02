@@ -3,7 +3,8 @@
 --    person gets, by the database and from the type, so nobody can send other ones. Allowances given before keep counting for both.
 -- 2. An allowance may repeat every month until a last day, with one approval, and may be stopped earlier by another person than the one it pays.
 -- 3. Cameroon pay rates approved when CAC, IRPP, RAV and TDL still meant something else carry no real pay run any more. The sets are not changed.
--- Apply before the HR service of the same release; the earlier service keeps working. Undo: U1592.
+-- Apply before the HR service of the same release; the earlier service cannot run Cameroon pay on it and does not know the new
+-- marks, so the HR service of this release stays when the others go back (KEEP_SERVICE in deploy.sh). Undo: U1592.
 BEGIN;
 SET LOCAL lock_timeout='15s';
 ALTER TABLE medicuria_hr.allowance_types ADD COLUMN cnps_counted boolean NOT NULL DEFAULT true;

@@ -11,7 +11,7 @@ const whole={temperature:"37",systolic:"120",diastolic:"80",heartRate:"80",respR
 const built=(over,confirmed)=>buildObservations({...whole,...over},NOW,()=>"00000000-0000-4000-8000-000000000001",null,{confirmed});
 
 test("a reading no living person can have is impossible, never confirmable",()=>{
- for(const [key,raw] of [["temperature","55"],["temperature","12"],["spo2","150"],["heartRate","400"],["systolic","301"],["diastolic","201"],["respRate","81"]]){
+ for(const [key,raw] of [["temperature","55"],["temperature","12"],["spo2","150"],["heartRate","400"],["systolic","301"],["diastolic","201"],["respRate","151"]]){
   assert.equal(impossible(key,raw),true,key+" "+raw);
   assert.equal(canConfirm(key,raw),false,key+" "+raw);
  }
@@ -22,6 +22,7 @@ test("an unusual reading a person can have is still confirmed",()=>{
   assert.equal(canConfirm(key,raw),true,key+" "+raw);
  }
  assert.equal(impossible("temperature","37,2"),false);
+ assert.equal(canConfirm("respRate","96"),true,"a newborn in distress: unusual, confirmed, never refused");
  assert.equal(canConfirm("temperature","37"),false);
 });
 test("a confirmed impossible value is refused when the readings are built; a confirmed unusual one is recorded",()=>{

@@ -917,6 +917,8 @@ swap m33-grant-sync
 migrate hr_synthetic_test
 swap hr-payroll-core
 signin_check
+# It stays: after V1592 an earlier one cannot run Cameroon pay, taxes an untaxed allowance and forgets one that repeats.
+echo "KEEP_SERVICE=hr-payroll-core" >> "$PREV_STATE"
 
 step "5/8 patient portal"
 # The new portal cannot answer a patient without V562. The login with which it hands a patient's choices on to the chart and the message service: after the

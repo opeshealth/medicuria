@@ -3422,6 +3422,21 @@ class HrPgIntegrationTest {
   assertThrows(Exception.class,()->admin.update("DELETE FROM medicuria_hr.position_headcount_plans WHERE id=?",plan));
  }
  /** V830: approved band rates from the overtime-rates register pay the worked overtime band by band, instead of the rule-set component. */
+ /** Found by the review: with newer rates of the old meaning in force, the month was paid with the rates before them and nobody was told. */
+ @Test void aMonthIsNeverPaidWithRatesTheHospitalHasReplaced(){
+  activeStaff("OLDRATE","160000");UUID first=approvedRules();
+  Map<String,Object> r=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2026-02-01"),synthRules(),"SYNTHETIC second set"))));
+  ok(payroll.decideRuleSet(rulesChecker,k(),id(r),new PayrollService.Decision(ver(r),true,null)));
+  // As approved before this release: the council surtax as a percentage of the whole pay.
+  admin.execute("SET session_replication_role=replica;UPDATE medicuria_hr.rule_sets SET rules=jsonb_set(rules,'{components}',(rules->'components')||'[{\"code\":\"CAC\",\"kind\":\"DEDUCTION\",\"type\":\"PERCENT_OF_GROSS\",\"rate\":\"0.01\"}]'::jsonb) WHERE id='"+id(r)+"';RESET session_replication_role");
+  UUID p=openPeriod();
+  assertEquals("pay_rates_old_meaning",code(()->payroll.calculate(prep,k(),p)));
+  assertEquals(List.of("CAC"),payroll.preview(prep,p).get("oldMeaning"),"the preview says so");
+  Map<String,Object> now=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2026-02-01"),synthRules(),"SYNTHETIC replacement"))));
+  ok(payroll.decideRuleSet(rulesChecker,k(),id(now),new PayrollService.Decision(ver(now),true,null)));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals(id(now),admin.queryForObject("SELECT rule_set_id FROM medicuria_hr.payroll_runs WHERE id=?",UUID.class,id(run)));assertNotEquals(first,id(now));
+ }
  @Test void overtimeIsPaidBandByBandFromTheOvertimeRatesRegister(){
   UUID monthly=activeStaff("B1","160000");
   Map<String,Object> rules=Map.of("schemaVersion",1,"currency",CUR,"rounding",Map.of("mode","HALF_UP","scale",0),"monthlyHours","160",

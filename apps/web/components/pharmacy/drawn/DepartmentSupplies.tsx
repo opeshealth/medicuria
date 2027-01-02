@@ -5,7 +5,7 @@
  * waits. A list that cannot be read is said, never taken for "nothing waits".
  */
 import {AlertTriangle,CheckCheck,Info,PackageMinus,Plus,Send,Trash2,Users,X} from "lucide-react";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {secondPersonWords} from "../../../lib/pharmacy/second-person";
@@ -31,6 +31,7 @@ const REFUSED:Record<string,[string,string]>={
  reason_required:["Write a note of at least 5 letters.","Écrivez une note d’au moins 5 lettres."],
  not_from_quarantine:["Nothing is given from a quarantine place. Choose another place.","Rien n’est donné depuis un endroit de quarantaine. Choisissez un autre endroit."],
  quarantine_place_required:["This medicine comes back to a quarantine place only.","Ce médicament ne revient que dans un endroit de quarantaine."],
+ batch_of_another_medicine:["This batch is another medicine than the one the department wrote. Choose a batch of the same medicine.","Ce lot est un autre médicament que celui écrit par le service. Choisissez un lot du même médicament."],
  insufficient_unreserved_stock:["There is not enough free stock of this batch in this place.","Il n’y a pas assez de stock libre de ce lot à cet endroit."],
  approver_must_be_independent:["Another person has to agree.","Une autre personne doit donner son accord."],
  invalid_transition:["Somebody else has just dealt with this line.","Quelqu’un d’autre vient de traiter cette ligne."]};
@@ -41,7 +42,10 @@ const amount=(r:Row)=>qty(r.quantity)+(s(r.unit)?" "+s(r.unit):"");
 /** The lines that wait, above the stock. `settled` shows the latest settled ones instead (tab Movements). */
 export function DepartmentSupplies({stock,med,record,approve,who,settled,onSettled}:{stock:Row[]|null;med:Med;record:boolean;approve:boolean;who:(id:unknown)=>string;settled?:boolean;onSettled?:()=>void}){
  const {lang,say}=useSay();const {toast}=useIo();const {date,time}=useClock();const drawer=useDrawer();const two=useSecondPerson();
- const [tick,setTick]=useState(0);const read=useRead<Supplies>("department-supplies",tick);
+ const [tick,setTick]=useState(0);const answer=useRead<Supplies>("department-supplies",tick);
+ // The last list stays while the next one is read: the pharmacist may be writing in the drawer.
+ const [read,setRead]=useState<Supplies|"failed"|null>(null);
+ useEffect(()=>{if(answer!==null)setRead(now=>answer==="failed"&&now!==null?now:answer);},[answer]);
  useAutoRefresh(()=>setTick(n=>n+1));
  if(read===null)return null;
  if(read==="failed")return settled?null:<Note tone="warn" icon={AlertTriangle}>{say("It could not be read whether a medicine given to a department still has to be settled. Trying again…","Impossible de savoir si un médicament donné à un service reste à régler. Nouvel essai en cours…")}</Note>;
@@ -54,7 +58,7 @@ export function DepartmentSupplies({stock,med,record,approve,who,settled,onSettl
     rows={rows.map(r=>[date(r.occurredAt)+" "+time(r.occurredAt),stateLabel(r.unitCode,lang)+" · "+kind(r),nameOfMedicine(r,med),amount(r),(s(r.kind)==="RETURN"?"+ ":"− ")+qty(r.settledQuantity)+(s(r.note)?" · "+s(r.note):""),r.automatic===true?say("By itself","Automatiquement"):who(r.settledBy)])}/>}</Card>;
  }
  const rows=Array.isArray(read.waiting)?read.waiting:[];
- if(!rows.length)return null;
+ if(!rows.length)return <>{drawer.node}</>;
  const title=say("To be settled: medicines of the departments","À régler : médicaments des services");
  const open=(r:Row)=>drawer.open({title:nameOfMedicine(r,med),body:s(r.state)==="PROPOSED"
   ?<DecideForm r={r} stock={stock} med={med} by={who(r.proposedBy)} done={done}/>

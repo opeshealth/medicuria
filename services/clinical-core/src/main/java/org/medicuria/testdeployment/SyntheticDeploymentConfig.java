@@ -95,6 +95,8 @@ public final class SyntheticDeploymentConfig implements InstallationProfile {
   String url=need(env,"MEDICURIA_TEST_DB_URL","database_missing");
   var m=JDBC.matcher(url);
   if(!m.matches())throw no("database_url_invalid");
+  // The server's answer to a refused row would carry its values into the log.
+  if(!url.contains("?"))url+="?logServerErrorDetail=false";
   String db=m.group(3).toLowerCase(Locale.ROOT);
   if(!(db.contains("synthetic")||db.contains("test")))throw no("database_not_synthetic");
   for(String bad:List.of("prod","live","postgres"))if(db.contains(bad))throw no("database_not_synthetic");

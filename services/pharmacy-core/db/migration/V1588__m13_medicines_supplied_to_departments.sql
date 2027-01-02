@@ -66,8 +66,10 @@ BEGIN
   IF OLD.state <> 'PROPOSED' OR (NEW.proposed_by,NEW.proposal) IS DISTINCT FROM (OLD.proposed_by,OLD.proposal) THEN
    RAISE EXCEPTION 'only what was proposed is settled' USING ERRCODE = '23514';
   END IF;
-  -- A proposal that names no batch says nothing about the medicine, so it always needs somebody else.
-  NEW.single_person_allowed := jsonb_array_length(NEW.proposal) > 0
+  -- A proposal that names no batch says nothing about the medicine, so it always needs somebody else. So does a line without a medicine code, and one
+  -- whose own medicine is or was controlled, whatever batch was named.
+  NEW.single_person_allowed := jsonb_array_length(NEW.proposal) > 0 AND NEW.product_code IS NOT NULL
+   AND NOT medicuria_pharmacy.medicine_needs_two(NEW.cell_id,NEW.facility_id,NEW.product_code)
    AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(NEW.proposal) p WHERE medicuria_pharmacy.batch_needs_two(NEW.cell_id,NEW.facility_id,(p->>'batchId')::uuid))
    AND NOT medicuria_pharmacy.second_person_required(NEW.cell_id,NEW.facility_id,'STOCK');
  ELSE NEW.single_person_allowed := NULL;

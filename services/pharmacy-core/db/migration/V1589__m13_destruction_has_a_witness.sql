@@ -5,7 +5,7 @@
 --    known to destroy nothing (a count, a loss, a correction) or the medicine goes back to its supplier. A reason a hospital invented counts as a
 --    destruction: a witness too many is better than none.
 -- 3. The service says on the row whether the medicine is or ever was controlled (it also knows the medicines of the fixed list by their name). The database
---    asks its own rules again, under every code checked for the medicine, and refuses an approval that was not looked at or has no witness.
+--    asks its own rules again, under every code checked for the medicine, and refuses an approval without a witness.
 -- 4. A stock count is no way around it: a count whose reason is damage, expiry or destruction is not approved for a controlled medicine.
 -- Only what is approved from now on is checked. Earlier movements keep an empty witness: nobody is written in afterwards.
 -- Undo: undo/U1589__m13_destruction_has_a_witness.sql.
@@ -46,10 +46,8 @@ BEGIN
   IF OLD.status = 'APPROVED' THEN RETURN NEW; END IF; -- guard_movement refuses every later change
  END IF;
  IF NOT medicuria_pharmacy.movement_destroys(NEW.cell_id,NEW.facility_id,NEW.movement_id,NEW.movement_type,NEW.return_outcome,NEW.reason_code) THEN RETURN NEW; END IF;
- IF NEW.controlled_medicine IS NULL THEN
-  RAISE EXCEPTION 'a destruction is approved only after the medicine was checked' USING ERRCODE = '23514';
- END IF;
- IF medicuria_pharmacy.batch_ever_controlled(NEW.cell_id,NEW.facility_id,NEW.batch_id) THEN NEW.controlled_medicine := true; END IF;
+ -- A service of before this file does not write the mark: the rules of the database then answer alone.
+ NEW.controlled_medicine := coalesce(NEW.controlled_medicine,false) OR medicuria_pharmacy.batch_ever_controlled(NEW.cell_id,NEW.facility_id,NEW.batch_id);
  IF NEW.controlled_medicine AND NEW.witness_id IS NULL THEN
   RAISE EXCEPTION 'a controlled medicine is destroyed only in front of a witness' USING ERRCODE = '23514';
  END IF;

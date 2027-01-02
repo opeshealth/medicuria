@@ -27,7 +27,7 @@ public class DepartmentSupplyApi {
  }
  private static ResponseEntity<Object> out(Reply r){return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());}
  private static <T> T req(T body){if(body==null)throw new Violation("malformed_request");return body;}
- private static final Set<String> UNPROCESSABLE=Set.of("more_than_department_said","reason_required","quarantine_place_required","not_from_quarantine");
+ private static final Set<String> UNPROCESSABLE=Set.of("more_than_department_said","reason_required","quarantine_place_required","not_from_quarantine","batch_of_another_medicine");
  @ExceptionHandler(Violation.class)
  public ResponseEntity<Map<String,Object>> refused(Violation v){
   return ResponseEntity.status(UNPROCESSABLE.contains(v.code())?HttpStatus.UNPROCESSABLE_ENTITY:Platform.Errors.status(v.code())).header("Cache-Control","no-store").body(Map.of("error",v.code(),"details",v.details()));

@@ -41,7 +41,7 @@ class DepartmentSupplyPgIntegrationTest {
   @Bean PharmacyModuleGate gate(){return new PharmacyModuleGate(ENV);}
   @Bean FakeList medicineList(){return new FakeList();}
  }
- @Autowired ConfigService config;@Autowired MedicineOpeningService opening;@Autowired DepartmentSupplyService supplies;@Autowired FakeList medicines;
+ @Autowired ConfigService config;@Autowired MedicineOpeningService opening;@Autowired DepartmentSupplyService supplies;@Autowired SecondPersonService people;@Autowired FakeList medicines;
 
  static final String P="medicuria_pharmacy.",HEAD_LINE="Medicine code*;Medicine (for reading, not loaded);Unit*;Batch / lot number*;Expiry date (DD/MM/YYYY)*;Quantity*;Unit cost;Location*;Note\r\n";
  UUID cell,fac;Actor system,head,director,pharmacist,both;String idB;
@@ -124,6 +124,32 @@ class DepartmentSupplyPgIntegrationTest {
   assertEquals(10,onHand("LOT-B","MAIN"));
   supplies.decide(head,k(),event,new Decision(true,null));
   assertEquals(8,onHand("LOT-B","MAIN"));
+ }
+ /** Found by the review: the batch of another medicine could be named, which also let one person settle a controlled medicine. */
+ @Test void onlyABatchOfTheSameMedicineIsNamedAndOnePersonNeverSettlesAControlledOne(){
+  UUID asked=UUID.fromString(((Map<?,?>)people.change(head,k(),"stock",new SecondPersonService.Change(false,0L,"There is one pharmacist here")).body()).get("requestId").toString());
+  people.answer(director,k(),asked,new SecondPersonService.Answer(true));
+  for(String key:List.of(idB,"SYN_MED_B")){
+   var made=config.propose(head,k(),"PRODUCT_CONTROL",new ConfigService.Propose(key,Map.of("controlled",true,"witnessRequired",true,"maxDispenseQuantity","10","unit","AMPOULE"),"synthetic test citation"));
+   config.review(director,k(),UUID.fromString(((Map<?,?>)made.body()).get("configId").toString()),new ConfigService.Review(true,null));
+  }
+  UUID controlled=k(),plain=k(),unknown=k(),named=k();
+  supplies.told(system,supply(controlled,"SYN_MED_B","AMPOULE","2"));
+  assertEquals("batch_of_another_medicine",refused(()->supplies.propose(both,k(),controlled,from(batch("LOT-LATE"),"MAIN","2",null))));
+  supplies.told(system,supply(plain,"SYN_MED_A","BOX","30"));
+  assertEquals("batch_of_another_medicine",refused(()->supplies.propose(both,k(),plain,from(batch("LOT-B"),"MAIN","2","The rest was given before"))));
+  // One person settles an ordinary medicine alone where the hospital says so.
+  supplies.propose(both,k(),plain,from(batch("LOT-LATE"),"MAIN","20","Ten boxes came from the donation"));
+  supplies.decide(both,k(),plain,new Decision(true,null));
+  assertEquals(0,onHand("LOT-LATE","MAIN"));
+  // A medicine nobody knows: the pharmacist says which batch it was, and somebody else agrees.
+  supplies.told(system,supply(unknown,"NOT_IN_THE_LIST","BOX","1"));supplies.propose(both,k(),unknown,from(batch("LOT-SOON"),"MAIN","1",null));
+  supplies.decide(both,k(),unknown,new Decision(true,null));
+  assertEquals(3,onHand("LOT-SOON","MAIN"));
+  supplies.told(system,supply(named,null,"BOX","1"));supplies.propose(both,k(),named,from(batch("LOT-SOON"),"MAIN","1",null));
+  assertEquals("approver_must_be_independent",refused(()->supplies.decide(both,k(),named,new Decision(true,null))));
+  supplies.decide(head,k(),named,new Decision(true,null));
+  assertEquals(2,onHand("LOT-SOON","MAIN"));
  }
  @Test void whatComesBackGoesToQuarantineInItsBatchOrWaitsForACount(){
   supplies.told(system,supply(k(),"SYN_MED_A","BOX","3"));

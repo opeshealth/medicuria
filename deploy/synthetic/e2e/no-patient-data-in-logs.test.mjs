@@ -83,9 +83,11 @@ test("every database address of the services asks for no row values in an error"
   let addresses = 0;
   for (const file of files) for (const line of text(file).split("\n")) {
     if (/^\s*#/.test(line) || line.includes("sed -n")) continue; // a comment, or a script that reads the backup list
-    for (const [address] of line.matchAll(/jdbc:postgresql:\/\/(?:\{\{.*?\}\}|[^\s"'])*/g)) { addresses++; assert.match(address, /[?&]logServerErrorDetail=false$/, `${file}: ${address}`); }
+    for (const [address] of line.matchAll(/jdbc:postgresql:\/\/(?:\{\{.*?\}\}|[^\s"'])*/g)) { addresses++; if (line.includes("MEDICURIA_TEST_DB_URL")) continue; assert.match(address, /[?&]logServerErrorDetail=false$/, `${file}: ${address}`); }
   }
   assert.ok(addresses >= 37, `only ${addresses} addresses found`);
+  // clinical-core adds it itself: the version before refuses an address with an option, and has to start after going back.
+  assert.match(text("services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticDeploymentConfig.java"), /url\+="\?logServerErrorDetail=false"/);
   // Two addresses are made in the code: backups (the list of targets is also read by scripts) and the nutrition delivery.
   for (const file of ["reliability-core/src/main/java/org/medicuria/reliability/BackupConfig.java", "clinical-core/src/main/java/org/medicuria/events/nutrition/NutritionDeliveryMain.java"])
     assert.match(text("services/" + file), /setProperty\("logServerErrorDetail","false"\)/, file);

@@ -224,7 +224,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   const iso=facilityInputToIso(at||facilityNowInput());
   if(!iso){setPhase("invalid");return;}
   const bounds:[string,string,number,number,string,string][]=[
-   [vitals.rr,"RESPIRATORY_RATE",POSSIBLE.respRate.min,POSSIBLE.respRate.max,"/min",lang==="fr"?"Fréquence respiratoire (0–80 /min)":"Respiratory rate (0–80 /min)"],
+   [vitals.rr,"RESPIRATORY_RATE",POSSIBLE.respRate.min,POSSIBLE.respRate.max,"/min",lang==="fr"?"Fréquence respiratoire (0–150 /min)":"Respiratory rate (0–150 /min)"],
    [vitals.spo2,vitals.onO2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",0,100,"%",lang==="fr"?"SpO2 (0–100 %)":"SpO2 (0–100 %)"],
    [vitals.sbp,"BP_SYSTOLIC",20,300,"mmHg",lang==="fr"?"PA systolique (20–300 mmHg)":"Systolic BP (20–300 mmHg)"],
    [vitals.dbp,"BP_DIASTOLIC",10,POSSIBLE.diastolic.max,"mmHg",lang==="fr"?"PA diastolique (10–200 mmHg)":"Diastolic BP (10–200 mmHg)"],

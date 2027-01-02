@@ -414,6 +414,15 @@ final class NotificationRoleRecipientPgTest {
   var all=ids(s.inbox(as(doctor,"m37:inbox"),null,null,50));
   assertEquals(2,all.size());assertTrue(all.containsAll(List.of(second,other)),"the newest message of each event");
   assertEquals(2,s.inbox(as(doctor,"m37:inbox"),null,null,2).size(),"a page is filled up");
+  // Page by page, an older reminder never comes back on a later page (found by the review).
+  List<UUID> paged=new ArrayList<>();String at=null;UUID last=null;
+  for(var page=s.inbox(as(doctor,"m37:inbox"),null,null,1);!page.isEmpty();page=s.inbox(as(doctor,"m37:inbox"),at,last,1)){
+   var row=page.getFirst();last=(UUID)row.get("item_id");paged.add(last);
+   at=((java.sql.Timestamp)row.get("created_at")).toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString();
+   assertTrue(paged.size()<5);
+  }
+  assertEquals(2,paged.size());assertFalse(paged.contains(first));
+  assertEquals(1,s.inbox(as(doctor,"m37:inbox"),null,null,1,first).size(),"its own address still opens it");
   assertEquals(2,copies().size(),"one copy for each event");
  }
 

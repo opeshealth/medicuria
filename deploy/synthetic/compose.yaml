@@ -214,7 +214,8 @@ services:
       MEDICURIA_TEST_ISSUER_KID: synthetic-test-issuer-1
       MEDICURIA_TEST_DATA_KEY_ID: synthetic-test-key-1
       MEDICURIA_TEST_ROSTER_FILE: /run/medicuria/roster.txt
-      MEDICURIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false
+      # Without an option: an earlier clinical-core refuses one and could not be put back. The service adds logServerErrorDetail=false itself.
+      MEDICURIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
       MEDICURIA_TEST_DB_USER: medicuria_clinical_runtime
       # The bed projection worker starts with clinical-core. Its password arrives in service.env.
       MEDICURIA_OUTBOX_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false

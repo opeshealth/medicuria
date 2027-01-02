@@ -1652,6 +1652,7 @@ public final class StockOfficeService {
    if(confirms)ShortDatedDelivery.release(ShortDatedDelivery.CONFIRMS,(UUID)line.getFirst().get("short_dated_approved_by"),a.actor());
    UUID item=(UUID)h.get("stock_item_id");String lot=(String)h.get("lot_code"),bin=(String)h.get("bin_code");
    long qty=num(h.get("quantity"));
+   AverageCost.lock(jdbc,a.cell(),a.facility(),item); // before the balance, as a delivery does
    var bal=jdbc.queryForList("SELECT on_hand,held,version FROM medicuria_operations.stock_balances "
     +"WHERE item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",item,lot,bin);
    if(bal.size()!=1)throw new WorkflowViolation("stock_balance_not_found");

@@ -41,10 +41,11 @@ export const CONFIRMABLE=Object.freeze(["systolic","diastolic","heartRate","resp
 /**
  * The readings no living person can have (launch test T1: a temperature of 55 was recorded once "confirmed"). Limits of the body and of the
  * instruments, the same in every hospital, so not settings; the service refuses the same figures (PossibleVitals.java). Between these limits
- * and the typing-error range a value is unusual and can be confirmed: a pulse of 0 in an arrest, a temperature of 26 after a night outside.
+ * and the typing-error range a value is unusual and can be confirmed: a pulse of 0 in an arrest, a temperature of 26 after a night outside,
+ * a newborn in distress who breathes 96 times a minute.
  */
 /** @type {Readonly<Record<string,{min:number,max:number}>>} */
-export const POSSIBLE=Object.freeze({temperature:{min:20,max:45},systolic:{min:0,max:300},diastolic:{min:0,max:200},heartRate:{min:0,max:300},respRate:{min:0,max:80},spo2:{min:0,max:100}});
+export const POSSIBLE=Object.freeze({temperature:{min:20,max:45},systolic:{min:0,max:300},diastolic:{min:0,max:200},heartRate:{min:0,max:300},respRate:{min:0,max:150},spo2:{min:0,max:100}});
 /** Whether a typed vital sign is a number no living person can have. An empty or unreadable entry is not judged here. */
 export function impossible(key,raw){
  const p=POSSIBLE[key],s=String(raw??"").trim().replace(",",".");

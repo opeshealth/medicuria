@@ -75,7 +75,7 @@ paths:
         '403': {description: permission_denied}
         '404': {description: not_found}
         '409': {description: 'invalid_transition, insufficient_unreserved_stock, idempotency_collision'}
-        '422': {description: 'more_than_department_said, reason_required, quarantine_place_required, not_from_quarantine'}
+        '422': {description: 'more_than_department_said, reason_required, quarantine_place_required, not_from_quarantine, batch_of_another_medicine'}
   /api/v1/pharmacy/department-supplies/{supplyId}/decision:
     post:
       operationId: decideDepartmentSupply
