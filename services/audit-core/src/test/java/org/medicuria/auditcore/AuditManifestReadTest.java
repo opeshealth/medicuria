@@ -39,7 +39,7 @@ class AuditManifestReadTest {
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V001__m34_audit_provenance_evidence.sql",
      "V002__m34_attested_envelope_and_chain_guards.sql","V003__m34_evidence_admission_integrity.sql",
-     "V008__m34_local_sealing.sql"})
+     "V008__m34_local_sealing.sql","V009__m34_activity_log.sql","V012__m34_who_reviews_exports_holds_and_retention.sql"})
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_audit_runtime","m34-ci-only");

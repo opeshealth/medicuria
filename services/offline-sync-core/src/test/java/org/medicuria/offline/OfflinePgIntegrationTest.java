@@ -665,7 +665,7 @@ class OfflinePgIntegrationTest {
   assertEquals("enrollment_checker_must_be_independent",code(()->verify(one,id(own),enrollCode(own))));
   Map<String,Object> boss=body(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-sp-3","Ward tablet",nurse.id(),60,100))));
   assertEquals("enrollment_checker_must_be_independent",code(()->verify(maker,id(boss),enrollCode(boss))),"no use of it for whoever switched it off");
-  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.devices SET single_person_allowed=true WHERE id=?",id(own)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.devices SET single_person_allowed=NOT single_person_allowed WHERE id=?",id(own)));
  }
  /** V009: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
  @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){

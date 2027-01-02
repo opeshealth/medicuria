@@ -671,7 +671,7 @@ class AnalyticsPgIntegrationTest {
  @Test void theWorkerRunsDueSchedulesOfEveryFacilityOnce(){
   Fac f2=new Fac(cell,UUID.randomUUID());
   for(Fac f:List.of(f1,f2)){
-   approvedMetric(f,"bed.occupancy","OPERATIONS","PERCENT",occupancyDef(),5);
+   bedsAndMetric(f);
    ok(reports.schedule(f.maker,k(),approvedReport(f,"ops.daily",Perm.READ_OPERATIONS,"bed.occupancy"),new ScheduleRequest(60,1)));
   }
   ReportWorker worker=new ReportWorker(reports,60000);

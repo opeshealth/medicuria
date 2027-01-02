@@ -1215,8 +1215,9 @@ paths:
         both null when it cannot be read; `host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`). Answers
         200 while the database is down too, with `database.reachable` false and null counts in `errors`. Each entry of `services` holds `lastUpAt`,
         the last good answer seen since this service started, null when none was seen. `automaticRestart` (boolean) is there only when the installation
-        gives the restart rule of the containers. `failures` is there only when the watch on the server (error-watch.sh) is installed. It holds `checkedAt`,
-        `running`, `count` in 24 hours and `kinds` (service, version, type, place, count, firstAt, lastAt); never a message of a failure.
+        gives the restart rule of the containers. `failures` is there only when the watch on the server (error-watch.sh) is installed. It holds
+        `checkedAt`, `running`, `count` in 24 hours and `kinds` (service, version, type, place, count, firstAt, lastAt); never a message of a
+        failure.
       x-permission: m40:server_health_read
       responses:
         '401':

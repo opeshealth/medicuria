@@ -98,7 +98,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
                  "`host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`). "
                  "Answers 200 while the database is down too, with `database.reachable` false and null counts in `errors`. Each entry of `services` holds `lastUpAt`, "
                  "the last good answer seen since this service started, null when none was seen. `automaticRestart` (boolean) is there only when the installation gives "
-                 "the restart rule of the containers.")
+                 "the restart rule of the containers. `failures` is there only when the watch on the server (error-watch.sh) is installed. It holds "
+                 "`checkedAt`, `running`, `count` in 24 hours and `kinds` (service, version, type, place, count, firstAt, lastAt); never a message of a "
+                 "failure.")
     if op == "backupSchedule":
         desc += (" `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand can use the same one; "
                  "it is null when automatic backups are not set up. `runs` holds the newest run started by hand of each database, as in GET /backup-runs/{id}.")

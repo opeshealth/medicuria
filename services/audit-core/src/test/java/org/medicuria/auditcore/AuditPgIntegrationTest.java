@@ -29,6 +29,7 @@ class AuditPgIntegrationTest {
  private DriverManagerDataSource ds(String user,String password){
   return new DriverManagerDataSource(System.getenv("MEDICURIA_AUDIT_TEST_JDBC_URL"),user,password);
  }
+ private JdbcTemplate runtimeJdbc;
  private Actor actor(UUID id,String permission){return new Actor(id,CELL,FAC,Set.of(permission));}
  private static Map<String,Object> body(AuditStore.Reply r){
   @SuppressWarnings("unchecked")Map<String,Object> b=(Map<String,Object>)r.body();return b;
@@ -59,7 +60,8 @@ class AuditPgIntegrationTest {
   // These tests stand in for an outside proof publisher, so this hospital has switched local sealing off.
   localSealing(1,false);
   var runtime=ds("medicuria_audit_runtime","m34-ci-only");
-  store=new AuditStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
+  runtimeJdbc=new JdbcTemplate(runtime);   // one connection for both, as in the service: the scope of a transaction lives on it
+  store=new AuditStore(runtimeJdbc,JsonMapper.builder().build(),
    new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_audit_runtime");
   ingest=actor(INGESTOR,"m34:ingest");read=actor(INGESTOR,"m34:read");
   search=actor(INGESTOR,"m34:search");timeline=actor(INGESTOR,"m34:timeline");
@@ -121,7 +123,7 @@ class AuditPgIntegrationTest {
    "UPDATE medicuria_audit.stream_heads SET last_hash=? WHERE stream_id=?","f".repeat(64),stream));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_audit.evidence_events WHERE id=?",id(first)));
-  assertEquals(14,admin.queryForObject(
+  assertEquals(15,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_audit' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -341,7 +343,7 @@ class AuditPgIntegrationTest {
    @Override public boolean held(UUID cell,UUID facility,List<String> asked){if(held.get()==null)throw new IllegalStateException("away");return held.get();}
    @Override public void note(UUID cell,UUID facility,List<String> asked){}
   });
-  var jobs=new ReviewJobs(store,new JdbcTemplate(ds("medicuria_audit_runtime","m34-ci-only")),holders);
+  var jobs=new ReviewJobs(store,runtimeJdbc,holders);
   var boss=actor(key(),"m34:activity_all");
   assertEquals("BY_RIGHT",jobs.settings(boss).get("jobs"));
   assertEquals("invalid_review_jobs",assertThrows(Problem.class,()->jobs.change(boss,key(),new ReviewJobs.Change("JOB_CLEANER",0,"Synthetic reason"))).code());

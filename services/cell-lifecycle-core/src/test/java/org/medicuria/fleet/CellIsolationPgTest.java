@@ -93,6 +93,9 @@ class CellIsolationPgTest {
   ok(releases.startRollout(ops,k(),new ReleaseService.RolloutRequest(id(m),List.of(List.of(src[1])))));
   Map<String,Object> cfg=body(ok(fleet.createConfig(cm,k(),src[1],new FleetService.ConfigRequest(Map.of("log_level","info"),"initial config"))));
   ok(fleet.decideConfig(cc,k(),id(cfg),new FleetService.ConfigDecision(ver(cfg),true,null)));
+  // A second-person rule switched off by two people: the setting, its history and the request each get a row.
+  var settings=new FacilitySettings(db);var off=new FacilitySettings.Change(0,0L,"One technician on site");
+  ok(settings.change(cm,k(),"release_needs_second_person",off));ok(settings.change(cc,k(),"release_needs_second_person",off));
  }
  record Rel(String name,String kind,boolean rls,boolean force,boolean ownedByRuntime,List<String> cols,List<String> pk){}
  List<Rel> relations(){
