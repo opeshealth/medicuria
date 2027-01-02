@@ -173,6 +173,7 @@ final class OperationsDomainEffects {
      "shift_until>clock_timestamp() AND valid_until>clock_timestamp()",
      Long.class,item.cell(),item.facility(),driver);
     if(onShift==null||onShift!=1)throw new WorkflowViolation("driver_shift_not_authorized");
+    TransportVehicleDeparture.free(jdbc,item.cell(),item.facility(),jdbc.queryForObject("SELECT fields->>'plate' FROM medicuria_operations.items WHERE id=?",String.class,vehicle),item.id());
     update(jdbc,"INSERT INTO medicuria_operations.transport_assignments "+
      "(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref,transfer_kind) VALUES(?,?,?,?,?,?,?,?)",
      item.cell(),item.facility(),item.id(),vehicle.toString(),str(item,"driverRef"),

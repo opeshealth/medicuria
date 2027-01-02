@@ -46,6 +46,15 @@ final class TransportVehicleDeparture {
   if(why.length()<3||why.length()>500)throw new WorkflowViolation(refusal+"_reason");
   return new Ground(typed,refusal,why);
  }
+ /**
+  * One vehicle has one open trip, whichever page sent it (V1994): refuses a vehicle that is reserved by a trip of the working screen or the phone, or out on
+  * a trip of the drawn register. except: the trip itself or the assignment it starts from. PostgreSQL holds the rule and a lock on the vehicle until the
+  * transaction ends, so the second of two dispatchers waits here and is refused. Never a setting, and an emergency has no way out: the vehicle is not there.
+  */
+ static void free(JdbcTemplate jdbc,UUID cell,UUID facility,String registration,UUID except){
+  if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.m25_vehicle_on_trip(?,?,?,?)",Boolean.class,cell,facility,registration,except)))
+   throw new WorkflowViolation("vehicle_on_trip");
+ }
  /** A trip of the working screen or the phone leaves: the vehicle is the record named at the assignment. Any priority but ROUTINE, and none at all, is an emergency. */
  static Ground ofTrip(JdbcTemplate jdbc,OperationWorkflow.Item trip){
   var plate=jdbc.queryForList("SELECT i.fields->>'plate' FROM medicuria_operations.items i JOIN "+S+"assignments t ON i.id::text=t.vehicle_ref AND i.cell_id=t.cell_id AND i.facility_id=t.facility_id "

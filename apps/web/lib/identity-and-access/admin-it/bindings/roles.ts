@@ -19,7 +19,9 @@ export const ROLES:Binding={
   if(!p.ok)return p;
   return {ok:true,missing:life?undefined:["The described roles that wait for a decision could not be read: only the hospital’s jobs are shown.","Les rôles décrits en attente de décision n’ont pas pu être lus : seuls les postes de l’hôpital sont affichés."],
    items:[...p.items,...(life?.roles??[]).filter(d=>s(d.status)!=="SUPERSEDED").map(d=>({...d,_def:true}))]};},
- create:{check:v=>roleCode(v.name).length>=2&&s(v.can).trim()?null:"name",
+ create:{about:["This describes a role for another person to approve. It gives nobody any right: a job that gives rights is made under Other forms.",
+   "Ceci décrit un rôle qu’une autre personne approuve. Il ne donne aucun droit : un poste qui donne des droits se crée sous Autres formulaires."],
+  check:v=>roleCode(v.name).length>=2&&s(v.can).trim()?null:"name",
   run:async v=>wfPost("role|"+roleCode(v.name)+"|"+s(v.can).length,"roles",{roleCode:roleCode(v.name),name:s(v.name).trim().slice(0,120),
    permissions:s(v.can).trim().slice(0,2000),scope:s(v.scope).split("|")[0].trim().slice(0,40)||"Department",
    limits:s(v.limit).trim().slice(0,2000)||undefined})},

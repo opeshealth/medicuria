@@ -146,11 +146,13 @@
       "files": [
         "apps/web/components/support-clinics/connections-18.ts",
         "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
-        "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java"
+        "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/ReportWorker.java"
       ],
       "tests": [
         "tests/m28_analytics_frontend.test.mjs",
-        "services/analytics-core/src/test/java/org/medicuria/analytics/AnalyticsPgIntegrationTest.java"
+        "services/analytics-core/src/test/java/org/medicuria/analytics/AnalyticsPgIntegrationTest.java",
+        "tests/finance_handoffs_reach_a_screen.test.mjs"
       ],
       "left": [
         "An older version is still in the code: apps/web/components/analytics/Reports.tsx",

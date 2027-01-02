@@ -152,7 +152,7 @@ function Gate({list,t,lang,children}:Shared&{list:List;children:ReactNode}){
 function StateBadge({lang,code}:{lang:Locale;code:unknown}){return <Badge tone={statusTone(code)}>{word(lang,code)}</Badge>;}
 function DataTable({caption,head,rows,render,selectedId,onSelect,idKey,nameKey,empty,t}:{caption:string;head:string[];rows:Row[];render:(r:Row)=>ReactNode[];
  selectedId?:string;onSelect?:(r:Row)=>void;idKey:string;nameKey?:string;empty?:string;t:Dict}){
- const pick:Column<Row>[]=onSelect?[{key:"select",label:t.select,render:r=><button type="button" className="button-secondary" aria-haspopup="dialog"
+ const pick:Column<Row>[]=onSelect?[{key:"select",label:t.select,render:r=><button type="button" className="button-secondary" aria-haspopup="dialog" data-record-id={str(r[idKey])}
   aria-label={nameKey?t.select+" "+str(r[nameKey]):undefined} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{t.select}</button>}]:[];
  const columns:Column<Row>[]=[...pick,...head.map((label,i)=>({key:"c"+i,label,render:(r:Row)=>render(r)[i]}))];
  return <WorklistTable caption={caption} columns={columns} rows={rows} rowKey={r=>str(r[idKey])}

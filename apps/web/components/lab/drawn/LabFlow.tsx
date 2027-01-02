@@ -629,10 +629,17 @@ export function resultLine(r:Row,testNames:(c:unknown)=>string,lang:Lang){return
 const rangeText=(r:Row,lang:Lang)=>r.referenceLower!=null||r.referenceUpper!=null?[s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"),populationText(r,lang,["referenceSex","referenceAgeFromDays","referenceAgeToDays"])].filter(Boolean).join(" · "):"";
 /** The reason of a correction in the drawn words; any other stored code is read as words. */
 const amendWhy=(code:unknown,lang:Lang)=>{const x=AMEND.find(([en])=>asCode(en)===s(code));return x?L(lang)(x[0],x[1]):plainCode(s(code),lang);};
-function Flag({r}:{r:Row}){const {lang}=useLab();const v=s(r.interpretation);if(!v||v==="NOT_EVALUATED")return null;return <span className={v.startsWith("CRITICAL")?pages.red:undefined}> · {stateLabel(v,lang)}</span>;}
+/** The service's judgement beside a value: critical in red, outside the normal range always marked with its letter. A number without a normal range says so. */
+function Flag({r}:{r:Row}){
+ const {lang}=useLab();const v=s(r.interpretation);
+ if(!v||v==="NOT_EVALUATED")return r.valueKind==="QUANTITY"?<span data-no-range=""> · {L(lang)("No normal range is set for this patient","Aucun intervalle normal défini pour ce patient")}</span>:null;
+ if(v.startsWith("CRITICAL"))return <span className={pages.red}> · {stateLabel(v,lang)}</span>;
+ const letter=flagLetters(r);
+ return letter?<> <span className={pages.pill+" "+pages.warn} data-outside-range={letter}>{letter} · {stateLabel(v,lang)}</span></>:<span> · {stateLabel(v,lang)}</span>;
+}
 /** Said to the person who validates or releases: no critical limit was compared with this value, so no critical alert follows. In the laboratory every
  * such line is red, also "no critical limit is set": a dangerous value then reaches the doctor only when the laboratory marks it. */
-function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang);return g&&<small className={pages.red} data-critical-gap="">{g.words}</small>;}
+function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang,true);return g&&<small className={pages.red} data-critical-gap="">{g.words}</small>;}
 /** The laboratory marks a result critical itself, with the reason: a result in words is never compared with a limit. The doctor is told at once. */
 function MarkCritical({r}:{r:Row}){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const id="lv-crit-"+s(r.resultId);

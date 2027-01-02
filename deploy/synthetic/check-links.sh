@@ -11,6 +11,8 @@ cd "$(dirname "$0")" || exit 2
 export MSYS_NO_PATHCONV=1
 PROJECT=${MEDICURIA_SYNTHETIC_PROJECT:-medicuria-synthetic}
 missing=0
+# For every database session of this script: the server itself refuses any change in it.
+READONLY='-c default_transaction_read_only=on'
 container() { docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -n1; }
 lacks() { echo "MISSING  $1"; echo "         $2"; missing=$((missing + 1)); }
 
@@ -37,7 +39,7 @@ answers() {
   ask_jobs="BEGIN READ ONLY; SET LOCAL ROLE medicuria_identity_grant_feed_reader; SELECT set_config('medicuria.cell',:'cell',true),set_config('medicuria.facility',:'cell',true);
 SELECT medicuria_identity.any_pharmacy_job_held(:'cell'::uuid,:'cell'::uuid,ARRAY['JOB_PHARMACIST']); ROLLBACK;"
   { docker exec "$id" sh -c '. /run/medicuria/service.env; p=MEDICURIA_M13_STAFF_IDENTITY_; for v in DB_URL DB_USER DB_PASSWORD CELL_ID; do eval "x=\${$p$v:-}"; printf "%s\n" "$x"; done' </dev/null 2>/dev/null; echo "$ask_jobs"; } |
-    docker exec -i "$pg" sh -c 'IFS= read -r url; IFS= read -r user; IFS= read -r PGPASSWORD; IFS= read -r cell; [ -n "$url" ] && [ -n "$cell" ] || exit 1
+    docker exec -i -e PGOPTIONS="$READONLY" "$pg" sh -c 'IFS= read -r url; IFS= read -r user; IFS= read -r PGPASSWORD; IFS= read -r cell; [ -n "$url" ] && [ -n "$cell" ] || exit 1
       export PGPASSWORD PGCONNECT_TIMEOUT=10; at=${url#*//}; db=${at#*/}; db=${db%%\?*}; at=${at%%/*}; port=${at##*:}; [ "$port" != "$at" ] || port=5432
       exec psql -X -w -v ON_ERROR_STOP=1 -v cell="$cell" -qAt -h "${at%%:*}" -p "$port" -U "$user" -d "$db" -f -' >/dev/null 2>&1 ||
     lacks "The pharmacy cannot ask who holds a job: a pick of jobs that nobody holds is not refused" "run identity-init again, then recreate pharmacy-core"
@@ -95,7 +97,6 @@ id=$(container programmes-core)
 
 # Lists of receivers on which nobody works here now: the same rule as NotificationDeliveryService.listRoleRoutes. Two databases;
 # the server itself refuses any change in these sessions.
-READONLY='-c default_transaction_read_only=on'
 PG=${MEDICURIA_SYNTHETIC_PG:-}
 if [ -z "$PG" ]; then for x in pg-b pg-a postgres; do
   id=$(container "$x"); [ -n "$id" ] || continue

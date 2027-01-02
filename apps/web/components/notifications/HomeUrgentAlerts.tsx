@@ -10,11 +10,11 @@ import {notificationHref} from "../../lib/notification-links";
  * One that was only read stays here until it is acknowledged. Opening leads to that very message, where it is read, acknowledged, and its own page opened.
  * That never closes the clinical follow-up. `href` is the whole list, for the alerts that do not fit here.
  */
-export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
+export function HomeUrgentAlerts({lang,href,shownElsewhere}:{lang:"en"|"fr";href:string;/** Messages whose matter this home already shows in its own alert. */shownElsewhere?:(ref:string|null)=>boolean}){
  const inbox=useM37Inbox(),fr=lang==="fr";
- // A list that could not be read is read again by itself, so the line goes away when the service answers.
- useAutoRefresh(inbox.reload,inbox.phase==="failed");
- const urgent=inbox.items.filter(x=>x.critical&&!x.acked);
+ // Read again on the common beat of the page: a new alert appears by itself, and a failed read goes away when the service answers.
+ useAutoRefresh(inbox.reload,inbox.phase!=="denied");
+ const urgent=inbox.items.filter(x=>x.critical&&!x.acked&&!shownElsewhere?.(x.ref??null));
  if(inbox.phase==="failed")return <p role="status">{fr?"Les alertes urgentes n’ont pas pu être lues. Ouvrez Notifications.":"The urgent alerts could not be read. Open Notifications."}</p>;
  if(!urgent.length)return null;
  const more=urgent.length-3,open=fr?"Ouvrir":"Open";

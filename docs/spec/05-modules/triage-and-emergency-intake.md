@@ -29,6 +29,7 @@ Receives walk-in and emergency patients, records the triage assessment and prior
 - A patient marked as deceased gets no new arrival, ticket or place in the queue; the page says so and names where a wrong mark is corrected.
 - An emergency patient pays later: at the longest after 72 hours (`m03.emergency.paysLaterHours`), and pays first again 12 hours after the doctor finished (`m03.emergency.endsAfterFinishHours`).
 - If billing does not answer, the patient goes on and this is recorded (`m03.payment.whenBillingDoesNotAnswer`).
+- If the arrival cannot be read, nobody can tell whether reception let the patient pay later. Where emergencies may pay later, the patient goes on, marked "to be paid"; the fee stays owed. Written, not checked.
 - The emergency room has its own pages: ambulance pre-alerts, resuscitation, observation beds, shift handover and mass casualty.
 
 ## Screens

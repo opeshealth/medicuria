@@ -120,7 +120,7 @@ export const allergyName = (e: AllergyEntry) => e.substance?.display || e.substa
  * after the prescriber's tick. An empty list means "none" only when allergyStatus is NO_KNOWN_ALLERGIES. statusMustBeRecorded: a tick is not enough here.
  */
 export interface AllergyCheck {
-  allergies: { allergyId: string; substance: string | null }[]; confirmationRequired: boolean; allergyListDigest: string | null;
+  allergies: { allergyId: string; substance: string | null; coded?: boolean }[]; confirmationRequired: boolean; allergyListDigest: string | null;
   allergyStatus?: string; statusMustBeRecorded?: boolean;
 }
 export async function allergyCheck(patientId: string): Promise<AllergyCheck> {

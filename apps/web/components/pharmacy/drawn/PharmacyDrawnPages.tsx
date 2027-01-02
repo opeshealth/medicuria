@@ -454,7 +454,7 @@ function DispensingPage(){
  const body=tab==="Exceptions"?<List rows={fromRead(exceptionsRead,r=>r)} keyOf={e=>s(e.exceptionId)} label={say("Exceptions","Exceptions")} open={openExc} search={e=>names(refOf(e))+s(e.kind)+s(e.evidence)} chips={[{key:"Open",text:say("Open","Ouverte")},{key:"Proposed",text:say("Proposed","Proposé")},{key:"Resolved",text:say("Resolved","Résolue")}]} chipOf={st}
    empty={say("Nothing matches.","Rien ne correspond.")} cols={[{head:say("Number","Numéro"),cell:e=>s(e.exceptionId).slice(0,8).toUpperCase(),sort:e=>s(e.exceptionId)},{head:say("Kind","Nature"),cell:e=><Tag tone={["STOP_REQUESTED","OUTCOME_UNKNOWN"].includes(s(e.kind))?"Stop requested":"Open"} text={stateLabel(e.kind,lang)}/>,sort:e=>s(e.kind)},{head:say("Patient","Patient"),cell:e=>names(refOf(e)),sort:e=>names(refOf(e))},
     {head:say("What happened","Ce qui s’est passé"),cell:e=>factText(e.evidence)||stateLabel(e.kind,lang)},{head:say("State","État"),cell:e=><Tag tone={st(e)} text={word(lang,st(e))}/>,sort:st},
-    {head:"",cell:e=>st(e)==="Resolved"?"—":technician?say("The pharmacist settles it","Le pharmacien le règle"):<B icon={CheckCheck} primary onClick={()=>openExc(e)}>{st(e)==="Proposed"?say("Confirm outcome","Confirmer l’issue"):say("Propose outcome","Proposer une issue")}</B>}]}/>
+    {head:"",cell:e=>st(e)==="Resolved"?stopNotAnswered(e)&&!technician?<RetryStop e={e} done={settled}/>:"—":technician?say("The pharmacist settles it","Le pharmacien le règle"):<B icon={CheckCheck} primary onClick={()=>openExc(e)}>{st(e)==="Proposed"?say("Confirm outcome","Confirmer l’issue"):say("Propose outcome","Proposer une issue")}</B>}]}/>
   :tab==="Given today"?<><Lead>{say("Given today. To give a medicine, open it from the queue.","Donnés aujourd’hui. Pour donner, ouvrez depuis la file.")}</Lead>
    <List rows={fromRead(dispensesRead,()=>given??[])} per={10} open={openGiven} keyOf={d=>s(d.dispenseId)} label={say("Given today","Remis aujourd’hui")} search={d=>names(d.patientRef)+q.med(d.productCode)} chips={[{key:"Handed over",text:say("Handed over","Remis")},{key:"Reconciled",text:say("Reconciled","Rapproché")}]} chipOf={d=>s(d.status)==="RECONCILED"?"Reconciled":"Handed over"}
     empty={say("Nothing matches.","Rien ne correspond.")} cols={[{head:say("Time","Heure"),cell:d=>time(d.handedOverAt),sort:d=>s(d.handedOverAt)},{head:say("Patient","Patient"),cell:d=>names(d.patientRef),sort:d=>names(d.patientRef)},{head:say("Medicine","Médicament"),cell:d=>Number(d.quantity)<Number(d.orderedQuantity)?`${q.med(d.productCode)} (${say(`${qty(d.quantity)} of ${qty(d.orderedQuantity)}`,`${qty(d.quantity)} sur ${qty(d.orderedQuantity)}`)})`:`${q.med(d.productCode)} × ${qty(d.quantity)}`,sort:d=>q.med(d.productCode)},{head:say("Given to","Remis à"),cell:d=>s(d.recipientRef)||"—"},
@@ -471,6 +471,16 @@ function DispensingPage(){
   {q.drawer.node}<LabelPreview id={q.labelFor} onClose={()=>q.setLabelFor("")} med={q.med}/>
  </>;
 }
+/** A settled stop the prescriber's side has not confirmed receiving yet. */
+const stopNotAnswered=(e:Row)=>s(e.status)==="RESOLVED"&&s(e.stopConfirmationStatus)==="PENDING";
+/** Sends the confirmation of a settled stop again. The outcome and the stock do not change. */
+function RetryStop({e,done}:{e:Row;done:(m:string)=>void}){
+ const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();
+ return <B icon={Send} primary off={busy&&say("Working…","En cours…")} onClick={()=>void post("exceptions/"+s(e.exceptionId).toLowerCase()+"/retry-stop",{}).then(r=>{
+  if(!r.ok)return fail(refusalWords(r.error,lang));
+  if(s(r.data?.stopConfirmationStatus)==="PENDING")return toast(say("Sent, but the stop is still not confirmed. Try again later.","Envoyé, mais l’arrêt n’est pas encore confirmé. Réessayez plus tard."));
+  done(say("Stop confirmed","Arrêt confirmé"));})}>{say("Retry stop","Renvoyer l’arrêt")}</B>;
+}
 const OUTCOMES:[string,string,string][]=[["HANDED_OVER","Handed over","Remis"],["NOT_HANDED_OVER","Not handed over","Non transmis"],["NO_STOCK_EFFECT","No effect on stock","Sans effet sur le stock"]];
 /** One problem, as drawn: open (propose an outcome with evidence), proposed (a different person confirms) or resolved (read only). */
 function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>void}){
@@ -480,7 +490,8 @@ function ExceptionBody({e,patient,done}:{e:Row;patient:string;done:(m:string)=>v
  const id=s(e.exceptionId).toLowerCase(),state=s(e.status),what=factText(e.evidence)||stateLabel(e.kind,lang);
  const outcome=(v:unknown)=>{const o=OUTCOMES.find(x=>x[0]===s(v));return o?say(o[1],o[2]):s(v)||"—";};
  const lead=<p><b>{patient}</b> · {what}</p>;
- if(state==="RESOLVED")return <>{lead}<p><Tag tone="Resolved" text={word(lang,"Resolved")}/> {outcome(e.proposedOutcome)} {s(e.proposedEvidence)}</p></>;
+ if(state==="RESOLVED")return <>{lead}<p><Tag tone="Resolved" text={word(lang,"Resolved")}/> {outcome(e.proposedOutcome)} {s(e.proposedEvidence)}</p>
+  {stopNotAnswered(e)&&<><Note tone="warn" icon={AlertTriangle}>{say("The confirmation of this stop has not arrived at the prescriber yet.","La confirmation de cet arrêt n’est pas encore arrivée au prescripteur.")}</Note>{!technician&&<Bar><RetryStop e={e} done={done}/></Bar>}</>}</>;
  if(technician)return <>{lead}<Note icon={Info}>{say("The pharmacist settles it.","Le pharmacien le règle.")}</Note></>;
  if(state==="PROPOSED"){
   const mine=two.problems&&!!me&&s(e.proposedBy).toLowerCase()===me.toLowerCase();

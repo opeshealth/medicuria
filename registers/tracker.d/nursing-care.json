@@ -150,11 +150,12 @@
         "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityJdbc.java"
       ],
       "tests": [
+        "tests/nothing_in_silence.test.mjs",
         "services/clinical-core/src/it/java/org/medicuria/nursing/AntenatalCardPgIntegrationTest.java",
         "tests/maternity_antenatal_card_fields.test.mjs"
       ],
       "left": [
-        "A low haemoglobin or protein in the urine is kept but gives no warning"
+        "The prompt for a low haemoglobin or protein in the urine (V1702) is written but not yet seen on the demo; the database and service tests have not run. The maternity lead has not yet compared the limits with their sources"
       ]
     },
     {

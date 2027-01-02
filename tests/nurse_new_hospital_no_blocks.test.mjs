@@ -33,6 +33,9 @@ test("a slow first read is asked once more; a save, a refusal and a missing set-
 test("the round says why no dose can be recorded and names both people who can put it right",()=>{
  assert.match(MED_ROUND_TEXT.en.mayNotWhy,/registration/);assert.match(MED_ROUND_TEXT.en.mayNotWhy,/Human Resources/);assert.match(MED_ROUND_TEXT.en.mayNotWhy,/hospital director turns on “Work by approved job”/);
  assert.match(MED_ROUND_TEXT.fr.mayNotWhy,/ressources humaines/);assert.match(MED_ROUND_TEXT.fr.mayNotWhy,/direction de l’hôpital active « Exercice selon le poste approuvé »/);
+ // And where: the page that records a registration, and the page that holds the setting.
+ for(const k of ["mayNotWhy","x_no_active_privilege"]){assert.match(MED_ROUND_TEXT.en[k],/“Professional registrations and privileges”.*“Hospital HR rules”/,k);assert.match(MED_ROUND_TEXT.fr[k],/« Inscriptions professionnelles et privilèges ».*« Règles RH de l’hôpital »/,k);}
+ assert.match(MED_ROUND_TEXT.en.mayNotWhy,/Control panel, under “Access and sign-in”/);assert.match(MED_ROUND_TEXT.fr.mayNotWhy,/Panneau de contrôle, sous « Accès et connexion »/);
  // The names are those of the setting itself.
  const setting=read("lib/signing/work-by-job.ts");assert.ok(setting.includes('title:"Work by approved job"')&&setting.includes('title:"Exercice selon le poste approuvé"'));
  const src=read("components/nursing/NurseMedicationRound.tsx");

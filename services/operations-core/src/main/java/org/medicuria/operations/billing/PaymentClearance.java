@@ -17,8 +17,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public class PaymentClearance {
  private static final Set<String> CLEARED=Set.of("PAID","INSURED","CREDIT","EXEMPT");
  private static final String T="medicuria_operations.";
- /** Cash taken in an open drawer, a gateway-confirmed payment and an independently verified transfer are confirmed funds. */
- private static final String VERIFIED="(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM "+T+"m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id))";
+ /** Payment row {@code p} and its tender {@code t}: cash taken in an open drawer, a gateway-confirmed payment and an independently verified transfer are confirmed funds. */
+ static final String VERIFIED="(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM "+T+"m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id))";
  private static final String COVERAGE_SQL="SELECT coverage_id AS \"coverageId\",account_id AS \"accountId\",kind,limit_minor AS \"limitMinor\",basis_ref AS \"basisRef\",valid_until AS \"validUntil\",status,requested_by AS \"requestedBy\","+
   "requested_at AS \"requestedAt\",decided_by AS \"decidedBy\",decided_at AS \"decidedAt\",decision_note AS \"decisionNote\",revoke_reason AS \"revokeReason\",version FROM "+T+"m19_coverages ";
  private final BillingCore core;

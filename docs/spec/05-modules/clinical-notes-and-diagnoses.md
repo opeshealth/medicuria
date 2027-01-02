@@ -80,7 +80,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - The ICD-10 list must be loaded in clinical content (M30).
 - Writing a note while the server is unreachable is not proven end to end. Use the paper sheet and enter it later.
-- The medicines proposed for the discharge plan stop at 1,800 characters without a warning. Compare them with the prescription.
+- The discharge plan shows all proposed medicines and is refused in words above 4,096 characters, never cut (written 2 January 2027, not yet checked on the demo).
 
 ## Done when
 

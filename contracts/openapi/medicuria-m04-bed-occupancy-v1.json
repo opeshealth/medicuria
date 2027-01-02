@@ -1038,22 +1038,46 @@
           ]
          },
          "checkPain": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "checkPosition": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "checkToileting": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "checkPossessions": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "checkIvSite": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "checkSkinFalls": {
-          "type": "boolean"
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "true: done; false: not done; null: nobody was asked"
          },
          "painScore": {
           "type": [
@@ -1077,7 +1101,7 @@
          "note": {
           "type": "string",
           "maxLength": 1000,
-          "description": "At least 5 characters when a check is not done or escalation is raised"
+          "description": "At least 5 characters when a check is not done or not asked, or escalation is raised"
          }
         }
        }

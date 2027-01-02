@@ -6860,6 +6860,22 @@
    "count": 1,
    "category": "never_setting",
    "reason": "A receipt closed without naming any batch: nothing says which medicine it was, so it may be a controlled one, which always needs two people (AGENTS.md section 5). Every other line follows the hospital's rule STOCK. The database refuses the same (V1588)."
+  },
+  {
+   "file": "services/clinical-core/db/migration/V1695__m11_an_outside_result_is_checked_by_another_person.sql",
+   "kind": "second_person",
+   "text": "typed_by = NEW.performed_by",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Already a setting: the same condition asks lab_own_result_validation(tenant, facility), which reads lab.ownResultValidationAllowed (V1246). The person who typed an outside result may attach it where the hospital allows that."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/FormerRecordsHttpHandler.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: midnight at the end of the last chosen day of a list, not a chosen duration."
   }
  ]
 }

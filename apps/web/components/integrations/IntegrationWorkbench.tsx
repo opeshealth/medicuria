@@ -245,7 +245,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
  const needle=query.trim().toLowerCase();
  const visible=rows.filter(x=>(active==="all"||x.status===active)&&(!needle||(rowName(x)+" "+rowType(x)).toLowerCase().includes(needle)));
  const columns:Column<Row>[]=[
-  {key:"name",label:t.name,render:x=><button className={"button-secondary "+styles.pick} type="button" aria-pressed={selected?.id===x.id}
+  {key:"name",label:t.name,render:x=><button className={"button-secondary "+styles.pick} type="button" data-record-id={x.id} aria-pressed={selected?.id===x.id}
    onClick={()=>{setSelected(x);setNotice("");setSaved("");}}><Eye aria-hidden="true"/>{rowName(x)}</button>},
   {key:"status",label:t.status,render:x=><Badge tone={statusTone(x.status)}>{word(lang,x.status)}</Badge>},
   {key:"created",label:t.created,render:x=>showTime(x.created_at,{seconds:true})},
@@ -279,7 +279,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
    </div>
   </Panel>}
   {state==="ready"&&selected&&<Panel title={rowName(selected)} action={<Badge tone={statusTone(selected.status)}>{word(lang,selected.status)}</Badge>}>
-   <div className={styles.stack}>
+   <div className={styles.stack} data-record-panel="">
     <dl className={styles.values}>{Object.entries(selected).filter(([k])=>!HIDDEN.includes(k)).map(([k,v])=><div key={k}>
      <dt>{fieldLabel(k,lang)}</dt><dd>{fieldValue(k,v,lang,t.recorded,names,staff)}</dd></div>)}</dl>
     {screen==="M35-S01"&&selected.status==="PENDING"&&<Field label={t.proof} lang={lang} required hint={t.badProof} error={tried==="proof"&&!uuid.test(fields.proofId)?t.badProof:null}>

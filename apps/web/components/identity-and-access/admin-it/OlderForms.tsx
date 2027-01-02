@@ -12,17 +12,41 @@ import css from "./admin-it.module.css";
 import {UnderDrawnHeading} from "../Drawn15";
 
 type Older={open:boolean;toggle:()=>void};
+/** Asks a working page to open one record itself (detail: its id), when the record may stand on a tab that is not shown; it answers with preventDefault. */
+export const OPEN_RECORD="older-forms:open-record";
 const OlderCtx=createContext<Older|null>(null);
 const SECTION="older-forms";
 /** Brings the form a drawn button promised onto the screen and puts the cursor in it. The forms read their lists first, so the form is waited for, at
  *  most eight seconds; a page without a form shows the top of its section. A step on a record is not taken in the first form (that one makes a new
  *  record) but from the page's list, so the list is shown to choose the record. A page with several forms marks the one of a step (data-older-form). */
 const MAKES=new Set(["create","new"]);
-function toForm(step:string,tries=40){
+/** A step on a record first looks for that very record (data-record-id on its button); for four seconds, because the list is being read. */
+function toRecord(page:HTMLElement|null,key:string):boolean{
+ if(!page)return false;
+ if(!window.dispatchEvent(new CustomEvent(OPEN_RECORD,{detail:key,cancelable:true})))return true;
+ const button=Array.from(page.querySelectorAll<HTMLElement>("[data-record-id]")).find(x=>x.dataset.recordId===key);
+ if(!button)return false;
+ button.scrollIntoView({block:"nearest"});button.focus({preventScroll:true});button.click();
+ window.setTimeout(()=>page.querySelector("[data-record-panel]")?.scrollIntoView({block:"start"}),300);
+ return true;
+}
+function toForm(step:string,key?:string,tries=40){
  const page=document.getElementById(SECTION);
+ if(key&&tries>20){
+  if(!toRecord(page,key))window.setTimeout(()=>toForm(step,key,tries-1),200);
+  return;
+ }
+ // A new job is made with a button inside the page, which only a person who keeps the jobs has.
+ if(step==="role"){
+  const button=page?.querySelector<HTMLElement>('[data-older-form="role"] button');
+  if(button){button.scrollIntoView({block:"nearest"});button.click();}
+  else if(tries>0)window.setTimeout(()=>toForm(step,key,tries-1),200);
+  else page?.scrollIntoView({block:"start"});
+  return;
+ }
  if(!MAKES.has(step)){
   const list=page?.querySelector<HTMLElement>("table,ul");
-  if(!list&&tries>0){window.setTimeout(()=>toForm(step,tries-1),200);return;}
+  if(!list&&tries>0){window.setTimeout(()=>toForm(step,key,tries-1),200);return;}
   (list?.closest<HTMLElement>("section")??page)?.scrollIntoView({block:"start"});
   (list?.querySelector<HTMLElement>("button,a[href]")??page)?.focus({preventScroll:true});
   return;
@@ -36,7 +60,7 @@ function toForm(step:string,tries=40){
  const opener=box?.querySelector<HTMLElement>("[data-open-create]")??(visible?null:box?.querySelector<HTMLElement>('button.button-primary[aria-haspopup="dialog"]'));
  if(opener){opener.scrollIntoView({block:"nearest"});opener.click();return;}
  const form=visible??(tries<30?box?.querySelector<HTMLElement>(field)?.closest<HTMLElement>("section")??(own?.firstElementChild as HTMLElement|null|undefined):null);
- if(!form&&tries>0){window.setTimeout(()=>toForm(step,tries-1),200);return;}
+ if(!form&&tries>0){window.setTimeout(()=>toForm(step,key,tries-1),200);return;}
  const target=form??page;
  target?.scrollIntoView({block:"start"});
  (form?.querySelector<HTMLElement>(field)??page)?.focus({preventScroll:true});
@@ -53,12 +77,12 @@ export function OlderFormsProvider({children}:{children:ReactNode}){
  return <OlderCtx.Provider value={{open,toggle}}>{children}</OlderCtx.Provider>;
 }
 
-/** Opens the working forms from a drawn button; null on a page without them. */
-export function useOpenOlderForms():((step:string)=>void)|null{
+/** Opens the working forms from a drawn button, at the record it stands on when `key` is given; null on a page without them. */
+export function useOpenOlderForms():((step:string,key?:string)=>void)|null{
  const older=useContext(OlderCtx);
- return older?step=>{
+ return older?(step,key)=>{
   if(!older.open)older.toggle();
-  window.setTimeout(()=>toForm(step),100);
+  window.setTimeout(()=>toForm(step,key),100);
  }:null;
 }
 

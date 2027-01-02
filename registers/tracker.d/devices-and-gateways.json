@@ -1,0 +1,122 @@
+{
+  "title": "Devices and gateways",
+  "needed": "later",
+  "features": [
+    {
+      "id": "devices-and-gateways-enrol",
+      "name": "Enrol a device and have it activated",
+      "who": "Biomedical technician",
+      "accept": "The technician enrols a machine and its fields, and a second person activates it",
+      "pages": [
+        "/workforce/devices/device-enrolment-and-mapping",
+        "/workforce/device-team"
+      ],
+      "files": [
+        "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Workflow.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36WorkflowTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "devices-and-gateways-fleet",
+      "name": "See the devices, block one and put it back in use",
+      "who": "Biomedical technician",
+      "accept": "A blocked device gives no more readings, and another person puts it back in use",
+      "pages": [
+        "/workforce/devices/device-and-gateway-fleet"
+      ],
+      "files": [
+        "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "devices-and-gateways-link",
+      "name": "Link a device to a patient for a time",
+      "who": "Nurse",
+      "accept": "The nurse links a monitor to a patient, a second person confirms, and after the link ends no reading goes to that patient",
+      "pages": [
+        "/workforce/devices/patient-device-association"
+      ],
+      "files": [
+        "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/devices.ts"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "devices-and-gateways-held-readings",
+      "name": "Release or refuse a held reading",
+      "who": "Head of department",
+      "accept": "A reading without a confirmed link or with a wrong clock is held, and the head of department decides on it",
+      "pages": [
+        "/workforce/devices/device-data-review-and-quarantine"
+      ],
+      "files": [
+        "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Workflow.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java"
+      ],
+      "left": [
+        "A held reading is released as it was measured: its value cannot be corrected"
+      ]
+    },
+    {
+      "id": "devices-and-gateways-reading-to-record",
+      "name": "Have the value of a machine in the patient's record",
+      "who": "Nurse, laboratory scientist",
+      "accept": "A reading of a machine appears in the right patient's record with its value, unit and time",
+      "pages": [],
+      "files": [
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
+        "services/clinical-core/src/main/java/org/medicuria/observation/M36DeviceRegistry.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java"
+      ],
+      "left": [
+        "An accepted reading stays in this module: it reaches neither the vital signs nor the laboratory results, so staff type the value",
+        "There is no written contract that the maker of a machine could connect to"
+      ]
+    },
+    {
+      "id": "devices-and-gateways-gateway",
+      "name": "See whether a gateway still answers",
+      "who": "Biomedical technician",
+      "accept": "A gateway that is unplugged is shown as out of contact",
+      "pages": [
+        "/workforce/devices/gateway-diagnostics"
+      ],
+      "files": [
+        "apps/web/components/devices-and-gateways/M36Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Api.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36PgIntegrationTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/devices/M36ApiPgTest.java",
+        "tests/m36_proxy_policy.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

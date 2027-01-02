@@ -10,7 +10,7 @@ import {pregnancyWords} from "../../lib/pharmacy/dose-line.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {allergyChoice,allergyQuestion} from "../../lib/medication/allergy-choice.mjs";
-import {matchLines,matchReasonReady,REASON_MAX,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
+import {matchLines,matchReasonReady,notChecked,notCheckedWords,REASON_MAX,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {refusedWith,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
@@ -55,14 +55,17 @@ const T={
   readBy:"Allergies lues avant la signature",confirmed:"confirmé par",notConfirmed:"non confirmé (le paramètre de l’hôpital ne l’exigeait pas), signé par"},
 } as const;
 
-function AllergyList({items,lang}:{items:RecordedAllergy[];lang:Lang}){
+/** `unchecked`: the allergies the service could not compare; each one says so. */
+function AllergyList({items,lang,unchecked}:{items:RecordedAllergy[];lang:Lang;unchecked:readonly RecordedAllergy[]}){
  return <ul>{items.map(a=><li key={a.allergyId} style={{overflowWrap:"anywhere"}}><strong>{a.substance||T[lang].unnamed}</strong>
   {a.criticality&&<>{" "}<Badge tone={a.criticality==="high"?"urgent":"warning"}>{stateLabel(a.criticality,lang)}</Badge></>}
-  {[a.type,a.verificationStatus].filter(Boolean).map(v=>" · "+stateLabel(v as string,lang)).join("")}</li>)}</ul>;
+  {[a.type,a.verificationStatus].filter(Boolean).map(v=>" · "+stateLabel(v as string,lang)).join("")}
+  {unchecked.includes(a)&&<p data-allergy-unchecked=""><Info className="icon-md" aria-hidden="true"/> {notCheckedWords(lang==="fr")}</p>}</li>)}</ul>;
 }
 
 /** `reloadKey`: raised by the form after a signing, so the next prescription asks for its own reading. `onRecorded`: the allergy status was saved, so the patient's safety data moved on. */
-export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorded}:{id:string;patientId:string;lang:Lang;reloadKey?:number;onChoice:(c:AllergyChoice)=>void;onRecorded?:()=>void}){
+/** `matches`: what the service already found for the medicine of this form; those allergies are not called unchecked. */
+export function AllergyReading({id,patientId,lang,matches,reloadKey=0,onChoice,onRecorded}:{id:string;patientId:string;lang:Lang;matches?:readonly AllergyMatch[]|null;reloadKey?:number;onChoice:(c:AllergyChoice)=>void;onRecorded?:()=>void}){
  const pregnancy=(c:AllergyCheck|null)=>pregnancyWords(c?.patientState,lang);
  const t=T[lang];
  const [check,setCheck]=useState<AllergyCheck|null>(null);
@@ -112,7 +115,7 @@ export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorde
    {saveFail&&<p role="alert">{refusedWith(t.notSaved+" ",saveFail,refusalText(lang,saveFail,serverMessage))}</p>}
   </>}
   {check&&question==="list"&&<>
-   <AllergyList items={check.allergies} lang={lang}/>
+   <AllergyList items={check.allergies} lang={lang} unchecked={notChecked(check.allergies,matches)}/>
    <p><ShieldAlert className="icon-md" aria-hidden="true"/> {t.you}</p>
    <CheckField id={id+"-read"} lang={lang} label={t.tick} checked={ticked} required={check.confirmationRequired} onChange={setTicked}/>
   </>}
@@ -136,7 +139,7 @@ export function AllergyMatchNotice({id,matches,lang,reason,onReason,required=tru
 /** The reading kept on a signed order: which allergies were shown, who signed and when. */
 export function StoredAllergyReading({reading,lang,who}:{reading:StoredReading;lang:Lang;who:(id:string)=>string}){
  const t=T[lang];
- return <div><h3>{t.readBy}</h3>{reading.allergies.length?<AllergyList items={reading.allergies} lang={lang}/>:<p>{t.storedNever}</p>}
+ return <div><h3>{t.readBy}</h3>{reading.allergies.length?<AllergyList items={reading.allergies} lang={lang} unchecked={notChecked(reading.allergies,reading.matchedAllergies)}/>:<p>{t.storedNever}</p>}
   <p>{reading.confirmed?t.confirmed:t.notConfirmed} {who(reading.readBy)} · <time dateTime={reading.readAt}>{showTime(reading.readAt)}</time></p>
   {matchLines(reading.matchedAllergies,lang==="fr").length>0&&<p style={{overflowWrap:"anywhere"}}><ShieldAlert className="icon-md" aria-hidden="true"/> {lang==="fr"?"Correspondance avec une allergie":"Matched a recorded allergy"}: {matchLines(reading.matchedAllergies,lang==="fr").join("; ")}{reading.matchReason?". "+(lang==="fr"?"Motif":"Reason")+": "+reading.matchReason:""}</p>}</div>;
 }

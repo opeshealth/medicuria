@@ -836,9 +836,39 @@ public class CashierService {
    return Map.of("refundId",refundId.toString(),"status","SETTLED");
   });
  }
- /** Refund requests, newest first, at most 200. Needs m19:read. */
- public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
+ /**
+  * The refunds of a chosen period, added up over every one of them, of payments and of deposits, per currency. Money paid back counts on the day it was given
+  * (as payments/totals counts it); asked, waiting and refused on the day of the request. A transfer that never arrived is not money given back. Read only.
+  */
+ public Map<String,Object> refundTotals(OperationWorkflow.Actor a,String from,String to){
   a.require("m19:read");
+  if(from==null||from.isBlank()||to==null||to.isBlank())throw BillingException.bad("invalid_period");
+  // The time zone may come from another service: read before the transaction.
+  LedgerSpan span=LedgerSpan.of(from,to,billing.zone(a));
+  if(span.until().getTime()-span.from().getTime()>366L*86_400_000L+3_600_000L)throw BillingException.bad("period_too_long");
+  String part="SELECT r.currency,r.amount_minor,r.status,r.reason,(r.requested_at>=s.f AND r.requested_at<s.u) AS asked,(r.status='SETTLED' AND r.settled_at>=s.f AND r.settled_at<s.u) AS back FROM s JOIN medicuria_operations.",
+   where=" r ON r.cell_id=s.cell AND r.facility_id=s.fac AND r.kind IS DISTINCT FROM 'NOT_RECEIVED' AND ((r.requested_at>=s.f AND r.requested_at<s.u) OR (r.settled_at>=s.f AND r.settled_at<s.u))";
+  List<Map<String,Object>> rows=core.scoped(a,()->core.jdbc.queryForList("WITH s AS (SELECT ?::uuid AS cell,?::uuid AS fac,?::timestamptz AS f,?::timestamptz AS u),q AS ("+part+"m19_refunds"+where+" UNION ALL "+part+"m19_deposit_refunds"+where+") "+
+   // The reason of a request may carry a note after a colon; the reasons are compared without it.
+   "SELECT currency,COALESCE(NULLIF(btrim(split_part(reason,':',1)),''),'-') AS reason,count(*) FILTER(WHERE asked) AS asked,COALESCE(sum(amount_minor) FILTER(WHERE back),0) AS back,"+
+   "COALESCE(sum(amount_minor) FILTER(WHERE asked AND status='REQUESTED'),0) AS waiting,COALESCE(sum(amount_minor) FILTER(WHERE asked AND status='REJECTED'),0) AS refused FROM q GROUP BY 1,2 ORDER BY 1,4 DESC,2",
+   a.cell(),a.facility(),span.from(),span.until()));
+  Map<String,Map<String,Object>> out=new TreeMap<>();
+  for(Map<String,Object> r:rows){
+   Map<String,Object> c=out.computeIfAbsent(r.get("currency").toString().trim(),k->{Map<String,Object> m=new LinkedHashMap<>();m.put("currency",k);
+    for(String n:List.of("asked","paidBackMinor","waitingMinor","refusedMinor"))m.put(n,0L);m.put("byReason",new ArrayList<Map<String,Object>>());return m;});
+   long back=((Number)r.get("back")).longValue();
+   c.merge("asked",((Number)r.get("asked")).longValue(),(o,n)->(Long)o+(Long)n);c.merge("paidBackMinor",back,(o,n)->(Long)o+(Long)n);
+   c.merge("waitingMinor",((Number)r.get("waiting")).longValue(),(o,n)->(Long)o+(Long)n);c.merge("refusedMinor",((Number)r.get("refused")).longValue(),(o,n)->(Long)o+(Long)n);
+   if(back>0)list(c,"byReason").add(Map.of("reason",r.get("reason"),"amountMinor",back));
+  }
+  return Map.of("from",from.strip(),"to",to.strip(),"currencies",new ArrayList<>(out.values()));
+ }
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){return refunds(a,status,null,null);}
+ /** Refund requests, newest first, at most 200; with from and to only those asked for on these days (either may be left out). Needs m19:read. */
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status,String from,String to){
+  a.require("m19:read");
+  LedgerSpan span=(from==null||from.isBlank())&&(to==null||to.isBlank())?LedgerSpan.ALL:LedgerSpan.of(from,to,billing.zone(a));
   return core.scoped(a,()->core.jdbc.queryForList("SELECT r.refund_id AS \"refundId\",r.payment_id AS \"paymentId\",r.invoice_id AS \"invoiceId\",r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\","+
    // Who asked and for which patient, as the other lists of requests say: the person who decides sees both, and their own request is marked.
    "(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","refund_needs_second_person")+"(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
@@ -848,7 +878,8 @@ public class CashierService {
    "(SELECT ac.customer_name FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
   "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"customerName\","+
    "r.decided_by AS \"decidedBy\",r.decision_note AS \"decisionNote\",r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.with_credit_note AS \"correctBill\",r.kind,r.version FROM medicuria_operations.m19_refunds r "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
+   "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) AND (?::timestamptz IS NULL OR r.requested_at>=?) AND (?::timestamptz IS NULL OR r.requested_at<?) ORDER BY r.requested_at DESC LIMIT 200",
+   a.actor(),a.cell(),a.facility(),status,status,span.from(),span.from(),span.until(),span.until()));
  }
  private Map<String,Object> lockRefund(OperationWorkflow.Actor a,UUID id){
   try{return core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND refund_id=? FOR UPDATE",a.cell(),a.facility(),id);}

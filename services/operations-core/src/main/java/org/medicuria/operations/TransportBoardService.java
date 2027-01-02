@@ -23,10 +23,28 @@ public final class TransportBoardService {
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");
   return store.scoped(a,()->jdbc.queryForList(
    "SELECT i.id AS trip_id,i.status,i.version,i.fields->>'title' AS title,i.fields->>'requestPriority' AS priority,t.vehicle_ref,t.driver_ref,t.origin_ref,t.destination_ref,"+
+   "(SELECT v.fields->>'plate' FROM medicuria_operations.items v WHERE v.cell_id=t.cell_id AND v.facility_id=t.facility_id AND v.id::text=t.vehicle_ref) AS plate,"+
    "t.transfer_kind,t.assigned_at,"+
    "(SELECT r.decision FROM medicuria_operations.transport_dispatch_responses r WHERE r.cell_id=t.cell_id AND r.facility_id=t.facility_id AND r.trip_ref=t.item_id AND r.driver_id::text=t.driver_ref) AS driver_response "+
    "FROM medicuria_operations.transport_assignments t JOIN medicuria_operations.items i ON i.cell_id=t.cell_id AND i.facility_id=t.facility_id AND i.id=t.item_id "+
    "WHERE t.cell_id=? AND t.facility_id=? AND t.active ORDER BY t.assigned_at,t.item_id LIMIT ?",a.cell(),a.facility(),limit));
+ }
+
+ /**
+  * The trips under way that the pages Dispatch assignment and Trips and handover sent (drawn register, V920), for the same board. They stand apart from
+  * activeTrips, because the steps of the working screen and the phone do not exist for them: they are finished on Trips and handover. Needs m25:read.
+  */
+ public List<Map<String,Object>> registerTrips(OperationWorkflow.Actor a,int limit){
+  a.require("m25:read");
+  if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(a,()->jdbc.queryForList(
+   "SELECT r.id AS trip_id,CASE r.status WHEN 'SENT' THEN 'DISPATCHED' ELSE 'ARRIVED' END AS status,r.version,upper(left(r.id::text,8)) AS title,"+
+   "CASE WHEN q.fields->>'f6'='No' THEN 'ROUTINE' END AS priority,g.fields->>'f1' AS plate,g.fields->>'f2' AS crew,"+
+   "coalesce(q.fields->>'f1',g.fields->>'f3') AS origin_ref,coalesce(q.fields->>'f2',g.fields->>'f4',r.fields->>'f4') AS destination_ref,r.created_at AS assigned_at,'REGISTER' AS source "+
+   "FROM medicuria_operations.transport_register_cases r "+
+   "LEFT JOIN medicuria_operations.transport_register_cases g ON g.cell_id=r.cell_id AND g.facility_id=r.facility_id AND g.id=r.source_case AND g.screen='assign' "+
+   "LEFT JOIN medicuria_operations.transport_register_cases q ON q.cell_id=g.cell_id AND q.facility_id=g.facility_id AND q.id=g.source_case AND q.screen='trequest' "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.screen='trips' AND r.status IN('SENT','PROGRESS') ORDER BY r.created_at,r.id LIMIT ?",a.cell(),a.facility(),limit));
  }
 
  /** Chronological record for one trip: audited transitions, driver response (with reason), and the status of each handover proof. */

@@ -118,11 +118,12 @@
     "services/clinical-core/src/main/java/org/medicuria/wardlist/StayDetails.java"
    ],
    "tests": [
+    "tests/nothing_in_silence.test.mjs",
     "tests/ward_record.test.mjs",
     "services/clinical-core/src/it/java/org/medicuria/wardlist/StayDetailsPgIntegrationTest.java"
    ],
    "left": [
-    "A round note written from this page is kept with the six bedside checks as not done, although nobody was asked"
+    "The round note with its checks kept as not asked (V1701) is written but not yet seen on the demo; the database and service tests have not run"
    ]
   },
   {
@@ -180,13 +181,14 @@
     "services/clinical-core/src/main/java/org/medicuria/facility/DischargePaymentCheck.java"
    ],
    "tests": [
+    "tests/nothing_in_silence.test.mjs",
     "tests/discharge_waits_for_cashier.test.mjs",
     "tests/launch_ward_discharge_findings.test.mjs",
     "services/clinical-core/src/it/java/org/medicuria/facility/DischargePaymentPgIntegrationTest.java",
     "services/clinical-core/src/test/java/org/medicuria/wardlist/DischargePlanTest.java"
    ],
    "left": [
-    "The medicines proposed for the discharge plan are cut at 1,800 characters without a word (DoctorAdtForms.tsx)"
+    "The discharge plan with all its medicines, refused when too long (V1700), is written but not yet seen on the demo; the database and service tests have not run"
    ]
   },
   {

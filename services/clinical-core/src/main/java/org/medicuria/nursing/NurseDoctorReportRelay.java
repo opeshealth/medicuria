@@ -62,7 +62,7 @@ public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Si
    default->throw new IllegalStateException("unmapped report kind");
   };
   String severity=switch(to.kind()){
-   case "DEATH","CAESAREAN_CALLED","LABOUR_ALERT","MOTHER_ALERT","ANTENATAL_ALERT","POSTNATAL_ALERT"->"CRITICAL";
+   case "DEATH","CAESAREAN_CALLED","LABOUR_ALERT","MOTHER_ALERT","ANTENATAL_ALERT","POSTNATAL_ALERT","WARD_CONCERN","VITAL_SIGN"->"CRITICAL";
    case "DOSE_NOT_GIVEN"->held?"HIGH":"MEDIUM";
    case "ORDER_NOT_DONE"->"MEDIUM";
    default->"HIGH";

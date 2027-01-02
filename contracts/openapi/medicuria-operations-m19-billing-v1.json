@@ -8058,7 +8058,7 @@
   "/api/v1/operations/M19/billing/refunds": {
    "get": {
     "operationId": "BillingApi_get_refunds",
-    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName is the name the customer gave, or null.",
+    "description": "Refund requests, newest first, at most 200; refunds/totals adds up a whole period. OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName is the name the customer gave, or null.",
     "tags": [
      "BillingApi"
     ],
@@ -8073,7 +8073,42 @@
     "x-browser-reachable": true,
     "x-java-service-method": "cashier.refunds",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "REQUESTED",
+        "APPROVED",
+        "REJECTED",
+        "SETTLED"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Only requests made on or after this hospital day."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Only requests made on or before this hospital day."
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -8097,6 +8132,155 @@
       "description": "Workflow rule or missing facility configuration."
      }
     }
+   }
+  },
+  "/api/v1/operations/M19/billing/refunds/totals": {
+   "get": {
+    "operationId": "BillingApi_get_refunds_totals",
+    "description": "Refunds of payments and of deposits added up over every one of the period, per currency; currencies are never added together. Money paid back (and byReason) counts on the day it was given; asked, waiting and refused count on the day of the request. A transfer marked as never received is not counted. Read only.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "cashier.refundTotals",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First hospital day, included."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last hospital day, included. At most 366 days from from (400 period_too_long); a missing day, or from after to, is 400 invalid_period."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The totals.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "from",
+          "to",
+          "currencies"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date"
+          },
+          "to": {
+           "type": "string",
+           "format": "date"
+          },
+          "currencies": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "currency",
+             "asked",
+             "paidBackMinor",
+             "waitingMinor",
+             "refusedMinor",
+             "byReason"
+            ],
+            "properties": {
+             "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+             },
+             "asked": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Number of requests made in the period."
+             },
+             "paidBackMinor": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Paid out in the period."
+             },
+             "waitingMinor": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Asked in the period and not decided yet."
+             },
+             "refusedMinor": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Asked in the period and refused."
+             },
+             "byReason": {
+              "type": "array",
+              "description": "Money paid out in the period, by the reason without the note after its colon.",
+              "items": {
+               "type": "object",
+               "required": [
+                "reason",
+                "amountMinor"
+               ],
+               "properties": {
+                "reason": {
+                 "type": "string"
+                },
+                "amountMinor": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "description": "Paid out."
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "summary": "Refunds of a period, added up"
    }
   },
   "/api/v1/operations/M19/billing/refunds/{id}/decision": {
@@ -11021,7 +11205,42 @@
     "x-browser-reachable": true,
     "x-java-service-method": "deposits.refunds",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "REQUESTED",
+        "APPROVED",
+        "REJECTED",
+        "SETTLED"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Only requests made on or after this hospital day."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Only requests made on or before this hospital day."
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON): deposit refunds, newest first. requestedBy is the person who asked (their staff account), requestedByMe says whether that is the caller."
@@ -14691,13 +14910,13 @@
     "x-java-controller": "StoresJournalImportApi",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
-    "x-browser-reachable": false,
+    "x-browser-reachable": true,
     "x-java-service-method": "service.pending",
     "x-required-permission": "m19:read",
     "parameters": [],
     "responses": {
      "200": {
-      "description": "Stores journal postings from M22 waiting for the ledger (with the reason each waits) and the last 100 imported.",
+      "description": "items: stores journal postings waiting for the ledger, each with waitingFor (ledger_account_not_active:<codes>, period_locked:<month>, currency_not_configured, invalid_event) or null when it is ready; imported: the last 100; automatic: everyMinutes (setting M19 stores_journal_import_minutes, 0 = off), lastRunAt, imported, waiting and error of the last automatic run.",
       "content": {
        "application/json": {
         "schema": {
@@ -14741,7 +14960,7 @@
     "x-java-controller": "StoresJournalImportApi",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
-    "x-browser-reachable": false,
+    "x-browser-reachable": true,
     "x-java-service-method": "service.importPending",
     "x-required-permission": "m19:post",
     "parameters": [
@@ -14757,7 +14976,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Imported postings (one STORES_JOURNAL ledger journal each) and those still waiting, with their reason.",
+      "description": "Imported postings (one STORES_JOURNAL ledger journal each) and those still waiting, with their reason. One refused posting does not hold the others. The same work is done by itself at the hospital's interval.",
       "content": {
        "application/json": {
         "schema": {
@@ -16149,6 +16368,403 @@
      },
      "409": {
       "description": "counter_sale_paid: money was taken and not given back, or a payment is under way. That is a refund. counter_sale_cancel_needs_second_person: the hospital wants two people (M19 counter_sale_cancel_second_person is 1); ask with POST /invoices/{id}/cancellation-requests, then another person decides."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/consumers": {
+   "get": {
+    "operationId": "RelayApi_get_relay_consumers",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "relay.consumers",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "The systems that receive billing messages."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   },
+   "post": {
+    "operationId": "RelayApi_post_relay_consumers",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "relay.createConsumer",
+    "x-required-permission": "m19:config",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Proposed receiving system; another person approves it."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "consumerId": {},
+         "kind": {},
+         "endpointUrl": {},
+         "secretEnv": {},
+         "eventPrefixes": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/consumers/{id}/approve": {
+   "post": {
+    "operationId": "RelayApi_post_relay_consumers_id_approve",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "relay.approveConsumer",
+    "x-required-permission": "m19:config_approve",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Receiving system in use."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/consumers/{id}/retire": {
+   "post": {
+    "operationId": "RelayApi_post_relay_consumers_id_retire",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "relay.retireConsumer",
+    "x-required-permission": "m19:config",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Receiving system out of use."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/deliveries": {
+   "get": {
+    "operationId": "RelayApi_get_relay_deliveries",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "relay.deliveries",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "PENDING",
+        "LEASED",
+        "DELIVERED",
+        "DEAD"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The latest messages, newest first, with eventType, consumerId, state, attempts, lastError and deadAt."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/dead-letters": {
+   "get": {
+    "operationId": "RelayApi_get_relay_dead_letters",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "relay.deadLetters",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Every time a message was given up, also those sent again since."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/relay/deliveries/{id}/requeue": {
+   "post": {
+    "operationId": "RelayApi_post_relay_deliveries_id_requeue",
+    "tags": [
+     "RelayApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "RelayApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "relay.requeue",
+    "x-required-permission": "m19:relay_admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A message given up (DEAD) is sent again. 409 invalid_state when it is not given up, consumer_not_active when its receiver is out of use."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
      },
      "422": {
       "description": "Workflow rule or missing facility configuration."

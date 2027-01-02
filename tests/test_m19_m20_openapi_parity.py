@@ -85,13 +85,13 @@ def svc_key(ctl, name):
 class M19BillingContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads((OPENAPI / "medicuria-operations-m19-billing-v1.json").read_text(encoding="utf-8"))
-        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi", "CorrectionRequestApi", "ServicePaymentsApi", "CounterSaleApi")}
+        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi", "RelayApi", "CorrectionRequestApi", "ServicePaymentsApi", "CounterSaleApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
             "config": "BillingConfigService.java", "prices": "PriceListService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
             "clearance": "PaymentClearance.java", "dischargeClearance": "DischargeClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
             "consultationFees": "ConsultationFeeService.java", "folios": "FolioService.java",
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
-            "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java",
+            "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java", "relay": "RelayService.java",
             "feeSetup": "ConsultationFeeSetup.java", "requests": "CorrectionRequestService.java", "cancelledServices": "CancelledServices.java",
             "servicePayments": "ServicePayments.java", "gaps": "BillingGaps.java", "shares": "AgreedShare.java", "counterSales": "CounterSaleService.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
@@ -107,7 +107,7 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|gaps|shares|servicePayments|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|gaps|shares|servicePayments|relay|service)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
@@ -130,7 +130,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|gaps|shares|servicePayments|service)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|prices|billing|cashier|print|dischargeClearance|clearance|worklists|ledger|consultationFees|feeSetup|folios|expenses|adjustments|deposits|requests|cancelledServices|gaps|shares|servicePayments|relay|service)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[svc_key(ctl, call.group(1))], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw==null\?Map\.of\(\):raw|raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))

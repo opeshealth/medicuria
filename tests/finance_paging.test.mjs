@@ -38,16 +38,19 @@ test("issued documents: Load more reads the next part, and is offered only when 
 
 test("claims: the contract, the service and the proxy take an offset; the order names every claim once",async()=>{
  const get=JSON.parse(read("contracts/openapi/medicuria-m20-insurance-v1.json")).paths["/api/v1/insurance/claims"].get;
- assert.deepEqual(get.parameters.map(p=>p.name),["status","limit","offset"]);assert.equal(get["x-required-permission"],"m20:read");
+ assert.deepEqual(get.parameters.map(p=>p.name),["patientRef","status","limit","offset"]);assert.equal(get["x-required-permission"],"m20:read");
  const java="services/insurance-core/src/main/java/org/medicuria/insurance/";
- assert.match(read(java+"InsuranceApi.java"),/@GetMapping\("\/claims"\)[^\n]*@RequestParam\(defaultValue="0"\)int offset\)\{return ok\(store\.claims\(a\(jwt\),status,limit,offset\)\);\}/);
+ assert.match(read(java+"InsuranceApi.java"),/@GetMapping\("\/claims"\)[^\n]*@RequestParam\(defaultValue="0"\)int offset\)\{return ok\(store\.claims\(a\(jwt\),patientRef,status,limit,offset\)\);\}/);
  const store=read(java+"InsuranceStore.java");
  assert.match(store,/list\(a,"claims","status",status,lim,off,"created_at DESC,id"\)/);
- assert.match(store,/int from=Math\.max\(0,Math\.min\(off,MAX_OFFSET\)\);/);assert.equal((store.match(/LIMIT \? OFFSET \?"/g)??[]).length,2);
+ assert.match(store,/int from=Math\.max\(0,Math\.min\(off,MAX_OFFSET\)\);/);assert.equal((store.match(/LIMIT \? OFFSET \?"/g)??[]).length,3);
+ // The claims of one patient: the same order, and read in parts too.
+ assert.match(store,/FROM medicuria_insurance\.claims WHERE cell_id=\? AND facility_id=\? AND patient_ref=\?[^"]*ORDER BY created_at DESC,id LIMIT \? OFFSET \?"/);
  const {scopedQuery}=await import("../apps/web/lib/insurance/proxy-policy.ts");
  const q=s=>scopedQuery("GET",new URLSearchParams(s));
  assert.equal(q("limit=100&offset=200").get("offset"),"200");assert.equal(q("offset=0").get("offset"),"0");
- for(const bad of ["offset=-1","offset=100001","offset=1e3","offset=","offset=1&offset=2","offset=1234567"])assert.equal(q(bad),null,bad);
+ const who="0a1b2c3d-0000-4000-8000-000000000001";assert.equal(q("patientRef="+who).get("patientRef"),who);
+ for(const bad of ["patientRef=x","offset=-1","offset=100001","offset=1e3","offset=","offset=1&offset=2","offset=1234567"])assert.equal(q(bad),null,bad);
 });
 
 test("claims: read until a short part; a failed part is partial; a service that repeats its first rows is cut, not looped or doubled",async()=>{

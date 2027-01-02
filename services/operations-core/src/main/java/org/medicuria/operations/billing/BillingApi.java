@@ -196,7 +196,8 @@ public final class BillingApi {
   return print.printReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));}
  @org.springframework.beans.factory.annotation.Autowired(required=false) private org.medicuria.operations.api.StaffNames staff;
  @PostMapping("/payments/{id}/refunds") public Map<String,Object> requestRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.requestRefund(cmd(jwt,k),id(id),body);}
- @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status);}
+ @GetMapping("/refunds/totals") public Map<String,Object> refundTotals(@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return cashier.refundTotals(actor(jwt),from,to);}
+ @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status,from,to);}
  @PostMapping("/refunds/{id}/decision") public Map<String,Object> decideRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.decideRefund(cmd(jwt,k),id(id),body);}
  @PostMapping("/refunds/{id}/settle") public Map<String,Object> settleRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.settleRefund(cmd(jwt,k),id(id),body);}
 

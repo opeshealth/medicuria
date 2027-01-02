@@ -13,4 +13,13 @@ export function matchLines(matches,fr){
   return m.substance+" · "+(m.kind==="SAME_FAMILY"?(fr?"même famille":"same family")+(family?(fr?" : ":": ")+family:""):(fr?"même médicament":"same medicine"));
  });
 }
+/**
+ * The allergies written in free words that the comparison did not recognise. Nothing was found for them, which is not the same as checked: the form says so
+ * beside each one and the prescriber compares it.
+ */
+export function notChecked(allergies,matches){
+ const found=new Set((Array.isArray(matches)?matches:[]).map(m=>m?.allergyId));
+ return (Array.isArray(allergies)?allergies:[]).filter(a=>a&&a.coded===false&&!found.has(a.allergyId));
+}
+export const notCheckedWords=fr=>fr?"Écrite en mots libres : non vérifiée automatiquement. Comparez-la vous-même avec le médicament.":"Written in free words: not checked automatically. Compare it with the medicine yourself.";
 export const matchReasonReady=reason=>{const n=String(reason??"").trim().length;return n>=2&&n<=REASON_MAX;};

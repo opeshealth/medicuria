@@ -63,6 +63,7 @@ export const REFUSALS:Record<string,readonly [string,string]>={
  workforce_shift_inactive:["You have no working time now, so the hospital's lists are closed to you. The person who keeps your roster puts it right.","Vous n’avez pas d’heures de travail en ce moment : les listes de l’hôpital vous sont donc fermées. La personne qui tient votre planning peut corriger cela."],
  workforce_grant_not_current:["Your new rights are arriving. Wait a few seconds, then try again.","Vos nouveaux droits arrivent. Attendez quelques secondes, puis réessayez."],
  identity_denied:["Your session has ended. Sign in again.","Votre session est terminée. Reconnectez-vous."],
+ consumer_not_active:["This receiving system is not in use any more. Nothing was sent.","Ce système destinataire n’est plus utilisé. Rien n’a été envoyé."],
  currency_not_configured:["This currency is not approved yet. Approve it in Billing setup.","Cette devise n’est pas encore approuvée. Approuvez-la dans les paramètres de facturation."],
  tax_rate_not_configured:["This tax rate is not approved yet. Approve it in Billing setup.","Ce taux de taxe n’est pas encore approuvé. Approuvez-le dans les paramètres de facturation."],
  facility_time_zone_not_configured:["The time zone of the hospital is not set. The system administrator sets it in the hospital profile.","Le fuseau horaire de l’hôpital n’est pas réglé. L’administrateur du système le règle dans le profil de l’hôpital."],

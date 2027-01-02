@@ -1,0 +1,418 @@
+{
+  "title": "Forms and documents",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "forms-and-documents-print-list",
+      "name": "Choose a list of the department and print it",
+      "who": "Every department",
+      "accept": "A member of staff finds the list of the own department, prints it with the right name and seal, and does not see lists they have no right to",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/PrintListsHome.tsx",
+        "apps/web/components/print-lists/PrintListPage.tsx",
+        "apps/web/components/print-lists/paper.ts"
+      ],
+      "tests": [
+        "tests/list_print_export.test.mjs",
+        "tests/print_page_reading.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-print-together",
+      "name": "Print all lists of the hospital in one go",
+      "who": "IT administrator",
+      "accept": "The administrator prints all institutional lists at once, and a list that cannot be read is named on the cover with the reason",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/together.ts",
+        "apps/web/components/print-lists/PrintSheet.tsx",
+        "apps/web/components/print-lists/registry.ts"
+      ],
+      "tests": [
+        "tests/print_lists_administration.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-pharmacy",
+      "name": "Print the medicines, batches, prices and controlled drugs",
+      "who": "Pharmacist",
+      "accept": "The pharmacist prints the medicines list and it agrees with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/pharmacy.ts",
+        "apps/web/lib/print-lists/pharmacy.ts"
+      ],
+      "tests": [
+        "tests/print_lists_pharmacy.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-stores",
+      "name": "Print the stock, places and suppliers",
+      "who": "Storekeeper",
+      "accept": "The storekeeper prints the stock list and it agrees with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/stores.ts",
+        "apps/web/lib/print-lists/stores.ts"
+      ],
+      "tests": [
+        "tests/print_lists_stores.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-laboratory",
+      "name": "Print the tests, normal values, critical values and prices of the laboratory",
+      "who": "Laboratory scientist",
+      "accept": "The scientist prints the list of tests and it agrees with the catalogue",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/laboratory.ts",
+        "apps/web/lib/print-lists/laboratory.ts"
+      ],
+      "tests": [
+        "tests/print_lists_laboratory.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-imaging",
+      "name": "Print the examinations, rooms and prices of imaging and the lists of the theatre",
+      "who": "Radiographer, theatre nurse",
+      "accept": "The radiographer prints the examinations and they agree with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/imaging.ts",
+        "apps/web/lib/print-lists/imaging.ts"
+      ],
+      "tests": [
+        "tests/print_lists_imaging.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-billing",
+      "name": "Print the prices, payments and unpaid bills",
+      "who": "Cashier, finance manager",
+      "accept": "The cashier prints the price list and the amounts agree with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/billing.ts",
+        "apps/web/lib/print-lists/billing.ts"
+      ],
+      "tests": [
+        "tests/print_lists_billing.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-people",
+      "name": "Print the staff list, duty roster and staff telephones",
+      "who": "Human resources",
+      "accept": "Human resources prints the duty roster of the week and it agrees with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/people.ts",
+        "apps/web/lib/print-lists/people.ts"
+      ],
+      "tests": [
+        "tests/print_lists_people.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-wards",
+      "name": "Print the patients, beds and tasks of a ward",
+      "who": "Nurse",
+      "accept": "The nurse prints the list of the own ward and every patient in a bed is on it",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/wards.ts",
+        "apps/web/lib/print-lists/wards.ts"
+      ],
+      "tests": [
+        "tests/print_lists_wards.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-administration",
+      "name": "Print the departments, rooms, accounts and equipment",
+      "who": "IT administrator",
+      "accept": "The administrator prints the list of departments and it agrees with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/administration.ts",
+        "apps/web/lib/print-lists/administration.ts"
+      ],
+      "tests": [
+        "tests/print_lists_administration.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-list-statistics-activity",
+      "name": "Print the statistics registers and the activity log",
+      "who": "Statistician, privacy and audit officer",
+      "accept": "The statistician prints one register of the month and its total agrees with the screen",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/statistics.ts",
+        "apps/web/components/print-lists/lists/activity.ts",
+        "apps/web/lib/print-lists/statistics.ts",
+        "apps/web/lib/print-lists/activity.ts"
+      ],
+      "tests": [
+        "tests/statistics_paper_registers.test.mjs",
+        "tests/list_print_export.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-downtime-sheets",
+      "name": "Print the blank sheets for a power cut",
+      "who": "Every desk",
+      "accept": "The eight sheets are printed, filled in during an exercise and entered afterwards",
+      "pages": [
+        "/workforce/print-lists"
+      ],
+      "files": [
+        "apps/web/components/print-lists/lists/downtime.ts",
+        "apps/web/lib/print-lists/downtime.ts"
+      ],
+      "tests": [
+        "tests/print_lists_downtime.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-letterhead",
+      "name": "Every paper carries the letterhead and seal, in English and French",
+      "who": "Every department",
+      "accept": "A receipt, a prescription and a laboratory report come out with the same letterhead, complete in French",
+      "pages": [
+        "/hospital-documents"
+      ],
+      "files": [
+        "apps/web/components/print/Letterhead.tsx",
+        "apps/web/components/print/print-engine.ts",
+        "apps/web/components/print/letterhead-model.ts"
+      ],
+      "tests": [
+        "tests/print_universal_letterhead.test.mjs",
+        "tests/one_print_engine.test.mjs",
+        "tests/print_french_completeness.test.mjs",
+        "tests/print_papers_of_a_new_hospital.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-record-paper",
+      "name": "Print the paper of one record, such as a visit, a result or a blood unit",
+      "who": "Doctor, nurse, laboratory scientist",
+      "accept": "The paper of one patient shows that patient's data, and says why when a field has no value",
+      "pages": [
+        "/workforce/printables/P01"
+      ],
+      "files": [
+        "apps/web/components/print-bound/BoundDocument.tsx",
+        "apps/web/components/print-bound/ResultPaperPage.tsx",
+        "apps/web/lib/print-bound/bindings.ts"
+      ],
+      "tests": [
+        "tests/print_bound_sources.test.mjs",
+        "tests/verified_report_paper.test.mjs",
+        "tests/print_source_links.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-usual-templates",
+      "name": "Put the usual certificates and reports in use",
+      "who": "Medical records officer",
+      "accept": "One person asks, another approves, and a doctor can choose the template",
+      "pages": [
+        "/workforce/documents/template-catalogue",
+        "/workforce/document-admin"
+      ],
+      "files": [
+        "apps/web/components/identity-and-access/admin-it/UsualTemplates.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/UsualTemplates.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M31UsualTemplatesPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-own-template",
+      "name": "Write a template of the hospital and have it approved",
+      "who": "Medical records officer",
+      "accept": "The records officer writes a template in both languages, another person approves it, and a later change makes a new version",
+      "pages": [
+        "/workforce/documents/template-editor",
+        "/workforce/documents/template-preview-and-approval"
+      ],
+      "files": [
+        "apps/web/components/forms-and-documents/TemplateDesigner.tsx",
+        "apps/web/components/forms-and-documents/TemplatePreview.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M31TemplateApi.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"
+      ],
+      "tests": [
+        "tests/m31_template_designer.test.mjs",
+        "tests/m31_template_editor_persistence.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/M31TemplateDesignerPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-write-document",
+      "name": "Write a certificate or a report for a patient",
+      "who": "Doctor",
+      "accept": "The doctor chooses the patient first, writes a certificate on a template, and finds the draft again after signing in again",
+      "pages": [
+        "/workforce/documents/document-workbench"
+      ],
+      "files": [
+        "apps/web/components/clinical-documents/DoctorDocuments.tsx",
+        "apps/web/components/clinical-documents/ClinicalDocuments.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DocumentStore.java"
+      ],
+      "tests": [
+        "tests/clinical_documents.test.mjs",
+        "tests/document_starts_with_patient.test.mjs",
+        "tests/document_draft_survives_step.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-sign-document",
+      "name": "Sign a document and correct it with a new version",
+      "who": "Doctor",
+      "accept": "The signed text can no longer be changed, and a correction stands beside it as a new version",
+      "pages": [
+        "/workforce/documents/document-signature-and-amendment"
+      ],
+      "files": [
+        "apps/web/components/forms-and-documents/DocumentSigningPanel.tsx",
+        "apps/web/components/signing/Signatures.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/NativeSigningService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/SigningKeys.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M31NativeSigningPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M31DocumentSigningPgTest.java",
+        "tests/test_native_signing_openapi_parity.py"
+      ],
+      "left": [
+        "Nobody can sign before the keys, the trusted time and the signers of the installation are set up; until then signing is refused"
+      ]
+    },
+    {
+      "id": "forms-and-documents-print-signed",
+      "name": "Print a signed document and number each copy",
+      "who": "Medical records officer",
+      "accept": "The second print is numbered as a copy, and a draft does not print as a final document",
+      "pages": [
+        "/workforce/documents/document-archive-and-print"
+      ],
+      "files": [
+        "apps/web/components/forms-and-documents/DocumentArchive.tsx",
+        "apps/web/components/forms-and-documents/DocumentPrintPanel.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DocumentPrintService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/PrintReleaseStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M31DocumentPrintPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M31PrintReleasePgTest.java"
+      ],
+      "left": [
+        "A paper cannot be sent to the patient by e-mail or message from here"
+      ]
+    },
+    {
+      "id": "forms-and-documents-files",
+      "name": "Attach a scanned file to a patient and open it again",
+      "who": "Receptionist, doctor",
+      "accept": "A scanned file is attached, opened again, and the opening is in the activity log",
+      "pages": [
+        "/workforce/documents/document-archive-and-print"
+      ],
+      "files": [
+        "apps/web/components/document-store/StoredDocuments.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DocumentFiles.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/DocumentStoreApi.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/DocumentFilesTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/DocumentStorePgTest.java",
+        "tests/m31_stored_document_view.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-retention",
+      "name": "Decide how long documents are kept",
+      "who": "Medical records officer",
+      "accept": "A keeping time is proposed, approved by another person, and documents that are due are listed",
+      "pages": [
+        "/workforce/documents/document-archive-and-print"
+      ],
+      "files": [
+        "apps/web/components/forms-and-documents/RetentionCatalogueForm.tsx",
+        "apps/web/components/forms-and-documents/RetentionReviewDue.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DocumentRetentionService.java"
+      ],
+      "tests": [
+        "tests/m31_retention_settings.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/M31ControlsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "forms-and-documents-former-records",
+      "name": "Read the records of the former system",
+      "who": "Medical records officer, cashier",
+      "accept": "A former patient and a former payment are found, read and printed, and cannot be changed",
+      "pages": [
+        "/workforce/former-records"
+      ],
+      "files": [
+        "apps/web/components/former-records"
+      ],
+      "tests": [
+        "tests/former_records.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/billing/FormerPaymentPgTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

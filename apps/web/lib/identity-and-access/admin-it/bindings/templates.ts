@@ -14,7 +14,7 @@ const tplFields=new Map<string,R>();
 const LANGS=SPEC.screens.templates.f.find(f=>f.k==="lang")?.opts??"";
 const TPL_STATE:Record<string,string>={DRAFT:"DRAFT",APPROVED:"SUBMITTED",PUBLISHED:"PUBLISHED",RETIRED:"RETIRED"};
 
-export const TEMPLATES:Binding={
+export const TEMPLATES:Binding={makeAt:screenPath("M31-S02")+"?forms=open",
  read:async()=>{try{const items=await operations<{id:string;recordType:string}[]>("M31/items?limit=100");
    return {ok:true,items:items.filter(i=>i.recordType==="TEMPLATE")};}catch(e){return fromThrown(e);}},
  map:(r,ctx)=>{const f=(r.fields as R)||{};versions.set("o:"+s(r.id),Number(r.version));tplFields.set(s(r.id),f);

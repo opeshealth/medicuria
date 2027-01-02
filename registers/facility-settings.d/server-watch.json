@@ -21,6 +21,8 @@
  },
  {
   "key": "errors_warn_per_hour",
+  "unitEn": "failures",
+  "unitFr": "pannes",
   "module": "M40",
   "labelEn": "Failures in the services within an hour before a warning (0 = none)",
   "labelFr": "Pannes des services en une heure avant une alerte (0 = aucune)",

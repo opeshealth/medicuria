@@ -134,7 +134,7 @@ jobs:
             tests/training_day_repairs.test.mjs \
             tests/emergency_alerts_and_escalation.test.mjs \
             tests/home_reads_once.test.mjs \
-            tests/failed_reads_are_said.test.mjs \
+            tests/failed_reads_are_said.test.mjs tests/nurse_alert_reaches_the_doctor.test.mjs \
             tests/pharmacy_names_and_reads.test.mjs tests/pharmacy_second_person.test.mjs tests/witness_jobs_and_confidential_specialties.test.mjs tests/pharmacy_theatre_follow_settings.test.mjs \
             tests/reception_cashier_drawn_repairs.test.mjs \
             tests/desk_staff_and_access_repairs.test.mjs \

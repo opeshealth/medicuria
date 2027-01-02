@@ -263,13 +263,15 @@ public class DepositService {
    return Map.of("refundId",refundId.toString(),"status","SETTLED","journalId",journal.toString());
   });
  }
- /** GET deposit-refunds?status=: newest first, at most 200. */
- public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){return refunds(a,status,null,null);}
+ /** GET deposit-refunds?status=&from=&to=: newest first, at most 200; with from and to only those asked for on these days. */
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status,String from,String to){
   a.require("m19:read");
   if(status!=null&&status.isBlank())status=null;
   if(status!=null&&!Set.of("REQUESTED","APPROVED","REJECTED","SETTLED").contains(status))throw BillingException.bad("invalid_status");
   String st=status;
-  return core.scoped(a,()->core.jdbc.queryForList(REFUND_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.refund_id LIMIT 200",
-   a.actor(),a.cell(),a.facility(),st,st));
+  LedgerSpan span=(from==null||from.isBlank())&&(to==null||to.isBlank())?LedgerSpan.ALL:LedgerSpan.of(from,to,billing.zone(a));
+  return core.scoped(a,()->core.jdbc.queryForList(REFUND_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) AND (?::timestamptz IS NULL OR r.requested_at>=?) AND (?::timestamptz IS NULL OR r.requested_at<?) ORDER BY r.requested_at DESC,r.refund_id LIMIT 200",
+   a.actor(),a.cell(),a.facility(),st,st,span.from(),span.from(),span.until(),span.until()));
  }
 }

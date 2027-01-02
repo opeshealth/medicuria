@@ -15,6 +15,9 @@ RULES = [
     (r"\bgit\b[^|;&\n]*\badd\b[^|;&\n]*(\s-f\b|\s--force\b)", "Ignored files are ignored for a reason: some are private and this repository is public."),
     (r"\bgh\b[^|;&\n]*\bauth\s+token\b[^|;&\n]*exerateanalytical", "Only the opeshealthsystems account is used for this repository."),
 ]
+# The scratchpad is shared by all helpers: on 2 January 2027 one of them emptied it and the import files were lost.
+SHARED = re.compile(r"""(?:\brm\b[^|;&\n]*\s-\w*r\w*|\bRemove-Item\b[^|;&\n]*-Recurse|\bfind\b)[^|;&\n]*?(?:scratchpad|\$\{?S\}?|\$\{?SCRATCH\w*\}?)["']?[\\/]?["']?(?:\*|\.)?["']?(?=\s|$|[;&|])""", re.I)
+DRIVE = re.compile(r"""(?:\brm\b|\bRemove-Item\b|\bmv\b|\bdel\b)[^|;&\n]*(?:["'\s]/f/|["'\s]F:[\\/])""", re.I)
 PRIVATE = re.compile(r"docs[\\/](security[\\/]|handover[\\/]LAUNCH-TEST)")
 
 
@@ -28,6 +31,10 @@ def reason(call: dict) -> str | None:
         for pattern, why in RULES:
             if re.search(pattern, bare):
                 return why
+        if (hit := SHARED.search(bare)) and (not hit[0].lstrip().startswith("find") or "-delete" in bare or " rm " in bare):
+            return "The scratchpad is shared with other helpers. Delete only inside your own subfolder, by its name."
+        if DRIVE.search(bare):
+            return "Drive F: holds the hospital's original data: read only."
         if re.search(r"\bgit\b[^|;&\n]*\badd\b", bare) and PRIVATE.search(re.sub(r"':!?[^']*'", lambda m: "" if m[0].startswith("':!") else m[0], bare)):
             return "This document is private and the repository is public."
     if tool in ("Edit", "Write") and re.search(r"docs[\\/]spec[\\/]TRACKER\.md$", given.get("file_path", "")):

@@ -154,14 +154,18 @@
    "files": [
     "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
     "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java",
-    "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java"
+    "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java",
+    "apps/web/components/billing-and-cashier/cx/FinanceHandOffs.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/InvoiceAdjustmentService.java"
    ],
    "tests": [
     "services/insurance-core/src/test/java/org/medicuria/insurance/InsuranceRegisterPgTest.java",
-    "services/insurance-core/src/test/java/org/medicuria/insurance/BillingLedgerAdapterPgTest.java"
+    "services/insurance-core/src/test/java/org/medicuria/insurance/BillingLedgerAdapterPgTest.java",
+    "tests/finance_handoffs_reach_a_screen.test.mjs"
    ],
    "left": [
-    "Payments written on the insurance desk before migration V1321 were not carried to the bills"
+    "Payments written on the insurance desk before migration V1321 were not carried to the bills",
+    "No staff job holds the right to place a recorded insurer payment in a bank or cash account (m19:payer); the list shows, its button stays closed"
    ]
   }
  ]

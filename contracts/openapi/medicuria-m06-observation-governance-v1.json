@@ -759,7 +759,7 @@
       }
      },
      "422": {
-      "description": "refused by terminology or device admission (unknown_code, unknown_unit, unregistered_device)",
+      "description": "refused by terminology or device admission (unknown_code, unknown_unit, unregistered_device) or because the value is impossible in a living person (impossible_value)",
       "content": {
        "application/problem+json": {
         "schema": {

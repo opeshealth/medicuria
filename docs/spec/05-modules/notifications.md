@@ -28,6 +28,7 @@ Everyone has the bell. The IT administrator, the hospital director and ward mana
 - An unanswered critical alert is repeated (`m37.criticalRepeatMinutes`) and passed to the second jobs (`m37.escalationJobs`).
 - A doctor's call never goes back to that doctor.
 - The director and the IT administrator receive a copy of urgent alerts (`m37.urgentAlertJobs`). Their copy does not close the doctor's alert.
+- A nurse who calls the doctor reads “Sent” only once the message is in somebody’s inbox. Until then the screen says that it has not arrived and to call the doctor. Reminders of one measurement stand once in each inbox, and management is told of it once.
 - An alert on the screen never replaces the telephone in an emergency.
 
 ## Screens
@@ -78,6 +79,8 @@ Whether a second person must approve message texts and receivers: `message_texts
 
 ## Not built or not proven
 
+- The check that a call arrived, and one alert per person for each measurement (written 2 January 2027), are not yet run with a real database.
+- Acknowledging a measurement alert on its worklist does not close its message: the message is acknowledged on its own.
 - No SMS or e-mail provider is connected. Messages stay inside Medicuria.
 - A phone whose app is closed receives nothing.
 - Automatic alerts on measurements and laboratory values start only when the hospital has entered its critical limits.

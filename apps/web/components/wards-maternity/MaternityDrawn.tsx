@@ -47,7 +47,7 @@ import {Card,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,tileGridClass} from ".
 import {FormDialog,Kv,pick} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {maternityForm,type MaternityFormKey} from "./maternity-forms";
-import {cardBody,cardLine,cardProblem} from "../../lib/maternity/antenatal-card";
+import {cardBody,cardLine,cardProblem,cardPrompts} from "../../lib/maternity/antenatal-card";
 import {maternity,readRefusal,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type Page,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
@@ -495,7 +495,7 @@ const w=(s:string)=>w14(locale,s);
    const midwife={label:why("Midwife","Sage-femme")},sexOf=(b:Birth)=>w(b.babySex==="F"?"Female":"Male"),facts=(rows:[string,Cell][])=>({type:"facts" as const,rows});
    if(doc==="anc"&&ancPreg)return printNurse({title,subject:[[w("Woman"),{text:matWho(ancPreg.patientId),strong:true}],["G / P",ancPreg.gravida+" / "+ancPreg.para]],signs:[midwife],
     sections:[facts([[w("Due date"),ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded],[w("Blood group"),groupOf(ancPreg).text],[w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):null],[w("Risk"),ancPreg.risk]]),
-     paperTable([w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note")],visits.map(x=>[showTime(x.visitedAt),x.gestationWeeks,x.bloodPressure,x.weightKg,x.fundalHeightCm,x.fetalHeartRate,cardLine(x,locale),x.note]),why("Visits","Consultations"))]},locale);
+     paperTable([w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note")],visits.map(x=>[showTime(x.visitedAt),x.gestationWeeks,x.bloodPressure,x.weightKg,x.fundalHeightCm,x.fetalHeartRate,[cardLine(x,locale),...cardPrompts(x,locale)].filter(Boolean).join(" · "),x.note]),why("Visits","Consultations"))]},locale);
    if(doc==="parto"&&labourSelected){const inOrder=[...readings].sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt));
     return printNurse({title,subject:[[w("Woman"),{text:matWho(labourSelected.patientId),strong:true}],[w("Bed"),labourSelected.bed]],signs:[midwife],
      sections:[facts([[w("Since"),showTime(labourSelected.startedAt)],[w("Membranes"),stateLabel(labourSelected.membranes,locale)]]),
@@ -586,6 +586,7 @@ const w=(s:string)=>w14(locale,s);
     {savedNote}
     {ancHigh&&ancPreg&&<CriticalAlerts label={checkVisit}><CriticalAlert id={"visit-"+ancPreg.pregnancyId} title={checkVisit}
      detail={matWho(ancPreg.patientId)+(lastVisit?" · "+showTime(lastVisit.visitedAt)+" · "+readingWords(lastVisit.fetalHeartRate,lastVisit.bloodPressure):"")}/></CriticalAlerts>}
+    {ancPreg&&!ancPreg.delivered&&!ancPreg.closedAt&&lastVisit&&cardPrompts(lastVisit,locale).map(p=><p key={p} role="note" data-visit-prompt=""><TriangleAlert className="icon-md" aria-hidden="true"/> {p} ({showTime(lastVisit.visitedAt)}, {cardLine(lastVisit,locale)})</p>)}
     <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:notInList?undefined:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,ReactNode][]:[]),
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),groupCell(ancPreg)],
@@ -597,7 +598,7 @@ const w=(s:string)=>w14(locale,s);
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{ancPreg&&!ancPreg.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
-      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),cardLine(x,locale)||"—",x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
+      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),<span key="c">{cardLine(x,locale)||"—"}{cardPrompts(x,locale).map(p=><span key={p} style={{display:"block"}}><span className="pill warn">{p}</span></span>)}</span>,x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
      {!reads.visits&&visits.length===0&&!notInList&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>

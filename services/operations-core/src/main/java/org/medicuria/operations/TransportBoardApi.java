@@ -17,7 +17,7 @@ public final class TransportBoardApi {
  @GetMapping("/board")
  public Map<String,Object> board(@RequestParam(required=false)Integer staleAfterMinutes,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   OperationWorkflow.Actor a=admission.requireAuthoritativeGrant(jwt);
-  return Map.of("gpsProvider",board.gpsProviderStatus(),"trips",board.activeTrips(a,limit),"vehicles",tracking.latestPositions(a,staleAfterMinutes==null?settings.number(a,"M25","position_stale_minutes"):staleAfterMinutes,limit));
+  return Map.of("gpsProvider",board.gpsProviderStatus(),"trips",board.activeTrips(a,limit),"registerTrips",board.registerTrips(a,limit),"vehicles",tracking.latestPositions(a,staleAfterMinutes==null?settings.number(a,"M25","position_stale_minutes"):staleAfterMinutes,limit));
  }
  @GetMapping("/trips/{tripId}/timeline")
  public List<Map<String,Object>> timeline(@PathVariable UUID tripId,@RequestParam(defaultValue="200")int limit,@AuthenticationPrincipal Jwt jwt){

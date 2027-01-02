@@ -8,7 +8,7 @@ SPEC=json.loads((ROOT/'contracts/openapi/medicuria-m040506-restricted-v1.json').
 JAVA=(ROOT/'services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalHttpHandler.java').read_text()
 class TestM040506Contract(unittest.TestCase):
  def test_route_parity(self):
-  p=SPEC['paths'];self.assertEqual(len(p),7)
+  p=SPEC['paths'];self.assertEqual(len(p),8)
   for suffix in ('commands','summary','audit','notes/{noteId}','observations','observation-lists','note-index','observations/{observationId}/lineage'):
    self.assertTrue(any(k.endswith('/'+suffix) for k in p))
    self.assertIn(suffix.split('/')[0],JAVA)

@@ -466,7 +466,7 @@ final class AdtWorkflowPgIntegrationTest {
    exec(c,"INSERT INTO medicuria_longitudinal_cases_quarantine(tenant_id,facility_id,patient_id,encounter_id,revision,key_id,encrypted_snapshot,audit_head) VALUES(?,?,?,?,0,'test-key',?,?)",tenant,fac,p,enc,new byte[32],"0".repeat(64));
    exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at,responsible_clinician) VALUES(?,?,?,?,'ACTIVE',1,now(),?)",tenant,fac,p,enc,doctor.actorId());
   }
-  var nurseBoard=new WardBoardJdbc(scoped(nurse));boolean[] none=new boolean[6],pain={true,false,false,false,false,false};
+  var nurseBoard=new WardBoardJdbc(scoped(nurse));Boolean[] none=new Boolean[6],pain={true,false,false,false,false,false};
   Function<TrustedAccessContext,Object> visit=a->((Map<?,?>)((List<?>)adt(a,g).doctorRounds(a).get("items")).get(0)).get("lastDoctorRoundAt");
   nurseBoard.recordRound(nurse,w.ward(),new WardBoardJdbc.Round(UUID.randomUUID(),w.b1(),"MULTIDISCIPLINARY",none,null,null,false,"Slept well"),now);
   assertNull(visit.apply(doctor),"a nurse's note is not the doctor's visit");
@@ -478,6 +478,10 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals(now.plusSeconds(120).toString(),visit.apply(doctor));
   // the notes of one stay, whatever the rest of the ward wrote; another facility sees none of them
   assertEquals(List.of("Better, go on","Pain asked","Slept well"),nurseBoard.roundsOfStay(nurse,enc).stream().map(r->r.get("note")).toList());
+  // V1701: nobody was asked, and it reads so; an answered check keeps its answer
+  var kept=nurseBoard.roundsOfStay(nurse,enc);
+  assertTrue(((Map<?,?>)kept.get(0).get("checks")).values().stream().allMatch(Objects::isNull));
+  assertEquals(Boolean.TRUE,((Map<?,?>)kept.get(1).get("checks")).get("pain"));assertEquals(Boolean.FALSE,((Map<?,?>)kept.get(1).get("checks")).get("position"));
   assertEquals(List.of(),nurseBoard.roundsOfStay(nurse,UUID.randomUUID()));
   var away=who(tenant,fac2,Set.of("bed:read"));assertEquals(List.of(),new WardBoardJdbc(scoped(away)).roundsOfStay(away,enc));
   var noRight=who(Set.of());refused("permission_denied",()->new WardBoardJdbc(scoped(noRight)).roundsOfStay(noRight,enc));

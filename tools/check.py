@@ -53,7 +53,9 @@ def web_tests(files: list[str]) -> list[str]:
 
 
 def compile_command(service: str) -> list[str]:
-    inside = (f"cd /src && tar --exclude=target -cf - services/{service} contracts registers | tar -xf - -C /w && cd /w/services/{service} && "
+    pom = (ROOT / "services" / service / "pom.xml").read_text(encoding="utf-8")  # some compile the source of a neighbour too
+    near = " ".join(f"services/{n}" for n in sorted(set(re.findall(r"\.\./([a-z][a-z-]+)/", pom))) if (ROOT / "services" / n).is_dir())
+    inside = (f"cd /src && tar --exclude=target -cf - services/{service} {near} contracts registers | tar -xf - -C /w && cd /w/services/{service} && "
               "mvn -o -q -B -DskipTests test-compile >/tmp/o 2>&1; r=$?; grep -E 'ERROR' /tmp/o | grep -vE 'Help|[Rr]e-run|full stack' | sort -u | cut -c1-300 | head -40; exit $r")
     return ["docker", "run", "--rm", "--name", f"medicuria-check-{service}", "-m", "2500m", "--tmpfs", "/w:size=900m", "--tmpfs", "/tmp:size=300m",
             "-v", f"{ROOT.as_posix()}:/src:ro", "-v", f"{(Path.home() / '.m2').as_posix()}:/root/.m2", MAVEN, "bash", "-c", inside]
@@ -74,7 +76,7 @@ def plan(a: argparse.Namespace) -> list[tuple[str, list[str], str]]:
     if web:
         steps.append(("web types", ["node", "--max-old-space-size=3000", "../../node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.json", "--incremental", "false"], "apps/web"))
     for i in range(0, len(tests), 100):  # the Windows command line is short
-        steps.append((f"web tests {i + 1}-{min(i + 100, len(tests))} of {len(tests)}", ["node", "--test", "--test-concurrency=2", *tests[i:i + 100]], "."))
+        steps.append((f"web tests {i + 1}-{min(i + 100, len(tests))} of {len(tests)}", ["node", "--test", "--test-concurrency=2", "--test-timeout=300000", *tests[i:i + 100]], "."))
     steps += [(f"compile {s}", compile_command(s), ".") for s in (a.service or services_of(files))]
     return steps
 

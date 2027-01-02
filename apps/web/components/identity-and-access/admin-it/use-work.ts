@@ -16,11 +16,11 @@ export async function readAuthorities():Promise<string[]|null>{
  if(!r.ok&&r.status===403)return [];
  return r.ok&&Array.isArray(r.data.screens)?r.data.screens.filter((x):x is string=>typeof x==="string"):null;
 }
-/** The steps this person may take with access rights (REQUEST, APPROVE, REVOKE): undefined until known, null when the service does not say. */
-export function useGrantSteps():string[]|null|undefined{
+/** The steps this person may take with access rights (REQUEST, APPROVE, REVOKE): undefined until known or not asked, null when the service does not say. */
+export function useGrantSteps(ask=true):string[]|null|undefined{
  const [held,setHeld]=useState<string[]|null|undefined>(undefined);
- useEffect(()=>{let live=true;void access<{grants?:unknown}>("GET","my-authorities",{base:SCREENS}).then(r=>{
-  if(live)setHeld(r.ok&&Array.isArray(r.data.grants)?r.data.grants.filter((x):x is string=>typeof x==="string"):null);});return ()=>{live=false;};},[]);
+ useEffect(()=>{if(!ask)return;let live=true;void access<{grants?:unknown}>("GET","my-authorities",{base:SCREENS}).then(r=>{
+  if(live)setHeld(r.ok&&Array.isArray(r.data.grants)?r.data.grants.filter((x):x is string=>typeof x==="string"):null);});return ()=>{live=false;};},[ask]);
  return held;
 }
 /** The steps written in the identity database for this person (ONBOARD, PRIV_APPROVE ...); null until they are known. */

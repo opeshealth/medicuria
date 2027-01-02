@@ -1,0 +1,309 @@
+{
+  "title": "Integrated health programmes",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "health-programmes-my-work",
+      "name": "See what waits in the programmes, the reports and the messages",
+      "who": "Statistician, medical director",
+      "accept": "The statistician finds the next case to work on from one page",
+      "pages": [
+        "/workforce/programmes",
+        "/workforce/programmes/reports",
+        "/workforce/programmes/notifications",
+        "/workforce/programmes/help",
+        "/workforce/programmes-team"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Pages.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/ProgrammeOverviews.java"
+      ],
+      "tests": [
+        "tests/programmes_exchange_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "health-programmes-malaria",
+      "name": "Follow a malaria patient from the fever to the outcome",
+      "who": "Doctor",
+      "accept": "A positive malaria test of the laboratory is found on the malaria pages without being typed again, and the case is closed with its outcome",
+      "pages": [
+        "/workforce/programmes/malaria",
+        "/workforce/programmes/malaria/dashboard",
+        "/workforce/programmes/malaria/screening",
+        "/workforce/programmes/malaria/orders",
+        "/workforce/programmes/malaria/results",
+        "/workforce/programmes/malaria/cases",
+        "/workforce/programmes/malaria/case-review",
+        "/workforce/programmes/malaria/care",
+        "/workforce/programmes/malaria/admission",
+        "/workforce/programmes/malaria/outcomes"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "apps/web/components/programmes/drawn/HospitalOrder.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/OwnerReads.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/RegistersPgTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DrawnStepsPgTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/OwnerRecordsTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/programmes/SurveillanceWorkspace.tsx"
+      ]
+    },
+    {
+      "id": "health-programmes-malaria-prevention",
+      "name": "Record prevention, vaccines and malaria stock",
+      "who": "Nurse, statistician",
+      "accept": "A child's malaria vaccine is recorded once and found on the card of the child",
+      "pages": [
+        "/workforce/programmes/malaria/maternal",
+        "/workforce/programmes/malaria/vaccination",
+        "/workforce/programmes/malaria/campaigns",
+        "/workforce/programmes/malaria/stock",
+        "/workforce/programmes/malaria/report"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "apps/web/components/programmes/drawn/ChildVaccineCard.tsx",
+        "apps/web/lib/programmes/drawn/child-vaccines.ts"
+      ],
+      "tests": [
+        "tests/child_health_and_specialty_record.test.mjs",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DrawnStepsPgTest.java"
+      ],
+      "left": [
+        "There is no general register for the vaccines of adults"
+      ]
+    },
+    {
+      "id": "health-programmes-signal",
+      "name": "Signal a disease that must be reported and open the case",
+      "who": "Doctor, statistician",
+      "accept": "A doctor signals a case, the statistician finds it in the inbox and opens it once, and the medical director reviews it",
+      "pages": [
+        "/workforce/programmes/surveillance",
+        "/workforce/programmes/surveillance/dashboard",
+        "/workforce/programmes/surveillance/signals",
+        "/workforce/programmes/surveillance/notification",
+        "/workforce/programmes/surveillance/line-list",
+        "/workforce/programmes/surveillance/lab-alerts"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "apps/web/lib/programmes/drawn/connectors.ts",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Surveillance.java",
+        "apps/web/lib/programmes/notifiable.mjs"
+      ],
+      "tests": [
+        "tests/report_notifiable_disease.test.mjs",
+        "tests/programmes_doctor_access.test.mjs",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/RegistersPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/programmes/SurveillanceWorkspace.tsx"
+      ]
+    },
+    {
+      "id": "health-programmes-investigate",
+      "name": "Investigate a case and follow its contacts",
+      "who": "Medical director",
+      "accept": "A case gets a responsible person, its contacts are listed and followed, and the outcome is recorded",
+      "pages": [
+        "/workforce/programmes/surveillance/community",
+        "/workforce/programmes/surveillance/investigation",
+        "/workforce/programmes/surveillance/contacts",
+        "/workforce/programmes/surveillance/outcomes",
+        "/workforce/programmes/surveillance/feedback"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/DrawnSteps.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DrawnStepsPgTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DrawnStepsParityPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "health-programmes-weekly-report",
+      "name": "Make the weekly report, also for a week without cases",
+      "who": "Statistician",
+      "accept": "The report is made for a week with cases and for one without, and is marked sent with the person, the day and the way",
+      "pages": [
+        "/workforce/programmes/surveillance/zero-report"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/SentByHand.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Indicators.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/IndicatorsPgIntegrationTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/ProgrammeStatisticsPgIntegrationTest.java"
+      ],
+      "left": [
+        "The report is not sent by the system; a person hands it over and writes down when and how"
+      ]
+    },
+    {
+      "id": "health-programmes-long-follow-up",
+      "name": "Follow HIV and tuberculosis patients and see who missed a visit",
+      "who": "Doctor",
+      "accept": "A person with the right sees who missed a visit; a person without it is told which right is missing",
+      "pages": [
+        "/workforce/programmes"
+      ],
+      "files": [
+        "apps/web/components/programmes/LongFollowUp.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/FollowUps.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/RegistersPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "health-programmes-coverage",
+      "name": "Look up the health cover of a patient and help with enrolment",
+      "who": "Receptionist, insurance officer",
+      "accept": "The officer finds the cover of a patient on the day of the visit and explains the share to pay",
+      "pages": [
+        "/workforce/programmes/universal-health-coverage",
+        "/workforce/programmes/universal-health-coverage/dashboard",
+        "/workforce/programmes/universal-health-coverage/beneficiary-search",
+        "/workforce/programmes/universal-health-coverage/enrolment",
+        "/workforce/programmes/universal-health-coverage/eligibility",
+        "/workforce/programmes/universal-health-coverage/benefits",
+        "/workforce/programmes/universal-health-coverage/preauthorization",
+        "/workforce/programmes/universal-health-coverage/care-access",
+        "/workforce/programmes/universal-health-coverage/consumption",
+        "/workforce/programmes/universal-health-coverage/subsidy",
+        "/workforce/programmes/universal-health-coverage/contributions",
+        "/workforce/programmes/universal-health-coverage/grievances",
+        "/workforce/programmes/universal-health-coverage/reports"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/UhcAdapters.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/UhcAdaptersPgTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DomainRulesTest.java"
+      ],
+      "left": [
+        "The national register, the payer and the enrolment office are not asked by the system; staff check by telephone or on their site and write down the answer",
+        "An older version is still in the code: apps/web/components/programmes/UhcWorkspace.tsx"
+      ]
+    },
+    {
+      "id": "health-programmes-financing",
+      "name": "Follow claims, payer debts and the cost of care",
+      "who": "Finance manager",
+      "accept": "The finance manager finds what one payer owes and matches a payment to its claims",
+      "pages": [
+        "/workforce/programmes/health-financing",
+        "/workforce/programmes/health-financing/dashboard",
+        "/workforce/programmes/health-financing/charge-capture",
+        "/workforce/programmes/health-financing/cost-estimate",
+        "/workforce/programmes/health-financing/invoice",
+        "/workforce/programmes/health-financing/cashier",
+        "/workforce/programmes/health-financing/claims",
+        "/workforce/programmes/health-financing/claim-detail",
+        "/workforce/programmes/health-financing/receivables",
+        "/workforce/programmes/health-financing/remittance",
+        "/workforce/programmes/health-financing/refunds",
+        "/workforce/programmes/health-financing/cost-centres",
+        "/workforce/programmes/health-financing/cash-close",
+        "/workforce/programmes/health-financing/report"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/LedgerReads.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/OwnerViews.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/OwnerRecordsTest.java",
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DrawnStepsPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/programmes/FinanceWorkspace.tsx"
+      ]
+    },
+    {
+      "id": "health-programmes-exchange",
+      "name": "Send a report to the national network and get its receipt",
+      "who": "IT administrator",
+      "accept": "A report leaves through the connection, and its receipt closes it",
+      "pages": [
+        "/workforce/programmes/exchange",
+        "/workforce/programmes/exchange/connection",
+        "/workforce/programmes/exchange/policy",
+        "/workforce/programmes/exchange/mapping",
+        "/workforce/programmes/exchange/outbox",
+        "/workforce/programmes/exchange/exceptions",
+        "/workforce/programmes/exchange/inbox",
+        "/workforce/programmes/exchange/reconciliation"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Register.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Exchange.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/OhnClient.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Worker.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/ExchangePgIntegrationTest.java",
+        "tests/programmes_exchange_web.test.mjs"
+      ],
+      "left": [
+        "The sending side has only worked against an invented partner; nothing leaves the hospital until the connection with the network is made",
+        "An older version is still in the code: apps/web/components/programmes/ExchangeWorkspace.tsx"
+      ]
+    },
+    {
+      "id": "health-programmes-health-id",
+      "name": "Link a patient to their national Health ID",
+      "who": "Receptionist",
+      "accept": "The receptionist finds the Health ID of a patient and links it, and no number is invented",
+      "pages": [
+        "/workforce/programmes/exchange/identity"
+      ],
+      "files": [
+        "services/programmes-core/src/main/java/org/medicuria/programmes/HealthIds.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/IdentityMerges.java",
+        "apps/web/components/programmes/drawn/Register.tsx"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/HealthIdLinksPgTest.java"
+      ],
+      "left": [
+        "The search needs the connection with the national network; until it is made no Health ID can be linked"
+      ]
+    },
+    {
+      "id": "health-programmes-settings",
+      "name": "Approve the diseases to report and set the programme rules",
+      "who": "Medical director",
+      "accept": "The medical director approves the list of diseases, and only then does a line count",
+      "pages": [
+        "/workforce/programmes/settings"
+      ],
+      "files": [
+        "apps/web/components/programmes/drawn/Pages.tsx",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/Governance.java",
+        "services/programmes-core/src/main/java/org/medicuria/programmes/FacilitySettings.java"
+      ],
+      "tests": [
+        "services/programmes-core/src/test/java/org/medicuria/programmes/DomainRulesTest.java",
+        "tests/test_health_programmes_register.py"
+      ],
+      "left": []
+    }
+  ]
+}

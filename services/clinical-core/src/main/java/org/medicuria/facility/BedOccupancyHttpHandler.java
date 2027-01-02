@@ -167,8 +167,9 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       // encounterId: the stay the page showed. A page of an older version does not send it and is still accepted.
       if(body.containsKey("encounterId"))keys.add("encounterId");
       if(!keys.equals(body.keySet()))throw new IllegalArgumentException("fields");
-      boolean[] checks=new boolean[WardBoardJdbc.CHECKS.size()];
-      for(int k=0;k<checks.length;k++){if(!(body.get(WardBoardJdbc.CHECKS.get(k)) instanceof Boolean b))throw new IllegalArgumentException("check");checks[k]=b;}
+      // Every check is named; null says that nobody was asked.
+      Boolean[] checks=new Boolean[WardBoardJdbc.CHECKS.size()];
+      for(int k=0;k<checks.length;k++){Object v=body.get(WardBoardJdbc.CHECKS.get(k));if(v!=null&&!(v instanceof Boolean))throw new IllegalArgumentException("check");checks[k]=(Boolean)v;}
       if(!(body.get("escalationNeeded") instanceof Boolean esc))throw new IllegalArgumentException("escalation");
       var round=new WardBoardJdbc.Round(uuid(body.get("commandId")),uuid(body.get("bedId")),body.containsKey("encounterId")?uuid(body.get("encounterId")):null,text(body,"roundType"),checks,score(body.get("painScore")),score(body.get("news2Score")),esc,text(body,"note"));
       var rec=boardSvc.recordRound(a,id,round,now);

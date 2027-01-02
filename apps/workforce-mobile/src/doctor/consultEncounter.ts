@@ -20,12 +20,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WORDS = {
   en: {
     noLink: 'A visit was opened for this patient but could not be linked to the queue entry. Ask a nurse or reception to re-queue the patient, then try again.',
+    planTooLong: 'The plan is {n} characters too long. Shorten it. Nothing was saved.',
     needPlan: 'Write the plan before completing the consultation: it is saved as the discharge plan.',
     dischargeReason: 'Outpatient consultation completed',
     authority: 'Treating clinician',
   },
   fr: {
     noLink: 'Une visite a été ouverte pour ce patient mais n’a pas pu être liée à la file d’attente. Demandez à un infirmier ou à l’accueil de remettre le patient en file, puis réessayez.',
+    planTooLong: 'Le plan compte {n} caractères de trop. Raccourcissez-le. Rien n’a été enregistré.',
     needPlan: 'Rédigez le plan avant de terminer la consultation : il est enregistré comme plan de sortie.',
     dischargeReason: 'Consultation externe terminée',
     authority: 'Clinicien traitant',
@@ -211,14 +213,17 @@ export async function requestAdmission(v: Pick<Visit, 'patientId' | 'encounterId
 /** Discharges under way: the revision after each step the server answered. */
 const discharging = new Map<string, { plan?: number; authorized?: number; outcome?: string }>();
 
+/** The most characters the service keeps in a discharge plan (EncounterActions.java). A longer one is refused in words, never cut. */
+const PLAN_MAX = 4096;
 /** Discharge: discharge plan → authorize (stage DISCHARGED) → ADT outcome DISCHARGED (PROPOSED), confirmed at once unless the hospital asks for a second person (rule encounter.outcome_second_person). */
 export async function discharge(v: Visit, revision: number, plan: string): Promise<void> {
   if (!plan.trim()) throw new ApiError(422, w().needPlan);
+  if (plan.trim().length > PLAN_MAX) throw new ApiError(422, w().planTooLong.replace('{n}', String(plan.trim().length - PLAN_MAX)));
   // A step that was answered is not sent again when a later one is retried: the server would refuse it, and the discharge would never finish.
   const flowKey = `${v.encounterId}|${plan.trim()}`;
   const done = discharging.get(flowKey) ?? {};
   discharging.set(flowKey, done);
-  done.plan ??= await encounterCommand(v.patientId, v.encounterId, revision, 'encounter.submit_discharge_plan', { plan: plan.trim().slice(0, 4096) });
+  done.plan ??= await encounterCommand(v.patientId, v.encounterId, revision, 'encounter.submit_discharge_plan', { plan: plan.trim() });
   const authority = (getSession().name ?? w().authority).slice(0, 256);
   done.authorized ??= await encounterCommand(v.patientId, v.encounterId, Math.max(done.plan, revision), 'encounter.authorize_discharge', { authority });
   done.outcome ??= (await withIntent(`outcome|${v.encounterId}`, () => {

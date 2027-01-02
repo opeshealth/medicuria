@@ -69,6 +69,9 @@ public final class FacilitySettings {
    // A service that could not be priced stays UNPRICED on the cashier's list with its reason; it is tried again after this many minutes.
    SettingSpec.number("charge_capture_unpriced_retry_minutes","Minutes before a service that could not be priced is tried again",
     "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",5,0,1440),
+   // The stores journal of a month reaches the ledger by itself (StoresJournalImportWorker, V1996); 0 = only when finance presses the import.
+   SettingSpec.number("stores_journal_import_minutes","Minutes between two automatic imports of the stores journals into the accounts (0 = off)",
+    "Minutes entre deux reprises automatiques des journaux de stock dans la comptabilité (0 = arrêt)",15,0,1440),
    // Cash and bank (director overview, drawing 12-director; BillingService.cashAndBank): ledger account classes counted as cash and bank.
    // SYSCOHADA default: class 52 (banks) and 57 (cash). A hospital on another chart lists its own account prefixes.
    SettingSpec.codes("cash_bank_account_prefixes","Ledger account prefixes counted as cash and bank",
@@ -723,6 +726,8 @@ public final class FacilitySettings {
    // Who authorises the release of a body (MortuaryRegisterStore, V1760): 1 = another person than who asked for it or checked its documents (default), 0 = the same person may.
    // Switching it off takes a reason and a second person (safeValue, V1666).
    SettingSpec.number("body_release_needs_second_person","The release of a body is authorised by another person than the one who asked for it or checked the documents (if not, the same person may)","La sortie d’un corps est autorisée par une autre personne que celle qui l’a demandée ou qui a contrôlé les documents (sinon, la même personne peut le faire)",1,0,1),
+   // The clearance of a police case (MortuaryRegisterStore, V1995): 1 = needed to ask for, authorise and hand over (default), 0 = optional. Switching off takes two people (NAMED_SAFE).
+   SettingSpec.number("police_clearance_before_release","A body of a police case leaves only with the police or court clearance written on its release","Le corps d’une affaire de police ne sort qu’avec l’autorisation de la police ou du tribunal écrite sur la sortie",1,0,1),
    // Who authorises a release when nobody holds the right to (MortuaryRegisterStore, V1650). body_release_needs_second_person binds the director too.
    SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait",1,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
@@ -1052,6 +1057,7 @@ public final class FacilitySettings {
   Map.entry("supplier_change_confirmation",1L),
   Map.entry("stores_journal_requires_signed_period",1L),
   Map.entry("cssd_failed_biological_test_stops_steriliser",1L),
+  Map.entry("police_clearance_before_release",1L),
   Map.entry("theatre_exception_before_confirmation",0L),
   Map.entry("recall_close_releases_stock",0L),
   Map.entry("cashier_collects_own_posted_charges",0L),

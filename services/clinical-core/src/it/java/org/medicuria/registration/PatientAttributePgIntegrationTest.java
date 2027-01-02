@@ -142,6 +142,9 @@ final class PatientAttributePgIntegrationTest {
   var named=svc(a).searchByName(a,"eric  mbarga-test",now);
   assertEquals(List.of(p.toString(),longer.toString()),named.stream().map(m->m.get("patientId")).toList(),"same name first, whatever the order, case and accents");
   assertEquals(List.of("SAME_NAME","NAME_CONTAINS"),named.stream().map(m->m.get("basis")).toList());
+  assertEquals(2,svc(a).searchByName(a,"arga",now).size(),"a part of a word, wherever it stands");assertEquals(2,svc(a).searchByName(a,"mb%ga",now).size(),"punctuation parts two words, it is no wildcard");
+  // The start of the record reference is a range of the key: the patient is found, the next block is not (V1699 keeps the name key).
+  assertEquals(List.of(p.toString()),svc(a).searchByRecordPrefix(a,p.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT),now).stream().map(m->m.get("patientId")).toList());
   assertEquals(3,svc(a).searchByBirthDate(a,LocalDate.of(1991,4,3),now).size());
   assertEquals(List.of(),svc(a).searchByBirthDate(a,LocalDate.of(1991,4,4),now));
   var far=who(fac2,ALL);

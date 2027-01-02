@@ -3270,7 +3270,7 @@
             },
             "medicines": {
              "type": "string",
-             "maxLength": 2000
+             "maxLength": 4000
             },
             "followUp": {
              "type": "string",
@@ -3368,7 +3368,7 @@
          },
          "medicines": {
           "type": "string",
-          "maxLength": 2000
+          "maxLength": 4000
          },
          "followUp": {
           "type": "string",
@@ -3971,24 +3971,43 @@
               "additionalProperties": false,
               "properties": {
                "pain": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                },
                "position": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                },
                "potty": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                },
                "possessions": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                },
                "ivSite": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                },
                "skinFalls": {
-                "type": "boolean"
+                "type": [
+                 "boolean",
+                 "null"
+                ]
                }
-              }
+              },
+              "description": "true: done; false: not done; null: nobody was asked"
              },
              "painScore": {
               "type": [

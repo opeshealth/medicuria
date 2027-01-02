@@ -10,7 +10,7 @@
  * print engine, hospital letterhead) and Export. "Money owed" lists everyone who owes with "See all". "Today" stays today.
  */
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
-import {useEffect,useRef,useState} from "react";
+import {Fragment,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowRight,Banknote,Calculator,ChartColumn,Clock,Coins,Eye,FileSearch,FileText,List as ListIcon,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -34,7 +34,7 @@ import {agesOf,owedByAge} from "../../../lib/billing-and-cashier/hospital-choice
 import {hoursOf} from "../../../lib/billing-and-cashier/receipt-state";
 import {mainTotals,periodTotalsOf,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {debtOf,owedOf} from "../../../lib/billing-and-cashier/debt";
-import {refundFigures} from "../../../lib/billing-and-cashier/given-back";
+import {refundTotalsOf} from "../../../lib/billing-and-cashier/given-back";
 import type {CurrencyTotals,PeriodTotals} from "../../../lib/billing-and-cashier/totals";
 import {catOf,listOf,numv,stateWord,str,useEvery,useFmt,useGet,useStaffName,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
@@ -125,7 +125,7 @@ export function Reports(){
   {tab==="Today"&&<Today/>}{tab==="By way of paying"&&<ByWay range={money.range} words={money.period}/>}{tab==="By service"&&<ByService range={money.range} words={money.period}/>}
   {tab==="By cashier"&&<ByCashier range={money.range} words={money.period}/>}
   {tab==="Money owed"&&<Owed seeAll={owedAsked}/>}{tab==="Insurance"&&<InsuranceCharts/>}
-  {tab==="Not invoiced"&&<NotInvoiced/>}{tab==="Refunds & cancellations"&&<Refunds/>}
+  {tab==="Not invoiced"&&<NotInvoiced/>}{tab==="Refunds & cancellations"&&<Refunds range={money.range} words={money.period}/>}
   <Preview doc={reprint?.d??null} title={reprint?.title??""} onClose={()=>setReprint(null)}/>
   {paper&&<PaperPage {...paper} onClose={()=>setPaper(null)}/>}
  </Page>;
@@ -297,23 +297,32 @@ function NotInvoiced(){
   <Chart wide title={w("Items without an approved price")} sub={w("Cannot be billed")}>{listOf(unpriced.data).length?listOf(unpriced.data).map((p,k)=><Line key={k} a={str(p.description??p.sourceCode??p.chargeCode)||"—"} b={<Badge s="Proposed"/>}/>):<p style={{color:"var(--muted)"}}>{w("None")}</p>}</Chart>
  </Grid2></>;
 }
-function Refunds(){
- const w=useW();const f=useFmt();const {lang}=useBilling();const dir=useStaffDirectory();const refunds=useGet<R[]>("refunds"),ofDeposits=useGet<R[]>("deposit-refunds");
- const rows=listOf(refunds.data),back=listOf(ofDeposits.data);const cur=main([...rows,...back]);const got=refundFigures([...rows,...back],cur);
+function Refunds({range,words}:{range:Range|null;words:string}){
+ const w=useW();const f=useFmt();const {lang,currencyName}=useBilling();const dir=useStaffDirectory();
+ // The figures are the service's own sums of the whole period; the two lists under them stop at the newest 200 and say so.
+ const fits=!!range&&daysIn(range)<=366,days={from:range?.from,to:range?.to},totals=useGet<unknown>(fits?"refunds/totals":null,days);
+ const refunds=useGet<R[]>(fits?"refunds":null,days),ofDeposits=useGet<R[]>(fits?"deposit-refunds":null,days);
+ const got=range&&!totals.loading?refundTotalsOf(totals.data,range):null;
+ const listed=!refunds.loading&&!ofDeposits.loading,rows=listed?listOf(refunds.data):[],back=listed?listOf(ofDeposits.data):[];
  // The refund names its payment, and the payment its patient.
  const pays=useGet<R[]>("payments");const paymentOf=(r:R)=>listOf(pays.data).find(p=>str(p.paymentId)===str(r.paymentId));
  const saleName=(r:R)=>saleCustomer(r,lang)||saleCustomer(paymentOf(r),lang),patientOf=(r:R)=>saleName(r)?"":str(r.patientRef)||str(paymentOf(r)?.patientRef);
  const names=usePatientNames([...rows,...back].map(patientOf));
- if(refunds.failure||ofDeposits.failure)return <Note tone="urg">{w(readFailed(refunds.failure??ofDeposits.failure))}</Note>;
- // The service gives its newest 200 refunds: with more, the figures cover only those and the page says so.
- const cut=rows.length>=200||back.length>=200;const all=[...rows.map(r=>({r,deposit:false})),...back.map(r=>({r,deposit:true}))].sort((a,b)=>str(b.r.requestedAt).localeCompare(str(a.r.requestedAt)));
- const read=!!refunds.data&&!!ofDeposits.data,money=(n:number)=>read&&all.length?f.money(n,cur):"—";
+ if(!range)return null;
+ if(!fits)return <Note tone="warn">{w("Choose a period of 366 days at most.")}</Note>;
+ const failure=totals.failure??refunds.failure??ofDeposits.failure;
+ if(failure)return <Note tone="urg">{w(readFailed(failure))}</Note>;
+ if(!got)return <p role="status" style={{color:"var(--muted)"}}>{w("Working…")}</p>;
+ const cut=rows.length>=200||back.length>=200,all=[...rows.map(r=>({r,deposit:false})),...back.map(r=>({r,deposit:true}))].sort((a,b)=>str(b.r.requestedAt).localeCompare(str(a.r.requestedAt)));
  return <>
-  <Kpis items={[{t:w("Refunds asked"),v:read?String(all.length):"—",sub:w("All dates"),icon:<Undo2/>},{t:w("Paid back"),v:money(got.paidBack),sub:w("All dates"),icon:<Coins/>,tone:"warn"},
-   {t:w("Waiting approval"),v:money(got.waiting),sub:w("All dates"),icon:<Clock/>},{t:w("Refunds refused"),v:money(got.refused),sub:w("All dates"),icon:<X/>}]}/>
-  {cut&&<Note tone="warn">{w("Only the newest 200 refunds are counted here.")}</Note>}
-  <Grid2><Chart wide title={w("By reason")} sub={w("Paid back, all dates")}><HBars rows={got.byReason} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart></Grid2>
-  <Card title={w("Refunds, all dates")}>{all.length?all.map(({r,deposit})=><Line key={str(r.refundId)} a={["RF-"+str(r.refundId).slice(0,8).toUpperCase(),saleName(r)||names(patientOf(r)),w(deposit?"Refund of a deposit":"Refund"),w("asked by")+" "+(dir.find(str(r.requestedBy))?.displayName?.trim()||"—")].join(" · ")}
+  {got.length===0&&<Note>{w("No refund in this period.")}</Note>}
+  {got.map(c=>{const of=got.length>1?currencyName(c.currency)+" · "+words:words,money=(n:number)=>f.money(n,c.currency);return <Fragment key={c.currency}>
+   <Kpis items={[{t:w("Refunds asked"),v:String(c.asked),sub:of,icon:<Undo2/>},{t:w("Paid back"),v:money(c.paidBack),sub:of,icon:<Coins/>,tone:"warn"},
+    {t:w("Waiting approval"),v:money(c.waiting),sub:of,icon:<Clock/>},{t:w("Refunds refused"),v:money(c.refused),sub:of,icon:<X/>}]}/>
+   <Grid2><Chart wide title={w("Paid back by reason")} sub={of}><HBars rows={c.byReason} fmt={money} none={w("Nothing yet")}/></Chart></Grid2></Fragment>;})}
+  {got.length>0&&<p className="fnote">{w("Money paid back counts on the day it was given; asked, waiting and refused on the day of the request.")}</p>}
+  {cut&&<Note tone="warn">{w("The list shows only the newest 200 refunds of the period. The figures above count them all.")}</Note>}
+  <Card title={w("Refunds asked in the period")}>{!listed?<p role="status" style={{color:"var(--muted)"}}>{w("Working…")}</p>:all.length?all.map(({r,deposit})=><Line key={str(r.refundId)} a={["RF-"+str(r.refundId).slice(0,8).toUpperCase(),saleName(r)||names(patientOf(r)),w(deposit?"Refund of a deposit":"Refund"),w("asked by")+" "+(dir.find(str(r.requestedBy))?.displayName?.trim()||"—")].join(" · ")}
     b={<>{f.money(r.amountMinor,r.currency)} <Badge s={stateWord(r.status)}/></>}/>):<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Card>
  </>;
 }

@@ -106,7 +106,8 @@
       ],
       "tests": [
         "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/SecondPersonJobsPgIntegrationTest.java",
-        "tests/pharmacy_second_person.test.mjs"
+        "tests/pharmacy_second_person.test.mjs",
+        "tests/finance_handoffs_reach_a_screen.test.mjs"
       ],
       "left": []
     },

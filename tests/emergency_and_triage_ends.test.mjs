@@ -25,7 +25,9 @@ test("an emergency ambulance request tells the transport officer and the crew, o
  assert.ok(register.indexOf("if(!prior.isEmpty())return one(")<register.indexOf("messages.alertRole("));
  assert.match(m37,/out\.put\("TRANSPORT_TEAM",List\.of\("JOB_TRANSPORT_OFFICER","JOB_DRIVER"\)\)/);
  assert.match(m37,/void alertRole\([\s\S]{0,900}\.isEmpty\(\)\)\s*message\([^;]*"role:"\+MANAGEMENT/);
- assert.match(read("apps/web/components/notifications/AlertCover.tsx"),/TRANSPORT_TEAM:\["[^"]+","[^"]+"\]/);
+ // The page names the team from the one list of role names, in English and French.
+ assert.match(read("apps/web/components/notifications/AlertCover.tsx"),/import \{roleName as nameOfRole\} from "\.\.\/\.\.\/lib\/notifications\/role-names"/);
+ assert.match(read("apps/web/lib/notifications/role-names.ts"),/TRANSPORT_TEAM:\["[^"]+","[^"]+"\]/);
 });
 test("the nurse closes a visit with \"Patient left\" and a reason; an emergency needs an outcome",()=>{
  assert.deepEqual(TRIAGE_ACTIONS.PATIENT_LEFT,{cap:"triage:queue",screens:["M03-S01"],shape:"none",rationale:true});

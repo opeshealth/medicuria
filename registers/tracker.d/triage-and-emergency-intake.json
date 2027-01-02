@@ -23,10 +23,10 @@
     "tests/waiting_for_triage.test.mjs",
     "tests/triage_dashboard.test.mjs",
     "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/medicuria/triage/ReceptionQueueHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/ReceptionQueueHttpPgIntegrationTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
    ],
    "left": [
-    "When the arrival cannot be read, a visit allowed to pay later is held for the cashier (ConsultationEligibility.java, atTriage)",
     "An older version is still in the code: apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx (other jobs still get it; nurses use NurseTriage.tsx)"
    ]
   },

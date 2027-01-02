@@ -43,7 +43,7 @@ export const DEVICES:Binding={
    /* A gateway has no retire step in the device service: Take out of use is recorded on its record (drawn steps, V1241). */
    :opsOnce("step|devices|"+row.key+"|off","admin-registers/devices/"+row.key+"/steps",
     {step:"off",currentState:row.st,values:{},reason:s(v.why).trim(),subjectActorId:null})
-    .then((r):ActResult=>r.ok?{ok:true,shown:{label:"Record only — not carried out by the system / Enregistrement seulement — non exécuté par le système",
+    .then((r):ActResult=>r.ok?{ok:true,shown:{label:"Only a note was written / Seule une note a été écrite",
        value:"",note:"The gateway is not taken out of use by the system: the device service has no retire step for gateways. / La passerelle n’est pas retirée par le système."}}:r)}}
 };
 const devGateway=new Map<string,string>();

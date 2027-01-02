@@ -74,6 +74,7 @@ const READS=[
  [/^maternity\/proxy\/vaccine-calendar$/,["maternity:read",RULES],C+"nursing/ChildHealthJdbc.java"," calendar(","readRules(a)"],
  [/^maternity\/proxy\/settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readSettings(","readRules(a)"],
  [/^maternity\/proxy\/pressure-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readPressureSettings(","readRules(a)"],
+ [/^maternity\/proxy\/antenatal-test-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readAntenatalTestSettings(","readRules(a)"],
  [/^maternity\/proxy\/birth-alert-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readBirthAlertSettings(","readRules(a)"],
  [/^maternity\/proxy\/newborn-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readNewbornSettings(","readRules(a)"],
  [/^medication\/proxy\/reviewSettings$/,["medication:read",RULES],C+"medication/MedicationJdbc.java"," reviewSettings(",'contains("clinical:workflow_rules")'],
@@ -154,7 +155,7 @@ test("the services ask for the rights of the table",()=>{
 const method=(file,name)=>{const text=read("services/"+file),at=text.indexOf(name);assert.ok(at>=0,file+name);return text.slice(at,at+700).split("\n }")[0];};
 test("the right to change a setting opens the settings alone, no list that names a patient",()=>{
  const count=(file,re)=>(read("services/"+file).match(re)??[]).length;
- assert.equal(count(C+"nursing/MaternityJdbc.java",/\breadRules\(/g),1+4,"the four maternity settings");
+ assert.equal(count(C+"nursing/MaternityJdbc.java",/\breadRules\(/g),1+5,"the five maternity settings");
  assert.equal(count(C+"nursing/ChildHealthJdbc.java",/\breadRules\(/g),1,"the vaccine calendar");
  assert.equal(count(C+"triage/EmergencyCaseEventHttpHandler.java",/\bneedSettings\(/g),1+2,"the emergency settings and the changes that wait");
  const lab=["LabService","LabResultService","LabSettingsService","LabConfigService","LabHttpHandler"].filter(n=>existsSync(new URL("../services/"+C+"laboratory/"+n+".java",import.meta.url)));

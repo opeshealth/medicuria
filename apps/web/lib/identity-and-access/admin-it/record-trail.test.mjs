@@ -71,10 +71,11 @@ test("a step the system does not carry out says so, and the operational steps wi
   const withSteps = read("bindings/with-steps.ts"), integrations = read("bindings/integrations.ts");
   const reliability = read("bindings/reliability.ts"), sessions = read("bindings/sessions.ts");
   const text = read("text.ts");
-  assert.match(text, /recordOnly:"Record only — not carried out by the system"/);
-  assert.match(text, /recordOnly:"Enregistrement seulement — non exécuté par le système"/);
+  assert.match(text, /recordOnly:"Write a note"/);
+  assert.match(text, /recordOnly:"Écrire une note"/);
   assert.match(withSteps, /recordOnly:!RECORD_IS_THE_STEP\.has\(register\+"\."\+step\)/);
-  assert.match(register, /acts\?\.\[a\.id\]\?\.recordOnly\?" — "\+t\.recordOnly/);
+  assert.match(register, /id:"note",label:t\.recordOnly/);
+  assert.ok(!/" — "\+t\.recordOnly/.test(register), "a note never carries the name of a step");
   assert.match(integrations, /integPost\("replay_requests",\{messageId:row\.key/);
   assert.match(reliability, /"recoveries\/"\+row\.key\+"\/authorization"/);
   assert.match(reliability, /"backups\/"\+row\.key\+"\/artifact-verification"/);

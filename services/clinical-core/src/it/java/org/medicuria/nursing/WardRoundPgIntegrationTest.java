@@ -106,7 +106,7 @@ final class WardRoundPgIntegrationTest {
   Set<String> rights=new HashSet<>(WARD);rights.add("observation.write");var nurse=f.who(rights);
   UUID bed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",stay.encounter()));
   UUID otherBed=UUID.fromString(f.str("SELECT bed_id::text FROM bed_assignments WHERE encounter_id=?",other.encounter()));
-  var board=new org.medicuria.facility.WardBoardJdbc(f.scoped(nurse));boolean[] none=new boolean[6];UUID command=UUID.randomUUID();
+  var board=new org.medicuria.facility.WardBoardJdbc(f.scoped(nurse));Boolean[] none=new Boolean[6];UUID command=UUID.randomUUID();
   // the stay the page showed is in the bed: recorded, and the same command again is the same round
   var mine=new org.medicuria.facility.WardBoardJdbc.Round(command,bed,stay.encounter(),"NURSING_HOURLY",none,null,null,false,"Synthetic note of A");
   assertFalse(board.recordRound(nurse,stay.ward(),mine,f.now).replayed());assertTrue(board.recordRound(nurse,stay.ward(),mine,f.now).replayed());
@@ -137,7 +137,7 @@ final class WardRoundPgIntegrationTest {
   assertEquals(at,Instant.parse((String)checked.get(bed.toString()).get("lastRoundAt")));assertNull(checked.get(bed.toString()).get("lastNews2"));
   assertNull(checked.get(otherBed.toString()).get("lastRoundAt"),"another patient's check is not this patient's round");
   // the score recorded with a round, then a later round without one: the last score stays, with its own time
-  boolean[] none=new boolean[6];Instant scored=at.plusSeconds(60),later=at.plusSeconds(120);
+  Boolean[] none=new Boolean[6];Instant scored=at.plusSeconds(60),later=at.plusSeconds(120);
   board.recordRound(nurse,stay.ward(),new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),bed,"NURSING_HOURLY",none,null,7,true,"Vital signs measured"),scored);
   board.recordRound(nurse,stay.ward(),new org.medicuria.facility.WardBoardJdbc.Round(UUID.randomUUID(),bed,"NURSING_HOURLY",none,2,null,false,"Pain asked"),later);
   var row=board.boardExtras(nurse,stay.ward()).get(bed.toString());

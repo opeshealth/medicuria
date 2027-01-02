@@ -1,0 +1,205 @@
+{
+  "title": "Facility configuration",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "facility-configuration-profile",
+      "name": "Enter the name, address, seal and logo of the hospital",
+      "who": "IT administrator",
+      "accept": "The administrator changes the telephone number alone, and the next receipt and prescription carry it",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/ProfileSection.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilityProfileService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilityProfileApi.java"
+      ],
+      "tests": [
+        "tests/test_m29_facility_profile_openapi_parity.py",
+        "services/operations-core/src/test/java/org/medicuria/operations/FacilityProfilePgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-profile-proposal",
+      "name": "Propose a change of the hospital profile and have it decided",
+      "who": "Hospital director",
+      "accept": "The director proposes a new telephone number, another person approves it, and the next receipt shows it",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/AwaitingApproval.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilityProfileChanges.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/FacilityProfileChangesPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-change-setting",
+      "name": "Find a setting and change it with a reason",
+      "who": "IT administrator",
+      "accept": "The administrator finds one rule by its words, changes it with a reason, and the desk follows the new rule",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/SettingsArea.tsx",
+        "apps/web/components/facility-configuration/SettingsRegister.tsx",
+        "apps/web/components/facility-configuration/SettingEditors.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettingsApi.java"
+      ],
+      "tests": [
+        "tests/m29_facility_settings.test.mjs",
+        "tests/every_setting_has_a_screen.test.mjs",
+        "tests/settings_page_requests.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/FacilitySettingsPgTest.java"
+      ],
+      "left": [
+        "The settings of one hospital cannot be exported and loaded into another installation",
+        "The installation does not ask for most settings; they are entered on the page afterwards"
+      ]
+    },
+    {
+      "id": "facility-configuration-setting-history",
+      "name": "See who changed a setting, when and why",
+      "who": "IT administrator",
+      "accept": "The administrator finds the person, the time and the reason of a change made today",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/control-panel/History.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettingHistoryApi.java"
+      ],
+      "tests": [
+        "tests/control_panel_history.test.mjs",
+        "tests/setting_history_services.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/FacilitySettingHistoryTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-second-person-off",
+      "name": "Switch off a rule that asks for a second person",
+      "who": "IT administrator",
+      "accept": "The rule stays on until another person has approved switching it off",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettingProposalsApi.java",
+        "apps/web/components/facility-configuration/AwaitingApproval.tsx"
+      ],
+      "tests": [
+        "tests/second_person_settings_everywhere.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/FacilitySettingsAdmissionTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-modules",
+      "name": "Switch a part of the system on or off",
+      "who": "IT administrator",
+      "accept": "A part that is switched off leaves the menus of everybody, and comes back when it is switched on again",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/control-panel/Modules.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/ModuleSwitchController.java"
+      ],
+      "tests": [
+        "tests/control_panel_modules.test.mjs",
+        "tests/module_switches.test.mjs",
+        "services/staff-signin/src/test/java/org/medicuria/signin/ModuleSwitchPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-first-day",
+      "name": "Work through the clinical rules to set before opening",
+      "who": "IT administrator",
+      "accept": "The administrator sees which clinical rules are still missing, sends one for approval, and it leaves the list once approved",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/FirstDaySetup.tsx",
+        "apps/web/components/facility-configuration/FirstDayLink.tsx"
+      ],
+      "tests": [
+        "tests/nurse_new_hospital_no_blocks.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-hospital-areas",
+      "name": "Set up the hospital areas and open one",
+      "who": "IT administrator",
+      "accept": "The administrator makes an area with its wards and consultation points, and a nurse opens it",
+      "pages": [
+        "/workforce/hospital-areas"
+      ],
+      "files": [
+        "apps/web/components/hospital-areas/HospitalAreasEditor.tsx",
+        "apps/web/components/hospital-areas/AreasDirectory.tsx",
+        "apps/web/components/hospital-areas/AreaPage.tsx"
+      ],
+      "tests": [
+        "tests/hospital_areas.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "facility-configuration-plan",
+      "name": "Write, review and publish the plan of departments, places and services",
+      "who": "IT administrator",
+      "accept": "The administrator drafts a new service, the director approves it, and the staff can choose it at the desk",
+      "pages": [
+        "/workforce/facility/facility-hierarchy",
+        "/workforce/facility/location-and-service-editor",
+        "/workforce/facility/service-catalogue",
+        "/workforce/facility/configuration-impact-and-publication",
+        "/workforce/facility-admin"
+      ],
+      "files": [
+        "apps/web/components/facility-configuration/M29Hierarchy.tsx",
+        "apps/web/components/facility-configuration/M29Impact.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M29HierarchyService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/M29InForceService.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"
+      ],
+      "tests": [
+        "tests/m29_hierarchy_screens.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/M29HierarchyImpactPgTest.java"
+      ],
+      "left": [
+        "A published department, place or service changes nothing elsewhere: no other part of the system reads the plan",
+        "A prepared change cannot be refused: no service does it, and the button says \"Write a note\"",
+        "A room put in use on the plan is not a reception counter, a ward or a bed; those are set up a second time on their own pages"
+      ]
+    },
+    {
+      "id": "facility-configuration-major-incident",
+      "name": "Declare, raise and end a major incident",
+      "who": "Hospital director",
+      "accept": "The incident is declared, every member of staff sees it, and the banner goes when it is ended",
+      "pages": [
+        "/workforce/facility/facility-hierarchy?view=settings"
+      ],
+      "files": [
+        "services/operations-core/src/main/java/org/medicuria/operations/EmergencyStatus.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/EmergencyStatusApi.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/EmergencyStatusCheckTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/EmergencyStatusNoticePgTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

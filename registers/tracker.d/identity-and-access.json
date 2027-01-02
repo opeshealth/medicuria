@@ -1,0 +1,326 @@
+{
+  "title": "Identity and access",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "identity-and-access-sign-in",
+      "name": "Sign in with staff ID and password or PIN",
+      "who": "Every member of staff",
+      "accept": "A member of staff signs in alone on a computer and on a phone and lands on the work of their job",
+      "pages": [
+        "/workforce/workspace/sign-in",
+        "/login"
+      ],
+      "files": [
+        "apps/web/app/login",
+        "services/staff-signin/src/main/java/org/medicuria/signin/SignInController.java",
+        "services/staff-signin/src/main/java/org/medicuria/signin/PinPolicy.java"
+      ],
+      "tests": [
+        "services/staff-signin/src/test/java/org/medicuria/signin/SignInHttpPgTest.java",
+        "services/staff-signin/src/test/java/org/medicuria/signin/PinPolicyTest.java",
+        "tests/staff_signin_profile.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-forgot-pin",
+      "name": "Get a new PIN or password at the desk",
+      "who": "Every member of staff",
+      "accept": "A person who forgot the PIN gets a code at the desk, chooses a new PIN, and the old one no longer works",
+      "pages": [
+        "/workforce/workspace/forgot-pin"
+      ],
+      "files": [
+        "services/staff-signin/src/main/java/org/medicuria/signin/CredentialStore.java",
+        "services/staff-signin/src/main/java/org/medicuria/signin/StaffAccountController.java"
+      ],
+      "tests": [
+        "services/staff-signin/src/test/java/org/medicuria/signin/AccountRecoveryPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-screen-lock",
+      "name": "Lock the screen and come back to the same work",
+      "who": "Every member of staff",
+      "accept": "The screen locks when unused, the PIN opens it, and the text typed before is still there",
+      "pages": [
+        "/workforce/workspace/session-locked",
+        "/locked"
+      ],
+      "files": [
+        "apps/web/components/app-shell/ScreenLock.tsx",
+        "apps/web/components/app-shell/SessionKeeper.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/SessionController.java"
+      ],
+      "tests": [
+        "tests/screen_lock.test.mjs",
+        "tests/idle_lock_keeps_work.test.mjs",
+        "services/staff-signin/src/test/java/org/medicuria/signin/ScreenLockConfigTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-new-account",
+      "name": "Prepare an account for a colleague and have it approved",
+      "who": "IT administrator, then human resources",
+      "accept": "The administrator prepares an account from the staff file, human resources approves it, and the person signs in and chooses a password and PIN",
+      "pages": [
+        "/workforce/access/workforce-accounts",
+        "/workforce/access/account-onboarding-and-verification",
+        "/workforce/access-administrator",
+        "/workforce/access-admin"
+      ],
+      "files": [
+        "apps/web/components/identity-and-access/admin-it/StaffAccounts.tsx",
+        "apps/web/components/identity-and-access/admin-it/StaffOnboarding.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/StaffAdminController.java",
+        "services/staff-signin/src/main/java/org/medicuria/signin/ApprovedAccountController.java"
+      ],
+      "tests": [
+        "services/staff-signin/src/test/java/org/medicuria/signin/StaffAdminPgTest.java",
+        "services/staff-signin/src/test/java/org/medicuria/signin/StaffAccountPgTest.java",
+        "tests/m33_screens_postgres.test.mjs"
+      ],
+      "left": [
+        "The identity check is shown to compare with the document, but that it was done is not recorded"
+      ]
+    },
+    {
+      "id": "identity-and-access-roles",
+      "name": "Give a right to a job or a job to a person",
+      "who": "IT administrator",
+      "accept": "The administrator adds one right to a job they do not hold, another person approves it, and the holder can do the step",
+      "pages": [
+        "/workforce/access/role-and-permission-policy"
+      ],
+      "files": [
+        "apps/web/lib/identity-and-access/admin-it/bindings/roles.ts",
+        "apps/web/components/identity-and-access/GrantAdminWorkbench.tsx",
+        "apps/web/lib/identity-and-access/grant-admin-service.mjs"
+      ],
+      "tests": [
+        "tests/m33_grant_admin_api_postgres.test.mjs",
+        "tests/m33_role_profiles_postgres.test.mjs",
+        "tests/role_menu_grants.test.mjs"
+      ],
+      "left": [
+        "\"Describe a role\" makes only a description that gives no right; \"New role\" opens the form of a real job",
+        "The rules for jobs and rights run in the web app instead of a service",
+        "An older version is still in the code: apps/web/components/identity-and-access/GrantAdminWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "identity-and-access-privileges",
+      "name": "Ask for and decide a clinical privilege",
+      "who": "Medical director",
+      "accept": "A privilege for one procedure is asked for one doctor, another person approves it, and the doctor can do the step",
+      "pages": [
+        "/workforce/access/clinical-privilege-review"
+      ],
+      "files": [
+        "apps/web/lib/identity-and-access/admin-it/bindings/privileges.ts",
+        "apps/web/components/signing/PractitionerRegistry.tsx",
+        "apps/web/lib/identity-and-access/screens-service.mjs"
+      ],
+      "tests": [
+        "tests/m33_screens_postgres.test.mjs",
+        "tests/m33_screens_frontend.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/identity-and-access/ScreensWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "identity-and-access-access-review",
+      "name": "Review who has access and take an access away",
+      "who": "IT administrator",
+      "accept": "The reviewer ends one access with \"End now\", and the next sign-in of that person does not bring it back",
+      "pages": [
+        "/workforce/access/access-reviews-and-revocation"
+      ],
+      "files": [
+        "apps/web/lib/identity-and-access/admin-it/bindings/reviews.ts",
+        "apps/web/components/identity-and-access/GrantAdminWorkbench.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/StaffAccessController.java"
+      ],
+      "tests": [
+        "tests/access_decisions_postgres.test.mjs",
+        "services/staff-signin/src/test/java/org/medicuria/signin/LeavingAccessPgTest.java"
+      ],
+      "left": [
+        "Ending all access of a person on this page does not warn which decisions are left without anybody"
+      ]
+    },
+    {
+      "id": "identity-and-access-leaving",
+      "name": "Close the access of a person who leaves",
+      "who": "Human resources",
+      "accept": "The access of a person who left is closed after the last working day, and the name still shows on what they did",
+      "pages": [
+        "/workforce/access/workforce-accounts"
+      ],
+      "files": [
+        "services/staff-signin/src/main/java/org/medicuria/signin/LeavingAccessController.java",
+        "apps/web/components/hr/people/RemoveStaffRecord.tsx",
+        "apps/web/components/identity-and-access/PicksLeft.tsx"
+      ],
+      "tests": [
+        "services/staff-signin/src/test/java/org/medicuria/signin/LeavingAccessPgTest.java"
+      ],
+      "left": [
+        "A transfer in human resources does not warn when it leaves a decision without anybody"
+      ]
+    },
+    {
+      "id": "identity-and-access-sessions",
+      "name": "See who is signed in, end a session and block a lost device",
+      "who": "IT administrator",
+      "accept": "The administrator ends one session and blocks the device, and the person is signed out on it",
+      "pages": [
+        "/workforce/access/sessions-and-authentication-security"
+      ],
+      "files": [
+        "apps/web/lib/identity-and-access/admin-it/bindings/sessions.ts",
+        "services/staff-signin/src/main/java/org/medicuria/signin/SignInUseController.java",
+        "apps/web/lib/identity-and-access/session-epoch-channel.mjs"
+      ],
+      "tests": [
+        "services/staff-signin/src/test/java/org/medicuria/signin/DeviceBlockPgTest.java",
+        "services/staff-signin/src/test/java/org/medicuria/signin/SignInEventsPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/identity-and-access/ScreensWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "identity-and-access-emergency-access",
+      "name": "Open a record in an emergency with PIN and reason",
+      "who": "Doctor",
+      "accept": "A doctor opens a record outside their rights with PIN and reason, and it closes by itself after the set time",
+      "pages": [
+        "/workforce/workspace/emergency-access-request"
+      ],
+      "files": [
+        "apps/web/app/workforce/clinical/SharedOps001Workspace.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/StaffAccessController.java"
+      ],
+      "tests": [
+        "tests/emergency_access_overview_route.test.mjs",
+        "services/staff-signin/src/test/java/org/medicuria/signin/PinStepUpProofTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-emergency-review",
+      "name": "Review an emergency access afterwards",
+      "who": "Privacy and audit officer",
+      "accept": "A reviewer finds the access of a doctor in the list and decides on it; the doctor cannot review their own",
+      "pages": [
+        "/workforce/access/emergency-access-review"
+      ],
+      "files": [
+        "apps/web/lib/identity-and-access/admin-it/bindings/emergency.ts",
+        "services/staff-signin/src/main/java/org/medicuria/signin/EmergencyAccessOverviewController.java",
+        "apps/web/lib/app-shell/nav-conditions.mjs"
+      ],
+      "tests": [
+        "tests/emergency_access_overview_route.test.mjs",
+        "tests/nav_conditions.test.mjs",
+        "services/staff-signin/src/test/java/org/medicuria/signin/EmergencyAccessOverviewJsonTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/identity-and-access/ScreensWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "identity-and-access-ask-access",
+      "name": "Ask for access after a refusal",
+      "who": "Every member of staff",
+      "accept": "A refused person asks for the access from the page that refused, another person approves it, and the page opens",
+      "pages": [
+        "/workforce/workspace/access-denied-and-access-request"
+      ],
+      "files": [
+        "apps/web/app/workforce/clinical/SharedOps001Workspace.tsx",
+        "apps/web/lib/identity-and-access/admin-it/bindings/access-requests.ts"
+      ],
+      "tests": [
+        "tests/access_request_notice_link.test.mjs",
+        "tests/desk_staff_and_access_repairs.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-stand-in",
+      "name": "Name a stand-in for the director and work as one",
+      "who": "Hospital director",
+      "accept": "The director names a person for two days with two decisions; the person takes them, and can no longer on the third day",
+      "pages": [
+        "/workforce/stand-in"
+      ],
+      "files": [
+        "apps/web/components/hr/StandInPage.tsx",
+        "apps/web/components/hr/StandIns.tsx",
+        "services/staff-signin/src/main/java/org/medicuria/signin/DirectorStandInController.java"
+      ],
+      "tests": [
+        "tests/director_stand_in_pages.test.mjs",
+        "tests/director_stand_in_postgres.test.mjs",
+        "tests/director_stand_in_rights.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-own-workspace",
+      "name": "Open the own work, settings, place of work and help",
+      "who": "Every member of staff",
+      "accept": "A person finds the work of the day, changes the language, and it is still changed after signing in again",
+      "pages": [
+        "/workforce",
+        "/workforce/workspace/role-home-and-task-hub",
+        "/workforce/workspace/facility-role-and-shift-selection",
+        "/workforce/workspace/personal-settings-and-accessibility",
+        "/workforce/workspace/help-and-support",
+        "/workforce/workspace/not-found-or-retired-feature",
+        "/workforce/workspace/global-patient-search",
+        "/workforce/my-profile",
+        "/workforce/given-to-me",
+        "/workforce/management",
+        "/workforce/operations"
+      ],
+      "files": [
+        "apps/web/components/app-shell/ModuleHome.tsx",
+        "apps/web/components/profile/MyProfile.tsx",
+        "apps/web/components/dashboards/GivenToMe.tsx",
+        "apps/web/app/workforce/clinical/StaffPreferences.tsx",
+        "apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx"
+      ],
+      "tests": [
+        "tests/unified_workspace_home.test.mjs",
+        "tests/job_menus.test.mjs",
+        "tests/help_support_line.test.mjs",
+        "tests/not_found_help_link.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "identity-and-access-all-registers",
+      "name": "Open every register of the hospital from one page",
+      "who": "Hospital director",
+      "accept": "The director opens three registers of different departments from one page, and a receptionist is refused that page",
+      "pages": [
+        "/workforce/registers"
+      ],
+      "files": [
+        "apps/web/components/registers/AllRegisters.tsx",
+        "apps/web/lib/registers"
+      ],
+      "tests": [
+        "tests/director_all_registers.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

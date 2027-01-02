@@ -513,11 +513,11 @@ public final class PatientAttributeService {
   return searched(a,now,(c,ids)->{
    List<Map<String,Object>> items=new ArrayList<>();
    String words="(SELECT array_agg(w ORDER BY w) FROM unnest(string_to_array(%s,' ')) w)";
-   // name_key is nameKey(legal_name), kept by the database beside the name (V1699). A word is letters and digits only, so it holds no wildcard.
+   // name_key is nameKey(legal_name), kept by the database beside the name (V1699). A word is letters and digits only, so it holds no wildcard. Names of the same words are equally long: only those are compared word by word.
    try(PreparedStatement s=c.prepareStatement("WITH w AS MATERIALIZED (SELECT "+nameKey("?::text")+" AS k), "+
     "q AS MATERIALIZED (SELECT w.k,ARRAY(SELECT '%'||x||'%' FROM unnest(string_to_array(w.k,' ')) x) AS parts FROM w), "+
     "n AS (SELECT d.tenant_id,d.patient_id,d.name_key AS k FROM patient_registration_demographics d WHERE d.tenant_id=? AND d.facility_id=? AND d.name_key IS NOT NULL) "+
-    "SELECT m.patient_id,m.identity_status,m.revision,"+words.formatted("n.k")+"="+words.formatted("q.k")+" AS same_name FROM q CROSS JOIN n "+
+    "SELECT m.patient_id,m.identity_status,m.revision,(length(n.k)=length(q.k) AND "+words.formatted("n.k")+"="+words.formatted("q.k")+") AS same_name FROM q CROSS JOIN n "+
     "JOIN patient_master_index m ON m.tenant_id=n.tenant_id AND m.patient_id=n.patient_id "+
     "WHERE m.identity_status<>'MERGED' AND q.k<>'' AND n.k LIKE ALL(q.parts) "+
     "ORDER BY same_name DESC,n.k,m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){

@@ -14,7 +14,7 @@ flowchart TD
 
 ## Nightly backup
 
-1. A backup is made each night.
+1. A backup is made each night. On a server set up with `install-hospital.sh` the server's own clock starts it at 01:15, and sets older than 14 days go by themselves ([runbook](../deployment-manager/operations/RUNBOOK.md)). The two settings `backup_night_minute` and `backup_retention_days` below belong to the backup of the recovery service, not to that one.
 2. **Backups**, `/workforce/reliability/backup-catalogue-and-verification`: check each morning that last night's backup is there.
 3. **Recovery**, `/workforce/reliability/recovery-plan-and-execution`: plan and record a restore exercise.
 4. Keep a second copy on another machine or drive.

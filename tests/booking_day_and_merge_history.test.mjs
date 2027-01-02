@@ -6,7 +6,7 @@ const read=f=>readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8").rep
 
 test("the calendar reads the free times of its own day, on the clock of the hospital",()=>{
  const src=read("components/scheduling/SchedulingWorkbench.tsx");
- assert.match(src,/dayStart\(dayDate,zone\?\?hospital\.timeZone\)/);
+ assert.match(src,/const clock=zone\?\?hospital\.timeZone;if\(!clock\)return;\s+const from=dayStart\(dayDate,clock\);/);
  assert.ok(!src.includes('new Date(dayDate+"T00:00:00")'),"not the clock of the computer");
  assert.match(src,/api<Page>\("GET","slots\/page",\{query\}\)/);
  assert.match(src,/const daySlots=daySlotRows\.filter/,"not the latest hundred of every day");

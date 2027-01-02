@@ -44,12 +44,13 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-138 other contract files are in `contracts/openapi`: 138 written as OpenAPI 3.1.0.
+140 other contract files are in `contracts/openapi`: 140 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
 | [`medicuria-appointments-quarantine.yaml`](../../contracts/openapi/medicuria-appointments-quarantine.yaml) | 3.1.0 | 0.30.0-quarantine |
 | [`medicuria-clinical-death-confirmations-v1.json`](../../contracts/openapi/medicuria-clinical-death-confirmations-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-clinical-former-records-v1.json`](../../contracts/openapi/medicuria-clinical-former-records-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-hand-offs-v1.json`](../../contracts/openapi/medicuria-clinical-hand-offs-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-clinical-order-search-v1.json`](../../contracts/openapi/medicuria-clinical-order-search-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-portal-consent-events-v1.yaml`](../../contracts/openapi/medicuria-clinical-portal-consent-events-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -65,7 +66,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m01-identity-extensions-fail-closed-v1.json`](../../contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json) | 3.1.0 | 0.2.0 |
 | [`medicuria-m01-patient-attributes-v1.json`](../../contracts/openapi/medicuria-m01-patient-attributes-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m01-patient-registry-v1.json`](../../contracts/openapi/medicuria-m01-patient-registry-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m02-follow-ups-v1.yaml`](../../contracts/openapi/medicuria-m02-follow-ups-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m02-follow-ups-v1.yaml`](../../contracts/openapi/medicuria-m02-follow-ups-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.6.0 |

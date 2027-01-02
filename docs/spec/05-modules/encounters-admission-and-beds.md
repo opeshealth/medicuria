@@ -98,7 +98,8 @@ The ward also keeps its own task rules: when a kind of task is late, who is told
 
 - The hospital enters its wards and beds.
 - Rounds are marked late only once the ward settings are approved.
-- The reason sent with a discharge keeps the first 500 characters of the summary, and the page does not say so. The discharge plan keeps the text.
+- The reason sent with a discharge holds 400 characters; a longer summary ends there with […]. The whole text is in the note of the visit, or in the discharge plan when sent from the phone.
+- Written on 2 January 2027, not yet checked on the demo: the medicines of the ward's discharge plan may hold 4,000 characters (V1700); a round note keeps the six bedside checks as "Not asked" (V1701). Rounds recorded before keep what was stored.
 - No complete stay has been done by the hospital's own staff.
 - Launch test repairs of 28 December 2026, written and not yet checked on the demo: the follow-up date the doctor signs reaches the ward's discharge plan; names on ward pages are also read from the staff names every member of staff may read; the Discharges row buttons no longer wrap; the tile "Discharges to authorise" opens the Discharges list.
 

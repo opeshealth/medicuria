@@ -15,7 +15,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 @RestControllerAdvice
 public class OperationsErrors {
  private static final Map<String,String> RETIRED=Map.of("m22_item_retired","item_retired","m22_bin_retired","bin_retired",
-  "m22_stock_left_on_shelf","item_stock_remains","stock_retirements_open","already_retired","m22_recalled_batch_held","batch_recalled");
+  "m22_stock_left_on_shelf","item_stock_remains","stock_retirements_open","already_retired","m22_recalled_batch_held","batch_recalled",
+  "m25_vehicle_on_trip","vehicle_on_trip","mortuary_police_clearance_required","mortuary_police_clearance_required");
  /** The code of a V1316 rule (something is out of use) when that is what the database refused, else the given code. */
  static String retiredOr(DataIntegrityViolationException ex,String otherwise){
   String cause=String.valueOf(ex.getMessage());
@@ -39,7 +40,7 @@ public class OperationsErrors {
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
         "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
-        "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed","payment_required","payment_price_missing","vehicle_out_of_service","vehicle_fault_open","vehicle_check_required","vehicle_out_of_service_reason","vehicle_fault_open_reason","vehicle_check_required_reason","delegation_overlaps","audience_has_nobody","mortuary_body_not_matched","mortuary_identity_required","mortuary_head_doctor_authorises"->HttpStatus.CONFLICT;
+        "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed","payment_required","payment_price_missing","vehicle_out_of_service","vehicle_fault_open","vehicle_on_trip","vehicle_check_required","vehicle_out_of_service_reason","vehicle_fault_open_reason","vehicle_check_required_reason","delegation_overlaps","audience_has_nobody","mortuary_body_not_matched","mortuary_identity_required","mortuary_police_clearance_required","mortuary_head_doctor_authorises"->HttpStatus.CONFLICT;
    case "invalid_request","invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",

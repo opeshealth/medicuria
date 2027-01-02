@@ -711,6 +711,8 @@ extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],
 // Notifications page and bell: mark own messages read (POST {itemIds}, never an acknowledgement) and read what happened to one own message.
 extraPost.push(/^connectors\/M37\/inbox\/read$/);
 extraGet.push(new RegExp("^connectors/M37/"+uuid+"/history$"));
+// Whether a message this person sent is in somebody's inbox yet (M37 reached).
+extraGet.push(new RegExp("^connectors/M37/reached/"+uuid+"$"));
 // ===== proxy slot M37 read state and history end =====
 // ===== proxy slot former records begin =====
 // Former system records: the lists and the pages of one list. Read only; the service decides which groups the person may read.

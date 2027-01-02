@@ -71,10 +71,11 @@
    ],
    "tests": [
     "services/operations-core/src/test/java/org/medicuria/operations/billing/CorrectionRequestPgTest.java",
-    "services/operations-core/src/test/java/org/medicuria/operations/billing/CancelledServicesPgTest.java"
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/CancelledServicesPgTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
    ],
    "left": [
-    "A paid consultation ticket removed at reception is not in the cashier’s list of cancelled services"
+    "The refund of a paid ticket removed at reception is asked for by itself only when the bill was settled by checked payments alone; with an insurer, a deposit or an unchecked transfer a person asks for it from the list of cancelled services"
    ]
   },
   {
@@ -191,15 +192,22 @@
     "apps/web/components/billing-and-cashier/cx/Books.tsx",
     "services/operations-core/src/main/java/org/medicuria/operations/billing/LedgerReportService.java",
     "services/operations-core/src/main/java/org/medicuria/operations/billing/SyscohadaStatements.java",
-    "services/operations-core/src/main/java/org/medicuria/operations/billing/ExpenseService.java"
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/ExpenseService.java",
+    "apps/web/components/billing-and-cashier/cx/FinanceHandOffs.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/StoresJournalImportService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/StoresJournalImportWorker.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java"
    ],
    "tests": [
     "services/operations-core/src/test/java/org/medicuria/operations/billing/LedgerReportPgTest.java",
-    "services/operations-core/src/test/java/org/medicuria/operations/billing/ExpensePgTest.java"
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/ExpensePgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/StoresJournalImportPgTest.java",
+    "tests/finance_handoffs_reach_a_screen.test.mjs"
    ],
    "left": [
     "Closing the year and the tax return file are not built",
-    "The account for recoverable tax is fixed in the code (445, LedgerReportService.java), not a setting"
+    "The account for recoverable tax is fixed in the code (445, LedgerReportService.java), not a setting",
+    "The worker that sends billing messages to other systems is off unless the installation switches it on"
    ]
   },
   {
@@ -214,12 +222,10 @@
    ],
    "tests": [
     "tests/print_lists_billing.test.mjs",
-    "services/operations-core/src/test/java/org/medicuria/operations/billing/LedgerReportPgTest.java"
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/LedgerReportPgTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
    ],
-   "left": [
-    "Refunds are counted from the newest 200 only, so a long period can be too low",
-    "The service does not add up a period of free choice"
-   ]
+   "left": []
   },
   {
    "id": "billing-check-paper",

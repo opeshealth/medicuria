@@ -116,7 +116,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The hospital must enter its tests, normal ranges and critical limits. **Without a critical limit no alert comes by itself:** the scientist marks the result as critical and telephones.
+- The hospital must enter its tests, normal ranges and critical limits. **Without a critical limit no alert comes by itself:** the person who validates or releases reads so beside the value, marks it as critical and telephones. A value outside its normal range is always marked; a number without a normal range says so.
 - No analyser is connected; results are typed.
 - Quality control by level (V1691) and the second person for outside results (V1695) are written, not yet run with a real database.
 - Standard critical limits (V1693, written 2 January 2027, not checked). On Tests, tab Critical limits, the page offers standard limits for the hospital's own blood tests, marked “Standard values, to be confirmed by the head of laboratory”. **They raise no alert until they are sent for approval and approved like any other limit.** A line where the hospital entered a limit, now or before, is never offered. Only tests with an approved normal range are offered, because the unit comes from there. The values are in `services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json`, each with its source:

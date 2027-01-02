@@ -78,7 +78,7 @@ final class TransportRegisterPgTest {
    Map<String,String> f=new HashMap<>(Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B"));if(said!=null)f.put("f6",said);
    UUID request=id(s.create(as(ward,"m25:read"),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",f,UUID.randomUUID())));
    s.step(as(dispatcher,ALL),request,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null));
-   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT 1","f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
+   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT 1"+urgent.size(),"f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
    if("NEW".equals(given.get("status")))given=s.step(as(crew,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a0",null));
    s.step(as(dispatcher,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a1",null));
   }
@@ -138,6 +138,38 @@ final class TransportRegisterPgTest {
   assertEquals("decider_must_be_independent",code(()->s.step(as(dispatcher,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open"))));
   assertEquals("CLOSED",s.step(as(ward,ALL),second,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1","Road open")).get("status"));
   assertEquals(false,s.steps(as(dispatcher,ALL),second).getLast().get("self_approved"));
+ }
+
+ private Map<String,Object> given(TransportRegisterService s,String vehicle){
+  var g=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0","No request","f1",vehicle,"f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
+  return "NEW".equals(g.get("status"))?s.step(as(crew,ALL),id(g),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)g.get("version")).longValue(),"a0",null)):g;
+ }
+ private Runnable sends(TransportRegisterService s,Map<String,Object> g){return ()->s.step(as(dispatcher,ALL),id(g),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)g.get("version")).longValue(),"a1",null));}
+ /** V1994: one vehicle has one open trip, whichever page sent it, and the dispatch board shows the trips of the pages. */
+ @Test void oneVehicleIsNeverSentTwiceWhicheverPageSendsIt(){
+  ready();var s=svc();DataSource ds=ds();var board=new TransportBoardService(store(ds),new JdbcTemplate(ds));
+  var first=given(s,"LT 700 AB");var second=given(s,"lt  700 ab");
+  assertEquals("NO_ERROR",code(sends(s,first)));
+  assertEquals("vehicle_on_trip",code(sends(s,second)),"the same plate written otherwise");
+  assertEquals("vehicle_on_trip",code(()->s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trips",Map.of("f0",second.get("id").toString(),"f1","14:40"),null))));
+  var seen=board.registerTrips(as(dispatcher,ALL),50);
+  assertEquals(1,seen.size());assertEquals("LT 700 AB",seen.getFirst().get("plate"));assertEquals("DISPATCHED",seen.getFirst().get("status"));
+  // The earlier dispatch board: its reservation is refused by the database while the trip of the page is open.
+  UUID vehicle=UUID.randomUUID(),trip=UUID.randomUUID();
+  for(String[] x:new String[][]{{vehicle.toString(),"VEHICLE","{\"plate\":\"LT 700 AB\"}"},{trip.toString(),"TRIP","{}"}})
+   admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?::uuid,?,?,'M25',?,'REQUESTED',1,?,?,?::jsonb)",x[0],cell,facility,x[1],dispatcher,dispatcher,x[2]);
+  Runnable reserve=()->admin().update("INSERT INTO medicuria_operations.transport_assignments(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref) VALUES(?,?,?,?,?,?,?)",cell,facility,trip,vehicle.toString(),crew.toString(),"Ward B","Regional");
+  assertTrue(assertThrows(Exception.class,reserve::run).getMessage().contains("m25_vehicle_on_trip"));
+  UUID open=(UUID)seen.getFirst().get("trip_id");
+  s.step(as(crew,ALL),open,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1",null));
+  assertEquals("vehicle_on_trip",code(sends(s,second)),"arrived is not finished");
+  s.step(as(crew,ALL),open,new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a2","Received by / Reçu par : Nurse B, 15:10"));
+  assertTrue(board.registerTrips(as(dispatcher,ALL),50).isEmpty());
+  // And the other way round: reserved on the board, refused on the page, free once that trip ended.
+  reserve.run();
+  assertEquals("vehicle_on_trip",code(sends(s,second)));
+  admin().update("UPDATE medicuria_operations.transport_assignments SET state='CANCELLED',active=false,ended_at=clock_timestamp() WHERE item_id=?",trip);
+  assertEquals("NO_ERROR",code(sends(s,second)));
  }
 
  /** A vehicle added on the Fleet page stands on the dispatch board at once, once, and can be marked busy there. */

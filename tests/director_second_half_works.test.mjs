@@ -10,7 +10,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");
 const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/workforce/analytics/director",pretendToBeVisual:true});
-for(const k of ["document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLTextAreaElement","HTMLSelectElement","HTMLAnchorElement","sessionStorage","localStorage"])globalThis[k]=dom.window[k];
+for(const k of ["document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLTextAreaElement","HTMLSelectElement","HTMLAnchorElement","MutationObserver","sessionStorage","localStorage"])globalThis[k]=dom.window[k];
 globalThis.window=dom.window;dom.window.scrollTo=()=>{};for(const k of ["addEventListener","removeEventListener","dispatchEvent"])globalThis[k]=dom.window[k].bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
 dom.window.HTMLDialogElement&&Object.assign(dom.window.HTMLDialogElement.prototype,{showModal(){this.open=true;},close(){this.open=false;}});
@@ -188,7 +188,10 @@ test("delegation: one form and one list; one naming for every service, earlier r
  await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/Choose a person/);
  await fill(form().querySelector("select"),id(91));await fill(form().querySelector('input[maxlength="300"]'),"Synthetic absence");
  await fill(dates()[1],"2027-01-20");await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/At most 10 days/);
- await fill(dates()[1],"2026-12-28");await click(form().querySelector('input[value="PURCHASES"]'));await send();await wait();
+ // No decision is ticked beforehand: what is handed over is chosen, and a naming without any is refused.
+ await fill(dates()[1],"2026-12-28");assert.equal([...form().querySelectorAll('input[type="checkbox"]')].filter(x=>x.checked).length,0);
+ await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/Tick at least one/);
+ await click(form().querySelector('input[value="LEAVE"]'));await send();await wait();
  assert.equal(sent.length,1);assert.match(sent[0].at,/identity-and-access\/workforce\/director-stand-ins$/);
  const {commandId,...named1}=sent[0].body;assert.match(commandId,/^[0-9a-f-]{36}$/);
  assert.deepEqual(named1,{personId:id(91),startsOn:"2026-12-23",endsOn:"2026-12-28",decisions:["LEAVE"],reason:"Synthetic absence"});

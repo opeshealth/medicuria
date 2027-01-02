@@ -180,6 +180,22 @@ final class ReceptionArrivalChargesPgTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("UPDATE medicuria_operations.m19_patient_arrivals SET emergency=false WHERE arrival_ref=?",arrival));
  }
 
+ /** The list is worked out in one pass: count and page agree on every page, past the end too, and the mark changes only with the bills. */
+ @Test void theUnpaidListCountsExactlyOnEveryPageAndItsMarkFollowsTheBills(){
+  ready();var d=new Desk();var f=d.f;
+  assertEquals(0L,((Number)d.capture.unpaid(d.desk,0,50).get("total")).longValue());Object none=d.capture.unpaidMark(d.desk).get("mark");
+  UUID first=f.issuedInvoice(),second=f.issuedInvoice(),posted=f.account();f.postedCharge(posted,"CC2",2);
+  Object three=d.capture.unpaidMark(d.desk).get("mark");assertNotEquals(none,three);assertEquals(three,d.capture.unpaidMark(d.desk).get("mark"));
+  var seen=new java.util.ArrayList<Object>();
+  for(int at=0;at<4;at++){var page=d.capture.unpaid(d.desk,at,1);assertEquals(3L,((Number)page.get("total")).longValue(),"past the end too");
+   for(var row:(List<?>)page.get("items")){seen.add(((Map<?,?>)row).get("rowId"));assertFalse(((Map<?,?>)row).containsKey("listTotal"));}}
+  assertEquals(java.util.Set.of(first,second,posted),new java.util.HashSet<>(seen));assertEquals(3,seen.size());
+  var one=d.capture.unpaid(d.desk,posted,0,50);assertEquals(1L,((Number)one.get("total")).longValue());
+  assertEquals(1000L,((Number)((Map<?,?>)((List<?>)one.get("items")).getFirst()).get("patientDueMinor")).longValue());
+  f.postedCharge(posted,"CC2",1);assertNotEquals(three,d.capture.unpaidMark(d.desk).get("mark"),"a new charge on a bill already listed");
+  assertThrows(RuntimeException.class,()->d.capture.unpaidMark(f.actor("m19:capture")));
+ }
+
  @Test void aDeferralWithoutAReasonIsRefusedByTheDatabase(){
   ready();var d=new Desk();
   assertThrows(org.springframework.dao.DataAccessException.class,()->d.identify(UUID.randomUUID(),UUID.randomUUID(),"EMERGENCY_PAY_LATER",null));
@@ -247,10 +263,10 @@ final class ReceptionArrivalChargesPgTest {
   assertTrue(p.points.apply(p.f.cell,p.f.fac,gone));assertFalse(p.points.apply(p.f.cell,p.f.fac,gone));
   assertEquals(List.of(),p.live());assertEquals("CANCELLED",p.d.row(p.arrival).get("state"));p.f.balancedLedger();
   var paid=new Points();paid.d.priceAndDraft();paid.pay(500);
-  // The paid fee stands and no money moves; it goes on the cashier's list of cancelled services, once.
+  // The paid fee stands and no money moves; it goes on the cashier's list of cancelled services with its refund request, once.
   var cancelled=new ConsultationFeePoints.Seen(paid.arrival,"CARDIO",null,true);
   assertTrue(paid.points.apply(paid.f.cell,paid.f.fac,cancelled));assertFalse(paid.points.apply(paid.f.cell,paid.f.fac,cancelled));
-  assertEquals(List.of("CC2"),paid.live());assertEquals(0L,paid.f.count("m19_refunds"));paid.f.balancedLedger();
+  assertEquals(List.of("CC2"),paid.live());assertEquals(1L,paid.f.count("m19_refunds"),"asked for, once");paid.f.balancedLedger();
   assertEquals("TO_CORRECT",host.admin().queryForObject("SELECT cancel_outcome FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_ref=?",String.class,paid.f.cell,paid.f.fac,paid.arrival));
  }
 

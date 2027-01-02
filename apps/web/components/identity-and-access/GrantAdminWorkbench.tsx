@@ -197,7 +197,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
    <Panel title={t.manage} description={t.manageNote}>
     {keeps&&<div className={styles.actions}>
      <Button icon={Download} disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</Button>
-     <Button icon={Plus} disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</Button>
+     <span style={{display:"contents"}} data-older-form="role"><Button icon={Plus} disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</Button></span>
     </div>}
     {profilesFailure&&<UnreadList failure={profilesFailure} reading={false}/>}
     {profiles.length>0&&<WorklistTable caption={t.manage} rows={profiles} rowKey={p=>p.profile_code} columns={[

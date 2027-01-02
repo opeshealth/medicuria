@@ -795,7 +795,7 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
     <Field lang={langOfT(t)} label={t.evidence} required error={errors.evidence} wide><textarea id="pe-e" rows={4} maxLength={1000} value={evidence} onChange={e=>setEvidence(e.target.value)}/></Field>
    </FormSection>
    <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={PRIMARY} disabled={busy||selected?.status!=="OPEN"}
-    secondary={<><button type="button" className={SECONDARY} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
+    secondary={<><button type="button" className={SECONDARY} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+(retryStop?"/retry-stop":"/resolution"),{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
      <button type="button" className={SECONDARY} disabled={busy} onClick={()=>{const found=evidenceError();if(!uuid.test(disp))found.disp=t.fieldRequired;if(!check(found))return;void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(done);}}><FilePlus {...I}/>{t.openDiscrepancy}</button></>}/>
    <p className="form-note">{t.noClose}</p></form>;
  return <>

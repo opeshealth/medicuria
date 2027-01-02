@@ -52,9 +52,14 @@ final class MedicationAllergyMatch {
   return out;
  }
  private static String stem(String w){return w.length()>5&&(w.endsWith("e")||w.endsWith("s"))?stem(w.substring(0,w.length()-1)):w;}
+ /**
+  * One spelling for the usual ways to write one name: "amoxicilin" is amoxicillin, "sulphadoxin" is sulfadoxine, "eritromicine" is erythromycine. Only a
+  * whole name counts, so another medicine is not taken for it. It can add a match, never take one away.
+  */
+ static String spelling(String w){return w.replace("ph","f").replace("th","t").replace('y','i').replaceAll("(.)\\1+","$1");}
  private static boolean sameName(List<String> medicine,List<String> allergy){
   for(String m:medicine){String x=stem(m);if(x.length()<5||COMMON.contains(m))continue;
-   for(String w:allergy){String y=stem(w);if(y.length()<5||COMMON.contains(w))continue;if(x.equals(y))return true;}}
+   for(String w:allergy){String y=stem(w);if(y.length()<5||COMMON.contains(w))continue;if(x.equals(y)||spelling(x).equals(spelling(y)))return true;}}
   return false;
  }
  /** Allergies on the list that name this medicine or its family, in the order of the list. */

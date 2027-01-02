@@ -14277,6 +14277,309 @@
   ]
  },
  {
+  "key": "maternity.antenatal.haemoglobin_low_g_l",
+  "module": "M10",
+  "labelEn": "Antenatal visit: haemoglobin below this prompts the midwife (g/L)",
+  "labelFr": "Consultation prénatale : hémoglobine sous laquelle la sage-femme est avertie (g/L)",
+  "type": "integer",
+  "default": 110,
+  "allowed": "60 to 150",
+  "allowedFr": "60 à 150",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO guideline on haemoglobin cutoffs to define anaemia in individuals and populations (2024): in pregnancy below 110 g/L in the first and third trimester, below 105 g/L in the second. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "The visit is marked and the midwife decides what follows. The midwife types g/dL: 110 g/L is 11.0 g/dL.",
+  "helpFr": "La consultation est signalée et la sage-femme décide de la suite. La sage-femme saisit en g/dL : 110 g/L = 11,0 g/dL.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "haemoglobinLowGl",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Maternity and newborns",
+   "Maternité et nouveau-nés",
+   0
+  ]
+ },
+ {
+  "key": "maternity.antenatal.haemoglobin_low_second_trimester_g_l",
+  "module": "M10",
+  "labelEn": "Antenatal visit, weeks 14 to 27: haemoglobin below this prompts the midwife (g/L)",
+  "labelFr": "Consultation prénatale, semaines 14 à 27 : hémoglobine sous laquelle la sage-femme est avertie (g/L)",
+  "type": "integer",
+  "default": 105,
+  "allowed": "60 to 150",
+  "allowedFr": "60 à 150",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO guideline on haemoglobin cutoffs to define anaemia in individuals and populations (2024): in pregnancy below 110 g/L in the first and third trimester, below 105 g/L in the second. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "Used when the due date is known; otherwise the general limit is used.",
+  "helpFr": "Utilisée quand la date prévue est connue ; sinon la limite générale s’applique.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "haemoglobinLowSecondTrimesterGl",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Maternity and newborns",
+   "Maternité et nouveau-nés",
+   0
+  ]
+ },
+ {
+  "key": "maternity.antenatal.urine_protein_from",
+  "module": "M10",
+  "labelEn": "Antenatal visit: protein on the urine strip prompts the midwife from",
+  "labelFr": "Consultation prénatale : protéines à la bandelette, avertir la sage-femme à partir de",
+  "type": "select",
+  "default": "PLUS_1",
+  "allowed": "TRACE, PLUS_1, PLUS_2 or PLUS_3",
+  "allowedFr": "TRACE, PLUS_1, PLUS_2 ou PLUS_3",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "NICE guideline NG133, Hypertension in pregnancy: a urine strip of 1+ or more is followed by a measurement of the protein. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "The visit is marked and the midwife decides what follows.",
+  "helpFr": "La consultation est signalée et la sage-femme décide de la suite.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "urineProteinFrom",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Maternity and newborns",
+   "Maternité et nouveau-nés",
+   0
+  ]
+ },
+ {
   "key": "m10.doctorReport.receiver",
   "module": "M10",
   "labelEn": "Who receives what a nurse reports to the doctor",
@@ -32052,6 +32355,44 @@
   ]
  },
  {
+  "key": "stores_journal_import_minutes",
+  "module": "M19",
+  "labelEn": "Minutes between two automatic imports of the stores journals into the accounts (0 = off)",
+  "labelFr": "Minutes entre deux reprises automatiques des journaux de stock dans la comptabilité (0 = arrêt)",
+  "helpEn": "When the stores post their month, the accounts take the journal in by themselves at this interval. A journal whose accounts are not set up, or whose month is locked, waits and is shown on the Ledger page, Journals. With 0, finance takes them in there by hand.",
+  "helpFr": "Quand le magasin passe son mois, la comptabilité reprend le journal d’elle-même à cet intervalle. Un journal dont les comptes ne sont pas créés, ou dont le mois est verrouillé, attend et se voit sur la page Grand livre, Journaux. Avec 0, la comptabilité les reprend là, à la main.",
+  "type": "INTEGER",
+  "default": 15,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Industry practice: inventory postings reach the general ledger without a second keying. 15 minutes keeps the books current on the same day; the ledger refuses a double posting and a locked month whatever the interval.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=stores_journal_import_minutes.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "stores_journal_import_minutes"
+   },
+   "screen": "module"
+  },
+  "min": 0,
+  "max": 1440,
+  "allowed": "0 to 1440 minutes",
+  "allowedFr": "0 à 1440 minutes",
+  "topic": [
+   "Money and prices",
+   "Argent et prix",
+   12
+  ]
+ },
+ {
   "key": "supplier_bill_payer",
   "module": "M19",
   "labelEn": "Jobs that may pay an approved supplier bill",
@@ -39439,6 +39780,8 @@
  },
  {
   "key": "pay_attachment_max_bytes",
+  "findEn": "file size limit attachment pay megabytes",
+  "findFr": "taille limite fichier pièce jointe paie mégaoctets",
   "module": "M24",
   "labelEn": "Largest file attached to a pay record, in bytes",
   "labelFr": "Taille maximale d’un fichier joint à un dossier de paie, en octets",
@@ -43757,6 +44100,47 @@
   ]
  },
  {
+  "key": "police_clearance_before_release",
+  "module": "M27",
+  "labelEn": "A body of a police case leaves only with the police or court clearance written on its release (1 = yes, 0 = no)",
+  "labelFr": "Le corps d’une affaire de police ne sort qu’avec l’autorisation de la police ou du tribunal écrite sur la sortie (1 = oui, 0 = non)",
+  "findEn": "mortuary police court clearance release body violent unknown death accident",
+  "findFr": "morgue police tribunal autorisation sortie corps mort violente inconnue accident",
+  "helpEn": "On (default): a body reported to the police, or whose written cause of death is unknown or violent, is not released or handed over until the clearance is written on the release. Off: the clearance is optional. The risk: a body leaves before the police or the court has finished with it, and that cannot be undone.",
+  "helpFr": "Activé (défaut) : un corps signalé à la police, ou dont la cause de décès écrite est inconnue ou violente, ne sort pas et n’est pas remis tant que l’autorisation n’est pas écrite sur la sortie. Désactivé : l’autorisation est facultative. Le risque : un corps part avant que la police ou le tribunal en ait terminé, et cela ne se répare pas.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M27/facility-settings",
+  "writeApi": "POST /api/v1/operations/M27/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M27-S04",
+  "permission": "m27:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Ships 1: a police case is kept until the police or the court releases the body. The stamp on the release and the handover is checked by PostgreSQL (V1995), which alone holds the words that make a cause of death unknown or violent. Switching it off takes a reason and a second person (V1666, by name). An intake with no cause written is not a police case by itself; the police notice marks it.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M27/facility-settings",
+    "key": "police_clearance_before_release"
+   },
+   "read": "/api/operations/proxy/M27/facility-settings",
+   "valuePath": "settings.key=police_clearance_before_release.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Mortuary",
+   "Morgue",
+   1
+  ]
+ },
+ {
   "key": "release_by_director",
   "module": "M27",
   "labelEn": "When no head doctor may authorise the release of a body, the hospital director does (1 = yes, 0 = no)",
@@ -47000,6 +47384,8 @@
  },
  {
   "key": "admin_attachment_max_bytes",
+  "findEn": "file size limit attachment megabytes",
+  "findFr": "taille limite fichier pièce jointe mégaoctets",
   "module": "M31",
   "labelEn": "Largest file, in bytes, that can be attached to an administration record",
   "labelFr": "Taille maximale, en octets, d'un fichier joint à un enregistrement d'administration",
@@ -50788,6 +51174,7 @@
    },
    "screen": "module"
   },
+  "safety": true,
   "topic": [
    "Second person",
    "Seconde personne",
@@ -53147,6 +53534,7 @@
    },
    "screen": "module"
   },
+  "safety": true,
   "topic": [
    "Second person",
    "Seconde personne",
@@ -56098,6 +56486,7 @@
    },
    "screen": "module"
   },
+  "safety": true,
   "topic": [
    "Second person",
    "Seconde personne",
@@ -56334,13 +56723,14 @@
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "basis": "Empty: nothing is sent. An address outside a private network is refused, so nothing about the hospital leaves it. The receiver needs up to 768 MB of memory.",
-  "state": "gap",
+  "state": "installation",
   "clinical": false,
-  "gapEn": "Set at installation as MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). No settings screen: it belongs to the server, not to a service.",
-  "gapFr": "Défini à l'installation par MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). Pas d'écran de paramètres : il concerne le serveur, pas un service.",
   "web": {
-   "read": ""
+   "read": "",
+   "screen": "installation"
   },
+  "changedEn": "Set at installation; the server's administrator changes it: MEDICURIA_ERROR_RECEIVER_DSN, read by the failure watch of the server.",
+  "changedFr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_ERROR_RECEIVER_DSN, lu par la surveillance des pannes du serveur.",
   "topic": [
    "Server and certificate",
    "Serveur et certificat",
@@ -56384,6 +56774,8 @@
  },
  {
   "key": "errors_warn_per_hour",
+  "unitEn": "failures",
+  "unitFr": "pannes",
   "module": "M40",
   "labelEn": "Failures in the services within an hour before a warning (0 = none)",
   "labelFr": "Pannes des services en une heure avant une alerte (0 = aucune)",
@@ -58101,6 +58493,7 @@
   "approval": "two-person",
   "basis": "Ships 1, as the service always asked. Standing order of the owner, 2 January 2027: every second-person rule is a setting. The database writes the choice on each record at its first step and checks it (V111), and refuses 0 without a wish that another person approved (V110).",
   "state": "working",
+  "safety": true,
   "web": {
    "module": {
     "base": "/api/programmes/proxy/facility-settings",

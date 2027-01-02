@@ -27,7 +27,7 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
 - "Admit in labour" with a bed of the bed board admits the woman in one step (since 28 December 2026): the maternity service continues her visit in progress or opens a new one, requests and approves the admission, and gives the bed, in the same database transaction as the labour, with the ordinary bed event and audit record. She pays when she leaves; her bed days are counted like any inpatient's. A bed that is taken, kept for somebody else, not clean or out of service refuses the whole step, and another bed is chosen. The person needs only the maternity right. Where the hospital asks for a second person on admissions (`workflowRules.encounter.admission_second_person`), a ward right or a consent to admission, the labour is saved, the admission is requested with the bed proposed, and the page says what it waits for. A woman who already holds a bed keeps it and is moved with a transfer.
-- The antenatal visit also keeps the rest of a standard antenatal card, all optional (V1631): protein in the urine, haemoglobin, the dose of malaria prevention (SP) and of tetanus vaccine given that day, iron and folic acid, and how the baby lies. They are shown with each visit and on the printed record. They raise no warning of their own.
+- The antenatal visit also keeps the rest of a standard antenatal card, all optional (V1631): protein in the urine, haemoglobin, the dose of malaria prevention (SP) and of tetanus vaccine given that day, iron and folic acid, and how the baby lies. They are shown with each visit and on the printed record. A haemoglobin below the hospital's limit, or protein from the hospital's grade, prompts the midwife to check and decide (V1702). It is not a diagnosis and sends no message.
 - An incident is reported, reviewed and closed by another person (`workflowRules.incident.close_second_person`, on).
 
 ## Screens
@@ -75,6 +75,9 @@ Other pages in the menus: Vital signs, Doctor's orders, Samples, Inpatients, My 
 | `maternity.partograph.fetal_heart_high` | Partograph: highest normal fetal heart rate (beats per minute) | `160` | on a page |
 | `maternity.partograph.fetal_heart_low` | Partograph: lowest normal fetal heart rate (beats per minute) | `110` | on a page |
 | `maternity.partograph.max_contractions_per_10_min` | Partograph: most contractions in 10 minutes before an alert | `5` | on a page |
+| `maternity.antenatal.haemoglobin_low_g_l` | Antenatal visit: haemoglobin below this prompts the midwife (g/L) | `110` | on a page |
+| `maternity.antenatal.haemoglobin_low_second_trimester_g_l` | Antenatal visit, weeks 14 to 27: haemoglobin below this prompts the midwife (g/L) | `105` | on a page |
+| `maternity.antenatal.urine_protein_from` | Antenatal visit: protein on the urine strip prompts the midwife from | `PLUS_1` | on a page |
 | `maternity.pressure.diastolic_high` | Blood pressure in pregnancy, labour and after birth: diastolic from this value warns (mmHg) | `90` | on a page |
 | `maternity.pressure.systolic_high` | Blood pressure in pregnancy, labour and after birth: systolic from this value warns (mmHg) | `140` | on a page |
 | `maternity.pressure.systolic_low` | Blood pressure in pregnancy, labour and after birth: systolic below this warns (mmHg) | `80` | on a page |
@@ -130,7 +133,7 @@ How settings work: [configuration](../04-configuration.md).
 - The maternity pages are not in the side menu. They open from "All my pages".
 - Growth reference curves for children and live monitor readings are not built.
 - Admission in labour with its bed, and the antenatal card fields, are written with their tests for a real PostgreSQL database (`LabourAdmissionPgIntegrationTest`, `AntenatalCardPgIntegrationTest`); they have not yet been seen working on the demo.
-- A low haemoglobin or protein in the urine is recorded but not warned about: the hospital has not chosen limits for them.
+- The prompt for a low haemoglobin or protein in the urine is written (2 January 2027) and not yet checked on the demo. The maternity lead compares the default limits with their sources (WHO 2024, NICE NG133).
 - The midwife has no home page of her own: "My work" opens the shared page, and the job opens on the labour ward.
 - An emergency caesarean cannot be booked while the theatre's rooms and procedures are not set up and approved.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.

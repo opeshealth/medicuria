@@ -59,12 +59,12 @@ function Body(){
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong>{humanize(x.recordType)}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"conflict",x.status)}</Badge>
      <p className={styles.hint}>{enumLabel(lang,"kind",x.kind)} · {fmtTime(lang,x.createdAt)}</p>
-     <button type="button" className="button-secondary" aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
+     <button type="button" className="button-secondary" data-record-id={x.id} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
   </section>
-  <section className={styles.panel} aria-labelledby="cd-h" aria-live="polite">
+  <section className={styles.panel} data-record-panel="" aria-labelledby="cd-h" aria-live="polite">
    <h2 id="cd-h">{t("nav.conflicts")}</h2>
    {!open?<p className={styles.hint}>{t("cf.pick")}</p>:d.phase==="loading"&&!c?<Loading/>:d.phase==="failed"?<FailureView failure={d.failure!} onRetry={d.reload}/>:!c?<Empty/>:<>
     <p><Badge tone="warn">{enumLabel(lang,"kind",c.kind)}</Badge></p>

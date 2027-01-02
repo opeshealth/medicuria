@@ -243,7 +243,7 @@ test("each transport step names the right its service asks for",()=>{
 });
 test("a refused dispatch says what to do in both languages, not a support code",async()=>{
  const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
- for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
+ for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_on_trip","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
   assert.ok(refusedWords(code,"en"),code);assert.ok(refusedWords(code,"fr"),code);assert.notEqual(refusedWords(code,"en"),refusedWords(code,"fr"));
  }
  assert.equal(refusedWords("something_else","en"),null);

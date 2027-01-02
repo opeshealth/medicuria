@@ -6,7 +6,7 @@
  * A drawn step with no server part stays drawn and disabled, its reason readable by screen readers.
  */
 import {belowZero} from "../../../lib/status-colours";
-import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
+import {shortCode,shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ChevronLeft,ChevronRight} from "lucide-react";
@@ -31,6 +31,7 @@ import {agesOf,owedByAge,ageLabels} from "../../../lib/billing-and-cashier/hospi
 import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {refusal} from "./CashierDesk";
 import {releaseDepositAct} from "./Deposits";
+import {FailedMessages,StoresJournalState} from "./FinanceHandOffs";
 import {usePrint} from "./Preview";
 import {useW} from "./words";
 import {patientRefOf} from "../../../lib/billing-and-cashier/counter-sale";
@@ -185,7 +186,8 @@ export function Ledger(){
     panel={e=>{const back=reversal(e);const rev:Act={id:"rev",label:w("Reverse"),icon:<Undo2 aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),form:{title:w("Reverse this entry"),ok:w("Post the reversal"),icon:<Undo2 aria-hidden="true"/>,info:w("A mirror entry is posted today. The original never changes."),fields:[{k:"why",label:w("Why"),type:"area"}],run:async o=>{const r=await call("POST","ledger/journals/"+e.entryId+"/reverse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};return <><h2>{e.entryNumber||e.entryId.slice(0,8)}</h2><KV rows={[[w("Date"),day(e.postedAt)],[w("Journal"),codeOf(e)],[w("Label"),wordOf(e)],[w("Reference"),e.reference||"—"],[w("Posted by"),by(e)],...(back?[[w("Reversed by"),back.entryNumber] as [string,string]]:[])]}/>
      {grid(["Account","Debit","Credit"],e.lines.map(l=>[l.accountCode+" "+(accounts.find(a=>str(a.code)===l.accountCode)?.name??""),amt(l.debitMinor),amt(l.creditMinor)]),e.entryNumber)}
      {(()=>{const why=noReversal(e,!!back);return <><Actions items={[!why&&rev]} open={open} setOpen={setOpen} onDone={done}/>{why&&<Note>{w(why)}</Note>}</>;})()}
-     {lockedDay(day(e.postedAt))&&<Note icon={<Lock aria-hidden="true"/>}>{w("This month is locked.")}</Note>}</>;}}/></>;}
+     {lockedDay(day(e.postedAt))&&<Note icon={<Lock aria-hidden="true"/>}>{w("This month is locked.")}</Note>}</>;}}/>
+   <StoresJournalState onPosted={()=>setTick(x=>x+1)}/><FailedMessages/></>;}
  else if(tab==="Chart of accounts"){
   const newAcc:Act={id:"newacc",label:w("New account"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined,
    // The drawn form: number (SYSCOHADA class first), name and kind; the normal side follows the kind. Sent for approval as a ledger-account proposal.
@@ -202,7 +204,7 @@ export function Ledger(){
   // The drawn five columns for the three kinds: debit = what was billed, credit = what was paid, settled or credited. A supplier's draft bills are not in the books.
   const rows=listOf(sub.data?.items).map(r=>subKind==="INSURERS"?{n:str(payers.find(p=>str(p.id)===str(r.payerRef))?.name)||"—",k:str(r.payerRef).length===36?str(r.payerRef).slice(0,8).toUpperCase():str(r.payerRef),d:numv(r.allocatedMinor),c:numv(r.settledMinor)}
    :subKind==="SUPPLIERS"?{n:str(r.vendorName),k:"—",d:numv(r.unpaidMinor)+numv(r.paidMinor),c:numv(r.paidMinor)}
-   :{n:str(r.patientName)||"—",k:subKind==="COUNTER_SALES"?"CS-"+str(r.patientRef).slice(0,8).toUpperCase():shownPatientNumber(patientRefOf(r)),d:numv(r.invoicedMinor),c:patientCredit(r)});
+   :{n:str(r.patientName)||"—",k:subKind==="COUNTER_SALES"?"CS-"+shortCode(str(r.patientRef))/* a counter sale, not a patient */:shownPatientNumber(patientRefOf(r)),d:numv(r.invoicedMinor),c:patientCredit(r)});
   const sum=(k:(r:typeof rows[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["COUNTER_SALES","Counter sales"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
    {sub.data?.truncated===true&&<Note tone="warn">{w("Only the 500 largest balances are shown. The total is the total of these lines, not of the whole book.")}</Note>}

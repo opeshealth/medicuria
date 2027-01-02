@@ -10,6 +10,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {CareChartLink} from "../care-chart/CareChartLink";
 import {serverMessage} from "../../lib/clinical/server-message";
+import {checksWords} from "../../lib/nursing/round-checks.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
@@ -40,7 +41,8 @@ type RoundEntry={
  roundType:"NURSING_HOURLY"|"SHIFT_SAFETY"|"PHYSICIAN_ROUND"|"MULTIDISCIPLINARY";
  recordedAt:string;
  recordedBy:string;
- checks:{pain:boolean;position:boolean;potty:boolean;possessions:boolean;ivSite:boolean;skinFalls:boolean};
+ /** null: nobody was asked. */
+ checks:Record<"pain"|"position"|"potty"|"possessions"|"ivSite"|"skinFalls",boolean|null>;
  painScore:number|null;
  news2Score:number|null;
  escalationNeeded:boolean;
@@ -440,7 +442,7 @@ export function WardRoundsPanel({
   <div className={bb.roundsLogSection}>
    <h4>{t.logTitle}</h4>
    <PrintRowsButton lang={lang} disabled={!rounds.length} make={()=>({title:t.logTitle,cols:[t.time,t.bed,t.patient,t.type,t.checks,t.clinician,t.summary],
-    rows:rounds.map(r=>[showTime(r.recordedAt),{text:r.bed,strong:true},r.patientId?patientLabel(who[r.patientId],lang):null,roundTypeLabel(r.roundType),Object.values(r.checks).filter(Boolean).length+"/6",staff.find(r.recordedBy)?.displayName??t.staffUnknown,
+    rows:rounds.map(r=>[showTime(r.recordedAt),{text:r.bed,strong:true},r.patientId?patientLabel(who[r.patientId],lang):null,roundTypeLabel(r.roundType),checksWords(r.checks,lang),staff.find(r.recordedBy)?.displayName??t.staffUnknown,
      {text:r.note||null,note:[r.painScore!=null&&t.painShort+" "+r.painScore+"/10",r.news2Score!=null&&"NEWS2 "+r.news2Score].filter(Boolean).join(" · ")||null}])})}/>
    {!rounds.length?<p className={bb.roundsEmpty}>{t.noLog}</p>:<div className="list-rows-wrap">
     <table className="list-rows">
@@ -457,13 +459,12 @@ export function WardRoundsPanel({
      </thead>
      <tbody>
       {rounds.slice(0,20).map(r=>{
-       const passed=Object.values(r.checks).filter(Boolean).length;
        return <tr key={r.roundId} data-escalated={r.escalationNeeded||undefined} className={r.escalationNeeded?bb.roundEscalated:undefined}>
         <td data-label={t.time} data-time="">{showTime(r.recordedAt)}</td>
         <td data-label={t.bed} data-time=""><strong><BedMark/>{r.bed}</strong></td>
         <td data-label={t.patient} data-primary="">{r.patientId?patientLabel(who[r.patientId],lang):"—"}</td>
         <td data-label={t.type}>{roundTypeLabel(r.roundType)}</td>
-        <td data-label={t.checks} data-time=""><CheckCircle2 size={13} aria-hidden="true"/> {passed}/6</td>
+        <td data-label={t.checks} data-time="">{Object.values(r.checks).some(v=>v!==null)&&<CheckCircle2 size={13} aria-hidden="true"/>} {checksWords(r.checks,lang)}</td>
         <td data-label={t.clinician}>{staff.find(r.recordedBy)?.displayName??t.staffUnknown}</td>
         <td data-label={t.summary}>
          <div className={bb.roundLogSummary}>

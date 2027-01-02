@@ -623,6 +623,8 @@ orgeditor|nutrition||m26:settings_manage
 orgeditor|privacy||m32:evidence_configure,m32:settings_manage
 orgeditor|integration||m35:read,m35:configure
 orgeditor|offline||m38:contract_manage,m38:contract_approve
+# The rules of the installations (M39) are hospital settings too: the administrator changes them; the right that approves an installation's configuration stays with others.
+orgeditor|fleet||m39:config_manage
 orgeditor|programmes||programmes:settings:manage,programmes:connection:read,programmes:outbox:read,programmes:exceptions:read
 orgeditor|reliability||m40:health_read,m40:server_health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:backup_create,m40:backup_destination_manage,m40:policy_manage,m40:policy_approve
 hospitaldirector|analytics||m28:source_manage,m28:policy_manage,m28:policy_approve

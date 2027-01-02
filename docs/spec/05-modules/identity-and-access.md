@@ -120,7 +120,6 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - The administration of jobs and rights still runs in the web app, not in a service.
-- A second sign-in factor for administrators is not decided and not built.
 - Emergency access review: every chosen job is accepted by the database and the page's own reads, and is told when a review waits. The menu line "Emergency access review" shows only to a person who reviews (hospital director, medical director, privacy officer, ward manager and IT administrator menus): the line carries `"when":"reviewsEmergencyAccess"`, a named condition the server answers for the person after the first paint, kept until sign-out (`apps/web/lib/app-shell/nav-conditions.mjs`; a new "who may" line is one entry there). It only shows or hides; the database decides. In the director's workspace the card "Emergency access to records" lists the accesses for the director only; a picked job that may not read the list gets a button to the review page, anybody else no card. Written, not yet seen on the demo.
 - The staff sign-in service still starts outside Spring Boot's own start class (listed in `registers/backend-runtimes-baseline.json`).
 

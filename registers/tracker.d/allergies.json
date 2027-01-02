@@ -36,12 +36,13 @@
     "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java"
    ],
    "tests": [
+    "tests/nothing_in_silence.test.mjs",
     "tests/m07_allergies_web.test.mjs",
     "tests/allergy_words_and_finish_gate.test.mjs",
     "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
    ],
    "left": [
-    "An allergy written in free words may not be recognised when a medicine is prescribed"
+    "An allergy written in free words is matched by name only where the spelling is close; otherwise the prescriber reads \"not checked automatically\" beside it. This is written but not yet seen on the demo; the database and service tests have not run"
    ]
   },
   {

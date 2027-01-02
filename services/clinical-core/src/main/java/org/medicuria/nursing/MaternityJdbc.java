@@ -164,6 +164,41 @@ public final class MaternityJdbc {
    return new Result(pressureBody(pressureSettings(c,a)),false);
   });
  }
+ // ---------------------------------------------------------------- V1702: when an antenatal test prompts the midwife (facility setting)
+ /** Haemoglobin below the limit, or protein from the grade, is marked on the visit by the database (maternity_visits_test_prompts). No message goes out. */
+ record AntenatalTestSettings(long version,int haemoglobinLow,int haemoglobinLowSecondTrimester,String urineProteinFrom){}
+ static AntenatalTestSettings antenatalTestSettings(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=ps(c,"SELECT version,haemoglobin_low_g_l,haemoglobin_low_second_trimester_g_l,urine_protein_from FROM maternity_antenatal_test_settings_current(?,?)",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
+   if(!r.next())throw new Refused("unavailable");
+   return new AntenatalTestSettings(r.getLong(1),r.getInt(2),r.getInt(3),r.getString(4));
+  }
+ }
+ private static Map<String,Object> antenatalTestBody(AntenatalTestSettings s){
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("version",s.version());m.put("haemoglobinLowGl",s.haemoglobinLow());m.put("haemoglobinLowSecondTrimesterGl",s.haemoglobinLowSecondTrimester());m.put("urineProteinFrom",s.urineProteinFrom());
+  return m;
+ }
+ public Map<String,Object> readAntenatalTestSettings(TrustedAccessContext a){
+  readRules(a);return NursingDb.tx(connections.forActor(a),c->antenatalTestBody(antenatalTestSettings(c,a)));
+ }
+ /** Changes the limits. Needs clinical:workflow_rules. Writes a new version; visits already recorded keep the marks they were given. */
+ public Result changeAntenatalTestSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long haemoglobinLow,long haemoglobinLowSecondTrimester,String urineProteinFrom,String reasonCode,Instant now){
+  NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
+  int low=MaternityRules.range(haemoglobinLow,60,150,"invalid_settings"),second=MaternityRules.range(haemoglobinLowSecondTrimester,60,150,"invalid_settings");
+  String from=MaternityRules.oneOf(urineProteinFrom,List.of("TRACE","PLUS_1","PLUS_2","PLUS_3"),"invalid_settings");
+  return NursingDb.tx(connections.forActor(a),c->{
+   try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_antenatal_test_settings WHERE command_id=?",command);ResultSet r=s.executeQuery()){
+    if(r.next())return new Result(antenatalTestBody(antenatalTestSettings(c,a)),true);
+   }
+   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_antenatal_test_settings:"+a.tenantId()+":"+a.facilityId())){s.execute();}
+   long cur=antenatalTestSettings(c,a).version();
+   if(expectedVersion!=null&&cur!=expectedVersion)throw new Refused("version_conflict");
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_antenatal_test_settings (tenant_id,facility_id,version,command_id,haemoglobin_low_g_l,haemoglobin_low_second_trimester_g_l,urine_protein_from,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),cur+1,command,low,second,from,reasonCode,authRef,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_antenatal_test_settings",a.facilityId(),cur+1,"antenatal_test_settings_changed",command,"\"version\":"+(cur+1));
+   return new Result(antenatalTestBody(antenatalTestSettings(c,a)),false);
+  });
+ }
  /** More rows than one page holds: said on the screen, never cut in silence. The caller asks for one row more than the page. */
  private static final int PAGE=200;
  private static Map<String,Object> page(List<Map<String,Object>> found){
@@ -271,7 +306,9 @@ public final class MaternityJdbc {
  private static final String VISIT="SELECT visit_id AS \"visitId\",pregnancy_id AS \"pregnancyId\",visited_at AS \"visitedAt\",gestation_weeks AS \"gestationWeeks\","
   +"systolic||'/'||diastolic AS \"bloodPressure\",weight_kg AS \"weightKg\",fundal_height_cm AS \"fundalHeightCm\",fetal_heart_rate AS \"fetalHeartRate\",note,next_visit_on AS \"nextVisitOn\",alert,"
   // V1631: the antenatal card fields; each is empty when it was not tested, not given or not felt.
-  +"urine_protein AS \"urineProtein\",haemoglobin_g_dl AS \"haemoglobinGdl\",malaria_prevention_dose AS \"malariaPreventionDose\",tetanus_dose AS \"tetanusDose\",iron_folate_given AS \"ironFolateGiven\",presentation FROM maternity_antenatal_visits ";
+  +"urine_protein AS \"urineProtein\",haemoglobin_g_dl AS \"haemoglobinGdl\",malaria_prevention_dose AS \"malariaPreventionDose\",tetanus_dose AS \"tetanusDose\",iron_folate_given AS \"ironFolateGiven\",presentation,"
+  // V1702: the database compares both tests with the hospital's limits; empty when not tested, or recorded before.
+  +"low_haemoglobin AS \"lowHaemoglobin\",protein_found AS \"proteinFound\" FROM maternity_antenatal_visits ";
  public Map<String,Object> visits(TrustedAccessContext a,UUID pregnancy){
   read(a);
   return NursingDb.tx(connections.forActor(a),c->{one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);

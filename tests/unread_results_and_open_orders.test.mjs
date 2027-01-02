@@ -20,6 +20,15 @@ test("a result in words, or in another unit, is said to be not evaluated, in Eng
  assert.equal(criticalGap(unit,"en").warn,true,"another unit is a warning even when the value is inside its normal range");
  assert.equal(criticalGap({...unit,criticalCheckReason:"NO_LIMIT"},"en").warn,false);
 });
+test("without a critical limit the laboratory is told to judge and phone itself, and a value outside its range is always marked",()=>{
+ const low={valueKind:"QUANTITY",valueNumeric:3.1,unit:"g/dL",interpretation:"OUTSIDE_REFERENCE",criticalCheck:"NOT_EVALUATED",criticalCheckReason:"NO_LIMIT"};
+ const en=criticalGap(low,"en",true),fr=criticalGap(low,"fr",true);
+ assert.match(en.words,/no critical limit is set for this test\. Judge the value and phone the doctor yourself\./);assert.equal(en.warn,true);
+ assert.match(fr.words,/aucune limite critique .* Jugez la valeur et téléphonez vous-même au médecin\./);
+ assert.doesNotMatch(criticalGap(low,"en").words,/phone the doctor/,"the doctor who reads it is not told to phone the doctor");
+ const flow=read("apps/web/components/lab/drawn/LabFlow.tsx");
+ assert.match(flow,/criticalGap\(r,lang,true\)/);assert.match(flow,/data-outside-range=\{letter\}/);assert.match(flow,/data-no-range=""/);
+});
 test("a checked result, and a test that was not done, say nothing",()=>{
  assert.equal(criticalGap({valueKind:"QUANTITY",criticalCheck:"CHECKED",criticalCheckReason:null},"en"),null);
  assert.equal(criticalGap({valueKind:"NOT_PERFORMED",interpretation:"NOT_EVALUATED",criticalCheck:"NOT_APPLICABLE"},"en"),null);

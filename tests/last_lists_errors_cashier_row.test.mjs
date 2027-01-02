@@ -18,7 +18,7 @@ const part=(src,start)=>{const at=src.indexOf(start);assert.ok(at>=0,"missing: "
 
 test("1: the screen lists that were bare tables are the model list",()=>{
  for(const [file,count] of [
-  ["observations/ObservationCapture.tsx",1],["observations/ObservationGovernance.tsx",1],["observations/ObservationLifecycle.tsx",2],
+  ["observations/ObservationCapture.tsx",1],["observations/ObservationGovernance.tsx",2],["observations/ObservationLifecycle.tsx",2],
   ["attachments/NoteAttachments.tsx",1],["evidence/EvidencePanel.tsx",1],["notifications/RoleRoutes.tsx",1],
   ["facility-configuration/control-panel/forms/StaffResources.tsx",1],["dashboards/office/OfficeDashboard.tsx",1]]){
   const s=web(file);

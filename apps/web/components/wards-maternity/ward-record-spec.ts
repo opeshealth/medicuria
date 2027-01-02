@@ -56,7 +56,7 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  dcplan:{key:"dcplan",title:["Plan the discharge","Préparer la sortie"],fields:[
   {name:"when",label:["Date","Date"],type:"date",required:true},
   {name:"type",label:["Going to","Destination"],type:"select",required:true,options:opts([["Home","Domicile"],["Other hospital","Autre hôpital"],["Family care","Famille"]])},
-  {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true,keep:3000},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true,keep:2000},
+  {name:"summary",label:["Summary of stay","Résumé"],type:"textarea",required:true,keep:3000},{name:"meds",label:["Medicines to take home","Médicaments"],type:"textarea",required:true,keep:4000},
   {name:"followup",label:["Follow-up","Suivi"],required:true,keep:800},{name:"pending",label:["Results still awaited (or None)","Résultats attendus"],required:true,keep:1000}]},
  dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"},
   // The bed of an unpaid patient waits for the cashier; the ward goes on only for these three grounds, with a reason that is kept.

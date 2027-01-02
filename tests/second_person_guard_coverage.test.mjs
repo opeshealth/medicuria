@@ -8,7 +8,7 @@ const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("
 const between=(text,from,to)=>{const i=text.indexOf(from);assert.ok(i>=0,from);return text.slice(i,text.indexOf(to,i));};
 const settings=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")),forms=JSON.parse(read("registers/facility-settings-forms.json"));
 
-const java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/** V1991 holds the newest wording of the V1666 rule. */v1666=read("services/operations-core/db/migration/V1991__m14_failed_biological_test_stops_the_steriliser.sql");
+const java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/** V1995 holds the newest wording of the V1666 rule. */v1666=read("services/operations-core/db/migration/V1995__m27_police_case_leaves_only_with_clearance.sql");
 const wholeModules=new Set([...between(java,"TWO_PERSON=Set.of(",");").matchAll(/"(M\d+)"/g)].map(m=>m[1]));
 const always=new Set([...between(java,"TWO_PERSON_KEYS=Set.of(",");").matchAll(/"(M\d+\/\w+)"/g)].map(m=>m[1]));
 const named=Object.fromEntries([...between(java,"NAMED_SAFE=Map.ofEntries(",");").matchAll(/Map\.entry\("(\w+)",(\d)L\)/g)].map(m=>[m[1],Number(m[2])]));

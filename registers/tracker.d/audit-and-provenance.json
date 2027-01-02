@@ -1,0 +1,130 @@
+{
+  "title": "Audit and provenance",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "audit-and-provenance-collect",
+      "name": "Every change arrives in one log",
+      "who": "Every department",
+      "accept": "A change made now is in the activity log within a few minutes, with the name of the person",
+      "pages": [],
+      "files": [
+        "services/audit-relay/src/main/java/org/medicuria/auditrelay/Relay.java",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java"
+      ],
+      "tests": [
+        "services/audit-relay/src/test/java/org/medicuria/auditrelay/SourceRegistryCoverageTest.java",
+        "services/audit-relay/src/test/java/org/medicuria/auditrelay/AuditRelayHttpIntegrationTest.java",
+        "tests/test_audit_coverage.py"
+      ],
+      "left": [
+        "The program that carries the lines to the log does not run on Spring Boot yet"
+      ]
+    },
+    {
+      "id": "audit-and-provenance-activity-log",
+      "name": "Read, filter and export what was done",
+      "who": "Privacy and audit officer, heads of department",
+      "accept": "The officer finds one change by person and day and exports it; a head of department sees only the own department",
+      "pages": [
+        "/workforce/activity-log"
+      ],
+      "files": [
+        "apps/web/components/audit/ActivityLog.tsx",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/ActivityStore.java"
+      ],
+      "tests": [
+        "tests/audit_lines_name_the_person.test.mjs",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/ActivityPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "audit-and-provenance-who-opened",
+      "name": "Find who opened a patient's record",
+      "who": "Privacy and audit officer",
+      "accept": "The officer names everybody who opened one patient's record on one day, and why they were allowed",
+      "pages": [
+        "/workforce/audit/clinical-provenance-timeline"
+      ],
+      "files": [
+        "apps/web/components/audit/RecordOpenings.tsx",
+        "apps/web/components/audit/AuditWorkbench.tsx",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/AuditApi.java"
+      ],
+      "tests": [
+        "tests/m34_audit_frontend.test.mjs",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/AuditPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "audit-and-provenance-search",
+      "name": "Search the sealed audit record and open one entry",
+      "who": "Privacy and audit officer",
+      "accept": "The officer finds one entry, opens it, and sees that the chain is intact",
+      "pages": [
+        "/workforce/audit/audit-search",
+        "/workforce/audit/audit-event-detail",
+        "/workforce/audit",
+        "/workforce/auditor"
+      ],
+      "files": [
+        "apps/web/components/audit/AuditWorkbench.tsx",
+        "apps/web/lib/identity-and-access/admin-it/bindings/audit.ts",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java"
+      ],
+      "tests": [
+        "tests/m34_audit_frontend.test.mjs",
+        "tests/test_m34_audit_openapi.py",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/RulesTest.java"
+      ],
+      "left": [
+        "An entry cannot be flagged for follow-up: the button says \"Write a note\", and nobody is told"
+      ]
+    },
+    {
+      "id": "audit-and-provenance-export",
+      "name": "Ask for an export of evidence and have it approved",
+      "who": "Privacy and audit officer",
+      "accept": "The officer asks for an export, another person approves it, and the printed list is right",
+      "pages": [
+        "/workforce/audit/audit-evidence-export"
+      ],
+      "files": [
+        "apps/web/components/audit/AuditWorkbench.tsx",
+        "apps/web/lib/identity-and-access/admin-it/bindings/audit.ts",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/ReviewJobs.java"
+      ],
+      "tests": [
+        "tests/m34_audit_governance_web.test.mjs",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/AuditManifestReadTest.java",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/ReviewHoldersTest.java"
+      ],
+      "left": [
+        "That the export was handed over to somebody cannot be recorded"
+      ]
+    },
+    {
+      "id": "audit-and-provenance-retention",
+      "name": "Hold records and review their keeping time",
+      "who": "Privacy and audit officer",
+      "accept": "The officer puts a hold on a record with a reason, and another person lifts it",
+      "pages": [
+        "/workforce/audit/retention-hold-and-disposal-review"
+      ],
+      "files": [
+        "apps/web/components/audit/AuditWorkbench.tsx",
+        "apps/web/lib/identity-and-access/admin-it/bindings/audit.ts",
+        "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java"
+      ],
+      "tests": [
+        "tests/m34_audit_governance_web.test.mjs",
+        "services/audit-core/src/test/java/org/medicuria/auditcore/AuditPgIntegrationTest.java"
+      ],
+      "left": [
+        "That a record was really disposed of, with the proof, cannot be recorded"
+      ]
+    }
+  ]
+}

@@ -31,8 +31,12 @@ import {impossible} from "../../lib/triage-vitals.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
+import {DISCHARGE_PLAN_MAX,tooLong} from "../../lib/clinical/kept-text.mjs";
+import {NOT_ASKED} from "../../lib/nursing/round-checks.mjs";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {nursingCall} from "../../lib/nursing/client";
+import {ASK_AFTER_MS,alertsReached,type SentAlert} from "../../lib/nursing/alert-reached.mjs";
+import {DOCTOR_REPORT_TEXT} from "../nursing/nurse-doctor-report";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -151,13 +155,16 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // V822 plan lines first (fixed command id per open form), then the outcome proposal that another person confirms.
   if(k==="dcplan")return async v=>{
    // The revision read at the first press stays with the command: read again after a lost answer it is a newer one, and the service then refuses the same id.
+   // Nothing is cut: the form refuses an answer longer than its "keep", and the plan made of several answers is measured here before anything is sent.
+   const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n"),over=tooLong(l,tr(l,["Summary of stay and follow-up","Résumé et suivi"]),plan,DISCHARGE_PLAN_MAX);
+   if(over)return over;
    const t=tryOf(v);
    if(t.revision===undefined){
     const cur=await bff<{revision?:number}>("beds","GET","discharge-plan/"+e);
     if(!cur.ok||typeof cur.data?.revision!=="number")return refused(cur.status);
     t.revision=cur.data.revision;}
    const d=await bff("beds","POST","discharge-plan/"+e,{idempotencyKey:t.base,body:{commandId:t.base,expectedRevision:t.revision,plannedDate:/^\d{4}-\d{2}-\d{2}$/.test(v.when??"")?v.when:null,
-    goingTo:(v.type??"").slice(0,120),medicines:(v.meds??"").trim().slice(0,2000),followUp:(v.followup??"").trim().slice(0,1000),awaitedResults:(v.pending??"").trim().slice(0,1000)}});
+    goingTo:v.type??"",medicines:(v.meds??"").trim(),followUp:(v.followup??"").trim(),awaitedResults:(v.pending??"").trim()}});
    if(!d.ok){if(!mayBeSaved({status:d.status,code:d.error}))t.revision=undefined;return unsaved(d);}
    // The visit keeps the plan and the doctor's authority (encounter.discharge.authorize, checked by the server); only then may the outcome be
    //  proposed, which puts the patient under "To authorise" for another person. Each step is skipped when a first try already did it.
@@ -167,7 +174,6 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    // The visit was read just now, so 404 here is the service's quiet refusal of somebody who may not send the plan, not a patient who left.
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
-    const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(t.base,900));
     if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);
     rev=r.revision;stage="DISCHARGE_PLANNED";}
@@ -352,13 +358,27 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const open=(Array.isArray(items)?items:[]).filter(x=>x.patientId?.toLowerCase()===p&&!x.resolved&&!x.escalatedAt).sort((a,b)=>String(b.raisedAt??"").localeCompare(String(a.raisedAt??"")))[0];
    t.alert=open?{id:open.alertId,version:open.version}:null;}
    const answered=(r:Response|null)=>{if(r?.ok)return done();const status=r?.status??0;if(!mayBeSaved({status,code:""}))t.alert=undefined;return unsaved({status});};
+   // Taken by the service is not arrived: the form closes only once the message is in an inbox. Pressing again asks again and sends nothing twice.
+   const told=(outcome:"reached"|"kept"|"unread")=>outcome==="reached"?done():DOCTOR_REPORT_TEXT[l][outcome==="kept"?"kept":"unsure"];
    if(t.alert){
+    const sent=t.alert.id;
     const r=await fetch("/api/clinical/observation-governance/alerts/"+encodeURIComponent(t.alert.id)+"/escalate",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:t.base,version:t.alert.version})}).catch(()=>null);
+    if(r?.ok)return told((await alertsReached([sent],async()=>await readOpenAlerts() as SentAlert[]|null)).outcome);
     return answered(r);
    }
    const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":t.base,...csrfHeader()},
-    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"HIGH",locale:l,commandId:t.base})}).catch(()=>null);
+    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"CRITICAL",locale:l,commandId:t.base})}).catch(()=>null);
+   if(r?.ok){
+    let seen=false;
+    for(let n=0;n<=ASK_AFTER_MS.length;n++){
+     if(n)await new Promise(go=>setTimeout(go,ASK_AFTER_MS[n-1]));
+     const x=await fetch("/api/operations/proxy/connectors/M37/reached/"+t.base,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
+     if(x?.status!==200)continue;
+     seen=true;if((await x.json().catch(()=>null) as {reached?:unknown}|null)?.reached===true)return told("reached");
+    }
+    return told(seen?"kept":"unread");
+   }
    return answered(r);};
   // Longitudinal ADT transfer, second step: the receiving person accepts a requested transfer (encounter.accept_transfer; the service
   //  refuses anyone without encounter.transfer.accept, and the person who requested it where the hospital asks for a second person).
@@ -388,13 +408,13 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     :moved.status===403?still("your role may not move patients on this ward.","votre rôle ne permet pas de déplacer des patients dans ce service."):still("the bed service refused the move.","le service des lits a refusé le déplacement.");
    const closed=await postEncounterCommand(p,e,"adt-commands","encounter.record_accepted_transfer",{},rev,uuidV5ish(cmd,904));
    return closed.ok?done():(setN(x=>x+1),tr(l,["The patient has been moved, but the transfer could not be closed. Press Accept again.","Le patient a été déplacé, mais le transfert n’a pas pu être clôturé. Appuyez de nouveau sur Accepter."]));};
-  // M04 ward round (same call as the ward round screen): the drawn form holds the note only, so the six bedside checks go as not done and
-  //  the server's rule (a check not done needs a note of 5+ characters) is met by the note itself. One command id per open form.
+  // M04 ward round (same call as the ward round screen): the drawn form holds the note only, so the six bedside checks go as not asked and
+  //  the server's rule (a check not done or not asked needs a note of 5+ characters) is met by the note itself. One command id per open form.
   if(k==="note")return async v=>{
    const txt=(v.n??"").trim();if(txt.length<5)return tr(l,["Write at least 5 characters.","Écrivez au moins 5 caractères."]);
    if(!stay||stay==="none")return tr(l,["This patient holds no bed, so the round cannot be recorded here.","Ce patient n’occupe aucun lit ; la visite ne peut pas être notée ici."]);
    const r=await bff("beds","POST","rounds/"+stay.wardId.toLowerCase(),{idempotencyKey:cmd,body:{commandId:cmd,bedId:stay.bed.bedId,encounterId:e,roundType:"MULTIDISCIPLINARY",
-    checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
+    ...NOT_ASKED,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
    return r.ok?done():r.error==="bed_occupant_changed"?serverMessage(r.error,l):unsaved(r);};
   // M10 care-plan review: "Goal met" completes a published plan (GOALS_MET); "Continue" or "Change the plan" adds the note as an action, as a
   //  draft change or as a proposed revision that another person approves on the care-plan screen (the service enforces it).

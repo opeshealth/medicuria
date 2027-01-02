@@ -9,14 +9,16 @@ const WORDS={
 };
 /** Whether the laboratory may still mark this result critical: it has a value, is current, and no alert was raised for it. */
 export const canMarkCritical=row=>!!row&&row.valueKind!=="NOT_PERFORMED"&&(row.status==="ENTERED"||row.status==="VERIFIED")&&row.criticalCheck!=="MARKED"&&!String(row.interpretation??"").startsWith("CRITICAL");
-/** @returns {{words:string,warn:boolean}|null} null when the result was checked, or when the test was not done. */
-export function criticalGap(row,lang){
+/** What the laboratory must do itself, because nobody else is warned. */
+const JUDGE={en:" Judge the value and phone the doctor yourself.",fr:" Jugez la valeur et téléphonez vous-même au médecin."};
+/** laboratory: said to the person who validates or releases, with what they must do. @returns {{words:string,warn:boolean}|null} null when the result was checked, or when the test was not done. */
+export function criticalGap(row,lang,laboratory=false){
  if(!row||row.valueKind==="NOT_PERFORMED")return null;
  if(row.criticalCheck==="MARKED")return {words:lang==="fr"?"Marqué critique par le laboratoire. Le médecin est prévenu.":"Marked critical by the laboratory. The doctor is told.",warn:true};
  let why=row.criticalCheck==="NOT_EVALUATED"?row.criticalCheckReason:null;
  // An older service does not send the check: its NOT_EVALUATED still means that nothing was compared.
  if(row.criticalCheck===undefined&&row.interpretation==="NOT_EVALUATED")why=row.valueKind==="TEXT"?"WORD_RESULT":"NO_LIMIT";
  if(!why)return null;
- const w=WORDS[why]??WORDS.NO_LIMIT;
- return {words:w[lang==="fr"?"fr":"en"](typeof row.unit==="string"?row.unit:""),warn:w.warn};
+ const w=WORDS[why]??WORDS.NO_LIMIT,l=lang==="fr"?"fr":"en";
+ return {words:w[l](typeof row.unit==="string"?row.unit:"")+(laboratory&&w!==WORDS.WORD_RESULT?JUDGE[l]:""),warn:laboratory||w.warn};
 }

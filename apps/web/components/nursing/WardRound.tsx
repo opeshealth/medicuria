@@ -35,6 +35,7 @@ import {triageNews,type NewsResponse} from "../../lib/triage-news.mjs";
 import {staffName} from "../notes/use-staff-names";
 import {useWardStaff} from "./use-ward-staff";
 import {nursingCall} from "../../lib/nursing/client";
+import {alertsReached} from "../../lib/nursing/alert-reached.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -344,6 +345,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  /** A status that must be read, not only heard by a screen reader: what waits for a second person, a round that was not noted. */
  const [toSee,setToSee]=useState("");
  const [worry,setWorry]=useState<Shown|null>(null);
+ const worryNow=useRef(worry);worryNow.current=worry;
  const [unread,setUnread]=useState(false);
  const [told,setTold]=useState<Told>("idle");
  const [saved,setSaved]=useState<Saved[]>([]);
@@ -539,15 +541,17 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  const tell=async()=>{
   if(!worry||told==="busy")return;
   const pending=worry.alerts?.notEscalated??[];
-  if(!pending.length&&worry.alerts?.critical.length){setTold("done");return;}
+  const critical=worry.alerts?.critical??[];
+  // The answer takes a while: it is never shown beside another check or another patient.
+  const same=()=>mounted.current&&worryNow.current===worry;
   setTold("busy");
-  if(!pending.length){
+  if(!critical.length){
    // A wound, a drip line, a fall or another entry, and a reading without a hospital alert: the nurse's own report goes to the doctor.
    const report=concern.current;
    if(!report){setTold("failed");return;}
    const key="report|"+JSON.stringify(report);
    const sent=await tellTheDoctor(escalateKeys.current[key]??=uuidV4(),report);
-   if(mounted.current)setTold(sent==="delivered"?"reported":sent);
+   if(same())setTold(sent==="delivered"?"reported":sent);
    return;
   }
   let outcome:Told="done";
@@ -561,7 +565,16 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
     if(!r.ok){outcome=r.status>=500?"unsure":"failed";break;}
    }catch{outcome="unsure";break;}
   }
-  if(mounted.current)setTold(outcome);
+  if(outcome==="done"){
+   // The service took the press. "Sent" is said only once the message is in an inbox.
+   const ids=critical.map(a=>a.alertId),seen=[...new Set(critical.map(a=>a.observationId??""))];
+   const r=await alertsReached(ids,async()=>{
+    const reads=await Promise.all(seen.map(o=>read("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(o)).catch(()=>null)));
+    return reads.every(x=>Array.isArray(x?.items))?reads.flatMap(x=>x.items):null;
+   });
+   outcome=r.outcome==="reached"?"done":r.outcome==="kept"?"kept":"unsure";
+  }
+  if(same())setTold(outcome);
  };
 
  const H=heading;
@@ -623,7 +636,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
    <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:allergyGapWords(allergy.why,lang)}</div>
    {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
     <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="reported"||told==="kept"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
-    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:told==="unsure"?DOCTOR_REPORT_TEXT[lang].unsure:""}</small></>}
+    <small id="ward-round-tell" role="status" className={styles.small}>{told==="busy"?DOCTOR_REPORT_TEXT[lang].waiting:told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:told==="unsure"?DOCTOR_REPORT_TEXT[lang].unsure:""}</small></>}
    {unread&&<small className={styles.small} role="status">{t.alertUnread}</small>}
    <b className={styles.question} id="ward-round-checking">{t.checking}</b>
    <div className={styles.hint}>{!plan?t.loading:ready?(ready.admissionReason?fill(t.planFor,{r:ready.admissionReason}):t.planForStay):t["plan_"+plan.phase]??t.plan_unavailable}</div>

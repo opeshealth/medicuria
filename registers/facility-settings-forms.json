@@ -4139,6 +4139,10 @@
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_MEMORY_LIMITS, when the services are started.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
   },
+  "m40.server.errorReceiver": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_ERROR_RECEIVER_DSN, read by the failure watch of the server.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_ERROR_RECEIVER_DSN, lu par la surveillance des pannes du serveur."
+  },
   "m40.server.nightFreeSpaceGb": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_BACKUP_MIN_FREE_GB. It applies the next night.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_BACKUP_MIN_FREE_GB. Il s’applique la nuit suivante."
@@ -4259,6 +4263,10 @@
   "consent_steps_need_second_person",
   "message_texts_need_second_person",
   "suppression_policy_needs_second_person",
+  "disclosure_review_needs_second_person",
+  "partner_needs_second_person",
+  "restore_needs_second_person",
+  "programmes.sharing_second_person_required",
   "cooked_meal_release_people",
   "diet_order_people"
  ]

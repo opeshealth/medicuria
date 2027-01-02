@@ -3,7 +3,7 @@
  * lib/content/client. A record here never switches a module on. */
 import {Gavel,Save,Send,ShieldX,UserCheck} from "lucide-react";
 import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
-import {useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {call} from "../../lib/content/client";
 import type {Failure,Page,Result} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
@@ -47,6 +47,10 @@ export function GovernancePanel(){
   if(!r.ok){setFailure(r);return;}
   after();setWhy("");setDone(true);list.reload();detail.reload();people.reload();periods.reload();
  }
+ /* "Add a competency" on the administrator's list opens this page at its form, which is there once the rights were read. */
+ const compForm=useRef<HTMLDivElement>(null),limitsRead=!!periods.data,peopleRead=!!people.data;
+ useEffect(()=>{if(!limitsRead||!peopleRead||window.location.hash!=="#competency-form")return;
+  compForm.current?.scrollIntoView({block:"center"});compForm.current?.querySelector<HTMLElement>("select,input")?.focus({preventScroll:true});},[limitsRead,peopleRead]);
  const may=(step:"maySubmit"|"mayConfirmCompetency"|"mayRevokeCompetency"|"mayRevokeDecision"|"mayChangeSettings")=>periods.data?.[step]!==false;
  const input=(v:boolean)=>v?null:t("disabled.input");
  const subReady=!!sub.moduleId&&!!sub.workflow.trim()&&!!sub.versionLabel.trim()&&/^[0-9a-f]{64}$/.test(sub.materialDigest.trim())&&!!sub.changeSummary.trim()&&!!sub.riskAssessmentRef.trim()&&lines(sub.evidence).length>0;
@@ -99,7 +103,7 @@ export function GovernancePanel(){
    <div className={styles.hint}><span><StaffName id={c.reviewerId}/></span> · {t("gv.verifiedBy")} <span><StaffName id={c.verifiedBy}/></span> · {t("ap.expires")} {fmtTime(lang,c.validUntil)}</div>
    {!c.revokedAt&&may("mayRevokeCompetency")&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeCompetency")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/competencies/${c.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>
    <Pager page={people.data.page} size={people.data.size} total={people.data.total} onPage={setPage}/></>}
-  {may("mayConfirmCompetency")&&<><div className={styles.formGrid}>{moduleSelect("gc-m",comp.moduleId,v=>setComp({...comp,moduleId:v}))}{line("gc-r",t("gv.reviewer"),comp.reviewerId,v=>setComp({...comp,reviewerId:v}),36)}{line("gc-q",t("gv.qualification"),comp.qualification,v=>setComp({...comp,qualification:v}),200)}
+  {may("mayConfirmCompetency")&&<><div id="competency-form" ref={compForm} className={styles.formGrid}>{moduleSelect("gc-m",comp.moduleId,v=>setComp({...comp,moduleId:v}))}{line("gc-r",t("gv.reviewer"),comp.reviewerId,v=>setComp({...comp,reviewerId:v}),36)}{line("gc-q",t("gv.qualification"),comp.qualification,v=>setComp({...comp,qualification:v}),200)}
    {line("gc-g",t("gv.registration"),comp.registrationRef,v=>setComp({...comp,registrationRef:v}),120)}{line("gc-e",t("gv.compEvidence"),comp.evidenceRef,v=>setComp({...comp,evidenceRef:v}),300)}{line("gc-d",t("gv.compDays"),comp.days,v=>setComp({...comp,days:v}),4)}</div>
   <div className={styles.actions}><ActionButton icon={UserCheck} label={t("gv.confirm")} busy={busy} reason={input(compReady)} onClick={()=>void run("governance/competencies",{reviewerId:comp.reviewerId.trim().toLowerCase(),moduleId:comp.moduleId,qualification:comp.qualification.trim(),
    registrationRef:comp.registrationRef.trim(),evidenceRef:comp.evidenceRef.trim(),validForDays:cdays},()=>setComp(NEW_COMP))}/></div></>}

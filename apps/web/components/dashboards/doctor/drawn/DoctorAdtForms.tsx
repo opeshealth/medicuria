@@ -32,6 +32,7 @@ import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {oneLine} from "../../../../lib/one-line.mjs";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
 import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
+import {DISCHARGE_PLAN_MAX,leftWords,plannedDischarge,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {readTwice} from "../../../../lib/read-again.mjs";
 import {answerLostText,refusedWith,serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
@@ -259,16 +260,17 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
 /* ---------- Discharge planning ---------- */
 export function DischargePlanningDrawn({lang:asked,start,medicines="",onPlanned}:{lang?:Lang;start?:Start;/** Proposed text of the medicines to take home. */medicines?:string;/** The plan was recorded. */onPlanned?:()=>void}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");},start),t=e.t;
- const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState(medicines.slice(0,1800));
- // The service keeps one plan of 4096 characters; the boxes are short enough that nothing written in them is ever cut.
- const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
- return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved).then(ok=>{if(ok)onPlanned?.();});}}>
+ const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState(medicines);
+ // The service keeps one plan of DISCHARGE_PLAN_MAX characters. All medicines are shown and sent; a plan that is too long is refused here in words, never cut.
+ const folded=plannedDischarge([[t.expectedDate,date],[t.needsHome,needs],[t.followVisit,follow],[t.medsHome,meds]]),over=tooLong(lang,t.planningTitle,folded,DISCHARGE_PLAN_MAX);
+ return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}if(over){e.setError(over);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved).then(ok=>{if(ok)onPlanned?.();});}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <Field id="dp-date" label={t.expectedDate}><DateInput id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
    <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} maxLength={300} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
-   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} maxLength={1800} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
-   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} maxLength={1800} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} rows={Math.min(14,Math.max(3,meds.split("\n").length))} aria-describedby="dp-left" value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field>
+    <small id="dp-left" role={over?"alert":undefined}>{leftWords(lang,folded.length,DISCHARGE_PLAN_MAX)}</small></div>
   </div>
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts><Btn primary icon={Send} type="submit" busy={e.busy}>{t.savePlan}</Btn></Acts>
@@ -289,11 +291,12 @@ export function DischargeAuthorisationDrawn({lang:asked,start}:{lang?:Lang;start
  const submit=async()=>{
   if(!e.patient||!e.encounter){e.setError(t.choosePatient);return;}
   if(!summary.trim()){e.setError(t.needSummary);return;}
+  const long=tooLong(lang,t.summary,summary.trim(),4000);if(long){e.setError(long);return;}
   if(!authority.trim()){e.setError(t.needAuthority);return;}
   if(!planned){e.setError(t.planFirst);return;}
   if(!(await confirmAccessible(t.confirmAuthorise,lang,{title:t.authorise,confirmLabel:t.authorise,tone:"danger"})))return;
   e.setError("");e.setMessage("");
-  const text=t.dischargeCondition+": "+condWord+"\n"+summary.trim().slice(0,4000),written=e.encounter+"|"+text;
+  const text=t.dischargeCondition+": "+condWord+"\n"+summary.trim(),written=e.encounter+"|"+text;
   if(noted.current!==written){
    const note=await createNoteDraft(e.patient,e.encounter,text,e.ledger);
    if(!note.ok){e.setError(refusedWords(note.code,lang));return;}

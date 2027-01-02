@@ -517,7 +517,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <p className={styles.muted}>{t("ruleVersion")}: {latest.rulePackageVersion}</p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
    <InteractionPanel orderId={detail.orderId} orderVersion={detail.version} lang={lang} mode="prescribe" onChoice={setIxChoice} onScreen={setIxScreen}/>
-   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>void loadDetail(detail.orderId,true)}/>}
+   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} matches={detail.allergyMatches} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>void loadDetail(detail.orderId,true)}/>}
    {detail.status!=="AUTHORIZED"&&<AllergyMatchNotice id="md-match" matches={detail.allergyMatches??[]} lang={lang} required={detail.allergyMatchReasonRequired===true} reason={matchReason} onReason={text=>setMatchWhy({order:detail.orderId,text})}/>}
    {unknown.length>0&&detail.status!=="AUTHORIZED"&&(detail.unknownInputsAllowed
     ?<CheckField id="md-unknown" lang={lang} label={unknownTick(unknown,lang==="fr")} checked={unknownTicked} onChange={v=>setUnknownFor(v?unknownKey:"")}/>

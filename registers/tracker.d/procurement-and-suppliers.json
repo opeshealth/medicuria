@@ -56,7 +56,7 @@
         "/workforce/procurement/purchase-approval"
       ],
       "files": [
-        "apps/web/components/ProcurementPanel.tsx",
+        "apps/web/components/stock-office/stock-form-wiring.ts",
         "services/operations-core/src/main/java/org/medicuria/operations/ProcurementDecisions.java",
         "services/operations-core/src/main/java/org/medicuria/operations/ProcurementTwoSignatures.java"
       ],

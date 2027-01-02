@@ -21,7 +21,8 @@ Handles transport and ambulance requests, assigns vehicles and drivers, tracks t
 
 - A ward or reception asks for a trip. An emergency alerts the transport team at once. A request that does not say "no emergency" counts as one.
 - The transport officer gives a vehicle and a crew, and sends it. The trip then opens by itself on the page Trips and handover.
-- Nothing on these pages stops a second trip with a vehicle or crew that is still out: the transport officer looks at the open trips first.
+- One vehicle has one open trip. A vehicle still out, whichever page sent it, is refused until that trip is handed over. This is never a setting. A crew that is still out is not checked: the transport officer looks at the open trips first.
+- The dispatch board shows the trips of both kinds with their vehicle. A trip sent from Dispatch assignment is finished on Trips and handover.
 - A planned trip leaves once the patient has paid (`trips_wait_for_payment`, on). Emergencies never wait.
 - The driver records departure, arrival and handover.
 - `transport_handover_check` asks for the consent of the patient and the acceptance of the receiving hospital. Only the trips of the earlier dispatch board follow it; the page Trips and handover does not yet.
@@ -88,7 +89,7 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - There are two kinds of trips: those of the pages Transport requests, Dispatch assignment and Trips and handover, and those of the earlier dispatch board. The driver's phone and the vehicle use report read only the second kind.
-- The dispatch board does not look at the trips of the pages: it can still take a vehicle that the pages have sent.
+- One open trip for one vehicle, and the trips of the pages on the dispatch board (V1994), are written and not yet checked with a real database or on the demo. A trip typed without the number of an assignment names no vehicle, so nothing can be compared.
 - A trip of the pages cannot be cancelled.
 - No vehicle tracker is connected.
 - The crew is written by hand; it is not chosen from the staff records.

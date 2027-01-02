@@ -9,14 +9,14 @@ import java.util.*;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * M04 discharge plan lines (V822/R822): planned date, destination, medicines to take home, follow-up, results still awaited. The discharge
+ * M04 discharge plan lines (V822/R822, V1700): planned date, destination, medicines to take home, follow-up, results still awaited. The discharge
  * outcome itself (proposal, then another person confirms) stays in the encounter outcome commands. Append-only revisions; each one writes
  * clinical_outbox 'discharge.plan_recorded' in the same transaction. Idempotent by commandId. Recording needs nursing_task:perform or
  * medication:prescribe; reading also accepts nursing_task:read. The stay must hold a bed (checked by the caller).
  */
 public final class DischargePlan {
  private DischargePlan(){}
- public static final int MAX_GOING_TO=120,MAX_MEDICINES=2000,MAX_FOLLOW_UP=1000,MAX_AWAITED=1000;
+ public static final int MAX_GOING_TO=120,MAX_MEDICINES=4000,MAX_FOLLOW_UP=1000,MAX_AWAITED=1000;
  public record Plan(UUID command,int expectedRevision,LocalDate plannedDate,String goingTo,String medicines,String followUp,String awaitedResults){}
  public record Outcome(boolean replayed,int revision){}
 

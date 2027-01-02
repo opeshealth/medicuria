@@ -165,12 +165,17 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  /**
   * The payment answer of one visit, for the routine call at the triage desk and for the doctor's queue, whichever consultation point the nurse
   * chooses. A visit whose payment reception deferred as an emergency goes on without the cashier; every other visit gets billing's own answer.
-  * Unreadable: billing's answer for the case decides.
+  * An arrival that cannot be read is logged and answered by {@link #whenUnreadable}: it is not the same as a visit without an arrival.
   */
  public TriagePaymentClearance atTriage(){
   return (a,patient,caseId)->{
    VisitArrival arrival;
-   try{arrival=arrivalOf(a,patient,caseId);}catch(RuntimeException unreadable){arrival=null;}
+   try{arrival=arrivalOf(a,patient,caseId);}catch(RuntimeException unreadable){
+    boolean mayPayLater=WorkflowRules.enforced(rules,a,WorkflowRule.RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT);
+    var answer=whenUnreadable(payment.current(a,patient,caseId),mayPayLater);
+    System.getLogger("m03.clearance").log(System.Logger.Level.WARNING,"the arrival of a visit could not be read for the payment check ("+unreadable.getClass().getSimpleName()+"): answered "+(answer==null?"nothing":answer.state()));
+    return answer;
+   }
    if(arrival!=null&&arrival.deferred())return DEFERRED;
    UUID id=arrival==null?null:arrival.id();
    return heldUnlessDeferred(visitFee(caseId,id,()->load(a,patient,id)!=null,ref->payment.current(a,patient,ref)));
@@ -182,6 +187,16 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   */
  static TriagePaymentClearance.Answer heldUnlessDeferred(TriagePaymentClearance.Answer answer){
   return answer!=null&&"PAY_LATER".equals(answer.state())?new TriagePaymentClearance.Answer("UNPAID",false,null):answer;
+ }
+ /**
+  * The answer while the arrival cannot be read, so nobody can tell whether reception wrote "emergency, pays later". What billing clears is cleared.
+  * Otherwise, where this hospital lets an emergency pay later, the patient goes on, marked to be paid: the fee stays owed and is never called paid.
+  * Where the hospital has switched that off no visit may pay later, so billing's own answer stands; "no account" is then only "could not be checked",
+  * because the fee may stand on the arrival that was not read.
+  */
+ static TriagePaymentClearance.Answer whenUnreadable(TriagePaymentClearance.Answer billing,boolean mayPayLater){
+  if(mayPayLater)return billing!=null&&billing.cleared()?billing:TriagePaymentClearance.Answer.TO_BE_PAID;
+  return billing==null||NO_ACCOUNT.equals(billing.state())&&!billing.cleared()?TriagePaymentClearance.Answer.UNAVAILABLE:heldUnlessDeferred(billing);
  }
  /** The arrival a triage case belongs to, and whether reception deferred its payment as an emergency (the stamp the database wrote, V1152). */
  record VisitArrival(UUID id,boolean deferred){}

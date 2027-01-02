@@ -450,11 +450,11 @@ const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CA
 /** Words of the desk the drawing did not carry, from the launch test of 28 December 2026 (RA7, RA9). */
 const DESK_WORD:Record<Lang,{refreshPay:string;payRead:string;paidWarn:string;paidConfirm:string;paidNeed:string}>={
  en:{refreshPay:"Refresh payment",payRead:"Payment state of {n} read again",
-  paidWarn:"This patient has already paid at the cashier. Removing the ticket does not return the money: send the patient to the cashier for a refund or a credit.",
-  paidConfirm:"The patient is told to go to the cashier for the refund or credit",paidNeed:"Tick the box: the cashier must refund or credit this payment"},
+  paidWarn:"This patient has already paid at the cashier. Removing the ticket sends a refund request to the cashier by itself; no money is given back here. Once it is approved, the cashier pays the patient. A payment that is not checked yet stays on the cashier’s list for a refund or a credit.",
+  paidConfirm:"The patient is told that the cashier pays once the refund is approved",paidNeed:"Tick the box: the patient must know how the money comes back"},
  fr:{refreshPay:"Actualiser le paiement",payRead:"État du paiement de {n} relu",
-  paidWarn:"Ce patient a déjà payé à la caisse. Retirer le ticket ne rend pas l’argent : envoyez le patient à la caisse pour un remboursement ou un avoir.",
-  paidConfirm:"Le patient est informé qu’il doit passer à la caisse pour le remboursement ou l’avoir",paidNeed:"Cochez la case : la caisse doit rembourser ou créditer ce paiement"}};
+  paidWarn:"Ce patient a déjà payé à la caisse. Retirer le ticket envoie une demande de remboursement à la caisse d’elle-même ; aucun argent n’est rendu ici. Une fois la demande approuvée, la caisse paie le patient. Un paiement pas encore vérifié reste sur la liste de la caisse pour un remboursement ou un avoir.",
+  paidConfirm:"Le patient est informé que la caisse paie une fois le remboursement approuvé",paidNeed:"Cochez la case : le patient doit savoir comment l’argent lui revient"}};
 /** Words of the second round of that launch test (R1 to R6, R28): the service and the sex, the payment still being read, phone numbers, the consent, what follows a saved record. */
 const R_WORD:Record<Lang,{forWomen:string;forMen:string;payCheck:string;badPhone:string;badKinPhone:string;consentAsk:string;openVisit:string}>={
  en:{forWomen:"This service is for women, and the patient is recorded as male. Check the service, or the sex on the record, before sending.",
@@ -479,7 +479,7 @@ function useLinkedNames(list:Arrival[],ctx:DeskCtx):Arrival[]{
 }
 /** Arrival paymentState codes in plain words (arrivals read); an older or unknown code is shown as its own words. */
 const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No consultation fee set",fr:"Aucun tarif de consultation défini"},AWAITING_PAYMENT:{en:"At cashier",fr:"À la caisse"},PAID:{en:"Cashier confirmed",fr:"Caisse confirmée"},INSURED:{en:"Cashier confirmed",fr:"Caisse confirmée"},
- TO_BE_PAID:{en:"To be paid: billing did not answer",fr:"À payer : la facturation n’a pas répondu"},
+ TO_BE_PAID:{en:"To be paid: the payment could not be checked",fr:"À payer : le paiement n’a pas pu être vérifié"},
  EMERGENCY_PAYMENT_DEFERRED:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},PAY_LATER:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},
  NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"},CREDIT:{en:"On credit",fr:"À crédit"},EXEMPT:{en:"Exempt from payment",fr:"Exonéré de paiement"},
  EMERGENCY_BYPASS:{en:"No payment needed",fr:"Pas de paiement requis"},PAYMENT_NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"}};
@@ -569,13 +569,13 @@ function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDes
 function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onDone:()=>void}){
  const [why,setWhy]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const ownReasons=useHospitalWords("queueRemoveReasons");
- // RA9: a paid ticket can still leave the queue, but only after the desk confirms that the patient goes back to the cashier. The money itself is the cashier's work.
+ // RA9: a paid ticket can still leave the queue, but only after the desk confirms that the patient knows how the money comes back. The money itself is the cashier's work.
  const paid=ticketPaid(a,entryOf(a,q.entries)),[told,setTold]=useState(false),w=DESK_WORD[ctx.lang];
  async function run(){
   if(!why){setError(t.chooseReason);return;}
   if(paid&&!told){setError(w.paidNeed);return;}
   const s=stepOf(a);
-  // A paid ticket ends the whole arrival, not only its place in the queue: the cashier is then shown the paid fee of the cancelled arrival and decides
+  // A paid ticket ends the whole arrival, not only its place in the queue: the service then asks for the money back at the cashier, where it is decided
   // (no money moves by itself). A queue REMOVE alone left the arrival open and the cashier never heard of it (launch test RC-6).
   if(!paid&&(s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
   setBusy(true);setError("");
@@ -1137,6 +1137,24 @@ type Rest={id:string;name:string;phone:string;language:string;/** Today's visit,
  /** Whether a visit was asked for, and the line that says where the patient went. */visit:boolean;said:string;arrivalId:string};
 /** The arrivals page with today's visit open for this patient. The address carries the record id, never the name. */
 const walkInHref=(id:string)=>deskHref("arrivals","walkin=1&patient="+id);
+/**
+ * The duplicate check of a new patient: the records with the same name (same words, whatever the order, case or accents), a near name, or the same phone. Used
+ * quietly while the form is filled in and again at Save. null: the register did not answer. `ask` says what to do with a search the limit refused.
+ */
+async function findAlike(given:string,family:string,phone:string,ask:(search:(refused:(e:string)=>void)=>Promise<Match[]|null>)=>Promise<Match[]|null>):Promise<Match[]|null>{
+ const full=(given.trim()+" "+family.trim()).trim();
+ const words=nameWords(full).split(" "),named=await ask(r=>searchRegistry(full,undefined,r));
+ // A letter typed otherwise ("Mbarga", "Mbargo"): the records that share one of the two names are read too, and only near names are kept.
+ // The service counts searches per person and minute, so the same words are asked once ("Mbarga" typed, "mbarga" compared). A near search
+ // that was refused stops the save as well: a possible duplicate is never passed over in silence. An initial ("J.") is too short to search.
+ const parts=[...new Map([family.trim(),given.trim(),...words].map(w=>[nameWords(w),w] as const).filter(([k])=>k.replace(/ /g,"").length>1)).values()].slice(0,6);
+ const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>ask(r=>searchRegistry(w,undefined,r)))):[];
+ const near=nearRead.includes(null)?null:nearRead.flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full));
+ const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&phone.replace(/\D/g,"").length>=6?await ask(r=>postSearch({phone:phone.trim()},r)):[];
+ return byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
+}
+/** How long the person at the desk stops typing before similar patients are looked for. */
+const EARLY_PAUSE_MS=800;
 /** Registers a new patient. The registry is searched for the same person first; a possible match must be ruled out by the person at the desk. */
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
@@ -1157,6 +1175,15 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const result=useRef<HTMLDivElement>(null),[last,setLast]=useState<{id:string;visit:boolean}|null>(null),rw=R_WORD[lang];
  const [alike,setAlike]=useState<Match[]>([]);   // the records the duplicate check found, shown until the person at the desk decides
  const [waiting,setWaiting]=useState(false);     // the search limit was reached: the check is tried again by itself
+ // Similar patients while the form is filled in: after a pause, once the name stands with a birth date or a phone. It never stops the typing, never
+ // complains and never decides; Save checks again. An answer is shown only for the words it was asked for.
+ const [early,setEarly]=useState<{of:string;found:Match[]}|null>(null);
+ const birth=v.bk==="KNOWN"?isoOf(v.dob):null,earlyKey=!busy&&!msg&&!v.notSame&&v.fn.trim()&&v.gn.trim()&&(birth||v.ph.replace(/\D/g,"").length>=6&&!phoneProblem(v.ph))?JSON.stringify([v.gn.trim(),v.fn.trim(),v.ph.trim()]):"";
+ useEffect(()=>{
+  if(!earlyKey)return;let live=true;const [gn,fn,ph]=JSON.parse(earlyKey) as string[];
+  const id=setTimeout(()=>{void findAlike(gn,fn,ph,search=>live?search(()=>{}):Promise.resolve(null)).then(found=>{if(live&&found)setEarly({of:earlyKey,found});},()=>{});},EARLY_PAUSE_MS);
+  return()=>{live=false;clearTimeout(id);};
+ },[earlyKey]);
  const typed=useRef(v),here=useRef(true);typed.current=v;
  useEffect(()=>{here.current=true;return()=>{here.current=false;};},[]);
  const command=useRef<{key:string;id:string}|null>(null);
@@ -1275,15 +1302,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
       setWaiting(true);await new Promise(done=>setTimeout(done,2500));
      }
     };
-    const words=nameWords(full).split(" "),named=await ask(r=>searchRegistry(full,undefined,r));
-    // A letter typed otherwise ("Mbarga", "Mbargo"): the records that share one of the two names are read too, and only near names are kept.
-    // The service counts searches per person and minute, so the same words are asked once ("Mbarga" typed, "mbarga" compared). A near search
-    // that was refused stops the save as well: a possible duplicate is never passed over in silence. An initial ("J.") is too short to search.
-    const parts=[...new Map([v.fn.trim(),v.gn.trim(),...words].map(w=>[nameWords(w),w] as const).filter(([k])=>k.replace(/ /g,"").length>1)).values()].slice(0,6);
-    const nearRead:(Match[]|null)[]=named&&words.length>1&&!named.some(m=>nameWords(m.name??"")===nameWords(full))?await Promise.all(parts.map(w=>ask(r=>searchRegistry(w,undefined,r)))):[];
-    const near=nearRead.includes(null)?null:nearRead.flatMap(l=>l??[]).filter(m=>nearName(m.name??"",full));
-    const byName=named&&near&&[...named.filter(m=>nameWords(m.name??"")===nameWords(full)),...near],byPhone=byName&&v.ph.replace(/\D/g,"").length>=6?await ask(r=>postSearch({phone:v.ph.trim()},r)):[];
-    const found=byName&&byPhone?[...byName,...byPhone].filter((m,i,all)=>m.status!=="MERGED"&&all.findIndex(x=>x.patientId===m.patientId)===i):null;
+    const found=await findAlike(v.gn,v.fn,v.ph,ask);
     setWaiting(false);
     if(!here.current)return;   // the page was left during the wait: nothing is saved behind the person's back
     if(typed.current!==v){setError(t.changedWhileChecking);return;}
@@ -1331,6 +1350,11 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // R2: the page moves to what was saved (the form below is already empty for the next person); Tab goes on into the form.
  const shown=ok+"|"+(rest?rest.id+rest.left.join(";"):"");
  useEffect(()=>{const el=result.current;if(shown==="|"||!el)return;el.scrollIntoView?.({block:"center"});el.focus?.({preventScroll:true});},[shown]);
+ /** The similar records, each with the way to use it instead of a new one. */
+ const alikeTable=(list:Match[])=><div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th scope="col">{t.record}</th><th scope="col">{t.born}</th><th scope="col">{t.phone}</th><th scope="col">{t.action}</th></tr></thead>
+    <tbody>{list.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
+     <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?"≈ "+m.age:"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
+     <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>;
  /** The arrival just sent, once the list of the day shows it: its ticket can be printed here. */
  const sentTicket=sent&&arrivalsOf(ctx.day).find(a=>a.arrivalId===sent.id)||null;
  return <UnsavedScope lang={ctx.lang}><div data-reception-register>
@@ -1370,6 +1394,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    {text("kin",t.kin)}{text("rel",t.relation)}{phone("kph",t.kinPhone)}
   </div>
   <PatientPicker id="rx-reg-parent" lang={lang} label={PARENT_WORD[lang].label} value={v.parent} onChange={x=>set("parent")(x)}/></Card>
+  {/* Under the name and the phone that raised it, not at the foot of the form. */}
+  {early&&early.of===earlyKey&&early.found.length>0&&<div role="status" data-reception-early-match=""><Note icon={TriangleAlert} tone="warn">{t.dupMany}</Note>{alikeTable(early.found)}</div>}
   <Card data="identity"><h2>{t.idAndConsent}</h2><div className="cx-fields">
    <Field label={t.idDoc+(docRequired?" *":"")} error={errOf("rx-reg-idt")}><select id="rx-reg-idt" className="in" value={v.idt} aria-required={docRequired} aria-invalid={isBad("rx-reg-idt")} onChange={e=>set("idt")(e.target.value)} data-reception-id-type><option value="">{t.choose}</option><option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>{idCodes.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>
    {text("old",t.oldFile)}
@@ -1380,10 +1406,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Note icon={IdCard}>{t.ohnNote}</Note>
   {msg&&<div role="alert"><Note icon={TriangleAlert} tone="urg">{msg}</Note>
    <label className="rc-tick"><input type="checkbox" checked={v.notSame} onChange={e=>set("notSame")(e.target.checked)}/>{t.notSame}</label>
-   {alike.length>0&&<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th scope="col">{t.record}</th><th scope="col">{t.born}</th><th scope="col">{t.phone}</th><th scope="col">{t.action}</th></tr></thead>
-    <tbody>{alike.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
-     <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?"≈ "+m.age:"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
-     <td data-label={t.action}><Go href={arrival?deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+encodeURIComponent(m.patientId)):deskHref("patients","patient="+encodeURIComponent(m.patientId))} icon={Check} data="use-record">{t.useRecord}</Go></td></tr>)}</tbody></table></div>}</div>}
+   {alike.length>0&&alikeTable(alike)}</div>}
   {waiting&&<Note icon={Clock} tone="warn" role="status">{t.searchWaiting}</Note>}
   {csAsk&&<div id="rx-reg-cs-ask" data-reception-consent-ask=""><Note icon={CircleHelp} tone="warn" role="alert">{rw.consentAsk}</Note></div>}
   {error&&!rest&&<p className="cx-note urg" role="alert">{error}</p>}

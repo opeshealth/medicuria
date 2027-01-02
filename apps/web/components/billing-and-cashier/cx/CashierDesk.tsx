@@ -95,7 +95,7 @@ export function CashierDesk(){
  const reading=useRef(unpaid.loading);reading.current=unpaid.loading;
  const watch=useMemo(()=>watchList(()=>call<{mark?:string}>("GET","worklists/unpaid/mark"),()=>reading.current),[]);
  useEffect(()=>{if(unpaid.failure)watch.forget();},[unpaid.failure,watch]);
- useAutoRefresh(()=>watch.look(unpaid.reload),!open,4000);useAutoRefresh(()=>{if(!reading.current)unpaid.reload();shifts.reload();},!open);
+ useAutoRefresh(()=>watch.look(unpaid.reload),!open,4000);useAutoRefresh(()=>{if(!reading.current)unpaid.reload();},!open);useAutoRefresh(shifts.reload,!open);
  useEffect(()=>onQueueChanged(()=>{unpaid.reload();shifts.reload();}),[unpaid.reload,shifts.reload]);
  const names=usePatientNames([...unpaid.items,...listOf(wanted.data)].filter(i=>!i.patientName&&!isCounterSale(i)).map(i=>str(i.patientRef)));
  // The bill of a counter sale names its customer, or says "Counter sale": there is no patient behind it.

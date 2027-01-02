@@ -9,7 +9,8 @@ import {DateInput} from "../ui/DateInput";
 import {getJson,refused} from "../hospital-areas/data";
 import {Empty,Line,Table,drawnCss as css} from "../drawn-work/DrawnWork";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {facilityToday,showDate,showTime} from "../../lib/facility-profile";
+import {localiseCurrency} from "../../lib/facility-currency";
+import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {FORMER_KINDS,type FormerKind} from "../../lib/former-records/patient-route";
 
 type Lang="en"|"fr";
@@ -38,7 +39,7 @@ const FIELD:Record<string,[string,string]>={
  daysBilled:["Days billed","Jours facturés"],paid:["Paid","Payé"],movedFrom:["Moved from visit","Transféré de la visite"],observation:["Observation","Observation"],treatment:["Treatment","Traitement"],advice:["Advice","Recommandation"],symptoms:["Symptoms","Symptômes"],
  bloodPressure:["Blood pressure","Tension artérielle"],temperature:["Temperature","Température"],pulse:["Pulse","Pouls"],respiration:["Respiration","Respiration"],oxygen:["Oxygen saturation","Saturation en oxygène"],weight:["Weight","Poids"],height:["Height","Taille"],
  pain:["Pain","Douleur"],bowel:["Bowel movement","Selles"],allergies:["Allergies, as written","Allergies, telles qu’écrites"],medicines:["Medicines","Médicaments"],notes:["Notes","Notes"],complaint:["Complaint","Plainte"],
- dose:["Dose","Dose"],frequency:["Frequency","Fréquence"],days:["Days","Jours"],quantity:["Quantity","Quantité"],price:["Unit price (FCFA)","Prix unitaire (FCFA)"],note:["Note","Note"],givenAt:["Given at","Administré à"],givenBy:["Given by","Administré par"],plannedFor:["Planned for","Prévu le"],
+ dose:["Dose","Dose"],frequency:["Frequency","Fréquence"],days:["Days","Jours"],quantity:["Quantity","Quantité"],price:["Unit price ({currency})","Prix unitaire ({currency})"],note:["Note","Note"],givenAt:["Given at","Administré à"],givenBy:["Given by","Administré par"],plannedFor:["Planned for","Prévu le"],
  specimen:["Specimen","Prélèvement"],specialPrescription:["Special prescription","Prescription spéciale"],diet:["Diet","Régime"],interpretation:["Interpretation","Interprétation"],result:["Result","Résultat"],reference:["Reference","Référence"],bloodGroup:["Blood group","Groupe sanguin"],
  resultAt:["Result recorded on","Résultat enregistré le"],isolated:["Organism isolated","Germe isolé"],growth:["Growth","Croissance"],technique:["Technique","Technique"],antibiotic:["Antibiotic","Antibiotique"],other:["Other","Autre"],category:["Category","Catégorie"],
  mother:["Mother","Mère"],father:["Father","Père"],bornOn:["Born on","Date de naissance"],bornAt:["Time of birth","Heure de naissance"],place:["Place","Lieu"],deliveredBy:["Delivered by","Accouchement par"],assistedBy:["Assisted by","Assisté par"],kindOfBirth:["Kind of birth","Type de naissance"],
@@ -55,8 +56,8 @@ const when=(at:string,lang:Lang)=>showDate(at,lang)+" "+showTime(at);
 const shown=(v:string,lang:Lang)=>STAMP.test(v)?when(v,lang):/^\d{4}-\d{2}-\d{2}$/.test(v)?showDate(v,lang):say(WORD,v,lang);
 
 function Details({record,lang}:{record:FormerRecord;lang:Lang}){
- const t=T[lang],fields=Object.entries(record.fields);
- return <>{fields.length>0&&<dl className={css.fields}>{fields.map(([k,v])=><div key={k}><dt>{say(FIELD,k,lang)}</dt><dd style={{margin:0,overflowWrap:"anywhere"}}>{shown(v,lang)}</dd></div>)}</dl>}
+ const t=T[lang],fields=Object.entries(record.fields),currency=useFacilityProfile().values.defaultCurrency;
+ return <>{fields.length>0&&<dl className={css.fields}>{fields.map(([k,v])=><div key={k}><dt>{localiseCurrency(say(FIELD,k,lang),currency)}</dt><dd style={{margin:0,overflowWrap:"anywhere"}}>{shown(v,lang)}</dd></div>)}</dl>}
   {record.lines&&record.lines.length>0&&<Table caption={record.title} cols={[t.test,t.value,t.reference,t.remark]} rows={record.lines.map((l,i)=>({key:String(i),cells:l.map(v=>v||"—")}))}/>}
   {!fields.length&&!record.lines?.length&&"—"}</>;
 }

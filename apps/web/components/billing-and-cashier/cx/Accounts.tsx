@@ -45,6 +45,7 @@ import {useIns} from "./Insurance";
 import {QuantityMissing} from "./BillingGaps";
 import {DischargesWaiting} from "../DischargesWaiting";
 import {InsurerSharesToCheck} from "../InsurerSharesToCheck";
+import {InsurerMoneyToClear} from "./FinanceHandOffs";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 import {isCounterSale,patientRefOf} from "../../../lib/billing-and-cashier/counter-sale";
@@ -138,6 +139,8 @@ export function PatientAccounts(){
   {/* Who waits for a release, and who is gone and still owes; draws nothing when there is nobody. */}
   <DischargesWaiting lang={lang==="fr"?"fr":"en"} digitsOf={c=>decimalsFor(digits,c)??undefined} onReleased={()=>setTick(x=>x+1)}/>
   {flow.can("m19:coverage_approve")&&<InsurerSharesToCheck lang={lang==="fr"?"fr":"en"} digitsOf={c=>decimalsFor(digits,c)??undefined}/>}
+  {/* Payments of insurers recorded on a bill ("Settle or release"), until their money stands in a bank or cash account. For finance. */}
+  {(flow.can("m19:payer")||flow.can("m19:post"))&&<InsurerMoneyToClear onDone={()=>setTick(x=>x+1)}/>}
   <FolioExtras accounts={seen} chosen={sel} debt={listOf(debt.data)} rowName={rowName} done={done}/>
   <Grid2 insight>
    <Chart title={w("Balance owed")} sub={w("By kind of visit")}><Donut rows={oneCur&&knownKind?visits.map(([k,v])=>[k?w(k):w("Not recorded"),v]):[]} label={w("Balance by visit")} fmt={n=>f.money(n,debtCur)} short={n=>f.short(n,debtCur)} unit={debtCur} none={visits.length&&!knownKind?w("Not available yet: an account keeps no kind of visit."):w("Nothing yet")}/></Chart>

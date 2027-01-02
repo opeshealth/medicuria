@@ -70,7 +70,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The words that match a medicine to an allergy wait for a pharmacist's review. An allergy written in words may not be matched to a medicine by itself: read the list.
+- The words that match a medicine to an allergy wait for a pharmacist's review. An allergy written in words is compared with the medicine by name, also with a usual misspelling. When nothing matches, the prescriber reads beside it that it was not checked automatically and compares it (written 2 January 2027, not yet checked on the demo).
 - Automatic tests use invented data; they are not hospital approval.
 
 ## For developers

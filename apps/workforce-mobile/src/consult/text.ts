@@ -30,7 +30,7 @@ const en = {
   rxNote: 'On sending, the medication service checks allergies, dose rules and the hospital’s interaction list. If the hospital has no interaction list, you are asked to tick that you checked interactions yourself.',
   tickAllergies: 'I have read these allergies and checked the medicine against them', tickAllergiesUnknown: 'The allergies cannot be known now; I prescribe knowing this',
   recordAllergies: 'This hospital asks for the allergy status first. Record it in Allergies, then return here.',
-  tickInteractions: 'I checked the interactions with the patient’s other medicines (the system checked nothing)', allergyMatch: 'This medicine matches a recorded allergy: {what}', allergyMatchWhy: 'Why prescribe it anyway', tickUnknown: 'Cannot be known now: {what}. I prescribe knowing this.',
+  tickInteractions: 'I checked the interactions with the patient’s other medicines (the system checked nothing)', allergyNotChecked: 'Written in free words: not checked automatically. Compare it with the medicine yourself.', allergyMatch: 'This medicine matches a recorded allergy: {what}', allergyMatchWhy: 'Why prescribe it anyway', tickUnknown: 'Cannot be known now: {what}. I prescribe knowing this.',
   noEncounter: 'This visit has no encounter yet. Start the consultation first.',
   // results inbox
   noteFail: 'The note of this visit could not be read. Writing is blocked so that nothing already written is erased.', wardsFail: 'The wards could not be loaded.',
@@ -68,7 +68,7 @@ const fr: Strings = {
   rxNote: 'À l’envoi, le service des médicaments vérifie allergies, règles de dose et interactions. Si l’hôpital n’a pas de liste d’interactions, vous devrez cocher que vous les avez vérifiées vous-même.',
   tickAllergies: 'J’ai lu ces allergies et vérifié le médicament au regard de celles-ci', tickAllergiesUnknown: 'Les allergies ne peuvent pas être connues maintenant ; je prescris en le sachant',
   recordAllergies: 'Cet hôpital demande d’abord le statut allergique. Enregistrez-le dans Allergies, puis revenez ici.',
-  tickInteractions: 'J’ai vérifié les interactions avec les autres médicaments du patient (le système n’a rien vérifié)', allergyMatch: 'Ce médicament correspond à une allergie enregistrée : {what}', allergyMatchWhy: 'Pourquoi le prescrire quand même', tickUnknown: 'Ne peut pas être connu maintenant : {what}. Je prescris en le sachant.',
+  tickInteractions: 'J’ai vérifié les interactions avec les autres médicaments du patient (le système n’a rien vérifié)', allergyNotChecked: 'Écrite en mots libres : non vérifiée automatiquement. Comparez-la vous-même avec le médicament.', allergyMatch: 'Ce médicament correspond à une allergie enregistrée : {what}', allergyMatchWhy: 'Pourquoi le prescrire quand même', tickUnknown: 'Ne peut pas être connu maintenant : {what}. Je prescris en le sachant.',
   noEncounter: 'Cette visite n’a pas encore de consultation. Démarrez d’abord la consultation.',
   noteFail: 'La note de cette visite n’a pas pu être lue. L’écriture est bloquée pour ne pas effacer ce qui est déjà noté.', wardsFail: 'Les services n’ont pas pu être chargés.',
   notLoaded: 'N’a pas pu être chargé.', high: 'gravité élevée', low: 'gravité faible', 'unable-to-assess': 'gravité non évaluable',

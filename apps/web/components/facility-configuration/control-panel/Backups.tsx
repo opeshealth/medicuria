@@ -35,7 +35,7 @@ type Nightly={state:"FOUND"|"NONE"|"UNKNOWN";at:string|null;outsideCopy:"OK"|"FA
 type Answer={ok:true}|Failure;
 
 /** The registered settings that belong to backups, in the order they are read. The rest of the server's settings are in the section Server. */
-const KEYS=["backup_auto_enabled","backup_night_minute","backup_full_interval_hours","backup_auto_verify","backup_retention_days","backup_late_after_hours","backup_retry_minutes","backup_copy_every_hours","nightly_backup_max_age_hours","m40.server.secondBackupPlace","m40.backupPolicies","backup_policy_needs_second_person"];
+const KEYS=["backup_auto_enabled","backup_night_minute","backup_full_interval_hours","backup_auto_verify","backup_retention_days","backup_late_after_hours","backup_retry_minutes","backup_copy_every_hours","nightly_backup_max_age_hours","m40.server.secondBackupPlace","m40.backupPolicies","backup_policy_needs_second_person","backup_check_needs_second_person"];
 const SETTINGS=KEYS.flatMap(k=>(register as unknown as Setting[]).filter(s=>s.key===k));
 
 /* pure:start (tests/control_panel_backups.test.mjs runs this part by itself) */

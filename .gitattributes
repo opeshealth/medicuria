@@ -2,3 +2,6 @@
 # Keep in step with PINNED in tests/hash_pinned_artifacts_eol_test.py.
 registers/m17-package-drafts-v1/** -text
 docs/drawings/** -text
+# Scripts run on Linux, also when they are checked out on Windows.
+*.sh text eol=lf
+*.awk text eol=lf

@@ -173,7 +173,7 @@
       "left": [
         "The stock of a department has no batch or expiry date per article",
         "The head is not told when an article runs low: it shows on the page only",
-        "A medicine the ward gives from its own stock is not charged to the patient by itself"
+        "A medicine the ward gives from its own stock is charged only when charging of each dose is switched on, and medicines from the pharmacy are then charged as well"
       ]
     },
     {
@@ -302,12 +302,14 @@
         "apps/web/components/stock-office/StockFinancePosting.tsx",
         "apps/web/components/stock-office/StockReportTabs.tsx",
         "services/operations-core/src/main/java/org/medicuria/operations/AverageCost.java",
-        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java"
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/billing/StoresJournalImportWorker.java"
       ],
       "tests": [
         "tests/stock_figures_one_meaning.test.mjs",
         "tests/print_lists_stores.test.mjs",
-        "services/operations-core/src/test/java/org/medicuria/operations/billing/StoresJournalImportPgTest.java"
+        "services/operations-core/src/test/java/org/medicuria/operations/billing/StoresJournalImportPgTest.java",
+        "tests/finance_handoffs_reach_a_screen.test.mjs"
       ],
       "left": []
     },

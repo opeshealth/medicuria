@@ -1,0 +1,131 @@
+{
+  "title": "Interoperability",
+  "needed": "later",
+  "features": [
+    {
+      "id": "interoperability-partner",
+      "name": "Register a partner, have it verified and switch it on",
+      "who": "IT administrator, hospital director",
+      "accept": "The administrator registers a partner, the director switches it on, and a suspended partner receives nothing",
+      "pages": [
+        "/workforce/integrations/partner-integration-directory",
+        "/workforce/integrations",
+        "/workforce/integration-team"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java",
+        "tests/m35_integrations_web.test.mjs"
+      ],
+      "left": [
+        "A partner cannot be refused: no service does it, and the button says \"Write a note\""
+      ]
+    },
+    {
+      "id": "interoperability-data-service",
+      "name": "Publish a data service for partners",
+      "who": "IT administrator",
+      "accept": "A data service is written by one person and published by another",
+      "pages": [
+        "/workforce/integrations/developer-api-catalogue"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationApi.java"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java",
+        "tests/test_m35_integrations_openapi.py"
+      ],
+      "left": [
+        "Other systems cannot read from Medicuria in the FHIR standard: a published data service is a description only"
+      ]
+    },
+    {
+      "id": "interoperability-application",
+      "name": "Approve the application of a partner and its key",
+      "who": "IT administrator",
+      "accept": "The application is approved by another person, and the partner can sign in with its key",
+      "pages": [
+        "/workforce/integrations/developer-application-and-credentials"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java"
+      ],
+      "left": [
+        "Approving an application gives the partner no key; only a reference to one is kept",
+        "An application cannot be refused: no service does it, and the button says \"Write a note\""
+      ]
+    },
+    {
+      "id": "interoperability-mapping",
+      "name": "Agree how the fields of two systems match",
+      "who": "IT administrator",
+      "accept": "A mapping is written, checked with test data and approved by another person",
+      "pages": [
+        "/workforce/integrations/mapping-and-contract-validation"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "apps/web/components/integrations/RegistryPanel.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java"
+      ],
+      "left": [
+        "No test cases are run: a person declares the mapping checked"
+      ]
+    },
+    {
+      "id": "interoperability-send",
+      "name": "Send a message to a partner and follow it",
+      "who": "IT administrator",
+      "accept": "A real message reaches the partner, and the partner confirms the right patient and values",
+      "pages": [
+        "/workforce/integrations/integration-message-monitor"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/FhirR4HttpOutboundAdapter.java",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/Hl7MllpOutboundAdapter.java",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/OutboundPayloadSource.java"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/FhirR4HttpOutboundAdapterConformanceTest.java",
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/Hl7MllpOutboundAdapterConformanceTest.java"
+      ],
+      "left": [
+        "No message can leave the hospital: nothing supplies the content of a message",
+        "Nothing is sent by itself; a person presses \"Run due deliveries now\""
+      ]
+    },
+    {
+      "id": "interoperability-held",
+      "name": "Decide on a held message and send it again",
+      "who": "IT administrator",
+      "accept": "A held message is accepted or refused, and sending it again makes no double at the partner",
+      "pages": [
+        "/workforce/integrations/quarantine-and-replay-review"
+      ],
+      "files": [
+        "apps/web/components/integrations/IntegrationWorkbench.tsx",
+        "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationApi.java"
+      ],
+      "tests": [
+        "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java"
+      ],
+      "left": [
+        "A message cannot be put aside or abandoned: no service does it, and the button says \"Write a note\""
+      ]
+    }
+  ]
+}
