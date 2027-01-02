@@ -192,6 +192,8 @@ class CellIsolationPgTest {
    assertTrue(contained(hijack),r.name()+" A moves its own rows into B must fail, got "+hijack);
    StringBuilder patch=new StringBuilder("jsonb_build_object('cell_id','"+cellB+"','facility_id','"+facB+"'");
    for(String pk:r.pk())if(!pk.equals("cell_id")&&!pk.equals("facility_id"))patch.append(",'").append(pk).append("',gen_random_uuid()");
+   // The rule is switched on in this row, so the two-person rule has nothing to refuse and only the isolation can.
+   if(r.name().equals("facility_settings"))patch.append(",'value',1");
    patch.append(")");
    String insB="INSERT INTO "+t+" SELECT (jsonb_populate_record(NULL::"+t+",to_jsonb(r)||"+patch+")).* FROM "+t+" r";
    String res=probe(cellA,facA,"*",insB);
