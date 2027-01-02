@@ -615,22 +615,24 @@ class StaffAccountPgTest {
     refusal(404, "not_found", ending.withdraw(form(maker, UUID.randomUUID(), why), UUID.randomUUID()));
   }
 
-  /** The director's review of emergency accesses is off until two people switch it on; the identity database then has it too. */
-  @Test void theDirectorsReviewIsASettingThatIsOff() throws Exception {
+  /** The director's review of emergency accesses is on from the start (V447) until two people switch it off; the identity database then has it too. */
+  @Test void theDirectorsReviewIsASettingThatIsOn() throws Exception {
     owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
     var values = new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell));
     var settings = new AdminSettingsController(() -> cell, values, lifecycle);
     var sync = new AdministrationSettingsSync(() -> cell, lifecycle, store);
-    assertFalse(values.directorReviews(cell));
-    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"drv\":\"false\""));
+    assertTrue(values.directorReviews(cell), "somebody can review from the first day");
+    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"drv\":\"true\""));
+    sync.run();
+    assertEquals("true", owner("SELECT director_reviews_emergency::text FROM medicuria_identity.administration_settings WHERE cell_id=?", cell));
     refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, "drv", "yes")));
-    ok(settings.propose("Bearer web", proposal(maker, "drv", "true")));
+    ok(settings.propose("Bearer web", proposal(maker, "drv", "false")));
     String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
-    assertFalse(values.directorReviews(cell), "one person changes nothing");
+    assertTrue(values.directorReviews(cell), "one person changes nothing");
     ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
-    assertTrue(values.directorReviews(cell));
+    assertFalse(values.directorReviews(cell));
     assertTrue(sync.run()); assertFalse(sync.run(), "nothing new");
-    assertEquals("SECOND_ADMINISTRATOR true", owner("SELECT account_approver||' '||director_reviews_emergency FROM medicuria_identity.administration_settings WHERE cell_id=?", cell));
+    assertEquals("SECOND_ADMINISTRATOR false", owner("SELECT account_approver||' '||director_reviews_emergency FROM medicuria_identity.administration_settings WHERE cell_id=?", cell));
   }
 
   /** V445: the page starts with what is in force, a change needs its second person, and the identity database then has it. */
@@ -725,6 +727,10 @@ class StaffAccountPgTest {
     String id = field(settings.read("Bearer web", stranger.toString(), fac.toString(), director), "proposalId");
     refusal(403, "maker_checker_required", settings.decide("Bearer web", id, stranger.toString(), fac.toString(), UUID.randomUUID().toString(), true, null, director));
     assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    // Shipped on (V447): switched off first, so that there is something to switch on again.
+    ok(settings.propose("Bearer web", proposal(maker, "drv", "false")));
+    id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
     // Proposed by the administrator, the director's own reviewing is not the director's to approve; refusing it is.
     assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "drv", "true"))), "status"));
     id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");

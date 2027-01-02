@@ -524,15 +524,24 @@ function useLines(order:Row,results:Row[],specimen:string){
 }
 /** Step 4: enter the results of one received sample. A saved value is sent again only when it was changed here. */
 function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
- const {lang,t,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
+ const {lang,t,post,get,lineProblem,reload,notSavedText}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
  // Several samples can be on the bench for one order: the values belong to the one chosen here.
  const received=rows(order.specimens).filter(x=>x.status==="RECEIVED"),[pick,setPick]=useState("");
  const specimen=s((received.find(x=>s(x.specimenId)===pick)??received[0])?.specimenId);
  const lines=useLines(order,results,specimen);
  const [vals,setVals]=useState<Record<string,{value:string;unit:string}>>({}),[kind,setKind]=useState("QUANTITY"),[method,setMethod]=useState(""),[at,setAt]=useState(nowLocal),[err,setErr]=useState("");
+ // A panel is sent line by line. The lines the service saved in this form, and why it refused one: the form is NOT drawn anew between them, so every
+ // typed value stays; a second press sends only the lines not saved yet (each line keeps its own command id in post, so none is saved twice).
+ const [saved,setSaved]=useState<Record<string,true>>({}),[lineErr,setLineErr]=useState<Record<string,string>>({});
+ const sending=useRef(false),partly=useRef(false);
+ // Closed with some lines saved and one refused: the lists behind are read again.
+ useEffect(()=>()=>{if(partly.current)reload();},[reload]);
  const [sheet,setSheet]=useState("");// number of the paper sheet the values are copied from; the real time then stands in "Measured at"
  const [ranges,setRanges]=useState<Record<string,Row>>({}),[byGroup,setByGroup]=useState<Record<string,Row>>({}),[limits,setLimits]=useState<Set<string>|null>(null);
- const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzersFailed,setAnalyzersFailed]=useState(false),[analyzer,setAnalyzer]=useState("");
+ const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzersFailed,setAnalyzersFailed]=useState(false),[analyzer,setAnalyzer]=useState(""),[qcWhy,setQcWhy]=useState("");
+ // lab.manualEntryWhenQcFailed: a value typed by hand (Manual) while the control of an analyser has failed. The service decides for each test whether
+ // that analyser runs it and what the hospital asks (nothing, a reason, or no entry): the reason is offered here and a refusal names its line.
+ const controlFailed=!analyzer&&(analyzers??[]).some(a=>a.qcFailed===true);
  useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>{setAnalyzers(r?rows(r.analyzers):[]);setAnalyzersFailed(!r);});},[get]);
  useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};const some:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE"){const k=s(v.testCode)+"|"+s(v.analyteCode);if(!populationText(v,"en"))m[k]=v;else some[k]??=v;}setRanges(m);setByGroup(some);});},[get]);
  // The lines with a critical limit in force. null: not read, so nothing is said about a missing limit.
@@ -543,8 +552,12 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
  const submit=async()=>{
   // A value already saved is sent again only when the person changed it here: its text, its unit, or the type of a line they touched.
   const edited=(l:Line)=>!l.current||!!vals[l.key]&&(typed(l)!==rawValue(l.current)||kind!==s(l.current.valueKind)||kind==="QUANTITY"&&keptUnit(val(l).unit)!==s(l.current.unit));
-  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&val(l).value.trim()&&edited(l));
+  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&!saved[l.key]&&val(l).value.trim()&&edited(l));
+  const finish=()=>{partly.current=false;toast(say("Result saved, waiting for validation","Résultat enregistré, en attente de validation"));reload();};
+  if(sending.current)return;
   if(!specimen)return setErr(say("No received sample on this order.","Aucun échantillon reçu sur cette demande."));
+  // The refused line was emptied: what was saved before is all there is to save.
+  if(!todo.length&&Object.keys(saved).length)return finish();
   if(!todo.length)return setErr(say("Type at least one result.","Saisissez au moins un résultat."));
   if(!fromLocal(at))return setErr(say("Give the time it was measured.","Indiquez l’heure de la mesure."));
   for(const l of kind==="QUANTITY"?todo:[]){const n=readNumber(val(l).value);if(n.ok)continue;
@@ -553,20 +566,30 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
     :say("write one number only, for example 5.4 or 5,4. For words, choose the result type Text.","écrivez un seul nombre, par exemple 5,4 ou 5.4. Pour des mots, choisissez le type de résultat Texte.")));}
   if(method.trim()&&!asKeptCode(method))return setErr(say("Write the method in a few words.","Écrivez la méthode en quelques mots."));
   if(kind==="QUANTITY"&&todo.some(l=>!keptUnit(val(l).unit)))return setErr(say("Give the unit of each number.","Indiquez l’unité de chaque nombre."));
-  setErr("");
+  setErr("");setLineErr({});sending.current=true;const total=Object.keys(saved).length+todo.length;let done=total-todo.length;
+  try{
   for(const l of todo){const v=val(l);
-   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):typed(l),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:keptUnit(v.unit)}:{}),...(method.trim()?{methodCode:asKeptCode(method)}:{}),...(analyzer?{analyzerCode:analyzer}:{}),...(sheet?{paperSheet:sheet}:{})};
-   if(!await(l.current?post("results/"+s(l.current.resultId)+"/supersede",body):post("specimens/"+specimen+"/results",body)))return;
+   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):typed(l),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:keptUnit(v.unit)}:{}),...(method.trim()?{methodCode:asKeptCode(method)}:{}),...(analyzer?{analyzerCode:analyzer}:{}),...(sheet?{paperSheet:sheet}:{}),...(controlFailed&&qcWhy.trim().length>=3?{manualQcReason:qcWhy.trim()}:{})};
+   if(!await(l.current?post("results/"+s(l.current.resultId)+"/supersede",body,{line:true}):post("specimens/"+specimen+"/results",body,{line:true}))){
+    // Refused: its words stand under this line, the saved lines are marked, and nothing typed is lost.
+    setLineErr({[l.key]:lineProblem()||notSavedText()});partly.current=done>0;
+    return setErr(done?say(`${done} of ${total} lines saved. One line was not saved: read the words under it, correct it and press again. Only the lines not saved yet are sent.`,`${done} lignes sur ${total} enregistrées. Une ligne n’a pas été enregistrée : lisez les mots sous cette ligne, corrigez-la et appuyez de nouveau. Seules les lignes non encore enregistrées sont envoyées.`)
+     :say("Not saved: read the words under the marked line. What you typed is kept.","Non enregistré : lisez les mots sous la ligne marquée. Votre saisie est conservée."));
+   }
+   done++;setSaved(x=>({...x,[l.key]:true}));
   }
-  toast(say("Result saved, waiting for validation","Résultat enregistré, en attente de validation"));
+  }finally{sending.current=false;}
+  finish();
  };
  const range=(l:Line)=>{const r=ranges[l.key];return r?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):byGroup[l.key]?say("range by sex or age","intervalle selon le sexe ou l’âge"):say("range not set","intervalle non défini");};
  const noLimit=(l:Line)=>kind==="QUANTITY"&&limits!==null&&!limits.has(l.key);
  return <><Head title={say("Enter result","Saisir le résultat")} now={3} order={order}/>
-  {received.length>1&&<><label htmlFor="le-pick">{say("Sample","Échantillon")}</label><select id="le-pick" className={f.in} value={specimen} onChange={e=>{setPick(e.target.value);setVals({});}}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
+  {received.length>1&&<><label htmlFor="le-pick">{say("Sample","Échantillon")}</label><select id="le-pick" className={f.in} value={specimen} onChange={e=>{setPick(e.target.value);setVals({});setSaved({});setLineErr({});}}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
   {lines.map(l=><div key={l.key}><label htmlFor={"le-"+l.key}>{testNames(l.test)} · {plainCode(l.analyte,lang)} {say("result","résultat")}{l.current&&<Flag r={l.current}/>}</label>
-   <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
-    {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div>
+   <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"||saved[l.key]} aria-invalid={lineErr[l.key]?true:undefined} aria-describedby={lineErr[l.key]?"le-why-"+l.key:undefined} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>{setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}));if(lineErr[l.key])setLineErr({});}}/>
+    {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"||saved[l.key]} onChange={e=>{setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}));if(lineErr[l.key])setLineErr({});}}/>}</div>
+   {saved[l.key]&&<small role="status" data-line-saved=""><Check aria-hidden="true"/> {say("Saved, waiting for validation","Enregistré, en attente de validation")}</small>}
+   {lineErr[l.key]&&<p id={"le-why-"+l.key} className={f.err} role="alert" data-line-refused="">{lineErr[l.key]}</p>}
    {noLimit(l)&&<small className={pages.red} data-no-critical-limit="">{say("No critical limit is set for this line: a dangerous value raises no alert.","Aucune limite critique n’est définie pour cette ligne : une valeur dangereuse ne déclenche aucune alerte.")}</small>}</div>)}
   {lines.some(noLimit)&&<div role="note"><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines marked in red have no critical limit. Medicuria will not warn about a dangerous value on them: tell the doctor yourself, and mark the result as critical when it is validated. The laboratory manager sets critical limits on the Test Catalog page.","Les lignes marquées en rouge n’ont pas de limite critique. Medicuria ne préviendra pas d’une valeur dangereuse sur ces lignes : prévenez le médecin vous-même, et marquez le résultat comme critique à la validation. Le responsable du laboratoire définit les limites critiques dans le Catalogue des analyses.")}</W></div>}
   {!lines.length&&<div className={f.acts}><p className={pages.empty}>{say("The tests of this order list no result line, so no result can be entered. Add the result lines to the test on the Test Catalog page; the laboratory manager approves them.","Les analyses de cette demande n’ont aucune ligne de résultat : aucun résultat ne peut être saisi. Ajoutez les lignes de résultat à l’analyse dans le Catalogue des analyses ; le responsable du laboratoire les approuve.")}</p><Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link></div>}
@@ -574,6 +597,9 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
    <option value="">{analyzers===null?say("Loading…","Chargement…"):say("Manual","Manuel")}</option>
    {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)}){a.qcFailed===true?" · "+t.analyzerQcFailed:a.status==="OUT_OF_SERVICE"?" · "+t.analyzerOut:""}</option>)}</select>
   {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{analyzersFailed?say("The analysers could not be read. Choose Manual, or close and open this order again to choose one.","Les automates n’ont pas pu être lus. Choisissez Manuel, ou fermez puis rouvrez cette demande pour en choisir un."):say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
+  {controlFailed&&<div data-manual-qc=""><label htmlFor="le-qc">{say("Why this is typed by hand although a control has failed","Pourquoi ce résultat est saisi à la main alors qu’un contrôle a échoué")}</label>
+   <input id="le-qc" className={f.in} maxLength={300} autoComplete="off" value={qcWhy} onChange={e=>setQcWhy(e.target.value)} aria-describedby="le-qc-hint"/>
+   <p id="le-qc-hint" className={pages.hint}>{say("The control of an analyser has failed. For a test that analyser runs, the hospital may ask for this reason (3 to 300 characters) and for another person to validate, or refuse the entry until a control passes. The validator reads the reason.","Le contrôle d’un automate a échoué. Pour une analyse réalisée par cet automate, l’hôpital peut demander ce motif (3 à 300 caractères) et une autre personne pour la validation, ou refuser la saisie jusqu’à ce qu’un contrôle réussisse. Le validateur lit le motif.")}</p></div>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   {/* The time is now, the method and the paper sheet are rarely needed: one press away. */}
   <MoreDetails lang={lang} show={!!err&&(!!method.trim()&&!asKeptCode(method)||!fromLocal(at))||refusedFor(problem,t.errors.invalid_observed_time)}>
@@ -646,6 +672,7 @@ function Validate({order,results,problem}:P){
     <small>{r.source==="INBOUND_SUBMISSION"?say("From the analyser","De l’automate")+" "+s(r.sourceSystem)+(r.acceptedBy?" · "+say("accepted by","accepté par")+" "+staffName(names,s(r.acceptedBy),lang):"")
      :say("Entered by","Saisi par")+" "+staffName(names,s(r.enteredBy),lang)} · {when(r.observedAt)}</small>
     {s(r.paperSheet)&&<small>{say("Copied from paper sheet","Recopié de la feuille papier")} {s(r.paperSheet)} · {say("typed","saisi")} {when(r.enteredAt)}</small>}
+    {s(r.manualQcRule)&&<small className={pages.red} data-manual-qc-reason="">{say("Typed by hand while the control of analyser","Saisi à la main alors que le contrôle de l’automate")} {s(r.manualQcAnalyzerCode)} {say("had failed.","avait échoué.")} {s(r.manualQcReason)?say("Reason given:","Motif donné :")+" "+s(r.manualQcReason):say("No reason was asked.","Aucun motif n’était demandé.")}{r.manualQcRule==="REASON_AND_SECOND_PERSON"?" "+say("Another person than the one who typed it validates.","Une autre personne que celle qui l’a saisi valide."):""}</small>}
     {s(r.criticalToldTo)&&<small>{say("Critical value told to","Valeur critique signalée à")} {s(r.criticalToldTo)}</small>}
     {s(r.acceptanceNote)&&<small>{say("Comment","Commentaire")}: {s(r.acceptanceNote)}</small>}
     {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; it is then validated here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; il est ensuite validé ici.")}</small>
@@ -739,7 +766,7 @@ function ReleaseCorrection({order,results,reports,problem}:P){
 
 const AMEND:[string,string][]=[["Wrong value typed","Valeur mal saisie"],["Repeated analysis","Analyse répétée"],["Wrong patient sample","Échantillon du mauvais patient"]];
 /** The drawn flag of a value: H above the range, L below it, HH and LL beyond a critical limit. Read from the service's own judgement, never decided here. */
-function flagLetters(r:Row){
+export function flagLetters(r:Row){
  const v=s(r.interpretation);
  if(v==="CRITICAL_HIGH")return "HH";if(v==="CRITICAL_LOW")return "LL";
  if(v!=="OUTSIDE_REFERENCE")return v==="HIGH"?"H":v==="LOW"?"L":"";
@@ -807,7 +834,7 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
  // The paper is made at the press: before both reads have answered it would say that no call record could be read, and lack the names of the tests.
  const [paperRead,setPaperRead]=useState(false);
  const may=useLabRights();
- const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
+ const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[qcWhy,setQcWhy]=useState(""),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
  useEffect(()=>{let live=true;
   // An older service has no list by order: the hospital's own list serves.
   const calls=get<{notifications:Row[]}>("orders/"+s(order.orderId)+"/critical",true).then(r=>r??get<{notifications:Row[]}>("critical",true)).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
@@ -819,17 +846,25 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
  const signedAt=s(latest?.acknowledgedAt),mine=!!staff&&s(order.orderingClinicianId).toLowerCase()===staff.toLowerCase(),maySign=mine||office;
  const signOff=()=>void post("reports/"+s(latest?.reportId)+"/acknowledge",signNote.trim()?{note:signNote.trim()}:{}).then(ok=>ok&&toast(say("Report signed off","Compte rendu signé")));
  const r=verified.find(x=>s(x.resultId)===which),unit=(newUnit??s(r?.unit)).trim(),reasonCode=asCode(why==="OTHER"?otherWhy:why);
+ // lab.manualEntryWhenQcFailed: a correction is typed by hand too. The field shows once the service has asked for the reason.
+ const qcAsked=refusedFor(problem,t.errors.manual_entry_reason_required)||!!qcWhy,qcReason=qcWhy.trim().length>=3?{manualQcReason:qcWhy.trim()}:{};
  const send=()=>{
   if(!r)return;if(!withdraw&&!value.trim())return setErr(say("Type the new result.","Saisissez le nouveau résultat."));if(!why)return setErr(say("Choose the reason.","Choisissez le motif."));
   if(withdraw){
    if(!reason.test(reasonCode))return setErr(t.needReason);
-   setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:"NOT_PERFORMED",value:reasonCode,observedAt:s(r.observedAt)||new Date().toISOString()})
+   setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:"NOT_PERFORMED",value:reasonCode,observedAt:s(r.observedAt)||new Date().toISOString(),...qcReason})
     .then(ok=>ok&&toast(say("Result withdrawn. The doctor is told; the withdrawal waits for validation","Résultat retiré. Le médecin est prévenu ; le retrait attend la validation")));
    return;
   }
   if(r.valueKind==="QUANTITY"&&!unit)return setErr(say("Give the unit of the number.","Indiquez l’unité du nombre."));if(!reason.test(reasonCode))return setErr(t.needReason);
-  setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:value.trim(),observedAt:s(r.observedAt)||new Date().toISOString(),
-   ...(r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit}:{})}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
+  // A number is read as on the entry form (readNumber): "5,4" is sent as 5.4, and a number that can be read in two ways is asked again.
+  let sent=value.trim();
+  if(r.valueKind==="QUANTITY"){const n=readNumber(sent);
+   if(!n.ok)return setErr(n.why==="ambiguous"?say("“"+sent+"” can be read in two ways. Write the thousands without a comma (1234), or the decimals with a point (1.234).","« "+sent+" » peut se lire de deux façons. Écrivez les milliers sans virgule (1234), ou les décimales avec un point (1.234).")
+    :say("Write one number only, for example 5.4 or 5,4.","Écrivez un seul nombre, par exemple 5,4 ou 5.4."));
+   sent=n.value;}
+  setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:sent,observedAt:s(r.observedAt)||new Date().toISOString(),
+   ...(r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit}:{}),...qcReason}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
  };
  if(fixing)return <><Head title={say("Correct a released report","Corriger un compte rendu libéré")} now={6} order={order}/>
   {verified.length>1&&<><label htmlFor="la-which">{say("Result","Résultat")}</label><select id="la-which" className={f.in} value={which} onChange={e=>{setWhich(e.target.value);setNewUnit(null);}}>{verified.map(x=><option key={s(x.resultId)} value={s(x.resultId)}>{resultLine(x,testNames,lang)}</option>)}</select></>}
@@ -839,6 +874,7 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
   {!withdraw&&r?.valueKind==="QUANTITY"&&<><label htmlFor="la-unit">{say("Unit","Unité")}</label><input id="la-unit" className={f.in} maxLength={64} autoComplete="off" spellCheck={false} value={newUnit??s(r.unit)} onChange={e=>setNewUnit(e.target.value)}/></>}
   <label htmlFor="la-why">{say("Reason","Motif")}</label><select id="la-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{AMEND.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}<option value="OTHER">{say("Another reason","Autre motif")}</option></select>
   {why==="OTHER"&&<><label htmlFor="la-other">{say("The reason in a few words","Le motif en quelques mots")}</label><input id="la-other" className={f.in} maxLength={64} autoComplete="off" value={otherWhy} onChange={e=>setOtherWhy(e.target.value)}/></>}
+  {qcAsked&&<><label htmlFor="la-qc">{say("Why this is typed by hand although a control has failed","Pourquoi ce résultat est saisi à la main alors qu’un contrôle a échoué")}</label><input id="la-qc" className={f.in} maxLength={300} autoComplete="off" value={qcWhy} onChange={e=>setQcWhy(e.target.value)}/></>}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary onClick={send}><Send aria-hidden="true"/>{say("Send for validation","Envoyer pour validation")}</Act></div></>;

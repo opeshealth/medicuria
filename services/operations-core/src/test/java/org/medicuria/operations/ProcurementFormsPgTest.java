@@ -312,4 +312,43 @@ final class ProcurementFormsPgTest {
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.procurement_budgets SET released_minor=0 WHERE facility_id=?",facility));
  }
+ /** Lines after the second one (moreLines): each is its own line of the requisition; one item on two lines is refused. */
+ @Test void requisitionTakesMoreThanTwoLines(){
+  ready();var s=svc();
+  UUID a=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-M1\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  UUID b=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gauze\",\"sku\":\"GLV-M2\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  UUID c=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Syringes\",\"sku\":\"GLV-M3\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  UUID d=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Masks\",\"sku\":\"GLV-M4\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  var twice=new ProcurementFormsService.RequisitionRequest(a,5L,2500L,b,2L,1000L,"low","XAF",null,
+   List.of(new ProcurementFormsService.RequisitionLine(a,1L,100L)),UUID.randomUUID());
+  assertEquals("invalid_lines",assertThrows(WorkflowViolation.class,()->s.newRequisition(actor(maker,"m21:create"),twice)).getMessage());
+  var cmd=UUID.randomUUID();
+  var r=new ProcurementFormsService.RequisitionRequest(a,5L,2500L,b,2L,1000L,"low","XAF",null,
+   List.of(new ProcurementFormsService.RequisitionLine(c,3L,400L),new ProcurementFormsService.RequisitionLine(d,1L,300L)),cmd);
+  var out=s.newRequisition(actor(maker,"m21:create"),r);
+  assertEquals(16000L,((Number)out.get("amountMinor")).longValue());
+  assertEquals(4L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+  assertEquals(out.get("itemId"),s.newRequisition(actor(maker,"m21:create"),r).get("itemId"),"retry makes no duplicate");
+  assertEquals(4L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+ }
+
+ /** Who may raise a requisition is the hospital's pick of jobs (M21 stock_requisition_jobs): shipped with the head of the stores, who holds no m21:create. */
+ @Test void aPickedJobRaisesARequisitionAndOneNotPickedIsRefused(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-P1\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  var head=actor(maker,"m22:read","m22:approve","m22:receive","m21:read");
+  var reader=actor(UUID.randomUUID(),"m22:read","m21:read");
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.newRequisition(reader,
+   new ProcurementFormsService.RequisitionRequest(gloves,1L,2500L,null,null,null,"low","XAF",UUID.randomUUID()))).getMessage());
+  var out=s.newRequisition(head,new ProcurementFormsService.RequisitionRequest(gloves,2L,2500L,null,null,null,"low","XAF",UUID.randomUUID()));
+  assertEquals(5000L,((Number)out.get("amountMinor")).longValue());
+  // The hospital takes the head of the stores out of the pick: refused from then on.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','stock_requisition_jobs',?::jsonb,?)",
+   cell,facility,"\"PROCUREMENT_OFFICER\"",maker);
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.newRequisition(head,
+   new ProcurementFormsService.RequisitionRequest(gloves,3L,2500L,null,null,null,"low","XAF",UUID.randomUUID()))).getMessage());
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.newRequisition(actor(maker,"m21:create"),
+   new ProcurementFormsService.RequisitionRequest(gloves,3L,2500L,null,null,null,"low","XAF",UUID.randomUUID()))).getMessage());
+  s.newRequisition(actor(maker,"m21:create","m21:order"),new ProcurementFormsService.RequisitionRequest(gloves,3L,2500L,null,null,null,"low","XAF",UUID.randomUUID()));
+ }
 }

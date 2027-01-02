@@ -76,6 +76,18 @@ class HealthIdLinksPgTest {
   assertEquals(1,items(hid.issuedLinks(outsider,elsewhere.toString())).size());
  }
 
+ /** The desk's own right reads only while the hospital's setting is on; off is an empty answer that says so. The full right is not bound by it. */
+ @Test void theDeskReadsOnlyWhileTheSettingIsOn(){
+  UUID p=UUID.randomUUID();link(facility,p,"OHN","LINKED","SYN-HID-9");
+  var desk=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.HEALTH_ID_READ));
+  var on=hid.issuedLinks(desk,p.toString());
+  assertEquals(Boolean.TRUE,on.get("shown"));assertEquals("SYN-HID-9",items(on).get(0).get("healthId"));
+  admin.update("INSERT INTO "+T+"facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,'reception_reads_health_id','0'::jsonb,?)",cell,facility,UUID.randomUUID());
+  var off=hid.issuedLinks(desk,p.toString());
+  assertEquals(Boolean.FALSE,off.get("shown"));assertTrue(items(off).isEmpty());
+  assertEquals(1,items(hid.issuedLinks(reader,p.toString())).size(),"the full right is not bound by the desk's setting");
+ }
+
  @Test void permissionAndListAreChecked(){
   assertEquals("permission_denied",code(()->hid.issuedLinks(noPerm,UUID.randomUUID().toString())));
   assertEquals("invalid_patient_ref",code(()->hid.issuedLinks(reader,"")));

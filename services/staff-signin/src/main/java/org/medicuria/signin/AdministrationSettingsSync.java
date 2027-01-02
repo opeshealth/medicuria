@@ -26,7 +26,7 @@ final class AdministrationSettingsSync {
     return "true".equals(identity.inTx(c, db -> {
       try (var s = db.prepareStatement("SELECT medicuria_identity.set_administration_settings(?,?,?)")) {
         s.setObject(1, c); s.setInt(2, v[0]); s.setInt(3, v[1]);
-        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1) | deciders(db, c) | emergencyAccess(db, c)); }
+        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1) | deciders(db, c) | emergencyAccess(db, c) | reviewJobs(db, c)); }
       }
     }));
   }
@@ -57,6 +57,27 @@ final class AdministrationSettingsSync {
         chosen = settings.emergencyAccess(c);
       }
       return "true".equals(StaffAdminController.one(db, "SELECT medicuria_identity.set_emergency_access(?,?,?)::text", c, Integer.valueOf(chosen.get("erh")), chosen.get("ejobs")));
+    } catch (java.sql.SQLException e) { throw e; }
+    catch (Exception e) { throw new java.sql.SQLException("settings not read", e); }
+  }
+
+  /**
+   * Which leadership jobs review an emergency access. The first time, the jobs already in force there are kept on the settings page and nothing is
+   * written there. Without the function, or on a sign-in database without V447, nothing is copied and the identity database works as it did.
+   */
+  private boolean reviewJobs(java.sql.Connection db, UUID c) throws java.sql.SQLException {
+    if (!"true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.set_emergency_review_jobs(uuid,text)') IS NOT NULL)::text"))) return false;
+    try {
+      var settings = new AdminSettingsStore(store.connections());
+      if (!settings.holdsReviewJobs()) return false;
+      String chosen = settings.reviewJobs(c);
+      if (chosen == null) {
+        String now = StaffAdminController.one(db, "SELECT medicuria_identity.emergency_review_jobs_in_force(?)", c);
+        // The hospital has none of the starting jobs: nothing is taken over, and the people named in the identity database review as before.
+        if (now != null && !now.isEmpty()) settings.keepInstalledReviewJobs(c, now);
+        return false;
+      }
+      return "true".equals(StaffAdminController.one(db, "SELECT medicuria_identity.set_emergency_review_jobs(?,?)::text", c, chosen));
     } catch (java.sql.SQLException e) { throw e; }
     catch (Exception e) { throw new java.sql.SQLException("settings not read", e); }
   }

@@ -478,7 +478,7 @@
           }
         ],
         "x-java-controller": "StockControlApi",
-        "x-required-permission": "m22:adjust (independent of requester and counter)",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request); independent of requester and counter",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
@@ -857,7 +857,7 @@
           }
         ],
         "x-java-controller": "StockControlApi",
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
         "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
         "responses": {
@@ -3599,7 +3599,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DONATION_DECIDED_WITHOUT_SECOND_PERSON)."
       }
     },
@@ -3660,7 +3660,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (LOAN_APPROVED_WITHOUT_SECOND_PERSON)."
       }
     },
@@ -3849,7 +3849,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)"
       }
     },
     "/api/v1/operations/M22/stores/office/complaints/{complaintId}/close": {
@@ -3909,7 +3909,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "description": "Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_hold_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (QUALITY_COMPLAINT_CLOSED_WITHOUT_SECOND_PERSON)."
       }
     },
@@ -3980,7 +3980,7 @@
           }
         },
         "description": "Allows or refuses a disposal somebody else asked for. The narrower right for a director who approves and does not correct stock is enough too: disposal_approve of M22. Refused with maker_checker_denied for the person who recorded it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DISPOSAL_DECIDED_WITHOUT_SECOND_PERSON).",
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "the director's right to allow a disposal, or a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)"
       }
     },
     "/api/v1/operations/M22/stores/office/disposals/{disposalId}/complete": {
@@ -4040,7 +4040,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "description": "Refused with maker_checker_denied for the person who allowed it, unless the hospital set M22 stock_exit_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (DISPOSAL_COMPLETED_WITHOUT_SECOND_PERSON)."
       }
     },
@@ -4101,7 +4101,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "description": "Refused with maker_checker_denied for the person who started it, unless the hospital set M22 stock_hold_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (RECALL_CLOSED_WITHOUT_SECOND_PERSON). For a temperature excursion the setting is M22 stock_excursion_needs_second_person (default 1), and the audit log says EXCURSION_CLOSED_WITHOUT_SECOND_PERSON. 409 recall_answers_waiting, recall_stock_still_held, disposal_already_open or pharmacist_decision_required says what comes first (settings M22 recall_answers_required_to_close and recall_close_releases_stock). A retry by the person who closed it answers the closed recall."
       }
     },
@@ -4166,7 +4166,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "a job picked in the setting M22 stock_month_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)"
       }
     },
     "/api/v1/operations/M22/stores/office/periods/sign": {
@@ -4231,7 +4231,7 @@
             }
           }
         },
-        "x-required-permission": "m22:adjust"
+        "x-required-permission": "a job picked in the setting M22 stock_month_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)"
       }
     },
     "/api/v1/operations/M22/stores/office/count-freezes": {
@@ -4889,11 +4889,17 @@
                 ],
                 "properties": {
                   "reasonCode": {
-                    "type": ["string", "null"],
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "maxLength": 40
                   },
                   "reason": {
-                    "type": ["string", "null"],
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "maxLength": 2000
                   },
                   "commandId": {
@@ -4906,7 +4912,7 @@
           }
         },
         "operationId": "StockOfficeApi_post_counts_countId_sign",
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "parameters": [
           {
             "name": "countId",
@@ -5060,7 +5066,7 @@
         },
         "description": "Release ends the inspection. While a recall, quarantine or excursion of the batch is open, the stock stays held by that record until it is closed; openRecallKind and openRecallReason in the answer (and in the list) say so. When confirmBy is set, only that person may release (short_dated_confirmation_needed for anyone else); any inspector may reject. Refused with maker_checker_denied for the person who received the goods, unless the hospital set M22 stock_check_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (INTAKE_DECIDED_WITHOUT_SECOND_PERSON).",
         "operationId": "StockOfficeApi_post_intake_holds_holdId_decision",
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "parameters": [
           {
             "name": "holdId",
@@ -5437,7 +5443,7 @@
         },
         "description": "Records the decision on a batch that was out of its temperature range. Refused with maker_checker_denied for the person who held the batch, unless the hospital set M22 stock_excursion_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (EXCURSION_DECIDED_WITHOUT_SECOND_PERSON).",
         "operationId": "StockOfficeApi_post_recalls_recallId_excursion_decision",
-        "x-required-permission": "m22:adjust",
+        "x-required-permission": "a job picked in the setting M22 stock_decision_approvers (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR; the job is told by the caller's verified rights, never by the request)",
         "parameters": [
           {
             "name": "recallId",
@@ -6028,7 +6034,7 @@
             }
           }
         },
-        "x-required-permission": "m21:create + m22:read"
+        "x-required-permission": "a job picked in the setting M21 stock_requisition_jobs (one or more of STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN; told by the caller's verified rights) + m22:read. A person picked who holds no right of their own to send a requisition has it sent for approval at once."
       }
     },
     "/api/v1/operations/M22/stores/office/items/{itemId}/cost-centre": {
@@ -6933,7 +6939,7 @@
         },
         "x-java-service-method": "service.approvals",
         "x-required-permission": "m22:read",
-        "description": "Drawn Approval queue (S340): requests, requisitions, orders and inspections waiting, with requester name and value."
+        "description": "Drawn Approval queue (S340): requests, requisitions, orders and inspections waiting, with requester name and value. For a person whose job is picked in the setting M22 stock_decision_approvers also the adjustments, counts, disposals, gifts (kind DONATION) and loans (kind LOAN) that wait; for one picked in stock_month_approvers the closed months that wait for a signature (kind PERIOD). Never the reader's own record, unless the hospital lets one person do both."
       }
     },
     "/api/v1/operations/M22/stores/office/currency-names": {
@@ -7061,6 +7067,16 @@
                 "buying"
               ]
             }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "Tab usage only: the calendar month (YYYY-MM) whose issues and losses are reported, from its first day to its last; the answer then carries month and until. A month that has not begun is refused (invalid_period). Left out: since the first day of last month, losses of this month."
           }
         ],
         "responses": {
@@ -7949,6 +7965,623 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock/template": {
+      "get": {
+        "description": "The opening stock template as a real Excel workbook (.xlsx), made by the service: {fileName, mediaType, contentBase64, maxRows, maxFileKb}. Sheet 'Opening stock' has the headings in English and in French and one example line that an upload ignores; sheet 'Allowed values' lists this hospital's categories, units in use and locations; sheet 'How to fill' explains each column.",
+        "operationId": "OpeningStockApi_get_template",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.template",
+        "x-required-permission": "m22:read"
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock/check": {
+      "post": {
+        "description": "Dry run. Reads a filled template (.xlsx, or .csv saved from Excel) and checks every line; writes nothing. Answers fileSha256, rowCount, errorLines, itemsToCreate, itemsToAddTo, batchCount, totalQuantity, totalValueMinor, unvaluedLines, currency, secondPersonRequired, approverJobs, alreadySent (the record of the same file when it waits or was applied) and rows (at most 1,000, lines with an error first): {line, action CREATE_ITEM|ADD_STOCK, code, name, category, unit, location, batch, expiryDate, quantity, unitCostMinor, valueMinor, errors[]}. 422 for a file that is not a workbook or a CSV, holds macros, cannot be read, lacks a required heading, is empty or has more lines than the M22 setting opening_stock_max_rows (default 5000). Medicines are refused (medicine_belongs_to_pharmacy): M22 holds general stores only.",
+        "operationId": "OpeningStockApi_post_check",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          },
+          "413": {
+            "description": "opening_file_too_large: larger than the M22 setting opening_stock_max_file_kb."
+          }
+        },
+        "x-java-service-method": "service.check",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fileName",
+                  "contentBase64"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Name of the file as chosen, ending in .xlsx or .csv."
+                  },
+                  "contentBase64": {
+                    "type": "string",
+                    "description": "The bytes of the file in base64. At most the M22 setting opening_stock_max_file_kb (default 2048)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "m22:receive"
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock": {
+      "get": {
+        "description": "The opening stock files sent in, the newest first, as {items, mayUpload, secondPersonRequired, approverJobs, mayDecide} (mayDecide: the reader has one of the jobs picked to approve). Each item: state WAITING, APPLIED or REFUSED, who sent and who decided, the totals, and mayApply / mayRefuse for the reader. Open to m22:read and to the leader jobs named in the M22 setting opening_stock_approvers.",
+        "operationId": "OpeningStockApi_get",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "x-required-permission-any": [
+          "m22:read",
+          "m22:approve",
+          "m22:adjust",
+          "m22:disposal_approve",
+          "m22:settings_manage"
+        ]
+      },
+      "post": {
+        "description": "Checks the file again and keeps it as one record with its lines; 422 opening_file_has_errors when a line is wrong (nothing is kept). With the M22 setting opening_stock_second_person = 1 (default) the file waits for a leader; with 0 it is applied in the same transaction. m22:reorder is required as well when the file creates items. Exactly once: the same commandId answers the first answer, and the same file (same SHA-256) sent again by anybody answers the record it already has with alreadySent = true and writes nothing.",
+        "operationId": "OpeningStockApi_post",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "201": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          },
+          "413": {
+            "description": "opening_file_too_large: larger than the M22 setting opening_stock_max_file_kb."
+          }
+        },
+        "x-java-service-method": "service.send",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fileName",
+                  "contentBase64",
+                  "commandId"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Name of the file as chosen, ending in .xlsx or .csv."
+                  },
+                  "contentBase64": {
+                    "type": "string",
+                    "description": "The bytes of the file in base64. At most the M22 setting opening_stock_max_file_kb (default 2048)."
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "m22:receive and m22:reorder when the file creates items"
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock/{importId}": {
+      "get": {
+        "description": "One opening stock file: its state, totals, people and reference (OPEN-xxxxxxxx, the reference of its ledger movements).",
+        "operationId": "OpeningStockApi_get_import",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.one",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-required-permission-any": [
+          "m22:read",
+          "m22:approve",
+          "m22:adjust",
+          "m22:disposal_approve",
+          "m22:settings_manage"
+        ]
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock/{importId}/lines": {
+      "get": {
+        "description": "The lines of one opening stock file, in the order of the file, page by page.",
+        "operationId": "OpeningStockApi_get_import_lines",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.lines",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "x-required-permission-any": [
+          "m22:read",
+          "m22:approve",
+          "m22:adjust",
+          "m22:disposal_approve",
+          "m22:settings_manage"
+        ]
+      }
+    },
+    "/api/v1/operations/M22/stores/opening-stock/{importId}/decision": {
+      "post": {
+        "description": "Applies (accept = true) or refuses a waiting file. Another person than the sender decides under one of the leader jobs picked in the M22 setting opening_stock_approvers (default STORES_MANAGER,FINANCE_MANAGER; also HOSPITAL_DIRECTOR, ADMINISTRATOR): 403 capability_denied otherwise. The sender applies their own file only when opening_stock_second_person = 0 (403 self_approval_denied otherwise) and may always withdraw it. A refusal by a leader needs a reason. Applying is one transaction: missing items are created, batches recorded, and every quantity enters the ledger as an OPENING_BALANCE movement valued at the unit cost of its line, with the audit record. PostgreSQL enforces the same rules (V1870). 409 opening_stock_already_decided, opening_stock_no_longer_valid (the stores changed since the check) or stock_count_frozen. The same commandId by the same person answers the decided record.",
+        "operationId": "OpeningStockApi_post_import_decision",
+        "tags": [
+          "OpeningStockApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "OpeningStockApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.decide",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accept",
+                  "commandId"
+                ],
+                "properties": {
+                  "accept": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission-any": [
+          "m22:approve",
+          "m22:adjust",
+          "m22:disposal_approve",
+          "m22:settings_manage",
+          "m22:receive"
+        ]
+      }
+    },
+    "/api/v1/operations/M22/stores/office/who-may": {
+      "get": {
+        "operationId": "StockOfficeCommandsApi_get_who_may",
+        "tags": [
+          "StockOfficeCommandsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeCommandsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.whoMay",
+        "description": "What the reader may do under the jobs the hospital picked in the control panel: stockDecisions (setting M22 stock_decision_approvers), monthClose (M22 stock_month_approvers), requisitions (M21 stock_requisition_jobs), each true or false, and decisionJobs, monthJobs, requisitionJobs: the jobs picked. Answers about the reader only, from the verified rights; every step checks again."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/items/{itemId}/identity": {
+      "post": {
+        "operationId": "StockOfficeApi_post_items_itemid_identity",
+        "tags": [
+          "StockOfficeApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.setItemIdentity",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "stockClass",
+                  "expectedVersion",
+                  "commandId"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "stockClass": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "confirmSimilarName": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "commandId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "m22:reorder",
+        "description": "Edit item: corrects the name and the category of an item; the code never changes and the stock is not touched. Refused with stale_version when the item changed since expectedVersion was read (itemVersion of items-overview), with item_name_exists when another item has the new name and confirmSimilarName is not true, and for a category the stores do not keep. The audit record ITEM_IDENTITY_CHANGED is written in the same transaction. The same values again answer the item as it stands."
       }
     }
   }

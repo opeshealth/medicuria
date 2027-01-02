@@ -22,7 +22,8 @@ public class ReportsService {
  private final MedicineList medicines;
  public ReportsService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
- private record Window(Instant from,Instant to,Instant previousFrom,LocalDate today,ZoneId zone,int days){
+ /** last: the last day of the period (today, or the one chosen day). */
+ private record Window(Instant from,Instant to,Instant previousFrom,LocalDate today,LocalDate last,ZoneId zone,int days){
   OffsetDateTime fromTs(Db d){return d.ts(from);}
   OffsetDateTime toTs(Db d){return d.ts(to);}
  }
@@ -38,19 +39,39 @@ public class ReportsService {
   ZoneId zone=db.zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));
   LocalDate today=LocalDate.ofInstant(db.now(),zone);
   LocalDate start=today.minusDays(days-1L);
-  return new Window(start.atStartOfDay(zone).toInstant(),today.plusDays(1).atStartOfDay(zone).toInstant(),start.minusDays(days).atStartOfDay(zone).toInstant(),today,zone,days);
+  return span(start,today,today,zone,days);
+ }
+ /** The whole days from start to last, both included, and the same number of days just before. */
+ private static Window span(LocalDate start,LocalDate last,LocalDate today,ZoneId zone,int days){
+  return new Window(start.atStartOfDay(zone).toInstant(),last.plusDays(1).atStartOfDay(zone).toInstant(),start.minusDays(days).atStartOfDay(zone).toInstant(),today,last,zone,days);
+ }
+
+ /** One chosen day of the hospital's calendar (today or earlier), with the day before it for comparison. Refused for a day that is not a date or lies ahead. */
+ private Window dayWindow(Actor a,String day){
+  ZoneId zone=db.zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));
+  LocalDate today=LocalDate.ofInstant(db.now(),zone),d;
+  try{d=LocalDate.parse(day);}catch(RuntimeException e){throw new Violation("invalid_period");}
+  if(d.isAfter(today))throw new Violation("invalid_period");
+  return span(d,d,today,zone,1);
  }
 
  /** The pharmacy figures of 1, 7 or 30 days, with the figures of the period before for comparison. */
  public Map<String,Object> summary(Actor a,int days){
   a.require(Perm.READ);
-  Window w=window(a,days);
+  return summary(a,window(a,days));
+ }
+ /** The same figures for one chosen day (the daily dispensing report of an earlier day), with the day before it for comparison. */
+ public Map<String,Object> summaryOfDay(Actor a,String day){
+  a.require(Perm.READ);
+  return summary(a,dayWindow(a,day));
+ }
+ private Map<String,Object> summary(Actor a,Window w){
   List<MedicineCodes.Entry> list=medicines.entries(a); // read with no transaction open
   Set<String> controlledNames=MedicineCodes.controlledByName(list);
   return db.scoped(a,()->{
    String groups=MedicineReferenceService.classesByCode(db,list);
    Map<String,Object> out=new LinkedHashMap<>();
-   out.put("days",days);out.put("from",w.from().toString());out.put("to",w.to().toString());out.put("zone",w.zone().getId());
+   out.put("days",w.days());out.put("from",w.from().toString());out.put("to",w.to().toString());out.put("zone",w.zone().getId());
    var handed=db.one("SELECT count(*) AS events,coalesce(count(DISTINCT d.order_ref),0) AS prescriptions,count(DISTINCT d.patient_ref) AS patients FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<?",w.fromTs(db),w.toTs(db));
    out.put("handedEvents",((Number)handed.get("events")).longValue());
    out.put("handedPrescriptions",((Number)handed.get("prescriptions")).longValue());
@@ -79,8 +100,8 @@ public class ReportsService {
     // Why it was not fully given: the reason of the last part supply that carries one.
     "(SELECT p.partial_reason_code FROM "+S+"dispenses p WHERE p.cell_id=o.cell_id AND p.facility_id=o.facility_id AND p.order_ref=o.order_ref AND p.partial_reason_code IS NOT NULL AND p.status<>'RESERVATION_RELEASED' ORDER BY p.reserved_at DESC LIMIT 1) AS partial_reason_code FROM "+S+"order_feed o LEFT JOIN given g ON g.order_ref=o.order_ref "+
     "WHERE o.status='ACTIVE' AND COALESCE(g.quantity,0)>0 AND COALESCE(g.quantity,0)<o.quantity ORDER BY o.updated_at LIMIT 200"));
-   // Last seven days of handovers regardless of the chosen period (the drawn 7-day chart).
-   LocalDate s7=w.today().minusDays(6);
+   // The seven days of handovers up to the last day of the period (today, or the chosen day), regardless of its length (the drawn 7-day chart).
+   LocalDate s7=w.last().minusDays(6);
    Instant f7=s7.atStartOfDay(w.zone()).toInstant();
    out.put("last7",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),db.ts(f7),w.toTs(db)));
    // Approved movements in the period, as event counts (quantities of different units are never summed).

@@ -50,6 +50,16 @@ public class SecondPersonService {
   return true;
  }
  /**
+  * The same for medicines named by their saved codes, before their batches exist: an opening-stock file ({@link MedicineOpeningService}) is applied
+  * by the person who sent it only where one person is enough and no medicine of the file is, or ever was, controlled.
+  */
+ boolean checkProducts(Actor a,Ask ask,Object first,String refusal,Set<String> products){
+  if(first==null||!a.id().equals(Db.uuid(first)))return false;
+  if(!ask.alone()||required(a,ask.rule()))throw new Violation(refusal);
+  neverControlled(a,ask,new TreeSet<>(products));
+  return true;
+ }
+ /**
   * Refuses a medicine with a name on the fixed controlled list, or that has or ever had a "controlled" rule under any of its codes: taking the rule out of use
   * does not make it an ordinary medicine. A code of two medicines, and a list that cannot be read, are refused too: nobody acts alone on a medicine that is
   * not known. The codes are written down, because the database looks at the same ones and allows one person only with that line.

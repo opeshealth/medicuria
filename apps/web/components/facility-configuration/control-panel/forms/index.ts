@@ -1,5 +1,6 @@
 // The dialogs of settings that are more than one value. A setting key leads to its form; SettingsRegister opens it.
 import type {ComponentType} from "react";
+import {StandIns} from "../../../hr/StandIns";
 import {AlertJobs} from "./AlertJobs";
 import {BackupObjectives} from "./BackupObjectives";
 import {BloodRules} from "./BloodRules";
@@ -59,12 +60,17 @@ export const SETTING_FORMS:Record<string,ComponentType<FormProps>>={
  "m13.dispensing.secondCheckScope":PharmacyRule,
  "m13.dispensing.substitutionSecondPerson":PharmacyRule,
  "m13.dispensing.technicianMayDispense":PharmacyRule,
+ "m13.openingStock.approvers":PharmacyRule,
+ "m13.openingStock.expiredAllowed":PharmacyRule,
+ "m13.openingStock.maxFileKb":PharmacyRule,
+ "m13.openingStock.maxRows":PharmacyRule,
  "m13.queue.prescriptionGroupMinutes":PharmacyRule,
  "m13.stock.expiryWarningDays":PharmacyRule,
  "m15.compat":BloodRules,
  "m15.screening":BloodRules,
  "m15.storage":BloodRules,
  "m17.packagesAndPathways":SpecialtyProgrammes,
+ "m24.directorStandIns":StandIns,
  "m24.payrollRuleSets":PayrollRates,
  "m24.shiftTemplates":ShiftTemplates,
  "m28.suppressionPolicies":SuppressionLimits,

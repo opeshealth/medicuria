@@ -24,10 +24,8 @@ export function useRl(){return useContext(RlContext);}
 
 const SCREEN:Record<string,string>={health:"M40-S01",incidents:"M40-S02",backups:"M40-S03",recovery:"M40-S04",validation:"M40-S05",telemetry:"M40-S06",posture:"M40-S07"};
 
-/** Page frame of these screens: the page title (the same words as the menu), a one-line description, then the task.
- * The shell gives the padding and the menu; moving between these screens is the menu's job. */
-/** lead: a role's own line under the title (the nurse drawing); without it the page keeps its intro. */
-export function RlFrame({active,intro,lead,children}:{active:string;intro:Key;lead?:{en:string;fr:string};children:ReactNode}){
+/** What every reliability part reads: the language, its words, whether the browser is online, and people by name. */
+function useRlValue():Ctx&{setLang:ReturnType<typeof useShellLanguage>[1]}{
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
  const staff=useStaffNames();
@@ -46,6 +44,21 @@ export function RlFrame({active,intro,lead,children}:{active:string;intro:Key;le
   const hit=colleague(staff,id);
   return hit?hit.displayName:lang==="fr"?"Nom non disponible":"Name not available";
  },[staff,lang]);
+ return {lang,t,online,who,setLang};
+}
+/** The same words and names for reliability parts shown on another page (the server and the links between services on the drawn Service health
+ * page): no heading, no language box, since that page has its own. */
+export function RlScope({children}:{children:ReactNode}){
+ const {lang,t,online,who}=useRlValue();
+ return <RlContext.Provider value={{lang,t,online,who}}><div className={styles.root}>{children}</div></RlContext.Provider>;
+}
+/** True under a page that already shows the server and the links between services: the Health screen below it does not show them a second time. */
+export const ServerShownAbove=createContext(false);
+/** Page frame of these screens: the page title (the same words as the menu), a one-line description, then the task.
+ * The shell gives the padding and the menu; moving between these screens is the menu's job. */
+/** lead: a role's own line under the title (the nurse drawing); without it the page keeps its intro. */
+export function RlFrame({active,intro,lead,children}:{active:string;intro:Key;lead?:{en:string;fr:string};children:ReactNode}){
+ const {lang,t,online,who,setLang}=useRlValue();
  return <RlContext.Provider value={{lang,t,online,who}}>
   <div className={styles.root} data-screen-id={SCREEN[active]}>
    <header className={styles.header}>

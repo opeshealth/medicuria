@@ -106,6 +106,18 @@ public final class FacilitySettings {
     "Une facture contestée reçoit la réponse d'une autre personne que celle qui a saisi la contestation (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("supplier_bill_needs_second_person","A supplier bill is approved or refused by another person than the one who recorded it (if not, the same person may)",
     "Une facture de fournisseur est approuvée ou refusée par une autre personne que celle qui l'a saisie (sinon, la même personne peut le faire)",1,0,1),
+   // Who may: the hospital picks among its jobs (billing.MoneyHands reads the same form). A pick opens the step only: it gives nobody a drawer (V1880).
+   SettingSpec.text("supplier_bill_payer","Jobs that may pay an approved supplier bill (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
+    "Postes pouvant payer une facture fournisseur approuvée (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","CASHIER,FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
+   SettingSpec.text("cash_banking_by","Jobs that may carry cash to the bank and move money between accounts (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
+    "Postes pouvant porter les espèces à la banque et déplacer l'argent entre comptes (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","CASHIER,FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
+   SettingSpec.text("month_lock_by","Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
+    "Postes pouvant verrouiller un mois comptable et demander sa réouverture (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
+   // Shipped 1. Both protect money, so each is itself changed by two people (TWO_PERSON_KEYS); the rule in force is stamped on the row and checked by the database (V1880).
+   SettingSpec.number("supplier_bill_payer_separate","A supplier bill is paid by another person than those who recorded, signed or approved it (if not, the same person may)",
+    "Une facture de fournisseur est payée par une autre personne que celles qui l'ont saisie, signée ou approuvée (sinon, la même personne peut le faire)",1,0,1),
+   SettingSpec.number("month_lock_second_person","The lock of a month waits until another person confirms it (if not, one person locks; opening a month again always takes two)",
+    "Le verrouillage d'un mois attend la confirmation d'une autre personne (sinon, une seule personne verrouille ; la réouverture d'un mois demande toujours deux personnes)",1,0,1),
    // Shipped 1, as the service always asked (V1660, V1661).
    SettingSpec.number("discount_needs_second_person","A discount is decided by another person than the one who asked for it or recorded the charge (if not, the same person may)",
     "Une remise est décidée par une autre personne que celle qui l'a demandée ou qui a saisi l'acte (sinon, la même personne peut le faire)",1,0,1),
@@ -294,6 +306,10 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Who may raise a purchase requisition: the hospital picks the jobs (StockApprovers).
+   SettingSpec.text("stock_requisition_jobs","Jobs that may raise a purchase requisition (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, separated by commas)",
+    "Postes pouvant établir une demande d'achat (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, séparés par des virgules)",
+    StockApprovers.BUYERS_SHIPPED,80,StockApprovers.BUYERS_FORM),
    // Who confirms the papers of a delivery and its invoice (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
    SettingSpec.number("delivery_proof_by_records_office","The records office confirms the delivery papers and the invoice before a purchase moves on (if not, the person who receives or matches does)","Le bureau des documents confirme le bon de livraison et la facture avant la suite d'un achat (sinon, la personne qui réceptionne ou rapproche le fait)",0,0,1),
    // Supplier payments (V1327): the usual three-way match before a payment is recorded, by someone who neither asked for nor received the goods.
@@ -343,6 +359,13 @@ public final class FacilitySettings {
    SettingSpec.number("two_signatures_above_minor","Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
     "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",0,0,1_000_000_000_000L)));
   m.put("M22",List.of(
+   // Who may decide in the stores and who closes the month: the hospital picks among its leaders (StockApprovers).
+   SettingSpec.text("stock_decision_approvers","Leaders who may decide on stock: adjustments, counts, donations, loans, returned goods, disposals, recalls and goods held on arrival (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, separated by commas)",
+    "Responsables pouvant décider du stock : ajustements, inventaires, dons, prêts, retours, destructions, rappels et marchandises retenues à l'arrivée (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, séparés par des virgules)",
+    StockApprovers.LEADERS_SHIPPED,80,StockApprovers.LEADERS_FORM),
+   SettingSpec.text("stock_month_approvers","Leaders who may close and sign the month of the stores (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, separated by commas)",
+    "Responsables pouvant clôturer et signer le mois du magasin (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, séparés par des virgules)",
+    StockApprovers.LEADERS_SHIPPED,80,StockApprovers.LEADERS_FORM),
    SettingSpec.number("expiry_warning_days","Days before expiry when a lot is listed as expiring","Jours avant péremption où un lot est signalé",30,0,3650),
    // The bands of the Expiry tab of the stock reports (StockOfficeReadsService.expiryReport): 30, 90, 180 gives up to 30 days, 31 to 90, 91 to 180.
    SettingSpec.wholeNumbers("expiry_report_days","Upper limits, in days before expiry, of the bands of the expiry report",
@@ -392,6 +415,20 @@ public final class FacilitySettings {
      "Une dose administrée peut faire passer le stock du service sous zéro (sinon, le stock s'arrête à zéro) ; l'article est marqué à compter dans les deux cas",1,0,1),
     SettingSpec.text("ward_stock_units","Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT, comma separated; empty = by name)",
      "Service qui tient le stock d'une unité de soins, quand leurs noms diffèrent (UNITE=SERVICE, séparés par des virgules ; vide = selon le nom)","",6600,DepartmentStockService.WARD_UNITS_FORM),
+    // Opening stock from Excel (owner, 28 December 2026; V1870 reads the first two in PostgreSQL).
+    SettingSpec.number(OpeningStockService.SECOND_PERSON,"An opening stock file is applied by another person than the one who sent it in (if not, the same person may)",
+     "Un fichier de stock d'ouverture est appliqué par une autre personne que celle qui l'a envoyé (sinon, la même personne le peut)",1,0,1),
+    SettingSpec.text(OpeningStockService.APPROVERS,"Leaders who may apply an opening stock file (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, separated by commas)",
+     "Responsables pouvant appliquer un fichier de stock d'ouverture (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, séparés par des virgules)",
+     OpeningStockService.APPROVERS_SHIPPED,80,OpeningStockService.APPROVERS_FORM),
+    SettingSpec.number(OpeningStockService.MAX_ROWS,"Most lines in one opening stock file","Nombre maximal de lignes dans un fichier de stock d'ouverture",5000,1,20000),
+    SettingSpec.number(OpeningStockService.MAX_KB,"Largest opening stock file, in kilobytes","Taille maximale d'un fichier de stock d'ouverture, en kilo-octets",2048,64,8192),
+    SettingSpec.number(OpeningStockService.EXPIRED_ALLOWED,"An opening stock file may hold batches that have already expired (if not, such a line is refused)",
+     "Un fichier de stock d'ouverture peut contenir des lots déjà périmés (sinon, une telle ligne est refusée)",0,0,1),
+    SettingSpec.number(OpeningStockService.NEW_LOCATION,"An opening stock file may name a location the stores do not know yet (if not, such a line is refused)",
+     "Un fichier de stock d'ouverture peut nommer un emplacement que le magasin ne connaît pas encore (sinon, une telle ligne est refusée)",0,0,1),
+    SettingSpec.text(OpeningStockService.CURRENCY,"Currency of the unit costs in an opening stock file (three capital letters)",
+     "Devise des coûts unitaires d'un fichier de stock d'ouverture (trois lettres majuscules)","XAF",3,OpeningStockService.CURRENCY_FORM),
     // Shipped 1, as the service always asked (V1662, V1663); PostgreSQL reads the same values.
     SettingSpec.number("adjustment_needs_second_person","A stock adjustment is decided by another person than the one who asked for it or counted (if not, the same person may)",
      "Un ajustement de stock est décidé par une autre personne que celle qui l'a demandé ou qui a compté (sinon, la même personne peut le faire)",1,0,1),
@@ -938,7 +975,7 @@ public final class FacilitySettings {
  static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/escalated_delay_second_person","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours","M25/emergency_leaves_with_reason",
   // Checks that protect money: switching one off needs a reason and a second person (V1740, V1741).
   "M19/refund_needs_second_person","M19/invoice_cancellation_needs_second_person","M19/transfer_check_needs_second_person",
-  "M19/credit_exemption_needs_second_person","M19/dispute_needs_second_person","M19/supplier_bill_needs_second_person","M21/supplier_invoice_needs_second_person",
+  "M19/credit_exemption_needs_second_person","M19/dispute_needs_second_person","M19/supplier_bill_needs_second_person","M19/supplier_bill_payer_separate","M19/month_lock_second_person","M21/supplier_invoice_needs_second_person",
   "M23/maintenance_plan_needs_second_person","M23/planned_work_needs_second_person","M23/safety_hold_needs_second_person","M23/repair_check_needs_second_person","M25/trip_cost_needs_second_person","M29/device_enrolment_needs_second_person",
   // Rules whose name does not say it, and the address where staff fetch the app they type their PIN into: any change of that address takes two people (V1666).
   "M21/supplier_payment_separate_people","M22/request_receipt_by_other_required","M29/staff_app_download",

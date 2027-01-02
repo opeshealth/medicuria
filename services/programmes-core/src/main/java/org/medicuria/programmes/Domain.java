@@ -28,6 +28,9 @@ public final class Domain {
    EXCEPTIONS_READ="programmes:exceptions:read",EXCEPTIONS_COMMAND="programmes:exceptions:command",EXCEPTIONS_APPROVE="programmes:exceptions:approve",
    INBOX_READ="programmes:inbox:read",INBOX_SURVEILLANCE="programmes:inbox:surveillance",INBOX_BILLING="programmes:inbox:billing",INBOX_POLICY="programmes:inbox:policy",
    RECONCILIATION_READ="programmes:reconciliation:read",RECONCILIATION_COMMAND="programmes:reconciliation:command",RECONCILIATION_APPROVE="programmes:reconciliation:approve",
+   /** The registration desk reads the Health ID a patient already has, to say it and print it on the patient card: that one read and nothing else of
+    * identity (no search at OHN, no request, no link). It counts only while the hospital's setting reception_reads_health_id is on (HealthIds.issuedLinks). */
+   HEALTH_ID_READ="programmes:healthid:read",
    IDENTITY_READ="programmes:identity:read",IDENTITY_COMMAND="programmes:identity:command",IDENTITY_APPROVE="programmes:identity:approve",
    SURVEILLANCE_READ="programmes:surveillance:read",SURVEILLANCE_COMMAND="programmes:surveillance:command",SURVEILLANCE_APPROVE="programmes:surveillance:approve",SURVEILLANCE_SIGNAL="programmes:surveillance:signal",
    COVERAGE_READ="programmes:coverage:read",COVERAGE_COMMAND="programmes:coverage:command",COVERAGE_APPROVE="programmes:coverage:approve",
@@ -40,7 +43,7 @@ public final class Domain {
   public static final Set<String> ALL=Set.of(CONNECTION_READ,CONNECTION_COMMAND,CONNECTION_APPROVE,POLICY_READ,POLICY_COMMAND,POLICY_APPROVE,MAPPING_READ,MAPPING_COMMAND,MAPPING_APPROVE,
    OUTBOX_READ,OUTBOX_COMMAND,EXCEPTIONS_READ,EXCEPTIONS_COMMAND,EXCEPTIONS_APPROVE,INBOX_READ,INBOX_SURVEILLANCE,INBOX_BILLING,INBOX_POLICY,
    RECONCILIATION_READ,RECONCILIATION_COMMAND,RECONCILIATION_APPROVE,IDENTITY_READ,IDENTITY_COMMAND,IDENTITY_APPROVE,SETTINGS_MANAGE,
-   SURVEILLANCE_READ,SURVEILLANCE_COMMAND,SURVEILLANCE_APPROVE,SURVEILLANCE_SIGNAL,COVERAGE_READ,COVERAGE_COMMAND,COVERAGE_APPROVE,FINANCE_READ,FINANCE_COMMAND,FINANCE_APPROVE,FOLLOWUP_READ,FOLLOWUP_COMMAND,STATISTICS_READ);
+   SURVEILLANCE_READ,SURVEILLANCE_COMMAND,SURVEILLANCE_APPROVE,SURVEILLANCE_SIGNAL,COVERAGE_READ,COVERAGE_COMMAND,COVERAGE_APPROVE,FINANCE_READ,FINANCE_COMMAND,FINANCE_APPROVE,FOLLOWUP_READ,FOLLOWUP_COMMAND,STATISTICS_READ,HEALTH_ID_READ);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

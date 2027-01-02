@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Who: whoever keeps or approves staff files (m24:staff_manage or m24:staff_approve: Human Resources, the hospital director, the
  * administrator who prepares staff records). Never one's own record. Where the hospital asks for a second person
- * (staff_removal_second_person_required), the first person proposes and another one approves; the database checks both.
+ * (staff_removal_second_person_required), the first person proposes and a leader the hospital picked (staff_change_approvers) approves; the database
+ * checks both.
  */
 @Service
 public class StaffRemovalService {
@@ -120,9 +121,9 @@ public class StaffRemovalService {
    boolean own=a.id().equals(s.get("userRef"));
    List<String> groups=work(staffId,signInGroups);
    Map<String,Object> request=pending(staffId);
-   boolean two=secondPerson();
+   boolean two=secondPerson(),leader=DecisionRules.decidesStaffChanges(db,a);
    return m("removable",!own&&groups.isEmpty(),"own",own,"groups",groups,"secondPersonRequired",two,"request",request,
-    "canDecide",request!=null&&!own&&!a.id().equals(request.get("requestedBy")),"staffVersion",s.get("version"));
+    "canDecide",request!=null&&leader&&!own&&!a.id().equals(request.get("requestedBy")),"staffVersion",s.get("version"));
   });
  }
 
@@ -142,17 +143,39 @@ public class StaffRemovalService {
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.staff_removal_requests(id,cell_id,facility_id,staff_id,reason,status,requested_by) VALUES (?,?,?,?,?,'PROPOSED',?)",id,a.cell(),a.facility(),staffId,reason,a.id());
    db.audit(a,cmd,"STAFFREMOVAL",id,"PROPOSE",null,"PROPOSED",1,m("staffId",staffId.toString(),"reason",reason));
+   DecisionRules.askForStaffChange(db,a,cmd,DecisionNotices.REMOVAL,null,"/workforce/hr/work");
    return new Reply(202,m("status","PROPOSED","requestId",id,"staffId",staffId));
+  });
+ }
+
+ /**
+  * The proposals that wait, oldest first, for the leaders who decide them. {@code canDecide} is false for the caller's own proposal and the caller's own
+  * record. A confidential file the caller may not read is left out, as in every list.
+  */
+ public Map<String,Object> proposals(Actor a,String status,int page,int size){
+  if(status!=null&&!"PROPOSED".equals(status))throw new Violation("invalid_field",List.of("status"));
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  return db.scoped(a,()->{
+   DecisionRules.requireStaffChanges(db,a);
+   String from=" FROM medicuria_hr.staff_removal_requests r JOIN medicuria_hr.staff s ON s.id=r.staff_id WHERE r.status='PROPOSED'";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+from,Long.class);
+   List<Map<String,Object>> rows=db.rows("SELECT r.id,r.staff_id,s.staff_number,s.given_name,s.family_name,r.reason,r.status,r.requested_by,"+
+    "(SELECT p.given_name||' '||p.family_name FROM medicuria_hr.staff p WHERE p.user_ref=r.requested_by LIMIT 1) AS requested_by_name,r.requested_at,r.version,"+
+    "(r.requested_by<>? AND s.user_ref IS DISTINCT FROM ?) AS can_decide"+from+" ORDER BY r.requested_at,r.id LIMIT ? OFFSET ?",a.id(),a.id(),size,(long)page*size);
+   return db.pageOf(rows,page,size,total);
   });
  }
 
  /** The second person's answer. Approval removes the record in the same transaction; the checks are made again, because days may have passed. */
  public Reply decide(Actor a,UUID cmd,UUID requestId,RemovalDecision d){
-  keeper(a);
   if(d==null)throw new Violation("malformed_request");
-  UUID staffId=db.scoped(a,()->(UUID)db.one("SELECT staff_id FROM medicuria_hr.staff_removal_requests WHERE id=?",requestId).get("staffId"));
+  UUID staffId=db.scoped(a,()->{
+   DecisionRules.requireStaffChanges(db,a);
+   return (UUID)db.one("SELECT staff_id FROM medicuria_hr.staff_removal_requests WHERE id=?",requestId).get("staffId");
+  });
   List<String> signInGroups=d.approve()?signInGroups(a,staffId):List.of();
   return db.command(a,cmd,"STAFF_REMOVE_DECIDE|"+requestId,d,()->{
+   String as=DecisionRules.requireStaffChanges(db,a);
    Map<String,Object> q=db.one("SELECT * FROM medicuria_hr.staff_removal_requests WHERE id=? FOR UPDATE",requestId);
    if(((Number)q.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(q.get("status")))throw new Violation("invalid_transition");
@@ -165,7 +188,7 @@ public class StaffRemovalService {
     if(!groups.isEmpty())throw new Violation("staff_has_recorded_work",groups);
    }
    db.jdbc.update("UPDATE medicuria_hr.staff_removal_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",d.approve()?"APPROVED":"REFUSED",a.id(),note,requestId);
-   db.audit(a,cmd,"STAFFREMOVAL",requestId,d.approve()?"APPROVE":"REFUSE","PROPOSED",d.approve()?"APPROVED":"REFUSED",d.expectedVersion()+1,m("staffId",staffId.toString()));
+   db.audit(a,cmd,"STAFFREMOVAL",requestId,d.approve()?"APPROVE":"REFUSE","PROPOSED",d.approve()?"APPROVED":"REFUSED",d.expectedVersion()+1,m("staffId",staffId.toString(),"decidedAs",as));
    if(!d.approve())return new Reply(200,m("status","REFUSED","requestId",requestId,"staffId",staffId));
    return new Reply(200,apply(a,cmd,s,(String)q.get("reason"),(UUID)q.get("requestedBy")));
   });

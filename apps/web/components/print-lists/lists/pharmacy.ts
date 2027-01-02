@@ -1,11 +1,12 @@
 /** Printed lists of the pharmacy. Every page is read, and one that fails stops the list, so a short list never looks complete. */
-import {BookOpen,CalendarClock,ClipboardCheck,Layers,Pill,ShieldAlert,TrendingDown,Truck} from "lucide-react";
+import {BookOpen,CalendarClock,ClipboardCheck,FileSpreadsheet,Layers,Pill,ShieldAlert,TrendingDown,Truck} from "lucide-react";
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {facilityToday} from "../../../lib/facility-profile";
 import {readExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 import type {MedicinePrice} from "../../../lib/pharmacy/medicine-list";
 import {batchesSheet,controlledSheet,countSheet,expirySheet,formularySheet,lowStockSheet,medicinesSheet,placesOf,suppliersSheet,type Row} from "../../../lib/print-lists/pharmacy";
+import {medicineOpeningSheet} from "../../../lib/print-lists/medicine-opening";
 import {ListReadError,readAll,readExtra,readJson} from "../read";
 import type {Option,PrintGroup} from "../types";
 
@@ -47,4 +48,9 @@ export const PHARMACY:PrintGroup={id:"pharmacy",title:["Pharmacy","Pharmacie"],i
   params:[{key:"place",label:["Place","Emplacement"],kind:"choice",options:async({lang,signal})=>placesOf(await stock(signal),lang)},
    {key:"system",label:["Quantity in the system","Quantité du système"],kind:"choice",options:pick([["hidden","Left out"],["shown","Shown"]],[["hidden","Omise"],["shown","Affichée"]])}],
   load:async({lang,param,signal})=>{const [f,b]=await Promise.all([formulary(signal),stock(signal)]);return countSheet({lang,today:facilityToday(),formulary:f,stock:b},param.place,param.system==="shown");}},
+ // One applied opening stock file of medicines (Opening stock from Excel). The page's Print button carries the file; opened from the lists' home, the newest applied one.
+ {id:"pharmacy-opening-stock-import",title:["Opening stock file of medicines","Fichier de stock d’ouverture de médicaments"],say:["One applied opening stock file: every line with its batch, expiry, quantity, location and cost.","Un fichier de stock d’ouverture appliqué : chaque ligne avec son lot, sa péremption, sa quantité, son emplacement et son coût."],icon:FileSpreadsheet,ref:"MOPN",module:"M13",read:"pharmacyStock",landscape:true,signs:true,carries:["importId"],
+  load:async({lang,param,signal})=>{const asked=/^[0-9a-f-]{36}$/i.test(param.importId??"")?param.importId:null;
+   const id=asked??String(((await readJson<{items?:Row[]}>(PHARMACY_API+"opening-stock",signal)).items??[]).find(r=>r.state==="APPLIED")?.importId??"");
+   return medicineOpeningSheet(id?await readJson<{file?:Row;rows?:Row[]}>(PHARMACY_API+["opening-stock",id,"printed"].join("/"),signal):null,lang);}},
 ]};

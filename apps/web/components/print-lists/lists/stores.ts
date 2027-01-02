@@ -1,7 +1,7 @@
 /** Stores and stock on the letterhead: where each list is read. The rows and columns are made in lib/print-lists/stores.ts. */
-import {ArrowLeftRight,BookOpen,Boxes,CalendarClock,ClipboardList,Inbox,Layers,Package,PackageCheck,PackageMinus,ShoppingCart,Truck,Warehouse} from "lucide-react";
+import {ArrowLeftRight,BookOpen,Boxes,CalendarClock,ClipboardList,FileSpreadsheet,Inbox,Layers,Package,PackageCheck,PackageMinus,ShoppingCart,Truck,Warehouse} from "lucide-react";
 import {readFacilityProfile} from "../../../lib/facility-configuration/facility-settings";
-import {WAITING,batchSheet,catalogueSheet,categoryOptions,countSheet,expirySheet,monthOf,movementSheet,orderSheet,periodOptions,placesSheet,receiptSheet,reorderSheet,requestSheet,stockSheet,storeOptions,supplierSheet,wholeList,
+import {WAITING,openingLines,openingSheet,batchSheet,catalogueSheet,categoryOptions,countSheet,expirySheet,monthOf,movementSheet,orderSheet,periodOptions,placesSheet,receiptSheet,reorderSheet,requestSheet,stockSheet,storeOptions,supplierSheet,wholeList,
  type Clock,type Get,type Row} from "../../../lib/print-lists/stores";
 import {readExtra,readJson} from "../read";
 import type {PrintGroup} from "../types";
@@ -52,4 +52,9 @@ export const STORES:PrintGroup={id:"stores",title:["Stores and stock","Magasin e
   load:async({lang,signal})=>{const [c,r]=await Promise.all([clock(),wholeList(from(signal),BUYING+"orders",x=>x.itemId+"|"+x.purchaseRef)]);return orderSheet(r,lang,c);}},
  {id:"stock-requests-waiting",title:["Stock requests waiting","Demandes de stock en attente"],say:["Department requests the store still has to serve, the most urgent first.","Demandes des services que le magasin doit encore servir, les plus urgentes d’abord."],icon:Inbox,ref:"REQ",module:"M22",read:"stockOffice",
   load:async({lang,signal})=>{const get=from(signal),[c,u,...r]=await Promise.all([clock(),readExtra<Row[]>(AT+STORES_AT+"request-unit-directory",signal),...WAITING.map(k=>wholeList(get,STORES_AT+"requests?scope=queue&status="+k,x=>String(x.requestNo)))]);return requestSheet(r.flat(),u,lang,c);}},
+ // Opening stock from Excel (V1870): one applied file with its lines. Opened from the row of the file; from the list of prints it shows the newest applied file.
+ {id:"opening-stock-import",title:["Opening stock file","Fichier de stock d’ouverture"],say:["One applied opening stock file: every line with its batch, location, quantity and value.","Un fichier de stock d’ouverture appliqué : chaque ligne avec son lot, son emplacement, sa quantité et sa valeur."],icon:FileSpreadsheet,ref:"OPN",module:"M22",read:"stockItems",landscape:true,signs:true,carries:["importId"],
+  load:async({lang,param,signal})=>{const get=from(signal),c=await clock(),asked=/^[0-9a-f-]{36}$/i.test(param.importId??"")?param.importId:null;
+   const file=asked?await get<Row>(STORES_AT+"opening-stock/"+asked):((await get<{items?:Row[]}>(STORES_AT+"opening-stock?limit=50")).items??[]).find(r=>r.state==="APPLIED")??null;
+   return openingSheet(file,file?await openingLines(get,STORES_AT+"opening-stock/"+String(file.importId)+"/lines"):[],lang,c);}},
 ]};

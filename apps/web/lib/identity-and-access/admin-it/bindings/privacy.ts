@@ -25,8 +25,8 @@ export const CONSENTS:Binding={forms:true,
     until:dateOnly(r.expires_at,ctx.lang),interp:""},{title:word(ctx.lang,r.purpose),at:s(r.created_at)});},
  patientRefs:r=>[r.subject_ref],why:PRIVACY_WHY,
  acts:{
-  /* Withdrawal asked: the service withdraws an active directive at once (status only, never deleted, audited). */
-  ask:{noReason:true,run:async row=>pvPost("directives/"+row.key+"/revoke",{expectedVersion:pv.get(row.key)??0})},
+  /* Drawn as "Withdrawal asked", shown as "Withdraw consent" (model.ts): the service withdraws an active directive at once (status only, never deleted, audited). */
+  ask:{noReason:true,about:["This withdraws the consent now. It is kept as withdrawn, never deleted, and nobody else has to confirm it.","Ceci retire le consentement maintenant. Il est gardé comme retiré, jamais supprimé, et personne d’autre n’a à le confirmer."],run:async row=>pvPost("directives/"+row.key+"/revoke",{expectedVersion:pv.get(row.key)??0})},
   revoke:{noReason:true,run:async row=>pvPost("directives/"+row.key+"/revoke",{expectedVersion:pv.get(row.key)??0})}}
 };
 

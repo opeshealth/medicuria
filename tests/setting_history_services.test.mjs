@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import * as H from "../apps/web/lib/facility-configuration/settings-history-services.ts";
 import {speak} from "../apps/web/lib/audit/activity-words.ts";
 import {subjectOf,stepOf} from "../apps/web/lib/facility-configuration/settings-history.ts";
-const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replaceAll("\r\n","\n"); // the sources have Windows line ends in a Windows checkout
 const register=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")),byKey=H.settingsByKey(register);
 const A="1f8fad5b-d9cb-469f-a165-70867728950e",B="2f8fad5b-d9cb-469f-a165-70867728950e";
 const service=id=>H.SERVICES.find(s=>s.id===id);

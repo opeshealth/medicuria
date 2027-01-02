@@ -108,7 +108,13 @@ export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en
 /** Drawn words that would name two different things: "Reset PIN" also stands above, on the staff account, where it does something else. */
 const STEP_WORDS:Record<string,Bi>={"accounts.pin":["Give a recovery code","Donner un code de récupération"],
  /* The service stops the rollout; no site goes back to the earlier version. */
- "rollout.back":["Stop the rollout","Arrêter le déploiement"]};
+ "rollout.back":["Stop the rollout","Arrêter le déploiement"],
+ /* The drawn "Send for approval" is the approval itself in the service (APPROVE), and the drawn "Approve" puts the template in use (PUBLISH). */
+ "templates.send":["Approve","Approuver"],"templates.ok":["Publish","Publier"],
+ /* The service withdraws the consent at once: nothing is only "asked". */
+ "consents.ask":["Withdraw consent","Retirer le consentement"],
+ /* The server runs the check and finds the result itself: nobody records a Passed or a Failed. */
+ "backups.verify":["Check the backup file","Contrôler le fichier de sauvegarde"]};
 export const stepLabel=(page:string,a:{id:string;en:string;fr:string},lang:Lang)=>bi(STEP_WORDS[page+"."+a.id],lang)||actLabel(a,lang);
 export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */

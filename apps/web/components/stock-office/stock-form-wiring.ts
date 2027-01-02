@@ -31,6 +31,21 @@ export const UNREAD="unread:";
 const unread=(v:Record<string,string>,...keys:string[]):string|null=>{const k=keys.find(x=>t(v[x])&&!/^\d+$/.test(t(v[x]).replace(/\s/g,"")));return k?UNREAD+k:null;};
 const checked=(v:string|undefined)=>v==="true"||v==="on"||v==="1";
 
+/** The most lines one purchase requisition takes (the service: two named lines and 48 more). */
+export const REQUISITION_LINES=50;
+/**
+ * "Edit item": the corrected name and category, for the step that changes them (POST M22/stores/office/items/{itemId}/identity). null when
+ * neither changed: nothing is sent. The version read with the item travels with the change, so a change made by somebody else in between is
+ * refused and not overwritten. `same`: the person confirmed that an item of the same name is another one.
+ */
+export function itemIdentity(v:Record<string,string>,row:WireRow):{title:string;stockClass:string;expectedVersion:number;confirmSimilarName:boolean}|null|string{
+ const was=String(row.title??""),wasClass=String(row.stockClass??""),title=(v.n??"").trim().replace(/\s+/g," ")||was,stockClass=(v.cs??"").trim()||wasClass;
+ if(title===was&&stockClass===wasClass)return null;
+ if(title.length>240||!stockClass)return "fields_required";
+ const version=Number(row.itemVersion);
+ if(row.itemVersion===null||row.itemVersion===undefined||!Number.isInteger(version)||version<1)return "item_not_read";
+ return {title,stockClass,expectedVersion:version,confirmSimilarName:v.same==="1"||v.same==="true"||v.same==="on"};
+}
 /** Keyed by "<page>/<form id>". */
 export const STOCK_WIRES:Record<string,Wire>={
  "loans-and-consignment/loanok":{key:"loanId",path:id=>OFFICE+"loans/"+id+"/approve",body:v=>checked(v.ok)?{}:"confirm_required"},
@@ -136,7 +151,7 @@ Object.assign(STOCK_WIRES,{
     leadTimeDays:lead,safetyStock:ss,minimumLevel:min}};}},
  /** Edit item = the existing item profile (items/{itemId}/profile): every profile value is sent, unchanged ones from the row. */
  "items/edititem":{key:"itemId",path:(id:string)=>OFFICE+"items/"+id+"/profile",
-  prefill:(row:WireRow)=>({fr:String(row.titleFr??""),unit:String(row.issueUnit??row.unit??""),pack:String(row.purchaseUnit??""),factor:String(row.packFactor??""),
+  prefill:(row:WireRow)=>({n:String(row.title??""),cs:String(row.stockClass??""),fr:String(row.titleFr??""),unit:String(row.issueUnit??row.unit??""),pack:String(row.purchaseUnit??""),factor:String(row.packFactor??""),
    ss:String(row.safetyStock??""),min:String(row.minimumLevel??""),lead:String(row.leadTimeDays??""),lots:flag(row.lotTracked),sterile:flag(row.sterile),
    haz:flag(row.hazardous),asset:flag(row.assetFlag),cold:flag(row.coldChain)}),
   body:(v:Record<string,string>,row:WireRow)=>{
@@ -248,23 +263,40 @@ Object.assign(STOCK_WIRES,{
    ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
   after:a=>a.status==="DRAFT"?["Saved as a draft. Send it for approval from Purchase requisitions.","Enregistrée comme brouillon. Envoyez-la pour approbation depuis Demandes d’achat."]:null,
   body:v=>{
-  const bad=unread(v,"packs","price","packs2","price2");if(bad)return bad;
+  // Lines added in the form (item3, packs3, price3 and so on): as many as the person added, the service takes fifty in all.
+  const added:number[]=[];for(let i=3;i<=REQUISITION_LINES&&("item"+i in v||"packs"+i in v||"price"+i in v);i++)added.push(i);
+  const bad=unread(v,"packs","price","packs2","price2",...added.flatMap(i=>["packs"+i,"price"+i]));if(bad)return bad;
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
-  const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);
-  if(item2&&(!packs2||price2===null))return "fields_required";
-  if(!item2&&(t(v.packs2)||t(v.price2)))return "fields_required";
+  // Every line after the first: left wholly empty it is not sent; begun, it needs its item, its packs and its price.
+  const rest:{stockItemId:string;packs:number;pricePerPackMinor:number}[]=[];
+  for(const i of [2,...added]){
+   const id=uuidOr(v["item"+i]),n=whole(v["packs"+i]),p=whole(v["price"+i]);
+   if(!id&&!t(v["packs"+i])&&!t(v["price"+i]))continue;
+   if(!id||!n||p===null)return "fields_required";
+   rest.push({stockItemId:id,packs:n,pricePerPackMinor:p});
+  }
+  // The service refuses an item written on two lines (invalid_lines): said here, before anything is sent.
+  if(new Set([item,...rest.map(x=>x.stockItemId)]).size!==rest.length+1)return "item_on_two_lines";
   if(!t(v.why))return "reason_required";
   if(!c)return "currency_missing";
-  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c,...(t(v.centre)?{costCentre:t(v.centre)}:{})};}},
+  const second=rest[0]??null,more=rest.slice(1);
+  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:second?second.stockItemId:null,packs2:second?second.packs:null,pricePerPack2Minor:second?second.pricePerPackMinor:null,
+   ...(more.length?{moreLines:more}:{}),reason:t(v.why),currency:c,...(t(v.centre)?{costCentre:t(v.centre)}:{})};}},
 } satisfies Record<string,Wire>);
 
 /** The right the service asks for each of these forms: who is known not to hold it is not offered the button (the service still decides). */
-export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
+/**
+ * Three questions asked like a right but answered by the hospital's pick of jobs (control panel: M22 stock_decision_approvers and
+ * stock_month_approvers, M21 stock_requisition_jobs), through the stores service (stock-who-may.ts): decide in the stores, close and sign
+ * the month, raise a purchase requisition.
+ */
+export const DECIDES="stock:decides",CLOSES_MONTH="stock:month",RAISES="stock:raises";
+export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":RAISES,"purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
  "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
  "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
  "suppliers/supdoc":"m21:qualify","suppliers/rcenter":"m21:match",
- "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","stock-counts/countok":"m22:adjust","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
+ "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","stock-counts/countok":DECIDES,"adjustments/adjok":DECIDES,"adjustments/adjno":DECIDES};
 
 /** A return to the supplier changes the stock record (m22:adjust), which the storekeeper does not hold. */
 export const RETURN_RIGHT="m22:adjust";
@@ -305,6 +337,8 @@ const RETURN_REASON:Drawn={k:"reasonCode",en:"Type of reason",fr:"Type de motif"
 export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];last?:Drawn[];lists?:Record<string,string>;/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={
  "stock-counts/docount":{replace:[BATCH,{k:"q",en:"Quantity counted",fr:"Quantité comptée",type:"number"}]},
  "receiving-queue/grnno":{first:[BATCH]},
+ // The name and the category are corrected by their own step of the service (items/{itemId}/identity); the code never changes.
+ "items/edititem":{note:["The code of an item never changes. A corrected name or category is saved first, then the other values.","Le code d’un article ne change jamais. Un nom ou une catégorie corrigés sont enregistrés d’abord, puis les autres valeurs."]},
  "stores-and-bins/movebin":{note:KEPT},"kits/kitline":{note:KEPT},"supplier-returns/credit":{note:KEPT},"adjustments/adjclose":{note:KEPT},
  "transfers/accept":{note:["The stock goes to the bin planned by the sender. Another bin chosen here is kept as a note: move the stock afterwards.","Le stock va dans le casier prévu par l’expéditeur. Un autre casier choisi ici reste en note : déplacez le stock ensuite."]},
  "returns/newret":{first:[{k:"dept",en:"Returned by (department)",fr:"Rendu par (département)",type:"select",source:"departments"}],

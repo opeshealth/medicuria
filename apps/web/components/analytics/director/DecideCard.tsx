@@ -1,12 +1,14 @@
 "use client";
 /**
  * The decision, on the page that shows the whole case: one press approves, one press refuses with the reason written beside it. No form opens over
- * the case and nothing is asked twice. Used for a request of the approvals inbox and for a report that leaves the hospital.
+ * the case and nothing is asked twice. An approval that moves money (a refund, the payroll, a supplier's bill) is the one exception: it is asked
+ * once in front, with the amount, before it is sent. Used for a request of the approvals inbox and for a report that leaves the hospital.
  * The page gives it a `key` of its own for each case, so words typed for one case are never sent with another.
  */
 import {ArrowRight,List,X,type LucideIcon} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {Btn,Card,Row,useTr} from "../../dashboards/dw/dw";
+import {useConfirmDialog} from "../../dashboards/kit";
 
 export type Case={
  /** What is decided, said again in the line that follows the decision. */
@@ -18,6 +20,8 @@ export type Case={
  keepsNote:boolean;
  /** The person must say that no line of this payroll is their own pay. */
  askOwnPay:boolean;
+ /** An approval that moves money: the question asked in front before it is sent, with what is paid and how much. Absent: one press. */
+ confirm?:{title:string;message:string};
  /** The longest note the owning service takes, when it is shorter than usual. */ noteMax?:number;
  /** The version that was read: a decision on a newer one is another command. */
  version:unknown;
@@ -29,6 +33,7 @@ export function DecideCard({open,next,back}:{/** The case while it waits for thi
  const tr=useTr();
  const [note,setNote]=useState(""),[own,setOwn]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState("");
  const field=useRef<HTMLTextAreaElement>(null),result=useRef<HTMLParagraphElement>(null);
+ const {ask,dialog}=useConfirmDialog(tr("en","fr")==="fr"?"fr":"en");
  /** One command id for each decision with its words: pressing again after a lost reply is the same command, never a second one. */
  const ids=useRef(new Map<string,string>());
  // The pressed button is gone after the decision: the keyboard and the screen reader go on at the line that says what happened.
@@ -43,6 +48,9 @@ export function DecideCard({open,next,back}:{/** The case while it waits for thi
   if(busy)return;
   const text=note.trim();
   if(!approve&&!text){setError(tr("Write the reason of the refusal first.","Écrivez d’abord le motif du refus."));field.current?.focus();return;}
+  // Money leaves the hospital with this approval: asked once, in front, and "Cancel" sends nothing. A payroll whose box is not ticked yet is
+  // refused by the page first (send says why): the question comes only when the approval can go.
+  if(approve&&c.confirm&&!(c.askOwnPay&&!own)){setBusy(true);const sure=await ask({title:c.confirm.title,message:c.confirm.message,confirmLabel:c.yes.label,tone:"primary"});setBusy(false);if(!sure)return;}
   const which=JSON.stringify([approve,text,own,c.version??null]);
   const id=ids.current.get(which)??crypto.randomUUID();ids.current.set(which,id);
   setBusy(true);setError("");
@@ -60,5 +68,5 @@ export function DecideCard({open,next,back}:{/** The case while it waits for thi
    <p id="dc-error" role="alert">{error}</p>
    <Row><Btn primary icon={c.yes.icon} label={c.yes.label} why={c.yes.why} disabled={busy} onClick={()=>void decide(true)}/>
     {c.canRefuse&&<Btn icon={X} label={tr("Refuse","Refuser")} disabled={busy} onClick={()=>void decide(false)}/>}</Row>
-  </div></Card>;
+  </div>{dialog}</Card>;
 }

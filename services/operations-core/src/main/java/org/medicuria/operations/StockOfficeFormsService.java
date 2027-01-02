@@ -280,9 +280,10 @@ public final class StockOfficeFormsService {
  public List<Map<String, Object>> staffOptions(OperationWorkflow.Actor a, String purpose) {
   if (purpose == null || purpose.isBlank()) return staffOptions(a);
   a.require("m22:read");
+  // The people who may release: those who hold a job the hospital picked (M22 stock_decision_approvers), told by their rights.
   if ("release".equals(purpose)) return store.scoped(a, () -> jdbc.queryForList("SELECT actor_id::text AS \"actorId\",source_ref AS \"label\""
     + " FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND valid_until>clock_timestamp()"
-    + " AND 'm22:adjust'=ANY(permissions) ORDER BY source_ref LIMIT 500", a.cell(), a.facility()));
+    + " AND " + StockApprovers.grantsHold(StockApprovers.picked(jdbc, a, StockApprovers.DECISION)) + " ORDER BY source_ref LIMIT 500", a.cell(), a.facility()));
   if (!"short-dated".equals(purpose)) throw new WorkflowViolation("invalid_stock_form");
   return store.scoped(a, () -> {
    String rule = ShortDatedDelivery.rule(jdbc, a.cell(), a.facility());

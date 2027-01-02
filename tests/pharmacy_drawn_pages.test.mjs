@@ -14,7 +14,9 @@ const load=file=>import(new URL("../"+file,import.meta.url).href);
 test("every item of the drawn pharmacist sidebar opens a drawn page, in the drawn order",async()=>{
  const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json")).drawn.R11;
  const items=nav.sections.flatMap(s=>s.items);
- assert.deepEqual(items.map(i=>i.en),["Prescription Queue","Dispensing","Patient Medications","Drug Information","Inventory","Procurement","Reports","Medication Review","Counselling","Drug Interactions","Stock & Expiry","Returns & Waste","Users & Roles","Settings","Stock requests"]);
+ // The opening stock file has a page of its own beside the drawn ones (owner, 28 December 2026: the stock is loaded from Excel).
+ const own=items.findIndex(i=>i.href==="/workforce/pharmacy/opening-stock");assert.equal(items[own-1].en,"Inventory");items.splice(own,1);
+ assert.deepEqual(items.map(i=>i.en),["Prescription Queue","Dispensing","Patient Medications","Drug Information","Inventory","Request medicines from the store","Reports","Medication Review","Counselling","Drug Interactions","Stock & Expiry","Returns & Waste","Users & Roles","Settings","Request other items from the store"]);
  assert.equal(nav.allAreas,false,"no All work areas: the drawing has none");
  const {pharmacyRoute}=await load(dir+"route.ts");
  const expected=["queue","dispensing","patients","druginfo","inventory","procurement","reports","review","counselling","interactions","stock","returns","users","settings","stockreq"];

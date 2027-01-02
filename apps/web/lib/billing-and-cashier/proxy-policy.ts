@@ -7,7 +7,7 @@ const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-cod
 const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "consultation-fees/setup", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", "payments/totals", `payments/${uuid}`,
+ `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "price-list/item-changes", "consultation-fees/setup", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", "payments/totals", `payments/${uuid}`,
  "worklists/(?:unpaid|uninvoiced|unpriced|without-price|quantity-missing|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|insurer-shares|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
  "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "ledger/movements/[A-Za-z0-9_.:-]{1,40}", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "medicine-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment", "payment-states",
  // Pharmacy batch cost and margin (PharmacyBatchCostApi, contract medicuria-operations-m19-batch-cost-v1); m19:read.
@@ -21,7 +21,7 @@ const GET_ROUTES = [
 ].map(re);
 const POST_ROUTES = [
  `discharges/${uuid}/release`,
- `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", "print/templates/(?:prepare|approve)", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages|payable-invoice)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
+ `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, `price-list/items/${key}/change`, `price-list/item-changes/${uuid}/decision`, "print/templates", "print/templates/(?:prepare|approve)", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages|payable-invoice)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch", "payments/bills",
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification|not-received)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
@@ -30,7 +30,7 @@ const POST_ROUTES = [
  `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
  `deposits/${uuid}/(?:applications|refunds|verification|not-received)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
  `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, `correction-requests/${uuid}/decision`, "payments/manual",
- "ledger/periods", "ledger/transfers", `ledger/journals/${uuid}/reverse`, `invoices/${uuid}/allocations/percent`, `invoices/${uuid}/allocations/${uuid}/(?:settle|release|write-off|clear-settlement)`,
+ "ledger/periods", "ledger/periods/reopen", `ledger/period-steps/${uuid}/decision`, "ledger/transfers", `ledger/journals/${uuid}/reverse`, `invoices/${uuid}/allocations/percent`, `invoices/${uuid}/allocations/${uuid}/(?:settle|release|write-off|clear-settlement)`,
  `print/exit-passes/${uuid}`, `print/proformas/${uuid}`, `print/instalment-plans/${uuid}`, `print/exemption-certificates/${uuid}`, `print/eligibility-slips/${uuid}`, `print/billetage/${uuid}`, `print/deposit-slips/${uuid}`, `print/transfer-slips/${uuid}`, "print/cash-book", `print/petty-cash-vouchers/${uuid}`, "print/aged-balances", `print/bank-reconciliation-statements/${uuid}`, "print/insurer-batch-statements", "print/remittances", "print/price-lists", `print/prior-authorizations/${uuid}`, `print/claim-forms/${uuid}`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {

@@ -23,7 +23,10 @@ import java.util.regex.Pattern;
  * recovery code works, and whether a supervisor or the IT desk may issue one, V005), epr (the PIN is asked again before emergency access,
  * V432) and sp (a settings change needs a second person, V434). sp follows itself: while it is on, a second person approves switching it off.
  *
- * <p>drv (V442): the hospital director may review emergency accesses, never their own. Off by default. Copied to the identity database, where it acts.
+ * <p>drv (V442): the hospital director may review emergency accesses, never their own. On by default (V447); switching it off always takes two people. Copied to the identity database, where it acts.
+ *
+ * <p>erjobs (V447): the leadership jobs whose holders review emergency accesses; changing it always takes two people. Copied to the identity
+ * database, where it acts (emergency_access_reviewers_v1.sql).
  *
  * <p>V445: tpm (sign-in tries a minute from one network address, never under 20), ejobs (jobs that may ask for emergency access) and erh (hours to review
  * one). While nobody has chosen, tpm is the number the server was installed with; the other two are first read from the identity database, where they act.
@@ -40,11 +43,17 @@ import java.util.regex.Pattern;
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit", "erjobs");
   private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
   private static final Pattern JOBS = Pattern.compile("JOB_[A-Z0-9_]+(,JOB_[A-Z0-9_]+)*");
+  /**
+   * erjobs (V447): the hospital picks who reviews emergency accesses among its leaders. Only these jobs of the job catalogue can be picked; a hospital
+   * without one of them simply cannot pick it (the identity database keeps only jobs the hospital has, and never an empty list).
+   */
+  static final Set<String> REVIEW_LEADERS = Set.of("JOB_HOSPITAL_DIRECTOR", "JOB_MEDICAL_DIRECTOR", "JOB_PRIVACY_AUDIT_OFFICER", "JOB_WARD_MANAGER", "JOB_IT_ADMINISTRATOR");
+  static final String DIRECTOR_JOB = "JOB_HOSPITAL_DIRECTOR";
   /** The lowest number of tries a minute: a whole hospital often shares one address, so a lower one would shut everybody out. */
   static final int LEAST_TRIES = 20, MOST_TRIES = 300;
   private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
@@ -87,6 +96,12 @@ final class AdminSettingsStore {
           v = v.replaceAll("\\s*,\\s*", ",");
           if (v.length() > 1200 || !JOBS.matcher(v).matches()) throw new Refused("invalid_value", 422);
           v = String.join(",", new TreeSet<>(Arrays.asList(v.split(","))));
+        }
+        case "erjobs" -> {
+          var jobs = new TreeSet<String>();
+          for (String j : v.split(",")) if (!j.isBlank()) jobs.add(j.strip());
+          if (jobs.isEmpty() || !REVIEW_LEADERS.containsAll(jobs)) throw new Refused("invalid_value", 422);
+          v = String.join(",", jobs);
         }
         case "wit" -> {
           var jobs = new TreeSet<String>();
@@ -139,6 +154,12 @@ final class AdminSettingsStore {
         m.put("sp", m.get("_secondPerson"));
         String director = directorReviews(c, cell);
         if (director != null) m.put("drv", director);
+        String reviewers = reviewJobs(c, cell);
+        if (reviewers != null) {
+          m.put("erjobs", reviewers);
+          // Once the hospital has its list, the earlier switch only says whether the director is in it.
+          if (director != null) m.put("drv", String.valueOf(Arrays.asList(reviewers.split(",")).contains(DIRECTOR_JOB)));
+        }
         String witnesses = witnessJobs(c, cell);
         if (witnesses != null) m.put("wit", witnesses);
         for (var e : installedOnce(c, cell).entrySet()) if (e.getValue() != null) m.put(e.getKey(), e.getValue());
@@ -188,15 +209,36 @@ final class AdminSettingsStore {
       exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_jobs=COALESCE(emergency_access_jobs,?),emergency_review_hours=COALESCE(emergency_review_hours,?) WHERE cell_id=?", jobs, hours, cell);
     }
   }
-  /** "true" or "false"; null on a sign-in database without V442, where the setting is neither shown nor taken. */
+  /** The jobs that review emergency accesses; null until they were read from the identity database once, and on a sign-in database without V447. */
+  private static String reviewJobs(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT to_jsonb(s)->>'emergency_review_jobs' FROM medicuria_signin.admin_settings s WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : null; }
+    }
+  }
+  String reviewJobs(UUID cell) throws Exception { try (Connection c = db.open()) { return reviewJobs(c, cell); } }
+  /** Whether this sign-in database can hold the list (V447). */
+  boolean holdsReviewJobs() throws Exception {
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='emergency_review_jobs' AND NOT attisdropped)");
+        var r = q.executeQuery()) { r.next(); return r.getBoolean(1); }
+  }
+  /** Keeps what the identity database already had, only where nobody has chosen yet. It is no change of a value, so it makes no proposal. */
+  void keepInstalledReviewJobs(UUID cell, String jobs) throws Exception {
+    try (Connection c = db.open()) {
+      exec(c, "INSERT INTO medicuria_signin.admin_settings(cell_id) VALUES (?) ON CONFLICT(cell_id) DO NOTHING", cell);
+      exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_review_jobs=COALESCE(emergency_review_jobs,?) WHERE cell_id=?", jobs, cell);
+    }
+  }
+  /** "true" or "false"; null on a sign-in database without V442, where the setting is neither shown nor taken. A hospital without a row yet has the
+   * starting value of V447, on: every emergency access must have somebody who can review it. */
   private static String directorReviews(Connection c, UUID cell) throws SQLException {
     try (var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='director_reviews_emergency' AND NOT attisdropped),"
         + "(SELECT (to_jsonb(s)->>'director_reviews_emergency')::boolean FROM medicuria_signin.admin_settings s WHERE cell_id=?)")) {
       q.setObject(1, cell);
-      try (var r = q.executeQuery()) { r.next(); return r.getBoolean(1) ? String.valueOf(r.getBoolean(2)) : null; }
+      try (var r = q.executeQuery()) { r.next(); return r.getBoolean(1) ? String.valueOf(r.getObject(2) == null || r.getBoolean(2)) : null; }
     }
   }
-  /** Whether the hospital director may review emergency accesses; false until the hospital switches it on. */
+  /** Whether the hospital director may review emergency accesses; true until two administrators switch it off (V447). */
   boolean directorReviews(UUID cell) throws Exception {
     try (Connection c = db.open()) { return "true".equals(directorReviews(c, cell)); }
   }
@@ -296,7 +338,10 @@ final class AdminSettingsStore {
         }
         if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
         requireRecoveryIssuer(changed, now);
-        boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
+        // The director cannot be switched off while the director is the only job that reviews: somebody must always be able to review.
+        if ("false".equals(changed.get("drv")) && !changed.containsKey("erjobs") && DIRECTOR_JOB.equals(now.get("erjobs"))) throw new Refused("invalid_value", 422);
+        // Switching the director's review off can leave emergency accesses without a reviewer, so it always takes a second person, whatever the hospital chose.
+        boolean single = !Boolean.parseBoolean(now.get("_secondPerson")) && !"false".equals(changed.get("drv")) && !changed.containsKey("erjobs");
         UUID id = UUID.randomUUID();
         Instant at = Instant.now();
         exec(c, "INSERT INTO medicuria_signin.settings_proposals(proposal_id,cell_id,command_id,proposed_by,changes,reason,single_person_allowed,proposed_at) "
@@ -395,6 +440,15 @@ final class AdminSettingsStore {
       if (to.containsKey("tpm")) exec(c, "UPDATE medicuria_signin.admin_settings SET sign_in_tries_per_minute=? WHERE cell_id=?", Integer.valueOf(to.get("tpm")), cell);
       if (to.containsKey("ejobs")) exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_jobs=? WHERE cell_id=?", to.get("ejobs"), cell);
       if (to.containsKey("erh")) exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_review_hours=? WHERE cell_id=?", Integer.valueOf(to.get("erh")), cell);
+      // The list and the earlier switch stay in step: the list decides, and the switch adds the director to it or takes the director out.
+      if (to.containsKey("erjobs")) {
+        exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_review_jobs=?,director_reviews_emergency=? WHERE cell_id=?", to.get("erjobs"),
+            Arrays.asList(to.get("erjobs").split(",")).contains(DIRECTOR_JOB), cell);
+      } else if (to.containsKey("drv") && now.get("erjobs") != null) {
+        var jobs = new TreeSet<>(Arrays.asList(now.get("erjobs").split(",")));
+        if (Boolean.parseBoolean(to.get("drv"))) jobs.add(DIRECTOR_JOB); else jobs.remove(DIRECTOR_JOB);
+        if (!jobs.isEmpty()) exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_review_jobs=? WHERE cell_id=?", String.join(",", jobs), cell);
+      }
     }
     audit(c, cell, "SETTINGS_CHANGED", actor, "approved settings change " + proposal, at);
     return "APPROVED";

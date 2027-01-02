@@ -44,6 +44,8 @@ public class InsuranceApplication{
   "m20:writeoff_decide",
   // The reception desk: the recorded cover of one named patient with the insurer's name, to compare with the card in hand. No list, no claim, no amount.
   "m20:cover_read",
+  // The reception desk records the cover of the patient in front of it, only while the hospital's setting reception_records_cover is on (V1303).
+  "m20:cover_record_desk",
   // Whoever decides a merge of two patient records: how many covers and open claims the closed record holds. Numbers only.
   MergeCheckApi.RIGHT);
  public static final class Problem extends RuntimeException{
@@ -133,7 +135,7 @@ public class InsuranceApplication{
     case "identity_denied","grant_expired"->401;
     case "grant_denied","permission_denied","independent_checker_required","answer_recorder_other_job","own_access_forbidden"->403;
     case "not_found"->404;
-    case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
+    case "reception_cover_off","invalid_transition","stale_version","idempotency_collision","appeal_already_open",
          "already_settled","duplicate_entry","bill_already_claimed","bill_changed","writeoff_already_waiting","payer_active_suspend_first"->409;
     case "db_role_denied","billing_ledger_unavailable","payer_endpoint_not_configured","payer_gateway_failed"->503;
     default->422;

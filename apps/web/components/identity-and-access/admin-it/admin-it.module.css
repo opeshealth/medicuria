@@ -22,6 +22,8 @@
 .nc{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:13.5px;font-weight:600}
 .nc svg{width:20px;height:20px;flex:none;margin-top:1px}
 .nc span{display:block;font-weight:400;margin-top:2px}
+/* The buttons under the notice of a planning register: the pages where the real thing is made. */
+.planOpen{margin:-4px 0 12px}
 .ncForm{border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:8px;padding:8px 12px;margin:8px 0 0;font-size:13px}
 .ncForm b{display:block}
 .state{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:36px 12px;color:var(--muted)}

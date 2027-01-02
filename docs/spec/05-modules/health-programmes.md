@@ -126,6 +126,7 @@ Links hospital care to the national health programmes (malaria, disease surveill
 | `programmes.estimate_scheme_share_percent` | Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent | `80` | on a page |
 | `programmes.feedback_interval_seconds` | Seconds between checks for OHN feedback | `300` | on a page |
 | `programmes.health_id_link` | OHN Health ID search, link and request (0 off, 1 on) | `0` | on a page |
+| `programmes.reception_reads_health_id` | Reception sees the patient's Health ID (0 off, 1 on) | `1` | on a page |
 | `programmes.max_attempts` | Attempts before a message is quarantined | `12` | on a page |
 | `programmes.max_redrives` | Approved resends of one quarantined message | `3` | on a page |
 | `programmes.receipt_overdue_minutes` | Minutes before a message without receipt is raised | `60` | on a page |

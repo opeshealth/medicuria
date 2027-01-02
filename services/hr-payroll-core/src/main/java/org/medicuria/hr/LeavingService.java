@@ -106,17 +106,17 @@ public class LeavingService {
   * the closing of the sign-in.
   */
  public Reply decide(Actor a,UUID cmd,UUID id,Decide d){
-  a.require(Perm.STAFF_APPROVE);
   if(d==null||d.approve()==null)throw new Violation("invalid_field",List.of("approve"));
   String note=d.approve()?(d.note()==null?"":d.note().strip()):words(d.note(),300);
   if(note.length()>300)throw new Violation("invalid_field",List.of("note"));
   return db.command(a,cmd,"LEAVING_DECIDE|"+id,d,()->{
+   String as=DecisionRules.requireStaffChanges(db,a);
    Map<String,Object> c=lock(id);
    if(!"REQUESTED".equals(c.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(c.get("recordedBy")))throw new Violation("approver_must_be_independent");
    String to=d.approve()?"SCHEDULED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
-   log(a,cmd,id,d.approve()?"APPROVE":"REFUSE","REQUESTED",d.approve()?"APPROVED":"REFUSED",m("note",note));
+   log(a,cmd,id,d.approve()?"APPROVE":"REFUSE","REQUESTED",d.approve()?"APPROVED":"REFUSED",m("note",note,"decidedAs",as));
    if(d.approve())plan(a,cmd,id);
    return new Reply(200,view(a,id));
   });
@@ -141,13 +141,14 @@ public class LeavingService {
  }
  /** The person stays after all, before the employment has ended. A sign-in already taken away comes back only by asking for it again. */
  public Reply cancel(Actor a,UUID cmd,UUID id,Why w){
-  a.require(Perm.STAFF_APPROVE);String reason=words(w==null?null:w.reason(),300);
+  String reason=words(w==null?null:w.reason(),300);
   return db.command(a,cmd,"LEAVING_CANCEL|"+id,w,()->{
+   String as=DecisionRules.requireStaffChanges(db,a);
    Map<String,Object> c=lock(id);
    if(!"APPROVED".equals(c.get("status"))||db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status='REJECTED',version=version+1 WHERE id=? AND status='SCHEDULED'",id)!=1)throw new Violation("invalid_transition");
    db.jdbc.update("UPDATE medicuria_hr.leaving_access_orders SET state='WITHDRAWN' WHERE case_id=? AND state='WAITING'",id);
    db.jdbc.update("UPDATE medicuria_hr.leaving_cases SET status='CANCELLED',cancelled_by=?,cancelled_at=clock_timestamp(),cancel_reason=?,version=version+1 WHERE id=?",a.id(),reason,id);
-   log(a,cmd,id,"CANCEL","APPROVED","CANCELLED",m("reason",reason));
+   log(a,cmd,id,"CANCEL","APPROVED","CANCELLED",m("reason",reason,"decidedAs",as));
    return new Reply(200,view(a,id));
   });
  }
@@ -387,8 +388,9 @@ public class LeavingService {
   c.put("clinicalWork",m("readable",false,"rule",blocks?"BLOCK":"WARN","recorded",work,
    "remains",work==null||((Number)work.get("blocking")).intValue()>0&&work.get("successorStaffId")==null));
   boolean hr=!own&&(a.has(Perm.STAFF_MANAGE)||a.has(Perm.STAFF_APPROVE)),taken=Set.of("CLOSED","SUSPENDED").contains(access.get("state")),ended="APPLIED".equals(c.get("changeStatus"));
-  c.put("can",m("decide","REQUESTED".equals(c.get("status"))&&!own&&!mine&&a.has(Perm.STAFF_APPROVE),"confirmSteps",hr&&open,"urgent",hr&&open&&c.get("urgentAt")==null&&!"CLOSED".equals(access.get("state")),
-   "vacateShifts",hr&&approved,"cancel",approved&&!own&&a.has(Perm.STAFF_APPROVE)&&"SCHEDULED".equals(c.get("changeStatus")),"complete",hr&&approved&&ended,
+  boolean leader=!own&&DecisionRules.decidesStaffChanges(db,a);
+  c.put("can",m("decide","REQUESTED".equals(c.get("status"))&&!mine&&leader,"confirmSteps",hr&&open,"urgent",hr&&open&&c.get("urgentAt")==null&&!"CLOSED".equals(access.get("state")),
+   "vacateShifts",hr&&approved,"cancel",approved&&leader&&"SCHEDULED".equals(c.get("changeStatus")),"complete",hr&&approved&&ended,
    "askAccessAgain",hr&&taken&&(Set.of("REFUSED","CANCELLED").contains(c.get("status"))||ended&&!"TERMINATED".equals(c.get("staffStatus")))));
   return c;
  }

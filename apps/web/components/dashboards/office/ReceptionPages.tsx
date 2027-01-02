@@ -272,7 +272,10 @@ function PrintedToday({t,lang,timeZone,on=true}:{t:T;lang:Lang;timeZone?:string|
 type RecordCounts={total:number;byState:Record<string,number>};
 const isRecordCounts=(v:unknown):v is RecordCounts=>!!v&&typeof v==="object"&&typeof (v as RecordCounts).total==="number"&&!!(v as RecordCounts).byState;
 const isLinkCounts=(v:unknown):v is {linked:number;proposed:number}=>!!v&&typeof v==="object"&&typeof (v as {linked?:unknown}).linked==="number";
-function RecordCharts({t,canRegistry,canOhn}:{t:T;canRegistry:boolean;canOhn:boolean}){
+function RecordCharts({t,canRegistry,canOhn:ohnModule}:{t:T;canRegistry:boolean;canOhn:boolean}){
+ // The link counts need the full right to read Health ID links. The desk's own narrow right reads one patient's Health ID and counts nothing, so the
+ // chart is left out for it and the count is never asked (it would be refused).
+ const mayCount=useMayRead("healthIdCounts"),canOhn=ohnModule&&mayCount;
  // Each read gets a null address (never sent) when the viewer lacks its module; the chart is then left out, not shown "denied".
  const rec=useRead<RecordCounts>(canRegistry?"/api/registry/proxy/counts":null,0,isRecordCounts),ohn=useRead<{linked:number;proposed:number}>(canRegistry&&canOhn?"/api/programmes/proxy/identity-links/counts":null,0,isLinkCounts);
  if(!canRegistry)return null;
@@ -739,8 +742,58 @@ function VisitFields({ctx,t,visit:v,patient,sex,wrong}:{ctx:DeskCtx;t:T;visit:Vi
   {seen&&earlier&&v.type!=="EMERGENCY"&&<div data-reception-seen-before=""><Note icon={Clock}>{fill(t.seenBefore,{d:showTime(seen.endedAt),p:seen.paymentState?payWords(seen.paymentState,lang):t.payUnknown,n:String(earlier.followUpDays)})}
    {v.type!=="FOLLOW_UP"&&<> <button type="button" className="button-secondary" onClick={()=>v.setType("FOLLOW_UP")} data-reception-use-follow-up><Check aria-hidden="true"/><span>{t.useFollowUp}</span></button></>}</Note></div>}
   {/* REG-11: the recorded insurer, card number and dates, to compare with the card in hand. */}
-  {v.pay==="INSURANCE_CHECKED"&&<>{patient&&<RecordedCover patientId={patient} lang={lang}/>}
-   <p className="cx-note" role="note" data-reception-insurance-desk>{lang==="fr"?"L’assureur, le numéro de carte et la date d’expiration sont enregistrés par le bureau des assurances. Envoyez-y le patient avec sa carte.":"The insurance desk records the insurer, the card number and the expiry date. Send the patient there with the card."}</p></>}
+  {v.pay==="INSURANCE_CHECKED"&&<DeskCover patient={patient} lang={lang}/>}
+ </>;
+}
+const COVER_WORD={
+ en:{title:"Record the insurance cover",insurer:"Insurer",policy:"Policy number",member:"Member number",from:"Valid from",to:"Valid until",save:"Record the cover",saved:"The cover is recorded.",
+  need:"Choose the insurer and give the policy number, the member number and the first day of validity.",dates:"The last day of validity is before the first.",none:"No insurer is in use yet. The insurance desk opens insurers.",
+  off:"The hospital has just stopped recording covers at this desk. Send the patient to the insurance desk with the card.",failed:"The cover was not recorded. Try again.",
+  after:"Register the patient first: the cover is recorded on the patient's visit."},
+ fr:{title:"Enregistrer la couverture d’assurance",insurer:"Assureur",policy:"Numéro de police",member:"Numéro d’adhérent",from:"Valable à partir du",to:"Valable jusqu’au",save:"Enregistrer la couverture",saved:"La couverture est enregistrée.",
+  need:"Choisissez l’assureur et indiquez le numéro de police, le numéro d’adhérent et le premier jour de validité.",dates:"Le dernier jour de validité précède le premier.",none:"Aucun assureur n’est encore en service. Le bureau des assurances ouvre les assureurs.",
+  off:"L’hôpital vient d’arrêter l’enregistrement des couvertures à ce guichet. Envoyez le patient au bureau des assurances avec sa carte.",failed:"La couverture n’a pas été enregistrée. Réessayez.",
+  after:"Enregistrez d’abord le patient : la couverture s’enregistre sur la visite du patient."}};
+/**
+ * The cover of an insured patient at the desk. The hospital chooses who records it (setting reception_records_cover, off at the start): the insurance
+ * desk, and this desk sends the patient there; or this desk, which then gets the insurer, the numbers and the dates to fill in. The service says which.
+ */
+function DeskCover({patient,lang}:{patient:string|null;lang:Lang}){
+ const w=COVER_WORD[lang],may=useMayRead("coverDesk");
+ const {state:desk}=useRead<{recording?:boolean;items?:{id:string;name:string}[]}>(may?"/api/insurance/proxy/coverage-desk":null);
+ const [f,setF]=useState({payer:"",policy:"",member:"",from:facilityToday(),to:""}),[busy,setBusy]=useState(false),[said,setSaid]=useState<{ok:boolean;text:string}|null>(null),[round,setRound]=useState(0),[stopped,setStopped]=useState(false);
+ const kept=useRef<{key:string;body:string}|null>(null);
+ const on=!stopped&&desk.phase==="ready"&&desk.data.recording===true,insurers=on&&Array.isArray(desk.data.items)?desk.data.items:[];
+ const set=(k:keyof typeof f)=>(x:string)=>{setF(o=>({...o,[k]:x}));setSaid(null);};
+ async function save(){
+  if(busy||!patient)return;
+  if(!f.payer||!f.policy.trim()||!f.member.trim()||!f.from){setSaid({ok:false,text:w.need});return;}
+  if(f.to&&f.to<f.from){setSaid({ok:false,text:w.dates});return;}
+  const body={patientRef:patient.toLowerCase(),payerId:f.payer,policyRef:f.policy.trim(),memberRef:f.member.trim(),holderRef:null,coverageFrom:f.from,coverageTo:f.to||null,cardRef:null};
+  // The same press again is the same command: one key for one filled form.
+  const text=JSON.stringify(body),intent=kept.current?.body===text?kept.current:{key:newIntentKey(),body:text};kept.current=intent;
+  setBusy(true);setSaid(null);
+  const r=await postJson<unknown>("/api/insurance/proxy/coverage-create",body,intent.key);
+  setBusy(false);
+  if(r.ok){kept.current=null;setF(o=>({...o,policy:"",member:"",to:""}));setRound(n=>n+1);setSaid({ok:true,text:w.saved});return;}
+  if(r.error==="reception_cover_off"){setStopped(true);return;}
+  setSaid({ok:false,text:w.failed});
+ }
+ return <>
+  {patient&&<RecordedCover key={round} patientId={patient} lang={lang}/>}
+  {on?<div data-reception-cover-form="">
+   {!patient?<p className="cx-note" role="note">{w.after}</p>:insurers.length===0?<p className="cx-note" role="note">{w.none}</p>:<>
+    <div className="cx-fields" role="group" aria-label={w.title}>
+     <Field label={w.insurer+" *"}><select className="in" value={f.payer} aria-required="true" onChange={e=>set("payer")(e.target.value)} data-reception-cover-insurer><option value="">—</option>{insurers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+     <Field label={w.policy+" *"}><input className="in" maxLength={80} value={f.policy} aria-required="true" autoComplete="off" onChange={e=>set("policy")(e.target.value)} data-reception-cover-policy/></Field>
+     <Field label={w.member+" *"}><input className="in" maxLength={80} value={f.member} aria-required="true" autoComplete="off" onChange={e=>set("member")(e.target.value)} data-reception-cover-member/></Field>
+     <Field label={w.from+" *"}><DateInput className="in" type="date" value={f.from} aria-required="true" onChange={e=>set("from")(e.target.value)} data-reception-cover-from/></Field>
+     <Field label={w.to}><DateInput className="in" type="date" value={f.to} onChange={e=>set("to")(e.target.value)} data-reception-cover-to/></Field>
+    </div>
+    <button type="button" className="button-secondary" disabled={busy} onClick={()=>void save()} data-reception-cover-save><Check aria-hidden="true"/><span>{w.save}</span></button>
+    {said&&<p className="cx-note" role={said.ok?"status":"alert"} data-reception-cover-said={said.ok?"saved":"problem"}>{said.text}</p>}
+   </>}</div>
+  :<p className="cx-note" role="note" data-reception-insurance-desk>{stopped?w.off:lang==="fr"?"L’assureur, le numéro de carte et la date d’expiration sont enregistrés par le bureau des assurances. Envoyez-y le patient avec sa carte.":"The insurance desk records the insurer, the card number and the expiry date. Send the patient there with the card."}</p>}
  </>;
 }
 /** Today's visit of a patient whose record is known: the usual answers stand ready and one press sends them on. */
@@ -1716,13 +1769,14 @@ const STATUS_WORD=(t:T,s:string|null)=>s==="VERIFIED"?t.verified:s==="MERGED"?t.
 const statusTone=(s:string|null):"ok"|"warn"|"urg"=>s==="VERIFIED"?"ok":s==="MERGED"?"urg":"warn";
 /** Born, as drawn: the date, "40 years (estimated)" for an age-only record, "Unknown" when the record says neither; "—" when it could not be read. */
 const bornText=(t:T,p:{name:string|null;dob:string|null;age?:number|null})=>p.dob?dmy(p.dob):p.age!=null?fill(t.estAge,{n:String(p.age)}):p.name?t.unknownB:"—";
-/** The Health ID link from OHN (programmes): read only, never created here. Unreadable shows "—", never "Not linked". */
+/** The Health ID link from OHN (programmes): read only, never created here. Unreadable shows "—", never "Not linked". The desk reads it with its own
+ * right while the hospital's setting "Reception sees the patient's Health ID" is on; with it off the service answers shown:false, which is unreadable too. */
 type HealthIdLink=""|"LINKED"|"PROPOSED"|"NONE";
 const healthIdWord=(t:T,s:HealthIdLink)=>s==="LINKED"?t.linkedOhn:s==="PROPOSED"?t.proposed:s==="NONE"?t.notLinkedOhn:"";
 function useHealthIdLink(patientId:string):HealthIdLink{
  const may=useMayRead("healthIds");
- const {state}=useRead<{items:{status:string}[]}>(may?"/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId):null,0,(v):v is {items:{status:string}[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
- if(state.phase!=="ready")return "";
+ const {state}=useRead<{items:{status:string}[];shown?:boolean}>(may?"/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId):null,0,(v):v is {items:{status:string}[];shown?:boolean}=>!!v&&Array.isArray((v as {items?:unknown}).items));
+ if(state.phase!=="ready"||state.data.shown===false)return "";
  // Only the OHN link counts here. It stays in force until its removal is approved; a refused or ended one is no link.
  return state.data.items.some(x=>x.status==="LINKED"||x.status==="UNLINK_PROPOSED")?"LINKED":state.data.items.some(x=>x.status==="PROPOSED")?"PROPOSED":"NONE";
 }
@@ -1884,8 +1938,9 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const follow=useOpenFollowups(0);
  const idKey=rows.map(p=>p.patientId).filter(id=>!(id in hid)).slice(0,100).join(",");
  useEffect(()=>{let live=true;if(!idKey||!mayHid)return;
-  void getJson<{items?:{patientRef:string;healthId:string|null;status?:string}[]}>("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(idKey)).then(r=>{
-   if(!live)return;const m:Record<string,string>={},waits:Record<string,boolean>={};const read=r.ok&&Array.isArray(r.data?.items);for(const id of idKey.split(","))m[id]=read?"":"?";
+  void getJson<{items?:{patientRef:string;healthId:string|null;status?:string}[];shown?:boolean}>("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(idKey)).then(r=>{
+   // shown:false is the hospital's setting switched off for the desk: a dash, as for an answer that could not be read.
+   if(!live)return;const m:Record<string,string>={},waits:Record<string,boolean>={};const read=r.ok&&Array.isArray(r.data?.items)&&r.data?.shown!==false;for(const id of idKey.split(","))m[id]=read?"":"?";
    if(r.ok&&Array.isArray(r.data?.items))for(const x of r.data.items)if(x.healthId&&x.patientRef in m){m[x.patientRef]=x.healthId;waits[x.patientRef]=x.status!=="LINKED";}
    setHid(o=>({...o,...m}));setHidWaits(o=>({...o,...waits}));});
   return()=>{live=false;};},[idKey,mayHid]);
@@ -2705,6 +2760,13 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
 }
 
 /* ---------------- Reports ---------------- */
+const NEW_TODAY:Record<Lang,string>={en:"New patients registered today",fr:"Nouveaux patients enregistrés aujourd’hui"};
+const isRecentPage=(v:unknown):v is {items:{registeredAt?:string}[];nextCursor?:string|null}=>!!v&&typeof v==="object"&&Array.isArray((v as {items?:unknown}).items);
+/** How many of the newest records were registered on that hospital day: a number, or "N+" when the page read is full of that day and more follow. */
+export function registeredOn(page:{items:{registeredAt?:string}[];nextCursor?:string|null},day:string,timeZone?:string|null):number|string{
+ const n=page.items.filter(i=>!!i.registeredAt&&facilityDay(new Date(i.registeredAt),timeZone)===day).length;
+ return n>0&&n===page.items.length&&page.nextCursor?n+"+":n;
+}
 function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,list=todaysArrivals(ctx.day),ready=ctx.day.kind==="ready";
  const [tab,setTab]=useState<"a"|"q"|"p"|"r">("a");
@@ -2726,6 +2788,10 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const booked=bookedRaw&&typeof bookedRaw==="object"?Object.entries(bookedRaw).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[bookedBody?.bookedByServiceNames?.[k]?.[lang]||/* a service without a name reads as words, as in the list, never as its code */serviceName({resource_code:k},lang)||k,v] as [string,number]):null;
  const apptChart=<Chart key="ap" title={t.apptsToday} sub={t.byState}>{counts?<Donut rows={Object.entries(counts).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[apptWords(t)[k]??k,v] as [string,number])} label={t.apptsToday} t={t}/>:<Problem text={t.failed} t={t}/>}</Chart>;
  const tabs:["a"|"q"|"p"|"r",string][]=[["a",t.arrivals],["q",t.tQueue],["p",t.appointments],["r",t.tReg]];
+ // New patients registered today: counted in the newest records of the patient list (the read of the Patients page, 100 at most), on the hospital's
+ // own day. With more than 100 in one day the figure says "100+". The registry has no count by day; nothing is guessed.
+ const canRecords=ctx.can?.("M01")??false,recent=useRead<{items:{registeredAt?:string}[];nextCursor?:string|null}>(canRecords?"/api/registry/proxy/page?order=recent&limit=100":null,0,isRecentPage);
+ const newToday=recent.state.phase==="ready"?registeredOn(recent.state.data,facilityToday(),ctx.timeZone):null;
  const [pick,setPick]=useState<DocPick|null>(null),{toast,say}=useToast();   // the open print preview; the drawing's toast
  const docTable=(ids:string[])=><DocTable docs={docRows(ids)} t={t} lang={lang} onPreview={id=>setPick({id})}/>;
  /** Export: today's arrivals as a spreadsheet file, as drawn. The daily figures are exported from the daily report's own preview. */
@@ -2734,9 +2800,11 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const daily=(l:Lang):Sheet=>{const x=PL(l),fr=l==="fr",sheet:Sheet={title:docTitle("daily",l),file:slug("daily-report"),period:dmy(facilityToday()),report:true,head:fr?["Mesure","Nombre"]:["Measure","Number"],
   signs:["Réception · Reception","Chef de service · Head of department"],
   rows:[[x.kArrivals,String(fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length)??"—")],...(["toConfirm","atCashier","waiting","called","seen","removed"] as const).map(k=>[x[k],String(fig(dc?.byStage[STAGE_KEY[k]],list.filter(a=>stepOf(a)===k).length)??"—")]),
-   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)]]};
-  // On paper: the four figures of the day first, then where each arrival stands, as a table and as bars. The file keeps every row.
-  const figures=[0,7,8,9].map(i=>({label:sheet.rows[i][0],value:sheet.rows[i][1]})),stages=sheet.rows.slice(1,7);
+   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)],
+   // Only for a job that reads the patient list; a dash when the list could not be read (never taken for "none").
+   ...(canRecords?[[NEW_TODAY[l],newToday===null?"—":String(newToday)]]:[])]};
+  // On paper: the figures of the day first, then where each arrival stands, as a table and as bars. The file keeps every row.
+  const figures=[0,7,8,9,...(canRecords?[10]:[])].map(i=>({label:sheet.rows[i][0],value:sheet.rows[i][1]})),stages=sheet.rows.slice(1,7);
   return {...sheet,sections:[{type:"figures",items:figures},{type:"table",title:x.byStateTitle,columns:sheet.head,rows:stages},
    {type:"chart",title:x.byStateTitle,points:stages.map(([label,n])=>({label,value:n==="—"?null:Number(n)}))}]};};
  // The desk service answers today and the arrivals of the last seven days, nothing older: that is said, and no other period is offered.
@@ -2745,7 +2813,7 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const weekRows=(week??[]).map(d=>[dayWord(d.serviceDay,lang,{weekday:"long",day:"numeric",month:"long"}),String(d.arrivals)]);
  const report:ReportDoc={title:say2("Reception report","Rapport de la réception"),period:dayWord(facilityToday(),lang),before:week&&week.length>1?dayWord(week[week.length-2].serviceDay,lang):undefined,file:"reception-report",
   figures:[{key:"a",label:t.kArrivals,value:fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length),before:yesterday},{key:"s",label:t.seen,value:fig(dc?.byStage.SEEN,list.filter(a=>stepOf(a)==="seen").length)},
-   {key:"p",label:t.apptsToday,value:liveTotal},{key:"m",label:t.kMissed,value:counts?counts.NO_SHOW??0:null},{key:"v",label:t.kVerify,value:provN}],
+   {key:"p",label:t.apptsToday,value:liveTotal},{key:"m",label:t.kMissed,value:counts?counts.NO_SHOW??0:null},{key:"v",label:t.kVerify,value:provN},...(canRecords?[{key:"n",label:NEW_TODAY[lang],value:newToday}]:[])],
   charts:[{key:"state",title:t.byStateTitle,rows:stateRows(ctx.day,t)},...(counts?[{key:"appt",title:t.apptsToday,rows:Object.entries(counts).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[apptWords(t)[k]??k,v] as [string,number])}]:[]),...(booked?[{key:"booked",title:t.bookings+" ("+t.allDates+")",rows:booked}]:[])],
   detail:{title:say2("Arrivals, last 7 days","Arrivées, 7 derniers jours"),head:[t.date,t.arrivals],numeric:[1],rows:weekRows,total:weekRows.length?totalRow(weekRows,[1],lang):undefined,unread:ready?week?undefined:t.failed:ctx.why},
   notes:[say2("The desk service gives today and the arrivals of the last 7 days. Older days are not available on this page.","Le service d’accueil donne le jour présent et les arrivées des 7 derniers jours. Les jours plus anciens ne sont pas disponibles sur cette page.")]};

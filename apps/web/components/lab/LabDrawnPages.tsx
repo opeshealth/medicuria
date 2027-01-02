@@ -22,7 +22,7 @@ import {NOT_RELEASED,labUnreleased} from "../../lib/dashboards/doctor.mjs";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {LAB_REQUIRED,LAB_SECTIONS,LOCAL_CODE_SYSTEM,labSettingBody,labSettingProblems} from "../../lib/lab/settings";
 import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
-import {useLabRights,useLabViewer} from "./drawn/LabViewer";
+import {useLabRights,useLabViewer,useMayOrderLab} from "./drawn/LabViewer";
 import {QualityControl,Equipment} from "./drawn/LabQualityEquipment";
 import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
@@ -482,7 +482,7 @@ function Results({t}:{t:LabPageText}){
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
- const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();const may=useLabRights();
+ const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();const may=useLabRights(),mayOrderTests=useMayOrderLab();
  const escalate=async()=>{
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}
@@ -514,7 +514,9 @@ function Results({t}:{t:LabPageText}){
   {tab==="critical"&&<p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>}
   {tab==="critical"&&office&&<LastSweep/>}
   {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
-  <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}</div>
+  {/* "Results I am waiting for" is the list of the clinician who ordered the test: offered to those who may order (a doctor, a midwife, or a
+      laboratory person who holds lab:order), not to the laboratory bench, where it is always empty. */}
+  <div className={css.bar}>{(office||mayOrderTests===true)&&<button type="button" className={css.chip} aria-pressed={false} data-lab-awaited="" onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>}{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}</div>
   <Flow now={4}/>
   {!list?<ReadLine failed={failed} reload={reread}/>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="minmax(150px,250px) 1fr minmax(130px,180px) 130px minmax(130px,260px)">{[

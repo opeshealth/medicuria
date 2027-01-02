@@ -20,6 +20,9 @@ Produces hospital statistics, monthly activity reports for the ministry and mana
 
 - Services send their events to the report data at short intervals. Each figure shows its time.
 - The director's pages show approvals, money, activity, staff, quality and complaints.
+- The director's page opens only for the hospital director, the acting director and the deputy; the server sends any other job to its own home.
+- The home and Approvals also count what waits outside the approvals inbox, each with the page where it is decided: changes of settings, choices of a head of department, staff changes proposed by HR, monthly reports, account entries, erasure requests, evidence exports and recovery plans. A read the job has no right for is left out; one that failed says so. Not counted yet, for want of a list to read: access reviews and proposed deletions of a staff record.
+- An approval that moves money (refund, payroll, supplier's bill) is asked once in front before it is sent. The daily report can be printed for a past day. The paper of decisions holds the signed-in person's own decisions and is named "My decisions".
 - An announcement goes to the staff as a message. The director can name an acting director for some days, only one person at a time.
 - **All registers** leads the hospital director and the acting director to every register of the hospital, by department, with a search. It holds links only and no figure.
 - The statistician prepares the monthly report. The hospital director signs it before it leaves; the preparer cannot sign, unless the hospital switches `stat_report_needs_second_person` off. A signed report is never changed: a correction makes a new revision.

@@ -24,8 +24,8 @@ for src in sorted((ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/
         code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
 doc = set()
 # People who leave, and a staff record made by mistake, have a contract of their own (medicuria-m24-leaving-v1.yaml,
-# medicuria-m24-staff-removal-v1.yaml): the same rules for their routes, and no route written in two contracts.
-for own in ("medicuria-m24-leaving-v1.yaml", "medicuria-m24-staff-removal-v1.yaml"):
+# medicuria-m24-staff-removal-v1.yaml), and so has the stand-in of the director: the same rules for their routes, and no route written in two contracts.
+for own in ("medicuria-m24-leaving-v1.yaml", "medicuria-m24-staff-removal-v1.yaml", "medicuria-m24-stand-in-v1.yaml"):
     separate = yaml.safe_load((ROOT / "contracts/openapi" / own).read_text(encoding="utf-8"))
     assert separate["openapi"].startswith("3.1"), f"OpenAPI 3.1 expected in {own}"
     for path, item in separate["paths"].items():

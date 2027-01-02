@@ -115,7 +115,9 @@ How settings work: [configuration](../04-configuration.md).
 - Triage (M03) receives arrivals; appointments (M02) use the identity proof.
 - Consent (M32) receives consent still to be collected.
 - Death is told to the patient portal (M18) and to appointments (M02). Merges are told to the health programmes.
-- The national Health ID comes only from OHN, through the exchange of the [health programmes](health-programmes.md). Medicuria never invents one. The link is off by default.
+- The national Health ID comes only from OHN, through the exchange of the [health programmes](health-programmes.md). Medicuria never invents one. The link is off by default. The registration desk reads a Health ID the patient already has (patients list, patient panel, printed patient card) with its own narrow right `programmes:healthid:read` while `programmes.reception_reads_health_id` is on (the default, since 28 December 2026); it never searches, requests or links one. Written, not yet checked on the demo.
+- Verify identity starts with the document type and number typed at registration; the clerk compares them with the document in hand and confirms. Written, not yet checked on the demo.
+- Who records the insurance cover is the hospital's choice (`reception_records_cover`, off at the start, changed by two people in the control panel). Off: the insurance desk records it and the registration desk reads it and sends the patient there. On: on the visit of a registered patient paid by insurance, the desk fills in the insurer, the policy and member numbers and the dates, with its own narrow right `m20:cover_record_desk`. Written, not yet checked on the demo. On the form of a new patient the fields come only after the patient is registered (the cover needs the record).
 - Leads this path across modules: outpatient visit.
 
 ## Not built or not proven

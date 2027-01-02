@@ -8,6 +8,7 @@ import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {bi,checkForm,fieldLabel,type Lang,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {Bi,FieldDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import type {Ctx,Wire} from "../../../lib/identity-and-access/admin-it/bindings";
+import type {ActResult} from "../../../lib/identity-and-access/admin-it/bindings/shared";
 import {SAYS} from "../../../lib/identity-and-access/admin-it/refusals";
 import {refusal} from "../AccessFrame";
 import {showTime} from "../../../lib/facility-profile";
@@ -56,7 +57,7 @@ export function FormDialog({spec,lang,ctx,onClose,onDone}:{spec:FormSpec;lang:La
   if(bad){setError(say(bad));return;}
   setBusy(true);setError("");
   try{
-   const r=spec.row&&wire?await wire.run(spec.row,values,ctx):spec.create?await spec.create(values,ctx):{ok:false as const,code:"not_connected"};
+   const r:ActResult=spec.row&&wire?await wire.run(spec.row,values,ctx):spec.create?await spec.create(values,ctx):{ok:false as const,code:"not_connected"};
    // "nothing_changed" is this screen's own refusal (a correction with no changed field), said in the drawing's words.
    if(!r.ok){setError(r.code==="nothing_changed"?(lang==="fr"?"Aucun changement.":"Nothing was changed."):say(r.code));return;}
    if("shown" in r&&r.shown){setShown(r.shown);return;}

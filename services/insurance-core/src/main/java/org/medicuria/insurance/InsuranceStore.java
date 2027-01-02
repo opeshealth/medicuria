@@ -159,12 +159,17 @@ public class InsuranceStore{
   var r=rows(sql,args);if(r.size()!=1)throw new Problem("not_found");return r.get(0);
  }
  /** Common list query. The table, status column and order are fixed text from this class and never come from a request. */
- private List<Map<String,Object>> list(Actor a,String table,String statusColumn,String status,int lim,String orderBy){
+ private List<Map<String,Object>> list(Actor a,String table,String statusColumn,String status,int lim,String orderBy){return list(a,table,statusColumn,status,lim,0,orderBy);}
+ /** The same list from row {@code off} on (0 = the first rows), for a reader that takes it in parts; the order must name every row once. */
+ private List<Map<String,Object>> list(Actor a,String table,String statusColumn,String status,int lim,int off,String orderBy){
   a.require("m20:read");
+  int from=Math.max(0,Math.min(off,MAX_OFFSET));
   return scoped(a,()->status==null
-   ?rows("SELECT * FROM medicuria_insurance."+table+" WHERE cell_id=? AND facility_id=? ORDER BY "+orderBy+" LIMIT ?",a.cell(),a.facility(),limit(lim))
-   :rows("SELECT * FROM medicuria_insurance."+table+" WHERE cell_id=? AND facility_id=? AND "+statusColumn+"=? ORDER BY "+orderBy+" LIMIT ?",a.cell(),a.facility(),status,limit(lim)));
+   ?rows("SELECT * FROM medicuria_insurance."+table+" WHERE cell_id=? AND facility_id=? ORDER BY "+orderBy+" LIMIT ? OFFSET ?",a.cell(),a.facility(),limit(lim),from)
+   :rows("SELECT * FROM medicuria_insurance."+table+" WHERE cell_id=? AND facility_id=? AND "+statusColumn+"=? ORDER BY "+orderBy+" LIMIT ? OFFSET ?",a.cell(),a.facility(),status,limit(lim),from));
  }
+ /** The furthest row a list is read from in parts. */
+ private static final int MAX_OFFSET=100_000;
  public List<Map<String,Object>> payers(Actor a,int lim){return list(a,"payers","status",null,lim,"created_at DESC");}
  public List<Map<String,Object>> rules(Actor a,UUID payer){
   a.require("m20:read");
@@ -214,8 +219,10 @@ public class InsuranceStore{
  }
  /** Claims, newest first. share_waiting: the insurer's part could not be put on the bill yet and is tried again. insurer_part_minor: that part of the claimed
   * amount; null when the hospital recorded no percentage for the insurer. */
- public List<Map<String,Object>> claims(Actor a,String status,int lim){
-  var out=list(a,"claims","status",status,lim,"created_at DESC");
+ public List<Map<String,Object>> claims(Actor a,String status,int lim){return claims(a,status,lim,0);}
+ /** Claims, newest first, {@code lim} rows (at most 100) from row {@code off}: a reader takes every claim in parts. Two claims of one moment keep one order (id). */
+ public List<Map<String,Object>> claims(Actor a,String status,int lim,int off){
+  var out=list(a,"claims","status",status,lim,off,"created_at DESC,id");
   Set<String> waiting=scoped(a,()->new HashSet<>(jdbc.queryForList("SELECT claim_id::text FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING'",String.class,a.cell(),a.facility())));
   Map<String,java.math.BigDecimal> percents=new HashMap<>();
   scoped(a,()->jdbc.queryForList("SELECT id::text AS id,patient_share_percent AS percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND patient_share_percent IS NOT NULL",a.cell(),a.facility()))
@@ -437,17 +444,41 @@ public class InsuranceStore{
  /**
   * Records that a patient is insured, with policy and member numbers. Needs m20:coverage and an active insurer. The card number joins the request
   * fingerprint only when it is given, so earlier requests without it still match.
+  *
+  * <p>The registration desk records a cover with its own narrow right, m20:cover_record_desk, and only while the hospital's setting
+  * reception_records_cover is on (off at the start). Such a row is marked recorded_at_desk, and the database refuses the mark while the setting is off (V1303).
   */
  public Reply createCoverage(Actor a,UUID key,UUID patient,UUID payer,String policy,String member,String holder,LocalDate from,LocalDate to,String card){
-  a.require("m20:coverage");String cardRef=card==null||card.isBlank()?null:req(card.trim(),80,"invalid_card");
+  boolean desk=!a.permissions().contains("m20:coverage");
+  if(!a.permissions().contains("m20:coverage"))a.require("m20:cover_record_desk");
+  String cardRef=card==null||card.isBlank()?null:req(card.trim(),80,"invalid_card");
   id(patient);id(payer);req(policy,80,"invalid_policy");req(member,80,"invalid_member");
   if(from==null||(to!=null&&to.isBefore(from))||(holder!=null&&holder.length()>80))throw new Problem("invalid_dates");
   Map<String,Object> payload=new LinkedHashMap<>();payload.put("pt",patient);payload.put("py",payer);payload.put("po",policy);payload.put("m",member);payload.put("h",holder);payload.put("f",from);payload.put("t",to);if(cardRef!=null)payload.put("c",cardRef);
   return command(a,key,"coverage.create",payload,()->{
+   if(desk&&!deskRecordsCover(a))throw new Problem("reception_cover_off");
    payerActive(a,payer);UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_insurance.coverages(id,cell_id,facility_id,patient_ref,payer_id,policy_ref,member_ref,holder_ref,coverage_from,coverage_to,created_by,card_ref) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),patient,payer,policy,member,holder,from,to,a.id(),cardRef);
+   jdbc.update("INSERT INTO medicuria_insurance.coverages(id,cell_id,facility_id,patient_ref,payer_id,policy_ref,member_ref,holder_ref,coverage_from,coverage_to,created_by,card_ref,recorded_at_desk) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),patient,payer,policy,member,holder,from,to,a.id(),cardRef,desk);
    event(a,key,"COVERAGE",id,null,"ACTIVE",1,"create");return ok(201,id,"ACTIVE",1);
+  });
+ }
+ /** The hospital's setting "Reception records the patient's insurance cover" (reception_records_cover, V1303): the newest approved decision, else off. Call inside a scoped transaction. */
+ boolean deskRecordsCover(Actor a){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_insurance.reception_records_cover(?,?)",Boolean.class,a.cell(),a.facility()));
+ }
+ /**
+  * What the registration desk needs to record a cover: whether the hospital lets it ("recording"), and then the insurers in use, by id and name only.
+  * With the setting off the list is empty and the answer says so; it is no refusal, so the desk page simply keeps sending the patient to the insurance desk.
+  */
+ public Map<String,Object> deskInsurers(Actor a){
+  a.require("m20:cover_record_desk");
+  return scoped(a,()->{
+   Map<String,Object> m=new LinkedHashMap<>();
+   boolean on=deskRecordsCover(a);
+   m.put("recording",on);
+   m.put("items",on?rows("SELECT id,name FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND status='ACTIVE' ORDER BY name LIMIT 200",a.cell(),a.facility()):List.of());
+   return m;
   });
  }
  public Reply endCoverage(Actor a,UUID key,UUID coverage,long expected,LocalDate end){return endCoverage(a,key,coverage,expected,end,null);}

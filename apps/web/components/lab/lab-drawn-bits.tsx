@@ -12,7 +12,7 @@ import {facilityClockIn,facilityDay} from "../../lib/facility-format";
 import {facilityInstant,facilityZone} from "../../lib/facility-profile";
 import {s,useLab,type Row} from "./lab-kit";
 import {OperationsError,call} from "../../lib/facility-configuration/api";
-import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
+import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,readEveryPage,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
 import {pages as css} from "./lab-classes";
 
 export const cols=(c:string)=>({"--cols":c.replace(/(^| )1fr(?= |$)/g,"$1minmax(160px,1fr)")} as CSSProperties);// a free column is never squeezed to nothing
@@ -94,14 +94,19 @@ export function useLabStock():StoresRead&{reload:()=>void}{
  const load=useCallback(async()=>{
   try{
    // The hospital's own words for a laboratory item (setting m11.reagent_store_categories); the built-in list only when it cannot be read.
+   // The item list and the three stores reports are read to their last page (they take an offset), so a long shelf is whole; a list that
+   // could not be read to its end still marks the shelf as partial (labShelf).
+   const pages=(route:string)=>readEveryPage(offset=>call<Row[]>(route+"limit="+STORES_READ_LIMIT+"&offset="+offset));
    const [chosen,items,all,warned,reorder]=await Promise.all([
     readLabSettings(),
-    call<Row[]>("M22/items?limit="+STORES_READ_LIMIT),
-    call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT+"&withinDays="+ALL_DATED_LOTS_DAYS),
-    call<Row[]>("M22/stores/reports/expiry?limit="+STORES_READ_LIMIT),
-    call<Row[]>("M22/stores/reports/reorder?limit="+STORES_READ_LIMIT).catch(()=>null),
+    pages("M22/items?"),
+    pages("M22/stores/reports/expiry?withinDays="+ALL_DATED_LOTS_DAYS+"&"),
+    pages("M22/stores/reports/expiry?"),
+    pages("M22/stores/reports/reorder?").catch(()=>null),
    ]);
-   setState({...labShelf(items,all,warned,reorder,labMarker(chosen?.reagentStoreCategories)),problem:null});
+   // Low stock is known only from a reorder report read to its end; warned lots not read to their end only leave some lots unmarked as expiring, which the partial note covers.
+   const shelf=labShelf(items.rows,all.rows,warned.rows,reorder?.complete?reorder.rows:null,labMarker(chosen?.reagentStoreCategories),all.complete&&warned.complete,items.complete);
+   setState({...shelf,partial:shelf.partial||!items.complete||!all.complete||!warned.complete,problem:null});
   }catch(e){const problem=stockProblem(e instanceof OperationsError?e.status:0);setState(prev=>({...prev,problem}));}
  },[]);
  useEffect(()=>{void load();},[load]);

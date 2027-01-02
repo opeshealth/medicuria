@@ -131,5 +131,5 @@ test("the definitions ask only for what the proxy lets through",()=>{
  const paged=new RegExp(/const pagedLists=\/(.+)\/;/.exec(route)[1].replace(/\\\//g,"/"));
  for(const p of ["M22/stores/office/items-overview","M22/stores/office/batch-reconciliation","M22/stores/office/stores-bins","M22/stores/office/ledger","M22/stores/reports/reorder","M22/stores/reports/expiry","M21/procurement/office/suppliers","M21/procurement/office/receipts","M21/procurement/office/orders"])assert.ok(paged.test(p),p);
  const ids=[...def.matchAll(/\{id:"([a-z-]+)",title:\["/g)].map(m=>m[1]).filter(x=>x!=="stores");
- assert.equal(new Set(ids).size,12);for(const m of def.matchAll(/ref:"([^"]+)"/g))assert.match(m[1],/^[A-Z]{2,6}$/);
+ assert.equal(new Set(ids).size,13);/* the twelve lists and the applied opening stock file (V1870) */for(const m of def.matchAll(/ref:"([^"]+)"/g))assert.match(m[1],/^[A-Z]{2,6}$/);
 });

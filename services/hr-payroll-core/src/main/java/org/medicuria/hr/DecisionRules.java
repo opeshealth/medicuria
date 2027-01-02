@@ -1,6 +1,7 @@
 package org.medicuria.hr;
 
 import java.util.Collection;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,18 @@ final class DecisionRules {
  /** Who reads and treats a blood exposure report: a colleague's health matter, so the medical director is shipped and a change needs two people. */
  static final SettingSpec EXPOSURE=SettingSpec.governedChoice("exposure_report_reader","Who reads and treats blood exposure reports of staff",
   "Qui lit et prend en charge les déclarations d’exposition au sang du personnel","MEDICAL_DIRECTOR","MEDICAL_DIRECTOR|HR|EITHER");
- static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE,STAFF_LEAVE,EXPOSURE);
+ private static final String LEADER="(DIRECTOR|HR|ADMINISTRATOR|MEDICAL_DIRECTOR)";
+ /**
+  * The leaders who decide staff changes: dated changes of a file, a new staff record, the removal of a record, a resignation or a transfer asked for.
+  * The hospital picks one or more (owner, 28 December 2026). The director and the HR manager are shipped: they hold the approval today.
+  */
+ static final SettingSpec STAFF_CHANGES=SettingSpec.text("staff_change_approvers","Leaders who approve staff changes and new staff records",
+  "Responsables qui approuvent les changements de personnel et les nouvelles fiches","DIRECTOR,HR",2,44,LEADER+"(,"+LEADER+"){0,3}");
+ /** The tiles at the top of the director's home, in the order they stand. It opens no figure: a tile the person has no right for stays away. */
+ private static final String TILE="(WAITING|CASH_YESTERDAY|BEDS|SAFETY)";
+ static final SettingSpec DIRECTOR_TILES=SettingSpec.text("director_home_tiles","Figures at the top of the director's home, in order",
+  "Chiffres en haut de l’accueil du directeur, dans l’ordre","WAITING,CASH_YESTERDAY,BEDS,SAFETY",4,34,TILE+"(,"+TILE+"){0,3}");
+ static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE,STAFF_LEAVE,EXPOSURE,STAFF_CHANGES,DIRECTOR_TILES);
 
  private static boolean treats(String choice,Actor a){
   boolean medical=a.has(Perm.EXPOSURE_TREAT)&&!"HR".equals(choice),hr=a.approvesAsHr()&&!"MEDICAL_DIRECTOR".equals(choice);
@@ -46,7 +58,40 @@ final class DecisionRules {
   */
  static void noOwnGain(Db db,Actor a,SettingSpec s,Object value){
   if(s==EXPOSURE&&treats((String)value,a)&&!treatsExposures(db,a))throw new Violation("own_access_forbidden");
+  if(s==STAFF_CHANGES&&picked((String)value).stream().anyMatch(a.leaderJobs()::contains)&&staffChangeJob(db,a).isEmpty())throw new Violation("own_access_forbidden");
   if("hr_occupational_health_visible_to_hr".equals(s.key())&&value instanceof Number n&&n.longValue()!=0&&a.humanResources()&&!db.confidentialAllowed(a))throw new Violation("own_access_forbidden");
+ }
+
+ // ---------------------------------------------------------------- staff changes, and who stands in for the director (V1571)
+ /** The decisions a stand-in can be named for in this service. */
+ static final List<String> STAND_IN_DECISIONS=List.of("STAFF_CHANGES","LEAVE");
+ private static Set<String> picked(String value){return new java.util.LinkedHashSet<>(Arrays.asList(value.split(",")));}
+ /** The caller stands in for the director now. Asked at every decision, so the right ends with the period. */
+ private static boolean standsIn(Db db,String decision){
+  return Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT medicuria_hr.stands_in_for_director(?)",Boolean.class,decision));
+ }
+ /** For which of the jobs the hospital picked the caller decides a staff change; empty when for none. Inside the scope. The database works it out again. */
+ static Optional<String> staffChangeJob(Db db,Actor a){
+  Set<String> picked=picked(choice(db,STAFF_CHANGES)),held=a.leaderJobs();
+  Optional<String> own=picked.stream().filter(held::contains).findFirst();
+  return own.isPresent()||!picked.contains("DIRECTOR")||!standsIn(db,"STAFF_CHANGES")?own:Optional.of("STAND_IN");
+ }
+ static boolean decidesStaffChanges(Db db,Actor a){return staffChangeJob(db,a).isPresent();}
+ /** Returns the job the decision is taken for, for its audit record; refuses with a detail that says that the hospital picks the leaders. */
+ static String requireStaffChanges(Db db,Actor a){
+  return staffChangeJob(db,a).orElseThrow(()->new Violation("permission_denied",List.of("STAFF_CHANGE_APPROVERS")));
+ }
+ /** Where a leader without the pages of Human Resources reads and decides what waits for them. */
+ static final String WAITING_PAGE="/workforce/hr/waiting";
+ /** Tells the leaders the hospital picked that a staff change waits, and whoever stands in for the director. {@code link} is the page of Human Resources. */
+ static void askForStaffChange(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,UUID request,String link){
+  Set<String> picked=picked(choice(db,STAFF_CHANGES));
+  for(String j:picked){Job job=Job.valueOf(j);DecisionNotices.ask(db,a,cmd,what,request,job==Job.HR||job==Job.DIRECTOR?link:WAITING_PAGE,EnumSet.of(job));}
+  if(picked.contains("DIRECTOR"))askStandIns(db,a,cmd,what,"STAFF_CHANGES");
+ }
+ private static void askStandIns(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,String decision){
+  for(var r:db.rows("SELECT user_ref FROM medicuria_hr.director_stand_ins WHERE ended_at IS NULL AND clock_timestamp()>=begins_at AND clock_timestamp()<ends_at AND ?=ANY(decisions)",decision))
+   if(!a.id().equals(r.get("userRef")))DecisionNotices.askPerson(db,a,cmd,what,(UUID)r.get("userRef"),WAITING_PAGE);
  }
 
  /** The steps of the staff records register that are decisions about recruitment; every other step keeps its own right. */
@@ -64,11 +109,16 @@ final class DecisionRules {
  /** Tells whoever decides this leave that it waits: the head by name, else the director and Human Resources. {@code asker} never decides and is not told. */
  static void askForLeave(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,UUID request,Object staff,Object department){
   String link="/workforce/hr/list/leave/"+request;
-  if(DepartmentService.posts(db,a).containsKey(String.valueOf(staff))){DecisionNotices.ask(db,a,cmd,what,request,link,jobs(choice(db,HEAD_LEAVE)));return;}
+  if(DepartmentService.posts(db,a).containsKey(String.valueOf(staff))){askLeave(db,a,cmd,what,request,link,jobs(choice(db,HEAD_LEAVE)));return;}
   if(!"HEAD".equals(choice(db,STAFF_LEAVE))){DecisionNotices.ask(db,a,cmd,what,request,link,EnumSet.of(Job.HR));return;}
   Optional<UUID> head=DepartmentService.leadAccount(db,department);
   if(head.isPresent()&&!head.get().equals(a.id()))DecisionNotices.askPerson(db,a,cmd,what,head.get(),link);
-  else DecisionNotices.ask(db,a,cmd,what,request,link,head.isPresent()?EnumSet.of(Job.HR):EnumSet.of(Job.DIRECTOR,Job.HR));
+  else askLeave(db,a,cmd,what,request,link,head.isPresent()?EnumSet.of(Job.HR):EnumSet.of(Job.DIRECTOR,Job.HR));
+ }
+ /** Where the director is asked about leave, whoever stands in for them is asked too. */
+ private static void askLeave(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,UUID request,String link,Collection<Job> jobs){
+  DecisionNotices.ask(db,a,cmd,what,request,link,jobs);
+  if(jobs.contains(Job.DIRECTOR))askStandIns(db,a,cmd,what,"LEAVE");
  }
  /** The director's side is the narrow right m24:recruitment_decide; the side of Human Resources is m24:staff_approve. */
  static boolean decidesRecruitment(Db db,Actor a){return allowed(choice(db,RECRUITMENT),a.has(Perm.RECRUITMENT_DECIDE),a.approvesAsHr());}
@@ -76,8 +126,8 @@ final class DecisionRules {
   // the detail tells the refused person whom the hospital has chosen
   if(!decidesRecruitment(db,a))throw new Violation("permission_denied",List.of("RECRUITMENT_APPROVER_"+choice(db,RECRUITMENT)));
  }
- /** The director's side is m24:department_head_manage. Over the leave of other staff it counts only where no head can answer (leaveRight). */
- static boolean decidesHeadLeave(Db db,Actor a){return allowed(choice(db,HEAD_LEAVE),a.has(Perm.DEPARTMENT_HEAD_MANAGE),a.has(Perm.LEAVE_DECIDE));}
+ /** The director's side is m24:department_head_manage, or standing in for the director. Over the leave of other staff it counts only where no head can answer (leaveRight). */
+ private static boolean directorForLeave(Db db,Actor a){return a.has(Perm.DEPARTMENT_HEAD_MANAGE)||standsIn(db,"LEAVE");}
  /**
   * Whose leave the caller decides, worked out once for a whole list. Leading a department is a relationship to that department only, so it opens
   * no other leave. Whether the leave is the caller's own, or was asked by the caller, is checked beside it and is never a setting.
@@ -91,8 +141,8 @@ final class DecisionRules {
   boolean none(){return !heads&&!all&&desks.mine().isEmpty()&&!(director&&!desks.withoutHead().isEmpty());}
  }
  static LeaveRight leaveRight(Db db,Actor a){
-  boolean byHead="HEAD".equals(choice(db,STAFF_LEAVE));
-  return new LeaveRight(DepartmentService.posts(db,a),decidesHeadLeave(db,a),a.has(Perm.LEAVE_DECIDE),byHead&&a.has(Perm.DEPARTMENT_HEAD_MANAGE),
+  boolean byHead="HEAD".equals(choice(db,STAFF_LEAVE)),director=directorForLeave(db,a);
+  return new LeaveRight(DepartmentService.posts(db,a),allowed(choice(db,HEAD_LEAVE),director,a.has(Perm.LEAVE_DECIDE)),a.has(Perm.LEAVE_DECIDE),byHead&&director,
    byHead?DepartmentService.leaveDesks(db,a):new DepartmentService.LeaveDesks(Set.of(),Set.of()));
  }
  /** Refuses with a detail that says whom the hospital has chosen. A file the caller cannot see gives no department, so only Human Resources passes. */

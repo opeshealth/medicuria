@@ -21,10 +21,12 @@ export const reviewForm=async()=>{
 export const REVIEWS:Binding={
  read:()=>grantList("grants"),
  map:(r,ctx)=>row(s(r.actor_id),r.active?"OPEN":"CLOSED",
-  {who:ctx.who(r.actor_id),grant:arr(r.permissions).map(x=>word(ctx.lang,x)).join(", "),used:ctx.lang==="fr"?"Non enregistré":"Not recorded",due:dateOnly(r.shift_until,ctx.lang)},
+  {who:ctx.who(r.actor_id),grant:arr(r.permissions).map(x=>word(ctx.lang,x)).join(", "),used:"",due:dateOnly(r.shift_until,ctx.lang)},
   {short:{grant:permissionCount(arr(r.permissions).length)},title:ctx.who(r.actor_id),at:s(r.shift_until),
    log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Accès retiré":"Access removed",
      note:s(r.revocation_reason)||undefined}]:[]}),
+ /* No read says when an access was last used: the drawn column "Last used" would be the same words on every line, so the list does not show it. */
+ columns:["who","grant","due"],
  why:["The list shows the access held today. Removing an access works at once.",
   "La liste montre l’accès détenu aujourd’hui. Retirer un accès agit tout de suite."],
  acts:{revoke:{about:["This removes the whole access of this person now, not one permission.","Ceci retire maintenant tout l’accès de cette personne, pas une seule permission."],

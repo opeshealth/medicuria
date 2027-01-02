@@ -2,7 +2,8 @@
  * One page of the director's workspace (drawing 12). Delegation: who acts for the director, and from when to when.
  */
 import {Check,Clock,Plus,Printer,X} from "lucide-react";
-import {Btn,DocTable,Empty,Head,NcTable,Pill,Table} from "../../dashboards/dw/dw";
+import {StandIns} from "../../hr/StandIns";
+import {Btn,Card,DocTable,Empty,Head,NcTable,Pill,Table} from "../../dashboards/dw/dw";
 import {Busy} from "../../statistics/ui";
 import dirCss from "./director.module.css";
 import {PAGE,type DRow,dmy,addDays,govPost} from "./shared";
@@ -54,5 +55,7 @@ export function delegationPage(w:Director){
        <Btn icon={Printer} label={tr("Letter","Lettre")}
         onClick={()=>letter(x)}/>
   </span>]}))}/>)
-   :<NcTable cols={delCols} why={tr("The acting directors could not be read.","Les intérimaires n’ont pas pu être lus.")}/>}</div></>;
+   :<NcTable cols={delCols} why={tr("The acting directors could not be read.","Les intérimaires n’ont pas pu être lus.")}/>}</div>
+  {/* Staff changes and leave are decided in Human Resources, which keeps its own stand-in (V1571). */}
+  {role==="director"&&<Card title={tr("Staff changes and leave","Changements de personnel et congés")} id="dr-stand-in"><StandIns locale={L==="fr"?"fr":"en"}/></Card>}</>;
 }

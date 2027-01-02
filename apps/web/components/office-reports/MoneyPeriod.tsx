@@ -9,7 +9,7 @@ import {Banknote,CalendarDays,PiggyBank,ReceiptText} from "lucide-react";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {showDate} from "../../lib/facility-profile";
 import {byMonth,moneyDays,moneyOfPeriod,type DayMoney} from "../../lib/office-reports/figures";
-import {daysIn} from "../statistics/periods";
+import {daysIn,type Range} from "../statistics/periods";
 import {useBilling} from "../billing-and-cashier/ui";
 import {useFmt,useGet} from "../billing-and-cashier/cx/data";
 import {Chart,Cols} from "../billing-and-cashier/cx/Kit";
@@ -22,7 +22,7 @@ const DAILY=62;
 const monthName=(k:string,lang:Lang)=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(k+"-15T12:00:00Z"));
 
 /** node: what the page shows; sheet: the figures of every currency in one table, for the page's own Print and Export buttons. */
-export function useMoneyPeriod():{node:ReactNode;sheet:Sheet;period:string;lang:Lang}{
+export function useMoneyPeriod():{node:ReactNode;sheet:Sheet;period:string;lang:Lang;/** The chosen days, for the other figures of the page; null while the two dates do not make a period. */range:Range|null}{
  const {digits,currencyName,lang:l}=useBilling(),lang:Lang=l==="fr"?"fr":"en",fr=lang==="fr",w=OW[lang],f=useFmt();
  const period=useOfficePeriod("month"),{range,today}=period,ask=range?moneyDays(range,today):null;
  const read=useGet<unknown>(ask?"payments/totals":null,{days:ask?.days});
@@ -59,5 +59,5 @@ export function useMoneyPeriod():{node:ReactNode;sheet:Sheet;period:string;lang:
      <SheetCard sheet={s} period={words} lang={lang} bare={parts.length===1}><p className="fnote">{NOTE}</p></SheetCard>
     </div>;})}
  </section>;
- return {node,sheet,period:words,lang};
+ return {node,sheet,period:words,lang,range};
 }

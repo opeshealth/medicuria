@@ -41,7 +41,7 @@ const LESS:Record<string,[string,string]>={LOW_STOCK:["Low stock","Stock bas"],P
 const keyOf=(r:Row)=>s(r.orderRef).toLowerCase();
 
 export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,label}:{/** The line that was pressed. */first:Row;/** The queue as it was read. */rows:Row[];med:MedicineNames;sameNote?:ReactNode;
- /** Opens the step-by-step form of one line. */onStepByStep:(r:Row)=>void;/** Something was given: the page reads its list again. */onChanged:()=>void;/** The label of one supply, to print. */label:(dispenseId:string,close:()=>void)=>ReactNode}){
+ /** Opens the step-by-step form of one line. */onStepByStep:(r:Row)=>void;/** Something was given: the page reads its list again. */onChanged:()=>void;/** The labels of the supplies just made, to print in one job (one label on each sheet). */label:(dispenseIds:string[],close:()=>void)=>ReactNode}){
  const {lang,say}=useSay();const {get,post,busy,toast}=useIo();const technician=useContext(PharmacyTechnician);
  const patientRef=s(first.patientRef).toLowerCase();
  // Nothing is given while the patient has no name on this screen.
@@ -75,7 +75,7 @@ export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,la
  const [err,setErr]=useState(""),[lineErr,setLineErr]=useState<Record<string,string>>({});
  // The supplies made on this sheet: a line that stopped goes on with its own supply, and a line that was given offers its label.
  const made=useRef<Record<string,string>>({}),reviewCmd=useRef<Record<string,string>>({});
- const [given,setGiven]=useState<Record<string,string>>({}),[labelFor,setLabelFor]=useState("");
+ const [given,setGiven]=useState<Record<string,string>>({}),[labelFor,setLabelFor]=useState<string[]>([]);
  const today=facilityToday();
  const rulesRead=Array.isArray(rules)&&Array.isArray(controls);
  // Setting TECHNICIAN_MAY_DISPENSE, on unless the hospital switched it off.
@@ -130,7 +130,7 @@ export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,la
  /** Gives the named lines one after the other and stops at the first one the service refuses; what was given stays given. */
  const run=async(which:string[])=>{
   setErr("");const no=missing();if(no)return setErr(no);
-  const other=to!=="The patient";let firstLabel="",count=0;
+  const other=to!=="The patient";let count=0;const labels:string[]=[];
   for(const k of which){
    const l=lineOf(k);
    if(!l.open||l.block||l.wrong){setLineErr(e=>({...e,[k]:sheetWords(l.block||l.wrong||"unavailable",lang)}));break;}
@@ -150,10 +150,10 @@ export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,la
     handover:{recipientRef:to,recipientCheckCode:idc,instructionsAcknowledged:ack,collectedBy:other?to==="Ward nurse"?"WARD_STAFF":"RELATIVE":"PATIENT",recipientName:other?who.trim()||null:null,recipientPhone:other?phone.trim()||null:null}});
    if(r.dispenseId)made.current[k]=r.dispenseId;
    if(!r.done){setLineErr(e=>({...e,[k]:sheetWords(r.reason,lang)||refusalWords(r.reason,lang)}));break;}
-   count++;const id=r.dispenseId;setGiven(g=>({...g,[k]:id}));if(!firstLabel)firstLabel=id;
+   count++;const id=r.dispenseId;setGiven(g=>({...g,[k]:id}));labels.push(id);
   }
   setTick(n=>n+1);onChanged();
-  if(count){toast(count>1?say(`${count} medicines handed over`,`${count} médicaments remis`):say("Handed over","Remis"));setLabelFor(firstLabel);}
+  if(count){toast(count>1?say(`${count} medicines handed over`,`${count} médicaments remis`):say("Handed over","Remis"));setLabelFor(labels);}
  };
 
  const working=say("Working…","En cours…");
@@ -191,7 +191,7 @@ export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,la
     <span className={css.rowActions}>
      {l.open&&!l.block&&<label className={css.f} style={{width:96}}>{say("Quantity","Quantité")}<input type="number" min={0} max={Number(l.owed)||undefined} value={l.quantity} onChange={e=>{const v=e.target.value;setQtys(x=>({...x,[l.k]:v}));setLineErr(x=>({...x,[l.k]:""}));}}/></label>}
      {l.open&&!l.block&&<B icon={Pill} primary off={nameHold||(busy&&working)||(l.wrong&&l.wrong!=="partial_reason"&&sheetWords(l.wrong,lang))} onClick={()=>void run([l.k])}>{say("Dispense","Dispenser")}</B>}
-     {given[l.k]?<B icon={Printer} onClick={()=>setLabelFor(given[l.k])}>{say("Label","Étiquette")}</B>
+     {given[l.k]?<B icon={Printer} onClick={()=>setLabelFor([given[l.k]])}>{say("Label","Étiquette")}</B>
       :l.open?(!l.block||!isWaiting(l.block))&&<B icon={ClipboardCheck} off={busy&&working} onClick={()=>onStepByStep(l.row)}>{say("Step by step","Pas à pas")}</B>
       :<B icon={ClipboardCheck} primary off={busy&&working} onClick={()=>onStepByStep(l.row)}>{say(...actWord(l.row))}</B>}
     </span></div>;})}
@@ -208,6 +208,6 @@ export function DispenseSheet({first,rows,med,sameNote,onStepByStep,onChanged,la
    {checks&&!checks.length&&<><Note tone="warn" icon={AlertTriangle}>{refusalWords("recipient_checks_not_configured",lang)}</Note><FirstDayLink lang={lang}/></>}
    <Check label={say("Instructions explained to the patient","Instructions expliquées au patient")} checked={ack} onChange={on=>{setAck(on);setErr("");}}/>
    <Ok err={err} icon={CheckCheck} off={allOff} onClick={()=>void run(ready.map(l=>l.k))}>{ready.length>1?say(`Dispense all ${ready.length} and print labels`,`Dispenser les ${ready.length} et imprimer les étiquettes`):say("Dispense and print label","Dispenser et imprimer l’étiquette")}</Ok></>}
-  {labelFor&&label(labelFor,()=>setLabelFor(""))}
+  {labelFor.length>0&&label(labelFor,()=>setLabelFor([]))}
  </div>;
 }

@@ -288,6 +288,77 @@ public class BillingConfigService {
   }
  }
 
+ // ------------------------------------------------------------------ the words of an item in use (V1890)
+ /**
+  * POST price-list/items/{key}/change: proposes new words for a price list item in use: its name, its French name, its group and its unit. Needs
+  * m19:config, as a proposed price does (and the finance manager's setting of it). Nothing changes yet: another person decides
+  * ({@link #decideItemChange}). One change per item waits at a time (409 item_change_waiting); the same words as now are 409 nothing_changed.
+  */
+ public Map<String,Object> proposeItemChange(Cmd c,String code,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:config");
+  Body b=Body.of(raw,"description","descriptionFr","category","unit");
+  String name=b.text("description",240),fr=b.optText("descriptionFr",240);
+  String cat=oneOf(b.optText("category",16),PriceListSql.GROUPS,"invalid_category"),unit=oneOf(b.optText("unit",16),PriceListSql.UNITS,"invalid_unit");
+  return core.command(c,BillingCore.fingerprint("charge-code.change","code",code,"body",new TreeMap<>(raw)),()->{
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_propose_price"))throw BillingException.denied("finance_manager_propose_off");
+   List<Map<String,Object>> now=core.jdbc.queryForList("SELECT description,description_fr,category,unit,status FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code=? FOR UPDATE",a.cell(),a.facility(),code);
+   if(now.isEmpty())throw BillingException.notFound("not_found");
+   Map<String,Object> cur=now.getFirst();
+   if(!"ACTIVE".equals(cur.get("status")))throw BillingException.conflict("invalid_state");
+   if(name.equals(cur.get("description"))&&Objects.equals(fr,cur.get("description_fr"))&&Objects.equals(cat,cur.get("category"))&&Objects.equals(unit,cur.get("unit")))throw BillingException.conflict("nothing_changed");
+   if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_charge_code_changes WHERE cell_id=? AND facility_id=? AND code=? AND status='PROPOSED')",Boolean.class,a.cell(),a.facility(),code)))
+    throw BillingException.conflict("item_change_waiting");
+   UUID id=UUID.randomUUID();
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_charge_code_changes(cell_id,facility_id,change_id,code,description,description_fr,category,unit,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,code,name,fr,cat,unit,a.actor());
+   core.event(c,"CONFIG_m19_charge_code_changes",id,"PROPOSED",null,"PROPOSED",null,Map.of("code",code));
+   return Map.of("changeId",id.toString(),"chargeCode",code,"status","PROPOSED");
+  });
+ }
+ /**
+  * POST price-list/item-changes/{id}/decision: decision APPROVE or REFUSE (REFUSE with a reason). Decided with the rights of a price (m19:config_approve
+  * or m19:price_approve) and by another person than the proposer, unless the hospital lets one person decide a price (price_needs_second_person = 0;
+  * PostgreSQL stamps and checks the same rule, V1890). On approval the charge code takes the new words in the same transaction.
+  */
+ public Map<String,Object> decideItemChange(Cmd c,UUID id,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();requireDecider(a,PRICES);
+  Body b=Body.of(raw,"decision","reason");
+  String decision=b.text("decision",8),reason=b.optText("reason",240);
+  if(!List.of("APPROVE","REFUSE").contains(decision))throw BillingException.bad("invalid_decision");
+  boolean approve="APPROVE".equals(decision);
+  if(approve&&reason!=null)throw BillingException.bad("invalid_reason");
+  if(!approve&&reason==null)throw BillingException.bad("reason_required");
+  return core.command(c,BillingCore.fingerprint("charge-code.change.decide","id",id,"body",new TreeMap<>(raw)),()->{
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_charge_code_changes WHERE cell_id=? AND facility_id=? AND change_id=? FOR UPDATE",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw BillingException.notFound("not_found");
+   Map<String,Object> row=rows.getFirst();String code=String.valueOf(row.get("code"));
+   if(!"PROPOSED".equals(row.get("status")))throw BillingException.conflict("invalid_state");
+   // The proposer approves only where the hospital lets one person decide a price; refusing one's own proposal follows the rule of a refused price.
+   boolean alone=a.actor().equals(row.get("created_by"));
+   if(alone&&(approve||!a.permissions().contains("m19:config_approve"))&&!oneMayDecide(core,a,PRICES))throw BillingException.denied("maker_checker_violation");
+   String to=approve?"APPROVED":"REFUSED";
+   if(core.jdbc.update("UPDATE medicuria_operations.m19_charge_code_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),refusal_reason=? WHERE cell_id=? AND facility_id=? AND change_id=? AND status='PROPOSED'",
+    to,a.actor(),reason,a.cell(),a.facility(),id)!=1)throw BillingException.conflict("invalid_state");
+   if(approve){
+    if(core.jdbc.update("UPDATE medicuria_operations.m19_charge_codes SET description=?,description_fr=?,category=?,unit=? WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",
+     row.get("description"),row.get("description_fr"),row.get("category"),row.get("unit"),a.cell(),a.facility(),code)!=1)throw BillingException.conflict("charge_code_not_active");
+    core.jdbc.update("UPDATE medicuria_operations.m19_charge_code_changes SET applied_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND change_id=?",a.cell(),a.facility(),id);
+   }
+   core.event(c,"CONFIG_m19_charge_code_changes",id,to,"PROPOSED",to,null,Map.of("code",code));
+   if(alone)core.event(c,"CONFIG_m19_charge_code_changes",id,"PRICE_DECIDED_WITHOUT_SECOND_PERSON","PROPOSED",to,null,Map.of("code",code));
+   return Map.of("changeId",id.toString(),"chargeCode",code,"status",to);
+  });
+ }
+ /** GET price-list/item-changes: every item change that waits for a decision (one an item at most, so never cut), each with the words in use now and whether the reader proposed it. Needs m19:read. */
+ public List<Map<String,Object>> itemChanges(OperationWorkflow.Actor a){
+  a.require("m19:read");
+  return core.scoped(a,()->{boolean own=oneMayDecide(core,a,PRICES);return core.jdbc.queryForList("SELECT g.change_id AS \"changeId\",g.code AS \"chargeCode\",g.description,g.description_fr AS \"descriptionFr\","+
+   "g.category,g.unit,g.status,g.created_by AS \"proposedBy\",to_char(g.created_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"proposedAt\",cc.description AS \"currentDescription\",cc.description_fr AS \"currentDescriptionFr\","+
+   "cc.category AS \"currentCategory\",cc.unit AS \"currentUnit\" FROM medicuria_operations.m19_charge_code_changes g JOIN medicuria_operations.m19_charge_codes cc ON cc.cell_id=g.cell_id AND cc.facility_id=g.facility_id AND cc.code=g.code "+
+   "WHERE g.cell_id=? AND g.facility_id=? AND g.status='PROPOSED' ORDER BY g.created_at,g.change_id",a.cell(),a.facility())
+   .stream().map(r->{Map<String,Object> m=new LinkedHashMap<>(r);m.put("proposedByMe",a.actor().equals(r.get("proposedBy")));m.put("ownDecisionAllowed",own);return m;}).toList();});
+ }
+
  /** Every entry of one kind of configuration, drafts and retired ones included, with whether the caller proposed it. Needs m19:read. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
   Kind k=kind(kindName);a.require("m19:read");

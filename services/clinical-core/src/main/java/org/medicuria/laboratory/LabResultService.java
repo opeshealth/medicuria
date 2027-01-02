@@ -42,7 +42,11 @@ public final class LabResultService {
 
  public LabResultService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
- public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode, String paperSheet) {
+ public record Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode, String paperSheet, String manualQcReason) {
+  /** Entry without the reason for typing by hand after a failed control (lab.manualEntryWhenQcFailed, V1643): null here. */
+  public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode, String paperSheet) {
+   this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, analyzerCode, paperSheet, null);
+  }
   /** Entry typed directly: {@code paperSheet} is the number of the paper sheet a person copied it from (V1398), null here. */
   public Entry(String testCode, String analyteCode, String valueKind, String value, String unit, String methodCode, Instant observedAt, String analyzerCode) {
    this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, analyzerCode, null);
@@ -73,7 +77,9 @@ public final class LabResultService {
  private static String digestOf(String op, String scope, Entry e, String extra) {
   return digest(op, scope, e.testCode(), e.analyteCode(), e.valueKind(), e.value(), String.valueOf(e.unit()), String.valueOf(e.methodCode()), e.observedAt().toString(), String.valueOf(e.analyzerCode()),
    // Joined only when there is a sheet, so a repeat of a command sent before this change still matches.
-   e.paperSheet() == null ? extra : extra + "|paper:" + e.paperSheet());
+   (e.paperSheet() == null ? extra : extra + "|paper:" + e.paperSheet())
+   // The same for the reason of a value typed after a failed control (V1643).
+   + (e.manualQcReason() == null ? "" : "|qcReason:" + e.manualQcReason().strip()));
  }
 
  /** Exact-match evaluation against ACTIVE governed policies only, for the sex and age of the patient on the day of the measurement. */
@@ -143,18 +149,40 @@ public final class LabResultService {
    Object[] an = one(c, "SELECT status, qc_failed FROM lab_analyzers WHERE analyzer_code = ?", r -> new Object[]{r.getString(1), r.getBoolean(2)}, e.analyzerCode());
    if (an == null) throw new Refused("analyzer_not_registered");
    boolean qcFailed = (Boolean) an[1];
-   if (qcFailed) { if (LabSettingsService.current(c).qcStopOnFail()) throw new Refused("qc_failed"); }
+   if (qcFailed) {
+    if (LabSettingsService.current(c).qcStopOnFail()) throw new Refused("qc_failed");
+    // The setting lifts the stop of the failed control only. A failed control also puts the analyser out of service, so its status cannot tell a
+    // fault apart: the equipment events do, read as LabQcService reads them when a control passes again. A machine reported unusable stays refused.
+    String last = one(c, "SELECT e.event_kind FROM lab_equipment_events e JOIN lab_analyzers z ON z.tenant_id=e.tenant_id AND z.facility_id=e.facility_id AND z.analyzer_id=e.analyzer_id "
+     + "WHERE z.analyzer_code = ? AND (e.event_kind IN ('RETURNED_TO_SERVICE','MAINTENANCE_DONE') OR (e.event_kind='FAULT_REPORTED' AND NOT e.usable)) ORDER BY e.performed_at DESC, e.event_id DESC LIMIT 1",
+     r -> r.getString(1), e.analyzerCode());
+    if ("FAULT_REPORTED".equals(last)) throw new Refused("analyzer_out_of_service");
+   }
    else if ("OUT_OF_SERVICE".equals(an[0])) throw new Refused("analyzer_out_of_service");
+  }
+  // lab.manualEntryWhenQcFailed (V1643): a value typed by hand (no analyser named) for a test that an analyser with a failed control runs follows the
+  // hospital's choice. The database asks the same function, stamps the rule on the row and refuses on its own (lab_results_manual_qc_stamp).
+  String qcReason = null;
+  if (e.analyzerCode() == null && "MANUAL_ENTRY".equals(source)) {
+   String failed = one(c, "SELECT lab_failed_control_analyzer(?,?,?)", r -> r.getString(1), a.tenantId(), a.facilityId(), e.testCode());
+   if (failed != null) {
+    String rule = LabSettingsService.manualEntryWhenQcFailed(c);
+    if (LabSettingsService.MANUAL_QC_REFUSED.equals(rule)) throw new Refused("manual_entry_qc_refused");
+    String given = e.manualQcReason() == null ? null : e.manualQcReason().strip();
+    if (given != null && (given.length() < 3 || given.length() > 300)) given = null;
+    if (LabSettingsService.MANUAL_QC_REASON.equals(rule) && given == null) throw new Refused("manual_entry_reason_required");
+    qcReason = given;
+   }
   }
   var who = org.medicuria.registration.api.PatientAgeSexReads.of(c, patientId);
   Interpretation i = evaluate(c, e, who.sex() == null ? null : who.sex().toUpperCase(Locale.ROOT), who.ageInDays(org.medicuria.safety.HospitalDay.of(a, e.observedAt())));
   UUID id = UUID.randomUUID();
   boolean quantity = "QUANTITY".equals(e.valueKind());
   // critical_alert_at_entry (V1386): this service alerts at the entry, so the database refuses a critical value from it without the alert.
-  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,machine_note,paper_sheet,critical_alert_at_entry) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?,?,?,true)",
+  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,machine_note,paper_sheet,critical_alert_at_entry,analyzer_code,manual_qc_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?,?,?,true,?,?)",
    a.tenantId(), a.facilityId(), id, command, orderId, specimenId, patientId, e.testCode(), e.analyteCode(), e.valueKind(), quantity ? new BigDecimal(e.value()) : null, quantity ? null : e.value().strip(),
    quantity ? e.unit() : null, e.methodCode(), e.observedAt(), source, sourceSystem, sourceMessageId, digestOf("payload", specimenId.toString(), e, source + sourceSystem + sourceMessageId),
-   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now, machineNote, e.paperSheet() == null ? null : e.paperSheet().strip());
+   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now, machineNote, e.paperSheet() == null ? null : e.paperSheet().strip(), e.analyzerCode(), qcReason);
   k.outbox(c, a, "lab_result", id, 1, "lab.result.entered", command, Map.of("resultId", id.toString(), "orderId", orderId.toString(), "specimenId", specimenId.toString()));
   // The doctor hears of a critical value now, marked "not yet validated"; waiting for the validation could take the whole night.
   if (critical(i.interpretation())) LabCriticalService.create(c, k, a, id, orderId, patientId, i.interpretation(), command, now, false);
@@ -284,13 +312,16 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
-   Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id, source FROM lab_results WHERE result_id = ?",
-    x -> new Object[]{x.getString(1), x.getObject(2, UUID.class), x.getObject(3, UUID.class), x.getObject(4, UUID.class), x.getString(5), x.getObject(6, UUID.class), x.getString(7)}, resultId);
+   Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id, source, manual_qc_setting FROM lab_results WHERE result_id = ?",
+    x -> new Object[]{x.getString(1), x.getObject(2, UUID.class), x.getObject(3, UUID.class), x.getObject(4, UUID.class), x.getString(5), x.getObject(6, UUID.class), x.getString(7), x.getString(8)}, resultId);
    if (r == null) throw new Refused("not_found");
    if (!"ENTERED".equals(r[0])) throw new Refused("result_state");
    // lab.ownResultValidationAllowed (V1246, off by default): one person may validate their own entry; never return it, they correct it instead.
    boolean mayOwn = "VERIFIED".equals(decision) && LabSettingsService.ownResultValidation(c);
    if (a.actorId().equals(r[1]) && !mayOwn) throw new Refused("separation_of_duties");
+   // V1643: a value typed by hand after a failed control is validated by another person, whatever lab.ownResultValidationAllowed says. The rule is
+   // the one stamped on the row at the entry; the database checks the same (lab_results_manual_qc_second_person).
+   if (a.actorId().equals(r[1]) && LabSettingsService.MANUAL_QC_REASON.equals(r[7])) throw new Refused("separation_of_duties");
    k.checkPatient(c, a, (UUID) r[3]);
    LabOrderService.lockPanel(c, a, (UUID) r[2]);
    if ("VERIFIED".equals(decision) && "INBOUND_SUBMISSION".equals(r[6])) {
@@ -465,7 +496,8 @@ public final class LabResultService {
    // Names for the signature lines of the printed report; null when the person is not in the staff register.
    LabOrderService.putStaffNames(c, rows, "enteredBy", "enteredByName", "verifiedBy", "verifiedByName", "acceptedBy", "acceptedByName");
    boolean ownAllowed = LabSettingsService.ownResultValidation(c);
-   for (var m : rows) m.put("ownValidationAllowed", "ENTERED".equals(m.get("status")) && ownAllowed);
+   putManualQc(c, orderId, rows);
+   for (var m : rows) m.put("ownValidationAllowed", "ENTERED".equals(m.get("status")) && ownAllowed && !LabSettingsService.MANUAL_QC_REASON.equals(m.get("manualQcRule")));
    // Shown and printed: the hospital let the person who entered or accepted this value validate it too (lab.ownResultValidationAllowed).
    for (var m : rows) m.put("validatedBySamePerson", m.get("verifiedBy") != null && (m.get("verifiedBy").equals(m.get("enteredBy")) || m.get("verifiedBy").equals(m.get("acceptedBy"))));
    putPaperSheets(c, orderId, rows);
@@ -483,6 +515,17 @@ public final class LabResultService {
  }
 
  /** paperSheet: the sheet a value was copied from during a power cut (V1398), null when typed directly. Whoever validates compares it with the sheet. */
+ /** V1643: the analyser named at the entry, and for a value typed by hand after a failed control the analyser, the rule in force then and the reason. Null when none. */
+ private static void putManualQc(Connection c, UUID orderId, List<Map<String, Object>> rows) throws SQLException {
+  Map<String, Map<String, Object>> facts = new HashMap<>();
+  for (var m : query(c, "SELECT result_id,analyzer_code,manual_qc_analyzer_code,manual_qc_setting,manual_qc_reason FROM lab_results WHERE order_id = ? AND (analyzer_code IS NOT NULL OR manual_qc_setting IS NOT NULL)",
+   LabRows.map("resultId", "analyzerCode", "manualQcAnalyzerCode", "manualQcRule", "manualQcReason"), orderId))
+   facts.put(String.valueOf(m.get("resultId")), m);
+  for (var m : rows) {
+   Map<String, Object> f = facts.get(String.valueOf(m.get("resultId")));
+   for (String key : List.of("analyzerCode", "manualQcAnalyzerCode", "manualQcRule", "manualQcReason")) m.put(key, f == null ? null : f.get(key));
+  }
+ }
  private static void putPaperSheets(Connection c, UUID orderId, List<Map<String, Object>> rows) throws SQLException {
   Map<String, Object> sheets = new HashMap<>();
   for (var m : query(c, "SELECT result_id,paper_sheet FROM lab_results WHERE order_id = ? AND paper_sheet IS NOT NULL", LabRows.map("resultId", "paperSheet"), orderId))

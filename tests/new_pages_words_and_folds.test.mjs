@@ -21,7 +21,7 @@ test("the stock item names its class, and two cards stand under each other on a 
 });
 test("a printed list of the pharmacy stock is offered only to who may read the stock",()=>{
  const s=web("components/print-lists/lists/pharmacy.ts"),status=web("lib/app-shell/module-status.mjs");
- assert.equal(s.match(/module:"M13",read:"pharmacyStock"/g)?.length,6);assert.match(status,/"read\.pharmacyStock":\["pharmacy",\["pharmacy\.read"\]\]/);
+ assert.equal(s.match(/module:"M13",read:"pharmacyStock"/g)?.length,7);assert.match(status,/"read\.pharmacyStock":\["pharmacy",\["pharmacy\.read"\]\]/);
 });
 test("a fold in a register form shows that it opens; the main button of the documents pages keeps its own colour",()=>{
  const css=web("components/drawn-support/support.module.css");

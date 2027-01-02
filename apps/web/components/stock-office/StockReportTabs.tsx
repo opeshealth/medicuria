@@ -32,11 +32,15 @@ export function StockReportTabs({lang}:{lang:Lang}){
  useCurrencyNames();
  const fr=lang==="fr",t=(en:string,f:string)=>fr?f:en;
  const [tab,setTab]=useState<Tab>("stock");const unitName=useStockUnitNames(true,lang);
- const [got,setGot]=useState<{tab:Tab;value:Answer|null;why:Unread|null}|null>(null);
+ /** The month of the Usage tab (YYYY-MM); "" is the usual period, since the first day of last month. */
+ const [month,setMonth]=useState("");
+ const [got,setGot]=useState<{tab:Tab;asked:string;value:Answer|null;why:Unread|null}|null>(null);
  useEffect(()=>{let live=true;
-  void ask(askOnce<Answer>("M22/stores/office/reports/"+tab)).then(a=>{if(live)setGot({tab,value:a.value,why:a.why??null});});
-  return()=>{live=false;};},[tab]);
- const now=got?.tab===tab?got:null,a=now?.value??null;
+  const asked=tab+"|"+(tab==="usage"?month:"");
+  void ask((tab==="usage"?askOnce<Answer>("M22/stores/office/reports/usage"+(month?"?month="+month:"")):askOnce<Answer>("M22/stores/office/reports/"+tab))).then(a=>{if(live)setGot({tab,asked,value:a.value,why:a.why??null});});
+  return()=>{live=false;};},[tab,month]);
+ const now=got?.asked===tab+"|"+(tab==="usage"?month:"")?got:null,a=now?.value??null;
+ const monthWord=(ym:string)=>new Intl.DateTimeFormat(fr?"fr-FR":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(ym+"-01T12:00:00Z"));
  const count=(v:unknown)=>v===null||v===undefined?"—":new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(Number(v));
  const money=(v:unknown)=>sumLines(rowsOf(v),(n,c)=>stockMoney(n,c,lang))||"—";
  const tile=(key:string,icon:Kpi["icon"],label:string,value:string,sub?:string,tone?:Kpi["tone"]):Kpi=>({key,icon,label,value,sub,tone});
@@ -63,8 +67,8 @@ export function StockReportTabs({lang}:{lang:Lang}){
    const rows=rowsOf(a.byDepartment).filter(r=>r.valueMinor!=null),lost=(a.losses??{}) as Answer,by=t("Consumption by department","Consommation par service"),share=t("Share","Répartition");
    const since=new Date(String(a.since)+"T12:00:00Z"),day=Number.isNaN(since.getTime())?"":new Intl.DateTimeFormat(fr?"fr-FR":"en-GB",{day:"numeric",month:"long",timeZone:"UTC"}).format(since);
    const unpriced=rowsOf(a.byDepartment).filter(r=>r.valueMinor==null).reduce((n,r)=>n+Number(r.units??0),0);
-   kpis=[tile("issued",Truck,t("Issued value","Valeur sortie"),money(rows),day?t("since ","depuis le ")+day:undefined),tile("served",Hospital,t("Departments served","Services servis"),count(new Set(rowsOf(a.byDepartment).map(r=>r.label)).size)),
-    tile("lost",TrendingDown,t("Losses","Pertes"),money(lost.values),t("this month","ce mois"),"urg")];
+   kpis=[tile("issued",Truck,t("Issued value","Valeur sortie"),money(rows),month?monthWord(month):day?t("since ","depuis le ")+day:undefined),tile("served",Hospital,t("Departments served","Services servis"),count(new Set(rowsOf(a.byDepartment).map(r=>r.label)).size)),
+    tile("lost",TrendingDown,t("Losses","Pertes"),money(lost.values),month?monthWord(month):t("this month","ce mois"),"urg")];
    body=<><div className={css.grid}>
     {card("usage",by,worth(rows,unitName),d=><Bars label={by} data={d} show={show(rows)}/>,show(rows))}
     {card("share",share,worth(rows,unitName),d=><StockRing label={share} data={d} show={show(rows)}/>,show(rows),true)}</div>
@@ -91,7 +95,14 @@ export function StockReportTabs({lang}:{lang:Lang}){
   }
  }
  // The service fixes what each tab covers; the page says it instead of offering a period that would change nothing.
- const today=showDate(facilityToday()+"T12:00:00Z",lang),covers:Record<Tab,string>={stock:t("The stock of today, ","Le stock du ")+today,usage:t("From the first day of last month; losses of this month","Depuis le premier jour du mois dernier ; pertes de ce mois"),
+ // Usage: the service counts from the first day of last month, and the losses from the first day of this month; or one whole month, when a
+ // month is chosen. The dates are written out, so nobody reads the figures as a year or as a week.
+ const iso=facilityToday(),[y,m]=iso.split("-").map(Number),firstOfThis=iso.slice(0,8)+"01",firstOfLast=(m===1?y-1:y)+"-"+String(m===1?12:m-1).padStart(2,"0")+"-01";
+ const dayWord=(d:string)=>showDate(d+"T12:00:00Z",lang);
+ // The months offered: this one and the eleven before it.
+ const months=Array.from({length:12},(_,i)=>{const d=new Date(Date.UTC(y,m-1-i,1));return d.toISOString().slice(0,7);});
+ const today=showDate(facilityToday()+"T12:00:00Z",lang),covers:Record<Tab,string>={stock:t("The stock of today, ","Le stock du ")+today,usage:month?t(`Issues and losses of ${monthWord(month)}, from its first day to its last`,`Sorties et pertes de ${monthWord(month)}, du premier au dernier jour`)
+   :t(`Issues from ${dayWord(firstOfLast)} to ${today}; losses from ${dayWord(firstOfThis)} to ${today}`,`Sorties du ${dayWord(firstOfLast)} au ${today} ; pertes du ${dayWord(firstOfThis)} au ${today}`),
   expiry:t("Batches in stock today, ","Lots en stock le ")+today,requests:t("Every request since the start","Toutes les demandes depuis le début"),buying:t("Every order that was not cancelled, since the start","Toutes les commandes non annulées, depuis le début")};
  const sheet:Sheet={title:t("Stock report: ","Rapport des stocks : ")+TAB_WORDS[tab][fr?1:0],cols:[t("Figure","Chiffre"),t("Line","Ligne"),t("Value","Valeur")],
   rows:[...kpis.map(k=>[String(k.label),k.sub?String(k.sub):"—",String(k.value)]),...lines],
@@ -99,6 +110,10 @@ export function StockReportTabs({lang}:{lang:Lang}){
   figures:kpis.map(k=>({label:String(k.label),value:String(k.value),...(k.sub?{note:String(k.sub)}:{})}))};
  return <section aria-label={t("Charts","Graphiques")} data-stock-report={tab}>
   <Chips label={t("Charts","Graphiques")} items={REPORT_TABS.map(k=>({key:k,label:TAB_WORDS[k][fr?1:0]}))} active={tab} onChange={k=>setTab(k as Tab)}/>
+  {tab==="usage"&&<label className={css.bar} data-stock-report-month=""><span>{t("Month: ","Mois : ")}</span>
+   <select className={css.select} value={month} onChange={e=>setMonth(e.target.value)}>
+    <option value="">{t("Since the first day of last month","Depuis le premier jour du mois dernier")}</option>
+    {months.map(x=><option key={x} value={x}>{monthWord(x)}</option>)}</select></label>}
   <Line>{t("What these figures cover: ","Ce que couvrent ces chiffres : ")+covers[tab]+"."}</Line>
   {a?<><Kpis label={TAB_WORDS[tab][fr?1:0]} items={kpis}/>{body}
    <Card id="stock-report-table" title={t("The same figures in a table","Les mêmes chiffres en tableau")}><SheetActions sheet={sheet} period={covers[tab]} lang={lang}/><SheetTable sheet={sheet}/></Card></>:<div style={HOME_WAIT}><Line>{unreadWords(now?now.why??"failed":null,fr)}</Line></div>}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M24 Staff record made by mistake
-  version: 1.0.0
+  version: 1.1.0
   description: |
     A staff record that was made by mistake (a duplicate, the wrong person, a trial entry) is removed. It is never erased: the row stays with
     who removed it, when and why (`status` `REMOVED`), and no list, picker, roster or count of this service shows it any more. Its staff
@@ -19,7 +19,10 @@ info:
     database counts the recorded work again when the record is removed.
 
     **A hospital setting.** `staff_removal_second_person_required` (0 by default): with 1 the first person proposes (`202`, `PROPOSED`) and
-    another person approves; the database refuses the same person on both.
+    another person approves; the database refuses the same person on both. Who approves is the setting `staff_change_approvers`: one or more
+    of `DIRECTOR`, `HR`, `ADMINISTRATOR`, `MEDICAL_DIRECTOR` (`DIRECTOR,HR` by default), or whoever stands in for the director for staff
+    changes (medicuria-m24-stand-in-v1.yaml). Anybody else gets `403 permission_denied` with the detail `STAFF_CHANGE_APPROVERS`. The
+    database reads the same setting and stamps for which job the decision was taken.
 
     **Scope, permissions, retries.** `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director, the administrator who
     prepares staff records). Hospital scope comes from the verified token and forced row-level security. Every POST needs `Idempotency-Key`; a
@@ -48,7 +51,7 @@ paths:
                   groups: {type: array, items: {$ref: '#/components/schemas/WorkGroup'}}
                   secondPersonRequired: {type: boolean}
                   request: {oneOf: [{$ref: '#/components/schemas/RemovalRequest'}, {type: 'null'}], description: The proposal that waits}
-                  canDecide: {type: boolean, description: A proposal waits and the caller is neither its author nor the person}
+                  canDecide: {type: boolean, description: "A proposal waits, the hospital picked a job of the caller (`staff_change_approvers`), and the caller is neither its author nor the person"}
                   staffVersion: {type: integer}
         default: {$ref: '#/components/responses/Refused'}
     post:
@@ -90,11 +93,36 @@ paths:
                   requestId: {type: string, format: uuid}
                   staffId: {type: string, format: uuid}
         default: {$ref: '#/components/responses/Refused'}
+  /staff-removals:
+    get:
+      operationId: listStaffRemovals
+      summary: The proposed removals that wait, oldest first, for whoever may decide them (`staff_change_approvers`)
+      description: >-
+        403 `permission_denied` with the detail `STAFF_CHANGE_APPROVERS` for anybody else. `canDecide` is false for the caller's own proposal and
+        for the caller's own record. A confidential file the caller may not read is left out. Read-only.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [PROPOSED]}, description: Only what waits is listed}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WaitingRemoval'}}
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer}
+        default: {$ref: '#/components/responses/Refused'}
   /staff-removals/{id}/decision:
     parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
     post:
       operationId: decideStaffRemoval
-      summary: The second person approves or refuses a proposed removal (never its author, never the person)
+      summary: A leader the hospital picked approves or refuses a proposed removal (never its author, never the person)
       requestBody:
         required: true
         content:
@@ -144,6 +172,22 @@ components:
     WorkGroup:
       type: string
       enum: [EMPLOYMENT, OPEN_REQUEST, ACTED, ATTENDANCE, ROSTER, LEAVE, PAY, CONTRACT, DEPARTMENT_ROLE, RECORDS, STAFF_CARD, SIGN_IN, SIGN_IN_UNKNOWN]
+    WaitingRemoval:
+      type: object
+      required: [id, staffId, staffNumber, givenName, familyName, reason, status, requestedBy, requestedAt, version, canDecide]
+      properties:
+        id: {type: string, format: uuid}
+        staffId: {type: string, format: uuid}
+        staffNumber: {type: string}
+        givenName: {type: string}
+        familyName: {type: string}
+        reason: {type: string}
+        status: {type: string, enum: [PROPOSED]}
+        requestedBy: {type: string, format: uuid}
+        requestedByName: {type: [string, 'null']}
+        requestedAt: {type: string, format: date-time}
+        version: {type: integer}
+        canDecide: {type: boolean}
     RemovalRequest:
       type: object
       required: [id, reason, status, requestedBy, requestedAt, version]

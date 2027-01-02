@@ -3,7 +3,8 @@
  * Each read is switched on by the page that needs it, so opening one page never asks for the figures of another.
  * A read answers null while waiting; a refusal is a word, never zero, so that a page can say what could not be read.
  */
-import {useMemo,useRef,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useRouter} from "next/navigation";
 import {useAddress,type FormSpec} from "../../dashboards/dw/dw";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -20,10 +21,27 @@ import {monthOf} from "../../statistics/periods";
 import {useAreaData} from "../../statistics/useAreaData";
 import {useStat} from "../../statistics/ui";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
+import {listReports} from "../../../lib/statistics/reports";
+import {useApprovals} from "../../facility-configuration/AwaitingApproval";
+import {tilesOf} from "./home-tiles";
 import {useStockShort} from "./stock-short";
 import {type View,isView,roleOf,AREAS,useIncidents,useGovList,useAuditLatest,useRead,type DRow,type SupplierDebts,MENUS,either,isUrgent,listOf,addDays,dayStart,nOf,
  useStaffCount} from "./shared";
 
+/** How many monthly reports of the statistics office wait for an approval (the list itself is on Reports). A refusal is a word, never zero. */
+function useReportsReady(on:boolean,tick:number){
+ const [n,setN]=useState<number|null|"denied"|"unavailable">(null);
+ useEffect(()=>{
+  if(!on){setN(null);return;}
+  const c=new AbortController();
+  void listReports({status:"READY",size:1},{signal:c.signal}).then(r=>{
+   if(c.signal.aborted)return;
+   setN(r.ok?r.data.total:r.status===401||r.status===403||r.status===404?"denied":"unavailable");
+  }).catch(()=>{if(!c.signal.aborted)setN("unavailable");});
+  return()=>c.abort();
+ },[on,tick]);
+ return n;
+}
 /** Everything the pages read and remember. It is one hook on purpose: a filter, a search or an opened form is kept while the person moves between pages. */
 export function useDirectorData(state:ShellState,profile:string|null){
  const {lang,today,zone,facility,t}=useStat();
@@ -38,6 +56,8 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /** Some drawn pages hold a second page behind their "More" button or a row: it is named in the address in plain words. */
  const part=params.get("part");
  const go=(v:View,k:string|null=null,p:string|null=null)=>navigate({view:v==="home"?null:v,role:askedRole,key:k,part:p});
+ /** Opens a page of another part of the hospital (the bed board, the staff directory): a tile can lead there as a button does. */
+ const router=useRouter(),openPage=(href:string)=>router.push(href);
  /** A department tab changes the address (it can be sent and reopened) without moving the page to its top. */
  const chooseDept=(slug:string|null)=>{const u=new URL(fullAddress().href);u.searchParams.set("view","staff");
   if(slug)u.searchParams.set("department",slug);else u.searchParams.delete("department");
@@ -65,11 +85,14 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const [chips,setChips]=useState<Record<string,string>>({});
  const chip=chips[view]??"all",setChip=(id:string)=>setChips(c=>({...c,[view]:id}));
  const [showPeriod,setShowPeriod]=useState(false);
+ /** The day of the daily report, when it is not today: any past day the statistics and billing hold. */
+ const [reportDay,setReportDay]=useState("");
+ const dailyDay=view==="reports"&&/^\d{4}-\d\d-\d\d$/.test(reportDay)&&reportDay<today?reportDay:today;
  /** Opens a paper of the director in the one print preview: the tables and lines of `node`, for the dates in `covers`. */
  const doc=(title:string,node:ReactNode,covers?:string)=>{const {sections,warnings}=sectionsFrom(node);
   printDocument({kind:"report",title,period:covers,warnings,sections:sections.map(withTotals),record:{kind:"NURSING_SHEET",title}},L);};
  /* The statistics are asked only by the pages that show them: a page without them does not wait for five services. */
- const day=useAreaData(AREAS,today&&(view==="home"||view==="reports")?{from:today,to:today}:null,zone);
+ const day=useAreaData(AREAS,today&&(view==="home"||view==="reports")?{from:dailyDay,to:dailyDay}:null,zone);
  const range=chosenRange(choice,today);
  const period=useAreaData(AREAS,view==="money"||view==="activity"||view==="departments"||view==="reports"?range:null,zone);
  /* The closings, debts and budgets also fill the finance summary, which is printed from Reports as well. */
@@ -87,7 +110,11 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const incidents=mayAsk("hospitalIncidents")?incidentsRead:"denied" as const;
  /* V1520 HR departments with the head in force; the sign-in of each staff file (a head is a staff
   file; an action is given to a sign-in). */
- const heads=useRead("/api/hr/proxy/departments/heads",view==="departments"||view==="quality",
+ /** The two pages that say what waits for a decision. */
+ const deciding=view==="home"||view==="approvals";
+ const heads=useRead("/api/hr/proxy/departments/heads",view==="departments"||view==="quality"
+  // Also counted where what waits is said; on the director's Approvals page the card of the staff changes reads and draws them itself.
+  ||(view==="home"||view==="approvals"&&role!=="director")&&MENUS[role].includes("departments"),
   b=>b&&typeof b==="object"&&Array.isArray((b as DRow).items)?b as {items:DRow[];twoPerson?:boolean}:null,tick);
  const accountOf=useRead("/api/hr/proxy/staff-directory",view==="departments",
   b=>{const l=listOf(b);
@@ -160,7 +187,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const actions=useGovList("actions",view==="followup"||view==="home",tick);
  const sumUrl=(from:string,to:string)=>"/api/operations/proxy/governance/money-summary?from="+encodeURIComponent(dayStart(from,zone))+"&to="
   +encodeURIComponent(dayStart(to,zone));
- const todaySum=useRead(today&&zone?sumUrl(today,addDays(today,1)):"",view==="reports"&&!!today&&!!zone,listOf,again);
+ const todaySum=useRead(today&&zone?sumUrl(dailyDay,addDays(dailyDay,1)):"",view==="reports"&&!!today&&!!zone,listOf,again);
  const yesterdaySum=useRead(today&&zone?sumUrl(addDays(today,-1),today):"",view==="home"&&!!today&&!!zone,listOf,tick);
  const periodSum=useRead(range&&zone?sumUrl(range.from,addDays(range.to,1)):"",forMoney&&!!range&&!!zone,listOf,again);
  /* The opened closing by way of payment: billing's own payments, deposits and insurer shares of that hospital day. */
@@ -179,7 +206,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const mayDecide=role!=="acting"||myDelegation;
  /* The home names the entries that wait for a second person, for a job whose menu has the account. */
  const entriesRead=useRead("/api/operations/proxy/governance/account-entries"+(acSkip?"?limit=100&offset="+acSkip:""),
-  view==="account"||view==="home"&&MENUS[role].includes("account"),
+  view==="account"||view==="home"&&MENUS[role].includes("account")||view==="approvals"&&MENUS[role].includes("account"),
   b=>{const items=listOf(b),total=(b as {total?:unknown}|null)?.total;return items?{items,total:typeof total==="number"?total:null}:null;},tick);
  const entries=entriesRead&&typeof entriesRead==="object"?entriesRead.items:entriesRead;
  const entriesTotal=entriesRead&&typeof entriesRead==="object"?entriesRead.total:null;
@@ -196,11 +223,36 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const rostersRead=useRead("/api/hr/proxy/rosters/awaiting-approval",view==="home"&&role!=="deputy",
   b=>{const l=listOf(b);return l&&(b as {canApprove?:unknown}).canApprove===true?{n:l.length}:l?{n:0}:null;},tick);
  const rostersWaiting=rostersRead&&typeof rostersRead==="object"?rostersRead.n:0;
+ /* What waits for a decision outside the approvals inbox, each read from the service that owns it and only by a job that may open its page.
+    They are counted beside the inbox so that "nothing waits" is said only when nothing does (AlsoWaiting.tsx). The account entries and the
+    heads of department come from the reads above; nothing is asked twice. */
+ const settingsOn=deciding&&MENUS[role].includes("settings")&&isNavigableStatus(state.statuses.M29);
+ /* About twenty reads, for one number: they start once the director's own list has answered, so the page is drawn first. */
+ const [settled,setSettled]=useState(false);
+ const settingsRead=useApprovals(L,settingsOn&&settled,false);
+ /** The changes of settings this person may approve or refuse. Part of the lists not read: the number is not known, so none is given. */
+ const settingsWaiting=!settingsOn?"denied" as const:!settled||settingsRead.loading?null:settingsRead.failed?"unavailable" as const:settingsRead.rows.filter(x=>x.approve||x.refuse).length;
+ const reportsReady=useReportsReady(deciding&&MENUS[role].includes("reports")&&isNavigableStatus(state.statuses.M28),tick);
+ /* The staff changes HR proposed are drawn on Approvals by their own card, which reads them there: here they are only counted for the home. */
+ const staffSteps=useRead("/api/hr/proxy/domain-steps?status=PROPOSED",view==="home"&&role==="director"&&isNavigableStatus(state.statuses.M24),
+  b=>{const l=listOf(b);return l?l.filter(x=>x.canDecide===true).length:null;},tick);
+ /* Staff records proposed for deletion that this person may decide (setting staff_change_approvers); refused when the hospital picked other leaders. */
+ const staffRemovals=useRead("/api/hr/proxy/staff-removals?status=PROPOSED&size=100",view==="home"&&role==="director"&&isNavigableStatus(state.statuses.M24),
+  b=>{const l=listOf(b);return l?l.filter(x=>x.canDecide===true).length:null;},tick);
+ /* Which figures stand at the top of the home, and in which order: the hospital's setting, the four drawn ones until it is read. */
+ const homeTiles=useRead("/api/hr/proxy/facility-settings",view==="home"&&isNavigableStatus(state.statuses.M24),tilesOf,again);
+ const waitingCount=(states:string[],field="status")=>(b:unknown)=>{const l=listOf(b);return l?l.filter(x=>states.includes(String(x[field]))).length:null;};
+ const mayOpen=(module:string)=>role==="director"&&deciding&&isNavigableStatus(state.statuses[module]);
+ const erasures=useRead("/api/privacy/proxy/erasure-requests?limit=100&offset=0",mayOpen("M32")&&mayAsk("privacyOffice"),waitingCount(["REQUESTED","PENDING"]),tick);
+ const evidenceExports=useRead("/api/audit/proxy/exports?limit=100&offset=0",mayOpen("M34.exports"),waitingCount(["REQUESTED","PENDING"]),tick);
+ const recoveries=useRead("/api/reliability/proxy/recoveries?page=0&size=50",mayOpen("M40"),waitingCount(["PLANNED"],"state"),tick);
  /* Approvals inbox (operations-core GET /governance/approvals-inbox via /api/operations/approvals-inbox): items the director may decide, never their own. */
  const inbox=useRead("/api/operations/approvals-inbox",view==="home"||view==="approvals"||view==="supplies"||view==="reports",
   b=>b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)
    ?{items:(b as {items:DRow[]}).items,unavailable:Array.isArray((b as {unavailable?:unknown}).unavailable)?(b as {unavailable:string[]}).unavailable:[]}:null,
   tick);
+ const answered=inbox!==null;
+ useEffect(()=>{if(answered)setSettled(true);},[answered]);
  /** The requests that wait, urgent first: the list and "Next approval" follow this one order. */
  const waiting=inbox&&typeof inbox==="object"?[...inbox.items].sort((a,b)=>Number(isUrgent(b))-Number(isUrgent(a))):[];
  /* What this person decided in the last 30 days: operations and HR keep their own part. */
@@ -230,6 +282,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /* The page says once, at its top, that parts of it did not come, with one "Try again" for all of them. A read of another page is null by now. */
  const reads:unknown[]=[incidentsRead,heads,accountOf,staffFig,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,closingsRead,belowRead,cashBank,directory,onDuty,establishment,
   leaves,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,entriesRead,statement,alertLevel,inbox,decidedOps,decidedHr,payRun,emergency];
+ /* The reads of what also waits are not in this list: each says on its own line that it was not read, and one that is refused is left out. */
  const refused=reads.includes("denied");
  const unanswered=reads.includes("unavailable")||view==="home"&&(stockShort.stores==="failed"||stockShort.medicines==="failed");
  /* A home left open stays true. Not while a form or a panel is open: nothing changes under what the person is reading or typing. */
@@ -238,7 +291,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
   cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,doc,day,range,period,month,dayRows,
   perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
   belowPar,stockShort,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
-  alertLevel,waiting,rostersWaiting,
+  alertLevel,waiting,rostersWaiting,openPage,reportDay,setReportDay,dailyDay,settingsWaiting,reportsReady,staffSteps,staffRemovals,homeTiles,erasures,evidenceExports,recoveries,
   inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig};
 }
 export type DirectorData=ReturnType<typeof useDirectorData>;

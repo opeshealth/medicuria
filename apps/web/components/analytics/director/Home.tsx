@@ -15,18 +15,26 @@ import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import {Busy} from "../../statistics/ui";
 import {type View,type DRow,PAGE,MENUS,TITLE,rowOf,num,bucketsOf,dmy,summaryFigure,closingsByDay,currencyDigits,moneyOf,MASS_CASUALTY} from "./shared";
+import {inOrder} from "./home-tiles";
+import {alsoWaiting,alsoWaitingLines,alsoTotal,alsoNone} from "./AlsoWaiting";
 import type {Director} from "./context";
 
 export function homePage(w:Director){
  const {inbox,tr,rostersWaiting,inboxRows,unreadSources,day,monRows,L,areaState,month,actions,complaints,lowStock,stockShort,role,state,belowPar,go,myDelegation,askedRole,today,
-  noFigure,yesterdaySum,shown,kpi,dayRows,incidents,emergency,closings,zone,waiting,alertLevel,entries,orUnrecorded}=w;
+  noFigure,yesterdaySum,shown,kpi,dayRows,incidents,emergency,closings,zone,waiting,alertLevel,orUnrecorded,openPage,homeTiles}=w;
+ /* What waits outside the approvals inbox (settings, heads of department, staff changes, monthly reports, account entries, erasure requests,
+    evidence exports, recovery plans): counted with the inbox, listed under it, and "nothing waits" is said only when all of them are zero. */
+ const also=alsoWaiting(w,"home"),alsoLines=alsoWaitingLines(w,also);
  const inboxBody=(cols:string[],most?:number)=>inbox===null?<Busy/>
   :inbox==="denied"||inbox==="unavailable"?<NcTable cols={cols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:<>
    {rostersWaiting>0&&<Banner icon={Users} title={tr("Rosters waiting for approval","Plannings en attente d’approbation")}
     action={<Btn icon={Eye} label={tr("Review the rosters","Examiner les plannings")} onClick={()=>go("approvals")}/>}>{rostersWaiting}</Banner>}
    {inbox.items.length>0?<Table cols={cols} rows={inboxRows(waiting).slice(0,most)}/>
-    :rostersWaiting>0?null:<Empty>{tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}
+    :rostersWaiting>0||!alsoNone(also)?null:<Empty>{tr("Nothing is waiting for your decision.","Rien n’attend votre décision.")}</Empty>}
    {unreadSources}</>;
+ /** Under the requests of the inbox, also when the inbox itself could not be read: one line per other kind of decision that waits. */
+ const alsoBody=alsoLines&&<div id="dr-also" role="group" aria-label={tr("Also waiting","Attend aussi")}>
+  <p className="fnote">{tr("Also waiting, decided on their own pages:","Attend aussi, décidé sur sa propre page :")}</p>{alsoLines}</div>;
  const quality=day.states.reduce((n,s)=>s.phase==="ready"?n+s.data.quality.reduce((m,q)=>m+(q.count>0?q.count:0),0):n,0);
  const bars=bucketsOf(monRows,"outpatient.consultations_completed","clinic").map(r=>[departmentName(r.dims.clinic,L)??r.dims.clinic,
   num(r)??0] as [string,number]).sort((a,b)=>b[1]-a[1]);
@@ -40,15 +48,13 @@ export function homePage(w:Director){
  const openComplaints=Array.isArray(complaints)?waitingComplaints.length:null;
  /** One matter alone is opened itself; several open their list. */
  const onlyOne=(l:DRow[],id:string)=>l.length===1&&l[0][id]!=null?String(l[0][id]):null;
- /* Entries of the director's account that wait for another person: whoever recorded one cannot confirm it, so it is not theirs to do. */
- const confirmable=Array.isArray(entries)?entries.filter(x=>x.state==="WAITING"&&x.replaced!==true&&String(x.recordedBy)!==state.staffId):[],toConfirm=confirmable.length;
+ /* The entries of the director's account that wait for a second person are a decision: they stand under "Waiting for your decision" (AlsoWaiting.tsx). */
  const attnItems:{id:string;title:string;n:number;href?:string;view?:View;/** The one record, when there is only one. */key?:string|null;part?:string}[]=[
   ...(lowStock?[{id:"attn-stock",title:tr("Ward cupboards below their level","Armoires de service sous leur seuil"),n:lowStock,view:"supplies" as View}]:[]),
   ...(typeof stockShort.stores==="number"&&stockShort.stores>0?[{id:"attn-stores",title:tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),n:stockShort.stores,href:"/workforce/procurement/reorder"}]:[]),
   ...(typeof stockShort.medicines==="number"&&stockShort.medicines>0?[{id:"attn-medicines",title:tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),n:stockShort.medicines,href:screenPath("M13-S06")}]:[]),
   ...(lateActions?[{id:"attn-actions",title:tr("Overdue actions","Actions en retard"),n:lateActions,view:"followup" as View}]:[]),
   ...(openComplaints?[{id:"attn-complaints",title:tr("Complaints open","Réclamations ouvertes"),n:openComplaints,view:"quality" as View,key:onlyOne(waitingComplaints,"complaintId"),part:"complaint"}]:[]),
-  ...(toConfirm?[{id:"attn-account",title:tr("Account entries to confirm","Écritures du compte à confirmer"),n:toConfirm,view:"account" as View,key:onlyOne(confirmable,"entryId")}]:[]),
   ...(quality>0
    ?[{id:"stat-attention",title:tr("Statistics records to check","Dossiers de statistiques à vérifier"),n:quality,
     href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]
@@ -82,7 +88,7 @@ export function homePage(w:Director){
     rows={five.map(c=>({key:c.day+c.currency,cells:[dmy(c.day),<span key="r" className="tnum">{orUnrecorded(c.received,c.currency)}</span>]}))}/>;};
  return <>
   {role==="acting"&&!myDelegation&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>
-   {tr("You can read, not decide, until the director names you.","Lecture seule sans délégation.")}</Banner>}
+   {tr("You can read, not decide, until the director names you.","Vous pouvez lire, mais pas décider, tant que le directeur ne vous a pas désigné.")}</Banner>}
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{tr("My work","Mon travail")}</h1>
   {/* The director is one of the few who may lower or end the alert, so it is said here for as long as it lasts. */}
@@ -102,25 +108,27 @@ export function homePage(w:Director){
    {isNavigableStatus(state.statuses.M24)&&<PageMore always lang={L==="fr"?"fr":"en"}
     items={[{key:"attendance",icon:CalendarClock,label:tr("My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/>}
   </div>
-  <Kpis items={[
+  <Kpis items={inOrder<Kpi>({WAITING:[
    inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"
-    ?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length+rostersWaiting),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}
-    :{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")},
-   ...(gone("money",yesterdaySum)?[]:[(f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money"),
+    ?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length+rostersWaiting+alsoTotal(also)),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}
+    :{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")}],
+   CASH_YESTERDAY:(gone("money",yesterdaySum)?[]:[(f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money"),
      hint:tr("Bills and deposits, all ways of payment","Factures et acomptes, tous modes de paiement")+backOf(yesterdaySum)}
     :{label:tr("Cash received yesterday","Encaissements d’hier"),icon:Banknote,...noFigure(yesterdaySum),go:goTo("money")})(summaryFigure(yesterdaySum,
      "receivedMinor",L==="fr"?"fr":"en")) as Kpi]),
-   ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:goTo("activity")})]).map(k=>{
+   BEDS:shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,
+    // The tile opens the bed board, where each bed and its patient stand, for a job that may open it; else the activity figures as before.
+    {go:isNavigableStatus(state.statuses.M04)?()=>openPage(screenPath("M04-S04")):goTo("activity")})]).map(k=>{
     const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null&&k.tone!=="off"?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
-   ...(gone("quality",incidents)?[]:[(Array.isArray(incidents)
+   SAFETY:(gone("quality",incidents)?[]:[(Array.isArray(incidents)
     ?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:Shield,...(n>0?{tone:"urg" as const}:{}),
      go:goTo("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length
       +(emergency&&typeof emergency==="object"?emergency.pending:0))
     :{label:tr("Open safety matters","Incidents ouverts"),icon:Shield,...noFigure(incidents),go:goTo("quality")}) as Kpi]),
-  ]}/>
+  },homeTiles)}/>
   <div className="home2"><div>
    <Card title={tr("Waiting for your decision","Votre décision")} id="dr-wait" extra={<Btn icon={Eye} label={tr("View all","Tout voir")} onClick={()=>go("approvals")}/>}>
-    {inboxBody([tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""],6)}</Card>
+    {inboxBody([tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""],6)}{alsoBody}</Card>
    {monthState.kind!=="hide"&&<Card title={tr("Consultations by clinic this month","Consultations par service ce mois")} id="dr-dept">
     {monthState.kind==="loading"?<Busy/>
      :monthState.kind==="fail"

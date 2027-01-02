@@ -23,7 +23,7 @@ Signs staff in with their staff ID and password or PIN, gives jobs and rights, h
 - Human resources first creates the staff file. A new account or an added job is prepared by the administrator and approved by human resources (`m33.staff.accountApprover`). Nobody approves an account they prepared, or their own. The same approver decides a reopened account, a changed job, a role, a request for access and a clinical privilege.
 - The first sign-in uses a one-time password that works for 72 hours.
 - Roles and permissions shows each job. The administrator adds a right to a job, but not to a job they hold.
-- In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. Another person always reviews it afterwards. The director reads the list and may review only when `m33.emergencyAccess.directorReviews` is on. Changing the length needs two people.
+- In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. Another person always reviews it afterwards. The hospital picks who reviews among its leaders (`m33.emergencyAccess.reviewJobs`: hospital director, medical director, privacy and audit officer, ward manager, IT administrator). Until it has chosen, the privacy and audit officer and the hospital director review (`m33.emergencyAccess.directorReviews`, on since 28 December 2026), so a new hospital always has a reviewer. The list is never empty, a change takes two people, nobody adds a job they hold, and nobody reviews their own access. A reviewer named by two database operators still reviews. Changing the length needs two people.
 - The screen locks after 5 minutes without use (`m33.screenLock.idleMinutes`); a hospital may choose 1 to 600 minutes (10 hours, since 28 December 2026). The lock is kept by the server.
 - Access ends by itself on the last working day of a person who leaves, and when a suspension approved in human resources starts. Opening it again after a suspension needs a second person.
 - Offboarding closes, it never deletes: the account becomes Closed, the open sessions end, a sign-in without a verified account is locked, and a waiting proposal that would give access back is refused. The account, its history and its audit lines stay, and the person's name still shows on what they did. Human resources, the IT administrator and the hospital director can start it in the staff file; nobody for themselves. A person who comes back gets the same account again, after a second person approves it.
@@ -65,9 +65,10 @@ Other pages in the menus: Module competency, Access requests.
 | `m33.adminSettings.defaultLanguage` | Default language | `fr` |
 | `m33.adminSettings.emergencyAccessMinutes` | How long an emergency access lasts (minutes) | `30` |
 | `m33.adminSettings.timeZone` | Hospital time zone | `Africa/Douala` |
-| `m33.emergencyAccess.directorReviews` | The hospital director may review emergency accesses | off |
+| `m33.emergencyAccess.directorReviews` | The hospital director reviews emergency accesses | on |
 | `m33.emergencyAccess.pinRecheck` | Ask for the PIN again before emergency access | on |
 | `m33.emergencyAccess.requestJobs` | Jobs that may ask for emergency access | `JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHE...` |
+| `m33.emergencyAccess.reviewJobs` | Who reviews emergency access | `JOB_HOSPITAL_DIRECTOR,JOB_PRIVACY_AUDIT_OFFICER` |
 | `m33.emergencyAccess.reviewHours` | Hours to review an emergency access after it ended | `24` |
 | `m33.recovery.codeMinutes` | Minutes an account-recovery code works | `10` |
 | `m33.recovery.codeTries` | Wrong tries before an account-recovery code is closed | `5` |
@@ -114,6 +115,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - The administration of jobs and rights still runs in the web app, not in a service.
 - A second sign-in factor for administrators is not decided and not built.
+- Emergency access review: every chosen job is accepted by the database and the page's own reads, and is told when a review waits. The menu line "Emergency access review" shows only to a person who reviews (hospital director, medical director, privacy officer, ward manager and IT administrator menus): the line carries `"when":"reviewsEmergencyAccess"`, a named condition the server answers for the person after the first paint, kept until sign-out (`apps/web/lib/app-shell/nav-conditions.mjs`; a new "who may" line is one entry there). It only shows or hides; the database decides. In the director's workspace the card "Emergency access to records" lists the accesses for the director only; a picked job that may not read the list gets a button to the review page, anybody else no card. Written, not yet seen on the demo.
 - The staff sign-in service still starts outside Spring Boot's own start class (listed in `registers/backend-runtimes-baseline.json`).
 
 ## Files

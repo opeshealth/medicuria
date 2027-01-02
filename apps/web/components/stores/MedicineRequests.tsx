@@ -15,7 +15,7 @@ import {ActionProblem,LoadProblem,useCommand,useDates,useStockText,type Loaded} 
 import {Card,Empty,Table,cx,drawnCss as css,type PillTone} from "../drawn-work/DrawnWork";
 import {OfficeTag} from "./OfficeTags";
 import Link from "next/link";
-import {useCapabilities} from "../ui/ActionButton";
+import {RAISES,useStockRights} from "../stock-office/stock-who-may";
 import {useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {fetchTwice} from "../../lib/read-again.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
@@ -41,7 +41,7 @@ export function MedicineRequests(){
  const {lang,t}=useStockText();const w=WORDS[lang];const {when}=useDates();const staff=useStaffDirectory(),unitName=useStockUnitNames(true,lang);
  const {run,busy,problem}=useCommand();
  // Only a person who may write a purchase requisition is led to them.
- const rights=useCapabilities("operations",["m21:create"]),buys=rights.phase!=="loading"&&rights.can("m21:create")!==false;
+ const rights=useStockRights([RAISES]),buys=rights.phase!=="loading"&&rights.can(RAISES)!==false;
  const [rows,setRows]=useState<Loaded<MedicineRequest[]>>({state:"loading"});
  const [refusing,setRefusing]=useState<string|null>(null),[why,setWhy]=useState("");
  const load=useCallback(()=>{listMedicineRequests("queue").then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));},[]);

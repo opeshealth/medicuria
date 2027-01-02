@@ -33,7 +33,13 @@ export type Lab={
  lang:Lang;t:LabText;busy:boolean;
  /** Reads from the laboratory service. Null means the read failed; the list then offers "Try again". An optional read never closes the page. */
  get:<X,>(route:string,optional?:boolean)=>Promise<X|null>;
- post:(route:string,body?:Record<string,unknown>)=>Promise<boolean>;
+ /** `line`: one line of a form that sends several (a panel of results). The open panel is then NOT drawn anew after the save, so what was typed in the other
+  *  lines stays; a refusal is not said beside the page but kept for lineProblem(), to stand under that line. The form calls reload() when it is done. */
+ post:(route:string,body?:Record<string,unknown>,how?:{line?:boolean})=>Promise<boolean>;
+ /** Why the last post with `line` was refused, in words; empty when it was not refused in words (use notSavedText() then). */
+ lineProblem:()=>string;
+ /** Reads the lists and the open panel again, as after any saved command. */
+ reload:()=>void;
  /** What a form says after post answered false: "Not saved", or, when the answer was lost, that it is not known yet. */
  notSavedText:()=>string;
  confirm:(request:ConfirmRequest)=>Promise<boolean>;

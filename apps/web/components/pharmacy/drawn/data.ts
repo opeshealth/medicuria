@@ -126,8 +126,11 @@ export const priorityOf=(r:Row)=>["stat","asap","urgent"].includes(s(r.priority)
 const URG=["stat","asap","urgent"];
 const urgency=(r:Row)=>{const i=URG.indexOf(s(r.priority).toLowerCase());return i<0?URG.length:i;};
 export const since=(r:Row)=>s(r.receivedAt)||s(r.authorizedAt)||s(r.createdAt);
-/** sortedWaiting(): urgent first, then by time. */
-export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r)-urgency(b.r)||(Date.parse(since(a.r))||9e15)-(Date.parse(since(b.r))||9e15)||a.i-b.i).map(x=>x.r);
+/** The pharmacy service's own word (paymentHolds) that this hospital's pay-first rule holds the row until the cashier is paid; nothing is worked out here.
+ *  An urgent or emergency prescription is never counted, so it is never pushed down or passed over. */
+export const waitsForPayment=(r:Row)=>r.paymentHolds===true&&urgency(r)===URG.length;
+/** sortedWaiting(): urgent first; then those that can be served before those that wait for the cashier; then by time. */
+export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r)-urgency(b.r)||Number(waitsForPayment(a.r))-Number(waitsForPayment(b.r))||(Date.parse(since(a.r))||9e15)-(Date.parse(since(b.r))||9e15)||a.i-b.i).map(x=>x.r);
 export function useClock(){useFacilityProfile();return {time:(v:unknown)=>s(v)?showTime(s(v),{part:"time"}):"—",date:(v:unknown)=>s(v)?showTime(s(v),{part:"date"}):"—",isToday:(v:unknown)=>Boolean(s(v))&&facilityDay(s(v))===facilityDay(new Date())};}
 /** The patient's present name from the patient record; the copy sent with the prescription only without it, and marked. */
 export const nameOf=(r:Row,names:(id:unknown)=>string)=>rowName(r,names,readShellLang()==="fr"?"fr":"en");

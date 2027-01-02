@@ -167,4 +167,52 @@ final class PriceListPgTest {
   assertThrows(RuntimeException.class,()->f.prices().configPage(none,"charge-codes",null,null,50,null));
   assertEquals(Set.of("LAB-101"),f.config().tariffPrices(none).stream().map(x->x.get("chargeCode")).collect(Collectors.toSet()));
  }
+
+ /** V1890: the words of an item in use change only by a proposal that another person approves; the read then gives the French name. */
+ @Test void theWordsOfAnItemInUseAreChangedByTwoPeople(){
+  Fx f=fx();ground(f);item(f,m("code","LAB-201","description","Blood count"),100);
+  var proposer=actor(maker,facility,"m19:config","m19:config_approve");
+  var words=m("description","Full blood count","descriptionFr","Num\u00e9ration formule sanguine","category","LABORATORY","unit","EACH");
+  // a job without the right is refused, and nothing waits
+  assertThrows(RuntimeException.class,()->f.config().proposeItemChange(cmd(reader()),"LAB-201",words));
+  refused("not_found",404,()->f.config().proposeItemChange(cmd(proposer),"LAB-999",words));
+  refused("invalid_category",400,()->f.config().proposeItemChange(cmd(proposer),"LAB-201",m("description","x","category","SURGERY")));
+  assertTrue(f.config().itemChanges(reader()).isEmpty());
+  // a repeated request makes no double
+  var once=cmd(proposer);
+  var first=f.config().proposeItemChange(once,"LAB-201",words);
+  assertEquals(first,f.config().proposeItemChange(once,"LAB-201",words));
+  assertEquals(1,f.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_charge_code_changes WHERE cell_id=? AND facility_id=?",Integer.class,cell,facility));
+  refused("item_change_waiting",409,()->f.config().proposeItemChange(cmd(proposer),"LAB-201",m("description","Other words")));
+  UUID id=UUID.fromString((String)first.get("changeId"));
+  // nothing changed yet; the change waits, with the words in use
+  var waits=f.config().itemChanges(reader());
+  assertEquals(1,waits.size());assertEquals("Blood count",waits.getFirst().get("currentDescription"));assertEquals("Full blood count",waits.getFirst().get("description"));
+  assertNull(items(f.prices().page(reader(),q("LAB-201",null,null,null,null,50,null))).getFirst().get("descriptionFr"));
+  // another facility does not see it and cannot decide it
+  assertTrue(f.config().itemChanges(actor(UUID.randomUUID(),UUID.randomUUID(),"m19:read")).isEmpty());
+  refused("not_found",404,()->f.config().decideItemChange(cmd(actor(UUID.randomUUID(),UUID.randomUUID(),"m19:config_approve")),id,m("decision","APPROVE")));
+  // the proposer cannot approve the own change: the service refuses, and so does the database
+  refused("maker_checker_violation",403,()->f.config().decideItemChange(cmd(proposer),id,m("decision","APPROVE")));
+  assertThrows(DataAccessException.class,()->f.admin().update("UPDATE medicuria_operations.m19_charge_code_changes SET status='APPROVED',decided_by=created_by,decided_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND change_id=?",cell,facility,id));
+  assertThrows(RuntimeException.class,()->f.config().decideItemChange(cmd(reader()),id,m("decision","APPROVE")));
+  refused("reason_required",400,()->f.config().decideItemChange(cmd(actor(UUID.randomUUID(),facility,"m19:config_approve")),id,m("decision","REFUSE")));
+  // a second person approves, once; the item takes the words and the read gives the French name
+  var second=cmd(actor(UUID.randomUUID(),facility,"m19:price_approve"));
+  var done=f.config().decideItemChange(second,id,m("decision","APPROVE"));
+  assertEquals("APPROVED",done.get("status"));assertEquals(done,f.config().decideItemChange(second,id,m("decision","APPROVE")));
+  refused("invalid_state",409,()->f.config().decideItemChange(cmd(actor(UUID.randomUUID(),facility,"m19:config_approve")),id,m("decision","APPROVE")));
+  var line=items(f.prices().page(reader(),q("LAB-201",null,null,null,null,50,null))).getFirst();
+  assertEquals("Full blood count",line.get("description"));assertEquals("Num\u00e9ration formule sanguine",line.get("descriptionFr"));assertEquals("EACH",line.get("unit"));
+  assertTrue(f.config().itemChanges(reader()).isEmpty());
+  assertEquals(2,f.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE cell_id=? AND facility_id=? AND entity_type='CONFIG_m19_charge_code_changes' AND entity_id=?",Integer.class,cell,facility,id));
+  // a decided change is closed, and the item is frozen again for anything no approved change says
+  assertThrows(DataAccessException.class,()->f.admin().update("UPDATE medicuria_operations.m19_charge_code_changes SET description='Late' WHERE cell_id=? AND facility_id=? AND change_id=?",cell,facility,id));
+  assertThrows(DataAccessException.class,()->f.admin().update("UPDATE medicuria_operations.m19_charge_codes SET description='Late' WHERE cell_id=? AND facility_id=? AND code='LAB-201'",cell,facility));
+  refused("nothing_changed",409,()->f.config().proposeItemChange(cmd(proposer),"LAB-201",words));
+  // a refused change leaves the item as it was
+  var again=f.config().proposeItemChange(cmd(proposer),"LAB-201",m("description","Wrong name"));
+  f.config().decideItemChange(cmd(actor(UUID.randomUUID(),facility,"m19:config_approve")),UUID.fromString((String)again.get("changeId")),m("decision","REFUSE","reason","Not our wording"));
+  assertEquals("Full blood count",items(f.prices().page(reader(),q("LAB-201",null,null,null,null,50,null))).getFirst().get("description"));
+ }
 }

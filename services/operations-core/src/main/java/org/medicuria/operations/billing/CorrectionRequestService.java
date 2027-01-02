@@ -44,14 +44,15 @@ public class CorrectionRequestService {
  public Object ask(String kind,Cmd c,UUID subject,Map<String,Object> raw,AgreedShare.Answer agreed,Supplier<Object> now){
   OperationWorkflow.Actor a=c.actor();
   // The insurer's share may be billed by the insurance service or by a job of the hospital, the same rule as when it acts at once.
-  if("PAYER_SHARE".equals(kind))BillingService.requireShare(a);else a.require(PERMISSION.get(kind));
+  // Moving money: the jobs the hospital picked (cash_banking_by), checked inside the command where the setting is read.
+  if("PAYER_SHARE".equals(kind))BillingService.requireShare(a);else if("TREASURY_TRANSFER".equals(kind))a.require("m19:read");else a.require(PERMISSION.get(kind));
   if(!on(a,SETTING.get(kind)))return now.get();
   Map<String,Object> body=new TreeMap<>(raw==null?Map.of():raw);
   Body b=switch(kind){
    case "CHARGE_REVERSAL"->Body.of(body,"reason","expectedVersion");
    case "CREDIT_NOTE"->Body.of(body,"amountMinor","reason");
    case "PAYER_SHARE"->Body.of(body,"payerRef","claimRef","amountMinor","percentBp","reason");
-   default->Body.of(body,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId","feeMinor");
+   default->Body.of(body,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId","closedShiftId","feeMinor");
   };
   return core.command(c,BillingCore.fingerprint("correction.request","kind",kind,"id",subject,"body",body),()->{
    UUID patient=null;long amount;String currency,reason;
@@ -83,6 +84,7 @@ public class CorrectionRequestService {
      currency=inv.get("currency").toString().trim();patient=(UUID)inv.get("patient_ref");
     }
     default->{
+     ledger.mayMove(a,b.optUuid("closedShiftId"));
      amount=b.minor("amountMinor");if(amount<=0)throw BillingException.bad("invalid_amountMinor");
      currency=b.currency("currency");
      reason=shorten(b.code("fromAccountCode")+" → "+b.code("toAccountCode")+" · "+b.text("reference",160));
@@ -134,7 +136,7 @@ public class CorrectionRequestService {
    AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.valueOf(kind),next.equals("APPROVED"),null,r.get("amount_minor"),r.get("currency"),note);
    if(next.equals("APPROVED")){
     UUID subject=(UUID)r.get("subject_id");Map<String,Object> body=core.decode((String)r.get("body_text"));
-    Cmd step=new Cmd(new OperationWorkflow.Actor((UUID)r.get("requested_by"),a.cell(),a.facility(),Set.of("m19:read",PERMISSION.get(kind))),
+    Cmd step=new Cmd(new OperationWorkflow.Actor((UUID)r.get("requested_by"),a.cell(),a.facility(),new HashSet<>(List.of("m19:read",PERMISSION.get(kind)))),
      UUID.nameUUIDFromBytes(("m19-correction|"+requestId).getBytes(StandardCharsets.UTF_8)));
     switch(kind){
      case "CHARGE_REVERSAL"->billing.reverseCharge(step,subject,body);
@@ -143,7 +145,8 @@ public class CorrectionRequestService {
       Object asked=body.remove("agreedShare");
       adjustments.allocateApproved(step,subject,body,asked instanceof Map<?,?> k?AgreedShare.Check.of(k):null);
      }
-     default->ledger.transferMoney(step,body);
+     // The asker was checked against the picked jobs when asking; the step runs with the asker as the mover.
+     default->ledger.transferMoney(step,body,true);
     }
    }
    return Map.of("requestId",requestId.toString(),"status",next,"version",((Number)r.get("version")).longValue()+1);

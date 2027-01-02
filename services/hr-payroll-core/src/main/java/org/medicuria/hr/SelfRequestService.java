@@ -36,10 +36,15 @@ public class SelfRequestService {
 
  /** V1461: a PAY_QUERY ("Ask HR about my pay") is answered by payroll staff. */
  private static String permFor(String kind){
-  return switch(kind){case "CARD_LOST","BADGE_NEW"->Perm.STAFF_MANAGE;case "PAY_QUERY"->Perm.PAYROLL_PREPARE;case "RESIGNATION","TRANSFER"->Perm.STAFF_APPROVE;default->Perm.ATTENDANCE_REVIEW;};
+  return switch(kind){case "CARD_LOST","BADGE_NEW"->Perm.STAFF_MANAGE;case "PAY_QUERY"->Perm.PAYROLL_PREPARE;default->Perm.ATTENDANCE_REVIEW;};
  }
 
- private static boolean decides(Actor a,String kind){return a.has(Perm.SELF_REQUEST_DECIDE)||a.has(permFor(kind));}
+ /** These two become a change of the staff file: the leaders the hospital picked decide them (setting staff_change_approvers), nobody else by another right. */
+ private static final Set<String> STAFF_CHANGES=Set.of("RESIGNATION","TRANSFER");
+ /** Inside the scope: the setting is read there. */
+ private boolean decides(Actor a,String kind){
+  return STAFF_CHANGES.contains(kind)?DecisionRules.decidesStaffChanges(db,a):a.has(Perm.SELF_REQUEST_DECIDE)||a.has(permFor(kind));
+ }
 
  /** The person files a request about themselves. The staff record comes from the account, never from the request. */
  public Reply file(Actor a,UUID cmd,SelfRequestIn r){
@@ -85,9 +90,9 @@ public class SelfRequestService {
   db.jdbc.update("INSERT INTO medicuria_hr.staff_self_requests(id,cell_id,facility_id,staff_id,kind,work_date,clock_in,clock_out,reason,requested_by,pay_period,to_department_id,to_position_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
    id,a.cell(),a.facility(),person,r.kind(),r.workDate(),r.clockIn(),r.clockOut(),reason,a.id(),period,r.toDepartmentId(),r.toPositionId());
   db.audit(a,cmd,"SELF_REQUEST",id,"FILE",null,"SUBMITTED",1,m("kind",r.kind()));
-  // The director decides every kind, so a request of the only person in Human Resources does not wait for nobody.
-  DecisionNotices.ask(db,a,cmd,DecisionNotices.OWN.get(r.kind()),null,"/workforce/hr/work",Set.of("RESIGNATION","TRANSFER").contains(r.kind())
-   ?List.of(DecisionNotices.Job.HR,DecisionNotices.Job.DIRECTOR):List.of("PAY_QUERY".equals(r.kind())?DecisionNotices.Job.PAYROLL:DecisionNotices.Job.HR));
+  // The director decides the other kinds too, so a request of the only person in Human Resources does not wait for nobody.
+  if(STAFF_CHANGES.contains(r.kind()))DecisionRules.askForStaffChange(db,a,cmd,DecisionNotices.OWN.get(r.kind()),null,"/workforce/hr/work");
+  else DecisionNotices.ask(db,a,cmd,DecisionNotices.OWN.get(r.kind()),null,"/workforce/hr/work",List.of("PAY_QUERY".equals(r.kind())?DecisionNotices.Job.PAYROLL:DecisionNotices.Job.HR));
   return new Reply(201,db.one("SELECT "+COLS+" FROM medicuria_hr.staff_self_requests WHERE id=?",id));
  }
  /** Payroll or the attendance office enters overtime a member of staff worked. Somebody else approves it, never the person who worked it. */
@@ -137,14 +142,16 @@ public class SelfRequestService {
  }
  /** HR worklist: open requests of the kinds the caller may decide. */
  public Map<String,Object> open(Actor a){
-  List<String> kinds=KINDS.stream().filter(k->decides(a,k)).sorted().toList();
-  if(kinds.isEmpty())throw new Violation("permission_denied");
-  return db.scoped(a,()->m("items",db.rows("SELECT r.id,r.staff_id,s.staff_number,s.given_name,s.family_name,r.kind,r.work_date,r.clock_in,r.clock_out,r.reason,r.status,r.requested_at,r.version,r.pay_period,d.name AS to_department,p.title AS to_position,"+
+  return db.scoped(a,()->{
+   List<String> kinds=KINDS.stream().filter(k->decides(a,k)).sorted().toList();
+   if(kinds.isEmpty())throw new Violation("permission_denied");
+   return m("items",db.rows("SELECT r.id,r.staff_id,s.staff_number,s.given_name,s.family_name,r.kind,r.work_date,r.clock_in,r.clock_out,r.reason,r.status,r.requested_at,r.version,r.pay_period,d.name AS to_department,p.title AS to_position,"+
    // the buttons appear only for somebody who may press them: never the asker, never the person it is about
    "(r.requested_by<>? AND s.user_ref IS DISTINCT FROM ?) AS can_decide "+
    "FROM medicuria_hr.staff_self_requests r JOIN medicuria_hr.staff s ON s.id=r.staff_id LEFT JOIN medicuria_hr.departments d ON d.id=r.to_department_id LEFT JOIN medicuria_hr.positions p ON p.id=r.to_position_id "+
    "WHERE r.status='SUBMITTED' AND r.kind=ANY(?::text[]) ORDER BY r.requested_at LIMIT 200",
-   a.id(),a.id(),"{"+String.join(",",kinds)+"}")));
+   a.id(),a.id(),"{"+String.join(",",kinds)+"}"));
+  });
  }
  /** Another person approves or refuses it. The right that is needed depends on the kind of request. A refusal needs a reason. */
  public Reply decide(Actor a,UUID cmd,UUID id,SelfRequestDecision d){

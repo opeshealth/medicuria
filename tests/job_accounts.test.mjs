@@ -127,7 +127,9 @@ const heldIn = (job, audience) => {
 
 test("REC-7: the two laboratory jobs may report a notifiable disease, and hold nothing else of the programmes service", () => {
   for (const job of ["joblaboratorymanager", "joblaboratoryscientist"]) assert.deepEqual([...heldIn(job, "programmes")].sort(), ["programmes:surveillance:read", "programmes:surveillance:signal"], job);
-  for (const job of ["jobcashier", "jobreceptionist", "jobpharmacist"]) assert.equal(heldIn(job, "programmes").size, 0, job);
+  for (const job of ["jobcashier", "jobpharmacist"]) assert.equal(heldIn(job, "programmes").size, 0, job);
+  // The registration desk reads the Health ID a patient already has, and nothing else of the programmes service (setting programmes.reception_reads_health_id).
+  assert.deepEqual([...heldIn("jobreceptionist", "programmes")], ["programmes:healthid:read"]);
   // The right gives no menu of the surveillance office: the laboratory keeps its own.
   const nav = JSON.parse(readFileSync("apps/web/lib/app-shell/job-nav.json", "utf8"));
   for (const menu of ["JOB-LABORATORYMANAGER", "JOB-LABORATORYSCIENTIST"]) assert.doesNotMatch(JSON.stringify(nav.roles[menu]), /programmes\/surveillance/);

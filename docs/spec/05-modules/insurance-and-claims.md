@@ -67,6 +67,7 @@ From the settings register.
 | `claim_payment_answer_second_person` | Another person confirms the insurer’s payment answer | on | on a page |
 | `claim_write_off_second_person` | Another person decides that a refused claim is given up | on | on a page |
 | `claim_second_person_required` | A second person approves claims | off | on a page |
+| `reception_records_cover` | Reception records the patient's insurance cover (its own right `m20:cover_record_desk`; the database refuses a desk cover while it is off, V1303) | off | on a page |
 | `insurer_answer_recorder` | Who records the insurer's answer to a request: finance manager, insurance officer or either | `FINANCE_MANAGER` | on a page |
 | `payer_chase_days` | Chase a payer after (days) | `30` | on a page |
 
@@ -87,6 +88,7 @@ How settings work: [configuration](../04-configuration.md).
 ## Not built or not proven
 
 - No insurer is connected. Claims, papers and answers are handled by hand.
+- Cover recorded at the registration desk (`reception_records_cover`) is written; its tests with a real database pass (2 January 2027); not yet seen on the demo.
 - A payment recorded on the insurance desk does not settle the insurer's share on the invoice.
 - The main contract does not describe the answers of its operations.
 - The insurer and claim pages have five settings of their own, all on as shipped (V1301, stamped on the row): `insurer_setup_second_person`, `insurer_agreement_second_person`, `claim_check_second_person`, `claim_payment_answer_second_person` and `claim_write_off_second_person`. Switching one off takes a reason and a second person; one person doing both steps has its own audit line.

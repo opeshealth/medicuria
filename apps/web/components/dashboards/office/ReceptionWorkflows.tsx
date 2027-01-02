@@ -27,6 +27,7 @@ import {markSaved,Field,FormCard,useFieldWrong,Kv,Note,UnsavedScope,call,useRece
 import {typeDateInput} from "../../../lib/date-input";
 import {phoneProblem} from "../../../lib/consultation/desk-checks.mjs";
 import {PhoneInput} from "../../ui/PhoneInput";
+import {DOCUMENT_TEXT,STANDARD_DOCUMENT_TYPES,documentRefusal} from "../../../lib/registry/identity-document";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -52,6 +53,9 @@ const W={
   offerTitle:"Offer a time",answerBy:"Patient must answer before",offer:"Offer",answer30:"The answer date must be within 30 days",
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
   noProof:"The identity check was refused: ",noMatchProof:"What the patient said is not what the record says. Check that this is the right patient.",
+  kin:"Next of kin",kinRelation:"Relationship to the patient",kinPhone:"Next of kin phone",town:"Town and quarter",idType:"Identity document",idNumber:"Document number",idIssuer:"Issued by",
+  restUnread:"The next of kin, the town and the identity document could not be read, so they cannot be changed now. The other details can.",restReading:"Reading the next of kin, the town and the identity document…",
+  oldValueKept:"The new value is saved, but the old one is still on the record. Remove it from the patient record.",noKinType:"This hospital has no contact type for the next of kin yet. The administrator adds it; the other details are saved.",
   correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",oldPhoneKept:"The new phone is saved, but the old number is still on the record. Remove it from the patient record.",
   correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
   verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",otherVerifies:"You registered this patient. Another person must verify the identity.",
@@ -80,6 +84,9 @@ const W={
   offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
   noProof:"Le contrôle d’identité a été refusé : ",noMatchProof:"Ce que dit le patient ne correspond pas au dossier. Vérifiez que c’est le bon patient.",
+  kin:"Proche à prévenir",kinRelation:"Lien avec le patient",kinPhone:"Téléphone du proche",town:"Ville et quartier",idType:"Pièce d’identité",idNumber:"Numéro du document",idIssuer:"Délivrée par",
+  restUnread:"Le proche, la ville et la pièce d’identité n’ont pas pu être lus : ils ne peuvent pas être modifiés maintenant. Les autres informations le peuvent.",restReading:"Lecture du proche, de la ville et de la pièce d’identité…",
+  oldValueKept:"La nouvelle valeur est enregistrée, mais l’ancienne est encore au dossier. Retirez-la depuis le dossier du patient.",noKinType:"Cet hôpital n’a pas encore de type de contact pour le proche. L’administrateur l’ajoute ; les autres informations sont enregistrées.",
   correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",oldPhoneKept:"Le nouveau téléphone est enregistré, mais l’ancien numéro est encore au dossier. Retirez-le depuis le dossier du patient.",
   correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
   verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",otherVerifies:"Vous avez enregistré ce patient. Une autre personne doit vérifier l’identité.",
@@ -476,11 +483,54 @@ export function useDetail(patientId:string){
 }
 const dmy=(iso:string|null|undefined)=>iso&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split("-").reverse().join("/"):"";
 const isoOf=(s:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());if(!m)return null;const iso=`${m[3]}-${m[2]}-${m[1]}`;return new Date(iso+"T00:00:00Z").toISOString().slice(0,10)===iso?iso:null;};
-/** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. */
+/** The contact types kept for a next of kin, and the identifier that is the number of the old paper file (not an identity document): as on Register patient. */
+const KIN_USE=/kin|proche|next|emergency|urgence|guardian|tuteur/i,OLD_FILE_NUMBER="OLD_FILE_NUMBER";
+/** The next of kin is kept as one contact, "name (relationship) · phone" (Register patient writes it so): the three parts, read back. */
+export function kinParts(value:string):{name:string;relation:string;phone:string}{
+ const parts=value.split(" · "),phoneOnly=parts.length===1&&/^[+\d][\d\s().\/-]*$/.test(parts[0].trim());
+ const who=phoneOnly?"":parts[0].trim(),m=/^(.*?)\s*\(([^()]*)\)$/.exec(who);
+ return {name:m?m[1].trim():who,relation:m?m[2].trim():"",phone:phoneOnly?parts[0].trim():parts.slice(1).join(" · ").trim()};
+}
+const kinValue=(name:string,relation:string,phone:string)=>{const n=name.trim(),r=relation.trim();return [n&&r?n+" ("+r+")":n||r,phone.trim()].filter(Boolean).join(" · ");};
+/** What the record holds besides the registered details, as the patient panel shows it: next of kin, town, identity document. */
+type Rest={kin?:AttributeItem;addr?:AttributeItem;doc?:AttributeItem;codes:GovernedCode[];kn:string;kr:string;kp:string;ct:string;ci:string;cdn:string;cis:string};
+function restOf(items:AttributeItem[],codes:GovernedCode[]):Rest{
+ const kin=items.find(i=>i.kind==="CONTACT"&&KIN_USE.test(i.code??"")),addr=items.find(i=>i.kind==="ADDRESS"),doc=items.find(i=>i.kind==="IDENTIFIER"&&i.code!==OLD_FILE_NUMBER);
+ const k=kinParts(kin?.fields.value??"");
+ return {kin,addr,doc,codes,kn:k.name,kr:k.relation,kp:k.phone,ct:addr?.fields.locality||addr?.fields.line1||"",ci:doc?.code??"",cdn:doc?.fields.value??"",cis:doc?.fields.issuer??""};
+}
+/** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. Since the launch test of
+ *  28 Dec 2026 also what the patient panel shows and nobody could change after registration: next of kin, town and identity document. Each is a
+ *  registry attribute: the new value is added, then the one it replaces is ended (the change history keeps it), exactly as the phone is. */
 export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;detail:Detail;phone:string;t:WT;onDone:(saved:boolean)=>void}){
- const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
+ const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false,kn:"",kr:"",kp:"",ct:"",ci:"",cdn:"",cis:""});
+ const lang:Lang=(t as unknown)===W.fr?"fr":"en";
+ // Read once when the form opens. Until it is read these fields are not shown, so an empty box is never taken for "remove it".
+ const [rest,setRest]=useState<Rest|null|"failed">(null);const [at,setAt]=useState<{k:string;text:string}|null>(null);
+ const partKeys=useRef(new Map<string,string>()),partsDone=useRef(new Set<string>());
+ useEffect(()=>{let live=true;void Promise.all([bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId),bff<{items:GovernedCode[]}>("registry","GET","attribute-codes")]).then(([a,c])=>{
+  if(!live)return;if(!a.ok||!Array.isArray(a.data?.items)){setRest("failed");return;}
+  const r=restOf(a.data.items,c.ok&&Array.isArray(c.data?.items)?c.data.items:[]);setRest(r);
+  setF(s=>({...s,kn:r.kn,kr:r.kr,kp:r.kp,ct:r.ct,ci:r.ci,cdn:r.cdn,cis:r.cis}));});return()=>{live=false;};},[patientId]);
+ const readDocTypes=rest&&rest!=="failed"?activeCodes(rest.codes,"IDENTIFIER").filter(c=>c.code!==OLD_FILE_NUMBER):[],docTypes=readDocTypes.length?readDocTypes:STANDARD_DOCUMENT_TYPES;
+ const docType=docTypes.find(c=>c.code===f.ci);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null),addKey=useRef<{k:string;id:string}|null>(null),kept=useRef("");
- const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
+ const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");setAt(null);};
+ /** One attribute replaced: the new value is added (once, also after a second Save), then the value it replaces is ended. "" when done, else the words of the refusal. */
+ async function replace(slot:string,body:Record<string,string>|null,old:AttributeItem|undefined,reasonCode:string):Promise<string>{
+  const k=slot+JSON.stringify(body);
+  if(body&&!partsDone.current.has(k)){
+   if(!partKeys.current.has(k))partKeys.current.set(k,uuidV4());
+   const s=await bff("registry","POST","attributes/"+patientId,{body:{...body,commandId:partKeys.current.get(k)!}});
+   if(!s.ok)return documentRefusal(s.error,lang)?.text??(s.status===403?t.forbidden:t.unknown);
+   partsDone.current.add(k);
+  }
+  if(old&&!partsDone.current.has("end"+old.attributeId)){
+   if(!(await bff("registry","POST","attribute-retire/"+old.attributeId,{body:{commandId:uuidV4(),reasonCode}})).ok)return t.oldValueKept;
+   partsDone.current.add("end"+old.attributeId);
+  }
+  return "";
+ }
  /** Corrects a patient's details. The box must be ticked and a reason given; the governed reason code follows from the fields that changed. */
  async function run(){
   if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
@@ -488,6 +538,12 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
   const dob=f.cd.trim()?isoOf(f.cd):null;if(f.cd.trim()&&!dob){setError(t.badDob);return;}
   // R4: a new phone number is checked before anything is sent; the number already on the record is left as it is.
   if(f.cp.trim()!==phone&&phoneProblem(f.cp)){setError(t.badPhone);return;}
+  // Next of kin, town and identity document: only what was changed is sent, and it is checked before anything is.
+  const had=rest&&rest!=="failed"?rest:null;
+  const kinNew=kinValue(f.kn,f.kr,f.kp),kinCh=!!had&&kinNew!==kinValue(had.kn,had.kr,had.kp),townCh=!!had&&f.ct.trim()!==had.ct.trim();
+  const docCh=!!had&&(f.ci!==had.ci||f.cdn.trim()!==had.cdn.trim()||f.cis.trim()!==had.cis.trim());
+  if(kinCh&&f.kp.trim()&&f.kp.trim()!==had!.kp&&phoneProblem(f.kp)){setError(t.badPhone);setAt({k:"kp",text:t.badPhone});return;}
+  if(docCh){if(!f.ci){setError(t.need+t.idType);return;}if(!f.cdn.trim()){setError(t.need+t.idNumber);return;}if(docType?.issuerRequired&&!f.cis.trim()){setError(t.need+t.idIssuer);return;}}
   // A birth date is exact, an age is about: only one of the two is kept.
   const age=dob||!f.ca.trim()?null:Number(f.ca.trim());if(age!==null&&!(Number.isInteger(age)&&age>=0&&age<=130)){setError(t.badAge);return;}
   const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language,ageCh=age!==(detail.dateOfBirth?null:detail.estimatedAgeYears??null);
@@ -523,6 +579,24 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
     if(!old){setError(t.oldPhoneKept);return;}
     }
    }
+   if(had&&kinCh){
+    // The type the next of kin was kept under, or the hospital's own type for it. An emptied next of kin is ended.
+    const use=activeCodes(had.codes,"CONTACT"),code=use.find(c=>c.code===had.kin?.code)?.code??use.find(c=>KIN_USE.test(c.code+" "+c.labelEn))?.code;
+    if(kinNew&&!code){setError(t.noKinType);return;}
+    const e=await replace("kin",kinNew?{kind:"CONTACT",code:code!,value:kinNew}:null,had.kin,"NEXT_OF_KIN_CORRECTED");if(e){setError(e);return;}
+   }
+   if(had&&townCh){
+    // The town is written where the record already keeps it (the locality, or the first line of an older address); the rest of the address stays.
+    const o:Record<string,string>=had.addr?.fields??{},field=!o.locality&&o.line1?"line1":"locality";
+    const form={...EMPTY_FORM,kind:"ADDRESS" as const,line1:o.line1??"",line2:o.line2??"",locality:o.locality??"",region:o.region??"",postalCode:o.postalCode??"",country:o.country??""};form[field]=f.ct.trim();
+    const body=f.ct.trim()?attributeBody(form,had.codes,""):null;
+    const e=await replace("town",body,had.addr,"ADDRESS_CORRECTED");if(e){setError(e);return;}
+   }
+   if(had&&docCh){
+    const body:Record<string,string>={kind:"IDENTIFIER",code:f.ci,value:f.cdn.trim(),...(f.cis.trim()?{issuer:f.cis.trim()}:{})};
+    const e=await replace("doc",body,had.doc,"IDENTITY_DOCUMENT_CORRECTED");
+    if(e){setError(e);if(e===DOCUMENT_TEXT[lang].inUse||e===DOCUMENT_TEXT[lang].needNumber)setAt({k:"cdn",text:e});return;}
+   }
    markSaved();onDone(true);
   }finally{setBusy(false);}
  }
@@ -532,14 +606,40 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
   <Sel t={t} label={t.sex} value={f.cs} onChange={set("cs")} options={[["female",t.female],["male",t.male]]}/>
   <Sel t={t} label={t.language} value={f.cl} onChange={set("cl")} options={[["en",t.english],["fr","Français"]]}/>
   <Field label={t.phone}><PhoneInput className="in" value={f.cp} onValueChange={set("cp")} aria-label={t.phone}/></Field>
+  {rest===null?<Note>{t.restReading}</Note>:rest==="failed"?<Note>{t.restUnread}</Note>:<>
+   <Text id="correct-kin" label={t.kin} value={f.kn} onChange={set("kn")}/><Text id="correct-kin-relation" label={t.kinRelation} value={f.kr} onChange={set("kr")}/>
+   <Field label={t.kinPhone} error={at?.k==="kp"?at.text:undefined}><PhoneInput id="correct-kin-phone" className="in" value={f.kp} onValueChange={set("kp")} aria-label={t.kinPhone}/></Field>
+   <Text id="correct-town" label={t.town} value={f.ct} onChange={set("ct")}/>
+   <Sel t={t} id="correct-id-type" label={t.idType} value={f.ci} onChange={set("ci")} options={[...docTypes,...(f.ci&&!docType?[{code:f.ci,labelEn:f.ci,labelFr:f.ci}]:[])].map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/>
+   <CorrectDocNumber label={t.idNumber} value={f.cdn} onChange={set("cdn")} error={at?.k==="cdn"?at.text:undefined}/>
+   {docType?.issuerRequired&&<Text id="correct-id-issuer" label={t.idIssuer} value={f.cis} onChange={set("cis")}/>}
+  </>}
   <Sel t={t} label={t.reason} value={f.cr} onChange={set("cr")} options={t.correctReasons.map((x,k)=>[String(k),x] as [string,string])}/>
   <Field label={t.checked} wide check><input type="checkbox" checked={f.ck} onChange={e=>set("ck")(e.target.checked)}/></Field>
 </FormCard></>;
 }
+/** The number of the identity document: what is wrong with it (already on another record, missing) stands under the field itself. */
+function CorrectDocNumber({label,value,onChange,error}:{label:string;value:string;onChange:(v:string)=>void;error?:string}){
+ const wrong=useFieldWrong(label);
+ return <Field label={label} error={error??wrong}><input id="correct-id-number" className="in" type="text" value={value} aria-label={label} autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>;
+}
 const EVIDENCE_CODES=["NATIONAL_ID","PASSPORT","BIRTH_CERTIFICATE","DRIVING_LICENCE","RESIDENCE_PERMIT","SIGNED_DECLARATION"];
-/** Verify identity, as drawn: Evidence, Number on the evidence; Verify. */
+/** The evidence kind a recorded identity document stands for: the hospital's own document codes are matched by what they name. Unknown: the clerk picks. */
+export function evidenceOfDocument(code:string):string{
+ const c=code.toUpperCase();
+ if(EVIDENCE_CODES.includes(c))return c;
+ return /PASSPORT|PASSEPORT/.test(c)?"PASSPORT":/BIRTH|NAISSANCE/.test(c)?"BIRTH_CERTIFICATE":/DRIV|PERMIS/.test(c)?"DRIVING_LICENCE":/RESIDEN|SEJOUR/.test(c)?"RESIDENCE_PERMIT":/NATIONAL|(?:^|[^A-Z])(?:CNI|NIC)(?:$|[^A-Z])|IDENTITY_CARD|ID_CARD/.test(c)?"NATIONAL_ID":"";
+}
+/** Verify identity, as drawn: Evidence, Number on the evidence; Verify. The document typed at registration stands ready in both boxes: the clerk
+ *  compares it with the document in hand and confirms, and does not type it again. A box the clerk already touched is left as it is. */
 export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:Detail;t:WT;onDone:(saved:boolean)=>void}){
  const [ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [fromRecord,setFromRecord]=useState(false),touched=useRef(false);
+ useEffect(()=>{let live=true;void bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId).then(a=>{
+  if(!live||touched.current||!a.ok||!Array.isArray(a.data?.items))return;
+  const doc=restOf(a.data.items,[]).doc,number=doc?.fields.value?.trim()??"";
+  if(!doc||!number)return;
+  setEv(evidenceOfDocument(doc.code??""));setNo(number);setFromRecord(true);});return()=>{live=false;};},[patientId]);
  /** Marks the identity as verified by a document. The kind and number of the document are required. */
  async function run(){
   if(!ev){setError(t.need+t.evidence);return;}
@@ -555,8 +655,9 @@ export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:
   markSaved();onDone(true);
  }
  return <><FormCard error={<Error text={error} need={t.need}/>} wrong={{text:error,need:t.need}} title={t.verifyTitle} data="verify" actions={<Actions t={t} ok={t.verify} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
-  <Text label={t.evNo} value={no} onChange={v=>{setNo(v);setError("");}}/>
+  <Sel t={t} label={t.evidence} value={ev} onChange={v=>{touched.current=true;setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
+  <Text label={t.evNo} value={no} onChange={v=>{touched.current=true;setNo(v);setError("");}}/>
+  {fromRecord&&<p className="cx-note" role="note" data-reception-verify-from-record>{(t as unknown)===W.fr?"Repris de l’enregistrement. Comparez avec la pièce présentée, puis vérifiez.":"Taken from the registration. Compare it with the document in hand, then verify."}</p>}
 </FormCard></>;
 }
 type Cand={patientId:string;identityStatus?:string};

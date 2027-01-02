@@ -56,6 +56,7 @@ const RIGHTS={
 /** Settings where any one of several rights is enough for every step, or where the words of the register are not the right the service asks for. */
 const ANY_ONE={
  "m24:rules_manage":["hr","human resources or the hospital director, the hospital administrator or the IT administrator","les ressources humaines ou la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique",["m24:rules_manage","m24:rules_approve","m24:staff_approve","m24:department_head_manage","m24:staff_manage","m24:settings_manage"]],
+ "m24:settings_manage":["hr","the hospital director, the hospital administrator or the IT administrator","la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique"],
  "m25:dispatch":["operations","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m25:configure"]],
  "authority:grant":["clinical","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["authority:work_by_job"]],
  // The first right of each list also opens other work; the second is the one for the settings alone, made for these three jobs (26 December 2026).

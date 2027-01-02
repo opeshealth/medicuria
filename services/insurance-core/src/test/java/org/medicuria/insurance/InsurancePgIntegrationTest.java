@@ -97,6 +97,46 @@ class InsurancePgIntegrationTest{
   assertEquals("permission_denied",code(()->store.coverages(desk,null,10)));
   assertEquals("permission_denied",code(()->store.payers(desk,10)));assertEquals("permission_denied",code(()->store.claims(desk,null,10)));
  }
+ /**
+  * The registration desk records a cover with its own right (m20:cover_record_desk) only while the hospital's setting reception_records_cover is on;
+  * it starts off, two people switch it on, and the database refuses a cover marked as the desk's while it is off (V1303).
+  */
+ @Test void theDeskRecordsACoverOnlyWhileTheHospitalSaysSo(){
+  UUID payer=activePayer(true);
+  Actor desk=new Actor(PEER,CELL,FAC,Set.of("m20:cover_read","m20:cover_record_desk")),reader=new Actor(PEER,CELL,FAC,Set.of("m20:cover_read"));
+  LocalDate from=LocalDate.now().minusDays(1);
+  // Off at the start: the desk is told so without a refusal, sees no insurer and records nothing.
+  assertEquals(false,store.deskInsurers(desk).get("recording"));assertEquals(List.of(),store.deskInsurers(desk).get("items"));
+  assertEquals("reception_cover_off",code(()->store.createCoverage(desk,key(),PATIENT,payer,"POL-D","MEM-D",null,from,null,null)));
+  assertEquals("permission_denied",code(()->store.createCoverage(reader,key(),PATIENT,payer,"POL-D","MEM-D",null,from,null,null)));
+  assertEquals("permission_denied",code(()->store.deskInsurers(reader)));
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_insurance.coverages(id,cell_id,facility_id,patient_ref,payer_id,policy_ref,member_ref,coverage_from,created_by,recorded_at_desk) VALUES(?,?,?,?,?,'POL-X','MEM-X',?,?,true)",
+   UUID.randomUUID(),CELL,FAC,PATIENT,payer,from,PEER));
+  // Two people switch it on; the one who proposed cannot approve.
+  var reg=new InsuranceRegisterStore(store,new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),false);
+  Actor asks=new Actor(ADMIN,CELL,FAC,Set.of("m20:read","m20:configure")),agrees=new Actor(CHECKER,CELL,FAC,Set.of("m20:read","m20:configure"));
+  UUID prop=UUID.fromString((String)body(reg.proposeSetting(asks,key(),new InsuranceRegisterStore.SettingProposal(true,"Hospital choice","reception_records_cover",null))).get("proposalId"));
+  assertEquals("reception_cover_off",code(()->store.createCoverage(desk,key(),PATIENT,payer,"POL-D","MEM-D",null,from,null,null)));
+  assertEquals("independent_checker_required",code(()->reg.decideSetting(asks,key(),prop,new InsuranceRegisterStore.SettingDecision(true,null))));
+  reg.decideSetting(agrees,key(),prop,new InsuranceRegisterStore.SettingDecision(true,null));
+  // On: the desk sees the insurers in use by id and name, records the cover once for one key, and the row carries the desk's mark.
+  var ask=store.deskInsurers(desk);assertEquals(true,ask.get("recording"));
+  @SuppressWarnings("unchecked")var items=(List<Map<String,Object>>)ask.get("items");
+  assertTrue(items.stream().anyMatch(x->payer.toString().equals(String.valueOf(x.get("id")))));assertEquals(Set.of("id","name"),items.get(0).keySet());
+  UUID once=key();
+  UUID cov=id(store.createCoverage(desk,once,PATIENT,payer,"POL-D","MEM-D",null,from,null,null));
+  assertEquals(cov,id(store.createCoverage(desk,once,PATIENT,payer,"POL-D","MEM-D",null,from,null,null)));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.coverages WHERE policy_ref='POL-D' AND recorded_at_desk",Integer.class));
+  assertEquals(false,admin.queryForObject("SELECT recorded_at_desk FROM medicuria_insurance.coverages WHERE id=?",Boolean.class,coverage(payer)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.coverages SET recorded_at_desk=false WHERE id=?",cov));
+  // The desk's right is narrow: no list of covers, no insurers' register, no ending of a cover.
+  assertEquals("permission_denied",code(()->store.coverages(desk,null,10)));assertEquals("permission_denied",code(()->store.payers(desk,10)));
+  // Switched off again by two people: the desk stops, what it recorded stays.
+  UUID off=UUID.fromString((String)body(reg.proposeSetting(agrees,key(),new InsuranceRegisterStore.SettingProposal(false,"Back to the insurance desk","reception_records_cover",null))).get("proposalId"));
+  reg.decideSetting(asks,key(),off,new InsuranceRegisterStore.SettingDecision(true,null));
+  assertEquals("reception_cover_off",code(()->store.createCoverage(desk,key(),PATIENT,payer,"POL-E","MEM-E",null,from,null,null)));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.coverages WHERE policy_ref='POL-D'",Integer.class));
+ }
  private UUID coverage(UUID payer){return id(store.createCoverage(who(CLERK),key(),PATIENT,payer,"POL-1","MEM-1",null,LocalDate.now().minusDays(30),null));}
  private UUID eligible(UUID coverage){
   return id(store.recordEligibility(who(CLERK),key(),coverage,"RESP-1",SHA,"ELIGIBLE",LocalDate.now().minusDays(10),LocalDate.now().plusDays(60),"none noted",Instant.now().plusSeconds(3600)));
@@ -453,5 +493,16 @@ class InsurancePgIntegrationTest{
   assertEquals(Map.of("COVER",1L,"CLAIM",0L),api.counts(new Actor(CLERK,CELL,FAC,Set.of(MergeCheckApi.RIGHT)),PATIENT));
   assertEquals(Map.of("COVER",0L,"CLAIM",0L),api.counts(new Actor(CLERK,CELL,FAC,Set.of(MergeCheckApi.RIGHT)),UUID.randomUUID()));
   assertEquals("permission_denied",code(()->api.counts(new Actor(CLERK,CELL,FAC,Set.of("m20:read")),PATIENT)));
+ }
+ /** Finance audit F10: the claims list is read in parts, each claim once, in one order; the first rows are those of the call without a part. */
+ @Test void claimsAreReadInPartsEachOnce(){
+  UUID cov=coverage(activePayer(true));
+  for(int i=0;i<3;i++)id(store.prepareClaim(who(CLERK),key(),UUID.randomUUID(),cov,List.of(),List.of()));
+  var all=store.claims(who(CLERK),null,100);assertEquals(3,all.size());
+  var first=store.claims(who(CLERK),null,2,0);var next=store.claims(who(CLERK),null,2,2);
+  assertEquals(2,first.size());assertEquals(1,next.size());
+  assertEquals(all.stream().map(c->c.get("id")).toList(),java.util.stream.Stream.concat(first.stream(),next.stream()).map(c->c.get("id")).toList());
+  assertEquals(0,store.claims(who(CLERK),null,2,3).size(),"past the end there is nothing");
+  assertEquals(2,store.claims(who(CLERK),"DRAFT",2,-5).size(),"a part before the first row is the first rows");
  }
 }

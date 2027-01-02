@@ -1,0 +1,7 @@
+/* Opening stock from Excel: the few layouts the shared stock office classes do not give. Colours, borders and sizes come from the shared tokens. */
+.errors{display:flex;flex-direction:column;align-items:flex-start;gap:4px;white-space:normal;}
+.sub{display:block;color:var(--text-muted);font-size:var(--type-helper);font-weight:400;}
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:8px 12px;}
+/* The page is made for a desk: on a narrow screen it says so. */
+.narrow{display:none;}
+@media (max-width:767px){.narrow{display:block;}}

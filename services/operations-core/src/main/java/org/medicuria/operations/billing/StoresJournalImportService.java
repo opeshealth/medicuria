@@ -139,7 +139,7 @@ public class StoresJournalImportService {
    return "ledger_account_not_active:" + String.join(",", missing);
   }
   String period = String.format("%04d-%02d", today.getYear(), today.getMonthValue());
-  Long locked = core.jdbc.queryForObject("SELECT count(*) FROM " + S + "m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=?",
+  Long locked = core.jdbc.queryForObject("SELECT count(*) FROM " + S + "m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=? AND reopened_at IS NULL",
     Long.class, a.cell(), a.facility(), period);
   if (locked != null && locked > 0) return "period_locked:" + period;
   return null;

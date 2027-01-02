@@ -40,6 +40,9 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 - The cashier closes the day by payment way. A second person for the count is a setting (`shift_close_second_person`, off).
 - Payments and ledger entries are only ever added to. A correction is a reversal or a credit note.
 - A supplier bill can be refused with a reason; it is then never paid. Above the hospital's limit it needs two signatures (`two_signatures_above_minor`, the same setting as for purchases, off).
+- Who pays an approved supplier bill is picked among the jobs (`supplier_bill_payer`: cashier and finance manager). The payer is not the person who recorded, signed or approved the bill (`supplier_bill_payer_separate`, on). Cash leaves only the payer's own open shift, so a leader without a drawer pays by bank or mobile money; the pick gives nobody a drawer.
+- Who carries cash to the bank or moves money between accounts is picked the same way (`cash_banking_by`: cashier and finance manager). The counted cash of a closed shift is banked once, by its cashier or by a person who approves shifts, and never more than was counted.
+- A month of the books is locked by a picked job (`month_lock_by`: finance manager); another picked person confirms the lock (`month_lock_second_person`, on). A locked month is opened again only with a reason and a second person; no setting lifts that. What was posted and the statements already issued stay as they are.
 - A price change is decided by another person (`price_needs_second_person`, on). A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
 - The ledger gives SYSCOHADA statements.
 - Printed here: invoice, payment receipt, refund slip, shift report, daily cashier report and the other billing papers. A receipt without an approved template prints and is marked "not official". Every other paper is refused until its template is approved.
@@ -90,6 +93,7 @@ From the settings register.
 | `billable_ward_round_types` | Ward round types that are charged as a visit | `["PHYSICIAN_ROUND"]` | on a page |
 | `billing.eventReceiverHosts` | Computers that may receive billing events (host names, comma separated) | empty | at installation |
 | `cash_bank_account_prefixes` | Ledger account prefixes counted as cash and bank | `[{"code": "52", "en": "Banks", "fr": "Banques"}, {"code":...` | on a page |
+| `cash_banking_by` | Jobs that may carry cash to the bank and move money between accounts (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `CASHIER,FINANCE_MANAGER` | on a page |
 | `cash_denominations` | Notes and coins counted at the cash desk, in the smallest currency unit | none (the hospital enters it) | on a page |
 | `cashier_collects_own_posted_charges` | A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it) | `1` | on a page |
 | `cashier_collects_posted_charges` | The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no) | `1` | on a page |
@@ -99,7 +103,11 @@ From the settings register.
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `month_lock_by` | Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `FINANCE_MANAGER` | on a page |
+| `month_lock_second_person` | The lock of a month waits until another person confirms it (1 = yes, 0 = no: one person locks). Opening a month again always takes two people | `1` | on a page |
 | `services_accept_unverified_transfer` | The laboratory, imaging, the pharmacy and the procedures accept a transfer or mobile payment before a second person has checked it (1 = yes, 0 = no: they show "Not paid" until the check is done) | `1` | on a page |
+| `supplier_bill_payer` | Jobs that may pay an approved supplier bill (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `CASHIER,FINANCE_MANAGER` | on a page |
+| `supplier_bill_payer_separate` | A supplier bill is paid by another person than those who recorded, signed or approved it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `transaction_number_min_length` | Shortest transaction number accepted for a payment that is not cash | `6` | on a page |
 | `consultation_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier lets the patient go on to triage and the doctor before a second person has checked it (1 = yes, 0 = no) | `1` | on a page |
 | `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `RECEPTION` | on a page |
@@ -210,7 +218,9 @@ How settings work: [configuration](../04-configuration.md).
 - Paying back a refund or a deposit in cash does not check that the drawer holds enough. A supplier bill paid in cash is checked.
 - The accounts for recoverable VAT are read by their number (445) in the code. This is not a setting yet.
 - No mobile-money or bank provider is connected: the cashier types the transaction number.
-- One payment for several bills (`POST payments/bills`, migration V1860) is written, not checked: its Java was not compiled or run here, its database tests (`PaymentOverBillsPgTest`) have not run, and nobody has seen the form or the receipt in a browser. The order in which a part payment fills the bills is the order of the list; it is not a setting. A second person who checks a mobile money payment over three bills checks three payments with the same number. The shift report counts one receipt per bill, although the patient holds one paper.
+- One payment for several bills (`POST payments/bills`, migration V1860) is written, not checked: its tests with a real database pass (2 January 2027), and nobody has seen the form or the receipt in a browser. The order in which a part payment fills the bills is the order of the list; it is not a setting. A second person who checks a mobile money payment over three bills checks three payments with the same number. The shift report counts one receipt per bill, although the patient holds one paper.
+- Who pays, who banks and the lock of a month (migration V1880, settings `supplier_bill_payer`, `supplier_bill_payer_separate`, `cash_banking_by`, `month_lock_by`, `month_lock_second_person`) are written, not checked: the tests with a real database pass (2 January 2027: `ExpensePgTest`, `LedgerReportPgTest`), and nobody has seen the pages in a browser. There is no chief cashier job, so the picks offer cashier, finance manager and director. The billing officer holds the cashier's right and counts as a cashier for these picks. The database cannot tell a job, so the pick itself is checked by the service only; once-per-shift, the counted amount, the payer rule and the two people of a month are also checked by the database. After V1880 the earlier service can no longer lock a month.
+- Also written, not checked (same day): the price list item with its French name and the change of an item's name, category and unit by two people (V1890, `PriceListPgTest`); `verify` and the claims list read in parts; the reports tab "By cashier" and the tables with Print and CSV under "By service" and "By way of paying"; the finance manager's menu in four groups (Finance, Billing, Insurance, Books); Approvals in the billing officer's menu (rights unchanged); Expenses in the menu of a cashier or billing officer only while their job is picked to pay.
 - Most operations in the contract do not describe their answer.
 - Automatic tests use fictional data; they are not hospital approval.
 

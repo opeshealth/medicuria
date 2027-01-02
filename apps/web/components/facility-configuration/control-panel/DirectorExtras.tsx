@@ -24,6 +24,8 @@ import {Card,Pill,WhyDialog,styles,words,type PanelProps} from "./parts";
 /** The parts of the profile a person types, with the longest text the service takes. The logo, the seal and the formats are changed in the form of the profile itself. */
 const TYPED:[string,number][]=[["hospitalName",160],["city",60],["address",400],["phone",40],["email",160],["openingHours",120],["taxNumber",120],["authorisationNumber",120],["confidentialityLine",240]];
 const PROFILE="M29/facility-profile";
+/** The price list: a page of billing with no screen code of its own. */
+const PRICE_LIST="/workforce/billing/billing-account?tab=prices";
 type Decision="APPROVE"|"REFUSE"|"WITHDRAW";
 type Waiting={proposalId:string;outdated:boolean;mine:boolean;mayDecide:boolean;reason?:string|null;proposedBy?:string|null;proposedAt?:string|null;changes?:{field:string;was:unknown;now:unknown}[]};
 type Decided={proposalId:string;state:string;changedFields?:string[];decidedBy?:string|null;decidedAt?:string|null;reason?:string|null;note?:string|null};
@@ -176,7 +178,9 @@ export function LimitsAndFees({locale,go}:PanelProps){
    <div className={styles.whyRow}><button type="button" className="button-secondary" onClick={()=>go("support","M21")}><SlidersHorizontal aria-hidden="true"/>{tr("Change the limit","Modifier la limite")}</button></div></Card>
   <Card icon={Banknote} help="mainFees" locale={locale} title={tr("Main fees","Principaux tarifs")}><dl>{FEES.map(([row,label])=><div key={row} style={{display:"contents"}}><dt>{label}</dt><dd className="tnum">{fee(row)}</dd></div>)}</dl>
    <p className={styles.n}>{tr("Prices come from the price list.","Les prix viennent du tarif.")}</p>
-   {access?.M19==="available"&&<div className={styles.whyRow}><Link className="button-secondary" href={screenPath("M19-S08")}><ExternalLink aria-hidden="true"/>{tr("Open the price list","Ouvrir les tarifs")}</Link></div>}</Card>
+   {/* The price list itself (New item, Change price, Print, CSV) is a page of billing, read with the right to read billing. A job without it keeps the way to Billing set-up, under its own name. */}
+   {access?.["read.billing"]==="available"?<div className={styles.whyRow}><Link className="button-secondary" href={PRICE_LIST}><ExternalLink aria-hidden="true"/>{tr("Open the price list","Ouvrir les tarifs")}</Link></div>
+   :access?.M19==="available"&&<div className={styles.whyRow}><Link className="button-secondary" href={screenPath("M19-S08")}><ExternalLink aria-hidden="true"/>{tr("Open Billing setup","Ouvrir les paramètres de facturation")}</Link></div>}</Card>
   {again&&<div className={styles.whyRow}><button type="button" className="button-secondary" onClick={()=>{setLimit("loading");setFees("loading");void load();}}>{tr("Try again","Réessayer")}</button></div>}
  </div>;
 }

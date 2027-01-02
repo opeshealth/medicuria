@@ -487,6 +487,8 @@ public class StockOfficeReadsService {
   Set<String> may = Set.copyOf(a.permissions());
   return store.scoped(a, () -> {
    List<Map<String, Object>> out = new ArrayList<>();
+   // The decisions of the stores wait for whoever holds a job the hospital picked (M22 stock_decision_approvers), not for one fixed right.
+   boolean decides = StockApprovers.job(jdbc, a, StockApprovers.DECISION) != null;
    if (may.contains("m22:approve")) for (var r : jdbc.queryForList("SELECT r.request_no,r.unit_code,r.requested_by,r.priority,COALESCE(r.submitted_at,r.created_at)::text AS since,x.n,x.v,x.cur"
      + " FROM " + S + "stock_requests r CROSS JOIN LATERAL (SELECT count(*) AS n,CASE WHEN count(DISTINCT c.currency)=1 THEN round(sum(l.quantity_requested*c.weighted_avg_minor))::bigint END AS v,min(c.currency) AS cur"
      + "  FROM " + S + "stock_request_lines l LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=l.cell_id AND c.facility_id=l.facility_id AND c.item_id=l.stock_item_id WHERE l.request_id=r.request_id) x"
@@ -511,7 +513,7 @@ public class StockOfficeReadsService {
       + " WHERE o.cell_id=? AND o.facility_id=? AND o.state='ORDERED' AND " + ORDER_UNDECIDED + " AND e.actor_id IS DISTINCT FROM ?", a.cell(), a.facility(), a.actor()))
      out.add(waiting("ORDER", r.get("item_id"), r.get("purchase_ref"), r.get("sup"), r.get("actor_id"), r.get("amount_minor"), r.get("currency"), r.get("since"), false));
    }
-   if (may.contains("m22:adjust")) {
+   if (decides) {
     for (var r : jdbc.queryForList("SELECT h.hold_id,g.receipt_ref,h.lot_code,h.quantity,h.received_by,h.created_at::text AS since,i.fields->>'title' AS title,h.stock_item_id::text AS item,round(h.quantity*" + COST + ")::bigint AS v,c.currency"
       + " FROM " + S + "stock_intake_holds h JOIN " + S + "procurement_receipts g ON g.cell_id=h.cell_id AND g.facility_id=h.facility_id AND g.receipt_id=h.receipt_id"
       + " JOIN " + S + "stock_balances b ON b.cell_id=h.cell_id AND b.facility_id=h.facility_id AND b.item_id=h.stock_item_id AND b.lot_code=h.lot_code AND b.bin_code=h.bin_code"
@@ -525,9 +527,25 @@ public class StockOfficeReadsService {
     }
     decisions(a, out, "ADJUSTMENT", "ADJ", "adjustment_id", "stock_adjustments", "x.quantity", "x.reason_code", "x.requested_at", "x.state='PENDING'");
     decisions(a, out, "COUNT", "SC", "count_id", "stock_counts", "abs(x.counted_on_hand-x.expected_on_hand)", "x.state", "x.requested_at", "(x.state='PENDING' OR (x.state='REVIEWED' AND x.signed_by IS NULL))");
+    // Gifts and loans wait for the same people. They hold no stock yet, so they are read from their own registers, with the value the gift declared.
+    for (var r : jdbc.queryForList("SELECT x.donation_id,x.item_title,x.donor,x.quantity,x.value_minor,x.currency,x.received_by,x.received_at::text AS since FROM " + S + "stock_donations x"
+      + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='RECEIVED' AND (x.received_by<>?" + own("x", SecondPerson.EXIT) + ")", a.cell(), a.facility(), a.actor())) {
+     Map<String, Object> m = waiting("DONATION", r.get("donation_id"), ref("DON", r.get("donation_id")), r.get("item_title"), r.get("received_by"), r.get("value_minor"), r.get("currency"), r.get("since"), false);
+     m.put("quantity", r.get("quantity")); m.put("reason", r.get("donor")); out.add(m);
+    }
+    for (var r : jdbc.queryForList("SELECT x.loan_id,x.item_title,x.counterparty,x.kind,x.quantity,x.requested_by,x.created_at::text AS since FROM " + S + "stock_loans x"
+      + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='PENDING_APPROVAL' AND (x.requested_by<>?" + own("x", SecondPerson.EXIT) + ")", a.cell(), a.facility(), a.actor())) {
+     Map<String, Object> m = waiting("LOAN", r.get("loan_id"), ref("LOAN", r.get("loan_id")), r.get("item_title"), r.get("requested_by"), null, null, r.get("since"), false);
+     m.put("quantity", r.get("quantity")); m.put("reason", r.get("counterparty")); out.add(m);
+    }
    }
+   // A closed month waits for the signature of a person the hospital picked for the month (M22 stock_month_approvers), not the one who closed it.
+   if (StockApprovers.job(jdbc, a, StockApprovers.MONTH) != null)
+    for (var r : jdbc.queryForList("SELECT x.period_id,x.period_month::text AS month,x.closed_by,x.closed_at::text AS since FROM " + S + "stock_periods x"
+      + " WHERE x.cell_id=? AND x.facility_id=? AND x.state='CLOSED' AND x.signed_by IS NULL AND (x.closed_by<>?" + own("x", SecondPerson.MONTH) + ")", a.cell(), a.facility(), a.actor()))
+     out.add(waiting("PERIOD", r.get("period_id"), String.valueOf(r.get("month")).substring(0, 7), r.get("month"), r.get("closed_by"), null, null, r.get("since"), false));
    // A disposal is decided with m22:adjust or m22:disposal_approve (StockOfficeService): the director sees it here too.
-   if (may.contains("m22:adjust") || may.contains("m22:disposal_approve")) {
+   if (decides || may.contains("m22:disposal_approve")) {
     decisions(a, out, "DISPOSAL", "DSP", "disposal_id", "stock_disposals", "x.quantity", "x.reason", "x.created_at", "x.status='REQUESTED'");
    }
    // Urgent first, then the longest waiting.
@@ -594,9 +612,14 @@ public class StockOfficeReadsService {
  private List<Map<String, Object>> list(String sql, Object... p) { return jdbc.queryForList(sql, p); }
  private long count(String sql, Object... p) { Long n = jdbc.queryForObject(sql, Long.class, p); return n == null ? 0 : n; }
  /** One drawn report tab: its tiles and its charts, all worked out here. A chart row is {label, valueMinor, currency}, {label, count} or {label, percent}. */
- public Map<String, Object> report(OperationWorkflow.Actor a, String tab) {
+ public Map<String, Object> report(OperationWorkflow.Actor a, String tab) { return report(a, tab, null); }
+ /** The same, with the month of the Usage tab (YYYY-MM): the issues and the losses of that calendar month. No month: since the first day of last month, as drawn. */
+ public Map<String, Object> report(OperationWorkflow.Actor a, String tab, String monthValue) {
   a.require("m22:read");
   if (tab == null || !Set.of("stock", "usage", "expiry", "requests", "buying").contains(tab)) throw new WorkflowViolation("not_found");
+  YearMonth month;
+  try { month = monthValue == null || monthValue.isBlank() ? null : YearMonth.parse(monthValue.strip()); }
+  catch (java.time.DateTimeException e) { throw new WorkflowViolation("invalid_period"); }
   if (tab.equals("buying")) a.require("m21:read");
   String zone = zone(a);
   return store.scoped(a, () -> {
@@ -605,7 +628,7 @@ public class StockOfficeReadsService {
    Object[] scope = {a.cell(), a.facility()};
    switch (tab) {
     case "stock" -> stockReport(a, out, scope);
-    case "usage" -> usageReport(a, out, zone);
+    case "usage" -> usageReport(a, out, zone, month);
     case "expiry" -> expiryReport(a, out, zone);
     case "requests" -> requestReport(out, scope);
     default -> buyingReport(a, out, scope, zone);
@@ -640,16 +663,21 @@ public class StockOfficeReadsService {
   out.put("highestValueNoIssue", list(rows + "SELECT v.title AS label,v.cur AS currency," + sum + " FROM v" + still + " AND v.worth IS NOT NULL AND v.cur IS NOT NULL GROUP BY v.item_id,1,2 ORDER BY 3 DESC,1 LIMIT 6", scope));
  }
  /** Report tab "Usage": value issued to each department, less what came back, and the losses of the month. */
- private void usageReport(OperationWorkflow.Actor a, Map<String, Object> out, String zone) {
-  // As drawn, since the first day of last month.
-  LocalDate since = YearMonth.now(ZoneId.of(zone)).minusMonths(1).atDay(1);
+ private void usageReport(OperationWorkflow.Actor a, Map<String, Object> out, String zone, YearMonth month) {
+  YearMonth thisMonth = YearMonth.now(ZoneId.of(zone));
+  // A month that has not begun holds nothing to report.
+  if (month != null && month.isAfter(thisMonth)) throw new WorkflowViolation("invalid_period");
+  // As drawn, since the first day of last month; or the one month that was asked for, from its first day to its last.
+  LocalDate since = month == null ? thisMonth.minusMonths(1).atDay(1) : month.atDay(1), before = month == null ? LocalDate.of(9999, 1, 1) : month.plusMonths(1).atDay(1);
+  if (month != null) { out.put("month", month.toString()); out.put("until", month.atEndOfMonth().toString()); }
   String cost = "COALESCE(m.unit_cost_minor::numeric,c.weighted_avg_minor)", sign = "(CASE WHEN k.kind='ISSUE' THEN 1 ELSE -1 END)";
   out.put("since", since.toString());
   out.put("byDepartment", list("SELECT k.unit_ref AS label,trim(c.currency) AS currency,round(sum(" + sign + "*m.quantity*" + cost + "))::bigint AS \"valueMinor\",sum(" + sign + "*m.quantity)::bigint AS units"
     + " FROM " + S + "stock_custody_records k JOIN " + S + "stock_movements m ON m.movement_id=k.movement_id AND m.cell_id=k.cell_id AND m.facility_id=k.facility_id"
     + " LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=m.cell_id AND c.facility_id=m.facility_id AND c.item_id=m.item_id"
-    + " WHERE k.cell_id=? AND k.facility_id=? AND m.occurred_at>=(?::date::timestamp AT TIME ZONE ?) GROUP BY 1,2 ORDER BY 3 DESC NULLS LAST,1", a.cell(), a.facility(), since.toString(), zone));
-  out.put("losses", lossesIn(a, YearMonth.now(ZoneId.of(zone)), zone));
+    + " WHERE k.cell_id=? AND k.facility_id=? AND m.occurred_at>=(?::date::timestamp AT TIME ZONE ?) AND m.occurred_at<(?::date::timestamp AT TIME ZONE ?)"
+    + " GROUP BY 1,2 ORDER BY 3 DESC NULLS LAST,1", a.cell(), a.facility(), since.toString(), zone, before.toString(), zone));
+  out.put("losses", lossesIn(a, month == null ? thisMonth : month, zone));
  }
  /** Report tab "Expiry": what is expired or soon will be, and what was destroyed this year. */
  private void expiryReport(OperationWorkflow.Actor a, Map<String, Object> out, String zone) {

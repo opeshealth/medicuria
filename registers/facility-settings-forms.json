@@ -1175,6 +1175,40 @@
   },
   {
    "settings": {
+    "reception_records_cover": "settings.key=reception_records_cover.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "reception_records_cover"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Reception records the patient's insurance cover",
+      "labelFr": "La réception enregistre la couverture d’assurance du patient",
+      "type": "boolean",
+      "currentPath": "settings.key=reception_records_cover.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "claim_check_second_person": "settings.key=claim_check_second_person.value"
    },
    "read": "/api/insurance/proxy/register-settings",
@@ -2896,6 +2930,66 @@
   },
   {
    "settings": {
+    "m33.emergencyAccess.reviewJobs": "values.erjobs"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPerson": true,
+    "fields": [
+     {
+      "name": "values.erjobs",
+      "labelEn": "Who reviews emergency access",
+      "labelFr": "Qui examine les accès d’urgence",
+      "type": "text",
+      "tick": [
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_WARD_MANAGER"
+      ],
+      "optionLabels": {
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ],
+       "JOB_WARD_MANAGER": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "currentPath": "values.erjobs",
+      "required": true,
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.emergencyAccess.reviewHours": "values.erh"
    },
    "read": "/api/identity-and-access/workforce/settings",
@@ -2969,8 +3063,8 @@
     "fields": [
      {
       "name": "values.drv",
-      "labelEn": "The hospital director may review emergency accesses",
-      "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+      "labelEn": "The hospital director reviews emergency accesses",
+      "labelFr": "Le directeur de l’hôpital examine les accès d’urgence",
       "type": "boolean",
       "currentPath": "values.drv",
       "asText": true
@@ -3489,7 +3583,11 @@
     "m13.dispensing.recipientNameRequired",
     "m13.dispensing.notSuppliedReasons",
     "m13.dispensing.returnDefault",
-    "m13.dispensing.quarantinePlaces"
+    "m13.dispensing.quarantinePlaces",
+    "m13.openingStock.approvers",
+    "m13.openingStock.maxRows",
+    "m13.openingStock.maxFileKb",
+    "m13.openingStock.expiredAllowed"
    ],
    "file": "apps/web/components/pharmacy/PharmacySettings.tsx",
    "text": "config/"
@@ -3587,6 +3685,13 @@
    ],
    "file": "apps/web/components/hr/Roster.tsx",
    "text": "shift-templates"
+  },
+  {
+   "settings": [
+    "m24.directorStandIns"
+   ],
+   "file": "apps/web/components/hr/StandIns.tsx",
+   "text": "director-stand-ins"
   },
   {
    "settings": [

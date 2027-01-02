@@ -88,7 +88,7 @@ const ACTION:Record<string,[string,string]>={
  SHORT_DATED_OTHER_PERSON_CONFIRMS:["Received goods that expire soon, waiting for a confirmation","A reçu des articles qui périment bientôt, en attente de confirmation"],
  SHORT_DATED_RECEIVER_ALONE:["Accepted goods that expire soon","A accepté des articles qui périment bientôt"],SHORT_DATED_CONFIRMED:["Confirmed goods that expire soon","A confirmé des articles qui périment bientôt"],
  GOODS_RECEIPT_RECORDED:["Received a delivery","A reçu une livraison"],INTAKE_RELEASED:["Released a delivery after inspection","A libéré une livraison après inspection"],INTAKE_REJECTED:["Rejected a delivery at inspection","A refusé une livraison à l’inspection"],
- ITEM_CREATED:["Created an item","A créé un article"],STOCK_ITEM_RETIRED:["Took an item out of use","A désactivé un article"],STOCK_ITEM_BROUGHT_BACK:["Brought an item back into use","A réactivé un article"],
+ ITEM_CREATED:["Created an item","A créé un article"],ITEM_IDENTITY_CHANGED:["Corrected the name or the category of an item","A corrigé le nom ou la catégorie d’un article"],STOCK_ITEM_RETIRED:["Took an item out of use","A désactivé un article"],STOCK_ITEM_BROUGHT_BACK:["Brought an item back into use","A réactivé un article"],
  STOCK_STORE_RETIRED:["Took a store out of use","A désactivé un magasin"],STOCK_STORE_BROUGHT_BACK:["Brought a store back into use","A réactivé un magasin"],
  STOCK_BIN_RETIRED:["Took a bin out of use","A désactivé un casier"],STOCK_BIN_BROUGHT_BACK:["Brought a bin back into use","A réactivé un casier"],
  SUPPLIER_APPROVED:["Approved a supplier","A approuvé un fournisseur"],SUPPLIER_SUSPENDED:["Suspended a supplier","A suspendu un fournisseur"],SUPPLIER_REINSTATED:["Reinstated a supplier","A réintégré un fournisseur"],

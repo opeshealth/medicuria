@@ -67,6 +67,19 @@ public final class Domain {
   public boolean humanResources(){return has(Perm.STAFF_MANAGE)||approvesAsHr();}
   /** m24:staff_approve held as Human Resources, not as the hospital director. */
   public boolean approvesAsHr(){return has(Perm.STAFF_APPROVE)&&(has(Perm.STAFF_MANAGE)||!has(Perm.DEPARTMENT_HEAD_MANAGE));}
+  /**
+   * The leader jobs this person holds, told by the rights only that job has (registers: staff_change_approvers). The token names no job. The
+   * administrator has the settings right without the director's (the acting director has both and is neither: they decide as stand-in); the HR officer
+   * who only prepares files holds none.
+   */
+  public Set<String> leaderJobs(){
+   Set<String> out=new java.util.LinkedHashSet<>();
+   if(has(Perm.STAFF_APPROVE)&&has(Perm.DEPARTMENT_HEAD_MANAGE))out.add("DIRECTOR");
+   if(approvesAsHr())out.add("HR");
+   if(has(Perm.SETTINGS_MANAGE)&&!has(Perm.DEPARTMENT_HEAD_MANAGE)&&!has(Perm.STAFF_APPROVE))out.add("ADMINISTRATOR");
+   if(has(Perm.EXPOSURE_TREAT))out.add("MEDICAL_DIRECTOR");
+   return out;
+  }
   /** Changes and approves the hospital's pay and staff settings: Human Resources (the pay and work rules, the approval of staff files, or the first HR
    *  officer's rights), the hospital director, and the hospital administrator by a right of its own (m24:settings_manage). The others are known by rights
    *  their jobs already hold, so nothing has to be given to them on an installed hospital. Who proposed a change never approves it: FacilitySettings and the database. */

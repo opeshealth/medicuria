@@ -76,7 +76,7 @@ for sname, body in services.items():
 # x-permission; x-permission-by lists the rule. Read from the source by hand; the test checks every one is in the vocabulary.
 PERM_OVERRIDES = {
     ("StaffService", "decideStep"): (PERM_CONST["STAFF_APPROVE"], {"CONTRACT_END": PERM_CONST["CONTRACT_APPROVE"], "other kinds": PERM_CONST["STAFF_APPROVE"]}),
-    ("StaffService", "checklistStep"): (PERM_CONST["STAFF_MANAGE"], {"activate": PERM_CONST["STAFF_APPROVE"], "other actions": PERM_CONST["STAFF_MANAGE"]}),
+    ("StaffService", "checklistStep"): (PERM_CONST["STAFF_MANAGE"], {"other actions": PERM_CONST["STAFF_MANAGE"]}),
     ("PayCatalogService", "decideAllowanceType"): (PERM_CONST["RULES_APPROVE"], None),
     ("PayCatalogService", "decideOvertimeRate"): (PERM_CONST["RULES_APPROVE"], None),
     # V1538: these also open for the head or assistant of the roster's own department, so the check is no longer the first line of the method
@@ -123,6 +123,8 @@ ANY_OF = {
     **{_k: ([PERM_CONST["STAFF_MANAGE"], PERM_CONST["STAFF_APPROVE"]], _STAFF_KEEPER_WORDS) for _k in
        (("StaffService", "editDetails"), ("StaffService", "setHireDate"), ("ProfileService", "saveStaffProfile"), ("ProfileService", "addStaffCredential"))},
     ("FacilitySettings", "decide"): (_HR_SETTINGS, _HR_SETTINGS_WORDS),
+    ("StaffService", "decideChange"): ([PERM_CONST["STAFF_APPROVE"], PERM_CONST["SETTINGS_MANAGE"], PERM_CONST["EXPOSURE_TREAT"]],
+                                     "The job is told by `m24:staff_approve` (director, HR manager), `m24:settings_manage` (administrator) or `m24:exposure_treat` (medical director); a stand-in needs none."),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
     perm_by_method.setdefault(_k, _p)
@@ -333,13 +335,14 @@ READ_NOTES = {
 }
 # 27 December 2026: values that were fixed in the service and are hospital settings now.
 READ_NOTES["changes"] = (READ_NOTES.get("changes", "") + " " + "Each item carries `canDecide` and `singlePersonAllowed`.").strip()
-READ_NOTES["changeDecision"] = (READ_NOTES.get("changeDecision", "") + " " + "Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403 approver_must_be_independent`) unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by the database): `start_work_second_person_required` (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required` (SUSPEND, REINSTATE). One person alone also needs a linked account on both staff files (`403 second_person_no_account`). A leaving has its own path.").strip()
+READ_NOTES["changeDecision"] = (READ_NOTES.get("changeDecision", "") + " " + "Who decides is the setting `staff_change_approvers`: one or more of DIRECTOR, HR, ADMINISTRATOR, MEDICAL_DIRECTOR (DIRECTOR,HR by default), or whoever stands in for the director; anybody else gets `403 permission_denied` with the detail `STAFF_CHANGE_APPROVERS`. Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403 approver_must_be_independent`) unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by the database): `start_work_second_person_required` (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required` (SUSPEND, REINSTATE). One person alone also needs a linked account on both staff files (`403 second_person_no_account`). A leaving has its own path.").strip()
 READ_NOTES["contractDecision"] = (READ_NOTES.get("contractDecision", "") + " " + "Never the person the contract is about, and not the one who wrote it (`403 approver_must_be_independent`) unless the setting `contract_second_person_required` was off when the row was made (`singlePersonAllowed`, stamped by the database) and both staff files have a linked account (`403 second_person_no_account`).").strip()
 _ALONE = "Not the one who made it (403) unless the setting `%s` was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff file without a linked account leaves that open."
 for _name, _key in {**dict.fromkeys(("headcountDecide", "domainStepDecide", "onboardingStep"), "people_second_person_required"),
                     **dict.fromkeys(("rosterReview", "attDecision"), "roster_second_person_required"),
                     **dict.fromkeys(("bankLayoutDecide", "payGradeDecide", "gradeAssignmentDecide", "allowanceTypeDecide", "overtimeRateDecide", "confirm"), "pay_second_person_required")}.items():
     READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + _ALONE % _key).strip()
+READ_NOTES["onboardingStep"] += " The step activate: who decides is the setting `staff_change_approvers`: one or more of DIRECTOR, HR, ADMINISTRATOR, MEDICAL_DIRECTOR (DIRECTOR,HR by default), or whoever stands in for the director; anybody else gets `403 permission_denied` with the detail `STAFF_CHANGE_APPROVERS`. Never for the own file (`403 decider_is_subject`)."
 READ_NOTES["onboard"] = (READ_NOTES.get("onboard", "") + " " + "The hire date may be at most `staff_date_max_days_ahead` days ahead (setting, 366 by default).").strip()
 READ_NOTES["template"] = (READ_NOTES.get("template", "") + " " + "The length must be within the settings `shift_min_minutes` and `shift_max_minutes` (30 and 960 by default).").strip()
 READ_NOTES["roster"] = (READ_NOTES.get("roster", "") + " " + "At most `roster_max_days` days (setting, 63 by default).").strip()

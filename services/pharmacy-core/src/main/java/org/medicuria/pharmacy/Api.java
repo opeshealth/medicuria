@@ -219,4 +219,7 @@ public class Api {
  // ---- pharmacist reports figures (1, 7 or 30 days ending today, path form: the browser proxy takes no query)
  @GetMapping("/reports/summary/{days}")
  public ResponseEntity<Map<String,Object>> reportSummary(@PathVariable int days,@AuthenticationPrincipal Jwt jwt){return ok(reports.summary(actor(jwt),days));}
+ // ---- the same figures for one chosen day (YYYY-MM-DD, today or earlier): the daily dispensing report of an earlier day
+ @GetMapping("/reports/summary/day/{day}")
+ public ResponseEntity<Map<String,Object>> reportSummaryOfDay(@PathVariable String day,@AuthenticationPrincipal Jwt jwt){return ok(reports.summaryOfDay(actor(jwt),day));}
 }

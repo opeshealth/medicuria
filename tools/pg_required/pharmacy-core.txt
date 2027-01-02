@@ -10,3 +10,4 @@ MedicineReferencePgIntegrationTest
 MedicineCodesPgIntegrationTest
 MergeCheckPgIntegrationTest
 ReviewCancelPgIntegrationTest
+MedicineOpeningPgIntegrationTest

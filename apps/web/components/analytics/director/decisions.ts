@@ -10,6 +10,14 @@ export const refusable=(x:Item):boolean=>x.refusable!==false&&!["POSTS","OFFER",
 /** Whether the owning service keeps the words of an approval. Where it does not, the form does not ask for any. */
 export const keepsNote=(x:Item):boolean=>x.stage!=="FIRST_SIGNATURE"&&!["EXPENSE","PRICE_CHANGE","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES"].includes(String(x.kind));
 
+/**
+ * The kinds whose approval lets money leave the hospital: a refund to a patient, the payroll and the pay of an approver, a supplier's bill.
+ * Their approval is asked once in front before it is sent; every other kind stays one press. A write-off has no kind yet: when billing adds
+ * one, its name is added here.
+ */
+const MOVES_MONEY=new Set(["PAYMENT_REFUND","DEPOSIT_REFUND","PAYROLL_RUN","PAYROLL_HELD_PAY","EXPENSE","WRITE_OFF"]);
+export const movesMoney=(x:Item):boolean=>MOVES_MONEY.has(String(x.kind));
+
 type StockRead={lines?:{lineNo:number;quantityRequested:number}[];version?:number};
 type Sent={item:Item;/** The stock request as it was read for the first press. */stock?:StockRead};
 /**

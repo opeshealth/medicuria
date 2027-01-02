@@ -92,7 +92,12 @@ export function suppliesPage(w:Director){
          onClick={()=>giveAction(tr("Restock: ","Réapprovisionner : ")+String(r.title??r.sku??"")
           +(r.unitCode?" · "+(departmentName(String(r.unitCode),L)??""):""))}/>]}))}/>)
      :<NcTable cols={lowCols} why={tr("The items below the agreed level could not be read.","Les articles sous le seuil n’ont pas pu être lus.")}/>}</Card>
-   <Card title={tr("Purchases","Achats")} id="su-buy">{Array.isArray(orders)&&orders.length+waiting.length>0&&listBar("su",suRows.length+waitRows.length,orders.length+waiting.length)}
+   {/* "Print list": the purchases as they are shown (searched, sorted), those that wait first, through the one print preview (doc). */}
+   <Card title={tr("Purchases","Achats")} id="su-buy" extra={<Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!(waitRows.length+suRows.length)}
+    onClick={()=>doc(tr("Purchases","Achats"),<DocTable head={approvalCols.slice(0,4)}
+     rows={[...waitRows.map(x=>[buyTitle(x.title),x.amountMinor==null?"—":amt(x.amountMinor,x.currency),askedBy(x),stageLabel(x.stage)]),
+      ...suRows.map(r=>[[buyTitle(r.title??r.purchaseRef),r.supplierTitle].filter(Boolean).map(String).join(" · "),amt(r.orderAmountMinor??r.amountMinor,r.currency),personName(r.askedBy),orderWord(r)])]}/>)}/>}>
+    {Array.isArray(orders)&&orders.length+waiting.length>0&&listBar("su",suRows.length+waitRows.length,orders.length+waiting.length)}
     {waitRows.length>0&&<Table cols={approvalCols}
      rows={waitRows.map(x=>({key:"w"+String(x.id),
       cells:[<><b>{buyTitle(x.title)}</b><small>{tr("Waits for a decision","Attend une décision")}</small></>,

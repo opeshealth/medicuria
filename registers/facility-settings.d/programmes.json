@@ -226,6 +226,28 @@
   "basis": "Engineering starting value for the OHN exchange worker, bounded by the service; each hospital changes it on X-F-P01 with an audited reason."
  },
  {
+  "key": "programmes.reception_reads_health_id",
+  "module": "PROGRAMMES",
+  "labelEn": "Reception sees the patient's Health ID (0 off, 1 on)",
+  "labelFr": "La réception voit l’identifiant santé du patient (0 désactivé, 1 activé)",
+  "findEn": "OHN health id registration desk receptionist patient card print read",
+  "findFr": "OHN identifiant santé accueil réceptionniste carte du patient imprimer lire",
+  "helpEn": "On (default): the registration desk reads the Health ID a patient already has, in the patients list, on the patient's panel and on the printed patient card. It reads only: it never creates, searches or links one. Off: the desk shows a dash, and only staff with the right to read Health ID links see it.",
+  "helpFr": "Activé (défaut) : l’accueil lit l’identifiant santé que le patient possède déjà, dans la liste des patients, sur la fiche du patient et sur la carte imprimée. Lecture seule : il n’en crée, n’en cherche et n’en lie jamais. Désactivé : l’accueil voit un tiret, et seul le personnel ayant le droit de lire les liens d’identifiant santé le voit.",
+  "type": "integer",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "X-F-P08",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Owner's decision of 28 December 2026. On by default: the Health ID is an identifier the registration desk must be able to read off and print on the patient card (industry practice: the desk handles patient identifiers; it is read only here). The desk reads with its own narrow right programmes:healthid:read, never with programmes:identity:read, which also opens the search at OHN and the requests. Enforced by the service at the one read GET /identity/health-id-links (HealthIds.issuedLinks reads the setting in the same scoped transaction; row-level security limits the rows to the facility). With the setting off the desk gets an empty answer marked shown:false, not a refusal."
+ },
+ {
   "key": "programmes.health_id_link",
   "module": "PROGRAMMES",
   "labelEn": "OHN Health ID search, link and request (0 off, 1 on)",

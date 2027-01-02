@@ -538,7 +538,7 @@ public final class LabOrderService {
   + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at") + ",outside_doctor_name,outside_doctor_phone";
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone");
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "outsideDoctorName", "outsideDoctorPhone", "testCodes", "releasedAt",
-  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId", "reportAcknowledged", "orderedByMe", "newestUnreported");
+  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId", "reportAcknowledged", "orderedByMe", "newestUnreported", "firstReceivedAt");
  /** Most rows one order list answers; the answer always carries the full count beside them (listOrdersPage), so a shorter list is never silent. */
  private static final int LIST_ROWS = 500;
  /** One patient's list is the patient's chart: the orders of a record merged into it are in it (REG-01), each with the patient it was filed under. */
@@ -629,7 +629,9 @@ public final class LabOrderService {
      + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=x.tenant_id AND rr.facility_id=x.facility_id AND rr.result_id=x.result_id) "
      + "UNION ALL SELECT x.sendout_id, e.performed_at FROM lab_sendouts x JOIN lab_sendout_events e ON e.tenant_id=x.tenant_id AND e.facility_id=x.facility_id AND e.sendout_id=x.sendout_id AND e.event_kind='REVIEWED' "
      + "WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='REVIEWED' AND NOT EXISTS (SELECT 1 FROM lab_reports p WHERE p.tenant_id=x.tenant_id AND p.facility_id=x.facility_id AND p.order_id=x.order_id AND p.released_at>=e.performed_at)"
-     + ") n ORDER BY n.at DESC, n.ref LIMIT 1) FROM lab_orders "
+     + ") n ORDER BY n.at DESC, n.ref LIMIT 1),"
+     // When the laboratory received the first sample that was not refused (null when none): the daily register by day of reception.
+     + "(SELECT min(sp.received_at) FROM lab_specimens sp WHERE sp.tenant_id=lab_orders.tenant_id AND sp.facility_id=lab_orders.facility_id AND sp.order_id=lab_orders.order_id AND sp.status<>'REJECTED') FROM lab_orders "
      + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
      + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
      + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"

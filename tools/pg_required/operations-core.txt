@@ -105,3 +105,4 @@ StockSecondPersonPgTest
 SwitchOffSecondPersonPgTest
 PaymentOverBillsPgTest
 DepartmentStockPgTest
+OpeningStockPgTest

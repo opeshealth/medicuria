@@ -23,5 +23,6 @@ public class StaffRemovalApi {
 
  @GetMapping("/staff/{id}/removal") public ResponseEntity<Map<String,Object>> preview(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ResponseEntity.ok().header("Cache-Control","no-store").body(removal.preview(actor(j),id));}
  @PostMapping("/staff/{id}/removal") public ResponseEntity<Object> remove(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffRemovalService.RemovalRequest b,@AuthenticationPrincipal Jwt j){return out(removal.remove(actor(j),key(k),id,b));}
+ @GetMapping("/staff-removals") public ResponseEntity<Map<String,Object>> proposals(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ResponseEntity.ok().header("Cache-Control","no-store").body(removal.proposals(actor(j),status,page,size));}
  @PostMapping("/staff-removals/{id}/decision") public ResponseEntity<Object> decide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffRemovalService.RemovalDecision b,@AuthenticationPrincipal Jwt j){return out(removal.decide(actor(j),key(k),id,b));}
 }

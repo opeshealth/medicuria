@@ -288,7 +288,7 @@ export function receiptSheet(all:Row[],month:string,l:Lang,c:Clock):Sheet{
 }
 
 // ---------------------------------------------------------------- 10 movements
-const MOVE:Record<string,Bi>={RECEIVE:["Received","Reçu"],ISSUE:["Issued","Délivré"],RETURN:["Returned to store","Retourné au magasin"],RESERVE:["Reserved","Réservé"],RELEASE:["Reservation released","Réservation levée"],
+const MOVE:Record<string,Bi>={RECEIVE:["Received","Reçu"],OPENING_BALANCE:["Opening stock","Stock d’ouverture"],ISSUE:["Issued","Délivré"],RETURN:["Returned to store","Retourné au magasin"],RESERVE:["Reserved","Réservé"],RELEASE:["Reservation released","Réservation levée"],
  TRANSFER_OUT:["Transfer out","Transfert sortant"],TRANSFER_IN:["Transfer in","Transfert entrant"],RETURN_RESTOCKED:["Return put back in stock","Retour remis en stock"],RETURN_DISPOSED:["Return destroyed","Retour détruit"],RETURN_TO_SUPPLIER:["Returned to supplier","Retourné au fournisseur"]};
 function moveWord(r:Row,l:Lang):string{
  if(s(r.movement)==="ADJUST")return pick(s(r.direction)==="DECREASE"?["Correction, less","Correction en moins"]:s(r.direction)==="INCREASE"?["Correction, more","Correction en plus"]:["Correction","Correction"],l);
@@ -346,5 +346,38 @@ export function requestSheet(rows:Row[],units:Row[]|null,l:Lang,c:Clock):Sheet{
   facts:[[fr?"Demandes en attente":"Requests waiting",String(shown.length)],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Urgentes":"Urgent",String(shown.filter(r=>at(r)<2).length)],[fr?"Date dépassée":"Past their date",String(shown.filter(late).length)]],
   notes:[fr?"Demandes que le magasin doit encore servir, y compris les reliquats des demandes délivrées en partie.":"Requests the store still has to serve, with the rest owed on those issued in part.",
    ...(units===null?[fr?"Les noms des services n’ont pas pu être lus.":"The names of the departments could not be read."]:[])],
+ };
+}
+
+// ---------------------------------------------------------------- opening stock from Excel
+/** The lines of one opening stock file, read to the end a hundred at a time (the service gives them in the order of the file). */
+export async function openingLines(get:Get,path:string):Promise<Row[]>{
+ const rows:Row[]=[],STEP=100;
+ for(let offset=0;offset<=20000;offset+=STEP){
+  const page=await get<Row[]>(path+"?limit="+STEP+(offset?"&offset="+offset:""));
+  rows.push(...page);
+  if(page.length<STEP)break;
+ }
+ return rows;
+}
+const OPENING_JOB:Record<string,Bi>={UPLOADER:["the person who sent it in","la personne qui l’a envoyé"],STORES_MANAGER:["Head of the stores","Responsable du magasin"],FINANCE_MANAGER:["Finance manager","Responsable financier"],
+ HOSPITAL_DIRECTOR:["Hospital director","Directeur de l’hôpital"],ADMINISTRATOR:["Administrator","Administrateur"]};
+/** One applied opening stock file on paper: what it is, who applied it under which job, and every line with its value. */
+export function openingSheet(file:Row|null,lines:Row[],l:Lang,c:Clock):Sheet{
+ const fr=l==="fr",cur=file?s(file.currency):"";
+ const cols=[col(["Line","Ligne"],"5%",right),col(["Code","Code"],"11%",{nowrap:true}),col(["Item","Article"],"24%"),col(["Category","Catégorie"],"12%"),col(["Location","Emplacement"],"10%"),col(["Batch","Lot"],"9%"),
+  col(["Expiry","Péremption"],"8%",{nowrap:true}),col(["Quantity","Quantité"],"7%",right),col(["Unit cost","Coût unitaire"],"7%",right),col(["Value","Valeur"],"7%",right)];
+ if(!file||s(file.state)!=="APPLIED")return {cols,sections:[{rows:[]}],notes:[fr?"Aucun fichier de stock d’ouverture appliqué à imprimer.":"There is no applied opening stock file to print."]};
+ const unvalued=n(file.unvaluedLines)??0;
+ return {
+  cols,
+  sections:[{rows:lines.map((r):Cell[]=>[n(r.line),s(r.code),fr&&s(r.nameFr)?s(r.nameFr):s(r.name),className(r.category,l),s(r.location),s(r.batch)||null,dayText(r.expiryDate,c),n(r.quantity),
+   money(n(r.unitCostMinor),cur,l),money(n(r.valueMinor),cur,l)])}],
+  facts:[[fr?"Référence":"Reference",s(file.reference)],[fr?"Fichier":"File",s(file.fileName)],[fr?"Envoyé le":"Sent in on",dateOf(file.uploadedAt,c)??"—"],[fr?"Appliqué le":"Applied on",dateOf(file.decidedAt,c)??"—"],
+   [fr?"Appliqué par":"Applied by",pick(OPENING_JOB[s(file.decidedAs)]??["—","—"],l)],[fr?"Lignes":"Lines",String(n(file.rowCount)??lines.length)],[fr?"Nouveaux articles":"New items",String(n(file.itemsToCreate)??0)],
+   [fr?"Quantité totale":"Total quantity",String(n(file.totalQuantity)??0)],[fr?"Valeur totale":"Total value",money(n(file.totalValueMinor),cur,l)??"—"]],
+  notes:[fr?"Chaque ligne est entrée dans le registre de stock comme « Stock d’ouverture », sous la référence ci-dessus.":"Every line entered the stock ledger as “Opening stock”, under the reference above.",
+   ...(unvalued?[fr?unvalued+" ligne(s) sans coût unitaire : leur valeur n’est pas comptée dans le total.":unvalued+" line(s) without a unit cost: their value is not counted in the total."]:[]),
+   fr?"Empreinte du fichier (SHA-256) : "+s(file.fileSha256):"File fingerprint (SHA-256): "+s(file.fileSha256)],
  };
 }

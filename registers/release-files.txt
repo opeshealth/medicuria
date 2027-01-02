@@ -405,6 +405,7 @@ services/clinical-core/db/migration/V1631__m10_antenatal_card_fields.sql
 services/clinical-core/db/migration/V1640__m08_ward_orders_from_department_stock.sql
 services/clinical-core/db/migration/V1641__m08_ward_controlled_medicines_supply.sql
 services/clinical-core/db/migration/V1642__m10_handover_to_the_next_shift_of_the_ward.sql
+services/clinical-core/db/migration/V1643__m11_typed_result_after_a_failed_control.sql
 services/clinical-core/db/migration/V172__m01_identity_proof_and_controlled_reversal.sql
 services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql
 services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql
@@ -654,6 +655,7 @@ services/clinical-core/db/runtime-authority/R1621__hospital_own_words_runtime_sc
 services/clinical-core/db/runtime-authority/R1622__m10_nurse_report_settings_outbox.sql
 services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1642__m10_handover_to_the_ward_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1643__m11_typed_result_after_a_failed_control_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R172__m01_identity_proof_and_reversal_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R177__m05_practitioner_registry_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R185__m11_lab_alert_first_start.sql
@@ -793,6 +795,7 @@ services/clinical-core/db/undo/U1631__m10_antenatal_card_fields.sql
 services/clinical-core/db/undo/U1640__m08_ward_orders_from_department_stock.sql
 services/clinical-core/db/undo/U1641__m08_ward_controlled_medicines_supply.sql
 services/clinical-core/db/undo/U1642__m10_handover_to_the_next_shift_of_the_ward.sql
+services/clinical-core/db/undo/U1643__m11_typed_result_after_a_failed_control.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -844,6 +847,7 @@ services/hr-payroll-core/db/migration/V1567__m24_switching_a_check_off_needs_two
 services/hr-payroll-core/db/migration/V1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/migration/V1569__m24_leaving_open_work.sql
 services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql
+services/hr-payroll-core/db/migration/V1571__m24_picked_leaders_and_stand_in.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -891,6 +895,7 @@ services/hr-payroll-core/db/undo/U1567__m24_switching_a_check_off_needs_two.sql
 services/hr-payroll-core/db/undo/U1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/undo/U1569__m24_leaving_open_work.sql
 services/hr-payroll-core/db/undo/U1570__m24_staff_record_removed.sql
+services/hr-payroll-core/db/undo/U1571__m24_picked_leaders_and_stand_in.sql
 services/identity/db/access_decisions_v1.sql
 services/identity/db/access_request_notice_v1.sql
 services/identity/db/access_review_viewer_v1.sql
@@ -903,6 +908,7 @@ services/identity/db/break_glass_review_delay_v1.sql
 services/identity/db/break_glass_review_notice_v1.sql
 services/identity/db/break_glass_review_overview_v1.sql
 services/identity/db/break_glass_v1.sql
+services/identity/db/emergency_access_reviewers_v1.sql
 services/identity/db/emergency_access_settings_v1.sql
 services/identity/db/grant_request_keeps_job_v1.sql
 services/identity/db/hospital_role_profiles_v1.sql
@@ -954,6 +960,7 @@ services/insurance-core/db/migration/V1290__m20_who_records_the_insurers_answer.
 services/insurance-core/db/migration/V1300__m20_one_officer_and_the_chase.sql
 services/insurance-core/db/migration/V1301__m20_insurance_pages_follow_the_one_person_settings.sql
 services/insurance-core/db/migration/V1302__m20_cover_check_dates_in_order.sql
+services/insurance-core/db/migration/V1303__m20_reception_records_cover.sql
 services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql
 services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql
 services/insurance-core/db/migration/V132__m39_cell_write_fence.sql
@@ -977,6 +984,7 @@ services/insurance-core/db/undo/U1290__m20_who_records_the_insurers_answer.sql
 services/insurance-core/db/undo/U1300__m20_one_officer_and_the_chase.sql
 services/insurance-core/db/undo/U1301__m20_insurance_pages_follow_the_one_person_settings.sql
 services/insurance-core/db/undo/U1302__m20_cover_check_dates_in_order.sql
+services/insurance-core/db/undo/U1303__m20_reception_records_cover.sql
 services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql
 services/integration-management-core/db/migration/V002__m35_immutable_control_transitions.sql
 services/integration-management-core/db/migration/V003__m35_replay_status_width.sql
@@ -1240,6 +1248,9 @@ services/operations-core/db/migration/V1840__m19_notes_of_a_charge.sql
 services/operations-core/db/migration/V1850__m22_department_stock_book.sql
 services/operations-core/db/migration/V1851__m22_department_stock_dose_use.sql
 services/operations-core/db/migration/V1860__m19_one_payment_over_several_bills.sql
+services/operations-core/db/migration/V1870__m22_opening_stock_from_excel.sql
+services/operations-core/db/migration/V1880__m19_who_pays_who_banks_and_the_month_lock.sql
+services/operations-core/db/migration/V1890__m19_price_item_names_changed_by_two_people.sql
 services/operations-core/db/migration/V191__m37_provider_account_quota.sql
 services/operations-core/db/migration/V192__m37_local_escalation.sql
 services/operations-core/db/migration/V193__m37_facility_delivery_limits.sql
@@ -1386,6 +1397,9 @@ services/operations-core/db/undo/U1840__m19_notes_of_a_charge.sql
 services/operations-core/db/undo/U1850__m22_department_stock_book.sql
 services/operations-core/db/undo/U1851__m22_department_stock_dose_use.sql
 services/operations-core/db/undo/U1860__m19_one_payment_over_several_bills.sql
+services/operations-core/db/undo/U1870__m22_opening_stock_from_excel.sql
+services/operations-core/db/undo/U1880__m19_who_pays_who_banks_and_the_month_lock.sql
+services/operations-core/db/undo/U1890__m19_price_item_names_changed_by_two_people.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql
@@ -1404,6 +1418,7 @@ services/pharmacy-core/db/migration/V1573__m13_the_prescriber_is_told_of_a_refus
 services/pharmacy-core/db/migration/V1580__m13_changed_medicine_dose_and_controlled_names.sql
 services/pharmacy-core/db/migration/V1581__m13_stop_lifted_after_the_new_check.sql
 services/pharmacy-core/db/migration/V1582__m13_second_person_is_a_setting.sql
+services/pharmacy-core/db/migration/V1583__m13_opening_stock_from_excel.sql
 services/pharmacy-core/db/migration/V560__m39_fence_later_tables.sql
 services/pharmacy-core/db/migration/V561__m13_foreign_key_indexes_round2.sql
 services/pharmacy-core/db/migration/V562__m13_dispensing_config_kind.sql
@@ -1432,10 +1447,12 @@ services/pharmacy-core/db/runtime-authority/R009__m13_prescription_numbers_suppl
 services/pharmacy-core/db/runtime-authority/R010__m13_supply_records_authority.sql
 services/pharmacy-core/db/runtime-authority/R011__m13_not_supplied_notices_authority.sql
 services/pharmacy-core/db/runtime-authority/R012__m13_second_person_rules_authority.sql
+services/pharmacy-core/db/runtime-authority/R013__m13_opening_stock_authority.sql
 services/pharmacy-core/db/undo/U1573__m13_the_prescriber_is_told_of_a_refusal.sql
 services/pharmacy-core/db/undo/U1580__m13_changed_medicine_dose_and_controlled_names.sql
 services/pharmacy-core/db/undo/U1581__m13_stop_lifted_after_the_new_check.sql
 services/pharmacy-core/db/undo/U1582__m13_second_person_is_a_setting.sql
+services/pharmacy-core/db/undo/U1583__m13_opening_stock_from_excel.sql
 services/pharmacy-core/db/undo/U575__m13_the_prescriber_is_told_what_was_not_supplied.sql
 services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql
 services/portal-core/db/migration/V111__m18_portal_transition_guards.sql
@@ -1638,9 +1655,11 @@ services/staff-signin/db/migration/V443__module_switches.sql
 services/staff-signin/db/migration/V444__pharmacy_witness_jobs_are_a_setting.sql
 services/staff-signin/db/migration/V445__sign_in_tries_and_emergency_access.sql
 services/staff-signin/db/migration/V446__screen_lock_up_to_ten_hours.sql
+services/staff-signin/db/migration/V447__director_reviews_emergency_access_by_default.sql
 services/staff-signin/db/undo/U441__screen_lock_is_kept.sql
 services/staff-signin/db/undo/U442__director_reviews_emergency_access.sql
 services/staff-signin/db/undo/U443__module_switches.sql
 services/staff-signin/db/undo/U444__pharmacy_witness_jobs_are_a_setting.sql
 services/staff-signin/db/undo/U445__sign_in_tries_and_emergency_access.sql
 services/staff-signin/db/undo/U446__screen_lock_up_to_ten_hours.sql
+services/staff-signin/db/undo/U447__director_reviews_emergency_access_by_default.sql

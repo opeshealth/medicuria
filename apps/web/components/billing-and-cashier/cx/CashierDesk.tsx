@@ -390,7 +390,9 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
     if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));
     const depId=str(res.data.deposit?.depositId);if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt")).then(e=>{if(e)done(w("The deposit is saved, but its receipt was not printed.")+" "+refusal(w,e));});return "";}}};
  // A deposit still held can be taken off this very bill; the service checks what is held and what is owed.
- const useDep=depositToBillAct({w,money:f.money,digits,can:flow.can,deposits:heldDeposits(folio.data),bills:dueBills(folio.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)),done:()=>folio.reload()});
+ const useDep=depositToBillAct({w,money:f.money,digits,can:flow.can,deposits:heldDeposits(folio.data),issue:billOf,
+  // A row without an invoice (an outpatient bill before any money is taken) is offered too: the invoice is issued by the same press.
+  bills:toIssue?(due>0&&accountId?[{toIssue:true,invoiceId:rowOf(r),patientDueMinor:due,currency:cur}]:[]):dueBills(folio.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)),done:()=>{folio.reload();reload();}});
  const disc:Act={id:"disc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
   disabled:!accountId?w("This bill is not linked to a patient account yet, so a discount cannot be asked for on it."):flow.can("m19:capture")?(toIssue?undefined:w("This bill is already issued: a discount is asked for before that. Billing can correct it with a credit note.")):w("Your job does not capture charges."),
   form:{title:w("Ask for a discount"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
@@ -507,6 +509,8 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
 }
 
 const UUID_RE=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
+/** The category a direct payment opens with: the consultation, the usual advance of an outpatient. The cashier changes it when it is another one. */
+const DIRECT_CAT_USUAL="CONSULTATION";
 const DIRECT_CATS:[string,string][]=[["CONSULTATION","Consultation"],["LAB_TEST","Laboratory"],["IMAGING","Imaging"],["DISPENSE","Pharmacy"],["PROCEDURE","Procedures"],["BED","Ward"],["THEATRE","Theatre"],["MATERNITY","Maternity"],["OTHER","Other"]];
 
 /** The drawn parts under the desk list (EXTRA and INSIGHT["Cashier desk"]): new-since note, Discharge clearance, Other payment, then the two charts. */
@@ -543,7 +547,7 @@ function DeskExtras({noPrice,rows,reading,allRead,shiftOpen,shiftRead,settleRow,
     const ccCur=str(cc.currency);if(ccCur)setManCur(ccCur);void call<Paged<PriceItem>>("GET","price-list",{query:{chargeCode:v,currency:ccCur||manCur||undefined,inForce:"true",limit:1}}).then(r=>{
      // Another item chosen while the price was read: the late answer is dropped.
      const tp=r.ok&&lastPick.current===v?r.data.items[0]:undefined;if(!tp)return;const dd=decimalsFor(digits,tp.currency);if(dd!==null)setManAmt(minorToMajorInput(tp.unitPriceMinor,dd));});},
-   fields:[...finder.fields,{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)}))},
+   fields:[...finder.fields,{k:"pre",label:w("Common charge"),type:"find",find:findCharge,optional:true},{k:"cat",label:w("Category"),type:"select",options:DIRECT_CATS.map(([code,label])=>({v:code,l:w(label)})),def:DIRECT_CAT_USUAL},
     {k:"d",label:w("Description"),type:"text",def:manDesc||undefined,optional:true},{k:"cur",label:w("Currency"),type:"select",options:curs.map(x=>({v:str(x.code),l:str(x.code)})),def:manCur||(curs.length===1?str(curs[0].code):undefined)},{k:"amt",label:w("Amount"),type:"money",def:manAmt||undefined},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:usualWay},
     {k:"got",label:w("Cash received"),type:"money",optional:true},{k:"ref",label:w("Reference"),type:"text",optional:true}],
    live:()=>finder.note,

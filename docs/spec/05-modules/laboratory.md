@@ -25,6 +25,8 @@ Takes laboratory orders straight from the doctor, tracks specimens, records and 
 - A critical value alerts at entry and is followed until acknowledged. The doctor who asked is always told. The doctor now responsible and the ward nurses on duty are told too; these two are settings, both on.
 - When the last value of an order is validated, the ordering doctor is told once, with a link. For a patient in a bed the ward is told too. A corrected or withdrawn result is told again.
 - A failed quality control blocks the analyser until a control passes.
+- A result typed by hand (no analyser named) for a test that the analyser with the failed control runs follows the hospital’s choice `lab.manualEntryWhenQcFailed`: allowed, allowed with a written reason and another person for the validation (default), or refused. The reason is kept with the result and the validator reads it. **Written on 2 January 2027, not yet checked on the demo; its tests with a real database pass (2 January 2027).**
+- The daily register is printed from the Reports page, by day of release or by day of reception of the sample (written, not checked).
 - Paper requests from outside doctors, sent-out tests, registers and stock have their own pages.
 - Printed here: specimen label; laboratory report.
 
@@ -48,7 +50,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 
 ## Settings
 
-30 settings, from the settings register.
+31 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -56,6 +58,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 | `lab.criticalEscalationMinutes` | Minutes before an unacknowledged critical result goes to the doctors on duty | `30` | on a page |
 | `lab.criticalPhoneAcknowledgement` | Laboratory may record a critical result read back by telephone | on | on a page |
 | `lab.emptyResultLinesAllowed` | Result lines may be left empty (at least one line filled) | `1` | on a page |
+| `lab.manualEntryWhenQcFailed` | A result typed by hand while the control of its analyser has failed: allowed, with a reason and a second person, or refused | with a reason and a second person | on a page |
 | `lab.managerMayApproveOwnProposal` | The laboratory manager may approve their own proposal | `1` | on a page |
 | `lab.outsideLabSecondPerson` | Another person must approve an outside laboratory | `1` | on a page |
 | `lab.ownResultValidationAllowed` | One person may validate the result they entered | `0` | on a page |
@@ -114,7 +117,11 @@ How settings work: [configuration](../04-configuration.md).
 - The hospital must enter its tests, normal ranges and critical limits. **Without a critical limit no alert comes by itself:** the scientist marks the result as critical and telephones.
 - No analyser is connected; results are typed.
 - A control that passes on one level puts a machine back in use even when another level failed. Until this is repaired, repeat every failed level before using the machine.
-- Results typed without naming the analyser are not stopped by a failed control.
+- Results typed without naming the analyser: the rule is written (`lab.manualEntryWhenQcFailed`, clinical V1643) and not yet checked. Nothing links a test to its analyser in the catalogue. Until that link exists, an analyser “runs” a test when a result of that test was entered on it or a message of that test came from it, and an analyser with no such history counts for every test. A test that a stopped analyser runs but that was never entered on it is therefore not held once the analyser has any history.
+- Who may validate is a choice between the laboratory’s two jobs, not a free list of jobs: `lab.resultReleaseRoles` (the manager and the technicians, or the manager only), `m08.manager.mayValidate` and `lab.ownResultValidationAllowed`. The validator is also a person with the verifier qualification.
+- With `lab.qcStopOnFail` off, an analyser reported unusable is refused again (written 2 January 2027, not checked).
+- The daily register reads at most the 500 newest validated requests and says so on the paper when that limit is reached. By day of reception it lists only requests that are fully validated.
+- The result type is not yet fixed for each line of a test in the catalogue: the person chooses number or text at entry.
 - The contract lists all operations but describes no answers.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 

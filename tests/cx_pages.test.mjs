@@ -150,7 +150,7 @@ test("every cashier page shows the money of the day as My shift counts it: payme
 });
 test("the payment form opens only when the ways to pay are known, and charts name the money as the pages do",()=>{
  const desk=read("CashierDesk.tsx");assert.match(desk,/open==="pay"&&!tenders\.known\?null:open/);assert.equal((desk.match(/<DeskPanel /g)||[]).length,1);
- assert.match(read("ReceiptsRefunds.tsx"),/unit=\{currencyName\(cur\)\}/);assert.equal((read("Reports.tsx").match(/unit=\{currencyName\(cur\)\}/g)||[]).length>=4,true);
+ assert.match(read("ReceiptsRefunds.tsx"),/unit=\{currencyName\(cur\)\}/);assert.equal((read("Reports.tsx").match(/unit=\{currencyName\(cur(Today)?\)\}/g)||[]).length>=4,true);
 });
 test("the desk names automatic charges, an approved exemption and a discount that comes too late",()=>{
  const desk=read("CashierDesk.tsx");assert.match(desk,/autoReady&&readyCharge\(c\)/);assert.match(desk,/Exemption approved: the patient goes on without paying\./);assert.match(desk,/toIssue\?undefined:w\("This bill is already issued/);assert.match(desk,/The deposit is saved, but its receipt was not printed\./);

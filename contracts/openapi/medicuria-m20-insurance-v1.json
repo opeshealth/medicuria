@@ -706,7 +706,7 @@
   "/api/v1/insurance/claims": {
    "get": {
     "operationId": "InsuranceApi_get_claims",
-    "description": "Claims, newest first. total_minor is the whole amount claimed; insurer_part_minor is the insurer's part of it (total less the patient's percentage recorded for the insurer, rounded down), null when no percentage is recorded. share_waiting: that part is not on the bill yet.",
+    "description": "Claims, newest first, in parts: limit rows (at most 100, default 25) from offset. Fewer rows than limit means the end. total_minor is the whole amount claimed; insurer_part_minor is the insurer's part of it (total less the patient's percentage recorded for the insurer, rounded down), null when no percentage is recorded. share_waiting: that part is not on the bill yet.",
     "tags": [
      "InsuranceApi"
     ],
@@ -736,6 +736,15 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Row to start from, 0 to 100000 (default 0). With limit (1 to 100) a reader takes every claim in parts; the order is created_at, newest first, then id."
      }
     ],
     "responses": {
@@ -1598,7 +1607,8 @@
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
     "x-java-service-method": "store.createCoverage",
-    "x-required-permission": "m20:coverage",
+    "x-required-permission-any": ["m20:cover_record_desk", "m20:coverage"],
+    "description": "Records a cover. m20:coverage (insurance desk) always may. m20:cover_record_desk (registration desk) may only while the hospital's setting reception_records_cover is on; while it is off the answer is 409 reception_cover_off. A cover taken from the registration desk is marked recorded_at_desk, and the database refuses that mark while the setting is off.",
     "parameters": [
      {
       "name": "Idempotency-Key",
@@ -1632,6 +1642,52 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/insurance/coverages/desk": {
+   "get": {
+    "operationId": "InsuranceApi_get_coverages_desk",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.deskInsurers",
+    "x-required-permission": "m20:cover_record_desk",
+    "description": "For the registration desk. Answers {recording, items}: recording says whether the hospital's setting reception_records_cover is on; items are the insurers in use (id, name), empty while it is off. Never a refusal because of the setting.",
+    "parameters": [],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."

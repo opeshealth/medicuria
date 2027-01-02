@@ -591,4 +591,41 @@ final class StockControlPgTest {
   assertEquals(Map.of("on_hand",7L,"reserved",0L,"held",0L),bal(item,"O1"));
   assertEquals(1L,rows("audit_events","cell_id=? AND action='STOCK_RETURN_DECIDED_WITHOUT_SECOND_PERSON' AND actor_id=?",cell,maker));
  }
+ /**
+  * Who may decide is the hospital's pick of jobs (M22 stock_decision_approvers), no longer the one right m22:adjust. Shipped: the head of
+  * the stores and the finance manager. A job that is not picked is refused, a picked one decides, and nobody decides their own request.
+  */
+ @Test void aPickedJobDecidesAnAdjustmentOneNotPickedIsRefusedAndNobodyDecidesTheirOwn(){
+  ready();var s=svc();UUID item=stock("PICK-1");balance(item,"P1","B1",10,0);
+  var asker=actor(maker,"m22:count","m22:read");
+  // The head of the stores holds no m22:adjust; the job is told by m22:approve with m22:receive.
+  var head=actor(checker,"m22:read","m22:count","m22:approve","m22:receive");
+  var finance=actor(UUID.randomUUID(),"m22:read","m22:adjust");
+  var director=actor(counter,"m22:read","m22:disposal_approve");
+  var keeper=actor(UUID.randomUUID(),"m22:read","m22:count","m22:receive");
+  UUID first=UUID.fromString((String)s.requestAdjustment(asker,item,adj("P1","B1","DECREASE",1,"DAMAGED")).get("adjustmentId"));
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(keeper,first,true)).getMessage());
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(director,first,true)).getMessage());
+  assertEquals(10L,onHand(item,"P1","B1"));
+  s.decideAdjustment(head,first,true);
+  assertEquals(9L,onHand(item,"P1","B1"));
+  // Nobody decides their own request, picked or not.
+  UUID own=UUID.fromString((String)s.requestAdjustment(head,item,adj("P1","B1","DECREASE",1,"DAMAGED")).get("adjustmentId"));
+  assertEquals("maker_checker_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(head,own,true)).getMessage());
+  s.decideAdjustment(finance,own,false);
+  assertEquals(9L,onHand(item,"P1","B1"));
+  // The hospital picks the director alone: the two others are refused from then on, the director decides.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','stock_decision_approvers',?::jsonb,?)",
+   cell,facility,"\"HOSPITAL_DIRECTOR\"",maker);
+  UUID second=UUID.fromString((String)s.requestAdjustment(asker,item,adj("P1","B1","DECREASE",2,"DAMAGED")).get("adjustmentId"));
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(head,second,true)).getMessage());
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(finance,second,true)).getMessage());
+  s.decideAdjustment(director,second,true);
+  assertEquals(7L,onHand(item,"P1","B1"));
+  // A pick the service cannot read (a job that does not exist) falls back to the shipped one; it never opens the step to everybody.
+  admin().update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='stock_decision_approvers'","\"EVERYBODY\"",cell,facility);
+  UUID third=UUID.fromString((String)s.requestAdjustment(asker,item,adj("P1","B1","DECREASE",1,"DAMAGED")).get("adjustmentId"));
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->s.decideAdjustment(keeper,third,true)).getMessage());
+  s.decideAdjustment(head,third,false);
+ }
 }

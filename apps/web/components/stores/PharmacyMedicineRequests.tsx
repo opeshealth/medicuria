@@ -13,7 +13,7 @@ import {refusalText} from "../../lib/stock-requests/labels";
 import {registeredFor,type Move} from "../../lib/stock-requests/registered";
 import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useRead,useSay,type Lang} from "../pharmacy/drawn/kit";
 import {useClock,useMedicineNames} from "../pharmacy/drawn/data";
-import {useCapabilities} from "../ui/ActionButton";
+import {RAISES,useStockRights} from "../stock-office/stock-who-may";
 
 const STATE:Record<MedicineRequest["status"],{key:string;tone:string;en:string;fr:string}>={
  WAITING:{key:"WAITING",tone:"Waiting",en:"Waiting for stores",fr:"En attente du magasin"},APPROVED:{key:"APPROVED",tone:"Approved",en:"Approved",fr:"Approuvé"},
@@ -89,7 +89,7 @@ export function PharmacyMedicineRequests({batchForm}:{/** The pharmacy's own "Re
  // The stores answer from their own page: read again every 30 seconds while this one is visible.
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return()=>clearInterval(id);},[load]);
  // Who may also write a purchase requisition (the pharmacy technician) goes to its own drawn page from here.
- const rights=useCapabilities("operations",["m21:create"]),buys=rights.phase!=="loading"&&rights.can("m21:create")!==false;
+ const rights=useStockRights([RAISES]),buys=rights.phase!=="loading"&&rights.can(RAISES)!==false;
  const ok=(message:string)=>()=>{drawer.close();toast(message);load();};
  // Receipt confirmed: the batch form of the same delivery opens at once, already naming the medicine, the quantity and the request.
  const record=(r:MedicineRequest)=>{if(batchForm)drawer.open({title:<>{say("Record the batch","Enregistrer le lot")} · {r.medicineName}</>,body:batchForm(r,()=>{setReadAgain(n=>n+1);ok(say("Delivery recorded, waiting for a second person","Livraison enregistrée, en attente d’une seconde personne"))();})});};

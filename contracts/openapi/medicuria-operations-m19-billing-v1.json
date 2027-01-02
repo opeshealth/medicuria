@@ -460,6 +460,167 @@
         }
        }
       }
+     },
+     "period": {
+      "type": "object",
+      "description": "Only when from and to were sent: the money of that period. Payments on bills count on the day they were confirmed, deposits on the day they were received; nothing marked as never received; currencies are never added together.",
+      "required": [
+       "from",
+       "to",
+       "currencies"
+      ],
+      "properties": {
+       "from": {
+        "type": "string",
+        "format": "date"
+       },
+       "to": {
+        "type": "string",
+        "format": "date"
+       },
+       "currencies": {
+        "type": "array",
+        "description": "One entry per currency with a payment, a deposit or money given back in the period.",
+        "items": {
+         "type": "object",
+         "required": [
+          "currency",
+          "amountMinor",
+          "receipts",
+          "depositsMinor",
+          "depositReceipts",
+          "givenBackMinor",
+          "byTender",
+          "depositsByTender",
+          "byCategory",
+          "byCashier"
+         ],
+         "properties": {
+          "currency": {
+           "type": "string",
+           "pattern": "^[A-Z]{3}$"
+          },
+          "amountMinor": {
+           "type": "integer",
+           "description": "Payments on bills in the period. Deposits are not part of it."
+          },
+          "receipts": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "depositsMinor": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "depositReceipts": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "givenBackMinor": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Refunds of payments and of deposits paid out in the period."
+          },
+          "byTender": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "tenderCode",
+             "amountMinor"
+            ],
+            "properties": {
+             "tenderCode": {
+              "type": "string"
+             },
+             "amountMinor": {
+              "type": "integer"
+             },
+             "receipts": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "kind": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          "depositsByTender": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "tenderCode",
+             "amountMinor"
+            ],
+            "properties": {
+             "tenderCode": {
+              "type": "string"
+             },
+             "amountMinor": {
+              "type": "integer"
+             },
+             "receipts": {
+              "type": "integer",
+              "minimum": 0
+             }
+            }
+           }
+          },
+          "byCategory": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "category",
+             "amountMinor"
+            ],
+            "properties": {
+             "category": {
+              "type": "string"
+             },
+             "amountMinor": {
+              "type": "integer"
+             }
+            }
+           }
+          },
+          "byCashier": {
+           "type": "array",
+           "description": "By the person who recorded the payment or received the deposit (staff id). amountMinor and receipts are payments on bills; deposits stand beside them.",
+           "items": {
+            "type": "object",
+            "required": [
+             "cashierId",
+             "amountMinor"
+            ],
+            "properties": {
+             "cashierId": {
+              "type": "string"
+             },
+             "amountMinor": {
+              "type": "integer"
+             },
+             "receipts": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "depositsMinor": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "depositReceipts": {
+              "type": "integer",
+              "minimum": 0
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     }
    },
@@ -6282,6 +6443,26 @@
        "maximum": 366,
        "default": 1
       }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First hospital day of a chosen period, included. Given together with to; the answer then also carries period."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last hospital day of the period, included. At most 366 days from from (400 period_too_long); one without the other, or from after to, is 400 invalid_period."
      }
     ],
     "x-alternative-permission": {
@@ -6289,7 +6470,7 @@
      "condition": "read only; balances of the cash_bank_account_prefixes setting accounts (default SYSCOHADA 52, 57); no patient data"
     },
     "summary": "Cash and bank balances per ledger account and currency",
-    "description": "Money received on each of the last days (hospital time zone, today included) and today's money by hour, way to pay and category, summed over every confirmed payment. A payment or deposit marked as never received is in none of the sums. Deposits and money given back are not in those figures: they stand beside them in fields of their own. Money received today, as a shift counts it, is todayMinor plus todayDepositsMinor. Currencies are never added together."
+    "description": "Money received on each of the last days (hospital time zone, today included) and today's money by hour, way to pay and category, summed over every confirmed payment. A payment or deposit marked as never received is in none of the sums. Deposits and money given back are not in those figures: they stand beside them in fields of their own. Money received today, as a shift counts it, is todayMinor plus todayDepositsMinor. Currencies are never added together. With from and to (both, hospital days, at most 366 days): the answer also carries period, the money of those days per currency by way of paying, by category of the bill and by the person who recorded it, under the same rules; days keeps its meaning. Read only."
    }
   },
   "/api/v1/operations/M19/billing/payments/{id}/verification": {
@@ -7880,7 +8061,7 @@
     }
    },
    "get": {
-    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits). Every shift also has the cash that passed through its drawer: cashReceivedMinor (payments and deposits; cashDepositsMinor is the deposit part), cashPaidOutMinor (cashRefundsMinor plus cashBillsMinor, supplier bills), cashMovedMinor (handed on; cashToBankMinor is the part taken to the bank) and closingDay, the hospital day of the closing. Opening float + received - paid out - moved = expected cash. Without from and to: the last 100 shifts. With them: every shift closed in the period, status=CLOSED only (400 period_needs_closed_shifts); above 5000 shifts 409 period_too_long, never a cut list.",
+    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits). Every shift also has the cash that passed through its drawer: cashReceivedMinor (payments and deposits; cashDepositsMinor is the deposit part), cashPaidOutMinor (cashRefundsMinor plus cashBillsMinor, supplier bills), cashMovedMinor (handed on; cashToBankMinor is the part taken to the bank) and closingDay, the hospital day of the closing. Opening float + received - paid out - moved = expected cash. Without from and to: the last 100 shifts. With them: every shift closed in the period, status=CLOSED only (400 period_needs_closed_shifts); above 5000 shifts 409 period_too_long, never a cut list. A CLOSED shift carries bankedMinor (the counted cash carried to the bank afterwards, null while it was not), canBank and bankClosedReason (ALREADY_BANKED, NOTHING_COUNTED, NOT_PICKED: the caller's job is not in cash_banking_by, OTHER_CASHIER, or null).",
     "operationId": "BillingApi_get_shifts",
     "tags": [
      "BillingApi"
@@ -8140,7 +8321,7 @@
     "x-browser-reachable": true,
     "x-java-service-method": "print.verify",
     "x-required-permission": "m19:read",
-    "description": "Checks a printed document. doc is the receipt, invoice or deposit number on the paper (12, RC-12, INV-12, DEP-12) or the stored copy id; sig is the printed verification code. Answers status FOUND, VALID, MISMATCH or NOT_FOUND with documentId, documentNumber, docCode, copyNo, duplicate, patientRef, patientName, amountMinor, currency, minorDigits, recordState and alternatives [{docCode, documentNumber, lookup}]. Without doc: recent, the latest 20 stored copies.",
+    "description": "Checks a printed document. doc is the receipt, invoice or deposit number on the paper (12, RC-12, INV-12, DEP-12) or the stored copy id; sig is the printed verification code. Answers status FOUND, VALID, MISMATCH or NOT_FOUND with documentId, documentNumber, docCode, copyNo, duplicate, patientRef, patientName, amountMinor, currency, minorDigits, recordState and alternatives [{docCode, documentNumber, lookup}]. Without doc: recent, the stored copies newest first, in parts of limit (default 20, at most 100) from offset, with recentTotal (all stored copies of the facility) and recentOffset (where this part starts); read only.",
     "parameters": [
      {
       "name": "doc",
@@ -8160,6 +8341,29 @@
        "minLength": 16,
        "maxLength": 64
       }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 20
+      },
+      "description": "Without doc: how many stored copies of recent to give (400 invalid_limit outside 1 to 100)."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      },
+      "description": "Without doc: the copy to start from, newest first (400 invalid_offset below 0)."
      }
     ],
     "responses": {
@@ -9242,7 +9446,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Status is DRAFT, APPROVED, PAID or REFUSED. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay. Also stage (APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE while DRAFT, else null), canSign, canRefuse, firstSignedBy, firstSignedAt, refusedBy, refusedAt and refusalReason. Unpaid ages on the pages follow M19 supplier_ageing_days. ownDecisionAllowed: the hospital lets the person of the first step decide too (M19 supplier_bill_needs_second_person is 0).",
+    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Status is DRAFT, APPROVED, PAID or REFUSED. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay. Also stage (APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE while DRAFT, else null), canSign, canRefuse, firstSignedBy, firstSignedAt, refusedBy, refusedAt and refusalReason. Unpaid ages on the pages follow M19 supplier_ageing_days. ownDecisionAllowed: the hospital lets the person of the first step decide too (M19 supplier_bill_needs_second_person is 0). canPayBills: the caller's job is one the hospital picked to pay supplier bills (setting supplier_bill_payer). Each bill carries canPay, payClosedReason (NOT_PICKED, OWN_BILL or null) and canPayCash.",
     "x-required-permission": "m19:read"
    },
    "post": {
@@ -9714,7 +9918,9 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "x-required-permission": "m19:cashier"
+    "x-required-permission": "m19:read",
+    "x-picked-job-setting": "M19 supplier_bill_payer",
+    "description": "Pays an approved supplier bill. The payer holds one of the jobs the hospital picked in the setting supplier_bill_payer (CASHIER, FINANCE_MANAGER, DIRECTOR; told from the verified rights): 403 not_picked:supplier_bill_payer otherwise. 403 payer_recorded_or_approved: the person recorded, signed or approved this bill, while supplier_bill_payer_separate is 1. Cash leaves only the payer's own open shift (409 open_shift_required, cash_exceeds_drawer): a picked person without a drawer pays with a tender that is not cash. The read of a bill carries canPay, payClosedReason (NOT_PICKED, OWN_BILL or null) and canPayCash."
    }
   },
   "/api/v1/operations/M19/billing/ledger/statements": {
@@ -12839,7 +13045,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "items: the months that were locked, newest first (locked false: opened again, with reopenedBy and reopenedAt). steps: the locks and openings asked (stepId, period, kind LOCK or REOPEN, reason, status ASKED, CONFIRMED or REFUSED, askedByMe, canDecide). canLock: the caller's job is picked in month_lock_by. pickedJobs. secondPerson: month_lock_second_person is 1."
    },
    "post": {
     "operationId": "LedgerReportApi_post_ledger_periods",
@@ -12856,7 +13063,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "ledger.lockPeriod",
-    "x-required-permission": "m19:post",
+    "x-required-permission": "m19:read",
     "parameters": [
      {
       "name": "Idempotency-Key",
@@ -12906,12 +13113,14 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-picked-job-setting": "M19 month_lock_by",
+    "description": "Locks one month (YYYY-MM). The caller holds one of the jobs picked in month_lock_by: 403 not_picked:month_lock_by otherwise. While month_lock_second_person is 1 the answer is {locked:false, waiting:true, stepId} and another picked person confirms the step; at 0 the month is locked at once. 409 period_already_locked, period_step_waiting."
    }
   },
-  "/api/v1/operations/M19/billing/ledger/transfers": {
+  "/api/v1/operations/M19/billing/ledger/periods/reopen": {
    "post": {
-    "operationId": "LedgerReportApi_post_ledger_transfers",
+    "operationId": "LedgerReportApi_post_ledger_periods_reopen",
     "tags": [
      "LedgerReportApi"
     ],
@@ -12924,8 +13133,8 @@
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
-    "x-java-service-method": "ledger.transferMoney",
-    "x-required-permission": "m19:cashier",
+    "x-java-service-method": "ledger.reopenPeriod",
+    "x-required-permission": "m19:read",
     "parameters": [
      {
       "name": "Idempotency-Key",
@@ -12945,14 +13154,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "amountMinor": {},
-         "currency": {},
-         "fromAccountCode": {},
-         "kind": {},
-         "reference": {},
-         "shiftId": {},
-         "toAccountCode": {},
-         "feeMinor": {}
+         "period": {},
+         "reason": {}
         },
         "additionalProperties": false
        }
@@ -12981,7 +13184,167 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-picked-job-setting": "M19 month_lock_by",
+    "description": "Asks to open a locked month again, with the reason (required). It always waits for another picked person, whatever month_lock_second_person says. Nothing posted changes and the statements already issued stay as issued; once opened, entries dated in the month are accepted again until it is locked again. 403 not_picked:month_lock_by; 409 period_not_locked, period_step_waiting."
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/period-steps/{id}/decision": {
+   "post": {
+    "operationId": "LedgerReportApi_post_ledger_period_steps_id_decision",
+    "tags": [
+     "LedgerReportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "LedgerReportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "ledger.decidePeriodStep",
+    "x-required-permission": "m19:read",
+    "description": "Another picked person confirms (decision CONFIRM) or refuses (REFUSE, note required) a step that waits: the lock of a month or its opening again. 403 maker_checker_violation: never the person who asked. 403 not_picked:month_lock_by. 409 invalid_state: already decided. The month changes in the same transaction as the confirmation, and the database accepts the change only with its confirmed step (V1880).",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "decision": {},
+         "note": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-picked-job-setting": "M19 month_lock_by"
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/transfers": {
+   "post": {
+    "operationId": "LedgerReportApi_post_ledger_transfers",
+    "tags": [
+     "LedgerReportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "LedgerReportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "ledger.transferMoney",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amountMinor": {},
+         "currency": {},
+         "fromAccountCode": {},
+         "kind": {},
+         "reference": {},
+         "shiftId": {},
+         "toAccountCode": {},
+         "feeMinor": {},
+         "closedShiftId": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-picked-job-setting": "M19 cash_banking_by",
+    "description": "Moves money between two money accounts. The mover holds one of the jobs the hospital picked in the setting cash_banking_by: 403 not_picked:cash_banking_by otherwise. shiftId: cash out of the mover's own OPEN drawer. closedShiftId: a BANK_DEPOSIT of the counted cash of that CLOSED shift, by its cashier or by a person with m19:shift_approve (403 shift_of_another_cashier), once per shift (409 shift_already_banked) and never more than was counted (409 more_than_counted); 409 shift_not_closed; 400 invalid_closedShiftId with shiftId or another kind. Without either, cash comes from what was already counted. With money_transfer_needs_second_person on, the transfer waits for a second person."
    },
    "get": {
     "operationId": "LedgerReportApi_get_ledger_transfers",
@@ -13022,7 +13385,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "Recent transfers (bankedShiftId names the closed shift a deposit banked), with canMove (the caller's job is picked in cash_banking_by) and pickedJobs."
    }
   },
   "/api/v1/operations/M19/billing/ledger/subledger": {
@@ -14666,6 +15030,271 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.directorFees"
+   }
+  },
+  "/api/v1/operations/M19/billing/price-list/item-changes": {
+   "get": {
+    "operationId": "BillingApi_get_price_list_item_changes",
+    "description": "The changes of the words of a price list item (name, French name, group, unit) that wait for a decision, oldest first, all of them (one an item at most): changeId, chargeCode, the proposed description, descriptionFr, category and unit, the words in use now (currentDescription, currentDescriptionFr, currentCategory, currentUnit), proposedBy, proposedAt, proposedByMe and ownDecisionAllowed (M19 price_needs_second_person is 0).",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.itemChanges",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/price-list/items/{key}/change": {
+   "post": {
+    "operationId": "BillingApi_post_price_list_items_key_change",
+    "description": "Proposes new words for a price list item in use: its name, French name, group and unit. Nothing changes until another person decides (price-list/item-changes/{id}/decision). The finance manager only while M19 finance_manager_may_propose_price is 1 (403 finance_manager_propose_off). 409 item_change_waiting: a change of this item already waits; 409 nothing_changed: the words are those in use; 409 invalid_state: the item is not in use. Answers changeId, chargeCode and status PROPOSED. The audit record is written in the same transaction.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.proposeItemChange",
+    "x-required-permission": "m19:config",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.:-]{1,40}$"
+      },
+      "description": "The charge code of the item."
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "description"
+        ],
+        "properties": {
+         "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "The name of the item."
+         },
+         "descriptionFr": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 240,
+          "description": "The French name; null when the hospital has none."
+         },
+         "category": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "CONSULTATION",
+           "LABORATORY",
+           "IMAGING",
+           "PHARMACY",
+           "PROCEDURES",
+           "WARD",
+           "THEATRE",
+           "MATERNITY",
+           "OTHER",
+           null
+          ],
+          "description": "The group of the price list; null: worked out from the code, as before."
+         },
+         "unit": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "EACH",
+           "PER_DAY",
+           "PER_UNIT",
+           null
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/price-list/item-changes/{id}/decision": {
+   "post": {
+    "operationId": "BillingApi_post_price_list_item_changes_id_decision",
+    "description": "Approves or refuses a proposed change of an item's words, with the rights of a price decision. The proposer decides only when M19 price_needs_second_person is 0 (403 maker_checker_violation otherwise; PostgreSQL stamps the rule on the row and checks it); a holder of m19:config_approve may refuse the own proposal. On APPROVE the charge code takes the new words in the same transaction; prices, charges already captured and papers already printed are not changed. 409 invalid_state: already decided. The audit record is written in the same transaction.",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.decideItemChange",
+    "x-required-permission-any": [
+     "m19:config_approve",
+     "m19:price_approve"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "decision"
+        ],
+        "properties": {
+         "decision": {
+          "type": "string",
+          "enum": [
+           "APPROVE",
+           "REFUSE"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Why it is refused: required with REFUSE, not allowed with APPROVE."
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
    }
   }
  }

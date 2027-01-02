@@ -6,7 +6,8 @@ import {call as reliability} from "../../../reliability/client";
 import type {Bi} from "../spec-types.ts";
 import {SPEC} from "../spec.ts";
 import {partWord,stateWord as word} from "../../../../components/reliability/state-words";
-import {s,pageList,versions,row,stateOf,when,fromKind,pick,type Binding,type ActResult,type Wire} from "./shared";
+import type {FieldDef} from "../spec-types.ts";
+import {s,pageList,versions,row,stateOf,when,fromKind,pick,type Binding,type ActResult,type Ctx,type Wire} from "./shared";
 
 const todayAt=(hhmm:unknown)=>{const m=/^(\d{2}):(\d{2})$/.exec(s(hhmm));if(!m)return null;const d=new Date();d.setHours(Number(m[1]),Number(m[2]),0,0);
  return d.toISOString();};
@@ -48,10 +49,11 @@ export const HEALTH:Binding={
  map:r=>{const sig=(r.signals as Record<string,unknown>)||{};
   serviceKeys.set(s(r.id??r.serviceKey),s(r.serviceKey));
   return row(s(r.id??r.serviceKey),r.health==="UNHEALTHY"?"FAILED":stateOf(r.health),
-   {svc:s(r.name),resp:s(sig.responseMs??sig.response_ms??""),back:s(sig.backlog??""),cap:s(sig.capacityPct??sig.capacity_pct??"")},{title:s(r.name)});},
+   /* The service names its measures by kind (SignalKind): the 95th-percentile response time, the backlog and the saturation. */
+   {svc:s(r.name),resp:s(sig.LATENCY_P95_MS??""),back:s(sig.BACKLOG??""),cap:s(sig.SATURATION_PCT??"")},{title:s(r.name)});},
  /* An empty list would read as "all is well". */
- none:["No service reports its health to this list yet, so an empty list does not mean that everything works. The state of the server and of the links between services is under Other forms.",
-  "Aucun service n’envoie encore son état à cette liste : une liste vide ne veut pas dire que tout fonctionne. L’état du serveur et des liens entre les services est sous Autres formulaires."],
+ none:["No service reports its health to this list yet, so an empty list does not mean that everything works. The state of the server and of the links between services is shown above this list.",
+  "Aucun service n’envoie encore son état à cette liste : une liste vide ne veut pas dire que tout fonctionne. L’état du serveur et des liens entre les services est affiché au-dessus de cette liste."],
  why:REL_WHY
 };
 const incStatus=new Map<string,string>();
@@ -65,7 +67,9 @@ export const INCIDENTS:Binding={
  history:async(key,ctx)=>{const r=await reliability<{timeline?:Record<string,unknown>[]}>("GET","incidents/"+key);if(!r.ok)return [];
   return (r.data.timeline??[]).map(l=>({at:when(l.at,ctx.lang),by:ctx.who(l.actorId),
    what:s(l.kind)==="NOTE"?(ctx.lang==="fr"?"Ajout à la chronologie":"Added to the timeline"):word(ctx.lang,l.kind),note:s(l.text)||undefined})).reverse();},
- create:{check:v=>SEV[s(v.sev)]&&s(v.title).trim()&&s(v.impact).trim()?null:"sev",
+ /* The service takes no owner when an incident is declared: the person who acknowledges it becomes its owner (IncidentService), so the drawn Owner box is not asked. */
+ create:{without:["owner"],about:["The person who takes the incident in hand becomes its owner.","La personne qui prend l’incident en charge en devient le responsable."],
+  check:v=>SEV[s(v.sev)]&&s(v.title).trim()&&s(v.impact).trim()?null:"sev",
   run:async v=>relPost("incidents",{title:s(v.title).trim().slice(0,200),severity:SEV[s(v.sev)],serviceKey:null,impact:s(v.impact).trim().slice(0,500)})},
  acts:{
   /* Add to the timeline: a note kept in the incident timeline (added to, never edited). */
@@ -93,10 +97,27 @@ const BACKUP_KIND:Record<string,[string,string]>={FULL:["Full","Complète"],INCR
 /** A backup is tested once: the service refuses a second test, so a tested one reads Checked. */
 const BACKUP_STATE:Record<string,string>={RECORDED:"DONE",SUCCEEDED:"DONE",COMPLETED:"DONE",VERIFIED:"CHECKED",VERIFICATION_FAILED:"FAILED"};
 
+/** The one box of the check: the evidence the service keeps with it (3 to 160 characters). */
+const EVIDENCE:FieldDef={k:"evidence",en:"Restore exercise or procedure followed",fr:"Exercice de restauration ou procédure suivie",type:"text",opts:"",req:true};
+const CHECK_PASSED:Bi=["The server checked the backup file: every check passed. The backup reads Checked.","Le serveur a contrôlé le fichier de sauvegarde : tous les contrôles sont réussis. La sauvegarde est marquée Vérifié."];
+const CHECK_FAILED:Bi=["The server checked the backup file: at least one check failed. The backup reads Failed; its checks are listed under Other forms.","Le serveur a contrôlé le fichier de sauvegarde : au moins un contrôle a échoué. La sauvegarde est marquée Échec ; ses contrôles sont listés sous Autres formulaires."];
+const bi=(b:Bi,lang:string)=>b[lang==="fr"?1:0];
+/** "Last restore test": what the list itself knows of the check, its result and who ran it. The list carries no time of the check. */
+const testWord=(r:Record<string,unknown>,ctx:Ctx)=>{const fr=ctx.lang==="fr",st=s(r.status),by=r.verifiedBy?ctx.who(r.verifiedBy):"";
+ if(st!=="VERIFIED"&&st!=="VERIFICATION_FAILED")return fr?"Pas encore testée":"Not tested yet";
+ return (st==="VERIFIED"?(fr?"Réussi":"Passed"):(fr?"Échoué":"Failed"))+(by?" · "+by:"");};
+
 export const BACKUPS:Binding={
- /* Record a restore test: the service's artifact verification, with the drawn result as the restore-readiness evidence. */
- acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
-  run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
+ /* The drawn step asked "Passed or Failed" and then ran the server's own check whichever was chosen. It is now one honest thing: the server opens
+    the backup file and checks it (present, unchanged, readable with its key, complete, and a place to restore it to is set up), and says what it
+    found. What the person writes is the evidence kept with that check (the restore exercise or the procedure followed), not a result. */
+ acts:{verify:{noReason:true,instead:[EVIDENCE],
+  about:["The server opens the backup file and checks it itself: the file is there, unchanged, readable with its key and complete, and a place to restore it to is set up. You do not choose the result. Write below the restore exercise or the procedure this backup was tested with: it is kept with the check.",
+   "Le serveur ouvre lui-même le fichier de sauvegarde et le contrôle : le fichier est présent, inchangé, lisible avec sa clé et complet, et un lieu de restauration est prévu. Vous ne choisissez pas le résultat. Écrivez ci-dessous l’exercice de restauration ou la procédure avec laquelle cette sauvegarde a été testée : ce texte est gardé avec le contrôle."],
+  check:v=>{const x=s(v.evidence).trim();return x.length>=3&&x.length<=160?null:"evidence_length";},
+  run:async (row,v,ctx)=>{const r=await reliability<{status?:string}>("POST","backups/"+row.key+"/artifact-verification",{body:{restoreReadinessEvidence:s(v.evidence).trim()}});
+   if(!r.ok)return {ok:false,code:r.code};
+   return {ok:true,text:bi(r.data?.status==="VERIFIED"?CHECK_PASSED:CHECK_FAILED,ctx.lang)};}}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
  /* Back up now: one encrypted full backup of every configured database (the service's own targets), with the key the automatic backups use.
     The server takes them in the background; one that is already running is no refusal. */
@@ -108,7 +129,7 @@ export const BACKUPS:Binding={
   return {ok:true,text:"started"};}},
  map:(r,ctx)=>row(s(r.id),BACKUP_STATE[s(r.status)]??stateOf(r.status),
   {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",BACKUP_KIND[s(r.kind)]?.[ctx.lang==="fr"?1:0]??word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
-   keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
+   keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:testWord(r,ctx)},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };
 const recVer=new Map<string,number>();

@@ -12,6 +12,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {bff} from "../../../lib/clinical-bff";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {api} from "../../../lib/insurance/client";
+import {everyClaim} from "../../../lib/insurance/every-claim";
 import {preparedClaims} from "../../../lib/insurance/prepared-claims";
 import {digestEvidence} from "../../../lib/insurance/evidence";
 import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/insurance/settings";
@@ -41,6 +42,20 @@ export function useIns(route:string|null,query?:Record<string,string|number>,dep
   void api<R[]|R>("GET",route,{query:JSON.parse(q)}).then(r=>{if(!live)return;if(!r.ok){setS({rows:[],loading:false,failure:r.error});return;}
    setS({rows:Array.isArray(r.data)?r.data:[],data:Array.isArray(r.data)?undefined:r.data,loading:false});});
   return()=>{live=false;};},[route,q,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ return s;
+}
+/** The states a claim can have, as the list's chips name them. */
+const CLAIM_STATES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
+/**
+ * Every claim of the insurance service, read in parts of 100 until the list ends (lib/insurance/every-claim.ts). `cut`: the list was not read to its
+ * end (an older service that gives only its newest 100, or more claims than a page reads); `partial`: a later part did not answer. Reads only.
+ */
+function useClaims(tick:number){
+ const [s,setS]=useState<{rows:R[];failure?:string;loading:boolean;cut:boolean;partial:boolean}>({rows:[],loading:true,cut:false,partial:false});
+ useEffect(()=>{let live=true;setS(o=>({...o,loading:true}));
+  void everyClaim(part=>api<R[]>("GET","claims",{query:part})).then(r=>{if(!live)return;
+   setS(r.ok?{rows:r.rows,loading:false,cut:r.cut,partial:r.partial}:{rows:[],loading:false,failure:r.error,cut:false,partial:false});});
+  return()=>{live=false;};},[tick]);
  return s;
 }
 /** Who does a step of these pages, when the job of this person does not: the button is closed and the reason is written, instead of a refusal after a full form. */
@@ -243,7 +258,7 @@ const isDenied=(c:R)=>(c.status==="ADJUDICATED"||c.status==="APPEALED")&&c.appro
 export function Claims(){
  const w=useW();const f=useFmt();const {lang,digits}=useBilling();const toast=useToast();const post=usePost();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [sha,setSha]=useState("");
- const payers=useIns("payers",{limit:100},[tick]);const claims=useIns("claims",{limit:100},[tick]);const covers=useIns("coverages",{limit:100},[tick]);
+ const payers=useIns("payers",{limit:100},[tick]);const claims=useClaims(tick);const covers=useIns("coverages",{limit:100},[tick]);
  const approved=useIns("authorizations",{status:"APPROVED",limit:100},[tick]);
  const payerName=(id:unknown)=>str(payers.rows.find(p=>p.id===id)?.name)||"—";
  // The claims of the insurance officer's forms stand in the same list; their steps stay on that officer's pages.
@@ -338,12 +353,14 @@ export function Claims(){
  return <Page>
   <Head icon={<FileText aria-hidden="true"/>} title={w("Claims")} sub={w("Create, check, send, adjudicate, confirm, settle, appeal")}><Actions items={[newClaim]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Gate failure={claims.failure}/><NotConnected/>
-  {(claims.rows.length>=100||forms.rows.length>=100)&&<Note>{w("Only the newest 100 claims are shown.")}</Note>}
+  {claims.cut&&<Note tone="warn">{w("Not every claim could be read: only the newest")+" "+claims.rows.length+" "+w("are shown.")}</Note>}
+  {claims.partial&&<Note tone="warn">{w("Partial: not every claim could be read.")}</Note>}
+  {forms.rows.length>=100&&<Note>{w("Only the newest 100 claims are shown.")}</Note>}
   {(forms.failure||answered.failure)&&<Note tone="warn">{w("The claims of the insurance officer could not be read.")}</Note>}
-  <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("Claims sent, whole amount"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),sub:claims.rows.length>=100||forms.rows.length>=100?w("newest 100"):undefined,icon:<Send/>,tone:"warn"},
+  <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("Claims sent, whole amount"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),sub:claims.cut||claims.partial||forms.rows.length>=100?w("at least"):undefined,icon:<Send/>,tone:"warn"},
    {t:w("Denied"),v:claims.failure?"—":String(rows.filter(isDenied).length),icon:<X/>,tone:"urg"},{t:w("Settled"),v:sum(rows.filter(x=>x.status==="SETTLED")),icon:<CheckCheck/>,tone:"ok"}]}/>
   <List label={w("Claims")} rows={rows} cols={cols} rowKey={x=>str(x.id)} search={x=>short(x.id)+" "+names(x.patient_ref)+" "+str(x.patient_word)+" "+insurerOf(x)}
-   chips={["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"].map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={x=>x.source==="REGISTER"?officerPanel(x):panel(x)} empty={w("Nothing to show.")}/>
+   chips={CLAIM_STATES.map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={x=>x.source==="REGISTER"?officerPanel(x):panel(x)} empty={w("Nothing to show.")}/>
   <Grid2 insight><Chart title={w("Claims by state")} sub={w("Amount")}><HBars rows={tally(rows.filter(x=>str(x.currency)===cur),x=>lbl(x.status,lang),x=>numv(x.total_minor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Claims by insurer")} sub={w("Share")}><Donut rows={tally(rows.filter(x=>str(x.currency)===cur),x=>payerName(x.payer_id),x=>numv(x.total_minor))} label={w("Claims by insurer")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
   {toast.node}

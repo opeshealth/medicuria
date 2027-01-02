@@ -522,4 +522,25 @@ final class ProcurementPgTest {
   var own=create(s,"SUPPLIER",officer(),data("title","Synthetic own supplier","registrationRef","RC-2","taxRef","NIU-2","qualificationRef","QUAL-OWN"));
   denied("maker_checker_denied",()->next(s,own,"QUALIFY",actor(officer,"m21:qualify"),Map.of()));
  }
+ /** A delivery of several lines is saved whole or not at all, and the refusal of one line names it; a delivery of one line keeps the plain refusal. */
+ @Test void aReceiptOfSeveralLinesIsSavedTogetherAndARefusedLineIsNamed(){
+  ready();var s=store();var p=procurement(s);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000,4,500);
+  String grn="GRN-TWO-"+po.id().toString().substring(0,6);
+  var over=assertThrows(WorkflowViolation.class,()->p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,
+   List.of(new ProcurementService.ReceiptLineInput(1,10,10,"GOOD"),new ProcurementService.ReceiptLineInput(2,5,5,"GOOD")),UUID.randomUUID())));
+  assertEquals("over_receipt",over.getMessage());assertEquals(2,over.line().intValue());
+  var bad=assertThrows(WorkflowViolation.class,()->p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,
+   List.of(new ProcurementService.ReceiptLineInput(1,10,11,"GOOD"),new ProcurementService.ReceiptLineInput(2,4,4,"GOOD")),UUID.randomUUID())));
+  assertEquals("invalid_receipt",bad.getMessage());assertEquals(1,bad.line().intValue());
+  // Nothing of the refused deliveries was kept: the same two lines, right this time, are received in full under the same number.
+  p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,
+   List.of(new ProcurementService.ReceiptLineInput(1,10,10,"GOOD"),new ProcurementService.ReceiptLineInput(2,4,4,"GOOD")),UUID.randomUUID()));
+  var again=assertThrows(WorkflowViolation.class,()->p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn+"-B",
+   List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD"),new ProcurementService.ReceiptLineInput(2,1,1,"GOOD")),UUID.randomUUID())));
+  assertEquals("over_receipt",again.getMessage());assertEquals(1,again.line().intValue());
+  var one=assertThrows(WorkflowViolation.class,()->p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn+"-C",
+   List.of(new ProcurementService.ReceiptLineInput(2,1,1,"GOOD")),UUID.randomUUID())));
+  assertEquals("over_receipt",one.getMessage());assertNull(one.line());
+ }
 }

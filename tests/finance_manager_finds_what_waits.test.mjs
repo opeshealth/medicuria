@@ -130,7 +130,7 @@ test("the director reads why a supplier bill or a price cannot be approved",()=>
 });
 test("a transfer never received is in no sum of money received, and the daily report counts deposits",()=>{
  const j=f=>read("services/operations-core/src/main/java/org/medicuria/operations/billing/"+f);
- assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,3);
+ assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,5);
  assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,6);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,5);
  assert.match(j("BillingPrintService.java"),/e\.getValue\(\)\[0\]\+e\.getValue\(\)\[2\]-e\.getValue\(\)\[1\]/);
 });

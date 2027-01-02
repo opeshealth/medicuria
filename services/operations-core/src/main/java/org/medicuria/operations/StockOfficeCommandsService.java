@@ -317,6 +317,22 @@ public final class StockOfficeCommandsService {
  }
 
  // ---------------------------------------------------------------- item cost centre (V663) and create requisition for all
+ /**
+  * What the reader may do under the hospital's pick of jobs (StockApprovers): decide in the stores, close and sign the month, raise a purchase
+  * requisition; with the jobs picked for each. The pages show a button only to who may use it; every step checks again by itself.
+  */
+ public Map<String, Object> whoMay(OperationWorkflow.Actor a) {
+  return store.scoped(a, () -> {
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("stockDecisions", StockApprovers.job(jdbc, a, StockApprovers.DECISION) != null);
+   out.put("monthClose", StockApprovers.job(jdbc, a, StockApprovers.MONTH) != null);
+   out.put("requisitions", StockApprovers.job(jdbc, a, StockApprovers.REQUISITION) != null);
+   out.put("decisionJobs", StockApprovers.picked(jdbc, a, StockApprovers.DECISION));
+   out.put("monthJobs", StockApprovers.picked(jdbc, a, StockApprovers.MONTH));
+   out.put("requisitionJobs", StockApprovers.picked(jdbc, a, StockApprovers.REQUISITION));
+   return out;
+  });
+ }
  public record ItemCostCentreRequest(String costCentre, UUID commandId) {}
  /** Sets (or clears, with an empty value) the cost centre of a stock item in its settings. */
  public Map<String, Object> setItemCostCentre(OperationWorkflow.Actor a, UUID itemId, ItemCostCentreRequest r) {
@@ -393,8 +409,9 @@ public final class StockOfficeCommandsService {
  }
  /** Raises the requisitions of "Create requisition for all" as drafts of the requester (submit, approval and order follow as usual). */
  @SuppressWarnings("unchecked")
- public Map<String, Object> reorderRequisitions(OperationWorkflow.Actor a, ReorderRequisitionsRequest r) {
-  a.require("m21:create"); a.require("m22:read");
+ public Map<String, Object> reorderRequisitions(OperationWorkflow.Actor who, ReorderRequisitionsRequest r) {
+  // Who may raise a requisition is the hospital's pick of jobs (M21 stock_requisition_jobs).
+  var a = StockApprovers.raiser(store, jdbc, who); a.require("m22:read");
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_reference");
   String zone = zone(a);
   var plan = store.scoped(a, () -> reorderPlan(a, zone));
@@ -418,6 +435,10 @@ public final class StockOfficeCommandsService {
    fields.put("supplierRef", k[0]); fields.put("costCentre", k[1]); fields.put("currency", k[2]); fields.put("amountMinor", total);
    var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, createCmd));
    procurement.recordLines(a, item.id(), new ProcurementService.LinesRequest(lines, linesCmd));
+   // A person picked by the setting who has no right of their own to send a requisition (the head of the stores) could not finish the work:
+   // the requisition goes for approval at once when its department is known. Everybody else sends the draft as before.
+   if (!who.permissions().contains("m21:submit") && !k[1].isBlank() && "DRAFT".equals(item.status())) store.transition(a, "M21", item.id(), new OperationsApi.TransitionItem("SUBMIT", item.version(), Map.of(),
+     UUID.nameUUIDFromBytes(("reorder-submit|" + r.commandId() + "|" + g.getKey()).getBytes(StandardCharsets.UTF_8))));
    Map<String, Object> m = new LinkedHashMap<>();
    m.put("itemId", item.id().toString()); m.put("supplierRef", k[0]); m.put("costCentre", k[1]); m.put("currency", k[2]);
    m.put("amountMinor", total); m.put("lines", lines.size());

@@ -13,7 +13,7 @@ import {Card,Chips,GoButton,Line,Tabs,drawnCss as css,pillClass,type Lang} from 
 import {call} from "../../lib/facility-configuration/api";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
 import {facilityDayOf,facilityToday,useFacilityProfile} from "../../lib/facility-profile";
-import {useCapabilities} from "../ui/ActionButton";
+import {RAISES,useStockRights} from "./stock-who-may";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {StockFormButton} from "./StockDrawnForms";
 import {codeWord,dueDay,matchStateOf,stockDay} from "./stock-words";
@@ -41,7 +41,7 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
  useCurrencyNames();useFacilityProfile();
  const fr=lang==="fr",say=(en:string,f:string)=>fr?f:en,name=str(row.title);
  const day=(v:unknown)=>stockDay(v,lang,facilityDayOf),cash=(m:unknown,c:unknown)=>amountText(m,c,lang);
- const may=useCapabilities("operations",[...MONEY_RIGHTS,"m21:qualify","m21:create"]),money=MONEY_RIGHTS.some(p=>may.can(p)===true);
+ const may=useStockRights([...MONEY_RIGHTS,"m21:qualify",RAISES]),money=MONEY_RIGHTS.some(p=>may.can(p)===true);
  const staff=useStaffNames(),who=(id:unknown)=>str(id)?colleague(staff,str(id))?.displayName||say("A member of staff","Un membre du personnel"):"";
  const tabs=TABS.filter(t=>money||!t[4]),[at,setAt]=useState<Key>("info"),tab=tabs.some(t=>t[0]===at)?at:"info",[owing,setOwing]=useState("all");
  const id=supplierId.toLowerCase();
@@ -105,7 +105,7 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
     <span key="s" className={pillClass(late?"urgent":"waiting")}>{late?say("Late","En retard"):str(r.firstReceivedAt)?say("Part received","Reçu en partie"):say("On its way","En route")}</span>];},["Nothing expected","Rien d’attendu"]),
   orders:()=><>{list("orders",["Purchase orders","Bons de commande"],orders,[["Order","Commande"],["Goods","Articles"],["Date","Date"],["Due","Prévue le"],["Value","Valeur"],["State","État"]],
     r=>[<To key="o" href={recordHref.order(r.itemId)}>{str(r.purchaseRef)}</To>,str(r.title)||"—",day(r.orderedAt),dueDay(r)?day(dueDay(r)):"—",cash(r.amountMinor,r.currency),stoppedWord(r,fr)||codeWord(r.status||r.state,lang)],["No order","Aucune commande"],
-    {numeric:[4],actions:may.can("m21:create")!==false&&<GoButton href={stepHref("/workforce/procurement/purchase-requisitions","new")} icon={Plus} label={say("New requisition","Nouvelle demande d’achat")}/>})}{contractList}</>,
+    {numeric:[4],actions:may.can(RAISES)!==false&&<GoButton href={stepHref("/workforce/procurement/purchase-requisitions","new")} icon={Plus} label={say("New requisition","Nouvelle demande d’achat")}/>})}{contractList}</>,
   money:()=><><Card id="supplier-balance" title={say("Balance and statement reconciliation","Rapprochement du solde et du relevé")} actions={<>{statement}<StockFormButton page="suppliers" id="rcenter" lang={lang} label={say("Enter statement total","Saisir le total du relevé")} row={row} refText={name} onSaved={loadBalance}/></>}>
     {!balance||balance.why?<Line>{unreadWords(balance?.why??null,fr)}</Line>:!balance.value?.balances?.length?<Line>{say("No invoice yet: nothing is owed.","Aucune facture : rien n’est dû.")}</Line>
      :balance.value.balances.map(b=><Facts key={str(b.currency)} rows={[[say("Invoiced","Facturé"),cash(b.invoicedMinor,b.currency)],[say("Credit notes","Avoirs"),cash(b.creditedMinor,b.currency)],[say("Paid","Payé"),cash(b.paidMinor,b.currency)],[say("Balance we owe","Solde dû"),<b key="b">{cash(b.owedMinor,b.currency)}</b>],

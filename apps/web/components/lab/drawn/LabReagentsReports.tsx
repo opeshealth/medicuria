@@ -37,6 +37,7 @@ import {countRows,periodBefore,rangeWords,type Breakdown,type Figure} from "../.
 import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
+import {DailyRegister} from "./LabDailyRegister";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
 const STOCK_REQUESTS="/workforce/stock-requests",STOCK_NEW=STOCK_REQUESTS+"/new";
@@ -411,6 +412,8 @@ export function Reports({t}:{t:LabPageText}){
    <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" title={t.repPdfHint} onClick={print}><FileDown aria-hidden="true"/>{t.pdf}</button>
    <button type="button" className={css.chip} disabled={!ready} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
+  {/* The daily register of one chosen day, on paper: its own day and its own print, beside the ten drawn reports. */}
+  <DailyRegister/>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
    {t.reportNames.map((n,i)=><button key={n} type="button" className={i===4?css.chip+" "+css.chipCrit:css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
   </div>

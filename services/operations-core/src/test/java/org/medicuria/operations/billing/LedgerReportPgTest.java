@@ -233,4 +233,84 @@ final class LedgerReportPgTest {
   assertEquals(1000L,n(row.get("creditedMinor")));assertEquals(300L,n(row.get("payerAllocatedMinor")));assertEquals(700L,n(row.get("creditNotesMinor")));
   assertEquals(n(row.get("invoicedMinor"))-n(row.get("paidMinor"))-n(row.get("creditedMinor")),n(row.get("balanceMinor")));
  }
+
+ private void pick(BillingPgTest.Fx f,String key,String jobs){
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,to_jsonb(?::text),?) "+
+   "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1,updated_by=EXCLUDED.updated_by",f.cell,f.fac,key,jobs,UUID.randomUUID());
+ }
+ /** V1880: the counted cash of a closed shift is banked by a picked person, once, and never more than was counted. */
+ @Test void theCountedCashOfAClosedShiftIsBankedOnceByAPickedPerson(){
+  ready();var b=new Books();var f=b.f;
+  var manager=f.actor("m19:finance_manager","m19:shift_approve","m19:read");
+  var director=f.actor("m19:cash_bank_read","m19:shift_approve","m19:read");
+  var otherCashier=f.actor("m19:cashier","m19:read");
+  UUID shift=f.openShift(f.cashierA,0);f.pay(f.cashierA,f.issuedInvoice(),"CASH",2200,"tr-"+UUID.randomUUID(),"receivedMinor",2200);
+  java.util.function.BiFunction<Long,String,Map<String,Object>> body=(amount,kind)->f.m("kind",kind,"fromAccountCode","A_CASH","toAccountCode","A_BANK","amountMinor",amount,"currency","XTS","reference","BANK-1","closedShiftId",shift.toString());
+  code("shift_not_closed",()->b.ledger.transferMoney(f.c(manager),body.apply(2200L,"BANK_DEPOSIT")));
+  f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",2200));
+  // Not picked: the director (shipped pick is the cashier and the finance manager), and a person with no job of the pick.
+  code("not_picked:cash_banking_by",()->b.ledger.transferMoney(f.c(director),body.apply(2200L,"BANK_DEPOSIT")));
+  code("not_picked:cash_banking_by",()->b.ledger.transferMoney(f.c(b.accountant),body.apply(2200L,"BANK_DEPOSIT")));
+  // A cashier banks the own closed shift, not the shift of another cashier.
+  code("shift_of_another_cashier",()->b.ledger.transferMoney(f.c(otherCashier),body.apply(2200L,"BANK_DEPOSIT")));
+  code("invalid_closedShiftId",()->b.ledger.transferMoney(f.c(manager),body.apply(2200L,"INTERNAL_TRANSFER")));
+  code("more_than_counted",()->b.ledger.transferMoney(f.c(manager),body.apply(2201L,"BANK_DEPOSIT")));
+  assertEquals(true,b.ledger.transfers(manager).get("canMove"));assertEquals(false,b.ledger.transfers(director).get("canMove"));
+  // The finance manager has no drawer and banks what was counted.
+  b.ledger.transferMoney(f.c(manager),body.apply(2000L,"BANK_DEPOSIT"));
+  // Once per shift: not a second time, not even the rest, and not by the cashier of the shift.
+  var rest=body.apply(200L,"BANK_DEPOSIT");rest.put("reference","BANK-2");
+  code("shift_already_banked",()->b.ledger.transferMoney(f.c(manager),rest));
+  code("shift_already_banked",()->b.ledger.transferMoney(f.c(f.cashierA),rest));
+  // The database holds it too: a second row for the same shift is refused by the unique index.
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("INSERT INTO medicuria_operations.m19_treasury_transfers(cell_id,facility_id,transfer_id,kind,from_account_code,to_account_code,amount_minor,currency,reference,journal_id,moved_by,banked_shift_id) "+
+   "SELECT cell_id,facility_id,gen_random_uuid(),kind,from_account_code,to_account_code,1,currency,'BANK-3',journal_id,moved_by,banked_shift_id FROM medicuria_operations.m19_treasury_transfers WHERE cell_id=? AND facility_id=? AND banked_shift_id=?",f.cell,f.fac,shift));
+  // Another pick: the director alone.
+  pick(f,"cash_banking_by","DIRECTOR");
+  code("not_picked:cash_banking_by",()->b.ledger.transferMoney(f.c(manager),f.m("kind","INTERNAL_TRANSFER","fromAccountCode","A_CASH","toAccountCode","A_BANK","amountMinor",100,"currency","XTS","reference","T-2")));
+  b.ledger.transferMoney(f.c(director),f.m("kind","INTERNAL_TRANSFER","fromAccountCode","A_CASH","toAccountCode","A_BANK","amountMinor",100,"currency","XTS","reference","T-2"));
+  f.balancedLedger();
+ }
+ /** V1880: a month of the test hospital is locked by two picked people, and opened again only with a reason and a second person. */
+ @Test void aMonthIsLockedByTwoPickedPeopleAndOpenedAgainWithAReasonAndASecondPerson(){
+  ready();var b=new Books();var f=b.f;
+  var manager=f.actor("m19:finance_manager","m19:post","m19:read");
+  var second=f.actor("m19:finance_manager","m19:post","m19:read");
+  var director=f.actor("m19:cash_bank_read","m19:read");
+  String month="2026-03";
+  var entry=b.od(b.line("A_CASH",500,0),b.line("A_BANK",0,500));entry.put("postedAt","2026-03-10T08:00:00Z");
+  // Not picked: a person who posts entries without the finance manager's job, and the director (shipped pick: the finance manager).
+  code("not_picked:month_lock_by",()->b.ledger.lockPeriod(f.c(b.accountant),f.m("period",month)));
+  code("not_picked:month_lock_by",()->b.ledger.lockPeriod(f.c(director),f.m("period",month)));
+  var asked=b.ledger.lockPeriod(f.c(manager),f.m("period",month,"note","Test close"));
+  assertEquals(false,asked.get("locked"));assertEquals(true,asked.get("waiting"));
+  UUID step=UUID.fromString(String.valueOf(asked.get("stepId")));
+  // Asked is not locked: entries are still accepted.
+  b.ledger.postManualJournal(f.c(manager),entry);
+  code("period_step_waiting",()->b.ledger.lockPeriod(f.c(second),f.m("period",month)));
+  code("maker_checker_violation",()->b.ledger.decidePeriodStep(f.c(manager),step,f.m("decision","CONFIRM")));
+  code("not_picked:month_lock_by",()->b.ledger.decidePeriodStep(f.c(director),step,f.m("decision","CONFIRM")));
+  assertEquals(true,b.ledger.decidePeriodStep(f.c(second),step,f.m("decision","CONFIRM")).get("locked"));
+  code("period_locked:"+month,()->b.ledger.postManualJournal(f.c(manager),entry));
+  code("period_already_locked",()->b.ledger.lockPeriod(f.c(manager),f.m("period",month)));
+  // The database lets a month be locked only with its confirmed step, and never lets the lock be deleted.
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("INSERT INTO medicuria_operations.m19_ledger_periods(cell_id,facility_id,period,locked_by) VALUES(?,?,'2026-02',?)",f.cell,f.fac,UUID.randomUUID()));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_ledger_periods WHERE cell_id=? AND facility_id=?",f.cell,f.fac));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->host.admin().update("UPDATE medicuria_operations.m19_ledger_periods SET reopened_by=locked_by,reopened_at=clock_timestamp(),reopen_step_id=lock_step_id WHERE cell_id=? AND facility_id=?",f.cell,f.fac));
+  // Opening again: a reason, and always another person, whatever the setting of the lock says.
+  assertThrows(RuntimeException.class,()->b.ledger.reopenPeriod(f.c(manager),f.m("period",month)));
+  UUID open=UUID.fromString(String.valueOf(b.ledger.reopenPeriod(f.c(manager),f.m("period",month,"reason","Test correction")).get("stepId")));
+  f.setting("month_lock_second_person",0);
+  code("maker_checker_violation",()->b.ledger.decidePeriodStep(f.c(manager),open,f.m("decision","CONFIRM")));
+  code("reason_required",()->b.ledger.decidePeriodStep(f.c(second),open,f.m("decision","REFUSE")));
+  assertEquals(false,b.ledger.decidePeriodStep(f.c(second),open,f.m("decision","CONFIRM")).get("locked"));
+  var read=b.ledger.periods(manager);
+  assertEquals(false,((Map<?,?>)((List<?>)read.get("items")).getFirst()).get("locked"));assertEquals(true,read.get("canLock"));assertEquals(false,b.ledger.periods(director).get("canLock"));
+  entry.put("label","Test adjustment after opening");
+  b.ledger.postManualJournal(f.c(manager),entry);
+  // With the second person switched off the picked person locks at once, on the same row of the month.
+  assertEquals(true,b.ledger.lockPeriod(f.c(manager),f.m("period",month,"note","Test close again")).get("locked"));
+  code("period_locked:"+month,()->b.ledger.postManualJournal(f.c(manager),entry));
+  f.balancedLedger();
+ }
 }

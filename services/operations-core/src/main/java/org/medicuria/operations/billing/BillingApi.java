@@ -58,6 +58,10 @@ public final class BillingApi {
   @RequestParam(required=false) String sort,@RequestParam(required=false) String dir,@RequestParam(defaultValue="50") int limit,@RequestParam(required=false) String after,@AuthenticationPrincipal Jwt jwt){
   return prices.page(actor(jwt),new PriceListService.Query(q,group,status,chargeCode,sourceKind,currency,inForce,sort,dir,limit,after));}
  /** The next code, the usual income account and an item of the same name, for a new item of a group. */
+ /** The words of an item in use (name, French name, group, unit) change by a proposal that another person decides (V1890). */
+ @GetMapping("/price-list/item-changes") public List<Map<String,Object>> itemChanges(@AuthenticationPrincipal Jwt jwt){return config.itemChanges(actor(jwt));}
+ @PostMapping("/price-list/items/{key}/change") public Map<String,Object> proposeItemChange(@PathVariable String key,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.proposeItemChange(cmd(jwt,k),key,body);}
+ @PostMapping("/price-list/item-changes/{id}/decision") public Map<String,Object> decideItemChange(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.decideItemChange(cmd(jwt,k),id(id),body);}
  @GetMapping("/price-list/new-item") public Map<String,Object> newItem(@RequestParam String group,@RequestParam(required=false) String name,@AuthenticationPrincipal Jwt jwt){return prices.newItem(actor(jwt),group,name);}
  @GetMapping("/config/{kind}/page") public Map<String,Object> configPage(@PathVariable String kind,@RequestParam(required=false) String q,@RequestParam(required=false) String status,
   @RequestParam(defaultValue="50") int limit,@RequestParam(required=false) String after,@AuthenticationPrincipal Jwt jwt){return prices.configPage(actor(jwt),kind,q,status,limit,after);}
@@ -175,7 +179,7 @@ public final class BillingApi {
  /** Services a department cancelled after their bill was paid or covered: to refund or credit (V1330). */
  @GetMapping("/worklists/cancelled-services") public Map<String,Object> cancelledServices(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return cancelledServices.toCorrect(actor(jwt),offset,limit);}
  /** Money received on each of the last {@code days} days and today's by hour, way to pay and category: the server's own sums, never cut at a page. */
- @GetMapping("/payments/totals") public Map<String,Object> paymentTotals(@RequestParam(defaultValue="1") int days,@AuthenticationPrincipal Jwt jwt){return cashier.totals(actor(jwt),days);}
+ @GetMapping("/payments/totals") public Map<String,Object> paymentTotals(@RequestParam(defaultValue="1") int days,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return cashier.totals(actor(jwt),days,from,to);}
  @GetMapping("/payments/{id}") public Map<String,Object> payment(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.payment(actor(jwt),id(id));}
  @PostMapping("/payments/{id}/lookup") public Map<String,Object> lookup(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.lookup(cmd(jwt,k),id(id));}
  @GetMapping("/payments/{id}/receipt") public Map<String,Object> receipt(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.receipt(actor(jwt),id(id));}
@@ -218,7 +222,7 @@ public final class BillingApi {
   return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId),kind==null||kind.isBlank()?null:kind,accountCode==null||accountCode.isBlank()?null:accountCode,from,to,offset,limit);
  }
  /** Staff check of a printed copy (document number and verification code), or the most recent copies when no number is given. */
- @GetMapping("/verify") public Map<String,Object> verify(@RequestParam(required=false) String doc,@RequestParam(required=false) String sig,@AuthenticationPrincipal Jwt jwt){return print.verify(actor(jwt),doc,sig);}
+ @GetMapping("/verify") public Map<String,Object> verify(@RequestParam(required=false) String doc,@RequestParam(required=false) String sig,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") int offset,@AuthenticationPrincipal Jwt jwt){return print.verify(actor(jwt),doc,sig,limit,offset);}
 
  // ---- M20 ledger interface over HTTP (same operations as {@link BillingLedgerPort})
  @GetMapping("/ledger/invoices/{id}") public InvoiceView ledgerInvoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.openedLedgerInvoice(actor(jwt),id(id));}
