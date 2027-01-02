@@ -54,7 +54,7 @@ class SessionLengthPgTest {
   }
 
   @Test void aShiftIsTwelveHoursAndAHospitalSetting() throws Exception {
-    assertEquals(new CredentialStore.SessionCheck(true, true, 12), store.sessionCheck(cell, person, SESSION, t0, t0.plus(Duration.ofHours(12)).minusSeconds(1)));
+    assertEquals(new CredentialStore.SessionCheck(true, true, 12, 5), store.sessionCheck(cell, person, SESSION, t0, t0.plus(Duration.ofHours(12)).minusSeconds(1)));
     assertFalse(allowed(SESSION, t0.plus(Duration.ofHours(12))));
     sql("UPDATE medicuria_signin.settings SET session_max_hours=8");
     assertFalse(allowed(SESSION, t0.plus(Duration.ofHours(8))));
@@ -111,7 +111,7 @@ class SessionLengthPgTest {
   }
 
   @Test void somebodyWithoutASignInHereIsNamedAsUnknown() throws Exception {
-    assertEquals(new CredentialStore.SessionCheck(true, false, 12), store.sessionCheck(cell, UUID.randomUUID(), SESSION, t0, t0.plusSeconds(60)));
+    assertEquals(new CredentialStore.SessionCheck(true, false, 12, 5), store.sessionCheck(cell, UUID.randomUUID(), SESSION, t0, t0.plusSeconds(60)));
   }
 
   @Test void eachAddressAnswersOnlyItsOwnCaller() throws Exception {
@@ -129,13 +129,13 @@ class SessionLengthPgTest {
       assertEquals("400", post(port, "session-start", REDEEM, form.replace("user_ref", "opened_account")).split(" ")[0], "an opening without the reviewer: what a service from before openings answers too");
       assertEquals("400", post(port, "session-start", REDEEM, form + "&opened_by=" + person + "&opening_id=opening-number-0001").split(" ")[0], "two ways of naming the account");
       assertEquals("200 {\"recorded\":true,\"opened_by\":true}", post(port, "session-start", REDEEM, form.replace("user_ref", "opened_account") + "&opened_by=" + person + "&opening_id=opening-number-0001"));
-      assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
+      assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12,\"idleMinutes\":5}", post(port, "session-check", REDEEM, check));
       assertEquals("401", post(port, "session-state", REDEEM, check).split(" ")[0]);
       assertEquals("400", post(port, "session-state", UNLOCK, form).split(" ")[0]);
       assertEquals("200 {\"allowed\":true}", post(port, "session-state", UNLOCK, check));
       assertEquals("200 {\"ended\":true}", post(port, "session-end", UNLOCK, form));
       assertEquals("200 {\"allowed\":false}", post(port, "session-state", UNLOCK, check));
-      assertEquals("200 {\"allowed\":false,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
+      assertEquals("200 {\"allowed\":false,\"known\":true,\"maxHours\":12,\"idleMinutes\":5}", post(port, "session-check", REDEEM, check));
     } finally { server.stop(); }
   }
   @Test void aLockIsKeptUntilThePersonsPinAndOnlyForItsOwnSession() throws Exception {
@@ -167,7 +167,7 @@ class SessionLengthPgTest {
       assertEquals("400", post(port, "session-lock", UNLOCK, "user_ref=" + person).split(" ")[0]);
       assertEquals("200 {\"locked\":true}", post(port, "session-lock", UNLOCK, form));
       assertEquals("200 {\"allowed\":false}", post(port, "session-state", UNLOCK, check));
-      assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
+      assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12,\"idleMinutes\":5}", post(port, "session-check", REDEEM, check));
     } finally { server.stop(); }
   }
   private static String post(int port, String path, String secret, String form) throws Exception {

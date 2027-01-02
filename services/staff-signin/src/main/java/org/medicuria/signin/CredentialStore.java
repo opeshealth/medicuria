@@ -747,8 +747,8 @@ public final class CredentialStore {
     }
   }
 
-  /** What a renewal needs to know: may this session go on, does the person have a sign-in here, and the hospital's longest sign-in in hours. */
-  public record SessionCheck(boolean allowed, boolean known, int maxHours) {}
+  /** What a renewal needs to know: may this session go on, does the person have a sign-in here, the hospital's longest sign-in in hours and its idle minutes. */
+  public record SessionCheck(boolean allowed, boolean known, int maxHours, int idleMinutes) {}
   /**
    * Whether one running session may be renewed (V438). Refused when the person signed out of it, when it began before the account's sessions
    * were ended (recovery, suspension, closure, changed job, blocked device), when the account is locked, when
@@ -756,14 +756,15 @@ public final class CredentialStore {
    * signedInAt is in whole seconds, so a session of the very second in which the sessions were ended is refused too.
    */
   public SessionCheck sessionCheck(UUID cell, UUID userRef, String sessionId, Instant signedInAt, Instant now) throws Exception {
-    int hours;
+    int hours, idle;
     boolean allowed = false, known = false, open;
     try (var c = db.open()) {
-      try (var q = c.prepareStatement("SELECT session_max_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
+      try (var q = c.prepareStatement("SELECT session_max_hours,idle_lock_minutes FROM medicuria_signin.settings WHERE cell_id=?")) {
         q.setObject(1, cell);
         try (var r = q.executeQuery()) {
           if (!r.next()) throw new SignInSettingsMissing();
           hours = r.getInt(1);
+          idle = r.getInt(2);
         }
       }
       try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNED_OUT' AND reason=? LIMIT 1")) {
@@ -784,7 +785,7 @@ public final class CredentialStore {
         }
       }
     }
-    return new SessionCheck(allowed && !barred(cell, userRef), known, hours);
+    return new SessionCheck(allowed && !barred(cell, userRef), known, hours, idle);
   }
 
   /** The person signed out of one session: an audit row that also stops its renewal. A repeated call adds nothing. */

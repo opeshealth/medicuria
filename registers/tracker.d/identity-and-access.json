@@ -52,11 +52,16 @@
       "files": [
         "apps/web/components/app-shell/ScreenLock.tsx",
         "apps/web/components/app-shell/SessionKeeper.tsx",
+        "apps/web/lib/app-shell/resting-session.mjs",
+        "apps/web/app/api/operations/auth/resume/route.ts",
         "services/staff-signin/src/main/java/org/medicuria/signin/SessionController.java"
       ],
       "tests": [
         "tests/screen_lock.test.mjs",
         "tests/idle_lock_keeps_work.test.mjs",
+        "tests/session_renewal.test.mjs",
+        "tests/synthetic_issuer_staff_signin_test.py",
+        "services/staff-signin/src/test/java/org/medicuria/signin/SessionLengthPgTest.java",
         "services/staff-signin/src/test/java/org/medicuria/signin/ScreenLockConfigTest.java"
       ],
       "left": []

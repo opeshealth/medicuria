@@ -1495,11 +1495,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [allowed, known, maxHours]
+                required: [allowed, known, maxHours, idleMinutes]
                 properties:
                   allowed: {type: boolean}
                   known: {type: boolean}
                   maxHours: {type: integer, minimum: 1, maximum: 24, default: 12}
+                  idleMinutes: {type: integer, minimum: 1, maximum: 600, default: 5, description: The hospital's minutes without use. A token that ran out while the device slept is renewed only within them}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

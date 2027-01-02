@@ -16,7 +16,7 @@ These and the other rules that no hospital can switch off (nobody approves for t
 | Part | Design |
 |---|---|
 | Sign-in | Staff ID with password or PIN. Both are stored only as argon2id hashes. The first sign-in uses a one-time password. Wrong tries slow the answer |
-| Session | The token stays in a secure cookie that page scripts cannot read. The token lives 15 minutes and is renewed while the person works, after a new check of the account. A person signs in again after 12 hours at most. The screen locks itself after 5 minutes without use; the PIN opens it. Both limits are settings |
+| Session | The token stays in a secure cookie that page scripts cannot read. The token lives 15 minutes and is renewed while the person works, after a new check of the account. After a sleep of the device it is renewed only within the time without use the hospital set, never behind a locked screen or after a sign-out. A person signs in again after 12 hours at most. The screen locks itself after 5 minutes without use; the PIN opens it. Both limits are settings |
 | Browser to web app | HTTPS only. A write is refused when it comes from another site or lacks the page's own token |
 | Web app to service | HTTPS. The proxy lets through only listed addresses, limits the size, and passes the person's own token. The service checks it again |
 | Service to database | One restricted login for each service. It cannot create roles, cannot own the tables and cannot step around row rules |

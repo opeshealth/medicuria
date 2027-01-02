@@ -7,6 +7,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {SIGN_IN_ENDED,newPerson} from "../../lib/ui/forget-on-new-person";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,SCREEN_LOCK_ROUTE,idleDelay,idleLeft} from "./screen-lock.mjs";
 import {LOOK_MS,USED_WITHIN_MINUTES,createKeeper,oneAtATime,sessionNotice,type SessionAnswer,type SessionNotice} from "./session-keeper.mjs";
+import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {leaveForGood} from "./unsaved-text.ts";
 import styles from "./app-shell.module.css";
 
@@ -78,6 +79,8 @@ export function SessionKeeper({lang,person,tag,idleMs,locked,onTag}:{lang:"en"|"
    }
    if(answer.state==="active"&&answer.tag&&answer.person===at.current.person&&answer.tag!==at.current.tag)at.current.onTag?.(answer.tag);
    setNotice(next);
+   // The device slept and the sign-in goes on: what the lists could not read meanwhile is read now.
+   if(answer.state==="active"&&answer.resumed)window.dispatchEvent(new Event(READS_BACK));
   };
   const ask=()=>oneAtATime(async()=>{
    reply=null;const under=tokenNow(),answer=await askSession();

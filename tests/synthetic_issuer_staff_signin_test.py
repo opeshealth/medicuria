@@ -118,6 +118,18 @@ public final class HandoffProbe {
   no.append(call("renew",two,running.substring(0,running.length()-8)+"AAAAAAAA","web")).append(' ').append(call("renew",two,running,"phone")).append(' ');
   rights.put(nurse,null);no.append(call("renew",two,session,"web"));
   System.out.println("NOTRENEWED "+no);
+  // A token that ran out while the device slept: only within the hospital's idle minutes, only with the sign-in service, and never another client's.
+  rights.put(nurse,line);StringBuilder rest=new StringBuilder();
+  Class<?> me=Class.forName("Issuer");java.lang.reflect.Method signer=null;for(var sm:me.getDeclaredMethods())if(sm.getName().equals("sign")&&sm.getParameterCount()==2)signer=sm;
+  signer.setAccessible(true);long nowAt=java.time.Instant.now().getEpochSecond();
+  for(long[] rq:new long[][]{{2*3600,300},{4*3600+1200,300},{1200,5},{2*3600,0}}){
+   String old=new String(Base64.getUrlDecoder().decode(running.split("\\.")[1])).replaceAll("\"iat\":[0-9]+","\"iat\":"+(nowAt-rq[0])).replaceAll("\"nbf\":[0-9]+","\"nbf\":"+(nowAt-rq[0])).replaceAll("\"exp\":[0-9]+","\"exp\":"+(nowAt-rq[0]+900)).replaceAll("\"auth_time\":[0-9]+","\"auth_time\":"+(nowAt-5*3600));
+   String gone=(String)signer.invoke(null,new String(Base64.getUrlDecoder().decode(running.split("\\.")[0])),old);
+   says[0]="{\"allowed\":true,\"known\":true,\"maxHours\":12"+(rq[1]==0?"":",\"idleMinutes\":"+rq[1])+"}";
+   set("sessionCheck",(UnaryOperator<String>)f->says[0]);
+   String got=(String)call("renew",two,gone,"web");rest.append(got.indexOf('.')>0?"on ":got+" ");
+   if(rest.length()==3){says[0]="{\"allowed\":false,\"known\":true,\"maxHours\":12,\"idleMinutes\":300}";rest.append(call("renew",two,gone,"web")).append(' ');rest.append(call("renew",two,gone,"phone")).append(' ');says[0]=null;rest.append(call("renew",two,gone,"web")).append(' ');}}
+  System.out.println("RESTED "+rest.toString().strip());
   // The same question before a token for a service: a definite no refuses, silence does not, and one answer serves the next few seconds.
   int[] times={0};StringBuilder use=new StringBuilder();int k=0;
   for(String s:new String[]{"{\"allowed\":false,\"known\":true,\"maxHours\":12}","{\"allowed\":true,\"known\":true,\"maxHours\":12}",null,"{}"}){
@@ -220,6 +232,8 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["RENEWED"], " ".join(["true"] * 6), "sid, sign-in time, menu, persona, end of the shift, a new token")
         self.assertEqual(self.lines["CHECKED"], "true", "the sign-in service hears who, which session and since when")
         self.assertEqual(self.lines["TWICE"], "true", "two tabs may renew the same token")
+        self.assertEqual(self.lines["RESTED"], "on access_denied invalid_grant temporarily_unavailable on access_denied access_denied",
+                         "a sleep within the idle time goes on; a refused account, another client, no answer, a longer sleep and an unknown idle time do not")
         self.assertEqual(self.lines["CAPPED"], "true", "no token runs past the hospital's longest sign-in")
 
     def test_a_session_is_not_renewed_without_a_good_answer(self):

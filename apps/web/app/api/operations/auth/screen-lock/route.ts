@@ -4,6 +4,8 @@ import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {KEEP_SECONDS,markLocked,markUnlocked,renewToken,reportLock,reportSignOut,sameSession,sessionId,secondsLeft,sessionLocked,sessionTimes,signinChannel,signinFault} from "../../../../../lib/session-renewal.mjs";
 import {sessionTag} from "../../../../../lib/app-shell/scope-key.mjs";
 import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
+import {clearResting,keepResting,restSeconds} from "../../../../../lib/app-shell/resting-session.mjs";
+import {resumeSession} from "../../../../../lib/app-shell/resume-session";
 import {HELD_SESSION,clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-shell/screen-lock.mjs";
 
@@ -15,7 +17,8 @@ import {LOCKED_MARKER,SCREEN_LOCK_ROUTE} from "../../../../../components/app-she
  * for the user_ref (sub) of the held, signature-checked token; the browser never names who it is. A refusal says only refused; after
  * the hospital's number of wrong PINs the service answers signOut and the held session is dropped. GET gives the two hospital settings.
  * Renew: the running session, held or not, gets its next short token from the issuer, which checks the account again (session-renewal.mjs). A
- * locked session stays locked: its new token goes to the held cookie only.
+ * locked session stays locked: its new token goes to the held cookie only. A session that slept past its short token goes on here too, within the
+ * hospital's idle time (lib/app-shell/resting-session.mjs).
  * Same Origin and CSRF checks as sign-out. The PIN is forwarded once and never logged or kept.
  */
 export const dynamic="force-dynamic";
@@ -32,11 +35,31 @@ async function sessionClaims(token:string|undefined,config:ReturnType<typeof ops
  return claims&&typeof claims.sub==="string"&&typeof claims.exp==="number"?claims as Claims:null;
 }
 
+/** The session cookie for as long as the token lasts, its resting copy and the form token for as long as the sign-in may last. */
+function keepSession(response:NextResponse,request:NextRequest,token:string,claims:Claims){
+ response.cookies.set(OPS_COOKIE.token,token,opsCookieOptions({sameSite:"strict",maxAge:Math.max(1,secondsLeft(claims))}));
+ // The same value again, only for longer: every open tab keeps working with the one it reads.
+ response.cookies.set(OPS_COOKIE.csrf,request.cookies.get(OPS_COOKIE.csrf)!.value,opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge:restSeconds(claims)}));
+ keepResting(response,token,claims,opsCookieOptions);
+}
+
 /** The next short token of this browser's session. The answer gives the times and whose session it is (the reference the page already has), so a tab sees when somebody else has signed in. */
 async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
  const locked=request.cookies.get(LOCKED_MARKER)?.value==="1",token=request.cookies.get(locked?HELD_SESSION:OPS_COOKIE.token)?.value;
  const who=await sessionClaims(token,config);
- if(!token||!who)return json({state:"ended"},200);
+ if(!token||!who){
+  // The device slept longer than the short token: within the hospital's idle time the sign-in goes on. Behind the lock there is nothing to go on with.
+  const found=locked?{state:"ended" as const}:await resumeSession(request,config);
+  if(found.state==="renewed"){
+   const response=json({state:"active",resumed:true,person:found.claims.sub,tag:sessionTag(found.claims.sub,found.claims.auth_time??found.claims.iat),...sessionTimes(found.claims)},200);
+   keepSession(response,request,found.token,found.claims);
+   return response;
+  }
+  if(found.state==="waiting")return json({state:"waiting"},200);
+  const response=json({state:"ended"},200);
+  clearResting(response,opsCookieOptions);
+  return response;
+ }
  const answer=(state:string,claims:Claims)=>json({state,person:claims.sub,tag:sessionTag(claims.sub,claims.auth_time??claims.iat),...sessionTimes(claims)},200);
  // Locked, but asked without the lock: only the PIN continues this session.
  if(!locked&&sessionLocked(who))return answer("waiting",who);
@@ -62,9 +85,8 @@ async function renew(request:NextRequest,config:ReturnType<typeof opsConfig>){
   response.cookies.set(HELD_SESSION,next.token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
   response.cookies.set(LOCKED_MARKER,"1",{...opsCookieOptions({maxAge}),httpOnly:false});
   response.cookies.set(OPS_COOKIE.token,"",opsCookieOptions({maxAge:0}));
- }else response.cookies.set(OPS_COOKIE.token,next.token,opsCookieOptions({sameSite:"strict",maxAge}));
- // The same value again, only for longer: every open tab keeps working with the one it reads.
- response.cookies.set(OPS_COOKIE.csrf,request.cookies.get(OPS_COOKIE.csrf)!.value,opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
+  response.cookies.set(OPS_COOKIE.csrf,request.cookies.get(OPS_COOKIE.csrf)!.value,opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge:restSeconds(claims)}));
+ }else keepSession(response,request,next.token,claims);
  return response;
 }
 
@@ -100,8 +122,9 @@ export async function POST(request:NextRequest){
  if(!channel&&body.action!=="signout")return unavailable();
  try{
   if(body.action==="lock"){
-   const token=request.cookies.get(OPS_COOKIE.token)?.value;
-   const who=await sessionClaims(token,config);
+   let token=request.cookies.get(OPS_COOKIE.token)?.value,who=await sessionClaims(token,config);
+   // After a rest the lock holds the next token, so the person's own PIN still opens the screen.
+   if(!who){const found=await resumeSession(request,config);if(found.state==="renewed"){token=found.token;who=found.claims as Claims;}}
    if(!token||!who)return json({error:"identity_denied"},401);
    const maxAge=Math.max(1,who.exp-Math.floor(Date.now()/1000));
    markLocked(who);
@@ -110,6 +133,8 @@ export async function POST(request:NextRequest){
    response.cookies.set(HELD_SESSION,token,opsCookieOptions({path:SCREEN_LOCK_ROUTE,maxAge,sameSite:"strict"}));
    response.cookies.set(LOCKED_MARKER,"1",{...opsCookieOptions({maxAge}),httpOnly:false});
    response.cookies.set(OPS_COOKIE.token,"",opsCookieOptions({maxAge:0}));
+   // No resting copy behind the lock: only the PIN goes on.
+   clearResting(response,opsCookieOptions);
    return response;
   }
   if(body.action==="unlock"){
@@ -139,10 +164,9 @@ export async function POST(request:NextRequest){
      if(next?.state==="renewed"&&renewed&&sameSession(who,renewed)){token=next.token;claims=renewed;}
     }catch{/* the held token is still good */}
     markUnlocked(who);
-    const response=json({result:"ok"},200),maxAge=Math.max(1,claims.exp-Math.floor(Date.now()/1000));
-    response.cookies.set(OPS_COOKIE.token,token,opsCookieOptions({sameSite:"strict",maxAge}));
-    response.cookies.set(OPS_COOKIE.csrf,request.cookies.get(OPS_COOKIE.csrf)!.value,opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
+    const response=json({result:"ok"},200);
     clearScreenLock(response);
+    keepSession(response,request,token,claims);
     return response;
    }
    if(res.status===403){
@@ -162,7 +186,10 @@ export async function POST(request:NextRequest){
   }
   if(body.action==="signout"){
    // "Not me: sign out" from the lock screen: the held session and the session cookies go together, and the session is not renewed again.
-   await reportSignOut(await sessionClaims(request.cookies.get(HELD_SESSION)?.value??request.cookies.get(OPS_COOKIE.token)?.value,config).catch(()=>null));
+   const running=await sessionClaims(request.cookies.get(HELD_SESSION)?.value??request.cookies.get(OPS_COOKIE.token)?.value,config).catch(()=>null);
+   // A resting sign-in is ended for good too: its copy is of no use to anybody afterwards.
+   const rested=running?null:await resumeSession(request,config).catch(()=>null);
+   await reportSignOut(running??(rested?.state==="renewed"?rested.claims:null));
    const response=json({signedOut:true},200);
    clearScreenLock(response);clearReturnPage(response,opsCookieOptions({maxAge:0}));
    for(const name of [OPS_COOKIE.token,OPS_COOKIE.csrf,OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.reviewer])

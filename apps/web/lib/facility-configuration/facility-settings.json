@@ -52683,7 +52683,7 @@
       "currentPath": "values.lock",
       "required": true,
       "min": 1,
-      "max": 120,
+      "max": 600,
       "asText": true
      },
      {

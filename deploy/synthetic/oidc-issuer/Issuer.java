@@ -615,6 +615,8 @@ public final class Issuer {
   // ---- renewal of a running session ------------------------------------------------------------------------------------------
   /** The grant type of a renewal: the web server hands in the running session token and gets the next short one. */
   private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
+  /** A token is this old at most, in seconds, when the person last used the screen: a used one is renewed before. The idle time is counted from there. */
+  private static final long USED_UNTIL = 600;
   /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
   private static final int DEFAULT_SESSION_HOURS = 12;
   /** Tells the sign-in service one form of a one-click sign-in; true when it was written down. Replaced in tests. */
@@ -675,10 +677,14 @@ public final class Issuer {
    *   access_denied            the account or this session may not go on; the web ends the session now
    *   temporarily_unavailable  no answer; nothing is renewed and the running token ends at its own time
    *   invalid_grant            no running session, or no rights now; nothing is renewed
+   * A token that ran out while the device slept is renewed too, but only within the hospital's own idle time and after the same check.
    */
   private static String renew(String token, String client) throws Exception {
     String body = sessionClaims(token, client);
-    if (body == null) return "invalid_grant";
+    boolean rested = body == null;
+    if (rested) body = signedClaims(token, client);
+    // Without the sign-in service nobody knows the hospital's idle time, so nothing goes on after its end.
+    if (body == null || rested && staffSigninUrl == null) return "invalid_grant";
     // A token from before this change has no sid: its own id names the session.
     String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role"), how = claim(body, "medicuria_sign_in");
     long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS;
@@ -691,6 +697,7 @@ public final class Issuer {
       if (answer.contains("\"allowed\":false")) return "access_denied";
       hours = number(answer, "maxHours");
       if (!answer.contains("\"allowed\":true") || hours < 1) return "temporarily_unavailable";
+      if (rested && Instant.now().getEpochSecond() > number(body, "iat") + number(answer, "idleMinutes") * 60 + USED_UNTIL) return "access_denied";
       // Somebody without a sign-in account can only have come in by the job buttons, and only while these are on.
       if (!answer.contains("\"known\":true") && !(demoPersonas && personas.values().stream().anyMatch(p -> p.sub.equals(sub)))) return "access_denied";
     }

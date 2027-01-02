@@ -241,7 +241,7 @@ sequenceDiagram
   W->>I: Renew while the person works (12 hours by default)
 ```
 
-- The web app renews the token, and the account is checked again each time. After 12 hours (a setting, 1 to 24) the person signs in again. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
+- The web app renews the token, and the account is checked again each time. After a sleep of the device, or a closed browser, the sign-in goes on within the hospital's minutes without use (`m33.screenLock.idleMinutes`); a locked screen still needs the PIN. After 12 hours (a setting, 1 to 24) the person signs in again. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
 - A person works in one or more jobs, and where and for whom is given by the assignment. Permissions are checked on the server; the web only hides what the server would refuse.
 - A dashboard never shows or fetches a panel, count or record its viewer may not see.
 - Consent and refusals are recorded in privacy-core. Whether a missing consent closes the record is a setting, off by default. The check itself is done on the server, never on the screen.

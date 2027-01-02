@@ -8,6 +8,7 @@ import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
 import {sessionRefused} from "./lib/session-renewal.mjs";
 import {modulesOff,switchedOffModule} from "./lib/modules-off.mjs";
 import {LAST_PERSON_COOKIE,RETURN_PAGE_COOKIE,RETURN_PAGE_SECONDS,returnAddress} from "./lib/app-shell/return-page.mjs";
+import {RESUME_ROUTE} from "./lib/app-shell/resting-session.mjs";
 import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
@@ -56,6 +57,14 @@ export async function proxy(request: NextRequest) {
       const response=NextResponse.rewrite(new URL("/locked",request.url));
       response.headers.set("Cache-Control","private, no-store");
       return response;
+    }
+    // No short token but still the form token: the device slept. The resume address asks the issuer and comes back here, or goes to the sign-in page.
+    // Not for a page fetched ahead: only a person who opens a page goes on.
+    if(request.method==="GET"&&!request.nextUrl.pathname.startsWith("/portal/")&&!request.cookies.get(OPS_COOKIE.token)?.value&&request.cookies.get(OPS_COOKIE.csrf)?.value
+      &&request.headers.get("sec-purpose")===null&&request.headers.get("next-router-prefetch")===null){
+      const resume=new URL(RESUME_ROUTE,request.url);
+      resume.searchParams.set("to",request.nextUrl.pathname+request.nextUrl.search);
+      return new NextResponse(null,{status:307,headers:{Location:resume.toString(),"Cache-Control":"private, no-store"}});
     }
     const to=request.nextUrl.pathname.startsWith("/portal/")?"/portal/patient":"/login";
     // A sign-in of this browser ran out (it was not a sign-out): the sign-in page says so, and the same person returns to this address.
