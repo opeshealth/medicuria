@@ -43,6 +43,13 @@ export function useChoices(from:ChoicesFrom|undefined,locale:Locale):Choices|nul
  };
  return {state,options,names,say,retry};
 }
+/** The words of a stored value for a paper, from the answer of `from.path`; undefined when that list could not be read. */
+export function choiceWords(from:ChoicesFrom,answer:unknown,value:string,locale:Locale):string{
+ const t=TEXT[locale],word=(code:string)=>from.words==="role"?roleName(code,locale):from.words==="state"?stateLabel(code,locale):code;
+ if(value==="")return (locale==="fr"?from.emptyFr:from.emptyEn)??t.none;
+ const list=answer===undefined?null:choicesIn(answer,from,locale,word);
+ return list?.find(o=>o.value===value)?.label??(from.words?word(value):list?t.gone:t.noName);
+}
 /** What stands under the control while there is nothing to choose from: being read, refused, failed, offline or empty. */
 export function ChoicesNote({choices,locale}:{choices:Choices;locale:Locale}){
  const t=TEXT[locale],{state,options,retry}=choices;

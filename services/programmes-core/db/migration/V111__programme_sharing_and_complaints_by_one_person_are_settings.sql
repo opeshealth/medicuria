@@ -95,4 +95,61 @@ CREATE TRIGGER applications_stamp_grievance BEFORE INSERT ON medicuria_programme
 ALTER TABLE medicuria_programmes.applications DROP CONSTRAINT applications_second_person_review,DROP CONSTRAINT applications_second_person,
  ADD CONSTRAINT applications_second_person_review CHECK(reviewer IS NULL OR reviewer<>created_by OR (single_person_allowed AND kind<>'GRIEVANCE') OR grievance_single_person_allowed),
  ADD CONSTRAINT applications_second_person CHECK(decided_by IS NULL OR decided_by<>created_by OR (single_person_allowed AND kind<>'GRIEVANCE') OR grievance_single_person_allowed);
+-- Which jobs may be the second person (setting programmes: second jobs). No row means BY_RIGHT: everybody who holds the right, as before. A pick only narrows that
+-- circle: the right and the other person are still asked. The pick in force is written on the record when it is decided (second_jobs), and the jobs of the
+-- person come from the verified sign-in (medicuria.jobs, set by the service for each transaction). One row per change; nothing is edited or removed.
+CREATE TABLE medicuria_programmes.second_job_picks(
+ cell_id uuid NOT NULL,facility_id uuid NOT NULL,version integer NOT NULL CHECK(version>=1),
+ jobs varchar(300) NOT NULL CHECK(jobs ~ '^(BY_RIGHT|JOB_[A-Z0-9_]{2,44})(,(BY_RIGHT|JOB_[A-Z0-9_]{2,44})){0,5}$'),
+ changed_by uuid NOT NULL,reason varchar(300) NOT NULL CHECK(char_length(btrim(reason)) BETWEEN 5 AND 300),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(cell_id,facility_id,version));
+CREATE FUNCTION medicuria_programmes.keep_second_job_pick() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN RAISE EXCEPTION 'a pick of jobs is permanent' USING ERRCODE='integrity_constraint_violation'; END $t$;
+CREATE TRIGGER second_job_picks_keep BEFORE UPDATE OR DELETE ON medicuria_programmes.second_job_picks FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.keep_second_job_pick();
+CREATE TRIGGER second_job_picks_no_truncate BEFORE TRUNCATE ON medicuria_programmes.second_job_picks FOR EACH STATEMENT EXECUTE FUNCTION medicuria_programmes.keep_second_job_pick();
+ALTER TABLE medicuria_programmes.second_job_picks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_programmes.second_job_picks FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_programmes.second_job_picks FROM PUBLIC;
+CREATE POLICY second_job_picks_scope ON medicuria_programmes.second_job_picks FOR ALL TO medicuria_programmes_runtime
+ USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT ON medicuria_programmes.second_job_picks TO medicuria_programmes_runtime;
+-- The pick in force; refuses the decision when the person holds none of its jobs.
+CREATE FUNCTION medicuria_programmes.second_jobs_now(c uuid,f uuid) RETURNS varchar LANGUAGE plpgsql STABLE AS $t$
+DECLARE pick varchar:=COALESCE((SELECT p.jobs FROM medicuria_programmes.second_job_picks p WHERE p.cell_id=c AND p.facility_id=f ORDER BY p.version DESC LIMIT 1),'BY_RIGHT');
+BEGIN
+ IF NOT string_to_array(pick,',') && (string_to_array(COALESCE(current_setting('medicuria.jobs',true),''),',')||'BY_RIGHT'::text) THEN
+  RAISE EXCEPTION 'second_job_required' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN pick;
+END $t$;
+-- TG_ARGV: the column of the person who decides. Runs after every other trigger of the table (order of the names), so no guard sees the stamp as a change.
+CREATE FUNCTION medicuria_programmes.stamp_second_jobs() RETURNS trigger LANGUAGE plpgsql AS $t$
+DECLARE who text:=to_jsonb(NEW)->>TG_ARGV[0]; was text;
+BEGIN
+ IF TG_OP='UPDATE' THEN was:=to_jsonb(OLD)->>TG_ARGV[0]; NEW.second_jobs:=OLD.second_jobs; ELSE NEW.second_jobs:='BY_RIGHT'; END IF;
+ IF who IS NOT NULL AND who IS DISTINCT FROM was THEN NEW.second_jobs:=medicuria_programmes.second_jobs_now(NEW.cell_id,NEW.facility_id); END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_programmes.keep_second_job_pick(),medicuria_programmes.second_jobs_now(uuid,uuid),medicuria_programmes.stamp_second_jobs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION medicuria_programmes.second_jobs_now(uuid,uuid) TO medicuria_programmes_runtime;
+ALTER TABLE medicuria_programmes.connections ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_connections_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.connections FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.sharing_policies ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_sharing_policies_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.sharing_policies FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.dataset_switches ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_dataset_switches_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.dataset_switches FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.mapping_versions ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_mapping_versions_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.mapping_versions FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.report_routes ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_report_routes_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.report_routes FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.exchange_exceptions ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_exchange_exceptions_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.exchange_exceptions FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.identity_links ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_identity_links_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.identity_links FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('decided_by');
+ALTER TABLE medicuria_programmes.sur_report_revisions ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_sur_report_revisions_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.sur_report_revisions FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_programmes.uhc_adapters ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_uhc_adapters_second_jobs BEFORE INSERT OR UPDATE ON medicuria_programmes.uhc_adapters FOR EACH ROW EXECUTE FUNCTION medicuria_programmes.stamp_second_jobs('approved_by');
+SELECT medicuria_programmes_fence.m39_attach_cell_write_fence();
 COMMIT;

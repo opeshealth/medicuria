@@ -44,6 +44,7 @@ import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {ReportBar,ReportFigures,ReportFilter,ReportTable,useReportPeriod} from "../reports/ReportParts";
 import {inPeriod,totalRow,type Range,type ReportDoc} from "../reports/report-model";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {decimalsFor,toMinor} from "../../lib/billing-and-cashier/amount";
 import {currencyNameNow} from "../../lib/currency-words";
 import {AMOUNT_WORDS} from "../../lib/typed-amount";
@@ -349,8 +350,13 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    :def.cols==="images"?[typeof o.images==="number"?String(o.images):"—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,slotOf(o)||"—"]),
   <span key="s"><Pill tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>{isHeld(o)&&<> <Pill tone="crit">{HELD[lang]}</Pill></>}{pays&&paymentKind(o)&&<> <Pill tone={payTone(o)}>{paymentWords(o,"imaging",lang==="fr")}</Pill></>}</span>,
   <span key="a" className={css.actions}>{pick}{(!pick||asksSafety(o))&&s&&<StepButton row step={s} o={o}/>}<GoButton row href={openHref(o)} icon={Eye} label={t.open}/></span>];};
+ /** The rows the page is narrowed to, on paper: emergencies, findings not yet told and held patients in their colour. */
+ const printLines:PrintLine[]=rows===null||def.missing?[]:shown.map(o=>{const held=isHeld(o),found=findingWords(o.finding,lang),last=def.cols==="images"?5:def.cols==="crit"?5:6;
+  return {key:rowOf(o),cells:[o.acc,when(o.at),(identities[o.patientId]?.name??"—")+" · "+recordNumber(o.patientId),o.exam+" · "+MODALITY[lang][o.mod],
+   ...(def.cols==="crit"?[CRIT[lang][o.crit!]+(found?" · "+found:"")]:def.cols==="images"?[typeof o.images==="number"?String(o.images):"—"]:[PRIORITY[lang][o.pri],slotOf(o)||"—"]),STATUS[lang][o.st]+(held?" · "+HELD[lang]:"")],
+   tones:{...(def.cols==="crit"?{4:o.crit==="Acknowledged"?"done" as const:o.crit==="Communicated"?"attention" as const:"critical" as const}:def.cols!=="images"&&o.pri==="Emergency"?{4:"critical" as const}:def.cols!=="images"&&o.pri==="Urgent"?{4:"urgent" as const}:{}),...(held?{[last]:"critical" as const}:{})}};});
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[current?.label??"",q.trim()].filter(Boolean)} head={[t.order,t.date,t.patient,t.exam,...(def.cols==="crit"?[t.communication]:def.cols==="images"?[t.images]:[t.priority,t.slot]),t.status]} lines={printLines} note={def.source.some(s=>(lists[s]?.length??0)>=LIST_CAP)?CUT[lang]:undefined}/>}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},...tabs.map(x=>({key:x.key,label:x.label,count:rows&&!x.unknown&&x.test?all.filter(x.test).length:undefined}))]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={css.split}>
@@ -425,7 +431,9 @@ function Schedule(){
  const roomName=(r:{resourceRef:string})=>{const found=places?.find(x=>x.id===r.resourceRef);return found?serviceName(found,lang):/^[0-9a-f]{8}-/i.test(r.resourceRef)?(lang==="fr"?"Salle ":"Room ")+(rooms.findIndex(x=>x.resourceRef===r.resourceRef)+1):r.resourceRef;};
  const atHour=(room:ScheduleGrid["rooms"][number],h:string)=>room.bookings.filter(b=>!!b.startsAt&&clockOf(b.startsAt)===h);
  return <ImagingShell>
-  <Head variant="imaging" icon={CalendarDays} title={title} sub={sub} actions={<label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.day}</span><DateInput className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label>}/>
+  <Head variant="imaging" icon={CalendarDays} title={title} sub={sub} actions={<><label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.day}</span><DateInput className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label>
+   <ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} period={hospitalTime(day+"T12:00:00Z",{part:"date"})} head={[t.time,t.roomLabel,t.order,t.exam,t.patient]} lines={rooms.flatMap(room=>room.bookings.map(b=>({key:b.bookingId??room.resourceRef+(b.startsAt??"")+(b.accessionNumber??""),
+    cells:[b.startsAt?clockOf(b.startsAt):"—",roomName(room),b.accessionNumber??"—",b.procedureDisplay??"—",b.patientId?(identities[b.patientId]?.name??"—")+" · "+recordNumber(b.patientId):"—"]}))).sort((a,b)=>a.cells[0].localeCompare(b.cells[0]))}/></>}/>
   <div className={cx(css.card,css.flush)}>
    {grid===undefined?<Line>{t.loading}</Line>
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
@@ -472,7 +480,8 @@ function Patients(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const shownPatient=n&&shown.length===1?shown[0]:all.find(([id])=>id===openId);
  return <ImagingShell>
-  <Head variant="imaging" icon={Users} title={title} sub={sub}/>
+  <Head variant="imaging" icon={Users} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="F"?t.female:tab==="M"?t.male:"",q.trim()].filter(Boolean)} head={[t.patient,lang==="fr"?"Numéro":"Number",t.sex,t.age,t.orders]} lines={shown.map(([id,os])=>({key:id,
+   cells:[identities[id]?.name??"—",recordNumber(id),sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identityAge(identities[id],lang)||"—",String(os.length)]}))}/>}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={cx(css.card,css.flush)}>
@@ -654,7 +663,7 @@ function MachinesPage(){
  const work=picked&&lists.maintenance?lists.maintenance.filter(r=>r.machineId===picked.machineId&&["OPEN","PLANNED","DUE"].includes(r.stateCode)):null;
  const cols=[t.machineWord,t.roomLabel,"Type",lang==="fr"?"Prochain entretien":"Next service",t.stateLabel,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub} actions={mayAdd?<FormButton primary lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Plus}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>:undefined}/>
+  <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub} actions={<><PrintListLink list="imaging-rooms-machines" className={cx("button-secondary",css.btn)}/>{mayAdd?<FormButton primary lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Plus}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>:null}</>}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"IN_SERVICE",label:t.inService,count:rows?all.filter(m=>m.stateCode==="IN_SERVICE").length:undefined},{key:"RESTRICTED",label:t.restricted,count:rows?all.filter(m=>m.stateCode==="RESTRICTED").length:undefined},{key:"OUT_OF_SERVICE",label:t.outOfService,count:rows?all.filter(m=>m.stateCode==="OUT_OF_SERVICE").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={css.split}>
@@ -701,7 +710,8 @@ function MaintenancePage(){
  const terminal=(r:MaintRow)=>r.stateCode==="CLOSED"||r.stateCode==="PASSED"||r.stateCode==="FAILED";
  const cols=[lang==="fr"?"Fiche":"Record",t.machineWord,lang==="fr"?"Objet":"What","Date",t.stateLabel,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}>{/* A fault belongs to a registered machine: without one the form could not be sent. */}{!machines.length?<Line>{lists.machines?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):lists.machines===undefined?t.loading:t.retryList}</Line>:<MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/>}</FormButton>}/>
+  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="open"?(lang==="fr"?"Bons de travail ouverts":"Work orders open"):tab==="qc"?(lang==="fr"?"Contrôles à faire":"QC due"):tab==="done"?t.doneWord:tab==="failed"?(lang==="fr"?"Échoué":"Failed"):"",q.trim()].filter(Boolean)} head={[cols[0],lang==="fr"?"Signalé le":"Recorded",t.machineWord,cols[2],cols[3],t.resultValue,t.stateLabel]} lines={shown.map(r=>({key:r.recordId,
+   cells:[r.kind==="QC_CHECK"?t.qcCheck:t.workOrder,when(r.reportedAt),[r.machineName??"—",r.machineRoom].filter(Boolean).join(" · "),r.title,r.dueDate??"—",r.resultValue||"—",stateLabel(r.stateCode,lang)],tones:r.stateCode==="FAILED"?{6:"critical" as const}:r.stateCode==="OPEN"||r.stateCode==="DUE"?{6:"attention" as const}:undefined}))}/><FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}>{/* A fault belongs to a registered machine: without one the form could not be sent. */}{!machines.length?<Line>{lists.machines?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):lists.machines===undefined?t.loading:t.retryList}</Line>:<MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/>}</FormButton></>}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[
    {key:"all",label:t.all,count:rows?all.length:undefined},
    {key:"open",label:lang==="fr"?"Bons de travail ouverts":"Work orders open",count:rows?all.filter(r=>r.kind==="WORK_ORDER"&&(r.stateCode==="OPEN"||r.stateCode==="PLANNED")).length:undefined},
@@ -789,9 +799,9 @@ function ContrastPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(s=>s.itemId===sel)??shown[0];
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,lang==="fr"?"Lot et expiration":"Lot and expiry",t.stateLabel,t.action];
- const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)]}));
+ const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)],tones:expired(s)?{4:"critical" as const,5:"critical" as const}:low(s)?{5:"attention" as const}:undefined}));
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
+  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><PrintListLink list="imaging-stock" className={cx("button-secondary",css.btn)}/><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>
     <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{rows?.length===0?(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”."):rows===null&&!reading?t.retryList:rows===null?t.loading:t.noMatch}</p>}</FormButton>
     {/* Page actions stand in the page head, never under the list. */}
@@ -970,7 +980,8 @@ function ApprovalsPage(){
   const r=await postImagingEmpty("config/"+x.configId+"/"+op);setBusyId("");
   setNotice(r.ok?t.saved:refusedWith(t.refused,r.error,refusalText(r.error,lang)));if(r.ok)void load();};
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="all"?"":stateLabel(tab,lang),q.trim()].filter(Boolean)} head={cols.slice(0,5)} lines={shown.map(x=>({key:x.configId,
+   cells:[uuid.test(x.configKey)?"—":x.configKey,configKindWord(x.configKind,lang),String(x.version),stateLabel(x.status,lang),x.draftedName||staffName(staff,x.draftedBy,lang)]}))}/><PrintListLink list="imaging-safety-questions" className={cx("button-secondary",css.btn)} label={["Print safety questions","Imprimer les questions de sécurité"]}/></>}/>
   <Line>{t.approvalsNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
   {failures>0&&rows!==null&&<Line>{lang==="fr"?"Une partie de cette liste n’a pas pu être lue ; le reste est affiché.":"Part of this list could not be read; the rest is shown."}</Line>}
@@ -1005,7 +1016,8 @@ function AuditPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.date,t.who,t.action,t.order,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["audit-trail"]} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON["audit-trail"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="orders"?t.order:tab==="other"?(lang==="fr"?"Autre":"Other"):"",q.trim()].filter(Boolean)} head={cols.slice(0,4)} lines={shown.map(a=>({key:String(a.seq)+a.eventType,
+   cells:[when(a.occurredAt),a.actorName||staffName(staff,a.actorId,lang),stateLabel(a.eventType,lang),a.accessionNumber??"—"]}))}/>}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"orders",label:t.order,count:rows?all.filter(a=>a.requestId).length:undefined},{key:"other",label:lang==="fr"?"Autre":"Other",count:rows?all.filter(a=>!a.requestId).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>

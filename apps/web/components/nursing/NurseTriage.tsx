@@ -46,6 +46,7 @@ import {ConsentCheckNotice} from "../triage/ConsentCheckNotice";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {EscalationReminder} from "../triage/EscalationReminder";
 import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
@@ -598,7 +599,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // No figure and no "nobody" before the list has been read: a loading list is not an empty one.
  const ready=phase==="ready",unread=phase==="loading"?t.loading:phase==="denied"?t.denied:t.failed;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S01" data-nurse-triage="queue">
-  <DrawnHead icon={Users} title={t.queue} sub={ready?t.sub.replace("{n}",String(open.length)):unread}/>
+  <DrawnHead icon={Users} title={t.queue} sub={ready?t.sub.replace("{n}",String(open.length)):unread}>
+   <PrintRowsButton lang={L} disabled={!ready||!listed.length} make={()=>({title:t.queue,filters:[searchedFor(query,L)],warnings:[arrivalsUnread&&w.unread,!!hidden&&w.hidden.replace("{n}",String(hidden))],cols:[t.patient,L==="fr"?"N° de dossier":"Record number",t.said,t.waiting,t.state],
+    rows:listed.map(r=>{const [word]=stateOf(r);return [{text:name(r.patientId),strong:true,note:r.arrival?.queueNumber?w.ticket.replace("{n}",String(r.arrival.queueNumber)):null},patientRef(r.patientId)||null,said[r.caseId]??null,waitText(minutesSince(r.arrivedAt,now),L),showsEmergency(r)?{text:word,tone:"critical" as const}:word];})})}/></DrawnHead>
   <section className={kit.listCard} aria-label={t.queue} data-nurse-triage-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={listed.length} total={ready?open.length:null}/>
    {listsNote}
@@ -635,6 +638,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   </section>
   {done2.length?<>
    <h2 className={s.h2}><Stethoscope aria-hidden="true"/>{t.triagedToday.replace("{n}",String(done2.length))}</h2>
+   <div className={s.end}><PrintRowsButton lang={L} make={()=>({title:t.triagedToday.replace("{n}",String(done2.length)),cols:[t.patient,L==="fr"?"N° de dossier":"Record number",t.complaint,t.triaged,t.priority,t.sentTo],
+    rows:done2.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??priorityWords(r.priorityCode,L):null,sent=standing(r.caseId);
+     return [{text:name(r.patientId),strong:true},patientRef(r.patientId)||null,said[r.caseId]??null,r.signedAt?showTime(r.signedAt):null,{text:level,note:due.get(r.caseId)?.overdue?t.measureAgain:null,...(level&&r.emergency?{tone:"critical" as const}:{})},sent==="—"?null:sent];})})}/></div>
    <section className={kit.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
     <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageIcon],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
      <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??priorityWords(r.priorityCode,L):"";return <tr key={r.caseId} data-case-id={r.caseId}>

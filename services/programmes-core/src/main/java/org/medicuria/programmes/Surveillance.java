@@ -450,7 +450,7 @@ public class Surveillance {
    var v=db.one("SELECT * FROM "+S+"sur_report_revisions WHERE id=? FOR UPDATE",id);
    at(v,d.expectedVersion());
    if(!"DRAFT".equals(v.get("status")))throw new Violation("invalid_transition");
-   FacilitySettings.otherPerson(a,v);
+   FacilitySettings.otherPerson(a,v);SecondJobs.require(db,a);
    var r=db.one("SELECT * FROM "+S+"sur_report_roster WHERE id=?",v.get("rosterId"));
    if(yes&&!v.get("watermark").equals(watermark(r)))throw new Violation("source_changed");
    if(!yes){

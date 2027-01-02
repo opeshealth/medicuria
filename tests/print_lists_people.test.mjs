@@ -24,13 +24,28 @@ const directory={workPhoneShown:true,items:staff.map(x=>({id:x.id,userRef:null,d
 
 test("employee list: by department, accents in order, an unconfirmed hire date is never printed as a date",()=>{
  const s=employeeSheet(fr,{staff,departments,contracts,directory,activeOnly:true});clean(s);
- assert.deepEqual(heads(s,"fr"),["Nom","Matricule","Poste","Contrat","Embauché le","Téléphone professionnel","État"]);
+ assert.deepEqual(heads(s,"fr"),["Matricule","Nom","Poste","Téléphone professionnel","Contrat","Embauché le","État"]);
  assert.deepEqual(s.sections.map(x=>x.title),["Laboratoire","Soins infirmiers"]);
- assert.deepEqual(lines(s),[["Abena Luc","MED-4","Technician","–","01/03/2020","–","Actif"],["Éwané Marie","MED-2","Infirmier","–","À confirmer","–","Actif"],["Fon Grace","N3","Infirmier","Jusqu’au 30/06/2027","01/03/2020","–","Actif"],["Zang Paul","MED-1","Infirmier","Sans date de fin","01/03/2020","650 00 00 01","Actif"]]);
+ assert.deepEqual(lines(s),[["MED-4","Abena Luc","Technician","–","–","01/03/2020","Actif"],["MED-2","Éwané Marie","Infirmier","–","–","À confirmer","Actif"],["N3","Fon Grace","Infirmier","–","Jusqu’au 30/06/2027","01/03/2020","Actif"],["MED-1","Zang Paul","Infirmier","650 00 00 01","Sans date de fin","01/03/2020","Actif"]]);
  assert.doesNotMatch(JSON.stringify(s),/250000/);
  const all=employeeSheet(en,{staff,departments,contracts,directory:null,activeOnly:false});clean(all);
  assert.equal(lines(all).length,5);assert.equal(factOf(all,"By state"),"Active: 4 · Left: 1");assert.equal(factOf(all,"Hire dates to be confirmed"),"1");
- assert.ok(lines(all).some(r=>r[4]==="To be confirmed"));assert.ok(all.notes.some(n=>/telephones could not be read/.test(n)));
+ assert.ok(lines(all).some(r=>r[5]==="To be confirmed"));assert.ok(all.alerts.some(n=>/telephones could not be read/.test(n)));
+});
+test("a suspended or joining employee is on the staff list, with the state in words",()=>{
+ const s=employeeSheet(en,{staff:[person(6,"Ndi","Ann",{status:"SUSPENDED"}),person(7,"Oka","Ben",{status:"ONBOARDING"}),staff[4]],departments,contracts,directory,activeOnly:true});
+ assert.deepEqual(lines(s).map(r=>r.at(-1)),["Suspended","Joining"]);assert.equal(factOf(s,"By state"),"Joining: 1 · Suspended: 1");
+});
+test("staff list from A to Z: sex, department, and what is wrong in red or amber with a word",()=>{
+ const people=[{...staff[0],sex:"MALE"},{...staff[2],sex:null},{...staff[3],sex:"FEMALE",departmentCode:"GONE"}];
+ const due=[{...contracts[1],staffId:id(1),effectiveTo:"2026-11-30"},{...contracts[1],staffId:id(3),effectiveTo:"2027-01-10"}];
+ const s=employeeSheet(en,{staff:people,departments,contracts:due,directory,activeOnly:true,alphabetical:true,sexShown:true,warnDays:30});clean(s);
+ assert.deepEqual(heads(s,"en"),["Staff ID","Name","Sex","Job","Department","Work telephone","Contract","Hired","State"]);assert.equal(s.sections.length,1);assert.equal(s.sections[0].title,undefined);
+ const [abena,fon,zang]=s.sections[0].rows;
+ assert.deepEqual(abena[4],{text:"Department not known",tone:"danger"});assert.equal(abena[2],"Female");assert.ok(s.alerts.some(x=>/known department: 1/.test(x)));
+ assert.deepEqual(fon[2],{text:"Not recorded",tone:"high"});assert.deepEqual(fon[6],{text:"Ends soon: 10/01/2027",tone:"high"});
+ assert.deepEqual(zang[6],{text:"Ended 30/11/2026",tone:"danger"});assert.equal(factOf(s,"Without a contract in force"),"1");assert.equal(factOf(s,"With a contract past its end"),"1");
+ assert.doesNotMatch(JSON.stringify(s),/250000/);
 });
 const credentials=[
  {id:id(21),staffId:id(1),staffNumber:"N1",givenName:"Paul",familyName:"Zang",kind:"LICENCE",title:"Nurse",number:"L-9",issuer:"ONIC",issuedOn:"2020-01-01",expiresOn:"2026-11-30",documentRef:"secret/path",status:"VERIFIED"},
@@ -66,13 +81,16 @@ test("duty roster of a month: one letter a day, legend with the times, leave, va
  const zang=by.get("Zang Paul");assert.equal(zang[1],"J");assert.equal(zang[2],"N");assert.equal(zang[8],"J","draft fills a day without a published roster");assert.equal(zang[9],"–","a replaced roster is not used");
  assert.equal(zang[10],"C");assert.equal(zang[32],"3");assert.equal(by.get("À pourvoir")[3],"2N");assert.equal(by.get("Éwané Marie")[1],"–");
  const legend=s.legend.map(x=>x.text);assert.ok(legend.includes("J = Jour 07:00–19:00"));assert.ok(legend.includes("N = Nuit 19:00–07:00"));assert.ok(legend.includes("C = Congé approuvé"));
- assert.equal(factOf(s,"Services à pourvoir"),"2");assert.equal(factOf(s,"État du planning"),"Publié, Brouillon");assert.ok(s.notes.some(n=>/pas publié/.test(n)));
+ assert.equal(factOf(s,"Services à pourvoir"),"2");assert.equal(factOf(s,"État du planning"),"Publié, Brouillon");assert.ok(s.alerts.some(n=>/pas publié/.test(n)));
 });
 test("duty roster of a week: words and hours, also without the staff list",()=>{
  const days=weekOf("2026-12-03");assert.deepEqual([days[0],days[6]],["2026-11-30","2026-12-06"]);
  const s=rosterSheet(en,{days,view:"week",templates,staff:null,leave:null,departmentChosen:"Nursing",rosters:[roster(61,"PUBLISHED","2026-11-30","2026-12-06",[shift(72,"NIGHT",id(1),"2026-12-02",{overtime:true}),shift(73,"DAY",null,"2026-12-03")])]});
- clean(s);assert.equal(s.cols.length,9);const [zang,open]=lines(s);assert.deepEqual(zang.slice(0,2),["Zang","N1"]);assert.equal(zang[4],"Night 19:00–07:00 (overtime)");assert.equal(open[0],"Nobody yet");assert.equal(open[5],"Day 07:00–19:00");
- assert.equal(s.notes.length,2);
+ clean(s);assert.equal(s.cols.length,9);const [zang,open]=lines(s);assert.deepEqual(zang.slice(0,2),["Zang","N1"]);assert.equal(zang[4],"NIGHT (overtime)");assert.equal(zang[5],"Off");assert.equal(open[0],"Nobody yet");assert.equal(open[5],"Day");assert.equal(open[4],"–");
+ const key=s.legend.map(x=>x.text);assert.ok(key.includes("NIGHT 19:00–07:00"));assert.ok(key.includes("Off = no shift planned that day"));
+ assert.equal(s.alerts.length,2);
+ const odd=rosterSheet(en,{days,view:"week",templates,staff,leave:[],departmentChosen:"Nursing",rosters:[roster(61,"PUBLISHED","2026-11-30","2026-12-06",[shift(72,"DAY",id(1),"2026-12-02",{endsAt:"2026-12-02T12:00:00Z"})])]});
+ assert.equal(lines(odd).find(r=>r[0]==="Zang Paul")[4],"Day 07:00–13:00","other times than usual stand in the box");assert.equal(lines(odd).find(r=>r[0]==="Fon Grace")[4],"–","nobody is called off who has no shift on the roster");
  const none=rosterSheet(en,{days,view:"week",templates,staff,leave:[],departmentChosen:"Nursing",rosters:[]});assert.equal(none.sections.length,0);assert.equal(factOf(none,"State of the roster"),"No roster for this period");
 });
 test("shift letters are never used twice and never the letter of leave",()=>{
@@ -80,7 +98,7 @@ test("shift letters are never used twice and never the letter of leave",()=>{
  assert.ok(![...w.values()].some(x=>x.mark==="L"));assert.equal(w.get("ICU-NIGHT").word,"Night (ICU-NIGHT)");assert.equal(w.get("SYNDEMODAY").word,"Day");
 });
 test("shift times",()=>{
- const s=shiftTimesSheet(en,templates);clean(s);assert.deepEqual(lines(s),[["Day","07:00","19:00","12 h 00"],["P8","08:00","15:30","7 h 30"],["Night","19:00","07:00 the next day","12 h 00"]]);
+ const s=shiftTimesSheet(en,[{...templates[0],id:id(49),code:"OLD",retired:true},...templates]);clean(s);assert.deepEqual(lines(s),[["Day","D","07:00","19:00","12 h 00","In use"],["P8","P","08:00","15:30","7 h 30","In use"],["Night","N","19:00","07:00 the next day","12 h 00","In use"],["OLD","O","07:00","19:00","12 h 00","No longer used"]]);
 });
 test("who is on duty: a night that began the day before says so",()=>{
  const unit=(code,name,items)=>({date:"2026-12-23",timeZone:"Africa/Douala",unit:{code,name},items});
@@ -114,12 +132,12 @@ test("licences: ended first, then ending soon, valid, to verify; refused ones le
 });
 test("departments, jobs and telephones",()=>{
  const heads=[{id:id(901),code:"NUR",name:"Nursing",headStaffId:id(1),headName:"Paul Zang",headCurrent:true,assistantStaffId:id(5),assistantName:"Old Biya",assistantCurrent:false},{id:id(902),code:"LAB",name:"Laboratory department",headStaffId:null,headName:null,headCurrent:false,assistantStaffId:null,assistantName:null,assistantCurrent:false}];
- const d=departmentSheet(fr,{heads,staff,directory});clean(d);assert.deepEqual(lines(d),[["Laboratoire","Non nommé","–","–","1"],["Soins infirmiers","Paul Zang","650 00 00 01","À nommer de nouveau","3"]]);
+ const d=departmentSheet(fr,{heads,staff,directory});clean(d);assert.deepEqual(lines(d),[["Laboratoire","Aucun chef nommé","–","–","1"],["Soins infirmiers","Paul Zang","650 00 00 01","À nommer de nouveau","3"]]);
  assert.equal(lines(departmentSheet(en,{heads,staff:null,directory:null}))[0][4],"–");
  const j=jobsSheet(en,{positions:[{positionId:id(1),code:"N1",title:"Nurse|Infirmier",department:"Nursing",planned:5,active:3,vacant:2},{positionId:id(2),code:"T1",title:"Technician",department:"Nursing",planned:null,active:1,vacant:null}],vacantTotal:2,proposals:[]});clean(j);
  assert.deepEqual(lines(j),[["Nurse","5","3","2"],["Technician","–","1","–"]]);assert.equal(factOf(j,"Posts filled"),"4");
  const p=phoneSheet(en,{directory,staff});clean(p);assert.equal(lines(p).length,4);assert.ok(!JSON.stringify(p).includes("Biya"));assert.deepEqual(lines(p).at(-1),["Zang Paul","Nurse","650 00 00 01"]);
- assert.equal(phoneSheet(fr,{directory:{...directory,workPhoneShown:false},staff:null}).notes.length,3);
+ assert.equal(phoneSheet(fr,{directory:{...directory,workPhoneShown:false},staff:null}).notes.length,2);assert.equal(phoneSheet(fr,{directory,staff:null}).alerts.length,1);
 });
 test("training: sessions and mandatory courses, never the cost",()=>{
  const t=(n,kind,status,fields)=>({id:id(n),kind,staffId:id(1),status,fields,staffNumber:"N1",givenName:"Paul",familyName:"Zang",departmentCode:"NUR"});

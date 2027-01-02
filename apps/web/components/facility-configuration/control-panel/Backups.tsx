@@ -3,7 +3,7 @@
  * Two systems make backups. The figures, table and places here are those of the platform; the server's own nightly backup stands apart, with only
  * what the platform can see of it. A backup started by hand runs on the server, and its state is read here. Restoring stays on its own page, with
  * two people. */
-import {ArchiveRestore,ChevronLeft,ChevronRight,CircleCheck,CircleX,Clock,Copy,DatabaseBackup,FolderSync,HardDrive,History,MoonStar,TriangleAlert} from "lucide-react";
+import {ArchiveRestore,ChevronLeft,ChevronRight,CircleCheck,CircleX,Clock,Copy,DatabaseBackup,FolderSync,HardDrive,History,MoonStar,Printer,TriangleAlert} from "lucide-react";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import register from "../../../lib/facility-configuration/facility-settings.json";
@@ -14,6 +14,7 @@ import {call} from "../../../lib/reliability/client";
 import type {Failure,Page} from "../../../lib/reliability/client";
 import {errorKey,translate} from "../../../lib/reliability/i18n";
 import {StateMessage} from "../../dashboards/kit";
+import {printBackups} from "../../reliability/print-backups";
 import {bytes} from "../../reliability/ServerPanel";
 import {partWord} from "../../reliability/state-words";
 import {useLoad} from "../../reliability/ui";
@@ -173,6 +174,7 @@ export function Backups({locale}:PanelProps){
   const why=r.kind==="unavailable"?tr("No answer in time. It may still have been done: look at the place again in a few minutes.","Pas de réponse à temps. L’action a peut-être abouti : regardez de nouveau l’emplacement dans quelques minutes."):reason(r,locale);
   setTold([{bad:true,text:why}]);return why;
  };
+ const print=async()=>{setBusy(true);setTold([]);const f=await printBackups(locale);setBusy(false);if(f)setTold([{bad:true,text:reason(f,locale)}]);};
  const turn=(d:Place,enabled:boolean,why?:string)=>act(`backup-destinations/${d.key}/choice`,why?{enabled,reason:why}:{enabled},()=>({bad:false,text:d.label+": "+(enabled?tr("copies are on.","copies activées."):tr("copies are off.","copies désactivées."))}));
  const copy=(d:Place)=>act("backup-copies",{destination:d.key},r=>({bad:Number(r.failed??0)>0,text:d.label+": "+tr(`${Number(r.copied??0)} copied, ${Number(r.alreadyThere??0)} already there, ${Number(r.failed??0)} failed.`,`${Number(r.copied??0)} copiées, ${Number(r.alreadyThere??0)} déjà présentes, ${Number(r.failed??0)} en échec.`)}));
 
@@ -230,6 +232,7 @@ export function Backups({locale}:PanelProps){
  return <>
   <Head about="backups" locale={locale} title={tr("Backups","Sauvegardes")} note={tr("When the hospital's data was last saved, and where it goes.","Quand les données de l’hôpital ont été sauvegardées, et où.")}>
    <Link className="button-secondary" data-screen-id="M40-S03" href={screenPath("M40-S03")}><ArchiveRestore aria-hidden="true"/>{tr("Check or restore","Vérifier ou restaurer")}</Link>
+   <button type="button" className="button-secondary" aria-haspopup="dialog" disabled={busy||!list.data?.total} onClick={()=>void print()}><Printer aria-hidden="true"/>{tr("Print list","Imprimer la liste")}</button>
    <button type="button" className="button-primary" aria-haspopup="dialog" disabled={busy||working>0||!!cannot} aria-describedby={cannot&&schedule.phase!=="loading"?"backup-cannot":undefined} onClick={()=>setAsking(true)}><DatabaseBackup aria-hidden="true"/>{tr("Back up now","Sauvegarder maintenant")}</button>
   </Head>
   {schedule.failure?<div id="backup-cannot"><Failed failure={schedule.failure} locale={locale} retry={reload}/></div>:cannot&&schedule.phase!=="loading"&&<p id="backup-cannot" className={styles.n}>{cannot}</p>}

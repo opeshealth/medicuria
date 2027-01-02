@@ -310,7 +310,7 @@ test("standard vital limits: read with the right to read rules, and a line witho
  const refs=Object.fromEntries(file.sources.map(s=>[s.id,s.sourceRef])),sources=file.sources.map(({id:_,...s})=>s),limits=file.limits.map(({source,...l})=>({...l,sourceRef:refs[source]}));
  const ask=(body,caps=["observation:policy_read"],calls=[])=>listStandardLimits(mk(web+"/api/clinical/observation-governance/critical-limits/standard",{method:"GET",caps}),{env,now:stamp,fetcher:upstream(calls,async()=>json(body))});
  const r=await ask({limits,sources});assert.equal(r.status,200);assert.equal((await r.json()).limits.length,limits.length);
- assert.equal((await ask({limits,sources},["observation.read"])).status,403);
+ assert.equal((await ask({limits,sources},["observation.read"])).status,404,"without the right the page says: not found");
  assert.equal((await ask({limits:[{...limits[0],sourceRef:"Nobody"}],sources})).status,503);
  for(const l of limits)assert.ok(parsePolicyProposal({commandId:cmdId,kind:"CRITICAL",code:l.code,unit:l.unit,sourceRef:l.sourceRef,...(l.lower===null?{}:{lower:l.lower}),...(l.upper===null?{}:{upper:l.upper}),...(l.ageFromMonths===null?{}:{ageFromMonths:l.ageFromMonths,ageToMonths:l.ageToMonths})}),l.code);
  const page=readFileSync(new URL("../apps/web/components/observations/ObservationGovernance.tsx",import.meta.url),"utf8");

@@ -220,7 +220,7 @@
       "post": {
         "operationId": "advanceM14CssdSet",
         "summary": "Move a set along the drawn order",
-        "description": "Only DIRTY to CLEAN, CLEAN to PACKED (countOk true), STERILE and in date to ISSUED, and ISSUED, QUARANTINE or an expired STERILE set back to DIRTY. LOADED and STERILE are reached only through a cycle. Permission: m14:readiness or m14:intraop. V1075: CLEAN needs method and cleanDry=true (m14_cssd_clean_method_required, m14_cssd_clean_dry_required); PACKED needs indicatorPlaced=true and piecesCounted equal to the set's pieces (m14_cssd_indicator_not_placed, m14_cssd_count_mismatch). V1077: ISSUED goes to one open case (caseId, or the reserved case; m14_cssd_issue_case_required). A return to DIRTY may carry condition; PIECE_MISSING or PIECE_DAMAGED needs a note naming the piece (m14_cssd_say_which_piece).",
+        "description": "Only DIRTY to CLEAN, CLEAN to PACKED (countOk true), STERILE and in date to ISSUED, and ISSUED, QUARANTINE or an expired STERILE set back to DIRTY. LOADED and STERILE are reached only through a cycle. Permission: m14:readiness or m14:intraop. V1075: CLEAN needs method and cleanDry=true (m14_cssd_clean_method_required, m14_cssd_clean_dry_required); PACKED needs indicatorPlaced=true and piecesCounted equal to the set's pieces (m14_cssd_indicator_not_placed, m14_cssd_count_mismatch). V1077: ISSUED goes to one open case (caseId, or the reserved case; m14_cssd_issue_case_required). A return to DIRTY may carry condition; PIECE_MISSING or PIECE_DAMAGED needs a note naming the piece (m14_cssd_say_which_piece). V1991: a set to check again is refused (422 m14_cssd_set_to_check_again) while the setting cssd_failed_biological_test_stops_steriliser is on, until its load is recalled; in an emergency it is issued with emergencyReason, which needs m14:configure, is kept on the event, shown on the case and audited (CSSD_SET_ISSUED_IN_EMERGENCY).",
         "security": [
           {
             "staffBearer": []
@@ -326,6 +326,11 @@
                   "caseId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "emergencyReason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
                   },
                   "condition": {
                     "enum": [
@@ -1351,7 +1356,7 @@
       "get": {
         "operationId": "listM14CaseSets",
         "summary": "Sterile sets of a case",
-        "description": "Sets reserved for this case, with their cycle and state. Permission: m14:read.",
+        "description": "Sets reserved for or issued to this case, with their cycle and state; checkAgain, and emergencyReason, emergencyBy and emergencyAt when the set was issued in an emergency. Permission: m14:read.",
         "security": [
           {
             "staffBearer": []
@@ -1406,7 +1411,7 @@
       "post": {
         "operationId": "reserveM14CaseSet",
         "summary": "Reserve a sterile set",
-        "description": "Only a STERILE set within its date; one set is reserved for one case at a time; the case must not be completed or cancelled. Permission: m14:readiness or m14:intraop.",
+        "description": "Only a STERILE set within its date and not to check again after a failed biological test (422 m14_cssd_set_to_check_again, same setting); one set is reserved for one case at a time; the case must not be completed or cancelled. Permission: m14:readiness or m14:intraop.",
         "security": [
           {
             "staffBearer": []

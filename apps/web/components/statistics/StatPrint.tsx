@@ -19,7 +19,7 @@ import {groupedRows} from "./FigureTable";
 import {rt} from "./i18n-reports";
 import {Alert,an,areaName,breakdownWords,failKey,fmtTime,periodWords,styles,useLoad,useStat} from "./ui";
 import type {T} from "./ui";
-import {PrintPreview} from "../print/PrintPreview";
+import {PrintPreview,printDocument} from "../print/PrintPreview";
 import type {Cell,PrintDoc,Section,Sign} from "../print/print-doc";
 
 /** The assigned form the report below it is laid out with; null when it is the draft layout shipped with the software. */
@@ -111,7 +111,8 @@ export function statPaper({doc,identity,generated,t,lang,facility,facilityCode}:
  const manyAreas=new Set(doc.rows.map(r=>r.area)).size>1,area=(x:StatDoc["rows"][number]):Cell[]=>manyAreas?[areaName(t,x.area)]:[],areaHead=manyAreas?[t("fig.area")]:[];
  const signs:Sign[]=doc.signatures?doc.signatures.map(s=>s.name?{label:r(SIGN_ROLE[s.role]),name:s.name,at:setting(lang,identity,s.title)+" · "+fmtTime(lang,s.at)}:{label:r(SIGN_ROLE[s.role]),hint:r(SIGN_NOT[s.role])})
   :(["print.preparedBy","print.verifiedBy","print.approvedBy"] as const).map(role=>({label:t(role)}));
- return {kind:"report",title:doc.title,number:reference,period:periodWords(doc.periodStart,doc.periodEnd),warnings:doc.rma?formNotes(doc.layout):[],
+ // Kind "list": figures on plain white, with no seal behind them and no tinted boxes.
+ return {kind:"list",title:doc.title,number:reference,period:periodWords(doc.periodStart,doc.periodEnd),warnings:doc.rma?formNotes(doc.layout):[],
   meta:[[t("doc.cutoff"),doc.cutoff?fmtTime(lang,doc.cutoff):t("doc.cutoffUnknown")],[t("doc.status"),doc.status],[t("doc.revision"),doc.revision],...(doc.form?[[r("form.form"),doc.form] as [string,string]]:[])],
   sections:[{type:"facts",rows:[[r("facil.name"),identity?.facilityNameOnReports||facility||t("print.noHospitalName")],[r("facil.code"),code||(identity?t("print.noFacilityCode"):r("facil.codeUnread"))],
     [r("facil.district"),setting(lang,identity,identity?.district)],[r("facil.region"),setting(lang,identity,identity?.region)],
@@ -134,6 +135,14 @@ export function StatPrint({doc,onClose}:{doc:StatDoc;onClose:()=>void}){
  const key=waiting?"":JSON.stringify(statPaper({doc,identity,generated,t,lang,facility,facilityCode})),paper=useMemo(()=>key?JSON.parse(key) as PrintDoc:null,[key]);
  const allowed=async()=>{const done=await recordAll("PRINT",doc.subjects);return done.ok?null:refusal(t,done);};
  return <PrintPreview doc={paper} lang={lang} onClose={onClose} beforePrint={allowed} hint={t("print.pdfHint")}/>;
+}
+
+/** What a list of a statistics page prints: the rows on screen with the filters chosen, and a warning when some of them could not be read. */
+export type ListPaper=Pick<PrintDoc,"title"|"period"|"filters"|"warnings"|"sections">;
+/** The Print action of a page that shows a list (reports due, archive, data needing attention). `paper` is null while there is nothing to print. */
+export function ListPrint({paper}:{paper:ListPaper|null}){
+ const {lang}=useStat();
+ return <Button icon={Printer} disabled={!paper} aria-haspopup="dialog" onClick={()=>{if(paper)printDocument({kind:"list",...paper,record:{kind:"STATISTICS_SHEET"}},lang);}}>{lang==="fr"?"Imprimer la liste":"Print list"}</Button>;
 }
 
 /**

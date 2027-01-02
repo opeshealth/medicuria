@@ -209,6 +209,39 @@ final class M14CssdPgTest {
   String warned=released(e,m,next);
   assertEquals(1L,e.count("m14_cssd_cycles","cycle_id='"+warned+"' AND biological_failed AND NOT biological_stop"),"the stamp says the test had failed and the hospital only warns");
  }
+ /** V1991: such a set goes to no case while the setting is on; the theatre lead alone issues it in an emergency, with a reason that stays on the case. */
+ @Test void aSetToCheckAgainIsNeitherReservedNorIssuedExceptInAnEmergencyWithAReason(){
+  ready();var e=new Env();String m=e.machine(),set=e.packedSet(),shelf=e.packedSet();String load=released(e,m,set,shelf);UUID caseId=e.book();
+  e.s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","FAIL"));
+  admin().execute("DO $$ BEGIN SET LOCAL session_replication_role=replica; UPDATE medicuria_operations.m14_cases SET state='BOOKED',room_code='R1',scheduled_start=now(),scheduled_end=now()+interval '1 hour' WHERE case_id='"+caseId+"'; END $$");
+  long v=((Number)e.set(set).get("version")).longValue();String why="Bleeding patient, no other set is sterile";
+  assertEquals("m14_cssd_set_to_check_again",code(()->e.s.reserveSet(e.A(),caseId,cmd("setId",set,"expectedVersion",v))));
+  assertEquals("m14_cssd_set_to_check_again",code(()->e.s.advanceSet(e.A(),UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v))));
+  var nurse=e.a(e.p2,Set.of("m14:read","m14:readiness"));
+  assertThrows(WorkflowViolation.class,()->e.s.advanceSet(nurse,UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason",why)));
+  assertThrows(WorkflowViolation.class,()->e.s.advanceSet(e.A(),UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason","short")));
+  // PostgreSQL refuses the same without a reason in the name of the signed-in person.
+  for(String change:List.of("reserved_case_id='"+caseId+"'","state='ISSUED'","state='ISSUED',emergency_reason='"+why+"',emergency_by='"+e.p1+"'")){
+   var refused=assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cssd_sets SET "+change+",version=version+1 WHERE set_id=?",UUID.fromString(set)));
+   assertTrue(String.valueOf(refused.getMessage()).contains("m14_cssd_set_to_check_again"),refused.getMessage());
+  }
+  assertEquals("STERILE",e.set(set).get("state"));
+  var lead=e.a(e.p2,Set.of("m14:read","m14:configure"));
+  var body=cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason",why);
+  e.s.advanceSet(lead,UUID.fromString(set),body);e.s.advanceSet(lead,UUID.fromString(set),body);
+  var shown=e.s.caseSets(e.A(),caseId).getFirst();
+  assertEquals(why,shown.get("emergencyReason"));assertEquals(e.p2.toString(),shown.get("emergencyBy"));assertEquals(true,shown.get("checkAgain"));
+  assertEquals(1L,e.count("m14_audit_events","action='CSSD_SET_ISSUED_IN_EMERGENCY' AND subject='set:"+set+"'"));
+  // Recalled, cleaned and sterilised again: an ordinary set, and the reason stays with the case it was for.
+  e.s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","PASS"));
+  e.s.recallCycle(e.B(),UUID.fromString(load),cmd("reason","Biological test failed after this load"));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","DIRTY","expectedVersion",((Number)e.set(shelf).get("version")).longValue()));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","CLEAN","expectedVersion",((Number)e.set(shelf).get("version")).longValue(),"method","MANUAL","cleanDry",true));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","PACKED","expectedVersion",((Number)e.set(shelf).get("version")).longValue(),"countOk",true,"piecesCounted",12,"indicatorPlaced",true));
+  released(e,m,shelf);
+  e.s.reserveSet(e.A(),caseId,cmd("setId",shelf,"expectedVersion",((Number)e.set(shelf).get("version")).longValue()));
+  assertEquals(1L,e.count("m14_cssd_set_events","emergency_reason='"+why+"'"));
+ }
  private String released(Env e,String machine,String...sets){
   String cycle=e.startedCycle(machine,sets);
   e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));

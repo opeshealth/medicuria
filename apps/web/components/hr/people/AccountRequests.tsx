@@ -9,12 +9,13 @@ import {useCallback,useEffect,useState} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {accountState,alone,blockOf,canDecide,changeRequests,changeText,jobName,jobState,openedAlone,readAccount,readAccounts,readChanges,readJobs,refusalText,requestsWaiting,waitingChanges,type AccountChange,type AccountList,type Request,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {decisionWords} from "../../../lib/identity-and-access/admin-it/who-decides";
+import {facilityToday} from "../../../lib/facility-profile";
 import {departmentName} from "../../../lib/service-names";
 import {personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {JobRights,StaffRequestDecision} from "../../identity-and-access/StaffRequestDecision";
 import {DwCard,DwEmpty,DwHead,DwKv,DwNote,DwPill,DwTable,DwWho} from "../dw/Dw";
-import {Btn,Crumb} from "./blocks";
+import {Btn,Crumb,PrintTable} from "./blocks";
 import {Entries} from "./entries";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
@@ -67,7 +68,11 @@ export function AccountRequests(){
  const cols=[t("Select","Sélectionner"),t("Person","Personne"),t("Department","Service"),t("Jobs and their rights","Postes et droits"),t("Prepared by","Préparé par"),""];
  return <>
   <DwHead title={t("Staff account requests","Demandes de compte")} sub={t("An administrator prepared these accounts and jobs. You approve or refuse them.","Un administrateur a préparé ces comptes et postes. Vous les approuvez ou les refusez.")} icon={icon("UserCheck")}
-   acts={<Btn label={t("Refresh","Actualiser")} icon={RefreshCw} onClick={()=>void st.load()}/>}/>
+   acts={<>{st.list&&<PrintTable name={t("Staff account requests","Demandes de compte")} no={fmtDate(facilityToday(),lang)} tables={[
+     {title:t("Waiting","En attente"),cols:[t("Staff ID","Matricule"),t("Person","Personne"),t("Department","Service"),t("Jobs","Postes"),t("Prepared by","Préparé par"),t("Date","Date")],
+      rows:waiting.map(r=>{const js=jobsOf(r);return [r.account.staff_id,personOf(r.account),[...new Set(js.map(j=>dept(j.department_id)))].join(", ")||"—",r.change?changeText(lang,r.change,jobs):js.map(j=>jobName(j,lang)).join(", "),(r.job?r.job.requested_by_name:r.account.created_by_name)??"—",fmtDate(r.at,lang)];})},
+     {title:t("Latest decisions","Dernières décisions"),cols:[t("Staff ID","Matricule"),t("Person","Personne"),t("Decided by","Décidé par"),t("Date","Date"),t("State","État")],rows:decided.map(a=>[a.staff_id,personOf(a),a.decided_by_name??"—",fmtDate(a.decided_at!,lang),accountState(lang,a.state).text])}]}
+     note={st.unnamed>0?t(`Changes of accounts opened earlier that also wait: ${st.unnamed}.`,`Changements de comptes ouverts auparavant, aussi en attente : ${st.unnamed}.`):undefined}/>}<Btn label={t("Refresh","Actualiser")} icon={RefreshCw} onClick={()=>void st.load()}/></>}/>
   {st.phase==="loading"&&<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}
   {st.phase==="forbidden"&&<DwNote tone="warn">{t("Your job may not read staff account requests.","Votre poste ne permet pas de lire les demandes de compte.")}</DwNote>}
   {st.phase==="failed"&&<DwNote tone="urg">{t("The account service did not answer. Press Refresh.","Le service des comptes n’a pas répondu. Appuyez sur Actualiser.")}</DwNote>}

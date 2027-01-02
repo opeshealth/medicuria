@@ -74,8 +74,10 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
 }
 
 function openPaper(s:PreviewSpec,lang:Lang){
- const {sections,warnings}=sectionsFrom(s.body);
- printDocument({kind:"document",title:s.title.toLowerCase()===s.name.toLowerCase()?s.name:s.title,number:s.no,date:showDate(facilityToday()+"T12:00:00Z",lang),paper:s.paper,warnings,sections,
+ const {sections,warnings}=sectionsFrom(s.body),wide=sections.filter(x=>x.type==="table"&&x.columns.length>2);
+ // A register or a roster is a list: it prints on the clean list paper. A letter, a card or a record of one person stays a document.
+ const list=!s.paper&&wide.length>0&&sections.every(x=>wide.includes(x)||x.type==="text"||x.type==="notes");
+ printDocument({kind:list?"list":"document",title:s.title.toLowerCase()===s.name.toLowerCase()?s.name:s.title,number:s.no,date:showDate(facilityToday()+"T12:00:00Z",lang),paper:s.paper,warnings,sections,
   record:{kind:"CONSULTATION_DOCUMENT",title:s.name}},lang);
 }
 

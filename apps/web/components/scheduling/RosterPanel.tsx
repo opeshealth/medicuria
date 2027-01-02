@@ -19,6 +19,7 @@ import {Field,FormActions,FormSection,InFrontDialog} from "../dashboards/kit";
 import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {ResourceSelect,resourceName,type ResourceList} from "./pickers";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
 
@@ -144,6 +145,8 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
    <button type="button" className={act.secondary} onClick={()=>setWeek(w=>shiftDate(w,-7))}><ArrowLeft aria-hidden="true"/>{t.prev}</button>
    <button type="button" className={act.secondary} onClick={()=>setWeek(w=>shiftDate(w,7))}>{t.next}<ArrowRight aria-hidden="true"/></button>
    <button type="button" className={act.secondary} onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.reload}</button>
+   <PrintRowsButton lang={lang} className={act.secondary} disabled={!uuid.test(resourceId)||!shifts?.length} make={()=>({title:t.shifts,filters:[t.resource+": "+resourceOf(resourceId),t.week+": "+week],warnings:[(shifts??[]).length>=100&&t.more],
+    cols:[t.staff,t.starts,t.ends,t.skills,t.source],rows:(shifts??[]).map(s=>[{text:nameOf(s.staffRef),strong:true},when(s.startsAt),when(s.endsAt),s.qualifications.length?s.qualifications.join(", "):t.none,sourceLabel(s.source,lang)])})}/>
   </div>
   {!uuid.test(resourceId)?<p role="status" className={styles.muted}>{t.chooseResource}</p>
   :!shifts?<UnreadList failure={shiftFailure} reading={!shiftFailure}/>
@@ -159,6 +162,8 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
   </>}
 
   <h3>{t.links}</h3>
+  {!!maps?.length&&<div className={styles.actions}><PrintRowsButton lang={lang} className={act.secondary} make={()=>({title:t.links,cols:[t.staff,t.resource,t.status,t.changed],
+   rows:maps.map(m=>[{text:nameOf(m.staffRef),strong:true},resourceOf(m.resourceId),m.active?t.active:t.inactive,when(m.updatedAt)+" "+t.by+" "+nameOf(m.updatedBy)])})}/></div>}
   {staff.phase==="failed"&&<p role="status" className={styles.muted}>{t.directoryFailed}</p>}
   {!maps?<UnreadList failure={mapFailure} reading={!mapFailure}/>
   :!maps.length?<p role="status">{t.noLinks}</p>

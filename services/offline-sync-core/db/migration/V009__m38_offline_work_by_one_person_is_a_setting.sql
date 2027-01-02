@@ -121,6 +121,52 @@ BEGIN
 END $t$;
 REVOKE ALL ON FUNCTION medicuria_offline.switching_off_needs_two() FROM PUBLIC;
 CREATE TRIGGER facility_settings_off_needs_two BEFORE INSERT OR UPDATE ON medicuria_offline.facility_settings FOR EACH ROW EXECUTE FUNCTION medicuria_offline.switching_off_needs_two();
+-- Which jobs may be the second person (setting m38: second jobs). No row means BY_RIGHT: everybody who holds the right, as before. A pick only narrows that
+-- circle: the right and the other person are still asked. The pick in force is written on the record when it is decided (second_jobs), and the jobs of the
+-- person come from the verified sign-in (medicuria.jobs, set by the service for each transaction). One row per change; nothing is edited or removed.
+CREATE TABLE medicuria_offline.second_job_picks(
+ cell_id uuid NOT NULL,facility_id uuid NOT NULL,version integer NOT NULL CHECK(version>=1),
+ jobs varchar(300) NOT NULL CHECK(jobs ~ '^(BY_RIGHT|JOB_[A-Z0-9_]{2,44})(,(BY_RIGHT|JOB_[A-Z0-9_]{2,44})){0,5}$'),
+ changed_by uuid NOT NULL,reason varchar(300) NOT NULL CHECK(char_length(btrim(reason)) BETWEEN 5 AND 300),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(cell_id,facility_id,version));
+CREATE FUNCTION medicuria_offline.keep_second_job_pick() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN RAISE EXCEPTION 'a pick of jobs is permanent' USING ERRCODE='integrity_constraint_violation'; END $t$;
+CREATE TRIGGER second_job_picks_keep BEFORE UPDATE OR DELETE ON medicuria_offline.second_job_picks FOR EACH ROW EXECUTE FUNCTION medicuria_offline.keep_second_job_pick();
+CREATE TRIGGER second_job_picks_no_truncate BEFORE TRUNCATE ON medicuria_offline.second_job_picks FOR EACH STATEMENT EXECUTE FUNCTION medicuria_offline.keep_second_job_pick();
+ALTER TABLE medicuria_offline.second_job_picks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_offline.second_job_picks FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_offline.second_job_picks FROM PUBLIC;
+CREATE POLICY second_job_picks_scope ON medicuria_offline.second_job_picks FOR ALL TO medicuria_offline_runtime
+ USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT ON medicuria_offline.second_job_picks TO medicuria_offline_runtime;
+-- The pick in force; refuses the decision when the person holds none of its jobs.
+CREATE FUNCTION medicuria_offline.second_jobs_now(c uuid,f uuid) RETURNS varchar LANGUAGE plpgsql STABLE AS $t$
+DECLARE pick varchar:=COALESCE((SELECT p.jobs FROM medicuria_offline.second_job_picks p WHERE p.cell_id=c AND p.facility_id=f ORDER BY p.version DESC LIMIT 1),'BY_RIGHT');
+BEGIN
+ IF NOT string_to_array(pick,',') && (string_to_array(COALESCE(current_setting('medicuria.jobs',true),''),',')||'BY_RIGHT'::text) THEN
+  RAISE EXCEPTION 'second_job_required' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN pick;
+END $t$;
+-- TG_ARGV: the column of the person who decides. Runs after every other trigger of the table (order of the names), so no guard sees the stamp as a change.
+CREATE FUNCTION medicuria_offline.stamp_second_jobs() RETURNS trigger LANGUAGE plpgsql AS $t$
+DECLARE who text:=to_jsonb(NEW)->>TG_ARGV[0]; was text;
+BEGIN
+ IF TG_OP='UPDATE' THEN was:=to_jsonb(OLD)->>TG_ARGV[0]; NEW.second_jobs:=OLD.second_jobs; ELSE NEW.second_jobs:='BY_RIGHT'; END IF;
+ IF who IS NOT NULL AND who IS DISTINCT FROM was THEN NEW.second_jobs:=medicuria_offline.second_jobs_now(NEW.cell_id,NEW.facility_id); END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_offline.keep_second_job_pick(),medicuria_offline.second_jobs_now(uuid,uuid),medicuria_offline.stamp_second_jobs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION medicuria_offline.second_jobs_now(uuid,uuid) TO medicuria_offline_runtime;
+ALTER TABLE medicuria_offline.contracts ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_contracts_second_jobs BEFORE INSERT OR UPDATE ON medicuria_offline.contracts FOR EACH ROW EXECUTE FUNCTION medicuria_offline.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_offline.devices ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_devices_second_jobs BEFORE INSERT OR UPDATE ON medicuria_offline.devices FOR EACH ROW EXECUTE FUNCTION medicuria_offline.stamp_second_jobs('verified_by');
+ALTER TABLE medicuria_offline.ownership_transfers ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_ownership_transfers_second_jobs BEFORE INSERT OR UPDATE ON medicuria_offline.ownership_transfers FOR EACH ROW EXECUTE FUNCTION medicuria_offline.stamp_second_jobs('approved_by');
+ALTER TABLE medicuria_offline.conflicts ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_conflicts_second_jobs BEFORE INSERT OR UPDATE ON medicuria_offline.conflicts FOR EACH ROW EXECUTE FUNCTION medicuria_offline.stamp_second_jobs('resolved_by');
 DO $fence$ BEGIN
  IF to_regprocedure('medicuria_offline_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_offline_fence.m39_attach_cell_write_fence(); END IF;
 END $fence$;

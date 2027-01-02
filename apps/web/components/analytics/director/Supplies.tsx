@@ -12,11 +12,12 @@ import type {Director} from "./context";
 
 /** Supplier contracts that end within 30 days. Only a contract that needs a decision is shown: with none, or none readable, there is no card. */
 function ContractsEnding({w}:{w:Director}){
- const {tr,amt}=w;
+ const {tr,amt,printList}=w;
  const read=useRead("/api/operations/proxy/M21/procurement/office/contracts?limit=100",true,listOf);
  const rows=Array.isArray(read)?read.filter(x=>x.state==="ENDING_SOON"):[];
  if(!rows.length)return null;
- return <Card title={tr("Contracts ending soon","Contrats bientôt terminés")} id="su-con">
+ return <Card title={tr("Contracts ending soon","Contrats bientôt terminés")} id="su-con" extra={printList(tr("Contracts ending soon","Contrats bientôt terminés"),[tr("Supplier","Fournisseur"),tr("Contract","Contrat"),tr("Ends on","Se termine le"),tr("Ceiling","Plafond")],
+  rows.map(x=>[String(x.supplierTitle??"—"),String(x.contractRef??""),dmy(x.effectiveUntil??x.validUntil),x.ceilingMinor==null?"—":amt(x.ceilingMinor,x.currency)]))}>
   <Table cols={[tr("Supplier","Fournisseur"),tr("Ends on","Se termine le"),tr("Ceiling","Plafond")]}
    rows={rows.map(x=>({key:String(x.contractId),cells:[<><b>{String(x.supplierTitle??"—")}</b><small>{String(x.contractRef??"")}</small></>,
     <span key="d" className="tnum">{dmy(x.effectiveUntil??x.validUntil)}</span>,<span key="c" className="tnum">{x.ceilingMinor==null?"—":amt(x.ceilingMinor,x.currency)}</span>]}))}/></Card>;
@@ -81,7 +82,8 @@ export function suppliesPage(w:Director){
   :<>
    <Head icon={PAGE.supplies.icon} title={PAGE.supplies[L]} sub={tr("What is short and what was ordered.","Ce qui manque et ce qui est commandé.")}>
     {more("supplies")}</Head>
-   <Card title={tr("Below the agreed level","Sous le seuil")} id="su-low">
+   <Card title={tr("Below the agreed level","Sous le seuil")} id="su-low" extra={w.printList(tr("Below the agreed level","Sous le seuil"),[tr("Item","Article"),tr("Cupboard","Armoire"),tr("Left","Reste"),tr("Level","Seuil")],
+    (Array.isArray(belowPar)?belowPar:[]).map(r=>[String(r.title??r.sku??""),departmentName(String(r.unitCode??""),L)??"",String(r.cupboardQuantity??"—"),String(r.parQuantity??"—")]))}>
     {belowPar===null?<Busy/>:Array.isArray(belowPar)?(belowPar.length===0?<Empty>{"none" in belowPar&&belowPar.none===true?tr("No level is set for a ward cupboard yet. The stores set them.","Aucun seuil n’est encore défini pour une armoire de service. Le magasin les définit.")
      :tr("Nothing below the agreed level.","Rien sous le seuil.")}</Empty>
      :<Table cols={lowCols}

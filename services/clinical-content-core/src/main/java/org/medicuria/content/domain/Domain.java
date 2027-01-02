@@ -48,8 +48,10 @@ public final class Domain {
   public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE,
    COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,REVIEW_POLICY_SHARED);
  }
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
-  public Actor{grants=Set.copyOf(grants);}
+ /** jobs: the jobs the token names. A job gives no right by itself; it only answers a pick of jobs. */
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<String> jobs){
+  public Actor{grants=Set.copyOf(grants);jobs=Set.copyOf(jobs);}
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants){this(id,cell,facility,grants,Set.of());}
   public void require(String p){if(!grants.contains(p))throw new Violation("permission_denied");}
  }
 

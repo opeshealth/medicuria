@@ -63,7 +63,7 @@ public class Platform {
    Number exp=jwt.getClaim("medicuria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
-   return new Actor(id,cell,facility,distinct);
+   return new Actor(id,cell,facility,distinct,SecondJobs.held(jwt.getClaim("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -108,9 +108,9 @@ public class Platform {
     case "not_found"->HttpStatus.NOT_FOUND;
     case "malformed_command"->HttpStatus.BAD_REQUEST;
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","record_frozen","epoch_changed","head_moved","fence_version_mismatch","already_owner","integrity_violation"->HttpStatus.CONFLICT;
-    case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "job_holders_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","second_person_required","approver_must_be_independent","resolver_must_be_independent","confirmer_must_be_independent","domain_mismatch","device_user_mismatch","device_revoked","device_session_expired","device_pending_verification","enrollment_checker_must_be_independent"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","second_person_required","second_job_required","own_access_forbidden","approver_must_be_independent","resolver_must_be_independent","confirmer_must_be_independent","domain_mismatch","device_user_mismatch","device_revoked","device_session_expired","device_pending_verification","enrollment_checker_must_be_independent"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

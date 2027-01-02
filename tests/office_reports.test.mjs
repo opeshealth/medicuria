@@ -103,3 +103,10 @@ test("letters say only what is true, claims are asked for one patient, and an ex
  assert.match(stock,/Number\(lost\.movementsWithoutCost\?\?0\)>0/);assert.match(stock,/uncosted>0&&/);
  assert.match(src("apps/web/components/hr/pay/docs.ts"),/m\(lang,run\.totalNet,c\)\]\]:\[\]/);
 });
+test("a register report prints the rows of the chosen period only, and says which period",()=>{
+ const card=read("components/drawn-support/register/RegisterPages.tsx").split("function ReportCard(")[1].split("\n}\n")[0];
+ assert.match(card,/inside=state\.rows\.filter\(x=>rowInPeriod\(x\.at,range\)\)/);
+ assert.match(card,/rows:inside\.map\(x=>\[x\.id,/,"the paper has the rows counted on the card");assert.doesNotMatch(card,/rows:state\.rows\.map\(x=>\[x\.id/);
+ assert.match(card,/filters:\[periodWords\(range,lang\)\]/);assert.match(card,/warnings:\[cut&&OW\[lang\]\.cutList\]/);
+ assert.match(card,/disabled=\{state\.phase!=="ready"\|\|!inside\.length\}/,"no empty paper");
+});

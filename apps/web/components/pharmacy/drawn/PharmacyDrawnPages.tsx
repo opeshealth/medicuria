@@ -8,6 +8,8 @@
  */
 import {DateInput} from "../../ui/DateInput";
 import {SupplierProfilePage} from "./Pharmacy360";
+import {PrintListLink} from "../../print-lists/PrintListLink";
+import {printStockList} from "../../stock-office/StockHeadActions";
 import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {PharmacyMedicineRequests,useAskingUnit} from "../../stores/PharmacyMedicineRequests";
 import Link from "next/link";
@@ -954,6 +956,9 @@ function InventoryPage(){
    <B icon={SlidersHorizontal} onClick={()=>drawer.open({title:say("Stock movement","Mouvement de stock"),body:<MoveForm stock={x.stock} med={x.med} done={ok(secondPersonWords(two.stock,say("Movement proposed, waiting for a second person","Mouvement proposé, en attente d’une seconde personne"),"said",lang))}/>})}>{say("Adjust stock","Ajuster le stock")}</B>
    <B icon={ArrowLeftRight} onClick={()=>drawer.open({title:say("Move between stores","Déplacer entre magasins"),body:<TransferForm stock={x.stock} med={x.med} done={ok(secondPersonWords(two.stock,say("Transfer proposed, waiting for a second person","Transfert proposé, en attente d’une seconde personne"),"said",lang))}/>})}>{say("Move between stores","Déplacer entre magasins")}</B>
    <B icon={Plus} onClick={()=>drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={x.med} stock={x.stock} done={ok(say("Batch registered. Receive a delivery to add stock","Lot enregistré. Recevez une livraison pour ajouter du stock"))}/>})}>{say("Register batch","Enregistrer un lot")}</B></>}
+   {tab==="Movements"?<B icon={Printer} onClick={()=>openDoc("moves",x.moves)}>{say("Print stock movements","Imprimer les mouvements de stock")}</B>
+    :tab==="Out of stock"?<PrintListLink list="pharmacy-low-stock" className={css.b} label={["Print low stock and out of stock","Imprimer le stock bas et les ruptures"]}/>
+    :<PrintListLink list="pharmacy-batches" className={css.b} label={["Print stock by batch","Imprimer le stock par lot"]}/>}
    <B icon={Printer} onClick={()=>openDoc("restock",x.stock)}>{say("Restock list","Liste de réappro")}</B></Bar>
   <Bar><B icon={ClipboardCheck} href={stockViewHref("count")}>{say("Stock count","Inventaire")}</B><B icon={CalendarClock} href={stockViewHref("expiry")}>{say("Expiry list","Liste des péremptions")}</B></Bar>
   {!rights.record&&<Note icon={Info}>{say("Your job reads the stock. The pharmacist and the pharmacy technician receive deliveries and record movements.","Votre poste consulte le stock. Le pharmacien et le préparateur en pharmacie réceptionnent les livraisons et enregistrent les mouvements.")}</Note>}
@@ -984,6 +989,8 @@ function StockPage(){
    {rights.record&&old>0&&<B icon={Trash2} primary onClick={()=>drawer.open({title:say("Remove expired batches","Sortir les lots périmés"),wide:true,body:<RemoveExpiredForm changed={x.refresh}/>})}>{say("Remove expired batches","Sortir les lots périmés")} ({old})</B>}
    {toApprove>0&&<B icon={CheckCheck} onClick={()=>drawer.open({title:say("Approve expired removals","Approuver les sorties de périmés"),wide:true,body:<ApproveExpiredForm changed={x.refresh}/>})}>{say("Approve expired removals","Approuver les sorties de périmés")} ({toApprove})</B>}</Bar>}
   <Bar><B icon={CalendarClock} href={stockViewHref("expiry")}>{say("Expiry list","Liste des péremptions")}</B><B icon={ClipboardCheck} href={stockViewHref("count")}>{say("Stock count","Inventaire")}</B>
+   {tab==="Out of stock"?<PrintListLink list="pharmacy-low-stock" className={css.b} label={["Print low stock and out of stock","Imprimer le stock bas et les ruptures"]}/>
+    :<PrintListLink list="pharmacy-expiry" className={css.b} label={["Print expired and expiring medicines","Imprimer les périmés et bientôt périmés"]}/>}
    {/* The answer to "Request from stores" and "Confirm receipt" are there; the technician has the page in the menu. */}
    {!technician&&<B icon={ShoppingCart} href={screenPath("M21-S01")}>{say("Requests to the stores","Demandes au magasin")}</B>}</Bar>
   <Tabs label={say("Stock & Expiry","Stock et péremption")} active={tab} onChange={setTab} tabs={[{key:"Needs attention",text:say("Needs attention","À surveiller"),count:Array.isArray(need)?need.length:"—"},{key:"Out of stock",text:say("Out of stock","En rupture"),count:out?.length??"—"}]}/>
@@ -1465,7 +1472,9 @@ export function PharmacyStockRequests(){
  const shown=(rows??[]).filter(r=>(tabKey==="All"||r.status===tabKey)&&(!q.trim()||(r.requestNo+" "+stateWords(r.status)+" "+r.status+" "+s(r.neededBy).slice(0,10)).toLowerCase().includes(q.trim().toLowerCase())));
  return <Dw5 className={drawnOverrides.host}><div id="ds-root" lang={lang} data-pharmacy-page="stockreq"><div className={css.dsPage}>
   <div className={css.dsHead}><div><h1>{say("Request other items from the store","Demander d’autres articles au magasin")}</h1><p>{say("Pharmacy · requests sent to the stock office","Pharmacie · demandes envoyées au magasin")}</p></div>
-   <div className={css.dsActions}>{storesOn&&<a className={`${css.dsB} ${css.p}`} href="/workforce/stock-requests/new"><Plus className={css.dsI} aria-hidden="true"/>{say("New request","Nouvelle demande")}</a>}</div></div>
+   <div className={css.dsActions}>{storesOn&&<a className={`${css.dsB} ${css.p}`} href="/workforce/stock-requests/new"><Plus className={css.dsI} aria-hidden="true"/>{say("New request","Nouvelle demande")}</a>}
+    {!!shown.length&&<button type="button" className={css.dsB} aria-haspopup="dialog" onClick={()=>printStockList({title:say("Pharmacy requests to the store","Demandes de la pharmacie au magasin"),lang:lang==="fr"?"fr":"en",
+     cols:[say("Request","Demande"),say("Items","Articles"),say("State","État"),say("Needed by","Requis pour le")],rows:shown.map(r=>[<b key="r">{r.requestNo}</b>,r.lineCount,stateWords(r.status),s(r.neededBy)?showDay(r.neededBy):"—"])})}><Printer className={css.dsI} aria-hidden="true"/>{say("Print list","Imprimer la liste")}</button>}</div></div>
   <div className={css.dsTabs} role="group" aria-label={say("Status","État")}>{DS_STATUS.map(([en,fr])=>{const keyMap:Record<string,string>={All:"All",Draft:"DRAFT",Submitted:"SUBMITTED",Approved:"APPROVED",Picking:"PICKED",Issued:"ISSUED","Part issued":"PART_ISSUED",Received:"RECEIVED",Rejected:"REJECTED",Cancelled:"CANCELLED"};const key=keyMap[en]??en;const count=key==="All"?(rows?.length??0):(rows??[]).filter(r=>r.status===key).length;return <button key={en} type="button" className={`${css.dsTab} ${tab===en?css.on:""}`} aria-pressed={tab===en} onClick={()=>setTab(en)}>{say(en,fr)} <b>{rows===null?"—":count}</b></button>;})}</div>
   <input className={`${css.dsIn} ${css.dsSearch}`} value={q} onChange={e=>setQ(e.target.value)} placeholder={say("Search number, state or date needed","Rechercher un numéro, un état ou la date requise")} aria-label={say("Search requests","Rechercher des demandes")}/>
   {fail&&<div className={`${css.dsCard}`} role="alert">{fail}</div>}

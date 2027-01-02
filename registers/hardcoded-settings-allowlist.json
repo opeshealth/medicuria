@@ -219,6 +219,54 @@
    "reason": "How often the picks in force are copied to the identity database for a warning. It decides nothing and refuses nothing."
   },
   {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; without an answer nothing is saved."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service, shorter than the web server waits; without an answer nothing is saved."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; without an answer nothing is saved."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service, shorter than the web server waits; without an answer nothing is saved."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit to connect to the sign-in service; without an answer nothing is saved."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/JobHolders.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network limit for the answer of the sign-in service, shorter than the web server waits; without an answer nothing is saved."
+  },
+  {
    "file": "services/audit-core/src/main/java/org/medicuria/auditcore/ReviewHolders.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(2)",
@@ -5044,14 +5092,6 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "End of one calendar month of the stores journal (posted per month, like the stock period close); a calendar step, not a hospital choice."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Install default of the registered facility setting pay_currency (registers/facility-settings.d/payroll-printouts.json); administrators change it on the payroll Settings page."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",

@@ -87,6 +87,12 @@ final class M14CssdRulesTest {
   M14CssdRules.requireBiologicalTest(null,true);
   M14CssdRules.requireBiologicalTest("FAIL",false);
   assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_biological_test_failed"));
+  assertEquals("m14_cssd_set_to_check_again",code(()->M14CssdRules.requireNotToCheckAgain(true,true,null)));
+  M14CssdRules.requireNotToCheckAgain(true,true,"Bleeding patient, no other set");
+  M14CssdRules.requireNotToCheckAgain(true,false,null);
+  M14CssdRules.requireNotToCheckAgain(false,true,null);
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_set_to_check_again"));
+  assertEquals(1L,FacilitySettings.safeValue("cssd_failed_biological_test_stops_steriliser"),"switching it off takes two people");
  }
  @Test void theMessageToTheTheatreLeadNamesUsedSetsAndNeverAPatient(){
   Map<String,Object> operation=Map.of("used",true,"scheduledStart","2026-03-01T23:30:00Z","roomCode","R1","patientRef","ext-pt-secret");

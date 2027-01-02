@@ -3115,6 +3115,167 @@
   },
   {
    "settings": {
+    "m38.secondJobs": "jobs"
+   },
+   "read": "/api/offline/proxy/second-jobs",
+   "write": {
+    "path": "/api/offline/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for offline work",
+      "labelFr": "Postes qui peuvent être la seconde personne pour le travail hors ligne",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "programmes.secondJobs": "jobs"
+   },
+   "read": "/api/programmes/proxy/second-jobs",
+   "write": {
+    "path": "/api/programmes/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for what leaves the hospital",
+      "labelFr": "Postes qui peuvent être la seconde personne pour ce qui sort de l’hôpital",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_STATISTICIAN"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ],
+       "JOB_STATISTICIAN": [
+        "Statistician",
+        "Statisticien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m30.secondJobs": "jobs"
+   },
+   "read": "/api/content/proxy/governance/second-jobs",
+   "write": {
+    "path": "/api/content/proxy/governance/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for medicines and codes",
+      "labelFr": "Postes qui peuvent être la seconde personne pour les médicaments et les codes",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PHARMACIST"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m34.audit.reviewJobs": "jobs"
    },
    "read": "/api/audit/proxy/review-settings",
@@ -4046,6 +4207,7 @@
   "workflowRules.observation.verification_second_person",
   "workflowRules.observation.alert_second_person",
   "workflowRules.observation.policy_second_person",
+  "workflowRules.observation.standard_limit_second_person",
   "workflowRules.allergy.reconciliation_second_person",
   "workflowRules.medication.reconciliation_second_person",
   "workflowRules.medication.high_alert_second_check",

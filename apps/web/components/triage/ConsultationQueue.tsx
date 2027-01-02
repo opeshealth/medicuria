@@ -36,6 +36,7 @@ import {FinishConsultationDialog} from "../encounters/OwnConsultations";
 import {ConsentCheckNotice} from "./ConsentCheckNotice";
 import {StandardValuesNote} from "./StandardValuesNote";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import q from "./ConsultationQueue.module.css";
 
 /**
@@ -504,6 +505,15 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
    <p ref={statusLine} className={q.status} role="status" tabIndex={-1} data-queue-status={said?.code??""}>{saidWords}</p>
    {at>0&&<p className="visually-hidden" data-queue-updated="">{t.updated.replace("{time}",showTime(at,{part:"time"}))}</p>}
    {headerAction}
+   {state==="ready"&&<PrintRowsButton lang={lang} disabled={readStage?!listed.length:stageView?.phase!=="ready"||!stageView.lines.length} make={()=>{
+    const part=stageTabs.find(x=>x.key===stage)?.label.replace(/ \(\d+\+?\)$/,"");
+    if(!readStage)return {title:t.title,filters:[part],warnings:[stageView?.partial&&t.stagePartial,stageOutside>0&&t.stageHidden.replace("{n}",String(stageOutside))],cols:[t.colPatient,t.colRecord,t.colState],
+     rows:(stageView?.lines??[]).map(r=>[{text:patientLabel(who[r.patientId],lang),strong:true},recordNumber(r.patientId),r.tone==="critical"||r.tone==="urgent"?{text:r.state,tone:r.tone}:r.state])};
+    return {title:onPage?t.pageTitle:t.title,filters:[part,searchedFor(onPage?query:"",lang)],warnings:[stale&&t.stale,data?.truncated&&t.truncated,outside>0&&(outside===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(outside)))],
+     cols:[t.colPatient,t.colRecord,t.colReason,t.colWait,t.colPriority],
+     rows:listed.map(e=>{const wait=queueWait(e,at),level=(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)||e.priorityCode||null;
+      return [{text:patientLabel(who[e.patientId],lang),strong:true},e.recordNumber??null,e.reasonForVisit??null,wait.kind==="waiting"?waitPhrase(wait.minutes,lang)||null:t.seen,
+       e.emergency?{text:t.emergency,tone:"critical" as const}:level&&urgentLevel(e)?{text:level,tone:"urgent" as const}:level];})};}}/>}
    {onPage&&state==="ready"&&<span className={q.pageTools} data-queue-page-tools="">
     <input type="search" className={q.pageSearch} value={query} placeholder={t.pageSearch} aria-label={t.pageSearch} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
     {nextUp?<RowButton className={"button-open "+q.next} icon={Plus} label={t.labelFor.replace("{action}",t.attend).replace("{name}",named(nextUp))} pressed={busy===nextUp.entryId+":START"} blocked={!rowIdentified(nextUp,who[nextUp.patientId]?.loading===true)||(busy!==""&&busy!==nextUp.entryId+":START")} onPress={event=>press(event,nextUp,"START")}>{t.attend}</RowButton>

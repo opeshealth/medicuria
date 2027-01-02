@@ -14,6 +14,7 @@ import {fetchTwice} from "./theatre-data";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {codeFromName,standardToPropose} from "../../lib/surgery-and-theatre/standard-list";
 import {DateInput} from "../ui/DateInput";
+import {PrintListLink} from "../print-lists/PrintListLink";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery
@@ -130,6 +131,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
   const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h2>{w("Theatre settings")}</h2><p>{t.intro}</p></div></div>
    <div className="cx-acts" data-head-actions="">{state==="ready"&&mayPropose&&kinds.length>0&&<button type="button" className="button-primary b" aria-haspopup="dialog" data-head-action="m14-config-add" onClick={()=>{setNotice(null);setTried(false);setAdding(true);}}><Plus aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button>}
+    {state==="ready"&&(sec.id==="rooms"||sec.id==="procs")&&<PrintListLink list={sec.id==="rooms"?"theatre-rooms":"theatre-procedures"} className="button-secondary b"/>}
     <button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
   if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
   if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;

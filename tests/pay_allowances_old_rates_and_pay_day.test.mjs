@@ -48,3 +48,24 @@ test("the 13th month is off as shipped, and each choice of it waits for the acco
  assert.equal(of("thirteenth_month_enabled").default,0);
  for(const k of ["thirteenth_month_enabled","thirteenth_month_pay_month","thirteenth_month_base","thirteenth_month_prorata"]){assert.match(of(k).helpEn,/confirm with the accountant/i,k);assert.match(of(k).helpFr,/comptable/,k);}
 });
+
+test("a returned roster can be corrected, a replaced one takes no swap, and overtime is marked on the roster in force", async () => {
+ const fs = await import("node:fs/promises"), read = (p) => fs.readFile(new URL("../" + p, import.meta.url), "utf8");
+ const roster = await read("apps/web/components/hr/Roster.tsx"), swaps = await read("apps/web/components/hr/Swaps.tsx"), words = await read("apps/web/lib/hr/i18n.ts");
+ assert.ok(roster.includes('label={t("ro.revise")} reason={why(["PUBLISHED","REJECTED"])}'));
+ assert.ok(swaps.includes('safetyLabel(lang,"ROSTER_REPLACED")') && swaps.includes("x.colleagueAcceptedAt"));
+ for (const code of ["SWAP_ASKED", "ROSTER_REPLACED", "ROSTER_NOT_IN_FORCE", "OVERTIME_ALREADY_PAID"]) assert.equal(words.split(`"code.${code}"`).length, 3, code + " in two languages");
+ const sql = await read("services/hr-payroll-core/db/migration/V1593__m24_pay_day_and_thirteenth_month.sql");
+ assert.match(sql, /roster_shifts_04_marked_once BEFORE UPDATE ON medicuria_hr\.roster_shifts/);
+});
+
+test("after the last day for changes the next open month is proposed", async () => {
+ const {changeMonth} = await import("../apps/web/components/hr/pay/data.ts");
+ const jan = {id: "jan", periodEnd: "2027-01-31"}, feb = {id: "feb", periodEnd: "2027-02-28"}, open = [feb, jan];
+ assert.equal(changeMonth(open, "2027-01-20", 20).first, "jan");
+ assert.equal(changeMonth(open, "2027-01-21", 20).first, "feb");
+ assert.equal(changeMonth(open, "2027-01-21", 20).closed(jan), true);
+ assert.equal(changeMonth([jan], "2027-01-21", 20).first, "", "no next month is open");
+ assert.equal(changeMonth([feb], "2027-02-28", 31).first, "feb", "a short month ends on its last day");
+ assert.equal(changeMonth(open, "2027-01-21", null).first, "", "unknown setting: nothing is proposed");
+});

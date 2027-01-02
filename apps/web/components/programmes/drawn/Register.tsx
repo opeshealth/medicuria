@@ -219,8 +219,11 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const why=whyNoRead(id)[lang==="en"?0:1];
  const title=pick(s.n,lang),sub=pick(s.sub,lang);
  const toolRow=<div className="listtools">
-  <button type="button" className="button-secondary b" onClick={()=>exportCsv(shown)} disabled={!shown.length} title={shown.length?undefined:w.nothingHere}><Download aria-hidden="true"/><span>{w.export}</span></button>
-  <button type="button" className="button-secondary b" onClick={()=>preview.open(registerDoc(s,shown,lang))} disabled={!shown.length} title={shown.length?undefined:w.noRow}><Printer aria-hidden="true"/><span>{w.printList}</span></button></div>;
+  <button type="button" className="button-secondary b" onClick={()=>exportCsv(shown)} disabled={!shown.length} title={shown.length?undefined:w.nothingHere}><Download aria-hidden="true"/><span>{w.export}</span></button></div>;
+ /** The lines shown: the chosen state stands in the title, and a list read only in part says so. */
+ const printList=()=>{const paper=registerDoc(s,shown,lang);
+  preview.open({...paper,title:paper.title+(tab==="All"?"":" · "+stateLabel(tab,lang).text)+(q.trim()?" · "+q.trim():""),warning:read.more?(lang==="fr"?"Seuls les "+read.items.length+" premiers sur "+total+" ont été lus.":"Only the first "+read.items.length+" of "+total+" were read."):null});};
+ const printButton=<button type="button" className="button-secondary b" onClick={printList} disabled={!shown.length} title={shown.length?undefined:w.noRow}><Printer aria-hidden="true"/><span>{w.printList}</span></button>;
  const detailedLink=detailedHref&&!looks?<Link className="button-secondary b" href={detailedHref}><span>{w.detailed}</span></Link>:null;
 
  // ---------- record ----------
@@ -262,6 +265,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  return <Frame area="programmes">
   <Head icon={s.icon} title={title} sub={sub}>
    {create&&<button type="button" className="button-primary b" onClick={()=>openCreate()}><Plus aria-hidden="true"/><span>{pick(create,lang)}</span></button>}
+   {printButton}
    {detailedLink}
   </Head>
   {!conn&&<NotConnected lang={lang} why={why}/>}

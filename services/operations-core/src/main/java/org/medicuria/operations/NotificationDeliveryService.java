@@ -1295,7 +1295,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /**
   * Drawing 20 "Not my patient: forward": the addressed recipient (or an m37:acknowledge holder once escalated) hands a delivered alert to a
-  * named colleague with a reason. The alert stays DELIVERED with a fresh acknowledgement window for the new recipient; the forward row is
+  * named colleague with a reason. The alert keeps its state and its time to answer, so it is still raised to others when the colleague is silent. The
+  * colleague must be able to open an inbox here; an announcement has many readers and is not handed on. The forward row is
   * append-only and audited with its outbox event in the same transaction. Same commandId = same forward (idempotent); never to oneself.
   */
  public Map<String,Object> forward(OperationWorkflow.Actor a,UUID item,UUID command,UUID toStaff,String reason){
@@ -1313,6 +1314,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
    if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    if("DELIVERED".equals(j.state())&&!mine)throw new WorkflowViolation("notification_recipient_mismatch");
+   if(announcedTo(a,item))throw new WorkflowViolation("announcement_not_forwarded");
+   if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND actor_id=? AND active "+
+     "AND valid_until>clock_timestamp() AND permissions && ARRAY['m37:inbox','m37:acknowledge']::text[])",Boolean.class,a.cell(),a.facility(),toStaff)))throw new WorkflowViolation("recipient_unresolved");
    String to="staff:"+toStaff;UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.notification_forwards(id,cell_id,facility_id,item_id,command_id,from_ref,to_ref,reason,forwarded_by) "+
     "VALUES(?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),item,command,j.recipient(),to,reason.strip(),a.actor());

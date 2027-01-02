@@ -4,7 +4,9 @@
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
-import {RefreshCw} from "lucide-react";
+import {Printer,RefreshCw} from "lucide-react";
+import {printDocument} from "../print/PrintPreview";
+import {docFromList} from "../print/print-adapters";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {OpsLangProvider,useLabels,useOpsLang,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -43,6 +45,14 @@ const WORDS:Record<string,{en:string;fr:string}>={
  source:{en:"Source",fr:"Origine"},asset:{en:"Asset",fr:"Équipement"},unnamed:{en:"Unnamed work order",fr:"Ordre de travail sans titre"},
 };
 export function word(code:unknown,lang:string){const known=WORDS[String(code)];return known?known[lang==="fr"?"fr":"en"]:stateLabel(text(code),lang);}
+/** "Print list" of a maintenance table: its columns and rows on the letterhead. */
+type Cells=Parameters<typeof docFromList>[0]["rows"];
+export function PrintRows({title,columns,rows,lang,note}:{title:string;columns:string[];rows:Cells;lang:string;/** What the paper leaves out. */note?:string}){
+ const fr=lang==="fr";
+ return <button type="button" className="button" disabled={!rows.length} aria-haspopup="dialog" onClick={()=>printDocument(docFromList({title,columns,rows,record:{kind:"MAINTENANCE_LIST",title},more:{business:true,...(note?{warnings:[note]}:{})}}),fr?"fr":"en")}><Printer aria-hidden="true"/>{fr?"Imprimer la liste":"Print list"}</button>;
+}
+/** A list that came back full may have more lines than were read. */
+const firstLines=(n:number,most:number,lang:string)=>n<most?undefined:lang==="fr"?`Seules les ${n} premières lignes ont été lues.`:`Only the first ${n} lines were read.`;
 /** A reading that came too late is asked once more by itself; a refusal or another answer is not. */
 const get=<T,>(path:string)=>readAgain(()=>getOnce<T>(path),e=>[0,502,503,504].includes((e as {status?:number}).status??0)&&!(e as {denied?:boolean}).denied);
 async function getOnce<T>(path:string):Promise<T>{
@@ -100,7 +110,9 @@ function CalendarOf({ahead}:{ahead:number}){
   return true;
  }):[];
  return <section className={styles.opsPanel} aria-labelledby="m23-calendar-h">
-  <div className={styles.opsHeader}><h3 id="m23-calendar-h">{L.calendar}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-calendar-h">{L.calendar}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>
+   <PrintRows title={L.calendar} lang={lang} note={firstLines(data?.length??0,100,lang)} columns={[t("maint.due2"),t("maint.asset"),t("maint.kind"),t("maint.state"),t("maint.escalation")]}
+    rows={rows.map(r=>[when(r.dueAt),{text:text(r.assetTitle),strong:true,note:text(r.locationRef)+" · "+word(r.safetyClass,lang)},word(r.kind,lang),r.projection==="OVERDUE"?{text:PROJECTION.OVERDUE,tone:"critical" as const}:PROJECTION[text(r.projection)]||text(r.projection),Number(r.escalationLevel)>0?"L"+text(r.escalationLevel):"—"])}/></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&counts&&<>
    <div className={styles.opsKpiGrid} role="region" aria-label={lang==="fr"?"Résumé de maintenance":"Maintenance KPI summary"}>
@@ -161,7 +173,9 @@ function Queue(){
  const {lang,t}=useT();const L=useLabels(L_K);
  const {phase,data,reload}=useRead<Row[]>("inspections/pending?limit=50");
  return <section className={styles.opsPanel} aria-labelledby="m23-queue-h">
-  <div className={styles.opsHeader}><h3 id="m23-queue-h">{L.queue}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-queue-h">{L.queue}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>
+   <PrintRows title={L.queue} lang={lang} note={firstLines(data?.length??0,50,lang)} columns={[t("maint.workOrder"),word("asset",lang),t("maint.due2"),t("maint.evidence")]}
+    rows={(data??[]).map(r=>[r.title?text(r.title):word("unnamed",lang),{text:text(r.assetTitle),note:text(r.locationRef)},when(r.dueAt),r.evidenceReady===true?t("maint.ready"):t("maint.notReadyCannotBeVerified")])}/></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&(data.length===0?<p>{L.noQueue}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.queue}><table className={styles.opsTable}>

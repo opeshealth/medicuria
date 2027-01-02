@@ -1,6 +1,7 @@
 -- M24 V1593 (additive): the pay day and the 13th month work.
 -- A run keeps the pay day planned when it was calculated, and says on which base it pays the 13th month (empty: none). The database refuses a 13th month
 -- the hospital did not switch on, in another month than the chosen one, or a second one within twelve months. Runs made before keep both empty.
+-- It also closes a double mark on overtime: a corrected roster copies its shifts, so the same hours could be marked worked and paid once on each version.
 -- Apply before the HR service of the same release. Undo: U1593.
 BEGIN;
 SET LOCAL lock_timeout='15s';
@@ -42,4 +43,21 @@ CREATE FUNCTION medicuria_hr.pay_day_places() RETURNS TABLE(cell_id uuid,facilit
 $f$;
 REVOKE ALL ON FUNCTION medicuria_hr.pay_day_places() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION medicuria_hr.pay_day_places() TO medicuria_hr_runtime;
+
+-- Overtime is marked worked and paid on the roster in force only, and the same hours of one person are paid once. Marks made before stay as they are.
+CREATE FUNCTION medicuria_hr.overtime_marked_once() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $t$
+BEGIN
+ IF (NEW.overtime_worked_at IS NULL OR OLD.overtime_worked_at IS NOT NULL) AND (NEW.overtime_paid_at IS NULL OR OLD.overtime_paid_at IS NOT NULL) THEN RETURN NEW; END IF;
+ IF NOT EXISTS(SELECT 1 FROM medicuria_hr.rosters r WHERE (r.cell_id,r.facility_id,r.id)=(NEW.cell_id,NEW.facility_id,NEW.roster_id) AND r.status='PUBLISHED') THEN
+  RAISE EXCEPTION 'm24_overtime: it is marked on the published roster only' USING ERRCODE='integrity_constraint_violation'; END IF;
+ IF NEW.overtime_paid_at IS NOT NULL AND OLD.overtime_paid_at IS NULL THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended('m24-overtime-paid|'||NEW.staff_id::text,0));
+  IF EXISTS(SELECT 1 FROM medicuria_hr.roster_shifts o WHERE (o.cell_id,o.facility_id,o.staff_id)=(NEW.cell_id,NEW.facility_id,NEW.staff_id) AND o.id<>NEW.id
+     AND o.overtime_paid_at IS NOT NULL AND o.starts_at<NEW.ends_at AND o.ends_at>NEW.starts_at) THEN
+   RAISE EXCEPTION 'm24_overtime: these hours were already marked paid' USING ERRCODE='integrity_constraint_violation'; END IF;
+ END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_hr.overtime_marked_once() FROM PUBLIC;
+CREATE TRIGGER roster_shifts_04_marked_once BEFORE UPDATE ON medicuria_hr.roster_shifts FOR EACH ROW EXECUTE FUNCTION medicuria_hr.overtime_marked_once();
 COMMIT;

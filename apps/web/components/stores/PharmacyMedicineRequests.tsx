@@ -6,13 +6,14 @@
  * Drawn with the pharmacy's own page kit; rendered by PharmacyDrawnPages inside its frame.
  */
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {AlertTriangle,FilePlus,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-react";
+import {AlertTriangle,FilePlus,Info,PackageCheck,Printer,Send,ShoppingCart,Truck} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {PHARMACY_UNIT,createMedicineRequest,failure,getRequestUnits,listMedicineRequests,medicineUnits,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest,type RequestUnit} from "../../lib/stock-requests/api";
 import {refusalText} from "../../lib/stock-requests/labels";
 import {registeredFor,type Move} from "../../lib/stock-requests/registered";
 import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useRead,useSay,type Lang} from "../pharmacy/drawn/kit";
 import {useClock,useMedicineNames} from "../pharmacy/drawn/data";
+import {printStockList} from "../stock-office/StockHeadActions";
 import {RAISES,useStockRights} from "../stock-office/stock-who-may";
 
 const STATE:Record<MedicineRequest["status"],{key:string;tone:string;en:string;fr:string}>={
@@ -108,7 +109,10 @@ export function PharmacyMedicineRequests({batchForm}:{/** The pharmacy's own "Re
    :say(`Difference: ${got} received, ${x.approved+x.waiting} in Inventory`,`Écart : ${got} reçus, ${x.approved+x.waiting} dans l’inventaire`)}/></>;};
  const stateText=(r:MedicineRequest)=>say(STATE[r.status].en,STATE[r.status].fr);
  return <><Bar><B icon={ShoppingCart} primary onClick={()=>drawer.open({title:say("Request from stores","Demander au magasin"),body:<RequestForm done={ok(say("Request sent to the stores","Demande envoyée au magasin"))}/>})}>{say("Request from stores","Demander au magasin")}</B>
-   {buys&&<B icon={FilePlus} href="/workforce/procurement/purchase-requisitions">{say("Purchase requisitions","Demandes d’achat")}</B>}</Bar>
+   {buys&&<B icon={FilePlus} href="/workforce/procurement/purchase-requisitions">{say("Purchase requisitions","Demandes d’achat")}</B>}
+   {/* Every request read, whatever is filtered on the page. */}
+   {!!rows?.length&&<B icon={Printer} onClick={()=>printStockList({title:say("Medicine requests to the stores","Demandes de médicaments au magasin"),lang,cols:[say("Request","Demande"),say("Medicine","Médicament"),say("Requested","Demandé"),say("Received","Reçu"),say("State","État")],
+    rows:rows.map(r=>[<span key="r"><b>{r.requestNo}</b><small>{date(r.requestedAt)}</small></span>,r.medicineName,r.quantity,r.quantityReceived??"—",<span key="s">{stateText(r)}{r.status==="REJECTED"&&r.decisionNote&&<small>{r.decisionNote}</small>}</span>])})}>{say("Print list","Imprimer la liste")}</B>}</Bar>
   {fail&&<Note tone="warn" icon={AlertTriangle}>{fail}</Note>}
   <List rows={rows} keyOf={r=>r.requestNo} label={say("Procurement","Achats")} search={r=>r.requestNo+" "+r.medicineName} chips={Object.values(STATE).map(x=>({key:x.key,text:say(x.en,x.fr)}))} chipOf={r=>r.status}
    empty={say("Nothing matches.","Rien ne correspond.")} cols={[

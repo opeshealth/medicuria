@@ -17,6 +17,7 @@
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {BedMark} from "../ui/BedMark";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import "../drawn/Dw3";
 import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -197,7 +198,10 @@ export function NurseDoctorOrders(){
  const openRows=rows.filter(r=>r.state==="due");
  const byDoctor=[...rows.reduce((m,r)=>m.set(name(r.by),(m.get(name(r.by))??0)+1),new Map<string,number>())].sort((a,b)=>b[1]-a[1]) as ChartRow[];
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M08-S05" data-nurse-orders="">
-  <DrawnHead icon={ClipboardList} title={t.title} sub={t.sub}/>
+  <DrawnHead icon={ClipboardList} title={t.title} sub={t.sub}>
+   {chip!=="repeats"&&<PrintRowsButton lang={L} disabled={!shown.length} make={()=>({title:t.title,filters:[chip==="due"&&t.due,searchedFor(query,L)],warnings:[tasks.failed&&t.tasksFailed,meds.failed&&t.medsFailed],cols:[t.patient,t.order,t.by,t.state],
+    rows:shown.map(r=>[{text:pname(r.patientId),strong:true,note:isId(r.patientId)?patientRef(r.patientId)||null:null},r.order||null,{text:isId(r.by)?name(r.by):null,note:r.at?showTime(r.at):null},
+     r.state==="done"?{text:t.done,note:showTime(r.note)}:r.state==="notDone"?{text:t.notDone,tone:"urgent" as const,note:r.note||null}:t.due])})}/>}</DrawnHead>
   {why?<section className={s.card} aria-labelledby="no-why-title" data-nurse-orders-why="">
    <b id="no-why-title" className={c.b}>{why.row.order} · {pname(why.row.patientId)}</b>
    <div className={s.row}>

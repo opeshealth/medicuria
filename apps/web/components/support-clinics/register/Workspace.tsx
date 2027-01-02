@@ -12,6 +12,7 @@ import {CircleCheck,Clock,Eye,RotateCw,Search} from "lucide-react";
 import {Dw18} from "../../drawn/Dw18";
 import {Dw21} from "../../drawn/Dw21";
 import {usePreview} from "../../drawn-support/DualPreview";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -33,6 +34,8 @@ import {OW} from "../../office-reports/words";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
+/** Registers whose whole list is one of the printable lists; "Print list" beside it prints the rows shown. */
+const WHOLE_LIST:Record<string,[string,string,string]>={assets:["equipment","Print all equipment","Imprimer tous les équipements"],patients:["diets","Print diets of all inpatients","Imprimer les régimes de tous les hospitalisés"]};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 
 export type WorkspaceProps={
@@ -283,7 +286,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   if(step&&conn?.acts?.[step.id])openAct(step,selected);
  },[p.press,p.recordId,read.phase,selected?.id]);// eslint-disable-line react-hooks/exhaustive-deps -- the rest is read at that moment
 
- const listPreview=()=>preview.open({title:pick(scr.n,lang),landscape:true,
+ const listPreview=()=>preview.open({title:pick(scr.n,lang)+(tab==="All"?"":" · "+stateName(tab))+(q.trim()?" · "+q.trim():""),landscape:true,warning:read.cut?w.onlyFirst(read.rows.length):null,
   table:{columns:[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])}});
  const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r,lang),sections:[
   {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):cell(f,r)] as [string,string])},
@@ -329,7 +332,9 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  }
 
  return <>
-  <Head title={pick(scr.n,lang)} sub={pick(scr.sub,lang)} ic={scr.icon} acts={createBtn}/>
+  <Head title={pick(scr.n,lang)} sub={pick(scr.sub,lang)} ic={scr.icon} acts={<>{createBtn}
+   {read.phase==="ready"&&<Btn ic="printer" label={w.printList} onClick={()=>{if(!rows.length){notice.fail(w.nothingToPrint);return;}listPreview();}}/>}
+   {p.dw===18&&WHOLE_LIST[id]&&<PrintListLink list={WHOLE_LIST[id][0]} className="button-secondary b" label={[WHOLE_LIST[id][1],WHOLE_LIST[id][2]]}/>}</>}/>
   {scr.note&&<div className="crit" role="alert"><Eye aria-hidden="true"/><div><b>{w.rule}</b><span>{pick(scr.note,lang)}</span></div></div>}
   <ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>
   {conn?.also&&<p><Link className="lnk" href={conn.also.href}>{pick(conn.also.label,lang)}</Link></p>}
@@ -350,7 +355,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
   </div>
   {read.cut&&<p className={css.state} role="status">{read.total?w.firstOf(read.rows.length,read.total):w.onlyFirst(read.rows.length)}{read.cut==="more"&&<> <button type="button" className="button-secondary b" disabled={read.phase==="loading"} onClick={readMore} data-register-more><span>{read.total?w.nextLines:w.showMore}</span></button></>}</p>}
-  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={()=>{/* An empty list is not exported as an empty file: the drawing says so instead. */if(!rows.length){notice.fail(w.nothingToExport);return;}exportCsv();notice.say(w.downloaded);}}/><Btn ic="printer" label={w.printList} onClick={()=>{if(!rows.length){notice.fail(w.nothingToPrint);return;}listPreview();}}/></div>}
+  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={()=>{/* An empty list is not exported as an empty file: the drawing says so instead. */if(!rows.length){notice.fail(w.nothingToExport);return;}exportCsv();notice.say(w.downloaded);}}/></div>}
   {dialogs}
  </>;
 }

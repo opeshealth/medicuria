@@ -27,6 +27,7 @@ import {useHospitalName} from "../../../lib/hospital-name";
 import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
 import {PointWizard,workflowText} from "./ReceptionWorkflows";
 import {downloadCsv,setSheetPrinter} from "./ReceptionOutputs";
+import {PrintRowsButton} from "../../drawn-support/PrintRowsButton";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
@@ -558,8 +559,10 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
   {t:t.state,f:p=><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill>},
   {t:t.action,f:acts}];
  return <Home data-reception-home data-reception-view="points">
-  <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={manage?<button type="button" className="button-primary" onClick={()=>{setSaved("");setMode({});}} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>
-   :<button type="button" className="button-primary" disabled title={t.denied} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span><span className="visually-hidden"> ({t.denied})</span></button>}/>
+  <Head icon={QrCode} title={t.points} sub={t.pointsSub} acts={<><PrintRowsButton lang={lang} disabled={points.kind!=="ready"||!points.points.length} make={()=>({title:t.points,cols:[t.point,t.place,t.doctorNurse,t.state],
+   rows:points.kind==="ready"?points.points.map(p=>[{text:nameOf(p),strong:true,note:deptOf(p)||null},placeOf(p)||t.notSet,[staffOf(p,true)||t.noDoctor,staffOf(p,false)||t.noStaff].join(" · "),p.active?t.open:{text:t.closed,tone:"off" as const}]):[]})}/>
+   {manage?<button type="button" className="button-primary" onClick={()=>{setSaved("");setMode({});}} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span></button>
+   :<button type="button" className="button-primary" disabled title={t.denied} data-point-new><Plus aria-hidden="true"/><span>{t.newPoint}</span><span className="visually-hidden"> ({t.denied})</span></button>}</>}/>
   {saved&&<Note icon={Check} tone="ok" role="status">{saved}</Note>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {points.kind!=="ready"?<section className="cx-card"><Problem text={points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied} retry={points.kind==="failed"?()=>void load():undefined} t={t}/></section>

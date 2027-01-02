@@ -491,6 +491,8 @@ public final class ProductionCompositionRoot {
   var restrictedRecords=new org.medicuria.audit.RestrictedRecordsHttpHandler(bearer,a->scoped.open(a),clock);
   // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
   var directorNotes=new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->beds.forActor(a)::open,clock);
+  // What the hospital's former system held about a patient (V1697): reading only.
+  var formerRecords=new org.medicuria.longitudinal.FormerRecordsHttpHandler(bearer,evidence,a->beds.forActor(a)::open,clock,facilityZone::of);
   org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
     ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
@@ -499,9 +501,10 @@ public final class ProductionCompositionRoot {
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
-    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path),
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.FormerRecordsHttpHandler.owns(path),
    List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
-    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes),Map.of());
+    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes,formerRecords),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),

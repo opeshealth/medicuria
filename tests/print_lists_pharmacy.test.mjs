@@ -17,33 +17,33 @@ const stock=[batch("PPH-1","Z1","2028-01-31","1200",{reserved:"200"}),batch("PPH
 const references=[{productCode:"PPH-1",strength:"20 mg",medicineClass:"Minerals",reorderLevel:"1500"}];
 const prices=[{productCode:"PPH-1",amountMinor:4350,currency:"XAF",chargeCode:"C1"}];
 const read=(o={})=>({lang:"en",today,soonDays:90,formulary,stock,references,prices,...o});
-const text=c=>c&&typeof c==="object"?c.text:c,flat=x=>x.sections.flatMap(y=>y.rows),names=x=>flat(x).map(r=>text(r[0])),find=(x,name)=>flat(x).find(r=>text(r[0])===name).map(text);
+const text=c=>c&&typeof c==="object"?c.text:c,flat=x=>x.sections.flatMap(y=>y.rows),at=x=>x.cols.findIndex(c=>["Medicine","Supplier"].includes(c.label[0])),names=x=>flat(x).map(r=>text(r[at(x)])),find=(x,name)=>flat(x).find(r=>text(r[at(x)])===name).map(text);
 const sound=x=>{for(const r of flat(x))assert.equal(r.length,x.cols.length);
  const all=JSON.stringify(x);assert.doesNotMatch(all,/[0-9a-f]{8}-[0-9a-f]{4}-/i,"no internal id");assert.doesNotMatch(all,/HIGH_ALERT|PARENTERAL|MAIN_SHELVES|SUPPLIER_|FCFA|undefined|NaN/,"no code, no price from the import text");
  assert.ok(x.facts.length);for(const [k,v] of x.facts)assert.ok(k&&v);return x;};
 
 test("available medicines: groups, order, quantities, expiry, price and state",()=>{
  const x=sound(medicinesSheet(read(),"available","form"));
- assert.deepEqual(x.cols.map(c=>c.label[0]),["Medicine","Strength","Form and pack","Available","Unit","Nearest expiry","Selling price","State"]);
+ assert.deepEqual(x.cols.map(c=>c.label[0]),["Code","Medicine","Strength","Form and pack","Available","Unit","Minimum","Nearest expiry","Selling price","State"]);
  assert.deepEqual(x.sections.map(y=>y.title),["Tablets, capsules and sachets","Other medicines"]);
  assert.deepEqual(names(x),["ACLAV 1G/125MG SACHTS","ZINC 20MG TABS","OLD NAME"],"the expired-only syrup is not available");
- assert.deepEqual(find(x,"ZINC 20MG TABS"),["ZINC 20MG TABS","20 mg","Sold per box of 12","1,000","unit","31/01/2028","4\u202f350\u00a0XAF","Low stock"]);
- assert.deepEqual(find(x,"ACLAV 1G/125MG SACHTS").slice(1),["1G/125MG","Sold per box of 12","7","unit","10/01/2027",null,"Expires soon"]);
+ assert.deepEqual(find(x,"ZINC 20MG TABS"),["PPH-1","ZINC 20MG TABS","20 mg","Sold per box of 12","1\u202f000","unit","1\u202f500","31/01/2028","4\u202f350\u00a0XAF","Low stock"]);
+ assert.deepEqual(find(x,"ACLAV 1G/125MG SACHTS").slice(2),["1G/125MG","Sold per box of 12","7","unit",null,"10/01/2027","No price","Expires soon"]);
 });
 test("all medicines, French, by class and by letter; a refused price or reference is said, never shown as zero",()=>{
  const x=sound(medicinesSheet(read({lang:"fr",prices:null,references:null}),"all","form"));
  assert.ok(!x.cols.some(c=>c.label[0]==="Selling price"));assert.match(x.notes.join(" "),/prix sont omis/);assert.match(x.notes.join(" "),/référence approuvée/);
  assert.deepEqual(x.sections.map(y=>y.title),["Comprimés, gélules et sachets","Sirops et suspensions","Autres médicaments"]);
- assert.equal(find(x,"ÉRYTHRO SIROP").at(-1),"Périmé seulement");assert.equal(find(x,"ÉRYTHRO SIROP")[3],"0");
- const m=find(x,"MORPHINE 10MG INJ");assert.equal(m[2],null,"a pack that is not stated is not recorded");assert.equal(m[5],null);assert.equal(m.at(-1),"En rupture");
+ assert.equal(find(x,"ÉRYTHRO SIROP").at(-1),"Périmé seulement");assert.equal(find(x,"ÉRYTHRO SIROP")[4],"0");
+ const m=find(x,"MORPHINE 10MG INJ");assert.equal(m[3],null,"a pack that is not stated is not recorded");assert.equal(m[7],null);assert.equal(m.at(-1),"En rupture");
  assert.deepEqual(medicinesSheet(read(),"all","class").sections.map(y=>y.title),["Minerals","Class not recorded"]);
  assert.deepEqual(medicinesSheet(read(),"all","letter").sections.map(y=>y.title),["A","E","M","O","Z"],"É stands with E");
 });
 test("batches: expired in words and tone, a batch without a balance has no invented quantity",()=>{
  const x=sound(batchesSheet(read(),"stock"));assert.equal(flat(x).length,5);
- const z=flat(x).find(r=>r[1]==="Z0");assert.deepEqual(z.at(-1),{text:"Expired",tone:"danger"},"the last day is already too late");
- assert.deepEqual(flat(x).filter(r=>r[0]==="ZINC 20MG TABS").map(r=>r[1]),["Z0","Z1"],"the oldest first");assert.equal(flat(x).find(r=>r[1]==="A1")[3],"Fridge");
- const all=sound(batchesSheet(read({lang:"fr"}),"all")),m=find(all,"MORPHINE 10MG INJ");assert.equal(m[4],null);assert.equal(m[3],null);assert.equal(m.at(-1),"Sans stock");
+ const z=flat(x).find(r=>r[2]==="Z0");assert.deepEqual(z.at(-1),{text:"Expired",tone:"danger"},"the last day is already too late");
+ assert.deepEqual(flat(x).filter(r=>r[1]==="ZINC 20MG TABS").map(r=>r[2]),["Z0","Z1"],"the oldest first");assert.equal(flat(x).find(r=>r[2]==="A1")[4],"Fridge");
+ const all=sound(batchesSheet(read({lang:"fr"}),"all")),m=find(all,"MORPHINE 10MG INJ");assert.equal(m[5],null);assert.equal(m[4],null);assert.equal(m.at(-1),"Sans stock");
  assert.equal(text(flat(batchesSheet(read({stock:[batch("PPH-1","Q","2029-01-01","1",{status:"QUARANTINED"}),]}),"stock"))[0].at(-1)),"In quarantine");
 });
 test("expired and expiring: every batch is in one section, up to the chosen day",()=>{
@@ -53,18 +53,18 @@ test("expired and expiring: every batch is in one section, up to the chosen day"
 });
 test("low stock: nothing usable, then at or below the approved level",()=>{
  const x=sound(lowStockSheet(read()));assert.deepEqual(x.sections.map(y=>y.rows.map(r=>r[0])),[["ÉRYTHRO SYR","MORPHINE 10MG INJ"],["ZINC 20MG TABS"]]);
- assert.deepEqual(find(x,"ZINC 20MG TABS").slice(2),["1,000","unit","1,500","5","Low stock"]);assert.equal(find(x,"MORPHINE 10MG INJ")[4],null);assert.match(x.notes[0],/reorder level: 3\./);
+ assert.deepEqual(find(x,"ZINC 20MG TABS").slice(2),["1\u202f000","unit","1\u202f500","5","Low stock"]);assert.equal(find(x,"MORPHINE 10MG INJ")[4],null);assert.match(x.notes[0],/reorder level: 3\./);
 });
 test("controlled: only what the hospital classified, and how many are not classified",()=>{
  const rules=[{configKey:"PPH-4",status:"ACTIVE",body:{controlled:true,witnessRequired:true,maxDispenseQuantity:"10",unit:"AMPOULE"}},{configKey:"PPH-1",status:"ACTIVE",body:{controlled:false,witnessRequired:false}},{configKey:"PPH-2",status:"PROPOSED",body:{controlled:true}}];
- const x=sound(controlledSheet(read({rules,lang:"fr"})));assert.deepEqual(names(x),["MORPHINE 10MG INJ"]);assert.deepEqual(find(x,"MORPHINE 10MG INJ").slice(5),["10 × ampoule","Obligatoire"]);assert.match(x.notes[1],/ : 2\.$/);
+ const x=sound(controlledSheet(read({rules,lang:"fr"})));assert.deepEqual(names(x),["MORPHINE 10MG INJ"]);assert.deepEqual(find(x,"MORPHINE 10MG INJ").slice(6),["10 × ampoule","Obligatoire"]);assert.match(x.notes[1],/ : 2\.$/);
  assert.equal(flat(controlledSheet(read({rules:[]}))).length,0);
 });
 test("formulary: approved entries only, plain words, no import text as permitted use",()=>{
  const x=sound(formularySheet({formulary,lang:"en",today}));assert.equal(flat(x).length,4);
- assert.deepEqual(find(x,"MORPHINE 10MG INJ"),["MORPHINE 10MG INJ","10MG",null,"By injection (the prescriber chooses how)","Severe pain","High alert"]);assert.equal(find(x,"ZINC 20MG TABS")[4],null);
+ assert.deepEqual(find(x,"MORPHINE 10MG INJ"),["PPH-4","MORPHINE 10MG INJ","10MG",null,"By injection (the prescriber chooses how)","Severe pain","High alert"]);assert.equal(find(x,"ZINC 20MG TABS")[5],null);
  assert.match(x.notes[0],/medicines: 3\./);assert.match(x.notes[1],/: 1\.$/);
- const y=sound(formularySheet({formulary:[formulary[0]],lang:"fr",today}));assert.ok(!y.cols.some(c=>c.label[0]==="Permitted use"));assert.equal(flat(y)[0][3],"Par voie orale");
+ const y=sound(formularySheet({formulary:[formulary[0]],lang:"fr",today}));assert.ok(!y.cols.some(c=>c.label[0]==="Permitted use"));assert.equal(flat(y)[0][4],"Par voie orale");
 });
 test("suppliers: words for every state, an unknown one stays empty",()=>{
  const rows=[{supplierId:id(1),title:"Zed",status:"SUPPLIER_SUSPENDED",contractState:"NO_CONTRACT",phone:null,email:null,orders:0,expiredDocuments:2},{supplierId:id(2),title:"Alpha",status:"SUPPLIER_QUALIFIED",contractState:"ENDING_SOON",phone:"+237 600000000",email:"a@example.org",orders:12,expiredDocuments:0},{supplierId:id(3),title:"Mid",status:"SOMETHING"}];

@@ -3,7 +3,7 @@
  * value stays in the service that owns it, which checks the right and the version. */
 import {answerLostText} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
-import {ArrowRight,Eye,Lock,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
+import {ArrowRight,Eye,Lock,Pencil,Plus,Printer,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
 import {useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent} from "react";
@@ -23,7 +23,8 @@ import {post} from "./send";
 import {SETTING_FORMS} from "./control-panel/forms";
 import {useSteps} from "./control-panel/forms/use-steps";
 import {SettingControl,formInline,moduleInline} from "./SettingControl";
-import {useChoices} from "./row-choices";
+import {choiceWords,useChoices} from "./row-choices";
+import {printRegister} from "../print/print-register";
 import {FieldList,fieldList,listProblem} from "./SettingEditors";
 import {pageOfEffect,sinceWhen} from "../../lib/facility-configuration/setting-effect";
 import {PLACES,differs,nameAndWords,ownField,placeOf,sizeWords,switchHelp,unitFor} from "../../lib/facility-configuration/setting-view";
@@ -54,6 +55,30 @@ function changeable(s:Setting,read:Read|undefined,holds:boolean):boolean{
 /** The single value in force, or undefined when it is not read or the setting is a list of entries. */
 const valueNow=(s:Setting,read?:Read)=>read?.state!=="ready"?undefined:s.web.module?moduleView(s,read)?.settings?.find(x=>x.key===s.web.module!.key)?.value:s.web.valuePath?valueAt(read.data,s.web.valuePath):undefined;
 
+/** A setting that holds a secret: it is left out of every paper, and the paper says how many were. */
+const isSecret=(s:Setting)=>s.type==="secret";
+/** The value in force in words, for the paper; the same words as on its row. `lists`: the answers of the services whose lists a value is chosen from. */
+function paperValue(s:Setting,read:Read|undefined,lists:ReadonlyMap<string,unknown>,locale:Locale):string{
+ const t=AREA[locale],words=TEXT[locale],full=settingName(s,locale),own=moduleView(s,read)?.settings?.find(x=>x.key===s.web.module!.key);
+ if(!s.web.read)return s.state==="installation"?t.installationValue:t.valueElsewhere;
+ if(!read||read.state==="loading")return t.valueLoading;
+ if(read.state==="denied")return t.valueDenied;
+ if(read.state==="failed")return read.off?t.notSetUp:t.valueFailed;
+ if(s.web.module&&!own)return t.unread;
+ const at=s.web.valuePath,rows=own||at?[]:rowsOf(read.data),value=at?valueAt(read.data,at):undefined,yesNo=placeOf(s)==="switches";
+ if(!own&&!at&&rows.length!==1)return rows.length?fill(t.entries,{n:rows.length}):t.noEntries;
+ if(!own&&!at&&rows[0]!==read.data)return t.entry1;
+ if(at&&!own&&yesNo&&(value===undefined||value===null))return t.unread;
+ const from=ownField(s)?.choicesFrom;
+ if(from&&at&&!own&&!Array.isArray(value)&&typeof value!=="object")return choiceWords(from,lists.get(from.path),value===undefined?"":String(value),locale);
+ if(from&&at&&!own&&(value===null||value===undefined))return choiceWords(from,lists.get(from.path),"",locale);
+ const v=own?shown(own.value,locale,choicesOf(own).length>0):at?describe(value,words):plain(rows[0],locale);
+ if(yesNo&&(v==="1"||v===words.yes))return t.on;
+ if(yesNo&&(v==="0"||v===words.no))return t.off;
+ const said=nameAndWords(full).words[v],unit=/^\d+$/.test(v)?unitFor(s,full,locale):"";
+ return said?said.charAt(0).toUpperCase()+said.slice(1):sizeWords(full,v,locale)||v+(unit?" "+unit:"");
+}
+
 type Filter="all"|"mine"|"different";
 /** So many rows are drawn at a time: a phone does not draw a hundred controls at once. */
 const ROWS=40;
@@ -62,6 +87,7 @@ export function SettingGroups({settings,locale,byArea=false}:{settings:Setting[]
  const t=AREA[locale];
  const [filter,setFilter]=useState<Filter>("all");
  const [most,setMost]=useState(ROWS);
+ const [printing,setPrinting]=useState(false);
  const choose=(f:Filter)=>{setFilter(f);setMost(ROWS);};
  const {reads,load}=useReads(settings.map(s=>s.web.read).filter(Boolean));
  const statuses=useContext(ViewerAccess);
@@ -92,9 +118,22 @@ export function SettingGroups({settings,locale,byArea=false}:{settings:Setting[]
    PLACES.map(place=>({id:place as string,name:t[place],list:list.filter(s=>placeOf(s)===place)}));
   return parts.map(p=>({...p,list:inOrder(p.list)})).filter(p=>p.list.length>0);
  };
+ /** The settings as they are filtered, each with the value this reader may see; what a value is chosen from is read first, so that the paper says names and not codes. */
+ const print=async()=>{
+  setPrinting(true);
+  const open=left.filter(s=>!isSecret(s)),hidden=left.length-open.length,lists=new Map<string,unknown>();
+  await Promise.all([...new Set(open.map(s=>ownField(s)?.choicesFrom?.path).filter((p):p is string=>!!p))].map(async path=>{
+   try{const r=await fetch(path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});if(r.ok)lists.set(path,await r.json());}catch{/* The paper then says that the name is not available. */}}));
+  setPrinting(false);
+  const fr=locale==="fr",one=groups.length===1;
+  printRegister({title:(fr?"Paramètres":"Settings")+(one?" · "+areaName(groups[0][0],locale):""),filters:[filter==="all"?"":t[filter],hidden?(fr?"Valeurs secrètes jamais imprimées, omises : ":"Secret values are never printed, left out: ")+hidden:""].filter(Boolean),
+   table:{columns:[...(one?[]:[fr?"Domaine":"Area"]),fr?"Paramètre":"Setting",fr?"Valeur":"Value"],
+    rows:groups.flatMap(([module,all])=>partsOf(all,open.filter(s=>s.module===module)).flatMap(p=>p.list).map(s=>[...(one?[]:[areaName(module,locale)]),nameAndWords(settingName(s,locale)).name,paperValue(s,readOf(s),lists,locale)]))}},locale);
+ };
  // The page search cuts its own results.
  let room=byArea?Infinity:most;
  return <>
+  <div className={styles.toolbar}><button type="button" className="button-secondary" aria-haspopup="dialog" disabled={loading||printing||!left.some(s=>!isSecret(s))} onClick={()=>void print()}><Printer aria-hidden="true"/>{locale==="fr"?"Imprimer les paramètres":"Print settings"}</button></div>
   <div className={styles.filters} role="group" aria-label={t.show}>{(["all","mine","different"] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>choose(f)}><span className={styles.long}>{t[f]}</span><span className={styles.short}>{f==="all"?t.all:f==="mine"?t.mineShort:t.differentShort}</span> <small>{f!=="all"&&loading?"…":count(f)}</small></button>)}</div>
   {left.length===0&&<StateMessage kind={loading?"loading":"empty"} message={loading?t.valueLoading:t.noneInFilter} action={loading?undefined:<button type="button" className="button-secondary" onClick={()=>choose("all")}><Eye aria-hidden="true"/>{t.showAll}</button>}/>}
   {groups.map(([module,all])=>{

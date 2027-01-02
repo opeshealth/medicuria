@@ -40,8 +40,8 @@ test("services without a price: active codes only, and what was already given, w
  const codes=[{code:"LAB-101",description:"Urea",description_fr:"Urée",status:"ACTIVE",category:null},{code:"X1",description:"Scan",status:"ACTIVE",category:null},{code:"LAB-102",description:"Priced",status:"ACTIVE"},{code:"OLD",description:"Old",status:"RETIRED"}];
  const maps=[{charge_code:"X1",source_kind:"IMAGING",status:"ACTIVE"}],given=[{sourceKind:"DISPENSE",sourceCode:ID(7),sourceLabel:"Paracetamol",patientName:"SECRET",occurredAt:"2026-12-01T10:00:00Z"},{sourceKind:"DISPENSE",sourceCode:ID(7),sourceLabel:"Paracetamol",patientName:"SECRET",occurredAt:"2026-12-03T10:00:00Z"}];
  const s=sound(L.unpricedSheet(codes,[{chargeCode:"LAB-102"}],maps,given,fr));
- assert.deepEqual(rows(s).slice(1),[["Laboratoire",[["LAB-101","Urée",null,null]]],["Imagerie",[["X1","Scan",null,null]]]]);
- assert.deepEqual(rows(s)[0][1],[[null,"Paracetamol",2,"03/12/2026"]]);assert.doesNotMatch(JSON.stringify(s),/SECRET/);
+ assert.deepEqual(rows(s).slice(1),[["Laboratoire",[["LAB-101","Urée",null,null,"Sans prix"]]],["Imagerie",[["X1","Scan",null,null,"Sans prix"]]]]);
+ assert.deepEqual(rows(s)[0][1],[[null,"Paracetamol",2,"03/12/2026","Sans prix"]]);assert.doesNotMatch(JSON.stringify(s),/SECRET/);
  const refused=L.unpricedSheet(codes,[],maps,null,en);assert.equal(refused.notes.length,1);assert.equal(fact(refused,"Given without a price"),"");
 });
 test("ways to pay: plain words, the account, retired left out",()=>{
@@ -53,7 +53,7 @@ test("insurers and the rules of one insurer; missing terms stay empty",()=>{
  const p=[{id:ID(1),name:"Zenith",status:"ACTIVE",patient_share_percent:20,claim_days:30,plan_name:"Gold",covers:"All care",exclusions:null,payer_code:null,needs_authorization_note:null},{id:ID(2),name:"Activa",status:"ACTIVE",patient_share_percent:null,claim_days:null},{id:ID(3),name:"No",status:"REFUSED"}];
  const s=sound(L.payersSheet(p,en));
  assert.deepEqual(rows(s),[["In use",[["Activa",null,null,null,null,null,null,null],["Zenith",null,"Gold","All care","20%","30 days",null,null]]]]);assert.equal(s.notes.length,1);
- assert.match(L.payersSheet(Array.from({length:100},(_,i)=>({name:"I"+i,status:"ACTIVE"})),en).notes[0],/100/);
+ assert.match(L.payersSheet(Array.from({length:100},(_,i)=>({name:"I"+i,status:"ACTIVE"})),en).alerts[0],/100/);
  const r=(o)=>({rule_kind:"CODE",code_system:"ICD-10",code:"B50",description:"Malaria",requires_authorization:null,retired_at:null,review_status:"APPROVED",created_at:"2026-12-01T10:00:00Z",...o});
  const q=sound(L.rulesSheet(p[0],[r({rule_kind:"AUTH_REQUIRED",code:"MRI",requires_authorization:true,review_status:"PROPOSED"}),r({}),r({code:"OLD",retired_at:"2026-12-02T00:00:00Z"}),r({code:"NO",review_status:"REFUSED"})],fr));
  assert.deepEqual(rows(q),[["Prestations acceptées par l’assureur",[["B50","Malaria","ICD-10",null,"01/12/2026","Approuvé"]]],["Accord avant la prestation",[["MRI","Malaria","ICD-10","Nécessaire","01/12/2026","À approuver"]]]]);
@@ -81,7 +81,7 @@ test("shifts of a month: difference with a word, an uncounted shift is not 0, th
  assert.deepEqual(rows(s)[0][1],[["SH-0001","Awa Ndi","01/12/2026 08:00","01/12/2026 16:00","10 000","0","10 000","9 500","-500 short","Closed"],["SH-0003",null,"02/12/2026 08:00",null,"10 000","0","10 000",null,null,"Open"]]);
  assert.equal(s.notes.length,2);assert.equal(fact(s,"Short in all"),"-500 FCFA");
  const full=[{state:"CLOSED",rows:Array.from({length:100},(_,i)=>x({shiftId:ID(i)}))}];
- assert.match(L.shiftsSheet(full,()=>"A",fr,"2026-12").notes[0],/100/);assert.equal(L.shiftsSheet(full,()=>"A",fr,"2027-01").notes.length,0);
+ assert.match(L.shiftsSheet(full,()=>"A",fr,"2026-12").alerts[0],/100/);assert.equal(L.shiftsSheet(full,()=>"A",fr,"2027-01").alerts.length,0);
 });
 test("unpaid bills: issued first, the rest apart, a missing name is empty",()=>{
  const x=(o)=>({rowId:ID(1),billState:"ISSUED",patientName:"Eto Paul",invoiceNumber:44,currency:"XAF",totalMinor:9000,patientDueMinor:4000,createdAt:"2026-12-01T10:00:00Z",visitKind:"INPATIENT",wardName:"Maternity",categories:[{category:"WARD",amountMinor:9000}],...o});
@@ -97,7 +97,7 @@ test("left unpaid at night: owed then and now to the franc, who allowed it and w
  assert.deepEqual(rows(s)[0][1],[[null,"Medicine · B1","20/12/2026 23:00",null,"5 000","Not paid",null,"No money until Monday"],["Eto Paul","Medicine · B1","22/12/2026 23:30","220 001","150 001","Partly paid","Awa Ndi","No money until Monday"]]);
  assert.equal(fact(s,"Owed now in all"),"155 001 FCFA");assert.equal(fact(s,"Owed at leaving in all"),"220 001 FCFA");assert.equal(s.notes.length,3);
  const f=sound(L.leftAtNightSheet([x({owedMinor:0})],true,who,words,fr,"2026-12"));
- assert.match(fact(f,"Affichage"),/décembre 2026/);assert.equal(fact(f,"Total dû maintenant"),"0 FCFA");assert.match(f.notes[1],/200/);
+ assert.match(fact(f,"Affichage"),/décembre 2026/);assert.equal(fact(f,"Total dû maintenant"),"0 FCFA");assert.match(f.alerts[0],/200/);
 });
 test("refunds, discounts and write-offs of a month: a refused one is not in the total, a refused part is said",()=>{
  const r=(o)=>({refundId:ID(1),amountMinor:1000,currency:"XAF",reason:"Paid twice",status:"SETTLED",requestedAt:"2026-12-05T10:00:00Z",settledAt:"2026-12-06T10:00:00Z",...o});

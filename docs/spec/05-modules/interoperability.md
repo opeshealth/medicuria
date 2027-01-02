@@ -13,7 +13,7 @@ Connects Medicuria to other organisations, such as insurers and laboratories, wi
 ## How the work goes
 
 1. The IT administrator registers a partner. The hospital director verifies it and switches it on. It can be suspended or retired.
-2. A data service and the mapping of its fields are approved by a second person.
+2. A data service and the mapping of its fields are approved by a second person, unless the hospital switched that off. Access of an application and its key reference always need another person.
 3. A message that is doubtful is held for review. Sending it again needs a request and an approval.
 4. A message that is due is sent when a person presses **Run due deliveries now**; nothing sends by itself on a timer. After the last try it stops and waits for a person.
 
@@ -39,6 +39,13 @@ Without a sender switched on, every delivery is recorded as not configured. It i
 | `retry_base_seconds` | Seconds before the first delivery retry | `30` | on a page |
 | `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` | on a page |
 | `delivery_max_attempts` | Tries before a message stops and waits for a person | `3` | on a page |
+| `partner_needs_second_person` | A partner is verified and enabled by other people than the one who registered it (if not, the same person may) | `1` | on a page |
+| `api_publish_needs_second_person` | An interface is published by another person than its author (if not, the same person may) | `1` | on a page |
+| `mapping_needs_second_person` | A translation of fields is validated and approved by other people than its author (if not, the same person may) | `1` | on a page |
+| `message_review_needs_second_person` | A message held aside is accepted by another person than the one who received it (if not, the same person may) | `1` | on a page |
+| `replay_review_needs_second_person` | Sending a message again is approved by another person than the one who asked (if not, the same person may) | `1` | on a page |
+| `event_type_needs_second_person` | A kind of message is put in use or taken out of use by another person than its author (if not, the same person may) | `1` | on a page |
+| `dead_letter_needs_second_person` | An undelivered message is settled by another person than the one who recorded it (if not, the same person may) | `1` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -65,7 +72,7 @@ How settings work: [configuration](../04-configuration.md).
 - [ ] A real message reaches the partner, and the partner confirms the right patient and values.
 - [ ] A message that fails is tried again, then stops and is shown to a person; sending it again makes no duplicate at the partner.
 - [ ] A suspended partner receives nothing.
-- [ ] The person who proposed a partner or mapping cannot approve it; a nurse or cashier is refused the pages.
+- [ ] The person who proposed a partner or mapping cannot approve it, unless the hospital switched that off; a nurse or cashier is refused the pages.
 - [ ] All pages are correct in French.
 
 ## Reference

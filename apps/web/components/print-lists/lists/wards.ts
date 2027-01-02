@@ -39,9 +39,9 @@ async function readDay(from:number,to:number,signal?:AbortSignal):Promise<{items
 }
 
 export const WARDS:PrintGroup={id:"wards",title:["Wards and beds","Services et lits"],icon:BedDouble,lists:[
- {id:"wards",title:["Wards","Services d’hospitalisation"],say:["Every ward with its beds: occupied, free and out of use","Chaque service avec ses lits : occupés, libres et hors service"],icon:Building2,ref:"WRD",module:"M04",
+ {id:"wards",institutional:true,title:["Wards","Services d’hospitalisation"],say:["Every ward with its beds: occupied, free and out of use","Chaque service avec ses lits : occupés, libres et hors service"],icon:Building2,ref:"WRD",module:"M04",
   load:async({lang,signal})=>{const [w,c]=await Promise.all([readWards(signal),hospitalClock()]);return wardsSheet(w,lang,c);}},
- {id:"beds",title:["Beds by ward","Lits par service"],say:["Every bed and its state, ward by ward","Chaque lit et son état, service par service"],icon:BedDouble,ref:"BED",module:"M04",
+ {id:"beds",institutional:true,title:["Beds by ward","Lits par service"],say:["Every bed and its state, ward by ward","Chaque lit et son état, service par service"],icon:BedDouble,ref:"BED",module:"M04",
   load:async({lang,signal})=>{const [b,c]=await Promise.all([readWards(signal).then(w=>readBoards(w,signal)),hospitalClock()]);return bedsSheet(b,lang,c);}},
  {id:"free-beds",title:["Free beds now","Lits libres maintenant"],say:["The beds without a patient, and whether they are ready","Les lits sans patient, et s’ils sont prêts"],icon:BedSingle,ref:"FREE",module:"M04",
   load:async({lang,signal})=>{const [b,c]=await Promise.all([readWards(signal).then(w=>readBoards(w,signal)),hospitalClock()]);return freeBedsSheet(b,lang,c);}},
@@ -61,7 +61,7 @@ export const WARDS:PrintGroup={id:"wards",title:["Wards and beds","Services et l
  {id:"ward-activity",title:["Ward activity","Activité des services"],say:["Admissions, discharges, moves and deaths of each ward, in numbers","Admissions, sorties, déplacements et décès de chaque service, en chiffres"],icon:Activity,ref:"ACT",module:"M04",
   params:[{key:"days",label:["Period","Période"],kind:"choice",options:({lang})=>[1,7,30,90].map(n=>({value:String(n),label:lang==="fr"?(n===1?"Dernières 24 heures":n+" derniers jours"):(n===1?"Last 24 hours":"Last "+n+" days")}))}],
   load:async({lang,param,signal})=>{const [t,w,c]=await Promise.all([readJson<Throughput>(BEDS+"throughput/"+(param.days||"1"),signal),readWards(signal),hospitalClock()]);return activitySheet(t,w,lang,c);}},
- {id:"consultation-rooms",title:["Consultation rooms and points","Salles et postes de consultation"],say:["Every consultation room or point and who works there","Chaque salle ou poste de consultation et qui y travaille"],icon:DoorOpen,ref:"ROOM",module:"M03",
+ {id:"consultation-rooms",institutional:true,title:["Consultation rooms and points","Salles et postes de consultation"],say:["Every consultation room or point and who works there","Chaque salle ou poste de consultation et qui y travaille"],icon:DoorOpen,ref:"ROOM",module:"M03",
   load:async({lang,signal})=>{
    const [p,d,c]=await Promise.all([readJson<{points:Point[]}>("/api/clinical/triage/consultation/points",signal),readExtra<{points:Door[]}>("/api/clinical/triage/queue-calls/points",signal),hospitalClock()]);
    return pointsSheet(p.points,d?.points??null,lang,c);}},

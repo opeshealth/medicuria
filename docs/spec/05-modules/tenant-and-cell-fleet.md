@@ -15,7 +15,7 @@ To install, update or go back, use [operations](../09-operations.md).
 ## How the work goes
 
 1. An installation is requested and approved. The person who did the real work enters the result.
-2. Eight checks are recorded before it may be switched on. The person who completes them is not the one who started them.
+2. Eight checks are recorded before it may be switched on. The person who completes them is not the one who started them, unless the organisation switched that off. The confirmation that a closed place no longer writes always comes from its own server.
 3. A release is approved and followed step by step; a failed or unhealthy step stops it.
 4. A move closes the old place before the new one opens, so there is never more than one active place.
 
@@ -32,11 +32,19 @@ To install, update or go back, use [operations](../09-operations.md).
 
 ## Settings
 
-This module has no setting of its own.
+5 settings. Switching one off takes two people.
+
+| Setting | Meaning | Default | Changed |
+|---|---|---|---|
+| `installation_request_needs_second_person` | A new installation is approved by another person than the one who asked (if not, the same person may) | `1` | on a page |
+| `installation_check_needs_second_person` | The checks before switching on are closed by another person than the one who opened them (if not, the same person may) | `1` | on a page |
+| `installation_config_needs_second_person` | The configuration of an installation is approved by another person than its author (if not, the same person may) | `1` | on a page |
+| `release_needs_second_person` | A release is approved by another person than the one who registered it (if not, the same person may) | `1` | on a page |
+| `installation_move_needs_second_person` | A move is switched over, or switched back, by another person than its planner (if not, the same person may) | `1` | on a page |
 
 ## Connections
 
-- Service: cell-lifecycle-core. Contract: 40 operations.
+- Service: cell-lifecycle-core. Contract: 43 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (19, in the database of cell-lifecycle-core, schema `medicuria_fleet`, `public`): every table.
 - Sends: own outbox, only counted by analytics-feed.
@@ -56,7 +64,7 @@ This module has no setting of its own.
 - [ ] The version shown is the version really running on the server.
 - [ ] An installation with a failed check cannot be switched on.
 - [ ] A release that fails is shown as stopped.
-- [ ] The person who asked cannot approve; other jobs are refused the pages.
+- [ ] The person who asked cannot approve, unless the organisation switched that off; other jobs are refused the pages.
 - [ ] All pages are correct in French.
 
 ## Reference

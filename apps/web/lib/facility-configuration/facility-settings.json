@@ -10353,6 +10353,69 @@
   ]
  },
  {
+  "key": "workflowRules.observation.standard_limit_second_person",
+  "module": "M06",
+  "labelEn": "Another person must approve a standard critical limit for a vital sign",
+  "labelFr": "Une autre personne doit approuver une limite critique standard pour un signe vital",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.standard_limit_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on: the standard limits come from the Interagency Integrated Triage Tool (WHO, ICRC, MSF; files of December 2023), and nobody of the hospital typed them. The database stamps the rule in force on the decision and checks it (V1671). Switched off by two people.",
+  "table": "clinical_workflow_rules; observation_policy_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Published critical limits are offered until your hospital has its own. On (default): the person who sends one does not approve it. Off: one person may do both. Risk: a limit that does not suit your patients is in force without a second look.",
+  "helpFr": "Des limites critiques publiées sont proposées tant que votre hôpital n’a pas les siennes. Activé (défaut) : la personne qui en envoie une ne l’approuve pas. Désactivé : une seule personne peut faire les deux. Risque : une limite qui ne convient pas à vos patients s’applique sans second regard.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_standard_limit_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false,
+    "secondPersonFrom": "observation_standard_limit_second_person_waits",
+    "fixed": {
+     "key": "observation.standard_limit_second_person"
+    }
+   },
+   "screen": "form"
+  },
+  "safety": true,
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
   "key": "m07.safetyConfig",
   "module": "M07",
   "labelEn": "Allergy safety configuration",
@@ -23862,8 +23925,8 @@
   "module": "M14",
   "labelEn": "A steriliser whose last biological test failed starts no cycle and releases no load until a test passes",
   "labelFr": "Un stérilisateur dont le dernier test biologique a échoué ne lance aucun cycle et ne libère aucune charge avant un test réussi",
-  "helpEn": "On (default): after a failed biological test the steriliser stops until a passing test is recorded. Off: the hospital is only warned. In both cases the sets sterilised since the last passing test are listed to check again. A load can always be failed or recalled.",
-  "helpFr": "Activé (défaut) : après un test biologique non conforme, le stérilisateur s’arrête jusqu’à un test réussi. Désactivé : l’hôpital est seulement averti. Dans les deux cas, les boîtes stérilisées depuis le dernier test réussi sont listées à revérifier. Une charge peut toujours être refusée ou rappelée.",
+  "helpEn": "On (default): after a failed biological test the steriliser stops until a passing test is recorded. Off: the hospital is only warned. In both cases the sets sterilised since the last passing test are listed to check again. Such a set is not reserved or issued until its load is recalled, except in an emergency with a written reason by the theatre lead. A load can always be failed or recalled. Switching it off waits until another person agrees.",
+  "helpFr": "Activé (défaut) : après un test biologique non conforme, le stérilisateur s’arrête jusqu’à un test réussi. Désactivé : l’hôpital est seulement averti. Dans les deux cas, les boîtes stérilisées depuis le dernier test réussi sont listées à revérifier. Une telle boîte n’est ni réservée ni remise avant le rappel de sa charge, sauf en urgence avec un motif écrit du responsable du bloc. Une charge peut toujours être refusée ou rappelée. Le désactiver attend l’accord d’une autre personne.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -23877,7 +23940,7 @@
   "screenId": "M14-S01",
   "permission": "m14:configure",
   "effect": "immediate",
-  "basis": "Ships 1: common sterile-services practice takes a steriliser out of use after a positive biological indicator until a test passes, and checks the loads since the last passing one. The rule and the last test are stamped on the cycle at its start and at its release, and PostgreSQL checks them (V1991).",
+  "basis": "Ships 1: common sterile-services practice takes a steriliser out of use after a positive biological indicator until a test passes, and checks the loads since the last passing one. The rule and the last test are stamped on the cycle at its start and at its release, and PostgreSQL checks them (V1991). Switching it off takes two people.",
   "state": "working",
   "safety": true,
   "web": {
@@ -40801,10 +40864,10 @@
  {
   "key": "payroll_cutoff_day",
   "module": "M24",
-  "labelEn": "Last day of the month on which changes are taken into that month's pay (not in use yet)",
-  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",
-  "helpEn": "Changes made after this day are meant for the next month’s pay. The payroll does not use it yet, so changing it has no effect.",
-  "helpFr": "Les changements faits après ce jour comptent pour la paie du mois suivant. La paie ne l’utilise pas encore : le changer n’a aucun effet.",
+  "labelEn": "Last day of the month on which changes are taken into that month's pay",
+  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois",
+  "helpEn": "After this day, a pay change or an allowance is proposed for the next open month, and the form says so. Payroll may still choose the earlier month while it is open.",
+  "helpFr": "Après ce jour, un changement de paie ou une prime est proposé pour le mois ouvert suivant, et le formulaire le dit. La paie peut encore choisir le mois précédent tant qu’il est ouvert.",
   "unitEn": "of the month",
   "unitFr": "du mois",
   "type": "INTEGER",
@@ -41497,44 +41560,6 @@
    "CNPS and tax",
    "CNPS et impôts",
    9
-  ]
- },
- {
-  "key": "pay_currency",
-  "module": "M24",
-  "labelEn": "Payroll currency (ISO code) (not in use yet)",
-  "labelFr": "Devise de la paie (code ISO) (pas encore utilisé)",
-  "helpEn": "Salaries are meant to be counted in this currency. The payroll does not use this choice yet, so changing it has no effect.",
-  "helpFr": "Les salaires doivent être comptés dans cette devise. La paie n’utilise pas encore ce choix : le changer n’a aucun effet.",
-  "type": "TEXT",
-  "default": "XAF",
-  "scope": "facility",
-  "ownerService": "hr-payroll-core",
-  "readApi": "GET /api/v1/hr/facility-settings",
-  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
-  "screenId": "M24-S03",
-  "permission": "m24:rules_manage",
-  "effect": "immediate",
-  "clinical": false,
-  "basis": "Cameroon pays in CFA francs (XAF).",
-  "min": 3,
-  "max": 3,
-  "allowed": "The three letters of a currency, such as XAF",
-  "allowedFr": "Les trois lettres d’une monnaie, par exemple XAF",
-  "state": "working",
-  "web": {
-   "module": {
-    "base": "/api/hr/proxy/facility-settings",
-    "key": "pay_currency"
-   },
-   "read": "/api/hr/proxy/facility-settings",
-   "valuePath": "settings.key=pay_currency.value",
-   "screen": "module"
-  },
-  "topic": [
-   "Pay",
-   "Paie",
-   6
   ]
  },
  {
@@ -42244,10 +42269,10 @@
   "module": "M24",
   "labelEn": "Minimum rest between two shifts of one person, in hours",
   "labelFr": "Repos minimal entre deux postes d’une même personne, en heures",
-  "helpEn": "A person must have this much rest between two shifts. Tired staff make more mistakes.",
-  "helpFr": "Une personne doit avoir ce temps de repos entre deux postes. Un personnel fatigué fait plus d’erreurs.",
+  "helpEn": "A person must have this much rest between two shifts. Tired staff make more mistakes. The standard is 11 hours; another number needs a second person.",
+  "helpFr": "Une personne doit avoir ce temps de repos entre deux postes. Un personnel fatigué fait plus d’erreurs. La norme est de 11 heures ; un autre nombre demande une seconde personne.",
   "type": "INTEGER",
-  "default": null,
+  "default": 11,
   "min": 0,
   "max": 24,
   "scope": "facility",
@@ -42259,7 +42284,7 @@
   "effect": "immediate",
   "approval": "two-person",
   "clinical": false,
-  "basis": "Labour rule of the employer; no shipped value. Seed: MEDICURIA_HR_MIN_REST_HOURS. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then the action that needs it is refused with setting_not_approved. A deployment value, when set, is only a seed.",
+  "basis": "11 hours between two working days, the usual international rule (EU directive 2003/88, article 3); the hospital confirms it against its own labour agreement. MEDICURIA_HR_MIN_REST_HOURS, when set, replaces the standard value until the hospital approves one. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision).",
   "state": "working",
   "web": {
    "module": {
@@ -46720,6 +46745,107 @@
   ]
  },
  {
+  "key": "m30.secondJobs",
+  "module": "M30",
+  "scope": "facility",
+  "readApi": "GET /api/v1/content/governance/second-jobs",
+  "writeApi": "POST /api/v1/content/governance/second-jobs",
+  "screenId": "M29-S01",
+  "permission": "m30:governance_settings",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for medicines and codes",
+  "labelFr": "Postes qui peuvent être la seconde personne pour les médicaments et les codes",
+  "helpEn": "These jobs approve a medicine of the hospital list or a match of two codes, and put content in use for the first time. Each person also needs the right to do it.",
+  "helpFr": "Ces postes approuvent un médicament de la liste de l’hôpital ou une correspondance de deux codes, et mettent un contenu en service pour la première fois. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "clinical-content-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (clinical-content-core V564).",
+  "table": "medicuria_content.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_PHARMACIST"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_PHARMACIST": [
+    "Pharmacist",
+    "Pharmacien"
+   ]
+  },
+  "web": {
+   "read": "/api/content/proxy/governance/second-jobs",
+   "write": {
+    "path": "/api/content/proxy/governance/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for medicines and codes",
+      "labelFr": "Postes qui peuvent être la seconde personne pour les médicaments et les codes",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PHARMACIST"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "jobs",
+   "screen": "form"
+  },
+  "topic": [
+   "Who decides",
+   "Qui décide",
+   0
+  ]
+ },
+ {
   "key": "m30.governance.decider",
   "module": "M30",
   "labelEn": "Who decides the clinical governance reviews",
@@ -50628,6 +50754,88 @@
   ]
  },
  {
+  "key": "disclosure_review_needs_second_person",
+  "module": "M32",
+  "labelEn": "A request to share a patient's data is decided by another person than the one who asked (if not, the same person may)",
+  "labelFr": "Une demande de communication des données d'un patient est décidée par une autre personne que celle qui l'a faite (sinon, la même personne peut le faire)",
+  "findEn": "share patient data outside second person",
+  "findFr": "partager données patient seconde personne",
+  "helpEn": "On (default): another person decides on a request to share a patient's data. Off: whoever asked may also decide, when their job lets them. The risk: data leaves the hospital and nobody else saw the request. The patient's consent is still checked, and nobody decides on a request about themselves. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne décide d’une demande de partage des données d’un patient. Désactivé : la personne qui demande peut aussi décider, si son poste le permet. Le risque : des données quittent l’hôpital sans que personne d’autre ait vu la demande. Le consentement du patient reste vérifié, et personne ne décide d’une demande qui le concerne. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/facility-settings",
+  "writeApi": "POST /api/v1/privacy/facility-settings/{key} (two-person proposal, decision on …/{key}/decision)",
+  "approval": "two-person",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V014). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/privacy/proxy/facility-settings",
+   "valuePath": "settings.key=disclosure_review_needs_second_person.value",
+   "module": {
+    "base": "/api/privacy/proxy/facility-settings",
+    "key": "disclosure_review_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "retention_policy_needs_second_person",
+  "module": "M32",
+  "labelEn": "A keeping period is put in force by another person than the one who wrote it (if not, the same person may)",
+  "labelFr": "Une durée de conservation est mise en vigueur par une autre personne que celle qui l'a rédigée (sinon, la même personne peut le faire)",
+  "findEn": "keeping period records second person",
+  "findFr": "durée de conservation dossiers seconde personne",
+  "helpEn": "On (default): another person puts a keeping period in force. Off: whoever wrote it may also put it in force. The risk: a period that is too short lets records be proposed for erasure too early. An erasure itself always needs two people. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne met une durée de conservation en vigueur. Désactivé : la personne qui l’a écrite peut aussi la mettre en vigueur. Le risque : une durée trop courte propose trop tôt des dossiers à l’effacement. Un effacement demande toujours deux personnes. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/facility-settings",
+  "writeApi": "POST /api/v1/privacy/facility-settings/{key} (two-person proposal, decision on …/{key}/decision)",
+  "approval": "two-person",
+  "screenId": "M32-S05",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. Erasure itself is no choice: it cannot be undone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V014). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/privacy/proxy/facility-settings",
+   "valuePath": "settings.key=retention_policy_needs_second_person.value",
+   "module": {
+    "base": "/api/privacy/proxy/facility-settings",
+    "key": "retention_policy_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
   "key": "restrictedRecords.askReason",
   "module": "M32",
   "labelEn": "Ask for a reason when a marked record is opened",
@@ -52901,6 +53109,293 @@
   "topic": [
    "Deliveries to partners",
    "Envois aux partenaires",
+   1
+  ]
+ },
+ {
+  "key": "partner_needs_second_person",
+  "module": "M35",
+  "labelEn": "A partner is verified and enabled by other people than the one who registered it (if not, the same person may)",
+  "labelFr": "Un partenaire est vérifié et activé par d’autres personnes que celle qui l’a enregistré (sinon, la même personne peut le faire)",
+  "findEn": "partner verify enable second person",
+  "findFr": "partenaire vérifier activer seconde personne",
+  "helpEn": "On (default): a partner is verified and enabled by other people than the one who registered it. Off: the same person may, when their job lets them. The risk: patient data goes to a partner nobody else looked at. The proof of the partner is still required. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : un partenaire est vérifié et activé par d’autres personnes que celle qui l’a enregistré. Désactivé : la même personne le peut, si son poste le permet. Le risque : des données de patients vont à un partenaire que personne d’autre n’a examiné. La preuve du partenaire reste exigée. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=partner_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "partner_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "api_publish_needs_second_person",
+  "module": "M35",
+  "labelEn": "An interface is published by another person than its author (if not, the same person may)",
+  "labelFr": "Une interface est publiée par une autre personne que son auteur (sinon, la même personne peut le faire)",
+  "findEn": "interface publish second person",
+  "findFr": "interface publier seconde personne",
+  "helpEn": "On (default): an interface is published by another person than its author. Off: the same person may, when their job lets them. The risk: an interface is opened with a mistake in it. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une interface est publiée par une autre personne que son auteur. Désactivé : la même personne le peut, si son poste le permet. Le risque : une interface est ouverte avec une erreur. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=api_publish_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "api_publish_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "mapping_needs_second_person",
+  "module": "M35",
+  "labelEn": "A translation of fields is validated and approved by other people than its author (if not, the same person may)",
+  "labelFr": "Une correspondance de champs est validée et approuvée par d’autres personnes que son auteur (sinon, la même personne peut le faire)",
+  "findEn": "field translation approve second person",
+  "findFr": "correspondance champs approuver seconde personne",
+  "helpEn": "On (default): a translation of fields is validated and approved by other people than its author. Off: the same person may, when their job lets them. The risk: a value lands in the wrong field, and nobody else compared them. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une correspondance de champs est validée et approuvée par d’autres personnes que son auteur. Désactivé : la même personne le peut, si son poste le permet. Le risque : une valeur arrive dans le mauvais champ sans que personne d’autre ait comparé. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=mapping_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "mapping_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "message_review_needs_second_person",
+  "module": "M35",
+  "labelEn": "A message held aside is accepted by another person than the one who received it (if not, the same person may)",
+  "labelFr": "Un message mis en attente est accepté par une autre personne que celle qui l’a reçu (sinon, la même personne peut le faire)",
+  "findEn": "message held aside accept second person",
+  "findFr": "message en attente accepter seconde personne",
+  "helpEn": "On (default): a message held aside is accepted by another person than the one who received it. Off: the same person may, when their job lets them. The risk: a wrong message is let in. Its proof is still checked. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : un message mis en attente est accepté par une autre personne que celle qui l’a reçu. Désactivé : la même personne le peut, si son poste le permet. Le risque : un mauvais message est admis. Sa preuve reste vérifiée. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=message_review_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "message_review_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "replay_review_needs_second_person",
+  "module": "M35",
+  "labelEn": "Sending a message again is approved by another person than the one who asked (if not, the same person may)",
+  "labelFr": "Le renvoi d’un message est approuvé par une autre personne que celle qui l’a demandé (sinon, la même personne peut le faire)",
+  "findEn": "send message again second person",
+  "findFr": "renvoyer message seconde personne",
+  "helpEn": "On (default): sending a message again is approved by another person than the one who asked. Off: the same person may, when their job lets them. The risk: the same message is sent twice to a partner. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : le renvoi d’un message est approuvé par une autre personne que celle qui l’a demandé. Désactivé : la même personne le peut, si son poste le permet. Le risque : le même message part deux fois chez un partenaire. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=replay_review_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "replay_review_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "event_type_needs_second_person",
+  "module": "M35",
+  "labelEn": "A kind of message is put in use or taken out of use by another person than its author (if not, the same person may)",
+  "labelFr": "Un type de message est mis en service ou retiré par une autre personne que son auteur (sinon, la même personne peut le faire)",
+  "findEn": "kind of message in use second person",
+  "findFr": "type de message en service seconde personne",
+  "helpEn": "On (default): a kind of message is put in use or taken out of use by another person than its author. Off: the same person may, when their job lets them. The risk: a kind of message starts or stops by mistake. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : un type de message est mis en service ou retiré par une autre personne que son auteur. Désactivé : la même personne le peut, si son poste le permet. Le risque : un type de message démarre ou s’arrête par erreur. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=event_type_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "event_type_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "dead_letter_needs_second_person",
+  "module": "M35",
+  "labelEn": "An undelivered message is settled by another person than the one who recorded it (if not, the same person may)",
+  "labelFr": "Un message non remis est traité par une autre personne que celle qui l’a enregistré (sinon, la même personne peut le faire)",
+  "findEn": "undelivered message settle second person",
+  "findFr": "message non remis traiter seconde personne",
+  "helpEn": "On (default): an undelivered message is settled by another person than the one who recorded it. Off: the same person may, when their job lets them. The risk: a message that should have arrived is dropped and nobody else sees it. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : un message non remis est traité par une autre personne que celle qui l’a enregistré. Désactivé : la même personne le peut, si son poste le permet. Le risque : un message qui devait arriver est abandonné sans que personne d’autre le voie. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The access of an application and the reference of its key are no choice: nobody grants access alone. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V405). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=dead_letter_needs_second_person.value",
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "dead_letter_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
    0
   ]
  },
@@ -52936,7 +53431,7 @@
   "topic": [
    "Deliveries to partners",
    "Envois aux partenaires",
-   0
+   1
   ]
  },
  {
@@ -52971,7 +53466,7 @@
   "topic": [
    "Deliveries to partners",
    "Envois aux partenaires",
-   0
+   1
   ]
  },
  {
@@ -53006,7 +53501,7 @@
   "topic": [
    "Deliveries to partners",
    "Envois aux partenaires",
-   0
+   1
   ]
  },
  {
@@ -53067,7 +53562,7 @@
   "topic": [
    "Deliveries to partners",
    "Envois aux partenaires",
-   0
+   1
   ]
  },
  {
@@ -54311,7 +54806,7 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
   ]
  },
  {
@@ -54350,7 +54845,98 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
+  ]
+ },
+ {
+  "key": "m38.secondJobs",
+  "module": "M38",
+  "scope": "facility",
+  "readApi": "GET /api/v1/offline/second-jobs",
+  "writeApi": "POST /api/v1/offline/second-jobs",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for offline work",
+  "labelFr": "Postes qui peuvent être la seconde personne pour le travail hors ligne",
+  "helpEn": "These jobs approve the rules for offline work, confirm a device, settle a conflict and approve a move. Each person also needs the right to do it.",
+  "helpFr": "Ces postes approuvent les règles du travail hors ligne, confirment un appareil, règlent un conflit et approuvent un transfert. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "offline-sync-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (offline-sync-core V009).",
+  "table": "medicuria_offline.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_IT_ADMINISTRATOR": [
+    "IT administrator",
+    "Administrateur informatique"
+   ]
+  },
+  "web": {
+   "read": "/api/offline/proxy/second-jobs",
+   "write": {
+    "path": "/api/offline/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for offline work",
+      "labelFr": "Postes qui peuvent être la seconde personne pour le travail hors ligne",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "jobs",
+   "screen": "form"
+  },
+  "topic": [
+   "Who decides",
+   "Qui décide",
+   0
   ]
  },
  {
@@ -54388,7 +54974,7 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
   ]
  },
  {
@@ -54423,7 +55009,7 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
   ]
  },
  {
@@ -54458,7 +55044,7 @@
   "topic": [
    "Second person",
    "Seconde personne",
-   0
+   1
   ]
  },
  {
@@ -54493,7 +55079,7 @@
   "topic": [
    "Second person",
    "Seconde personne",
-   0
+   1
   ]
  },
  {
@@ -54528,7 +55114,7 @@
   "topic": [
    "Second person",
    "Seconde personne",
-   0
+   1
   ]
  },
  {
@@ -54563,7 +55149,7 @@
   "topic": [
    "Second person",
    "Seconde personne",
-   0
+   1
   ]
  },
  {
@@ -54600,7 +55186,7 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
   ]
  },
  {
@@ -54661,7 +55247,212 @@
   "topic": [
    "Phones and offline work",
    "Téléphones et travail hors ligne",
-   1
+   2
+  ]
+ },
+ {
+  "key": "installation_request_needs_second_person",
+  "module": "M39",
+  "labelEn": "A new installation is approved by another person than the one who asked (if not, the same person may)",
+  "labelFr": "Une nouvelle installation est approuvée par une autre personne que celle qui l’a demandée (sinon, la même personne peut le faire)",
+  "findEn": "new installation approve second person",
+  "findFr": "nouvelle installation approuver seconde personne",
+  "helpEn": "On (default): a new installation is approved by another person than the one who asked. Off: the same person may, when their job lets them. The risk: an installation is made that nobody else agreed to. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une nouvelle installation est approuvée par une autre personne que celle qui l’a demandée. Désactivé : la même personne le peut, si son poste le permet. Le risque : une installation est créée sans l’accord de personne d’autre. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "cell-lifecycle-core",
+  "readApi": "GET /api/v1/fleet/facility-settings",
+  "writeApi": "POST /api/v1/fleet/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M39-S01",
+  "permission": "m39:config_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The receipt of a fence is no choice: it is a proof from the server itself. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V006). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/fleet/proxy/facility-settings",
+   "valuePath": "settings.key=installation_request_needs_second_person.value",
+   "module": {
+    "base": "/api/fleet/proxy/facility-settings",
+    "key": "installation_request_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "installation_check_needs_second_person",
+  "module": "M39",
+  "labelEn": "The checks before switching on are closed by another person than the one who opened them (if not, the same person may)",
+  "labelFr": "Les contrôles avant la mise en service sont clos par une autre personne que celle qui les a ouverts (sinon, la même personne peut le faire)",
+  "findEn": "installation checks close second person",
+  "findFr": "installation contrôles clore seconde personne",
+  "helpEn": "On (default): the checks before switching on are closed by another person than the one who opened them. Off: the same person may, when their job lets them. The risk: a check that was not really done passes. All eight checks must still be recorded. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : les contrôles avant la mise en service sont clos par une autre personne que celle qui les a ouverts. Désactivé : la même personne le peut, si son poste le permet. Le risque : un contrôle non réellement fait passe. Les huit contrôles doivent toujours être enregistrés. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "cell-lifecycle-core",
+  "readApi": "GET /api/v1/fleet/facility-settings",
+  "writeApi": "POST /api/v1/fleet/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M39-S01",
+  "permission": "m39:config_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The receipt of a fence is no choice: it is a proof from the server itself. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V006). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/fleet/proxy/facility-settings",
+   "valuePath": "settings.key=installation_check_needs_second_person.value",
+   "module": {
+    "base": "/api/fleet/proxy/facility-settings",
+    "key": "installation_check_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "installation_config_needs_second_person",
+  "module": "M39",
+  "labelEn": "The configuration of an installation is approved by another person than its author (if not, the same person may)",
+  "labelFr": "La configuration d’une installation est approuvée par une autre personne que son auteur (sinon, la même personne peut le faire)",
+  "findEn": "installation configuration approve second person",
+  "findFr": "installation configuration approuver seconde personne",
+  "helpEn": "On (default): the configuration of an installation is approved by another person than its author. Off: the same person may, when their job lets them. The risk: a mistake in the configuration reaches the working system. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : la configuration d’une installation est approuvée par une autre personne que son auteur. Désactivé : la même personne le peut, si son poste le permet. Le risque : une erreur de configuration atteint le système en service. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "cell-lifecycle-core",
+  "readApi": "GET /api/v1/fleet/facility-settings",
+  "writeApi": "POST /api/v1/fleet/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M39-S01",
+  "permission": "m39:config_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The receipt of a fence is no choice: it is a proof from the server itself. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V006). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/fleet/proxy/facility-settings",
+   "valuePath": "settings.key=installation_config_needs_second_person.value",
+   "module": {
+    "base": "/api/fleet/proxy/facility-settings",
+    "key": "installation_config_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "release_needs_second_person",
+  "module": "M39",
+  "labelEn": "A release is approved by another person than the one who registered it (if not, the same person may)",
+  "labelFr": "Une version est approuvée par une autre personne que celle qui l’a enregistrée (sinon, la même personne peut le faire)",
+  "findEn": "release version approve second person",
+  "findFr": "version approuver seconde personne",
+  "helpEn": "On (default): a release is approved by another person than the one who registered it. Off: the same person may, when their job lets them. The risk: a version goes to the hospital that nobody else agreed to. The version installed must still be the one approved. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une version est approuvée par une autre personne que celle qui l’a enregistrée. Désactivé : la même personne le peut, si son poste le permet. Le risque : une version arrive à l’hôpital sans l’accord de personne d’autre. La version installée doit toujours être celle approuvée. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "cell-lifecycle-core",
+  "readApi": "GET /api/v1/fleet/facility-settings",
+  "writeApi": "POST /api/v1/fleet/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M39-S01",
+  "permission": "m39:config_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The receipt of a fence is no choice: it is a proof from the server itself. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V006). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/fleet/proxy/facility-settings",
+   "valuePath": "settings.key=release_needs_second_person.value",
+   "module": {
+    "base": "/api/fleet/proxy/facility-settings",
+    "key": "release_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
+  ]
+ },
+ {
+  "key": "installation_move_needs_second_person",
+  "module": "M39",
+  "labelEn": "A move is switched over, or switched back, by another person than its planner (if not, the same person may)",
+  "labelFr": "Un transfert est basculé, ou annulé après la bascule, par une autre personne que celle qui l’a planifié (sinon, la même personne peut le faire)",
+  "findEn": "move installation switch second person",
+  "findFr": "transfert installation bascule seconde personne",
+  "helpEn": "On (default): a move is switched over, or switched back, by another person than its planner. Off: the same person may, when their job lets them. The risk: the hospital is switched to another system on one judgement. Both copies must still be equal. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : un transfert est basculé, ou annulé après la bascule, par une autre personne que celle qui l’a planifié. Désactivé : la même personne le peut, si son poste le permet. Le risque : l’hôpital bascule vers un autre système sur un seul avis. Les deux copies doivent toujours être égales. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "cell-lifecycle-core",
+  "readApi": "GET /api/v1/fleet/facility-settings",
+  "writeApi": "POST /api/v1/fleet/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M39-S01",
+  "permission": "m39:config_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The receipt of a fence is no choice: it is a proof from the server itself. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V006). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/fleet/proxy/facility-settings",
+   "valuePath": "settings.key=installation_move_needs_second_person.value",
+   "module": {
+    "base": "/api/fleet/proxy/facility-settings",
+    "key": "installation_move_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   0
   ]
  },
  {
@@ -55156,8 +55947,8 @@
   "labelFr": "Un incident résolu est confirmé par une autre personne que celle qui l’a traité (1 = oui, 0 = non : la même personne peut le faire)",
   "findEn": "incident solved second person close server problem",
   "findFr": "incident résolu deuxième personne clore problème serveur",
-  "helpEn": "On (default): another person checks that the problem is really over before it is closed. Off: the person who handled it may close it. The risk: a problem that is only hidden is closed and comes back.",
-  "helpFr": "Activé (défaut) : une autre personne vérifie que le problème est vraiment fini avant de le clore. Désactivé : la personne qui l’a traité peut le clore. Le risque : un problème seulement caché est clos et revient.",
+  "helpEn": "On (default): another person checks that the problem is really over before it is closed. Off: the person who handled it may close it. The risk: a problem that is only hidden is closed and comes back. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne vérifie que le problème est vraiment fini avant de le clore. Désactivé : la personne qui l’a traité peut le clore. Le risque : un problème seulement caché est clos et revient. La désactivation demande deux personnes.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -55168,12 +55959,13 @@
   "ownerService": "reliability-core",
   "readApi": "GET /api/v1/reliability/facility-settings",
   "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
   "screenId": "M40-S02",
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "clinical": false,
   "state": "working",
-  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the incident when it is confirmed solved and checked by PostgreSQL (V611). The audit record says when one person did both steps.",
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the incident when it is confirmed solved and checked by PostgreSQL (V611). The audit record says when one person did both steps. Switching it off takes two people since V612.",
   "web": {
    "module": {
     "base": "/api/reliability/proxy/facility-settings",
@@ -55196,8 +55988,8 @@
   "labelFr": "Les objectifs de sauvegarde sont approuvés par une autre personne que celle qui les a rédigés (1 = oui, 0 = non : la même personne peut le faire)",
   "findEn": "backup objectives approve second person recovery time",
   "findFr": "objectifs sauvegarde approuver deuxième personne délai de reprise",
-  "helpEn": "The objectives say how old a backup may be and how fast the hospital must work again. On (default): another person approves them. Off: the person who wrote them may approve them. The risk: a wrong objective hides that backups are too old.",
-  "helpFr": "Les objectifs disent l’âge maximal d’une sauvegarde et le délai pour que l’hôpital refonctionne. Activé (défaut) : une autre personne les approuve. Désactivé : la personne qui les a rédigés peut les approuver. Le risque : un mauvais objectif cache des sauvegardes trop anciennes.",
+  "helpEn": "The objectives say how old a backup may be and how fast the hospital must work again. On (default): another person approves them. Off: the person who wrote them may approve them. The risk: a wrong objective hides that backups are too old. Switching it off takes two people.",
+  "helpFr": "Les objectifs disent l’âge maximal d’une sauvegarde et le délai pour que l’hôpital refonctionne. Activé (défaut) : une autre personne les approuve. Désactivé : la personne qui les a rédigés peut les approuver. Le risque : un mauvais objectif cache des sauvegardes trop anciennes. La désactivation demande deux personnes.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -55208,12 +56000,13 @@
   "ownerService": "reliability-core",
   "readApi": "GET /api/v1/reliability/facility-settings",
   "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
   "screenId": "M40-S07",
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "clinical": false,
   "state": "working",
-  "basis": "Ships 1, as V002 always asked. The rule in force is stamped on the objectives when they are approved and checked by PostgreSQL (V611). The audit record says when one person did both steps.",
+  "basis": "Ships 1, as V002 always asked. The rule in force is stamped on the objectives when they are approved and checked by PostgreSQL (V611). The audit record says when one person did both steps. Switching it off takes two people since V612.",
   "web": {
    "module": {
     "base": "/api/reliability/proxy/facility-settings",
@@ -55227,6 +56020,170 @@
    "Backups",
    "Sauvegardes",
    0
+  ]
+ },
+ {
+  "key": "backup_check_needs_second_person",
+  "module": "M40",
+  "labelEn": "A backup is checked by another person than the one who recorded it (if not, the same person may)",
+  "labelFr": "Une sauvegarde est contrôlée par une autre personne que celle qui l’a enregistrée (sinon, la même personne peut le faire)",
+  "findEn": "backup check verify second person",
+  "findFr": "sauvegarde contrôle seconde personne",
+  "helpEn": "On (default): another person records the check of a backup. Off: whoever recorded the backup may also check it. The risk: a damaged backup is believed good until the day it is needed. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne enregistre le contrôle d’une sauvegarde. Désactivé : la personne qui a enregistré la sauvegarde peut aussi la contrôler. Le risque : une sauvegarde abîmée passe pour bonne jusqu’au jour où l’on en a besoin. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M40-S07",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V612). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=backup_check_needs_second_person.value",
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "backup_check_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Backups",
+   "Sauvegardes",
+   0
+  ]
+ },
+ {
+  "key": "restore_needs_second_person",
+  "module": "M40",
+  "labelEn": "Putting a backup back is approved by another person than the one who asked (if not, the same person may)",
+  "labelFr": "La restauration d’une sauvegarde est approuvée par une autre personne que celle qui l’a demandée (sinon, la même personne peut le faire)",
+  "findEn": "restore backup approve second person",
+  "findFr": "restaurer sauvegarde approuver seconde personne",
+  "helpEn": "On (default): another person approves putting a backup back. Off: whoever asked may also approve. The risk: one person alone makes a readable copy of all patient data. It always goes into a separate empty database, never over the working one. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne approuve la restauration d’une sauvegarde. Désactivé : la personne qui demande peut aussi approuver. Le risque : une seule personne crée une copie lisible de toutes les données des patients. Elle va toujours dans une base vide à part, jamais sur la base de travail. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M40-S07",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V612). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=restore_needs_second_person.value",
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "restore_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   5
+  ]
+ },
+ {
+  "key": "recovery_start_needs_second_person",
+  "module": "M40",
+  "labelEn": "A recovery is authorised by another person than the one who planned it (if not, the same person may)",
+  "labelFr": "Une reprise est autorisée par une autre personne que celle qui l’a planifiée (sinon, la même personne peut le faire)",
+  "findEn": "recovery authorise start second person",
+  "findFr": "reprise autoriser démarrer seconde personne",
+  "helpEn": "On (default): another person authorises a recovery. Off: whoever planned it may also authorise it, or refuse it. The risk: the system is stopped and put back on the judgement of one person. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne autorise une reprise. Désactivé : la personne qui l’a planifiée peut aussi l’autoriser, ou la refuser. Le risque : le système est arrêté et remis en état sur l’avis d’une seule personne. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M40-S07",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V612). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=recovery_start_needs_second_person.value",
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "recovery_start_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   5
+  ]
+ },
+ {
+  "key": "recovery_reopen_needs_second_person",
+  "module": "M40",
+  "labelEn": "After a recovery, the services are reopened by a person who neither planned nor authorised it (if not, the same person may)",
+  "labelFr": "Après une reprise, les services sont rouverts par une personne qui ne l’a ni planifiée ni autorisée (sinon, la même personne peut le faire)",
+  "findEn": "recovery reopen departments second person",
+  "findFr": "reprise rouvrir services seconde personne",
+  "helpEn": "On (default): another person opens the departments again after a recovery. Off: whoever planned or authorised it may also open them again. The risk: staff work again on data that nobody else looked at. Every check must still be recorded. Switching it off takes two people.",
+  "helpFr": "Activé (défaut) : une autre personne rouvre les services après une reprise. Désactivé : la personne qui l’a planifiée ou autorisée peut aussi les rouvrir. Le risque : le personnel reprend sur des données que personne d’autre n’a regardées. Chaque contrôle doit toujours être enregistré. La désactivation demande deux personnes.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "approval": "two-person",
+  "screenId": "M40-S07",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. The rule in force is stamped on the row at the decision and checked by PostgreSQL (V612). The activity log says when one person did both steps.",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=recovery_reopen_needs_second_person.value",
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "recovery_reopen_needs_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Second person",
+   "Seconde personne",
+   5
   ]
  },
  {
@@ -56169,7 +57126,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56204,7 +57161,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56239,7 +57196,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56274,7 +57231,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56309,7 +57266,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56344,7 +57301,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56379,7 +57336,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56414,7 +57371,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56451,7 +57408,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56488,7 +57445,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56523,7 +57480,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56558,7 +57515,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56595,7 +57552,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56630,7 +57587,7 @@
   "topic": [
    "Link with the national platforms",
    "Liaison avec les plateformes nationales",
-   0
+   1
   ]
  },
  {
@@ -56667,7 +57624,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56702,7 +57659,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56737,7 +57694,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56772,7 +57729,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56807,7 +57764,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56842,7 +57799,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -56877,7 +57834,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -56912,7 +57869,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -56949,7 +57906,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -56985,7 +57942,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -57021,7 +57978,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -57057,7 +58014,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -57093,7 +58050,7 @@
   "topic": [
    "Health programmes",
    "Programmes de santé",
-   3
+   4
   ]
  },
  {
@@ -57129,7 +58086,7 @@
   "topic": [
    "Health programmes",
    "Programmes de santé",
-   3
+   4
   ]
  },
  {
@@ -57164,7 +58121,7 @@
   "topic": [
    "Health coverage and Health ID",
    "Couverture santé et identifiant de santé",
-   1
+   2
   ]
  },
  {
@@ -57199,7 +58156,7 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
   ]
  },
  {
@@ -57234,7 +58191,128 @@
   "topic": [
    "Registers and surveillance",
    "Registres et surveillance",
-   2
+   3
+  ]
+ },
+ {
+  "key": "programmes.secondJobs",
+  "module": "PROGRAMMES",
+  "scope": "facility",
+  "readApi": "GET /api/v1/programmes/second-jobs",
+  "writeApi": "POST /api/v1/programmes/second-jobs",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for what leaves the hospital",
+  "labelFr": "Postes qui peuvent être la seconde personne pour ce qui sort de l’hôpital",
+  "helpEn": "These jobs decide on the connection, sharing rules, switches, code translations, report routes, resends, Health ID links, reports to the health authority and payer links. Each person also needs the right to do it.",
+  "helpFr": "Ces postes décident de la connexion, des règles de partage, des interrupteurs, des correspondances de codes, des destinations des rapports, des renvois, des liaisons d’identifiant santé, des rapports à l’autorité de santé et des liens avec le payeur. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "programmes-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (programmes-core V111).",
+  "table": "medicuria_programmes.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_PRIVACY_AUDIT_OFFICER",
+   "JOB_STATISTICIAN"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_IT_ADMINISTRATOR": [
+    "IT administrator",
+    "Administrateur informatique"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_PRIVACY_AUDIT_OFFICER": [
+    "Privacy and audit officer",
+    "Agent de confidentialité et d’audit"
+   ],
+   "JOB_STATISTICIAN": [
+    "Statistician",
+    "Statisticien"
+   ]
+  },
+  "web": {
+   "read": "/api/programmes/proxy/second-jobs",
+   "write": {
+    "path": "/api/programmes/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for what leaves the hospital",
+      "labelFr": "Postes qui peuvent être la seconde personne pour ce qui sort de l’hôpital",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_STATISTICIAN"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ],
+       "JOB_STATISTICIAN": [
+        "Statistician",
+        "Statisticien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "jobs",
+   "screen": "form"
+  },
+  "topic": [
+   "Who decides",
+   "Qui décide",
+   0
   ]
  }
 ]

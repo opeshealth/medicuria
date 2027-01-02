@@ -11,7 +11,7 @@ import type {PaperSection,PaperTable} from "./print-html";
 import {W,type Lang} from "./support-text";
 
 /** doc: a paper the caller described itself. Otherwise the paper is built from the sections and the table, and marked as a working copy. */
-export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTable;warning?:string|null;landscape?:boolean;doc?:PrintDoc};
+export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTable;warning?:string|null;landscape?:boolean;doc?:PrintDoc;/** A register with facts above its table: it prints on the clean list paper. */list?:boolean};
 
 /** The dialog. content null means closed. */
 export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;lang:Lang;onClose:()=>void}){
@@ -20,7 +20,9 @@ export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;
  const doc=useMemo(()=>{
   if(!key)return null;
   const x=JSON.parse(key) as PreviewContent;
-  return x.doc??docFromSections({...x,status:W[lang].workingCopy,more:{record:{kind:"REGISTER_PRINT",title:x.title}}});
+  if(x.doc)return x.doc;
+  const paper=docFromSections({...x,status:W[lang].workingCopy,more:{record:{kind:"REGISTER_PRINT",title:x.title}}});
+  return x.list?{...paper,kind:"list" as const}:paper;
  },[key,lang]);
  return <PrintPreview doc={doc} lang={lang} onClose={onClose}/>;
 }

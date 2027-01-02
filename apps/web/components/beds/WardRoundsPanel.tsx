@@ -13,6 +13,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import bb from "./bed-board.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 
 type Locale="en"|"fr";
 
@@ -438,6 +439,9 @@ export function WardRoundsPanel({
   {/* Ward Rounding Audit Log */}
   <div className={bb.roundsLogSection}>
    <h4>{t.logTitle}</h4>
+   <PrintRowsButton lang={lang} disabled={!rounds.length} make={()=>({title:t.logTitle,cols:[t.time,t.bed,t.patient,t.type,t.checks,t.clinician,t.summary],
+    rows:rounds.map(r=>[showTime(r.recordedAt),{text:r.bed,strong:true},r.patientId?patientLabel(who[r.patientId],lang):null,roundTypeLabel(r.roundType),Object.values(r.checks).filter(Boolean).length+"/6",staff.find(r.recordedBy)?.displayName??t.staffUnknown,
+     {text:r.note||null,note:[r.painScore!=null&&t.painShort+" "+r.painScore+"/10",r.news2Score!=null&&"NEWS2 "+r.news2Score].filter(Boolean).join(" · ")||null}])})}/>
    {!rounds.length?<p className={bb.roundsEmpty}>{t.noLog}</p>:<div className="list-rows-wrap">
     <table className="list-rows">
      <thead>

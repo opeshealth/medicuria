@@ -283,6 +283,7 @@ jobs:
             tests/hr_overtime_who_pays.test.mjs \
             tests/hr_pages_same_text_on_server_and_browser.test.mjs \
             apps/web/lib/registry/own-patients.test.mts \
+            apps/web/lib/former-records/patient-route.test.mts \
             apps/web/lib/nursing/nurse-desk-launch-fixes.test.mts \
             apps/web/lib/programmes/drawn/rights.test.mts \
             tests/m03_emergency_intake_language.test.mjs \
@@ -313,7 +314,7 @@ jobs:
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs tests/patient_number_web.test.mjs \
             tests/drawn_home_areas.test.mjs tests/no_dollar_receipt_icon.test.mjs tests/training_visit_chart_repairs.test.mjs tests/login_staff_app_download.test.mjs tests/drafts_survive_sign_in_again.test.mjs tests/theatre_notices.test.mjs tests/every_job_has_the_bell.test.mjs tests/medicine_doses_recheck.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
-            tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/hospital_clock_screens.test.mjs tests/print_lists_wards.test.mjs tests/print_lists_downtime.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
+            tests/institutional_prints.test.mjs tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/hospital_clock_screens.test.mjs tests/print_lists_wards.test.mjs tests/print_lists_downtime.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
       - name: Node contract tests wired 2026-12-24 (source and static checks, each run locally first)
         run: |
           node --test \
@@ -387,7 +388,7 @@ jobs:
             tests/doctor_referral_limits_are_settings.test.mjs \
             tests/settings_page_controls.test.mjs \
             tests/demo_title_accounts.test.mjs \
-            tests/portal_signin_link.test.mjs tests/audit_signin_link.test.mjs \
+            tests/portal_signin_link.test.mjs tests/audit_signin_link.test.mjs tests/second_jobs_link.test.mjs \
             tests/signin_departments.test.mjs
       - name: Report pages, result report, equipment, vehicle and insurer files (wired 2026-12-27)
         run: |

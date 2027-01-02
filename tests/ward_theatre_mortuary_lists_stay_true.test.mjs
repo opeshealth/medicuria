@@ -36,7 +36,8 @@ test("an expired paper at a mortuary release: the check stays and the page says 
 test("the two release papers are issued again only as a repeat of the first, while the body is here",()=>{
  const issue=java("operations-core/src/main/java/org/medicuria/operations/MortuaryEvidenceApi.java"),page=web("MortuaryWorkbench.tsx");
  assert.match(issue,/if\(stale&&!\(bodyHere&&releasePaperRenewed\(/);
- assert.match(issue,/for_action=\? AND proof_kind=\? "\+\s*"AND expected_version=\? AND external_ref=\? AND recipient_ref=\?/);
+ assert.match(issue,/return MortuaryPaperReads\.issuedBefore\(/);
+ assert.match(java("operations-core/src/main/java/org/medicuria/operations/mortuary/api/MortuaryPaperReads.java"),/for_action=\? AND proof_kind=\? "\+\s*"AND expected_version=\? AND external_ref=\? AND recipient_ref=\?/);
  assert.match(page,/same step, case version, reference and recipient/);assert.match(page,/même étape, la même version du dossier/);
 });
 test("a failed biological test stops the steriliser, in the database too, and lists the sets to check again",()=>{
@@ -52,6 +53,16 @@ test("a failed biological test stops the steriliser, in the database too, and li
  for(const words of ["Sets to check again","Boîtes à revérifier","Stopped: biological test failed","Arrêté : test biologique échoué"])assert.ok(page.includes(words),words);
  assert.match(data,/m14_cssd_biological_test_failed:\[/);assert.match(web("surgery-and-theatre/CaseSterileSets.tsx"),/s\.checkAgain/);
  assert.match(read("apps/workforce-mobile/src/drawn/wire/ward/common.ts"),/m14_cssd_biological_test_failed: /);
+});
+test("a set to check again goes to no case, except in an emergency with a reason shown on the case; two people switch the rule off",()=>{
+ const sql=read("services/operations-core/db/migration/V1991__m14_failed_biological_test_stops_the_steriliser.sql"),cssd=java("operations-core/src/main/java/org/medicuria/operations/M14CssdService.java");
+ const guard=sql.slice(sql.indexOf("FUNCTION medicuria_operations.m14_cssd_set_guard()"));
+ assert.equal(guard.split("RAISE EXCEPTION 'm14_cssd_set_to_check_again'").length-1,2,"at the reservation and at the issue");
+ assert.equal(cssd.split("M14CssdRules.requireNotToCheckAgain(").length-1,2);assert.match(cssd,/CSSD_SET_ISSUED_IN_EMERGENCY/);
+ assert.match(cssd,/if\(emergency==null\)requireRecorder\(a\);\s*else\{\s*a\.require\("m14:configure"\)/);assert.match(cssd,/if\(!toCheck\)requireRecorder\(a\)/);
+ const page=web("surgery-and-theatre/TheatreCssd.tsx"),card=web("surgery-and-theatre/CaseSterileSets.tsx");
+ assert.match(page,/mayAdd&&open\("issueEmergency"/);assert.match(card,/data-emergency-issue/);assert.match(card,/filter\(s=>!\(stops&&s\.checkAgain\)\)/);
+ assert.match(java("operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/Map\.entry\("cssd_failed_biological_test_stops_steriliser",1L\)/);
 });
 test("a ward handover names who was left out and keeps the nurse's words on the page",()=>{
  const page=web("nursing/NurseHandoverRound.tsx"),jdbc=java("clinical-core/src/main/java/org/medicuria/nursing/NursingHandoverJdbc.java");

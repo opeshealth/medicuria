@@ -212,6 +212,10 @@ public class Api {
  public ResponseEntity<Map<String,Object>> governanceSettings(@AuthenticationPrincipal Jwt j){return ok(governance.settings(actor(j)));}
  @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
  /** Who changed which setting, from which value to which, and why; newest first. */
+ @org.springframework.beans.factory.annotation.Autowired private SecondJobs secondJobs;
+ /** Which jobs may be the second person. BY_RIGHT: everybody who holds the right. */
+ @GetMapping("/governance/second-jobs") public ResponseEntity<Map<String,Object>> secondJobsView(@AuthenticationPrincipal Jwt j){return ok(secondJobs.settings(actor(j)));}
+ @PostMapping("/governance/second-jobs") public ResponseEntity<Object> secondJobsChoose(@RequestHeader(value=K,required=false)String k,@RequestBody SecondJobs.SecondJobsChange b,@AuthenticationPrincipal Jwt j){return out(secondJobs.choose(actor(j),key(k),b));}
  @GetMapping("/governance/settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
  @PostMapping("/governance/settings")
  public ResponseEntity<Object> putGovernanceSettings(@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.SettingsRequest b,@AuthenticationPrincipal Jwt j){

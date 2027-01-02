@@ -126,16 +126,16 @@ export function Reports(){
 
 /* ---------------------------------------------------------------- settings */
 /** Kept for later: no calculation reads these yet. The page says so and shows them without a way to change them. */
-const NOT_USED=new Set(["cut","cur"]);
+const NOT_USED=new Set<string>([]);
 const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:string;descFr?:string;rows:{k:string;type:"number"|"toggle"|"select"|"lock"|"text";en:string;fr:string;unit?:[string,string];helpEn?:string;helpFr?:string}[]}[]=[
  {id:"cal",icon:CalendarDays,en:"Pay calendar",fr:"Calendrier de paie",rows:[
   {k:"day",type:"number",en:"Pay day of the month",fr:"Jour de paie",helpEn:"Shown on each payroll as the planned pay date.",helpFr:"Affiché sur chaque paie comme date de paiement prévue."},
   {k:"remind",type:"number",en:"Reminder before the pay day",fr:"Rappel avant le jour de paie",unit:["days","jours"],helpEn:"To whoever prepares pay, while no payroll of the month is sent for approval. 0: never.",helpFr:"À la personne qui prépare la paie, tant qu’aucune paie du mois n’est soumise. 0 : jamais."},
-  {k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour"},
+  {k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour",helpEn:"Later changes are proposed for the next month.",helpFr:"Les changements suivants sont proposés pour le mois d’après."},
   {k:"m13",type:"toggle",en:"Pay a 13th month",fr:"13e mois",helpEn:"No law orders it. The accountant confirms this and the three choices below.",helpFr:"Aucune loi ne l’impose. Le comptable confirme ce choix et les trois suivants."},
   {k:"m13month",type:"number",en:"Month of the 13th month (1 to 12)",fr:"Mois du 13e mois (1 à 12)",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},
   {k:"m13base",type:"select",en:"Base of the 13th month",fr:"Base du 13e mois",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},
-  {k:"m13share",type:"toggle",en:"In proportion to the months worked",fr:"Au prorata des mois travaillés",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},{k:"zone",type:"select",en:"Time zone",fr:"Fuseau horaire"},{k:"cur",type:"select",en:"Currency",fr:"Devise"}]},
+  {k:"m13share",type:"toggle",en:"In proportion to the months worked",fr:"Au prorata des mois travaillés",helpEn:"To be confirmed by the accountant.",helpFr:"À confirmer par le comptable."},{k:"zone",type:"select",en:"Time zone",fr:"Fuseau horaire"}]},
  {id:"appr",icon:Check,en:"Approval",fr:"Approbation",rows:[
   {k:"steps",type:"select",en:"Approval steps for a run",fr:"Étapes d’approbation d’une paie"},{k:"self",type:"lock",en:"Nobody approves their own pay or change",fr:"Personne n’approuve sa propre paie ni son propre changement"}]},
  {id:"pay",icon:Banknote,en:"Payment methods",fr:"Modes de paiement",rows:[
@@ -160,7 +160,7 @@ export function PaySettings(){
   if(!signal?.aborted&&r.ok)setMayEdit(r.data?.canEdit===true);
   if(!signal?.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,{value:x.value,version:Number(x.version??0)}])));}).catch(()=>undefined),[]);
  useEffect(()=>{const ctl=new AbortController();load(ctl.signal);return()=>ctl.abort();},[load]);
- const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",remind:"pay_day_reminder_days",m13month:"thirteenth_month_pay_month",m13base:"thirteenth_month_base",m13share:"thirteenth_month_prorata",steps:"pay_run_approval_steps",cur:"pay_currency",
+ const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",remind:"pay_day_reminder_days",m13month:"thirteenth_month_pay_month",m13base:"thirteenth_month_base",m13share:"thirteenth_month_prorata",steps:"pay_run_approval_steps",
   bank:"pay_bank_transfer_enabled",momo:"pay_mobile_money_enabled",cash:"cash_payment_allowed",hours:"pay_hours_per_month",adv:"advance_max_percent_of_base",slip:"payslip_language"};
  const OPTIONS:Record<string,[string,string,string][]>={steps:[["2","Officer, director","Gestionnaire, directeur"],["3","Officer, accountant, director","Gestionnaire, comptable, directeur"]],
   m13base:[["BASE","Latest base pay","Dernier salaire de base"],["AVERAGE","Average base pay of the year","Moyenne des salaires de base de l’année"]],
@@ -195,7 +195,7 @@ export function PaySettings(){
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
        :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled={!live} aria-label={label} checked={valOf(r.k)==="1"} onChange={e=>set(r.k,e.target.checked?"1":"0")}/><span/><em>{valOf(r.k)===""?"—":valOf(r.k)==="1"?l("Yes","Oui"):l("No","Non")}</em></label>
        :r.type==="select"?<select disabled={!live} aria-label={label} value={r.k==="zone"?zone:valOf(r.k)} onChange={e=>set(r.k,e.target.value)}>
-         {r.k==="zone"?<option value={zone}>{zone||"—"}</option>:r.k==="cur"?<option value={valOf(r.k)}>{valOf(r.k)||"—"}</option>:(OPTIONS[r.k]??[]).map(o=><option key={o[0]} value={o[0]}>{l(o[1],o[2])}</option>)}</select>
+         {r.k==="zone"?<option value={zone}>{zone||"—"}</option>:(OPTIONS[r.k]??[]).map(o=><option key={o[0]} value={o[0]}>{l(o[1],o[2])}</option>)}</select>
        :<div className="su-in"><input disabled={!live} aria-label={label} inputMode="numeric" value={valOf(r.k)} placeholder="—" onChange={e=>set(r.k,e.target.value)}/>{r.unit&&<b>{l(r.unit[0],r.unit[1])}</b>}</div>}</div>;})}
    </section>
    <div className="su-bar"><span>{changed.length?l(`${changed.length} change(s) not sent`,`${changed.length} changement(s) non envoyé(s)`):t("settings.noChange")}</span>

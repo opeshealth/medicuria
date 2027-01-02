@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Whether anybody else holds a job today, for the HR service: overtime cannot be marked as paid when its only payroll officer worked it, and the page
  * then says which job to give (contracts/openapi/medicuria-staff-signin-leaving-v1.yaml, jobHeld). Yes or no only: nobody is named, no right is given.
  *
- * <p>Caller: the HR service only, with the secret of its leaving orders. Read with the screens login like ApprovedAccountController; the jobs come from
+ * <p>Callers: the HR service, with the secret of its leaving orders; and the health programmes, clinical content and offline work, which ask it before a pick of
+ * jobs for the second person is saved, with one secret that opens this question only. Read with the screens login like ApprovedAccountController; the jobs come from
  * staff_current_jobs (approved, running now, and switched on). Only an account that is open counts.
  */
 @RestController
@@ -27,15 +28,18 @@ class JobHeldController {
   static final Pattern JOB = Pattern.compile("JOB_[A-Z0-9_]{2,44}");
   private static final int MOST = 10;
   private final java.util.function.Supplier<UUID> cell;
-  private final String secret, url, user, password;
+  private final String secret, asking, url, user, password;
 
   @Autowired
   JobHeldController(SignInServer server) {
-    this(server::cell, env("MEDICURIA_SIGNIN_LEAVING_SECRET"), env("MEDICURIA_SIGNIN_IDENTITY_SCREENS_JDBC_URL"),
+    this(server::cell, env("MEDICURIA_SIGNIN_LEAVING_SECRET"), env("MEDICURIA_SIGNIN_JOB_HELD_SECRET"), env("MEDICURIA_SIGNIN_IDENTITY_SCREENS_JDBC_URL"),
         env("MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_USER"), env("MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_PASSWORD"));
   }
-  JobHeldController(java.util.function.Supplier<UUID> cell, String secret, String url, String user, String password) {
-    this.cell = cell; this.secret = secret; this.url = url; this.user = user; this.password = password;
+  JobHeldController(java.util.function.Supplier<UUID> cell, String secret, String url, String user, String password) { this(cell, secret, "", url, user, password); }
+  /** asking: the secret of the services that only ask whether a picked job is held. Empty: HR alone is answered. */
+  JobHeldController(java.util.function.Supplier<UUID> cell, String secret, String asking, String url, String user, String password) {
+    if (!asking.isEmpty() && asking.length() < 32) throw new IllegalArgumentException("the job question secret needs 32 characters or more");
+    this.cell = cell; this.secret = secret; this.asking = asking; this.url = url; this.user = user; this.password = password;
   }
   private static String env(String name) { return System.getenv().getOrDefault(name, ""); }
   private static ResponseEntity<String> answer(int status, Map<String, ?> body) {
@@ -54,7 +58,7 @@ class JobHeldController {
   ResponseEntity<String> held(@RequestHeader(value = "Authorization", required = false) String auth,
       @RequestParam(value = "cell_id", required = false) String cellId, @RequestParam(value = "facility_id", required = false) String facilityId,
       @RequestParam(value = "jobs", required = false) String jobs, @RequestParam(value = "except", required = false) String except) {
-    if (!LeavingAccessController.hrCaller(secret, auth)) return answer(401, Map.of("error", "unauthorized"));
+    if (!LeavingAccessController.hrCaller(secret, auth) && !LeavingAccessController.hrCaller(asking, auth)) return answer(401, Map.of("error", "unauthorized"));
     List<String> codes = values(jobs, JOB), people = values(except, REF);
     if (codes == null || codes.isEmpty() || people == null || cellId == null || !REF.matcher(cellId).matches() || facilityId == null || !REF.matcher(facilityId).matches())
       return answer(400, Map.of("error", "invalid_request"));

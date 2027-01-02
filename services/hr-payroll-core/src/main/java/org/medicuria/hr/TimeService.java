@@ -23,8 +23,8 @@ import org.medicuria.hr.gate.GateProof;
 public class TimeService {
  private final Db db;
  /**
-  * The minimum rest is the governed facility setting min_rest_hours (two people, no shipped value). MEDICURIA_HR_MIN_REST_HOURS is optional: when set it
-  * is only a seed used until a value is approved. Without either, roster checks are refused with setting_not_approved.
+  * The minimum rest is the governed facility setting min_rest_hours (a change needs two people; 11 hours as shipped). MEDICURIA_HR_MIN_REST_HOURS is optional: when set it
+  * is a seed used instead of the shipped value until a value is approved.
   */
  @org.springframework.beans.factory.annotation.Autowired
  public TimeService(Db db,@org.springframework.beans.factory.annotation.Value("${medicuria.hr.min-rest-hours:#{null}}")Long restHours){
@@ -368,6 +368,8 @@ public class TimeService {
    if(s.isEmpty())throw new Violation("not_found");
    DepartmentService.requirePreparer(db,a,s.getFirst().get("departmentId"));
    if(!"DRAFT".equals(s.getFirst().get("status")))throw new Violation("invalid_transition");
+   // a request to swap keeps the shift it names, and requests are never deleted
+   if(!db.rows("SELECT 1 FROM medicuria_hr.roster_swap_requests WHERE shift_id=?",shiftId).isEmpty())throw new Violation("roster_conflict",List.of("SWAP_ASKED"));
    db.jdbc.update("DELETE FROM medicuria_hr.roster_shifts WHERE id=?",shiftId);
    db.audit(a,cmd,"ROSTER",(UUID)s.getFirst().get("rosterId"),"REMOVE_SHIFT","DRAFT","DRAFT",((Number)s.getFirst().get("version")).longValue(),m("shiftId",shiftId.toString()));
    return new Reply(200,m("removed",shiftId.toString()));
@@ -410,12 +412,23 @@ public class TimeService {
   Collections.sort(out);
   return out;
  }
+ /** People on the roster who cannot work the shift by now: on approved leave that day, or no longer active. The rule of addShift, asked again when the roster is sent and published. */
+ private List<String> absent(UUID rosterId){
+  return db.rows("SELECT DISTINCT CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE:' ELSE 'ON_APPROVED_LEAVE:' END||st.id AS problem FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.staff st ON st.id=s.staff_id "+
+   "WHERE s.roster_id=? AND (st.status<>'ACTIVE' OR EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' "+
+   "AND (s.starts_at AT TIME ZONE ?)::date BETWEEN l.from_date AND l.to_date)) ORDER BY 1",rosterId,db.zone().getId()).stream().map(x->(String)x.get("problem")).toList();
+ }
+ /** Everything that stops a roster from being sent or published. */
+ private List<String> blocking(UUID rosterId,Map<String,Object> ro){
+  List<String> out=new ArrayList<>(problems(rosterId,ro));out.addAll(absent(rosterId));
+  return out;
+ }
  /** The problems that would stop the roster from being submitted, without changing it. */
  public Map<String,Object> check(Actor a,UUID id){
   return db.scoped(a,()->{
    Map<String,Object> ro=roster(id);
    DepartmentService.requireRosterReader(db,a,ro.get("departmentId"));
-   List<String> p=problems(id,ro);
+   List<String> p=blocking(id,ro);
    return m("rosterId",id.toString(),"ok",p.isEmpty(),"problems",p,"vacancies",db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NULL",Long.class,id),
     "cover",coverShort(id,ro));
   });
@@ -464,7 +477,7 @@ public class TimeService {
    String as=DepartmentService.requirePreparer(db,a,ro.get("departmentId"));
    if(!"DRAFT".equals(ro.get("status")))throw new Violation("invalid_transition");
    DepartmentService.requireAssistantIfAsked(db,a,ro.get("departmentId"));
-   List<String> p=problems(id,ro);
+   List<String> p=blocking(id,ro);
    if(!p.isEmpty()){
     throw new Violation(codeFor(p),p);
    }
@@ -483,7 +496,7 @@ public class TimeService {
    if(alone&&!HrLimits.oneIsEnough(ro))throw new Violation("reviewer_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve()){
-    List<String> p=problems(id,ro);                        // re-checked at the moment of publication
+    List<String> p=blocking(id,ro);                        // re-checked at the moment of publication
     if(!p.isEmpty())throw new Violation(codeFor(p),p);
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_hr.rosters WHERE department_id=? AND period_start=? AND status='PUBLISHED' FOR UPDATE",ro.get("departmentId"),Date.valueOf((String)ro.get("periodStart")))){
      db.jdbc.update("UPDATE medicuria_hr.rosters SET status='SUPERSEDED',version=version+1 WHERE id=?",old.get("id"));
@@ -544,11 +557,17 @@ public class TimeService {
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    UUID shift=(UUID)x.get("shiftId");
    if(d.approve()){
+    if(!List.of("DRAFT","SUBMITTED","PUBLISHED").contains(ro.get("status")))throw new Violation("roster_conflict",List.of("ROSTER_REPLACED"));   // nobody works by a roster that was replaced or returned
     if(byHead&&!DepartmentService.inDepartment(db,x.get("colleagueStaffId"),ro.get("departmentId")))throw new Violation("roster_conflict",List.of("STAFF_NOT_IN_DEPARTMENT"));
     List<Map<String,Object>> sh=db.rows("SELECT staff_id,starts_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shift);
     if(sh.isEmpty()||!String.valueOf(x.get("staffId")).equals(String.valueOf(sh.getFirst().get("staffId"))))throw new Violation("invalid_transition");
     if(!db.rows("SELECT 1 FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id=? AND starts_at=(SELECT starts_at FROM medicuria_hr.roster_shifts WHERE id=?) AND id<>?",rosterId,x.get("colleagueStaffId"),shift,shift).isEmpty())
      throw new Violation("roster_conflict",List.of("OVERLAP:"+x.get("colleagueStaffId")));
+    // the colleague may have left or gone on leave since the request
+    if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND status='ACTIVE'",x.get("colleagueStaffId")).isEmpty())throw new Violation("roster_conflict",List.of("STAFF_NOT_ACTIVE"));
+    Date day=Date.valueOf(Instant.parse((String)sh.getFirst().get("startsAt")).atZone(db.zone()).toLocalDate());
+    if(!db.rows("SELECT 1 FROM medicuria_hr.leave_requests WHERE staff_id=? AND status='APPROVED' AND from_date<=? AND to_date>=?",x.get("colleagueStaffId"),day,day).isEmpty())
+     throw new Violation("roster_conflict",List.of("ON_APPROVED_LEAVE"));
     db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET staff_id=? WHERE id=?",x.get("colleagueStaffId"),shift);
     if("PUBLISHED".equals(ro.get("status"))){
      List<String> p=problems(rosterId,ro);
@@ -1303,6 +1322,8 @@ public class TimeService {
     f+" GROUP BY e.command_id,e.actor_id ORDER BY min(e.occurred_at) DESC,e.command_id LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
   });
  }
+ /** The same hours of the same person were already marked paid on an earlier version of the roster (shift s). The database refuses it too (V1593). */
+ private static final String OVERTIME_PAID_BEFORE="EXISTS(SELECT 1 FROM medicuria_hr.roster_shifts o WHERE o.staff_id=s.staff_id AND o.id<>s.id AND o.overtime_paid_at IS NOT NULL AND o.starts_at<s.ends_at AND o.ends_at>s.starts_at)";
  private static final Set<String> OVERTIME_STATUSES=Set.of("REQUESTED","AUTHORIZED");
  /**
   * Overtime: rostered shifts carrying the overtime flag. REQUESTED until a second person authorises it; {@code worked} is true once an
@@ -1325,8 +1346,8 @@ public class TimeService {
    String notMine="sh.staff_id NOT IN (SELECT me.id FROM medicuria_hr.self_staff() me)";
    return db.pageOf(db.rows("SELECT sh.id,sh.roster_id,r.status AS roster_status,sh.staff_id,s.staff_number,s.given_name,s.family_name,t.code AS template_code,sh.starts_at,sh.ends_at,"+
     "sh.overtime_worked_at,sh.overtime_paid_at,"+
-    "(?::boolean AND sh.overtime_authorized_at IS NOT NULL AND sh.overtime_worked_at IS NULL AND sh.ends_at<=? AND "+notMine+") AS may_mark_worked,"+
-    "(?::boolean AND sh.overtime_worked_at IS NOT NULL AND sh.overtime_paid_at IS NULL AND sh.overtime_authorized_by IS DISTINCT FROM ?::uuid AND "+notMine+") AS may_mark_paid,"+
+    "(?::boolean AND sh.overtime_authorized_at IS NOT NULL AND sh.overtime_worked_at IS NULL AND sh.ends_at<=? AND r.status='PUBLISHED' AND "+notMine+") AS may_mark_worked,"+
+    "(?::boolean AND sh.overtime_worked_at IS NOT NULL AND sh.overtime_paid_at IS NULL AND sh.overtime_authorized_by IS DISTINCT FROM ?::uuid AND r.status='PUBLISHED' AND NOT "+OVERTIME_PAID_BEFORE.replace("s.","sh.")+" AND "+notMine+") AS may_mark_paid,"+
     "CASE WHEN sh.overtime_authorized_by IS NULL THEN 'REQUESTED' ELSE 'AUTHORIZED' END AS status,sh.overtime_authorized_by,sh.overtime_authorized_at,"+
     "EXISTS(SELECT 1 FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=sh.staff_id AND ar.status='APPROVED' AND ar.clock_in<sh.ends_at "+
     "AND coalesce(ar.clock_out,ar.clock_in)>sh.starts_at) AS worked"+f+w+" ORDER BY sh.starts_at DESC,sh.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
@@ -1371,11 +1392,12 @@ public class TimeService {
  public Reply overtimeWorked(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.ATTENDANCE_CAPTURE);
   return db.command(a,cmd,"OVERTIME_WORKED|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT staff_id,overtime,overtime_authorized_at,overtime_worked_at,ends_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT s.staff_id,s.overtime,s.overtime_authorized_at,s.overtime_worked_at,s.ends_at,r.status AS roster_status FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s FOR SHARE OF r",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(!Boolean.TRUE.equals(x.get("overtime"))||x.get("overtimeAuthorizedAt")==null||x.get("overtimeWorkedAt")!=null)throw new Violation("invalid_transition");
    if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nobody says that their own overtime was worked
+   if(!"PUBLISHED".equals(x.get("rosterStatus")))throw new Violation("invalid_transition",List.of("ROSTER_NOT_IN_FORCE"));
    if(Instant.parse((String)x.get("endsAt")).isAfter(db.clock.instant()))throw new Violation("invalid_transition",List.of("SHIFT_NOT_ENDED"));
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_worked_at=clock_timestamp(),overtime_worked_by=? WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_WORKED","AUTHORISED","WORKED",1,m());
@@ -1386,12 +1408,14 @@ public class TimeService {
  public Reply overtimePaid(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"OVERTIME_PAID|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT staff_id,overtime_authorized_by,overtime_worked_at,overtime_paid_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT s.staff_id,s.overtime_authorized_by,s.overtime_worked_at,s.overtime_paid_at,r.status AS roster_status,"+OVERTIME_PAID_BEFORE+" AS paid_before FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF s FOR SHARE OF r",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(x.get("overtimeWorkedAt")==null||x.get("overtimePaidAt")!=null)throw new Violation("invalid_transition");
    if(a.id().equals(x.get("overtimeAuthorizedBy")))throw new Violation("approver_must_be_independent");
    if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor that it was paid
+   if(!"PUBLISHED".equals(x.get("rosterStatus")))throw new Violation("invalid_transition",List.of("ROSTER_NOT_IN_FORCE"));
+   if(Boolean.TRUE.equals(x.get("paidBefore")))throw new Violation("invalid_transition",List.of("OVERTIME_ALREADY_PAID"));
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_paid_at=clock_timestamp(),overtime_paid_by=? WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_PAID","WORKED","PAID",1,m());
    return new Reply(200,m("id",shiftId,"status","PAID"));

@@ -18,6 +18,7 @@ import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekF
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {SidePanel} from "./SidePanel";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {LabHeadMore,LabMore,type LabMoreItem} from "./LabMore";
 import {useLabRights} from "./LabViewer";
 
@@ -173,6 +174,7 @@ export function QualityControl({t}:{t:LabPageText}){
    // Not drawn: the plan is what "Controls run today" counts against. Only the person the service lets change it (canChangePlan) is offered it.
    ...(plan?.canChangePlan===true&&analyzers.length?[{key:"plan",icon:CalendarCheck,label:PLAN_WORDS[lang==="fr"?"fr":"en"].title,onClick:()=>{setPlanSaved(false);planAgain();setPlanning(true);}}]:[])]}/>
   {planning&&<QcPlanPanel t={t} plan={rows(plan?.plan)} analyzers={analyzers} onClose={()=>setPlanning(false)} onFailed={planAgain} onSaved={()=>{setPlanning(false);setSaved(false);setPlanSaved(true);}}/>}
+  <div className={css.bar}><span className={css.spacer}/><PrintListLink list="lab-controls" className={css.chip} label={["Print quality controls","Imprimer les contrôles"]}/><PrintListLink list="lab-control-plan" className={css.chip} label={["Print control plan","Imprimer le plan des contrôles"]}/></div>
   <Tiles values={tiles}/>
   {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);
@@ -324,8 +326,8 @@ export function Equipment({t}:{t:LabPageText}){
  return <div className={css.page}>
   {showRegister||!mayAdd?null:<LabHeadMore items={[{key:"register",icon:Plus,label:t.eqRegister,disabled:busy,onClick:register}]}/>}
   <Tiles values={tiles}/>
-  {showRegister&&<div className={css.bar}><span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button></div>}
+  <div className={css.bar}><span className={css.spacer}/><PrintListLink list="lab-analysers" className={css.chip} label={["Print analysers","Imprimer les automates"]}/>
+   {showRegister&&<button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button>}</div>
   {registering&&<div className={css.formBox} aria-label={t.eqRegister}>
    <h3 className={css.secTitle}>{t.eqRegister}</h3>
    <div className={css.formGrid}>

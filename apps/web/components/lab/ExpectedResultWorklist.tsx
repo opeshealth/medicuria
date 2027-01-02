@@ -15,6 +15,7 @@ import {staffName} from "../notes/use-staff-names";
 import {useStaffNames} from "./lab-kit";
 import {plainCode} from "./lab-text";
 import {uuidV4} from "../../lib/uuid";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 import css from "./lab-workspace.module.css";
 
 const copy={
@@ -130,6 +131,9 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
    <div aria-live="polite">{notice&&<p className={css.message} data-kind={notice==="saved"?"saved":"problem"} role="status">{t[notice]}</p>}</div>
    {stale&&<div role="alert"><StateMessage kind="unavailable" message={t.stale} action={<button type="button" className={css.secondary} onClick={()=>void load()}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
    <TabPanel idPrefix="lab-expected" tabKey={view} active>
+    <div className={css.rowActions}><PrintRowsButton lang={lang} className={css.secondary} disabled={!items.length} make={()=>({title:t.title,filters:[t[view]],
+     warnings:[(trail.length>0||items.length===PAGE)&&(lang==="fr"?"Cette feuille contient une page de la liste : il peut y en avoir d’autres.":"This sheet holds one page of the list: there may be more.")],cols:[t.patient,t.test,t.time,t.state],
+     rows:items.map(item=>[{text:patientName(item.patientId),strong:true},nameOf(item.testCode),item.dueAt?showTime(item.dueAt):t.notSet,{text:item.timing==="OVERDUE"?t.late:item.dueAt?t.onTime:t.noDue,alert:item.timing==="OVERDUE"}])})}/></div>
     {!items.length?<StateMessage kind="empty" message={t.empty}/>:<WorklistTable caption={t[view]} rows={items} rowKey={item=>item.itemId} rowTone={item=>item.timing==="OVERDUE"?"warning":undefined} columns={[
      {key:"patient",label:t.patient,render:item=>patientName(item.patientId)},
      {key:"test",label:t.test,render:item=>nameOf(item.testCode)},

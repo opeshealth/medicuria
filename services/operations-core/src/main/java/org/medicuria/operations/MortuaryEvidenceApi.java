@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.mortuary.api.MortuaryPaperReads;
 import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.operations.AuthorityEvidenceIssuer.*;
 
@@ -68,8 +69,7 @@ public class MortuaryEvidenceApi {
   */
  private static boolean releasePaperRenewed(JdbcTemplate jdbc,UUID decedent,UUID caseId,String action,String kind,long version,String external,String recipient){
   if(!("REVIEW_RELEASE".equals(action)&&"LEGAL_RELEASE".equals(kind))&&!("AUTHORIZE_RELEASE".equals(action)&&"RELEASE_AUTHORIZATION".equals(kind)))return false;
-  return recipient!=null&&jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.mortuary_authority_evidence WHERE case_id=? AND decedent_ref=? AND for_action=? AND proof_kind=? "+
-   "AND expected_version=? AND external_ref=? AND recipient_ref=?",Long.class,caseId,decedent,action,kind,version,external,recipient)>0;
+  return MortuaryPaperReads.issuedBefore(jdbc,caseId,decedent,action,kind,version,external,recipient);
  }
  /**
   * The mortuary audit and outbox. Each case version already has exactly one audit row (its own transition), and intake evidence precedes its case,

@@ -24,6 +24,7 @@ import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
+import {PrintRowsButton} from "../../drawn-support/PrintRowsButton";
 
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
@@ -149,7 +150,11 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
  if(!read.rows.length)return <p role="status">{t.none}</p>;
  const sel=read.rows.find(r=>r.id===openId)??null;
  const timelineOf=(r:IncidentRow):[string,string|null][]=>[[t.occurred,r.occurredAt??r.createdAt],[t.reported,r.createdAt],[t.reviewDue,r.reviewDueAt]];
- return <><div className="list-rows-wrap"><table className={listClass}>
+ const fr=lang==="fr",printed=read.rows,title=scope==="open"?(fr?"Incidents ouverts":"Open incident reports"):scope==="mine"?(fr?"Incidents que j’ai signalés":"Incidents reported by me"):(fr?"Incidents clos":"Closed incident reports");
+ return <><div className="cx-row"><PrintRowsButton lang={lang} make={()=>({title,cols:[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review],
+  rows:printed.map(r=>[incidentNo(r),{text:word(r.category,INCIDENT_CATEGORIES),strong:true,note:r.description},r.patientId?who[r.patientId.toLowerCase()]?.name??null:null,
+   {text:r.occurredAt??r.createdAt?showTime((r.occurredAt??r.createdAt) as string):null,note:r.place||null},word(r.severity,INCIDENT_SEVERITIES),stateLabel(r.status,lang)])})}/></div>
+ <div className="list-rows-wrap"><table className={listClass}>
   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>
   <tbody>{read.rows.map(r=><tr key={r.id} data-incident-id={r.id}>
    <td data-label={t.number}>{incidentNo(r)}</td>

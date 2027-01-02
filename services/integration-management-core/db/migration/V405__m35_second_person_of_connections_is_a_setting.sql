@@ -27,51 +27,51 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION medicuria_integration.second_person_stamp() FROM PUBLIC;
 -- The checks of V001 and V005 have no name of their own: they are found by what they say. This helper ends with the session.
-CREATE FUNCTION pg_temp.m35_drop_check(tbl regclass,says text) RETURNS void LANGUAGE plpgsql AS $f$
+CREATE FUNCTION pg_temp.m35_drop_check(tbl regclass,decides text,asks text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE one text;
 BEGIN
- SELECT conname INTO STRICT one FROM pg_constraint WHERE conrelid=tbl AND contype='c' AND pg_get_constraintdef(oid) ~ ('\m'||says||'\M');
+ SELECT conname INTO STRICT one FROM pg_constraint WHERE conrelid=tbl AND contype='c' AND pg_get_constraintdef(oid) ~ ('\m'||decides||' <> '||asks||'\M');
  EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I',tbl,one);
 END $f$;
 -- The names of the triggers run before the guards of the tables (order of the names).
 ALTER TABLE medicuria_integration.partners ADD COLUMN verified_alone_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_partners_verified_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.partners FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('partner_needs_second_person','verified_alone_allowed','VERIFIED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.partners','verified_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.partners','verified_by','created_by');
 ALTER TABLE medicuria_integration.partners ADD CONSTRAINT m35_partner_verified_by_other CHECK(verified_by IS NULL OR verified_by<>created_by OR verified_alone_allowed);
 ALTER TABLE medicuria_integration.partners ADD COLUMN enabled_alone_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_partners_enabled_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.partners FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('partner_needs_second_person','enabled_alone_allowed','ENABLED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.partners','enabled_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.partners','enabled_by','created_by');
 ALTER TABLE medicuria_integration.partners ADD CONSTRAINT m35_partner_enabled_by_other CHECK(enabled_by IS NULL OR enabled_by<>created_by OR enabled_alone_allowed);
 ALTER TABLE medicuria_integration.api_products ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_api_products_published_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.api_products FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('api_publish_needs_second_person','single_person_allowed','PUBLISHED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.api_products','published_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.api_products','published_by','created_by');
 ALTER TABLE medicuria_integration.api_products ADD CONSTRAINT m35_api_published_by_other CHECK(published_by IS NULL OR published_by<>created_by OR single_person_allowed);
 ALTER TABLE medicuria_integration.mapping_versions ADD COLUMN validated_alone_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_mapping_versions_validated_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.mapping_versions FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('mapping_needs_second_person','validated_alone_allowed','VALIDATED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.mapping_versions','validated_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.mapping_versions','validated_by','created_by');
 ALTER TABLE medicuria_integration.mapping_versions ADD CONSTRAINT m35_mapping_validated_by_other CHECK(validated_by IS NULL OR validated_by<>created_by OR validated_alone_allowed);
 ALTER TABLE medicuria_integration.mapping_versions ADD COLUMN approved_alone_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_mapping_versions_approved_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.mapping_versions FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('mapping_needs_second_person','approved_alone_allowed','APPROVED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.mapping_versions','approved_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.mapping_versions','approved_by','created_by');
 ALTER TABLE medicuria_integration.mapping_versions ADD CONSTRAINT m35_mapping_approved_by_other CHECK(approved_by IS NULL OR (approved_by<>created_by AND approved_by<>validated_by) OR approved_alone_allowed);
 ALTER TABLE medicuria_integration.messages ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_messages_accepted_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.messages FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('message_review_needs_second_person','single_person_allowed','ACCEPTED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.messages','reviewed_by <> received_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.messages','reviewed_by','received_by');
 ALTER TABLE medicuria_integration.messages ADD CONSTRAINT m35_message_reviewed_by_other CHECK(reviewed_by IS NULL OR reviewed_by<>received_by OR single_person_allowed);
 ALTER TABLE medicuria_integration.replay_requests ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_replay_requests_approved_pending_delivery_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.replay_requests FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('replay_review_needs_second_person','single_person_allowed','APPROVED_PENDING_DELIVERY,DENIED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.replay_requests','reviewed_by <> requested_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.replay_requests','reviewed_by','requested_by');
 ALTER TABLE medicuria_integration.replay_requests ADD CONSTRAINT m35_replay_reviewed_by_other CHECK(reviewed_by IS NULL OR reviewed_by<>requested_by OR single_person_allowed);
 ALTER TABLE medicuria_integration.event_types ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_event_types_active_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.event_types FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('event_type_needs_second_person','single_person_allowed','ACTIVE');
-SELECT pg_temp.m35_drop_check('medicuria_integration.event_types','activated_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.event_types','activated_by','created_by');
 ALTER TABLE medicuria_integration.event_types ADD CONSTRAINT m35_event_type_activated_by_other CHECK(activated_by IS NULL OR activated_by<>created_by OR single_person_allowed);
 ALTER TABLE medicuria_integration.event_types ADD COLUMN retired_alone_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_event_types_retired_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.event_types FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('event_type_needs_second_person','retired_alone_allowed','RETIRED');
 ALTER TABLE medicuria_integration.event_types ADD CONSTRAINT m35_event_type_retired_by_other CHECK(retired_by IS NULL OR retired_by<>created_by OR retired_alone_allowed) NOT VALID;
 ALTER TABLE medicuria_integration.dead_letters ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
 CREATE TRIGGER a_m35_dead_letters_resolved_stamp BEFORE INSERT OR UPDATE ON medicuria_integration.dead_letters FOR EACH ROW EXECUTE FUNCTION medicuria_integration.second_person_stamp('dead_letter_needs_second_person','single_person_allowed','RESOLVED');
-SELECT pg_temp.m35_drop_check('medicuria_integration.dead_letters','resolved_by <> created_by');
+SELECT pg_temp.m35_drop_check('medicuria_integration.dead_letters','resolved_by','created_by');
 ALTER TABLE medicuria_integration.dead_letters ADD CONSTRAINT m35_dead_letter_resolved_by_other CHECK(resolved_by IS NULL OR resolved_by<>created_by OR single_person_allowed);
 -- Two rules the service asked alone; the database now checks them for every new step.
 ALTER TABLE medicuria_integration.partners ADD CONSTRAINT m35_partner_enabled_by_third CHECK(enabled_by IS NULL OR verified_by IS NULL OR enabled_by<>verified_by OR enabled_alone_allowed) NOT VALID;

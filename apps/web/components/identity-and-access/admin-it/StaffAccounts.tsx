@@ -86,7 +86,8 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={prepares&&preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={st.phase!=="forbidden"&&<>{prepares&&preparesAccounts(role)&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}
+    <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,filters:[active&&(active===TO_GIVE?t("Waiting for a one-time password","En attente d’un mot de passe à usage unique"):accountState(lang,active as StaffAccount["state"]).text),q.trim()].filter(Boolean),table:table()},lang)}/></>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
@@ -112,8 +113,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
     {st.list&&all.length>=st.list.limit&&<p className="fnote">{t(`The latest ${st.list.limit} accounts are shown.`,`Les ${st.list.limit} derniers comptes sont affichés.`)}</p>}
    </>}
   </div>
-  <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
-   <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,table:table()},lang)}/></div>
+  <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/></div>
   {before.length>0&&<Card title={t("Accounts opened earlier","Comptes ouverts auparavant")}>
    <p className="fnote">{t("Opened with the older form or at installation. They keep working and open on their own record.","Ouverts avec l’ancien formulaire ou à l’installation. Ils continuent de fonctionner et s’ouvrent sur leur fiche.")}</p>
    <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{cols[0]}</th><th scope="col">{cols[2]}</th><th scope="col">{cols[5]}</th><th scope="col"><span className="visually-hidden">{t("Open","Ouvrir")}</span></th></tr></thead>

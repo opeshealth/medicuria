@@ -11,6 +11,7 @@ import {mayBeSaved} from "../../lib/answer-lost";
 import {showTime} from "../../lib/facility-profile";
 import {MARK_REASONS,reasonWords,type Lang} from "../../lib/restricted-records/words";
 import {Badge,Button,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {SubjectPicker} from "../privacy/SubjectPicker";
 import {usePatientLabel,useStaffLabel} from "../privacy/people";
 import styles from "../../app/workforce/privacy/privacy.module.css";
@@ -116,13 +117,14 @@ export function RestrictedRecords({lang}:{lang:Lang}){
  if(state!=="ready"||!list)return <StateMessage kind={state==="denied"?"denied":state==="error"?"error":"loading"} message={state==="denied"?t.denied:state==="error"?t.failed:t.loading} onRetry={state==="error"?()=>void refresh():undefined} lang={lang}/>;
  return <><Panel title={t.title} description={t.help+" "+(list.askReason?t.on(list.reasonHours):t.off)} action={<div className="button-row" data-head-actions="">
    <button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>{setNotice(null);setAdding(true);}}><LockKeyhole aria-hidden="true"/>{t.add}</button>
+   <PrintShownButton lang={lang} title={t.title} scope="section" warnings={[list.records.length>=list.listCap&&(lang==="fr"?"Seuls les "+list.records.length+" premiers ont été lus.":"Only the first "+list.records.length+" were read.")]}/>
    <Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button></div>}>
   <div className={styles.stack}>
    {notice&&!(adding&&!notice.ok)&&(notice.ok?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>:<FormError message={notice.text}/>)}
    <WorklistTable caption={t.title} columns={columns} rows={list.records} rowKey={r=>r.patientId} state={list.records.length?undefined:{kind:"empty",message:t.empty}}/>
   </div>
  </Panel>
- {open&&<Panel title={t.openedTitle+patientName(open.patient)} description={t.noReasonHelp}>
+ {open&&<Panel title={t.openedTitle+patientName(open.patient)} description={t.noReasonHelp} action={<PrintShownButton lang={lang} title={t.openedTitle+patientName(open.patient)} scope="section"/>}>
   <WorklistTable caption={t.openings} columns={opened} rows={open.rows??[]} rowKey={o=>o.openingId}
    state={open.failed?{kind:"error",message:t.openFailed}:open.rows===null?{kind:"loading",message:t.loading}:open.rows.length?undefined:{kind:"empty",message:t.none}}/>
  </Panel>}

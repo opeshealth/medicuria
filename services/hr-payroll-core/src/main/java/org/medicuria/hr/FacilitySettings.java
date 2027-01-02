@@ -11,15 +11,16 @@ import org.medicuria.hr.domain.StaffIds;
 
 /**
  * Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason.
- * A governed setting ({@link SettingSpec#twoPerson()}) has no shipped value: a change is only a proposal until a second, independent person approves it.
- * Until then the deployment value, when one is set, stands in as a seed; with neither, the action that needs it is refused with setting_not_approved.
+ * A governed setting ({@link SettingSpec#twoPerson()}) may have no shipped value (the severance percentages): a change is only a proposal until a second, independent person approves it.
+ * Until then the deployment value, when one is set, stands in as a seed, or else the standard value; with none of them, the action that needs it is refused with setting_not_approved.
  */
 @Service
 public class FacilitySettings {
  /** This list, the settings of people who leave ({@link LeavingSettings}), who decides ({@link DecisionRules}) and the second person and limits ({@link HrLimits}). */
  static final List<SettingSpec> SPECS=java.util.stream.Stream.concat(List.of(
   SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
-  SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24),
+  // 11 hours between two working days is the usual international rule (EU directive 2003/88, article 3). The hospital may choose another number.
+  SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",11,0,24),
   // Owner decision, 22 and 23 December 2026: a staff ID starts with the letters of the person's department (NUR-000127-5).
   SettingSpec.text("staff_id_department_letters","Letters of each department at the start of a new staff ID, for example EMERGENCY=EMG,RECEPTION=RCP. A department not listed uses the first three letters of its code; HOSPITAL alone gives everybody the hospital's letters","Lettres de chaque service au début d’un nouvel identifiant, par exemple EMERGENCY=EMG,RECEPTION=RCP. Un service absent de la liste prend les trois premières lettres de son code ; HOSPITAL seul donne à tous les lettres de l’hôpital",
    StaffIds.DEPARTMENT_LETTERS,4,4000,StaffIds.DEPARTMENT_LETTERS_PATTERN),
@@ -28,7 +29,7 @@ public class FacilitySettings {
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
   SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),
   SettingSpec.number("pay_day_reminder_days","Days before the pay day on which whoever prepares pay is reminded (0: never)","Jours avant le jour de paie où la personne qui prépare la paie reçoit un rappel (0 : jamais)",5,0,27),
-  SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay (not in use yet)","Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",20,1,31),
+  SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay","Dernier jour du mois où les changements entrent dans la paie du mois",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
   // Drawing 9 Leave settings (Entitlement and notice; Cover on duty). Defaults follow the drawing and Cameroon practice:
@@ -99,7 +100,6 @@ public class FacilitySettings {
   SettingSpec.number("irpp_yearly_allowance","Yearly allowance before income tax (IRPP)","Abattement annuel avant l’impôt sur le revenu (IRPP)",500000,0,100000000),
   SettingSpec.number("salary_tax_from_gross","Lowest monthly gross pay on which income tax and the housing fund are taken","Salaire brut mensuel à partir duquel l’impôt et le crédit foncier sont retenus",62000,0,100000000),
   SettingSpec.number("cac_on_irpp_bp","Council surtax (CAC), as a share of the income tax","Centimes additionnels communaux (CAC), en part de l’impôt sur le revenu",1000,0,10000),
-  SettingSpec.text("pay_currency","Payroll currency (ISO code) (not in use yet)","Devise de la paie (code ISO) (pas encore utilisé)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language","Langue du bulletin","BOTH",2,4,"EN|FR|BOTH"),
   SettingSpec.text("acct_salaries","Account for gross salaries (SYSCOHADA)","Compte des rémunérations brutes (SYSCOHADA)","661",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_employer_charges","Account for employer social charges (SYSCOHADA)","Compte des charges sociales patronales (SYSCOHADA)","664",2,10,"[0-9]{2,10}"),

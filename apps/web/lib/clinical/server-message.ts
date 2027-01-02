@@ -224,6 +224,7 @@ const KNOWN:Record<string,Pair>={
  substitute_override_not_permitted:p("This reason is not on the hospital’s list. Choose another reason.","Ce motif n’est pas dans la liste de l’hôpital. Choisissez un autre motif."),
  substitute_check_unavailable:p("The interaction check of the changed medicine could not be read, so nothing was released. Try again in a moment.","Le contrôle des interactions du médicament changé n’a pas pu être lu : rien n’a été libéré. Réessayez dans un instant."),
  maker_checker_denied:p("Another person must do this.","Une autre personne doit le faire."),
+ second_job_required:p("Your job does not take this decision here. Ask somebody with one of the jobs the hospital chose for it in the control panel.","Votre fonction ne prend pas cette décision ici. Demandez à une personne ayant l’une des fonctions choisies par l’hôpital dans le panneau de configuration."),
  second_person_required:p("Another person must do this.","Une autre personne doit le faire."),
  donor_not_eligible:p("This donor is outside the hospital’s age or haemoglobin limits.","Ce donneur est hors des limites d’âge ou d’hémoglobine de l’hôpital."),
  invalid_blood_donor:p("Check the donor's details: name, age, haemoglobin, telephone and bag number.","Vérifiez les données du donneur : nom, âge, hémoglobine, téléphone et numéro de poche."),

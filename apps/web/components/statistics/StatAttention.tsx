@@ -7,12 +7,16 @@ import {Check,CircleCheck,ClipboardPen,RefreshCw,Send,TriangleAlert,Undo2,X} fro
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {Badge,Button,Field,TabList,TabPanel,useConfirmDialog} from "../dashboards/kit";
-import {flatRows} from "../../lib/statistics/table.mjs";
+import {flatRows,reasonLabel} from "../../lib/statistics/table.mjs";
 import {createCorrection,createManualEntry,listCorrections,listManualEntries,resolveCorrection,reviewManualEntry} from "../../lib/statistics/reports";
 import type {Correction,ManualEntry} from "../../lib/statistics/reports";
 import type {Failure} from "../../lib/statistics/client";
 import type {FlatRow,Outstanding} from "../../lib/statistics/types";
 import {NotCapturedList} from "./FigureTable";
+import {ListPrint} from "./StatPrint";
+import type {ListPaper} from "./StatPrint";
+import type {Cell} from "../print/print-doc";
+import type {Key} from "./i18n";
 import {PeriodPicker,chosenRange} from "./PeriodPicker";
 import type {PeriodChoice} from "./PeriodPicker";
 import {useAreaData} from "./useAreaData";
@@ -249,7 +253,7 @@ function PaperRegisters({states,rows,list,range,prefill,onChanged}:{states:AreaS
 
 /** What needs attention: checks, corrections and paper registers. */
 function Body(){
- const {t,lang,today,zone,facility}=useStat();
+ const {t,lang,today,zone,facility,who}=useStat();
  const [tab,setTab]=useState<Tab>("checks");
  const [prefill,setPrefill]=useState<Prefill|null>(null);
  const [choice,setChoice]=useState<PeriodChoice>({preset:"thisMonth",from:"",to:""});
@@ -268,8 +272,28 @@ function Body(){
   {key:"paper" as const,label:t("att.tabPaper"),count:paper.data?paper.data.items.filter(m=>m.status==="ENTERED").length:undefined}
  ];
  const unread=(s:AreaState)=>s.phase==="failed"&&<Fail key={s.area} failure={s.failure} what={areaName(t,s.area)} onRetry={()=>data.retry(s.area)}/>;
+ // The open tab on paper. What could not be read is said on the paper too, so a short list is never taken for a complete one.
+ const paperOf=():ListPaper|null=>{
+  if(!range)return null;
+  const live=tab==="checks"||tab==="notCaptured"||tab==="outstanding",read=tab==="corrections"?corrections:paper;
+  if(live?data.loading:read.phase==="failed"||!read.data)return null;
+  const area=t("att.area"),indicator=t("att.indicator"),status=t("doc.status");
+  const [columns,body]:[string[],Cell[][]]=tab==="checks"?[[area,lang==="fr"?"Contrôle":"Check",status],data.states.flatMap(s=>s.phase!=="ready"?[]:s.data.quality.map((q):Cell[]=>
+    [areaName(t,s.area),lang==="fr"?q.fr:q.en,q.count>0?{text:t("att.records",{n:q.count}),tone:"attention"}:t("att.passed")]))]
+   :tab==="notCaptured"?[[area,indicator,t("nc.reason")],rows.filter(r=>r.status==="NOT_CAPTURED").map(r=>[areaName(t,r.area),r.indicator,reasonLabel(r.note,lang)])]
+   :tab==="outstanding"?[[area,indicator,t("paper.ward")],data.outstanding.map(o=>[areaName(t,o.area),lang==="fr"?o.indicatorLabel.fr:o.indicatorLabel.en,o.ward])]
+   :tab==="corrections"?[[indicator,area,t("att.issue"),t("att.owner"),t("att.raised"),status],(corrections.data?.items??[]).map(c=>[indicatorWords(rows,c.indicatorKey),areaName(t,c.area),c.issue,c.ownerService,who(c.raisedBy)+" · "+fmtTime(lang,c.raisedAt),t(("status."+c.status) as Key)])]
+   :[[indicator,area,t("doc.period"),t("paper.register"),t("paper.value"),status],(paper.data?.items??[]).map(m=>[indicatorWords(rows,m.indicatorKey),areaName(t,m.area)+" · "+breakdownWords(t,m.breakdown),periodWords(m.periodStart,m.periodEnd),m.registerName+(m.service?" · "+m.service:""),
+     m.coverage==="PARTIAL"?{text:m.value,note:t("paper.partial")}:m.value,t(("status."+m.status) as Key)])];
+  if(body.length===0)return null;
+  const total=live?body.length:read.data?.total??body.length;
+  const unreadAreas=[...data.failed.filter(s=>!isOff(s.failure)).map(s=>areaName(t,s.area)),...(tab==="outstanding"&&data.paperFailure?[t("att.paperUnread")]:[])];
+  return {title:t("title.attention")+" · "+tabs.find(x=>x.key===tab)!.label,period:tab==="corrections"?null:periodWords(range.from,range.to),
+   warnings:[...(live&&unreadAreas.length>0?[(lang==="fr"?"Non lu, absent de cette liste : ":"Could not be read, not in this list: ")+unreadAreas.join(", ")]:[]),
+    ...(total>body.length?[lang==="fr"?`${body.length} lignes sur ${total}`:`${body.length} of ${total} rows`]:[])],sections:[{type:"table",columns,rows:body}]};
+ };
  return <>
-  <PageHead title="title.attention" intro="intro.attention"/>
+  <PageHead title="title.attention" intro="intro.attention"><ListPrint paper={paperOf()}/></PageHead>
   <Announce>{!range?"":data.loading?t("state.loading"):rows.length===0?t("state.noFigures"):data.failed.length>0?t("state.someUnread",{n:data.failed.length}):t("state.figuresReady",{n:rows.length})}</Announce>
   <Section id="att-period" title={t("period.title")}><PeriodPicker id="att-period-pick" value={choice} onChange={setChoice}/></Section>
   <TabList tabs={tabs} active={tab} onChange={setTab} label={t("title.attention")} idPrefix="att" className={styles.statTabs}/>

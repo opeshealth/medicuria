@@ -5,6 +5,7 @@
 import type {Bi,Cell,Col,Lang,Section,Sheet} from "../../components/print-lists/types.ts";
 import {facilityDay,showDateTime} from "../facility-format.ts";
 import {formatMinor} from "../billing-and-cashier/format.ts";
+import {currencyNameNow} from "../currency-words.ts";
 import {decimalsFor,decimalsFromCurrencyList} from "../billing-and-cashier/amount.ts";
 
 /** How the hospital writes dates, and its time zone. now is the moment of the read. */
@@ -55,13 +56,15 @@ export function amount(lang:Lang,minor:number|null|undefined,currency:string,cur
  return formatMinor(Math.round(minor),d,"",lang);
 }
 /** The amount heading carries the currency when there is one; with several, each amount carries its own. */
-const priceCol=(currencies:string[]):Col=>({label:currencies.length===1?["Price ("+currencies[0]+")","Prix ("+currencies[0]+")"]:["Price","Prix"],align:"right",nowrap:true,width:"17%"});
+const priceCol=(currencies:string[]):Col=>({label:currencies.length===1?["Price ("+currencyNameNow(currencies[0],"en")+")","Prix ("+currencyNameNow(currencies[0],"fr")+")"]:["Price","Prix"],align:"right",nowrap:true,width:"17%"});
+
+const noPrice=(lang:Lang):Cell=>({text:at(lang,["No price","Sans prix"]),tone:"danger"});
 
 export function examSheet(lang:Lang,f:Fmt,exams:Exam[],prices:Price[]|null,currencies:unknown):Sheet{
  const money=[...new Set((prices??[]).map(p=>p.currency))],priced=new Map<string,Set<string>>();
  for(const p of prices??[]){
   const a=amount(lang,p.unitPriceMinor,p.currency,currencies);if(a===null)continue;
-  for(const code of p.sourceCodes??[]){const s=priced.get(code)??new Set<string>();s.add(money.length===1?a:a+" "+p.currency);priced.set(code,s);}
+  for(const code of p.sourceCodes??[]){const s=priced.get(code)??new Set<string>();s.add(money.length===1?a:a+" "+currencyNameNow(p.currency,lang));priced.set(code,s);}
  }
  const shown=prices!==null&&exams.some(e=>priced.has(e.refCode));
  const rows=[...exams].sort((a,b)=>alpha(lang)(named(lang,a.examEn,a.examFr),named(lang,b.examEn,b.examFr)));
@@ -69,9 +72,9 @@ export function examSheet(lang:Lang,f:Fmt,exams:Exam[],prices:Price[]|null,curre
  const notes:string[]=[];
  if(prices===null)notes.push(at(lang,["Prices could not be read for your job: they are not on this list.","Les prix n’ont pas pu être lus pour votre poste : ils ne figurent pas sur cette liste."]));
  else if(!shown&&exams.length)notes.push(at(lang,["No price is linked to these examinations yet. See the imaging price list.","Aucun prix n’est encore lié à ces examens. Voir la liste des prix de l’imagerie."]));
- const cols:Col[]=[{label:["Examination","Examen"]},{label:["Name in French","Nom en anglais"],width:shown?"38%":"46%"},...(shown?[priceCol(money)]:[])];
- const sections=grouped(lang,rows,kind,k=>at(lang,MODALITY[k]??OTHER_EXAMS),Object.keys(MODALITY),e=>[named(lang,e.examEn,e.examFr),other(lang,e.examEn,e.examFr),
-  ...(shown?[priced.has(e.refCode)?[...priced.get(e.refCode)!].join(" / "):null]:[])]);
+ const cols:Col[]=[{label:["Code","Code"],width:"12%",nowrap:true},{label:["Examination","Examen"]},{label:["Name in French","Nom en anglais"],width:shown?"33%":"41%"},...(shown?[priceCol(money)]:[])];
+ const sections=grouped(lang,rows,kind,k=>at(lang,MODALITY[k]??OTHER_EXAMS),Object.keys(MODALITY),e=>[e.refCode||null,named(lang,e.examEn,e.examFr),other(lang,e.examEn,e.examFr),
+  ...(shown?[priced.has(e.refCode)?[...priced.get(e.refCode)!].join(" / "):noPrice(lang)]:[])]);
  return {cols,sections,notes,facts:[[at(lang,["What it covers","Contenu"]),at(lang,["Examinations this hospital offers","Examens proposés par cet hôpital"])],[at(lang,DATE),plainDay(today(f),f)??""],
   [at(lang,["Number of examinations","Nombre d’examens"]),String(exams.length)],[at(lang,["Types of examination","Types d’examen"]),String(sections.length)]]};
 }
@@ -80,11 +83,11 @@ export function imagingPriceSheet(lang:Lang,f:Fmt,prices:Price[],currencies:unkn
  const money=[...new Set(prices.map(p=>p.currency))],taxed=prices.some(p=>typeof p.taxRateBp==="number"&&p.taxRateBp>0);
  const rows=[...prices].sort((a,b)=>alpha(lang)(named(lang,a.description,a.descriptionFr),named(lang,b.description,b.descriptionFr))).map(p=>{
   const a=amount(lang,p.unitPriceMinor,p.currency,currencies);
-  return [p.chargeCode,named(lang,p.description,p.descriptionFr),a===null?null:money.length===1?a:a+" "+p.currency,
+  return [p.chargeCode,named(lang,p.description,p.descriptionFr),a===null?noPrice(lang):money.length===1?a:a+" "+currencyNameNow(p.currency,lang),
    ...(taxed?[typeof p.taxRateBp==="number"?new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:2}).format(p.taxRateBp/100)+" %":null]:[]),dayOf(p.effectiveFrom,f)] as Cell[];});
  return {cols:[{label:["Code","Code"],width:"14%",nowrap:true},{label:["Examination","Examen"]},priceCol(money),...(taxed?[{label:["Tax","Taxe"],align:"right",nowrap:true,width:"10%"} as Col]:[]),{label:["In force since","En vigueur depuis"],width:"16%",nowrap:true}],
   sections:[{rows}],facts:[[at(lang,["What it covers","Contenu"]),at(lang,["Imaging prices in force","Prix de l’imagerie en vigueur"])],[at(lang,DATE),plainDay(today(f),f)??""],
-   [at(lang,["Number of prices","Nombre de prix"]),String(prices.length)],[at(lang,["Currency","Monnaie"]),money.join(", ")]],
+   [at(lang,["Number of prices","Nombre de prix"]),String(prices.length)],[at(lang,["Currency","Monnaie"]),money.map(c=>currencyNameNow(c,lang)).join(", ")]],
   notes:taxed?[at(lang,["Prices are shown before tax.","Les prix sont indiqués hors taxe."])]:[]};
 }
 
@@ -99,7 +102,7 @@ export function machineSheet(lang:Lang,f:Fmt,machines:Machine[]):Sheet{
  return {cols:[{label:["Machine","Appareil"]},{label:["Type","Type"],width:"14%"},{label:["Model","Modèle"],width:"17%"},{label:["Serial number","Numéro de série"],width:"15%"},{label:["Next service","Prochain entretien"],width:"16%"},{label:["State","État"],width:"14%",nowrap:true}],
   sections,facts:[[at(lang,["Rooms","Salles"]),String(sections.length)],[at(lang,["Machines","Appareils"]),String(machines.length)],
    [at(lang,["In service","En service"]),String(count("IN_SERVICE"))],[at(lang,["Restricted use","Usage limité"]),String(count("RESTRICTED"))],
-   [at(lang,["Out of service","Hors service"]),String(count("OUT_OF_SERVICE"))],[at(lang,DATE),plainDay(now,f)??""]],notes:machines.length>=200?[cut(lang,200)]:[]};
+   [at(lang,["Out of service","Hors service"]),String(count("OUT_OF_SERVICE"))],[at(lang,DATE),plainDay(now,f)??""]],alerts:machines.length>=200?[cut(lang,200)]:[]};
 }
 
 export type ConfigItem={configKey:string;status:string;content:Record<string,unknown>|null};
@@ -131,7 +134,7 @@ export function imagingStockSheet(lang:Lang,f:Fmt,items:StockItem[]):Sheet{
  return {cols:[{label:["Item","Article"]},{label:["Batch","Lot"],width:"16%"},{label:["Expiry","Péremption"],width:"13%",nowrap:true},{label:["In stock","En stock"],width:"11%",align:"right"},{label:["Minimum","Minimum"],width:"11%",align:"right"},{label:["State","État"],width:"14%",nowrap:true}],
   sections:grouped(lang,rows,i=>i.kind,k=>at(lang,KIND[k]??["Other","Autres"]),Object.keys(KIND),i=>[i.name,i.lot,plainDay(i.expiryDate,f),i.onHand,i.minimum,state(i)]),
   facts:[[at(lang,LINES),String(items.length)],[at(lang,DATE),plainDay(now,f)??""],[at(lang,["At or below the minimum","Au minimum ou en dessous"]),String(items.filter(i=>i.onHand<=i.minimum).length)],
-   [at(lang,["Expired","Périmés"]),String(items.filter(expired).length)]],notes:items.length>=200?[cut(lang,200)]:[]};
+   [at(lang,["Expired","Périmés"]),String(items.filter(expired).length)]],alerts:items.length>=200?[cut(lang,200)]:[]};
 }
 
 // ---- blood bank ----------------------------------------------------------------------------------------------------------------------------------------
@@ -183,7 +186,7 @@ export function procedureSheet(lang:Lang,f:Fmt,entries:TheatreEntry[]):Sheet{
  const all=entries.filter(e=>e.kind==="PROCEDURE"),used=all.filter(e=>e.status==="ACTIVE").sort((a,b)=>alpha(lang)(named(lang,a.labelEn,a.labelFr),named(lang,b.labelEn,b.labelFr)));
  return {cols:[{label:["Procedure","Intervention"]},{label:["Name in French","Nom en anglais"],width:"33%"},{label:["Side to be marked","Côté à marquer"],width:"14%"},{label:["Usual time","Durée habituelle"],width:"14%",align:"right",nowrap:true}],
   sections:[{rows:used.map(e=>[named(lang,e.labelEn,e.labelFr),other(lang,e.labelEn,e.labelFr),e.requiresLaterality?at(lang,["Yes","Oui"]):at(lang,["No","Non"]),typeof e.usualMinutes==="number"?e.usualMinutes+" min":null])}],
-  facts:[[at(lang,["Procedures in use","Interventions en usage"]),String(used.length)],[at(lang,DATE),plainDay(today(f),f)??""],waiting(lang,all)],notes:all.length>=500?[cut(lang,500)]:[]};
+  facts:[[at(lang,["Procedures in use","Interventions en usage"]),String(used.length)],[at(lang,DATE),plainDay(today(f),f)??""],waiting(lang,all)],alerts:all.length>=500?[cut(lang,500)]:[]};
 }
 export function theatreRoomSheet(lang:Lang,f:Fmt,entries:TheatreEntry[]):Sheet{
  const all=entries.filter(e=>e.kind==="ROOM"),rank=["ACTIVE","DRAFT","RETIRED"];
@@ -191,7 +194,7 @@ export function theatreRoomSheet(lang:Lang,f:Fmt,entries:TheatreEntry[]):Sheet{
  const rows=[...all].sort((a,b)=>rank.indexOf(a.status)-rank.indexOf(b.status)||alpha(lang)(named(lang,a.labelEn,a.labelFr),named(lang,b.labelEn,b.labelFr)));
  return {cols:[{label:["Theatre room","Salle d’opération"]},{label:["Name in French","Nom en anglais"],width:"36%"},{label:["State","État"],width:"24%"}],
   sections:[{rows:rows.map(e=>[named(lang,e.labelEn,e.labelFr),other(lang,e.labelEn,e.labelFr),state(e.status)])}],
-  facts:[[at(lang,["Rooms in use","Salles en usage"]),String(all.filter(e=>e.status==="ACTIVE").length)],[at(lang,DATE),plainDay(today(f),f)??""]],notes:all.length>=500?[cut(lang,500)]:[]};
+  facts:[[at(lang,["Rooms in use","Salles en usage"]),String(all.filter(e=>e.status==="ACTIVE").length)],[at(lang,DATE),plainDay(today(f),f)??""]],alerts:all.length>=500?[cut(lang,500)]:[]};
 }
 
 export type TheatreCase={caseId:string;patientRef:string;procedureCode:string;laterality:string;surgeonId:string|null;priority:string;roomCode:string|null;scheduledStart:string|null;scheduledEnd:string|null;state:string};

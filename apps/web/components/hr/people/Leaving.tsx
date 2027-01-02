@@ -4,7 +4,7 @@
  * staff file. Every right and every rule is the HR service's; this file shows its answer and never says "closed" before the sign-in
  * service has confirmed it.
  */
-import {Ban,Check,CircleCheck,ClipboardList,DoorOpen,FolderOpen,KeyRound,RefreshCw,Siren,UserMinus,X} from "lucide-react";
+import {Ban,Check,CircleCheck,ClipboardList,DoorOpen,FolderOpen,KeyRound,Printer,RefreshCw,Siren,UserMinus,X} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {call,newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {accessProblem,daysLeft,hospitalMoment,LEAVING_ACCESS,LEAVING_REASONS,LEAVING_STATUS,LEAVING_STEPS,leavingListPath,leavingPath,leavingRefusal,OPEN_WORK,openWorkRemains,openWorkUrl,parseOpenWork,type OpenWork,type LeavingAccess,type LeavingCase,type LeavingRow,type LeavingStep} from "../../../lib/hr/people/leaving";
@@ -84,13 +84,27 @@ export function StaffLeaving({staffId,name,number,ended}:{staffId:string;name:st
 // ------------------------------------------------------------------ the list
 export function LeavingListPage({profile}:{profile?:string|null}){return <PeopleFrame profile={profile}><LeavingList/></PeopleFrame>;}
 function LeavingList(){
- const {t,lang}=usePeople();const fr=lang==="fr";const zone=useFacilityProfile().timeZone??"";
+ const {t,lang,openPreview,fail}=usePeople();const fr=lang==="fr";const zone=useFacilityProfile().timeZone??"";const [printing,setPrinting]=useState(false);
  const [status,setStatus]=useState("OPEN");const [page,setPage]=useState(0);
  const [st,again]=useRead<{items:LeavingRow[];total:number}>("leavings",{status,page,size:SIZE});
  const today=new Date().toLocaleDateString("en-CA",{timeZone:zone||"UTC"});
  const when=(x:LeavingRow)=>{const n=daysLeft(x.lastDay,today);return status!=="OPEN"?"":n<0?t("the last day has passed","le dernier jour est passé"):n===0?t("today","aujourd’hui"):n===1?t("tomorrow","demain"):t(`in ${n} days`,`dans ${n} jours`);};
+ const said=(w:readonly unknown[]|undefined,code:string)=>w?String(w[fr?1:0]):code;
+ /** Every page of the list that is open, on the list paper. */
+ const print=async()=>{
+  setPrinting(true);const all:LeavingRow[]=[];let total=0;
+  for(let p=0;p<40;p++){
+   const r=await call<{items:LeavingRow[];total:number}>("GET","leavings",{query:{status,page:p,size:SIZE}});
+   if(!r.ok){setPrinting(false);fail(t("The list could not be read, so nothing was printed.","La liste n’a pas pu être lue : rien n’a été imprimé."));return;}
+   all.push(...r.data.items);total=r.data.total;if(!r.data.items.length||all.length>=total)break;
+  }
+  setPrinting(false);const name=t("People leaving","Départs du personnel");
+  openPreview({name,no:status==="OPEN"?t("Leaving soon","Départs à venir"):t("Finished","Terminés"),title:name,body:<><table><thead><tr>{[t("Person","Personne"),t("Job","Poste"),t("Department","Service"),t("Last working day","Dernier jour"),t("Reason","Motif"),t("Status","Statut"),t("Steps","Étapes"),t("Sign-in","Connexion")].map(h=><th key={h}>{h}</th>)}</tr></thead>
+   <tbody>{all.map(x=><tr key={x.id}><td>{nameOf(x)}</td><td>{jobTitle(x.positionTitle,lang)}</td><td>{departmentName(x.department,lang)}</td><td>{fmtDate(x.lastDay,lang)}</td><td>{reasonWord(x.reasonKind,fr)}</td><td>{said(LEAVING_STATUS[x.status],x.status)}</td><td>{`${x.stepsDone} / ${x.stepsRequired}`}</td><td>{said(LEAVING_ACCESS[x.access.state]??LEAVING_ACCESS.OPEN,x.access.state)}</td></tr>)}</tbody></table>
+   <p>{all.length<total?t(`This list is not complete: ${all.length} of ${total} are printed.`,`Cette liste n’est pas complète : ${all.length} sur ${total} sont imprimés.`):t(`Total: ${total}`,`Total : ${total}`)}</p></>});
+ };
  return <div className="cx">
-  <DwHead title={t("People leaving","Départs du personnel")} sub={t("Last working day, steps to finish and sign-in of each person.","Dernier jour, étapes à terminer et accès de chaque personne.")} icon={UserMinus}/>
+  <DwHead title={t("People leaving","Départs du personnel")} acts={<Btn label={t("Print list","Imprimer la liste")} icon={Printer} disabled={printing||st.phase!=="ready"||!st.data.items.length} title={t("Nothing to print","Rien à imprimer")} onClick={()=>void print()}/>} sub={t("Last working day, steps to finish and sign-in of each person.","Dernier jour, étapes à terminer et accès de chaque personne.")} icon={UserMinus}/>
   <DwChips label={t("Show","Afficher")} value={status} onChange={k=>{setStatus(k);setPage(0);}} chips={[{key:"OPEN",label:t("Leaving soon","Départs à venir")},{key:"FINISHED",label:t("Finished","Terminés")}]}/>
   <DwCard label={t("People leaving","Départs du personnel")}>
    {st.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:st.phase==="failed"?<Unread failure={st.failure} again={again}/>:st.data.items.length===0?<DwEmpty>{t("Nobody in this list.","Personne dans cette liste.")}</DwEmpty>:<>

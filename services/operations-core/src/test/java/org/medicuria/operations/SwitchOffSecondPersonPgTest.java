@@ -79,10 +79,10 @@ final class SwitchOffSecondPersonPgTest {
   assertEquals(0,value(s.change(administrator(),"M22","recall_close_releases_stock",to(1,0)),"recall_close_releases_stock"),"here on is the loose value");
   // PostgreSQL refuses each of them without the approval, also past the service.
   var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(ds()));
-  for(String[] x:new String[][]{{"M29",app,"\"https://other.example.invalid/a.apk\""},{"M21","supplier_payment_separate_people","0"},{"M22","request_receipt_by_other_required","0"},{"M22","recall_close_releases_stock","1"},{"M14","theatre_exception_before_confirmation","1"}}){
+  for(String[] x:new String[][]{{"M29",app,"\"https://other.example.invalid/a.apk\""},{"M21","supplier_payment_separate_people","0"},{"M22","request_receipt_by_other_required","0"},{"M22","recall_close_releases_stock","1"},{"M14","cssd_failed_biological_test_stops_steriliser","0"},{"M14","theatre_exception_before_confirmation","1"}}){
    var e=assertThrows(org.springframework.dao.DataAccessException.class,()->tx.executeWithoutResult(t->{var q=new JdbcTemplate(ds());
     q.queryForList("SELECT set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)",cell.toString(),facility.toString());
-    if("M14".equals(x[0]))q.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,'0'::jsonb,?)",cell,facility,x[0],x[1],maker);
+    if("theatre_exception_before_confirmation".equals(x[1]))q.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,'0'::jsonb,?)",cell,facility,x[0],x[1],maker);
     q.update("INSERT INTO medicuria_operations.facility_settings AS f(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?) "+
      "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=f.version+1,updated_by=EXCLUDED.updated_by",cell,facility,x[0],x[1],x[2],maker);}),x[1]);
    assertTrue(e.getMessage().contains("switch_off_needs_second_person"),x[1]+" "+e.getMessage());

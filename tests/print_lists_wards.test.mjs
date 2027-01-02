@@ -24,8 +24,9 @@ const people=new Map([[id(50),{patientId:id(50),legalName:"Ngo Bassa Marie",date
 test("wards: French order, every bed counted, a missing number stays empty",()=>{
  const s=w.wardsSheet(wards,"fr",c);clean(s);
  assert.deepEqual(heads(s,"fr"),["Service","Numéro","Étage et aile","Lits","Occupés","Libres","Hors service"]);
- assert.deepEqual(words(s),[[["Éveil","W1","Étage 2, Aile East",6,1,"4",1],["Pédiatrie",null,null,2,2,"0",0]]]);
- assert.equal(s.sections[0].rows[1][5].tone,"danger");
+ assert.deepEqual(words(s),[[["Éveil","W1","Étage 2, Aile East",6,1,4,"1"],["Pédiatrie",null,null,2,2,"0",0]]]);
+ assert.equal(s.sections[0].rows[1][5].tone,"high");assert.equal(s.sections[0].rows[0][6].tone,"danger");assert.equal(s.alerts,undefined);
+ assert.match(w.wardsSheet([{...wards[0],bedsInService:0}],"en",c).alerts[0],/No bed is recorded in: Pédiatrie/);
  assert.deepEqual(s.facts[0],["Situation au","23/12/2026 11:00"]);assert.equal(s.facts[2][1],"8");
 });
 test("beds: grouped by ward, natural order, each state in words with its colour",()=>{
@@ -54,10 +55,10 @@ test("movements of a day: hospital's day, words for each outcome, what is missin
  const s=w.movementsSheet("2026-12-23",boards,{items:[o({}),o({outcome:"LEFT_AGAINST_ADVICE",confirmedAt:"2026-12-22T23:10:00Z"}),o({confirmedAt:"2026-12-22T22:50:00Z"})],truncated:false},people,"en",c);clean(s);
  assert.deepEqual(words(s)[0],[["09:15",null,null,null,"Pédiatrie, A1","In the bed"]]);
  assert.deepEqual(words(s)[1].map(r=>[r[0],r[5]]),[["00:10","Left against advice"],["08:00","Discharged"]]);
- assert.ok(!s.notes.some(n=>/not complete/.test(n)));
- assert.ok(w.movementsSheet("2026-12-23",boards,{items:[o({})],truncated:true},people,"en",c).notes.some(n=>/not complete/.test(n)));
+ assert.ok(!s.alerts?.some(n=>/not complete/.test(n)));
+ assert.ok(w.movementsSheet("2026-12-23",boards,{items:[o({})],truncated:true},people,"en",c).alerts?.some(n=>/not complete/.test(n)));
  const old=w.movementsSheet("2026-01-02",boards,null,people,"fr",c);
- assert.equal(old.facts[2][1],"","an unread count is never printed as 0");assert.ok(old.notes.some(n=>/90 derniers jours/.test(n)));
+ assert.equal(old.facts[2][1],"","an unread count is never printed as 0");assert.ok(old.alerts.some(n=>/90 derniers jours/.test(n)));
  assert.equal(w.daysBack("2026-12-23",c,new Date("2026-12-22T23:00:00Z")),1);
  assert.equal(w.daysBack("2026-12-21",c,new Date("2026-12-20T23:00:00Z")),3);
  assert.equal(w.daysBack("2026-01-02",c,new Date("2026-01-01T23:00:00Z")),null);
@@ -74,6 +75,8 @@ test("consultation rooms: staff in words, no code of the poster, doors only when
  assert.deepEqual(words(s),[[["Salle 2","Outpatients","3B","B, 2","Dr Eyenga (médecin)","En service"],["Salle 1",null,null,null,null,"Fermé"]]]);
  assert.doesNotMatch(JSON.stringify(s),/SECRETQR|DOCTOR/);
  const r=w.pointsSheet(points,null,"en",c);clean(r);assert.equal(r.cols.length,4);assert.equal(r.notes.length,1);
+ const gap=w.pointsSheet([{pointId:id(9),nameEn:"Room 9",department:"",active:true,staff:[]}],null,"en",c);clean(gap);
+ assert.deepEqual(gap.sections[0].rows[0].slice(1,3),[{text:"No department",tone:"danger"},{text:"Nobody named",tone:"high"}]);
 });
 test("appointments: by clinic and time, no reason, a job without names is told so",()=>{
  const a=(n,x)=>({appointmentId:id(n),status:"CONFIRMED",version:1,patientRef:id(50),startsAt:"2026-12-23T08:00:00Z",endsAt:"2026-12-23T08:30:00Z",resourceCode:"CL1",resourceNameEn:"Eye clinic",resourceNameFr:"Ophtalmologie",reason:"PRIVATE",visitType:"FOLLOW_UP",...x});
@@ -83,7 +86,7 @@ test("appointments: by clinic and time, no reason, a job without names is told s
  assert.deepEqual(words(s)[0],[["09:00 – 09:30","Ngo Bassa Marie","Féminin","Suivi","Confirmé"],["10:00","Ngo Bassa Marie","Féminin","Suivi","Absent(e)"]]);
  assert.doesNotMatch(JSON.stringify(s),/PRIVATE|NO_SHOW/);
  const r=w.appointmentsSheet("2026-12-23",list.map(({patientRef,...x})=>x),false,new Map(),"en",c);
- assert.equal(words(r)[0][0][1],null);assert.equal(r.notes.length,2);
+ assert.equal(words(r)[0][0][1],null);assert.equal(r.notes.length+r.alerts.length,2);
 });
 test("birth register: the chosen month in the hospital's days, unknown figures stay empty, a cut register says so",()=>{
  const b=(n,x)=>({birthId:id(n),labourId:id(n),motherPatientId:id(50),bornAt:"2026-12-05T10:00:00Z",mode:"CAESAREAN",outcome:"LIVE_BIRTH",babySex:"M",weightGrams:3200,apgar1:8,apgar5:9,bloodLossMl:null,babyRecordNo:"NB-1",notified:false,...x});
@@ -91,8 +94,8 @@ test("birth register: the chosen month in the hospital's days, unknown figures s
  assert.deepEqual(words(s)[0][1],["05/12/2026 11:00","Ngo Bassa Marie","Césarienne","Né vivant","Masculin",3200,"8 / 9",null,"NB-1","Pas encore"]);
  assert.equal(words(s)[0].length,2);assert.equal(words(s)[0][0][6],null);assert.equal(s.notes.length,0);
  const many=Array.from({length:200},(_,i)=>b(i+1,{}));
- assert.match(w.birthsSheet("2026-12",many,people,"en",c).notes[0],/not complete/);
- assert.equal(w.birthsSheet("2027-01",many,people,"en",c).notes.length,0,"the read reaches back past that month");
+ assert.match(w.birthsSheet("2026-12",many,people,"en",c).alerts[0],/not complete/);
+ assert.equal(w.birthsSheet("2027-01",many,people,"en",c).alerts,undefined,"the read reaches back past that month");
 });
 test("12-hour clock and other date orders follow the hospital's profile",()=>{
  assert.equal(w.momentOf("2026-12-23T13:05:00Z",{...c,timeFormat:"12H",dateFormat:"YYYY-MM-DD"}),"2026-12-23 2:05 PM");

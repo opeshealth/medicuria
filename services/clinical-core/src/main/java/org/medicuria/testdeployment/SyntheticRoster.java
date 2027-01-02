@@ -137,7 +137,9 @@ public final class SyntheticRoster implements TrustedSessionAdmission.FencedPriv
   if(g.revoked())return Optional.empty();
   Set<UUID> patients=g.patients();
   if(facilityScope&&directory!=null&&!patients.isEmpty()){
-   Set<UUID> all=new HashSet<>(patients);all.addAll(registered(i));patients=all;
+   // The registry's own list is shared by all requests; it is copied only when the file names a patient it does not hold.
+   Set<UUID> registered=registered(i);
+   if(registered.containsAll(patients))patients=registered;else{Set<UUID> all=new HashSet<>(registered);all.addAll(patients);patients=all;}
   }else patients=withEmergency(key,patients);
   return Optional.of(new TrustedSessionAdmission.Privileges(g.capabilities(),patients,g.facilityActive(),g.shiftActive()));
  }

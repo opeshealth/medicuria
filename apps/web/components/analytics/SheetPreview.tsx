@@ -42,7 +42,7 @@ async function recorded(sheet:Sheet,kind:"PRINT"|"EXPORT_CSV"):Promise<boolean>{
 /** The sheet on paper: the period, the figures, what they leave out and where they come from. */
 export function sheetPaper(sheet:Sheet,w:(typeof W)["en"|"fr"],suppressed:string):PrintDoc{
  const numeric=new Set(sheet.numeric??[]);
- return {kind:"report",title:sheet.title,period:sheet.period+" · "+sheet.rows.length+" "+(sheet.rows.length===1?w.row:w.rows),
+ return {kind:"list",title:sheet.title,period:sheet.period+" · "+sheet.rows.length+" "+(sheet.rows.length===1?w.row:w.rows),
   sections:[{type:"table",columns:sheet.columns.map((label,i)=>numeric.has(i)?{label,align:"right" as const}:label),rows:sheet.rows.map(r=>r.map(x=>x||null)),empty:w.empty},
    {type:"notes",items:[...sheet.notes,w.source+" "+suppressed]}],record:{kind:"STATISTICS_SHEET",title:sheet.title}};
 }

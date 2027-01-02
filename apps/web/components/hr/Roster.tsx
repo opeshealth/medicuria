@@ -25,6 +25,7 @@ const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as cons
 
 function Inner(){
  const {t,lang,caps}=useHr();
+ const seesStaff=useMayRead("hrStaff"); // the printed duty roster is read with the right to the staff files
  // The forms are offered to those who make rosters only; the service checks again.
  const makes=caps.phase!=="loading"&&caps.can(M24.rosterManage)!==false;
  const [dept,setDept]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);
@@ -50,7 +51,7 @@ function Inner(){
  const rosterName=r?`${deptOf(r)} · ${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)}`:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){
-  if(busy)return;setBusy(true);setFailure(null);setDone(null);
+  if(busy)return;setBusy(true);setFailure(null);setDone(null);setChk(null);   // an earlier check does not describe a changed roster
   const res=await fn();setBusy(false);
   if(!res.ok){setFailure(res);if(res.code==="stale_version")detail.reload();return;}
   ok?.(res.data);
@@ -65,6 +66,7 @@ function Inner(){
  return <>
  {/* Page actions: in the page head, right of the title. The main one is filled, the others outlined. */}
  <HrHeadActions>
+  {seesStaff&&<PrintListLink list="duty-roster" className="button-secondary b" label={["Print duty roster","Imprimer le planning"]}/>}
   {makes&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("new");}}><CalendarPlus aria-hidden="true"/><span>{t("ro.new")}</span></button>}
   {makes&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("addTemplate");}}><Plus aria-hidden="true"/><span>{t("ro.addTemplate")}</span></button>}
   {makes&&<button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>{setFailure(null);setForm("coverage");}}><ShieldCheck aria-hidden="true"/><span>{t("ro.coverage")}</span></button>}
@@ -154,8 +156,8 @@ function Inner(){
       {/* The person who made the roster does not publish it, unless the hospital chose one person (singlePersonAllowed, stamped on the roster): the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
       <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true&&r.singlePersonAllowed!==true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
-      <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
-      <PrintListLink list="duty-roster" className="button-secondary b" label={["Print duty roster","Imprimer le planning"]}/><PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
+      <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED","REJECTED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
+      <PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
        load={()=>(r.shifts??[]).map((x:any)=>[fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10)),x.templateCode,`${fmtTime(lang,x.startsAt)} - ${fmtTime(lang,x.endsAt)}`,x.staffId?`${x.familyName} ${x.staffNumber}`:t("ro.vacancy")])}/>
      </DwTools>
      {rejecting&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>

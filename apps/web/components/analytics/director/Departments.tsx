@@ -5,10 +5,12 @@ import {PeopleFrame} from "../../hr/people/Frame";
 import {departmentIcon} from "./DepartmentStaff";
 import {DepartmentPostsCard} from "../../hr/people/DepartmentDesk";
 import {ChartColumn,TriangleAlert,Eye,Plus,Printer,User,UserCog,UserPlus} from "lucide-react";
-import {Banner,Btn,Card,Crumb,DocTable,Empty,Head,Kv,ListTools,NcTable,NotConnected,Table,Timeline} from "../../dashboards/dw/dw";
+import {Banner,Btn,Card,Crumb,Empty,Head,Kv,ListTools,NcTable,NotConnected,Table,Timeline} from "../../dashboards/dw/dw";
 import {departmentName,serviceKey} from "../../../lib/service-names";
+import {incidentNo} from "../../../lib/nursing/incidents";
 import {showTime} from "../../../lib/facility-profile";
 import {DepartmentActivity} from "../../statistics/DepartmentTable";
+import {displayValue} from "../../../lib/statistics/table.mjs";
 import {FigureTable} from "../../statistics/FigureTable";
 import {Busy} from "../../statistics/ui";
 import dirCss from "./director.module.css";
@@ -18,7 +20,7 @@ import type {Director} from "./context";
 
 export function departmentsPage(w:Director){
  const {perRows,openDep,depStaff,depPeople,accountOf,staffFig,L,heads,tr,depList,ls,lq,incidents,key,go,giveAction,form_,more,periodItem,periodBar,retryBar,period,choice,incidentCols,incidentRow,
-  leadHistory,part,reread,listBar,exportList,doc,staffLink}=w;
+  leadHistory,part,reread,listBar,exportList,printList,figureDoc,covers,incidentWord,levelWord,staffLink}=w;
  /* A department's own figures: the statistics rows broken down by this one ward or clinic (the same rows as the Departments table). */
  const isDept=(value:string,d:{code?:unknown;name?:unknown})=>[d.code,d.name].some(x=>!!x&&serviceKey(String(x))===serviceKey(value));
  const deptRows=(name:string)=>perRows.filter(r=>r.status!=="NOT_CAPTURED"&&Object.keys(r.dims).length===1
@@ -82,14 +84,16 @@ export function departmentsPage(w:Director){
   </Card>}
   {depList==="unread"&&<NotConnected title={tr("Not read","Non lu")} why={tr("The departments could not be read.","Les services n’ont pas pu être lus.")}/>}
   {/* Who works here, the head and the assistant included, each with the way to the staff file. */}
-  {openDep&&<Card title={tr("Staff of this department","Personnel de ce service")} id="de-s">
+  {openDep&&<Card title={tr("Staff of this department","Personnel de ce service")} id="de-s" extra={printList(tr("Staff of this department","Personnel de ce service")+" · "+depTitle,[tr("Person","Personne"),tr("Job","Poste"),tr("Role","Rôle")],
+   (Array.isArray(depPeople)?depPeople:[]).map(p=>[[p.givenName,p.familyName].filter(Boolean).join(" "),p.jobTitle?String(p.jobTitle):"—",p.role==="HEAD"?tr("Head","Responsable"):p.role==="ASSISTANT"?tr("Assistant","Adjoint"):""]))}>
    {depPeople===null?<Busy/>:!Array.isArray(depPeople)?<NotConnected title={tr("Not read","Non lu")} why={tr("The staff of this department could not be read.","Le personnel de ce service n’a pas pu être lu.")}/>
     :depPeople.length?<Table cols={[tr("Person","Personne")]} rows={depPeople.map(p=>({key:String(p.id),cells:[<>{staffLink(p.id,[p.givenName,p.familyName].filter(Boolean).join(" ")
       +(p.jobTitle?" · "+String(p.jobTitle):""))}{p.role==="HEAD"?<small>{tr("Head","Responsable")}</small>:p.role==="ASSISTANT"?<small>{tr("Assistant","Adjoint")}</small>:null}</>]}))}/>
     :<Empty>{tr("Nobody is placed in this department.","Personne n’est placé dans ce service.")}</Empty>}
   </Card>}
-  {(rows=>rows.length>0&&<Card title={tr("Figures","Chiffres")} id="de-f"><FigureTable rows={rows} caption={depTitle} showArea/></Card>)(deptRows(key))}
-  <Card title={tr("Incidents","Incidents")} id="de-i">
+  {(rows=>rows.length>0&&<Card title={tr("Figures","Chiffres")} id="de-f" extra={printList(tr("Figures","Chiffres")+" · "+depTitle,[tr("Item","Élément"),tr("Value","Valeur")],rows.map(r=>[r.indicator,displayValue(r,L)]),covers)}><FigureTable rows={rows} caption={depTitle} showArea/></Card>)(deptRows(key))}
+  <Card title={tr("Incidents","Incidents")} id="de-i" extra={printList(tr("Incidents","Incidents")+" · "+depTitle,[tr("Incident","Incident"),tr("When","Quand"),tr("Level","Gravité"),tr("State","État")],
+   depIncidents.map(i=>[(i.number?incidentNo({number:i.number})+" · ":"")+i.description.slice(0,160),showTime(i.occurredAt),levelWord(i.severity),incidentWord(i)]))}>
    {incidents===null?<Busy/>
     :!Array.isArray(incidents)?<NcTable cols={incidentCols} why={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")}/>
     :depIncidents.length?<Table cols={incidentCols} rows={depIncidents.map(incidentRow)}/>
@@ -115,6 +119,7 @@ export function departmentsPage(w:Director){
    <Crumb items={[{label:PAGE.departments[L],go:()=>go("departments")}]} current={tr("Wards and clinics","Unités et consultations")}/>
    <Head icon={ChartColumn} title={tr("Wards and clinics","Unités et consultations")}
     sub={tr("The activity of each ward and each clinic.","L’activité de chaque unité et de chaque consultation.")}>
+    <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={period.loading||!perRows.length} onClick={()=>figureDoc(tr("Wards and clinics","Unités et consultations"),perRows)}/>
     {more("departments",[periodItem])}</Head>
    {periodBar}
    <Card title={tr("Activity","Activité")} id="dr-deps">
@@ -122,6 +127,7 @@ export function departmentsPage(w:Director){
   </>
   :<>
    <Head icon={PAGE.departments.icon} title={PAGE.departments[L]} sub={tr("Head, activity and open matters.","Responsable, activité et dossiers ouverts.")}>
+    {printList(PAGE.departments[L],[tr("Department","Service"),tr("Head","Responsable"),tr("Patients","Patients"),tr("Staff","Personnel")],depPlain,covers)}
     {more("departments",
      [{key:"heads",icon:UserCog,label:tr("Heads and assistants","Responsables et adjoints"),onClick:()=>go("departments",null,"heads")},
       {key:"figures",icon:ChartColumn,label:tr("Wards and clinics","Unités et consultations"),onClick:()=>go("departments",null,"figures")},periodItem])}
@@ -148,8 +154,5 @@ export function departmentsPage(w:Director){
      {tr("Patients: consultations completed and admissions of the period; other departments show a dash. ",
       "Patients : consultations terminées et admissions de la période ; les autres services affichent un tiret. ")}
      {tr("Revenue is not split: a charge does not carry its department yet.","Recettes non réparties : un acte ne porte pas encore son service.")}</p></div>
-   <ListTools>{exportList("departments",[tr("Department","Service"),tr("Head","Responsable"),tr("Patients","Patients"),tr("Staff","Personnel")],depPlain)}
-    <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!depRows.length}
-     onClick={()=>doc(PAGE.departments[L],
-      <DocTable head={[tr("Department","Service"),tr("Head","Responsable"),tr("Patients","Patients"),tr("Staff","Personnel")]} rows={depPlain}/>)}/></ListTools></>;
+   <ListTools>{exportList("departments",[tr("Department","Service"),tr("Head","Responsable"),tr("Patients","Patients"),tr("Staff","Personnel")],depPlain)}</ListTools></>;
 }

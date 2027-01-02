@@ -6,6 +6,7 @@ import type {Cell,Col,Lang,Sheet,Tone} from "../../components/print-lists/types.
 import {labMarker} from "../../components/lab/lab-stock.ts";
 import {plain} from "../audit/activity.ts";
 import {amountOf} from "../list-output.ts";
+import {currencyNameNow} from "../currency-words.ts";
 
 export type Row=Record<string,unknown>;
 /** Dates in the hospital's own format. day: a YYYY-MM-DD; time: a moment. today: the hospital's day, YYYY-MM-DD. */
@@ -16,6 +17,17 @@ const orNull=(v:unknown):string|null=>s(v)||null;
 const pick=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const order=(lang:Lang)=>new Intl.Collator(lang,{sensitivity:"base",numeric:true}).compare;
 export const activeOf=(rows:unknown):Row[]=>list(rows).filter(r=>r.status==="ACTIVE");
+/**
+ * What the laboratory uses plus what waits for its approval: the newest proposal of a test, or of a range for one group of patients, that has nothing
+ * approved yet. The paper says in words that it waits, so a hospital can check its whole list by hand without a proposal passing for an approved value.
+ */
+const waits=(r:Row|undefined)=>r?.status==="PROPOSED";
+const keyOf=(r:Row)=>[r.testCode,r.analyteCode,r.unit,r.appliesToSex,r.ageFromDays,r.ageToDays].map(s).join("|");
+function withProposals(rows:unknown):Row[]{
+ const used=activeOf(rows),seen=new Set(used.map(keyOf)),open=list(rows).filter(waits).sort((a,b)=>Number(b.version??0)-Number(a.version??0));
+ return [...used,...open.filter(r=>!seen.has(keyOf(r))&&seen.add(keyOf(r)))];
+}
+const waitWord=(lang:Lang)=>pick(lang)("waiting for approval","en attente d’approbation");
 const analytesOf=(t:Row):string[]=>Array.isArray(t.requiredAnalytes)?t.requiredAnalytes.map(s).filter(Boolean):[];
 
 /** Samples, sections and result lines a hospital writes as one plain word. Any other name stays as the hospital wrote it. */
@@ -49,6 +61,8 @@ function grouped<T>(items:T[],title:(x:T)=>string,none:string,lang:Lang,sort:(a:
  return [...by].sort(([a],[b])=>Number(!a)-Number(!b)||cmp(a,b)).map(([k,xs])=>({title:k||none,rows:[...xs].sort(sort).flatMap(rows)}));
 }
 const noSection=(lang:Lang)=>pick(lang)("Section not recorded","Section non renseignée");
+/** The name of a test on paper: orange and in words while the test waits for approval. */
+const nameCell=(t:Row,names:Map<string,string>,lang:Lang):Cell=>{const n=names.get(s(t.testCode))??"";return waits(t)?{text:n+" · "+waitWord(lang),bold:true,tone:"high"}:{text:n,bold:true};};
 function testSections(tests:Row[],names:Map<string,string>,lang:Lang,rows:(t:Row)=>Cell[][]):Sheet["sections"]{
  const cmp=order(lang),n=(t:Row)=>names.get(s(t.testCode))??"";
  return grouped(tests,t=>word(t.sectionCode,lang),noSection(lang),lang,(a,b)=>cmp(n(a),n(b)),rows);
@@ -65,37 +79,40 @@ export function pricesOf(rows:unknown):Map<string,Price>|null{
 }
 function money(p:Price,lang:Lang,withCurrency:boolean):string{
  const {text}=amountOf(p.minor,p.currency,lang);
- return withCurrency||!p.currency?text:text.slice(0,-(p.currency.length+1));
+ return withCurrency||!p.currency?text:text.slice(0,-(currencyNameNow(p.currency,lang).length+1));
 }
 /** The price column: the currency stands in the heading when every price has the same one. */
-function priceColumn(tests:Row[],prices:Map<string,Price>,lang:Lang,width:string):{col:Col;cell:(t:Row)=>string|null;known:number}{
- const mine=tests.flatMap(t=>prices.get(s(t.testCode))??[]),currencies=[...new Set(mine.map(p=>p.currency))],one=currencies.length===1?currencies[0]:"",tail=one?" ("+one+")":"";
- return {col:{label:["Price"+tail,"Prix"+tail],align:"right",width,nowrap:true},known:mine.length,cell:t=>{const p=prices.get(s(t.testCode));return p?money(p,lang,!one):null;}};
+function priceColumn(tests:Row[],prices:Map<string,Price>,lang:Lang,width:string):{col:Col;cell:(t:Row)=>Cell;known:number}{
+ const mine=tests.flatMap(t=>prices.get(s(t.testCode))??[]),currencies=[...new Set(mine.map(p=>p.currency))],one=currencies.length===1?currencies[0]:"",tail=(l:Lang)=>one?" ("+currencyNameNow(one,l)+")":"";
+ return {col:{label:["Price"+tail("en"),"Prix"+tail("fr")],align:"right",width,nowrap:true},known:mine.length,cell:t=>{const p=prices.get(s(t.testCode));return p?money(p,lang,!one):{text:pick(lang)("No price","Sans prix"),tone:"danger"};}};
 }
 
 // ---------------- 1. Test catalogue ----------------
-export function testCatalogue({tests,refs,crits,prices,lang}:{tests:unknown;refs:unknown;crits:unknown;prices:unknown;lang:Lang}):Sheet{
- const p=pick(lang),all=activeOf(tests),names=namesOf(all,lang),limits=[...activeOf(refs),...activeOf(crits)],price=pricesOf(prices);
+/** No money here: prices stand on the price list only (owner, 2 January 2027). */
+export function testCatalogue({tests,refs,crits,lang}:{tests:unknown;refs:unknown;crits:unknown;lang:Lang}):Sheet{
+ const p=pick(lang),all=withProposals(tests),open=all.filter(waits).length,names=namesOf(all,lang),limits=[...withProposals(refs),...withProposals(crits)];
  const unitsOf=(t:Row)=>[...new Set(limits.filter(r=>s(r.testCode)===s(t.testCode)&&analytesOf(t).includes(s(r.analyteCode))).map(r=>s(r.unit)).filter(Boolean))].join(", ")||null;
- const money=price&&priceColumn(all,price,lang,"10%");
- return {cols:[{label:["Test","Analyse"],width:"24%"},{label:["Sample","Échantillon"],width:"11%"},{label:["Tube or container","Tube ou récipient"],width:"16%"},{label:["Volume","Volume"],width:"8%",align:"right",nowrap:true},
-   {label:["Result lines","Lignes de résultat"],width:"9%",align:"right"},{label:["Unit","Unité"],width:"12%"},{label:["Ready in","Délai"],width:"8%",align:"right",nowrap:true},...(money?[money.col]:[])],
-  sections:testSections(all,names,lang,t=>[[{text:names.get(s(t.testCode))??"",bold:true},word(t.specimenTypeCode,lang)||null,orNull(t.containerText),s(t.volumeMl)?s(t.volumeMl)+" mL":null,analytesOf(t).length||null,unitsOf(t),readyText(t.readyInMinutes),...(money?[money.cell(t)]:[])]]),
-  facts:[[p("Covers","Contenu"),p("Every test in use in the laboratory","Toutes les analyses en service au laboratoire")],[p("Tests","Analyses"),String(all.length)],
-   ...(money?[[p("Tests with a price","Analyses avec un prix"),String(money.known)] as [string,string]]:[])],
-  notes:[...(money?[]:[p("Prices are left out: billing did not give them to this account.","Les prix ne figurent pas : la facturation ne les a pas donnés à ce compte.")]),
-   p("– means that the laboratory has not recorded this detail.","– signifie que le laboratoire n’a pas renseigné ce détail.")]};
+ return {cols:[{label:["Code","Code"],width:"9%",nowrap:true},{label:["Test","Analyse"],width:"20%"},{label:["Sample","Échantillon"],width:"11%"},{label:["Tube or container","Tube ou récipient"],width:"13%"},{label:["Volume","Volume"],width:"7%",align:"right",nowrap:true},
+   {label:["Result lines","Lignes de résultat"],width:"9%",align:"right"},{label:["Unit","Unité"],width:"12%"},{label:["Ready in","Délai"],width:"8%",align:"right",nowrap:true}],
+  sections:testSections(all,names,lang,t=>[[s(t.testCode)||null,nameCell(t,names,lang),word(t.specimenTypeCode,lang)||null,orNull(t.containerText),s(t.volumeMl)?s(t.volumeMl)+" mL":null,analytesOf(t).length||null,unitsOf(t),readyText(t.readyInMinutes)]]),
+  facts:[[p("Covers","Contenu"),open?p("Every test in use, and those that wait for approval","Toutes les analyses en service, et celles en attente d’approbation"):p("Every test in use in the laboratory","Toutes les analyses en service au laboratoire")],[p("Tests","Analyses"),String(all.length)],...(open?[[p("Waiting for approval","En attente d’approbation"),String(open)] as [string,string]]:[])],
+  notes:[p("– means that the laboratory has not recorded this detail.","– signifie que le laboratoire n’a pas renseigné ce détail.")]};
 }
 
 // ---------------- 2. Ranges, 3. critical limits ----------------
 /** The patients a range is for. Ages are whole days since birth, both ends included. */
 const popKey=(r:Row)=>[r.appliesToSex,r.ageFromDays,r.ageToDays].map(s).join("|");
 const EVERYONE="||";
-function forWhom(key:string,lang:Lang):string{
- const p=pick(lang),[sex,from,to]=key.split("|");
+const sexWord=(sex:string,lang:Lang):string=>sex==="MALE"?pick(lang)("Male","Hommes"):sex==="FEMALE"?pick(lang)("Female","Femmes"):"";
+const capital=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1);
+function ageWords(key:string,lang:Lang):string{
+ const p=pick(lang),[,from,to]=key.split("|");
  const age=(d:string)=>Number(d)>=730?Math.floor(Number(d)/365.25)+p(" years"," ans")+" ("+d+p(" days)"," jours)"):d+p(" days"," jours");
- const who=[sex==="MALE"?p("Male","Hommes"):sex==="FEMALE"?p("Female","Femmes"):"",from&&to?p("","de ")+age(from)+p(" to "," à ")+age(to):from?p("from ","à partir de ")+age(from):to?p("up to ","jusqu’à ")+age(to):""].filter(Boolean).join(", ");
- return who?who.charAt(0).toUpperCase()+who.slice(1):p("Everyone","Tous");
+ return from&&to?p("","de ")+age(from)+p(" to "," à ")+age(to):from?p("from ","à partir de ")+age(from):to?p("up to ","jusqu’à ")+age(to):"";
+}
+function forWhom(key:string,lang:Lang):string{
+ const who=[sexWord(key.split("|")[0],lang),ageWords(key,lang)].filter(Boolean).join(", ");
+ return who?capital(who):pick(lang)("Everyone","Tous");
 }
 type Line={test:Row;analyte:string;unit:string;who:string;ref?:Row;crit?:Row};
 /** Each result line in the order of its test, once per unit and group of patients. A group without its own limit takes the one for everyone, as the service does. */
@@ -113,39 +130,53 @@ function linesOf(test:Row,refs:Row[],crits:Row[]):Line[]{
 const has=(r:Row|undefined,k:string)=>s(r?.[k])!=="";
 const notSet=(lang:Lang):Cell=>({text:pick(lang)("Not set","Non fixé"),tone:"muted"});
 const toned=(text:string,tone:Tone):Cell=>({text,tone});
+/** Not recorded: a dash or the given words on the ordinary paper, an empty box to write in on the verification copy. */
+const toWrite=(text=""):Cell=>({text,tone:text?"muted":undefined,write:true});
+/** A test carries a LOINC code only when its code system is LOINC; the hospital's own code or the national list is not one. */
+const loincOf=(t:Row):string=>/^https?:\/\/loinc\.org\/?$/i.test(s(t.terminologySystem))?s(t.terminologyCode):"";
 function normalText(r:Row,lang:Lang):string{
  const low=s(r.lowerBound),high=s(r.upperBound),p=pick(lang);
- return low&&high?low+" – "+high:low?p(low+" or more",low+" ou plus"):p(high+" or less",high+" ou moins");
+ return low&&high?low+p(" to "," à ")+high:low?p(low+" or more",low+" ou plus"):p(high+" or less",high+" ou moins");
 }
 const ranged=(r:Row|undefined):r is Row=>has(r,"lowerBound")||has(r,"upperBound");
-const critLow=(r:Row|undefined,lang:Lang):Cell=>has(r,"lowerBound")?toned((r?.includesLower===true?pick(lang)("Critical low at or below ","Critique bas jusqu’à "):pick(lang)("Critical low below ","Critique bas sous "))+s(r?.lowerBound),"danger"):notSet(lang);
-const critHigh=(r:Row|undefined,lang:Lang):Cell=>has(r,"upperBound")?toned((r?.includesUpper===true?pick(lang)("Critical high from ","Critique haut à partir de "):pick(lang)("Critical high above ","Critique haut au-dessus de "))+s(r?.upperBound),"danger"):notSet(lang);
+const critLow=(r:Row|undefined,lang:Lang):Cell=>has(r,"lowerBound")?toned((r?.includesLower===true?pick(lang)("Critical low at or below ","Critique bas jusqu’à "):pick(lang)("Critical low below ","Critique bas sous "))+s(r?.lowerBound),"critical"):notSet(lang);
+const critHigh=(r:Row|undefined,lang:Lang):Cell=>has(r,"upperBound")?toned((r?.includesUpper===true?pick(lang)("Critical high from ","Critique haut à partir de "):pick(lang)("Critical high above ","Critique haut au-dessus de "))+s(r?.upperBound),"critical"):notSet(lang);
+/** The same limits under a heading that already says critical low or critical high. */
+const underLow=(r:Row|undefined,lang:Lang):Cell=>has(r,"lowerBound")?toned((r?.includesLower===true?pick(lang)("at or below ","jusqu’à "):pick(lang)("below ","sous "))+s(r?.lowerBound),"critical"):toWrite(pick(lang)("Not set","Non fixé"));
+const overHigh=(r:Row|undefined,lang:Lang):Cell=>has(r,"upperBound")?toned((r?.includesUpper===true?pick(lang)("from ","à partir de "):pick(lang)("above ","au-dessus de "))+s(r?.upperBound),"critical"):toWrite(pick(lang)("Not set","Non fixé"));
 /** Approved rows of a test or a result line that is no longer in use: they are not printed, and the paper says how many. */
 function strays(tests:Row[],rows:Row[]):number{const lines=new Set(tests.flatMap(t=>analytesOf(t).map(a=>s(t.testCode)+"|"+a)));return rows.filter(r=>!lines.has(s(r.testCode)+"|"+s(r.analyteCode))).length;}
 const strayNote=(n:number,lang:Lang):string[]=>n?[pick(lang)(n+" approved ranges or limits belong to a test or result line that is not in use. They are left out.",n+" intervalles ou limites approuvés concernent une analyse ou une ligne de résultat qui n’est pas en service. Ils ne figurent pas ici.")]:[];
 
 export function testRanges({tests,refs,crits,lang}:{tests:unknown;refs:unknown;crits:unknown;lang:Lang}):Sheet{
- const p=pick(lang),all=activeOf(tests),names=namesOf(all,lang),r=activeOf(refs),c=activeOf(crits),lines=new Map(all.map(t=>[t,linesOf(t,r,c)])),flat=[...lines.values()].flat();
- return {cols:[{label:["Test","Analyse"],width:"17%"},{label:["Result line","Ligne de résultat"],width:"10%"},{label:["Unit","Unité"],width:"8%"},{label:["For","Pour"],width:"10%"},{label:["Low","Bas"],width:"10%"},
-   {label:["Normal range","Valeurs normales"],width:"12%"},{label:["High","Haut"],width:"10%"},{label:["Critical low","Critique bas"],width:"11%"},{label:["Critical high","Critique haut"],width:"12%"}],
-  sections:testSections(all,names,lang,t=>{const mine=lines.get(t)??[],name={text:names.get(s(t.testCode))??"",bold:true};
-   if(!mine.length)return [[name,null,null,null,null,notSet(lang),null,notSet(lang),notSet(lang)]];
-   return mine.map(l=>[name,word(l.analyte,lang),l.unit||null,ranged(l.ref)||ranged(l.crit)?forWhom(l.who,lang):null,
-    has(l.ref,"lowerBound")?toned(p("Low below ","Bas sous ")+s(l.ref?.lowerBound),"low"):null,ranged(l.ref)?toned(normalText(l.ref,lang),"normal"):notSet(lang),
-    has(l.ref,"upperBound")?toned(p("High above ","Haut au-dessus de ")+s(l.ref?.upperBound),"high"):null,critLow(l.crit,lang),critHigh(l.crit,lang)]);}),
-  facts:[[p("Covers","Contenu"),p("Every test in use, with its approved ranges and critical limits","Toutes les analyses en service, avec leurs valeurs normales et limites critiques approuvées")],[p("Tests","Analyses"),String(all.length)],
+ const p=pick(lang),all=withProposals(tests),names=namesOf(all,lang),r=withProposals(refs),c=activeOf(crits),lines=new Map(all.map(t=>[t,linesOf(t,r,c)])),flat=[...lines.values()].flat(),open=all.filter(waits).length,openLines=flat.filter(l=>waits(l.ref)).length;
+ const unwritten=():Cell=>({text:p("To be written","À écrire"),tone:"muted"});
+ return {cols:[{label:["Test","Analyse"],width:"13%"},{label:["Result line","Ligne de résultat"],width:"9%"},{label:["LOINC code","Code LOINC"],width:"7%"},{label:["Specimen","Échantillon"],width:"8%"},{label:["Sex","Sexe"],width:"6%"},{label:["Age","Âge"],width:"8%"},{label:["Unit","Unité"],width:"6%"},
+   {label:["Low","Bas"],width:"7%"},{label:["Normal","Normal"],width:"9%"},{label:["High","Haut"],width:"7%"},{label:["Critical low","Critique bas"],width:"7%"},{label:["Critical high","Critique haut"],width:"7%"},{label:["Time to result","Délai du résultat"],width:"6%"}],
+  sections:testSections(all,names,lang,t=>{const mine=lines.get(t)??[],name=nameCell(t,names,lang),loinc=loincOf(t)||toWrite(),sample=word(t.specimenTypeCode,lang)||toWrite(),ready=readyText(t.readyInMinutes)||toWrite();
+   const bare=(result:Cell):Cell[]=>[name,result,loinc,sample,toWrite(),toWrite(),toWrite(),toWrite(),unwritten(),toWrite(),underLow(undefined,lang),overHigh(undefined,lang),ready];
+   if(!mine.length)return [bare(toWrite())];
+   // A culture that waits has up to fifty antibiotic lines and no range: one line with their number.
+   if(waits(t)&&mine.length>1&&!mine.some(l=>ranged(l.ref)||ranged(l.crit)))return [bare(mine.length+p(" result lines"," lignes de résultat"))];
+   return mine.map(l=>{const r=ranged(l.ref)?l.ref:undefined,known=!!r||ranged(l.crit);
+    return [name,word(l.analyte,lang),loinc,sample,known?sexWord(l.who.split("|")[0],lang)||p("All","Tous"):toWrite(),known?capital(ageWords(l.who,lang))||p("All ages","Tous les âges"):toWrite(),l.unit||toWrite(),
+     has(r,"lowerBound")?toned(p("below ","sous ")+s(r?.lowerBound),"danger"):r?null:toWrite(),r?waits(r)?toned(normalText(r,lang)+" · "+waitWord(lang),"high"):toned(normalText(r,lang),"normal"):unwritten(),
+     has(r,"upperBound")?toned(p("above ","au-dessus de ")+s(r?.upperBound),"danger"):r?null:toWrite(),underLow(l.crit,lang),overHigh(l.crit,lang),ready];});}),
+  facts:[[p("Covers","Contenu"),open||openLines?p("Every test with its ranges and critical limits; what waits for approval says so","Toutes les analyses avec leurs valeurs normales et limites critiques ; ce qui attend une approbation l’indique"):p("Every test in use, with its approved ranges and critical limits","Toutes les analyses en service, avec leurs valeurs normales et limites critiques approuvées")],[p("Tests","Analyses"),String(all.length)],...(open?[[p("Tests waiting for approval","Analyses en attente d’approbation"),String(open)] as [string,string]]:[]),...(openLines?[[p("Ranges waiting for approval","Valeurs normales en attente d’approbation"),String(openLines)] as [string,string]]:[]),
    [p("Lines with a normal range","Lignes avec valeurs normales"),flat.filter(l=>ranged(l.ref)).length+p(" of "," sur ")+flat.length],[p("Lines with a critical limit","Lignes avec limite critique"),flat.filter(l=>ranged(l.crit)).length+p(" of "," sur ")+flat.length]],
-  legend:[{tone:"low",text:p("Blue: low, below the normal range","Bleu : bas, sous les valeurs normales")},{tone:"normal",text:p("Green: normal range","Vert : valeurs normales")},{tone:"high",text:p("Orange: high, above the normal range","Orange : haut, au-dessus des valeurs normales")},
-   {tone:"danger",text:p("Red: critical, tell the doctor at once","Rouge : critique, prévenir le médecin aussitôt")},{tone:"muted",text:p("Grey: not set by the laboratory","Gris : non fixé par le laboratoire")}],
+  legend:[{tone:"normal",text:p("Green: normal range","Vert : valeurs normales")},...(open||openLines?[{tone:"high" as Tone,text:p("Orange: waiting for approval, not yet used for results","Orange : en attente d’approbation, pas encore utilisé pour les résultats")}]:[]),{tone:"danger",text:p("Red: low or high, outside the normal range","Rouge : bas ou haut, hors des valeurs normales")},
+   {tone:"critical",text:p("Red with “!”: critical, tell the doctor at once","Rouge avec « ! » : critique, prévenir le médecin aussitôt")},{tone:"muted",text:p("Grey: not set by the laboratory","Gris : non fixé par le laboratoire")}],
   notes:[p("A result equal to a limit is inside it, unless the critical limit says “at or below” or “from”.","Un résultat égal à une limite reste à l’intérieur, sauf si la limite critique indique « jusqu’à » ou « à partir de »."),
-   p("A line without a critical limit never raises a critical alert.","Une ligne sans limite critique ne déclenche jamais d’alerte critique."),...strayNote(strays(all,[...r,...c]),lang)]};
+   p("“To be written”: the laboratory has not recorded a normal range for this line.","« À écrire » : le laboratoire n’a pas encore renseigné de valeurs normales pour cette ligne."),
+   p("The LOINC code is the code of the whole test, also where the test has several result lines. A code of the hospital’s own is not shown as a LOINC code.","Le code LOINC est celui de l’analyse entière, même quand elle a plusieurs lignes de résultat. Un code propre à l’hôpital n’est pas présenté comme un code LOINC."),
+   p("A line without a critical limit never raises a critical alert.","Une ligne sans limite critique ne déclenche jamais d’alerte critique."),...strayNote(strays(all,[...activeOf(refs),...c]),lang)]};
 }
 export function criticalLimits({tests,crits,lang}:{tests:unknown;crits:unknown;lang:Lang}):Sheet{
  const p=pick(lang),all=activeOf(tests),names=namesOf(all,lang),c=activeOf(crits),lines=new Map(all.map(t=>[t,linesOf(t,[],c)])),flat=[...lines.values()].flat(),set=flat.filter(l=>ranged(l.crit));
  return {cols:[{label:["Test","Analyse"],width:"26%"},{label:["Result line","Ligne de résultat"],width:"13%"},{label:["Unit","Unité"],width:"11%"},{label:["For","Pour"],width:"12%"},{label:["Critical low","Critique bas"],width:"18%"},{label:["Critical high","Critique haut"],width:"20%"}],
   sections:testSections(all.filter(t=>lines.get(t)?.some(l=>ranged(l.crit))),names,lang,t=>(lines.get(t)??[]).filter(l=>ranged(l.crit)).map(l=>[{text:names.get(s(t.testCode))??"",bold:true},word(l.analyte,lang),l.unit||null,forWhom(l.who,lang),critLow(l.crit,lang),critHigh(l.crit,lang)])),
   facts:[[p("Covers","Contenu"),p("Every approved critical limit of the tests in use","Toutes les limites critiques approuvées des analyses en service")],[p("Critical limits","Limites critiques"),String(set.length)],[p("Result lines without one","Lignes de résultat sans limite"),String(flat.length-set.length)]],
-  legend:[{tone:"danger",text:p("Red: critical, tell the doctor at once","Rouge : critique, prévenir le médecin aussitôt")},{tone:"muted",text:p("Grey: not set by the laboratory","Gris : non fixé par le laboratoire")}],
+  legend:[{tone:"critical",text:p("Red with “!”: critical, tell the doctor at once","Rouge avec « ! » : critique, prévenir le médecin aussitôt")},{tone:"muted",text:p("Grey: not set by the laboratory","Gris : non fixé par le laboratoire")}],
   notes:[p("A result equal to the limit is critical only where the limit says “at or below” or “from”.","Un résultat égal à la limite n’est critique que si la limite indique « jusqu’à » ou « à partir de »."),...strayNote(strays(all,c),lang)]};
 }
 
@@ -163,10 +194,10 @@ export function sampleGuide({tests,lang}:{tests:unknown;lang:Lang}):Sheet{
 // ---------------- 5. Price list ----------------
 export function labPrices({tests,prices,lang}:{tests:unknown;prices:unknown;lang:Lang}):Sheet{
  const p=pick(lang),all=activeOf(tests),names=namesOf(all,lang),price=priceColumn(all,pricesOf(prices)??new Map(),lang,"20%");
- return {cols:[{label:["Test","Analyse"],width:"46%"},{label:["Sample","Échantillon"],width:"18%"},{label:["Ready in","Délai"],width:"12%",align:"right",nowrap:true},price.col],
-  sections:testSections(all,names,lang,t=>[[{text:names.get(s(t.testCode))??"",bold:true},word(t.specimenTypeCode,lang)||null,readyText(t.readyInMinutes),price.cell(t)]]),
+ return {cols:[{label:["Code","Code"],width:"12%",nowrap:true},{label:["Test","Analyse"],width:"36%"},{label:["Sample","Échantillon"],width:"18%"},{label:["Ready in","Délai"],width:"12%",align:"right",nowrap:true},price.col],
+  sections:testSections(all,names,lang,t=>[[s(t.testCode)||null,{text:names.get(s(t.testCode))??"",bold:true},word(t.specimenTypeCode,lang)||null,readyText(t.readyInMinutes),price.cell(t)]]),
   facts:[[p("Covers","Contenu"),p("Every test in use, at the price in force","Toutes les analyses en service, au prix en vigueur")],[p("Tests","Analyses"),String(all.length)],[p("Tests with a price","Analyses avec un prix"),String(price.known)]],
-  notes:price.known<all.length?[p("– means that billing has no approved price for this test yet.","– signifie que la facturation n’a pas encore de prix approuvé pour cette analyse.")]:[]};
+  notes:price.known<all.length?[p("“No price”: billing has no approved price for this test yet.","« Sans prix » : la facturation n’a pas encore de prix approuvé pour cette analyse.")]:[]};
 }
 
 // ---------------- 6. Reagents and stock ----------------
@@ -211,7 +242,7 @@ export function analyserList({analyzers,lang,fmt}:{analyzers:unknown;lang:Lang;f
   sections:[{rows:all.map(a=>[{text:s(a.display)||s(a.analyzerCode),bold:true},orNull(a.locationText),state(MACHINE,a.status,lang),state(CONTROL,a.lastQcOutcome,lang),s(a.lastQcAt)?fmt.time(s(a.lastQcAt)):null,
    s(a.nextServiceOn)?late(a)?toned(p("Overdue: ","En retard : ")+fmt.day(s(a.nextServiceOn).slice(0,10)),"high"):fmt.day(s(a.nextServiceOn).slice(0,10)):null])}],
   facts:[[p("Analysers","Automates"),String(all.length)],[p("Out of service or under maintenance","Hors service ou en maintenance"),String(all.filter(a=>a.status==="OUT_OF_SERVICE"||a.status==="MAINTENANCE").length)],[p("Last control failed","Dernier contrôle échoué"),String(all.filter(a=>a.lastQcOutcome==="FAILED").length)],[p("Service overdue","Entretien en retard"),String(all.filter(late).length)]],
-  notes:all.length>=200?[p("The laboratory service gives at most 200 analysers. Others may exist.","Le service du laboratoire donne au plus 200 automates. D’autres peuvent exister.")]:[]};
+  alerts:all.length>=200?[p("The laboratory service gives at most 200 analysers. Others may exist.","Le service du laboratoire donne au plus 200 automates. D’autres peuvent exister.")]:[]};
 }
 
 // ---------------- 8. Quality controls ----------------
@@ -220,7 +251,7 @@ export function controlRuns({runs,analyzers,lang,fmt}:{runs:unknown;analyzers:un
  return {cols:[{label:["Measured at","Mesuré le"],width:"13%"},{label:["Level","Niveau"],width:"9%"},{label:["Control lot","Lot du contrôle"],width:"12%"},{label:["Measured","Mesure"],width:"11%",align:"right"},{label:["Target","Cible"],width:"11%",align:"right"},{label:["Tolerance","Tolérance"],width:"9%",align:"right"},{label:["Outcome","Résultat"],width:"10%"},{label:["Action or note","Action ou note"],width:"22%"}],
   sections:grouped(all,r=>names.get(s(r.analyzerCode))||s(r.analyzerCode),p("Analyser not recorded","Automate non renseigné"),lang,(a,b)=>s(b.observedAt).localeCompare(s(a.observedAt)),r=>[[s(r.observedAt)?fmt.time(s(r.observedAt)):null,word(r.controlLevel,lang)||null,orNull(r.controlLot),val(r.measuredValue,r),val(r.targetValue,r),s(r.tolerance)?"± "+s(r.tolerance):null,state(CONTROL,r.outcome,lang),[s(r.actionTaken),s(r.note)].filter(Boolean).join(" · ")||null]]),
   facts:[[p("Controls","Contrôles"),String(all.length)],[p("Passed","Réussis"),n("PASSED")],[p("Warnings","Avertissements"),n("WARNING")],[p("Failed","Échoués"),n("FAILED")]],
-  notes:all.length>=200?[p("The laboratory service gives the last 200 controls. Older ones are not on this list.","Le service du laboratoire donne les 200 derniers contrôles. Les plus anciens ne figurent pas ici.")]:[]};
+  alerts:all.length>=200?[p("The laboratory service gives the last 200 controls. Older ones are not on this list.","Le service du laboratoire donne les 200 derniers contrôles. Les plus anciens ne figurent pas ici.")]:[]};
 }
 export function controlPlan({summary,lang}:{summary:unknown;lang:Lang}):Sheet{
  const p=pick(lang),sum=(summary??{}) as Row,all=list(sum.plan),val=(v:unknown,r:Row)=>s(v)?s(v)+(s(r.unit)?" "+s(r.unit):""):null;
@@ -237,19 +268,19 @@ export function outsideLabs({labs,lang}:{labs:unknown;lang:Lang}):Sheet{
  return {cols:[{label:["Laboratory","Laboratoire"],width:"28%"},{label:["Tests done there","Analyses réalisées"],width:"36%"},{label:["Telephone","Téléphone"],width:"16%",nowrap:true},{label:["State","État"],width:"16%"}],
   sections:[{rows:all.map(r=>[{text:s(r.name),bold:true},orNull(r.testsDone),orNull(r.telephone),state(PARTNER,r.status,lang)])}],
   facts:[[p("Outside laboratories","Laboratoires extérieurs"),String(all.length)],[p("Approved","Approuvés"),String(all.filter(r=>r.status==="ACTIVE").length)]],
-  notes:all.length>=500?[p("The laboratory service gives at most 500 laboratories. Others may exist.","Le service du laboratoire donne au plus 500 laboratoires. D’autres peuvent exister.")]:[]};
+  alerts:all.length>=500?[p("The laboratory service gives at most 500 laboratories. Others may exist.","Le service du laboratoire donne au plus 500 laboratoires. D’autres peuvent exister.")]:[]};
 }
 const SENT:Record<string,[string,string,Tone]>={TO_SEND:["To send","À envoyer","high"],SENT:["Sent","Envoyée","low"],RESULT_RECEIVED:["Result received","Résultat reçu","high"],REVIEWED:["Reviewed","Vérifiée","normal"],CANCELLED:["Cancelled","Annulée","muted"]};
 const WHY:Record<string,[string,string]>={NOT_DONE_ON_SITE:["Not done on site","Non réalisée sur place"],ANALYZER_OUT_OF_SERVICE:["Analyser out of service","Automate hors service"],CONFIRMATION:["Confirmation","Confirmation"],DOCTOR_ASKED:["Doctor asked","Demandée par le médecin"]};
 export function sentOut({sendouts,lang,fmt,currency}:{sendouts:unknown;lang:Lang;fmt:Fmt;currency:string|null}):Sheet{
- const p=pick(lang),i=lang==="fr"?1:0,all=list(sendouts),tail=currency?" ("+currency+")":"",open=(r:Row)=>r.status==="TO_SEND"||r.status==="SENT",late=(r:Row)=>open(r)&&s(r.resultDueOn)!==""&&s(r.resultDueOn).slice(0,10)<fmt.today;
+ const p=pick(lang),i=lang==="fr"?1:0,all=list(sendouts),tail=currency?" ("+currencyNameNow(currency,lang)+")":"",open=(r:Row)=>r.status==="TO_SEND"||r.status==="SENT",late=(r:Row)=>open(r)&&s(r.resultDueOn)!==""&&s(r.resultDueOn).slice(0,10)<fmt.today;
  const amount=(v:unknown)=>{const n=s(v)?Number(v):NaN;return Number.isFinite(n)?n.toLocaleString(i?"fr-FR":"en-GB",{maximumFractionDigits:2}).replace(/(\d)[,\s](?=\d{3})/g,"$1\u202f"):null;};
  return {cols:[{label:["Asked on","Demandé le"],width:"12%"},{label:["Send-out no.","N° d’envoi"],width:"11%",nowrap:true},{label:["Test","Analyse"],width:"25%"},{label:["Reason","Motif"],width:"15%"},{label:["Result expected","Résultat attendu"],width:"14%"},{label:["Price told"+tail,"Prix annoncé"+tail],width:"10%",align:"right",nowrap:true},{label:["State","État"],width:"11%"}],
   sections:grouped(all,r=>s(r.outsideLabName),p("Laboratory not recorded","Laboratoire non renseigné"),lang,(a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)),r=>[[s(r.requestedAt)?fmt.time(s(r.requestedAt)):null,orNull(r.sendoutNo),{text:s(r.testText),bold:true},WHY[s(r.reasonCode)]?.[i]??(word(r.reasonCode,lang)||null),
    s(r.resultDueOn)?late(r)?toned(p("Late: ","En retard : ")+fmt.day(s(r.resultDueOn).slice(0,10)),"high"):fmt.day(s(r.resultDueOn).slice(0,10)):null,amount(r.quotedPrice),state(SENT,r.status,lang)]]),
   facts:[[p("Tests sent out","Analyses envoyées"),String(all.length)],[p("Result still awaited","Résultat encore attendu"),String(all.filter(open).length)],[p("Late","En retard"),String(all.filter(late).length)]],
-  notes:[p("Patients are not named on this list. Open the send-out by its number to see whose test it is.","Les patients ne sont pas nommés sur cette liste. Ouvrez l’envoi par son numéro pour savoir de qui est l’analyse."),
-   ...(all.length>=300?[p("The laboratory service gives 300 send-outs, those still to finish first. Older finished ones may be missing here.","Le service du laboratoire donne 300 envois, d’abord ceux qui ne sont pas terminés. D’anciens envois terminés peuvent manquer ici.")]:[])]};
+  notes:[p("Patients are not named on this list. Open the send-out by its number to see whose test it is.","Les patients ne sont pas nommés sur cette liste. Ouvrez l’envoi par son numéro pour savoir de qui est l’analyse.")],
+  alerts:[...(all.length>=300?[p("The laboratory service gives 300 send-outs, those still to finish first. Older finished ones may be missing here.","Le service du laboratoire donne 300 envois, d’abord ceux qui ne sont pas terminés. D’anciens envois terminés peuvent manquer ici.")]:[])]};
 }
 
 // ---------------- 10. Panels ----------------

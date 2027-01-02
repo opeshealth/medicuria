@@ -2,6 +2,7 @@
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {BedMark} from "../ui/BedMark";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
@@ -785,6 +786,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <button type="button" className="button-secondary b" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/><span>{t.releaseBed}</span></button>
      {/* Drawn "Add a bed": goes to the bed form of the ward administration below, for those who may use it. */}
      {mayAddBed&&<button type="button" className="button-secondary b" onClick={()=>{const code=document.getElementById("wa-code");code?.scrollIntoView({block:"center"});code?.focus();}}><Plus aria-hidden="true"/><span>{lang==="fr"?"Ajouter un lit":"Add a bed"}</span></button>}</>}
+    {state==="ready"&&<><PrintListLink list="beds" className="button-secondary b" label={["Print bed list","Imprimer la liste des lits"]}/><PrintListLink list="ward-census" className="button-secondary b" label={["Print ward patients","Imprimer les patients du service"]}/></>}
     {/* Asking for an admission is the doctor's or nurse's step; the ward manager gives the bed. */}
     {mayAskStay&&<WardFormButton k="admission" l={lang==="fr"?"fr":"en"}/>}
     <OutsideShell><label className="fsel" htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>

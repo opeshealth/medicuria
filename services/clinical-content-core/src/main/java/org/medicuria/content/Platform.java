@@ -69,7 +69,7 @@ public class Platform {
    Number exp=jwt.getClaim("medicuria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
-   return new Actor(id,cell,facility,distinct);
+   return new Actor(id,cell,facility,distinct,SecondJobs.held(jwt.getClaim("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -115,9 +115,9 @@ public class Platform {
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","version_exists",
      "mapping_conflict","approved_entry_exists","activation_conflict","approvals_incomplete","approval_expired",
      "content_not_validated","dependency_not_active","nothing_to_roll_back","import_rejected"->HttpStatus.CONFLICT;
-    case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "job_holders_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","second_person_required","reviewer_must_be_independent","approver_must_be_independent",
+    case "permission_denied","grant_denied","second_person_required","second_job_required","reviewer_must_be_independent","approver_must_be_independent",
      "activator_must_be_independent","competency_required","decider_other_job","own_access_forbidden","rule_package_medical_directors_only"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };

@@ -115,7 +115,7 @@ export function periodOptions(warningDays:unknown,l:Lang):Option[]{
 
 // ---------------------------------------------------------------- 1 all stock
 const LEVEL={off:["Out of use","Hors service"],out:["Out of stock","Rupture"],low:["Low","Stock bas"],ok:["In stock","En stock"]} satisfies Record<string,Bi>;
-const LEVEL_TONE:Record<keyof typeof LEVEL,Tone>={off:"muted",out:"danger",low:"low",ok:"normal"};
+const LEVEL_TONE:Record<keyof typeof LEVEL,Tone>={off:"muted",out:"danger",low:"high",ok:"normal"};
 export function levelOf(r:Row):keyof typeof LEVEL{
  const left=n(r.available)??0,point=n(r.reorderPoint);
  return retired(r)?"off":left<=0?"out":point!==null&&left<=point?"low":"ok";
@@ -140,13 +140,13 @@ export function stockSheet(items:Row[],balances:Row[]|null,binStores:Row[]|null,
  const count=(k:keyof typeof LEVEL)=>rows.filter(r=>levelOf(r)===k).length;
  const total=valued?totals(rows.map(r=>({minor:worth(r),currency:r.costCurrency})),l):null;
  return {
-  cols:[col(W.code,"9%",{nowrap:true}),col(W.item,valued?"21%":"26%"),col(W.unit,"7%"),col(W.quantity,"7%",right),col(W.reserved,"7%",right),col(W.held,"6%",right),col(W.available,"8%",right),
-   col(W.place,valued?"15%":"20%"),...(valued?[col(["Value of stock on hand","Valeur du stock en rayon"],"11%",right)]:[]),col(W.state,"8%",{nowrap:true})],
-  sections:grouped(rows,r=>className(r.stockClass,l),(a,b)=>cmp.compare(itemName(a,l)??"",itemName(b,l)??""),r=>[human(r.sku),itemName(r,l),unitOf(r),n(r.onHand),n(r.reserved),n(r.held),{text:s(r.available),bold:true},
+  cols:[col(W.code,"9%",{nowrap:true}),col(W.item,valued?"19%":"24%"),col(W.unit,"7%"),col(W.quantity,"7%",right),col(W.reserved,"7%",right),col(W.held,"6%",right),col(W.available,"8%",right),col(["Minimum","Minimum"],"7%",right),
+   col(W.place,valued?"11%":"15%"),...(valued?[col(["Value of stock on hand","Valeur du stock en rayon"],"11%",right)]:[]),col(W.state,"8%",{nowrap:true})],
+  sections:grouped(rows,r=>className(r.stockClass,l),(a,b)=>cmp.compare(itemName(a,l)??"",itemName(b,l)??""),r=>[human(r.sku),itemName(r,l),unitOf(r),n(r.onHand),n(r.reserved),n(r.held),{text:s(r.available),bold:true,...((n(r.available)??0)<0?{tone:"danger" as Tone}:{})},n(r.reorderPoint),
    where.get(s(r.itemId))??null,...(valued?[money(worth(r),r.costCurrency,l)]:[]),level(levelOf(r),l)],l),
   facts:[[fr?"Contenu":"Covers",fr?"Tout le stock du magasin, tous les magasins":"All stores stock, every store"],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Articles":"Items",String(rows.length)],
    [fr?"En rupture":"Out of stock",String(count("out"))],[fr?"Stock bas":"Low stock",String(count("low"))],...(total?[[fr?"Valeur du stock en rayon":"Value of stock on hand",total] as [string,string]]:[])],
-  legend:[{tone:"normal",text:fr?"En stock":"In stock"},{tone:"low",text:fr?"Stock bas : au seuil de commande ou en dessous":"Low: at or below the reorder point"},{tone:"danger",text:fr?"Rupture : rien de disponible":"Out of stock: nothing available"}],
+  legend:[{tone:"normal",text:fr?"En stock":"In stock"},{tone:"high",text:fr?"Stock bas : au seuil de commande ou en dessous":"Low: at or below the reorder point"},{tone:"danger",text:fr?"Rupture : rien de disponible":"Out of stock: nothing available"}],
   notes:[fr?"Disponible = quantité moins réservé, bloqué et périmé.":"Available = quantity less reserved, on hold and expired.",
    ...(valued&&without?[fr?`Sans coût enregistré, donc hors de la valeur totale : ${without} article(s) en stock.`:`No cost recorded, so not in the total value: ${without} item(s) in stock.`]:[]),
    ...(!valued?[fr?"Aucune valeur n’est imprimée : aucun coût n’est enregistré pour ces articles.":"No value is printed: no cost is recorded for these items."]:[]),
@@ -157,20 +157,20 @@ export function stockSheet(items:Row[],balances:Row[]|null,binStores:Row[]|null,
 
 // ---------------------------------------------------------------- 2 batches, 4 expired and expiring
 const EXPIRY={expired:["Expired","Périmé"],soon:["Expiring","Bientôt périmé"],ok:["In date","Valide"],none:["No expiry date","Sans date"]} satisfies Record<string,Bi>;
-const EXPIRY_TONE:Record<keyof typeof EXPIRY,Tone>={expired:"danger",soon:"low",ok:"normal",none:"muted"};
+const EXPIRY_TONE:Record<keyof typeof EXPIRY,Tone>={expired:"danger",soon:"high",ok:"normal",none:"muted"};
 const expiryOf=(day:unknown,within:number|null,c:Clock):keyof typeof EXPIRY=>{
  if(!s(day))return "none";const d=daysTo(s(day),c);return d<0?"expired":within!==null&&d<=within?"soon":"ok";};
 /** Every batch that holds stock (batch-reconciliation rows), by category. */
 export function batchSheet(balances:Row[],items:Row[],binStores:Row[]|null,warningDays:number|null,l:Lang,c:Clock):Sheet{
- const fr=l==="fr",of=byId(items),stores=storeOfBins(binStores),cmp=collator(l),rows=balances.filter(r=>(n(r.onShelf)??0)>0);
+ const fr=l==="fr",of=byId(items),stores=storeOfBins(binStores),cmp=collator(l),rows=balances.filter(r=>(n(r.onShelf)??0)!==0);
  const name=(r:Row)=>itemName(of.get(s(r.itemId)),l,r.title),state=(r:Row)=>expiryOf(r.expiryDate,warningDays,c),count=(k:keyof typeof EXPIRY)=>rows.filter(r=>state(r)===k).length;
  return {
   cols:[col(W.code,"9%",{nowrap:true}),col(W.item,"21%"),col(W.batch,"11%"),col(W.expiry,"10%",{nowrap:true}),col(W.unit,"7%"),col(W.quantity,"7%",right),col(W.reserved,"7%",right),col(W.held,"6%",right),col(W.place,"11%"),col(W.state,"10%")],
   sections:grouped(rows,r=>className(r.stockClass,l),(a,b)=>cmp.compare(name(a)??"",name(b)??"")||(s(a.expiryDate)||"9999").localeCompare(s(b.expiryDate)||"9999")||cmp.compare(s(a.lot),s(b.lot)),
-   r=>{const k=state(r),store=stores.get(binKey(r.bin));return [human(r.sku),name(r),human(r.lot),dayText(r.expiryDate,c),unitOf(of.get(s(r.itemId))),n(r.onShelf),n(r.reserved),n(r.held),(store?store+(fr?" : ":": "):"")+s(r.bin),{text:pick(EXPIRY[k],l),tone:EXPIRY_TONE[k]}];},l),
+   r=>{const k=state(r),store=stores.get(binKey(r.bin));return [human(r.sku),name(r),human(r.lot),dayText(r.expiryDate,c),unitOf(of.get(s(r.itemId))),n(r.onShelf),n(r.reserved),n(r.held),(store?store+(fr?" : ":": "):"")+s(r.bin),(n(r.onShelf)??0)<0?{text:fr?"Stock négatif, à corriger":"Negative stock, to correct",tone:"danger"}:{text:pick(EXPIRY[k],l),tone:EXPIRY_TONE[k]}];},l),
   facts:[[fr?"Contenu":"Covers",fr?"Tous les lots en stock":"Every batch in stock"],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Lots":"Batches",String(rows.length)],[fr?"Périmés":"Expired",String(count("expired"))],
    ...(warningDays===null?[]:[[fr?`À périmer dans les ${warningDays} jours`:`Expiring within ${warningDays} days`,String(count("soon"))] as [string,string]]),[fr?"Sans date de péremption":"Without an expiry date",String(count("none"))]],
-  legend:[{tone:"danger",text:fr?"Périmé : ne pas utiliser":"Expired: do not use"},...(warningDays===null?[]:[{tone:"low" as Tone,text:fr?`Bientôt périmé : dans les ${warningDays} jours`:`Expiring: within ${warningDays} days`}]),{tone:"normal",text:fr?"Valide":"In date"}],
+  legend:[{tone:"danger",text:fr?"Périmé : ne pas utiliser":"Expired: do not use"},...(warningDays===null?[]:[{tone:"high" as Tone,text:fr?`Bientôt périmé : dans les ${warningDays} jours`:`Expiring: within ${warningDays} days`}]),{tone:"normal",text:fr?"Valide":"In date"}],
   notes:warningDays===null?[fr?"Le délai d’alerte de l’hôpital n’a pas pu être lu : les lots bientôt périmés ne sont pas signalés.":"The hospital’s warning period could not be read: batches close to expiry are not marked."]:[],
  };
 }
@@ -180,7 +180,7 @@ export function expirySheet(rows:Row[],items:Row[],within:number,l:Lang,c:Clock)
  const kind=(r:Row)=>daysTo(s(r.expiryDate),c)<0?"expired":"soon",sorted=[...rows].sort((a,b)=>s(a.expiryDate).localeCompare(s(b.expiryDate))||collator(l).compare(s(a.title),s(b.title)));
  const cells=(r:Row):Cell[]=>{const d=daysTo(s(r.expiryDate),c),it=of.get(s(r.itemId));
   return [human(r.sku),itemName(it,l,r.title),human(r.lot),human(r.bin),dayText(r.expiryDate,c),
-   d<0?{text:fr?`Périmé (${-d} j)`:`Expired (${-d} d)`,tone:"danger"}:{text:d===0?(fr?"Aujourd’hui":"Today"):fr?`Dans ${d} j`:`In ${d} d`,tone:"low"},unitOf(it),n(r.onHand),n(r.held),money(worth(r),r.costCurrency,l)];};
+   d<0?{text:fr?`Périmé (${-d} j)`:`Expired (${-d} d)`,tone:"danger"}:{text:d===0?(fr?"Aujourd’hui":"Today"):fr?`Dans ${d} j`:`In ${d} d`,tone:"high"},unitOf(it),n(r.onHand),n(r.held),money(worth(r),r.costCurrency,l)];};
  const expired=sorted.filter(r=>kind(r)==="expired"),soon=sorted.filter(r=>kind(r)==="soon"),risk=totals(rows.map(r=>({minor:worth(r),currency:r.costCurrency})),l),without=rows.filter(r=>worth(r)===null).length;
  return {
   cols:[col(W.code,"9%",{nowrap:true}),col(W.item,"21%"),col(W.batch,"10%"),col(W.place,"8%"),col(W.expiry,"10%",{nowrap:true}),col(["Days left","Jours restants"],"11%",{nowrap:true}),col(W.unit,"6%"),col(W.quantity,"7%",right),col(W.held,"6%",right),col(["Value","Valeur"],"11%",right)],
@@ -205,7 +205,7 @@ export function reorderSheet(levels:Row[],items:Row[],suggestions:{items:Row[];t
    r=>{const p=plan.get(s(r.itemId)),it=of.get(s(r.itemId)),q=n(p?.suggestedQuantity);
     return [human(r.sku),itemName(it,l,r.title),unitOf(it)??human(p?.unit),n(r.usableAvailable),n(r.reorderPoint),n(r.maxLevel),n(p?.onOrder),q===null?null:{text:String(q),bold:true},level(out(r)?"out":"low",l)];},l),
   facts:[[fr?"Contenu":"Covers",fr?"Articles au seuil de commande ou en dessous":"Items at or below their reorder point"],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Articles à commander":"Items to reorder",String(rows.length)],[fr?"En rupture":"Out of stock",String(rows.filter(out).length)]],
-  legend:[{tone:"danger",text:fr?"Rupture":"Out of stock"},{tone:"low",text:fr?"Stock bas":"Low"}],
+  legend:[{tone:"danger",text:fr?"Rupture":"Out of stock"},{tone:"high",text:fr?"Stock bas":"Low"}],
   notes:[fr?"À commander : quantité proposée dans l’unité indiquée, après déduction de ce qui est déjà en commande. Le stock périmé, réservé ou bloqué ne compte pas.":"To order: the proposed quantity in the unit shown, less what is already on order. Expired, reserved and held stock is not counted.",
    ...(missing?[fr?`La quantité proposée n’a pas pu être lue pour ${missing} article(s) : elle est laissée vide.`:`The proposed quantity could not be read for ${missing} item(s): it is left empty.`]:[]),
    ...(unjudged?[fr?`Articles sans seuil de commande enregistré, donc non vérifiés : ${unjudged}.`:`Items with no reorder point recorded, so not checked: ${unjudged}.`]:[])],
@@ -270,7 +270,7 @@ export function supplierSheet(rows:Row[],l:Lang,c:Clock):Sheet{
   cols:[col(["Supplier","Fournisseur"],"29%"),col(["Phone","Téléphone"],"14%",{nowrap:true}),col(["Email","E-mail"],"21%"),col(["Contract","Contrat"],"13%"),col(["Expired documents","Documents expirés"],"10%",{align:"right"}),col(["Open orders","Commandes en cours"],"10%",{align:"right"})],
   sections:SUPPLIER.map((title,i)=>({title:pick(title,l),rows:rows.filter(r=>supplierGroup(r)===i).sort((a,b)=>cmp.compare(s(a.title),s(b.title))).map((r):Cell[]=>{
    const word=CONTRACT[s(r.contractState)],late=n(r.expiredDocuments);
-   return [human(r.title),human(r.phone),human(r.email),word?(s(r.contractState)==="ENDING_SOON"?{text:pick(word,l),tone:"low"}:pick(word,l)):null,late?{text:fr?`${late} expiré(s)`:`${late} expired`,tone:"danger"}:late,n(r.openOrders)];})})),
+   return [human(r.title),human(r.phone),human(r.email),word?(s(r.contractState)==="ENDING_SOON"?{text:pick(word,l),tone:"high"}:pick(word,l)):null,late?{text:fr?`${late} expiré(s)`:`${late} expired`,tone:"danger"}:late,n(r.openOrders)];})})),
   facts:[[fr?"Fournisseurs":"Suppliers",String(rows.length)],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Approuvés":"Approved",String(k(0))],[fr?"En attente d’approbation":"Waiting for approval",String(k(1))]],
  };
 }
@@ -316,7 +316,7 @@ export const isOpenOrder=(r:Row)=>s(r.state)==="ORDERED"&&!["ORDER_REJECTION","O
 export function orderSheet(all:Row[],l:Lang,c:Clock):Sheet{
  const fr=l==="fr",rows=all.filter(isOpenOrder).sort((a,b)=>(s(a.dueDeliveryOn)||"9999").localeCompare(s(b.dueDeliveryOn)||"9999")||instant(a.orderedAt).localeCompare(instant(b.orderedAt)));
  const late=(r:Row)=>s(r.dueDeliveryOn)!==""&&!s(r.firstReceivedAt)&&daysTo(s(r.dueDeliveryOn),c)<0,total=totals(rows.map(r=>({minor:n(r.amountMinor),currency:r.currency})),l);
- const state=(r:Row):Cell=>s(r.firstReceivedAt)?{text:fr?"Reçue en partie":"Part received",tone:"low"}:late(r)?{text:fr?"En retard":"Late",tone:"danger"}:fr?"Attendue":"Awaited";
+ const state=(r:Row):Cell=>s(r.firstReceivedAt)?{text:fr?"Reçue en partie":"Part received",tone:"high"}:late(r)?{text:fr?"En retard":"Late",tone:"danger"}:fr?"Attendue":"Awaited";
  return {
   cols:[col(["Order","Commande"],"13%"),col(["Ordered on","Commandée le"],"10%",{nowrap:true}),col(["Supplier","Fournisseur"],"20%"),col(["For","Objet"],"21%"),col(["Due on","Attendue le"],"10%",{nowrap:true}),col(["Delivery","Livraison"],"10%",{nowrap:true}),col(["Amount","Montant"],"13%",right)],
   sections:[{rows:rows.map(r=>[human(r.purchaseRef),dateOf(r.orderedAt,c),human(r.supplierTitle)??human(r.supplierRef),human(r.title),dayText(r.dueDeliveryOn,c),state(r),money(n(r.amountMinor),r.currency,l)])}],
@@ -330,7 +330,7 @@ export function orderSheet(all:Row[],l:Lang,c:Clock):Sheet{
 export const WAITING=["SUBMITTED","HEAD_APPROVAL","APPROVED","PICKED","PART_ISSUED"] as const;
 export const stillToServe=(r:{status?:unknown})=>(WAITING as readonly string[]).includes(s(r.status));
 const REQUEST:Record<(typeof WAITING)[number],Bi>={SUBMITTED:["Waiting for the stores’ approval","En attente de l’approbation du magasin"],HEAD_APPROVAL:["Waiting for the head of department","En attente du chef de service"],APPROVED:["Approved, to be picked","Approuvées, à préparer"],PICKED:["Picked, to be issued","Préparées, à délivrer"],PART_ISSUED:["Issued in part, the rest still owed","Délivrées en partie, reliquat dû"]};
-const PRIORITY:Record<string,{w:Bi;tone?:Tone;at:number}>={EMERGENCY:{w:["Emergency","Urgence"],tone:"danger",at:0},URGENT:{w:["Urgent","Urgent"],tone:"low",at:1},ROUTINE:{w:["Routine","Normal"],at:2}};
+const PRIORITY:Record<string,{w:Bi;tone?:Tone;at:number}>={EMERGENCY:{w:["Emergency","Urgence"],tone:"danger",at:0},URGENT:{w:["Urgent","Urgent"],tone:"high",at:1},ROUTINE:{w:["Routine","Normal"],at:2}};
 export function requestSheet(rows:Row[],units:Row[]|null,l:Lang,c:Clock):Sheet{
  const fr=l==="fr",names=new Map((units??[]).map(u=>[s(u.unitCode),s(fr?u.fr:u.en)||s(u.en)]));
  // Without the directory the hospital's own code is written in plain words.

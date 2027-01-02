@@ -111,8 +111,9 @@ public class GovernanceService {
    boolean content=r.contentSecondPerson()==null?before.contentSecondPerson():r.contentSecondPerson(),pack=r.packageSecondPerson()==null?before.packageSecondPerson():r.packageSecondPerson();
    if((before.contentSecondPerson()&&!content||before.packageSecondPerson()&&!pack)&&db.rows("SELECT 1 AS one FROM medicuria_content.second_person_off_requests WHERE revision=? AND content_second_person=? AND package_second_person=? AND requested_by<>?",before.revision(),content,pack,a.id()).isEmpty()){
     // V564: the first person asks, another person sends the same change. Nothing of this form is saved until then.
-    if(db.jdbc.update("INSERT INTO medicuria_content.second_person_off_requests(cell_id,facility_id,revision,content_second_person,package_second_person,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-      a.cell(),a.facility(),before.revision(),content,pack,a.id())!=1)throw new Violation("second_person_required");
+    boolean askedBefore=db.jdbc.update("INSERT INTO medicuria_content.second_person_off_requests(cell_id,facility_id,revision,content_second_person,package_second_person,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),before.revision(),content,pack,a.id())!=1;
+    boolean settingChangeWaits=askedBefore;if(settingChangeWaits)throw new Violation("second_person_required");
     db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"ASK_OFF",null,"WAITING",before.revision()+1,m("contentSecondPerson",content,"packageSecondPerson",pack));
     return new Reply(202,view(a,before));
    }

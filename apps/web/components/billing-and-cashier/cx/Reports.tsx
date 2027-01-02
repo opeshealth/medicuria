@@ -14,6 +14,8 @@ import {useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ArrowRight,Banknote,Calculator,ChartColumn,Clock,Coins,Eye,FileSearch,FileText,List as ListIcon,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
+import {useMayReadAny} from "../../../lib/app-shell/viewer-access";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {api} from "../../../lib/insurance/client";
 import {everyClaim} from "../../../lib/insurance/every-claim";
 import {call,search} from "../../../lib/billing-and-cashier/client";
@@ -62,7 +64,7 @@ const DOC_ACT:Record<string,string>={"DOC-M19-13":"trialbalance","DOC-M19-15":"e
 const DOC_WHERE:Record<string,[string,string]>={"DOC-M19-10":["S05","Receipts & refunds"],"DOC-M19-11":["S01","Patient accounts"],"DOC-M19-12":["S01","Patient accounts"],"DOC-M19-14":["expenses","Expenses"]};
 
 export function Reports(){
- const w=useW();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can,useSidebarRoutes());
+ const w=useW();const mayRead=useMayReadAny();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can,useSidebarRoutes());
  // The buttons that print a chosen record straight from this page are not drawn: shown only when the hospital asks for them (M19 setting, default 0).
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
  const shortcuts=numv((cfg.data?.settings??[]).find(x=>x.key==="reports_show_print_shortcuts")?.value)===1;
@@ -94,6 +96,10 @@ export function Reports(){
   <Head icon={<ChartColumn/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
    <SheetActions sheet={money.sheet} period={money.period} lang={money.lang}/>
   </Head>
+  {mayRead("billing")&&<div className="cx-row">
+   <PrintListLink list="billing-payments-day" label={["Payments of a day","Paiements du jour"]}/><PrintListLink list="billing-payments-month" label={["Payments of a month","Paiements du mois"]}/>
+   <PrintListLink list="billing-shifts" label={["Cashier shifts","Postes de caisse"]}/><PrintListLink list="billing-unpaid" label={["Unpaid bills","Factures impayées"]}/>
+   <PrintListLink list="billing-refunds" label={["Refunds and discounts","Remboursements et remises"]}/></div>}
   <section className="cx-card"><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
    <table className={"list-rows cx-tb"}><caption className="sr">{w("Documents to preview and print")}</caption><thead><tr><th scope="col">{w("Code")}</th><th scope="col">{w("Document")}</th><th scope="col">{w("Paper")}</th><th scope="col">{w("In platform")}</th><th scope="col"><span className="sr">{w("Preview")}</span></th></tr></thead>
     <tbody>{(allDocs?docs:docs.slice(0,FIRST)).map(([code,en,fr,paper,yes],k)=>{const page=code!=="NEW"?DOC_PAGES[code]:undefined;return <tr key={code+k}><td data-l={w("Code")}><code>{code}</code></td><td data-l={w("Document")}><b>{en}</b><small>{fr}</small></td><td data-l={w("Paper")}>{paper}</td>

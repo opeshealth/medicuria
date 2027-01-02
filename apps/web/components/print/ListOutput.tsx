@@ -9,6 +9,7 @@ import {useId,useState,type ReactNode} from "react";
 import {Download,Printer} from "lucide-react";
 import {printDocument} from "./PrintPreview";
 import {docFromList} from "./print-adapters";
+import type {Column,Say} from "./print-doc";
 import {showTime,facilityToday} from "../../lib/facility-profile";
 import {csvOf,separatorFor,type ListTable} from "../../lib/list-output";
 
@@ -24,9 +25,11 @@ export type OutputColumns={key:string;label:string;/** Added to the title of the
 /**
  * The "print or export" panel of a list: which rows, which columns, paper or file. What is missing from the list, and why, is said before printing.
  */
-export function ListOutput({lang,title,ask,which,choices,first,columns,prefer,table,fileName,documentKind,noun,notes=[],problem,disabled,panel,look}:{lang:"en"|"fr";title:string;/** The panel's title. */ask:string;which?:string;
+export function ListOutput({lang,title,ask,which,choices,first,columns,prefer,table,fileName,documentKind,noun,notes=[],problem,disabled,paper,saveAll,panel,look}:{lang:"en"|"fr";title:string;/** The panel's title. */ask:string;which?:string;
  choices:OutputChoice[];/** The choice the panel opens on. */first?:string;columns:OutputColumns[];prefer?:string;table:(choice:string,columns:string,file:boolean)=>ListTable;fileName:string;documentKind:string;/** "tests", "medicines": after the number of rows. */noun:string;
- /** What is not offered, and why. */notes?:string[];/** A read that failed and is missing from the list. */problem?:string;/** The reason nothing can be printed yet. */disabled?:string|false;panel:OutputPanel;look:OutputLook}){
+ /** What is not offered, and why. */notes?:string[];/** A read that failed and is missing from the list. */problem?:string;/** The reason nothing can be printed yet. */disabled?:string|false;
+ /** The paper's own headings (which columns are amounts) and its words for the number of rows. */paper?:(columns:string)=>{columns:(Say|Column)[];count:string};
+ /** The page writes the file itself: the rows given here are only the first of a longer list. */saveAll?:()=>void;panel:OutputPanel;look:OutputLook}){
  const t=T[lang],id=useId();
  const [open,setOpen]=useState<""|"print"|"export">(""),[picked,setPicked]=useState("all"),[wanted,setWanted]=useState(prefer??"");
  const choice=choices.find(c=>c.key===picked)??choices[0],column=columns.find(c=>c.key===wanted)??columns[0];
@@ -38,12 +41,12 @@ export function ListOutput({lang,title,ask,which,choices,first,columns,prefer,ta
   const a=document.createElement("a");a.href=url;a.download=fileName+"-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(url);setOpen("");
  };
  const printButton=<button key="p" type="button" className={look.button+(open==="print"?" "+look.primary:"")} disabled={!usable} onClick={()=>print()}><Printer aria-hidden="true"/><span>{t.preview}</span></button>;
- const fileButton=<button key="f" type="button" className={look.button+(open==="export"?" "+look.primary:"")} disabled={!usable} onClick={save}><Download aria-hidden="true"/><span>{t.excel}</span></button>;
+ const fileButton=<button key="f" type="button" className={look.button+(open==="export"?" "+look.primary:"")} disabled={!usable} onClick={saveAll?()=>{setOpen("");saveAll();}:save}><Download aria-hidden="true"/><span>{t.excel}</span></button>;
  const print=()=>{
-  const x=table(choice.key,column.key,false);
+  const x=table(choice.key,column.key,false),own=paper?.(column.key);
   setOpen("");
-  printDocument(docFromList({title:title+(column.title?" · "+column.title:""),filters:choice.said?[choice.said]:undefined,count:choice.count+" "+noun,
-   columns:x.head,rows:x.rows.map(r=>r.map((c,j)=>j===0&&c?{text:c,strong:true}:c)),record:{kind:documentKind},more:{date:showTime(new Date().toISOString(),{zone:true})}}),lang);
+  printDocument(docFromList({title:title+(column.title?" · "+column.title:""),filters:choice.said?[choice.said]:undefined,count:own?.count??choice.count+" "+noun,
+   columns:own?.columns??x.head,rows:x.rows.map(r=>r.map((c,j)=>j===0&&c?{text:c,strong:true}:c)),record:{kind:documentKind},more:{date:showTime(new Date().toISOString(),{zone:true})}}),lang);
  };
  return <>
   <button type="button" className={look.button} aria-haspopup="dialog" disabled={!!disabled} title={disabled||undefined} onClick={()=>start("print")}><Printer aria-hidden="true"/><span>{t.print}</span></button>

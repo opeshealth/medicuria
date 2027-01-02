@@ -25,6 +25,7 @@ import {NurseTaskPanel} from "./NurseTaskPanel";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {cx,ChartCard,ChartGrid,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import np from "./nurse-page.module.css";
 import d2 from "./nurse-drawn-2.module.css";
 
@@ -141,6 +142,9 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
    {error&&<p role="alert" className={d2.alert}>{error}</p>}
    {base===null?(read.failed?<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className="button-secondary" onClick={()=>setTick(n=>n+1)}>{t.retry}</button>}/>
     :<StateMessage kind="loading" message={t.loading}/>):<>
+    <div className={d2.acts}><PrintRowsButton lang={lang} disabled={!shown.length} make={()=>({title:tabs.find(([k])=>k===tab)?.[1]??t.task,filters:[({assigned:t.sAssigned,accepted:t.sAccepted,missed:t.sMissed} as Record<string,string>)[chip],searchedFor(query,lang)],cols:[t.patient,t.task,t.fromTo,t.due,t.state],
+     rows:shown.map(x=>{const k=kindOf(x);return [{text:patientName(x),strong:true},{text:str(x.description)||str(x.categoryDisplay)||null,note:str(x.description)?str(x.categoryDisplay)||null:null},{text:isId(x.assignedBy)?name(x.assignedBy):null,note:isId(x.assignedTo)?t.to.replace("{n}",name(x.assignedTo)):null},
+      str(x.dueAt)?showTime(str(x.dueAt)):null,k==="missed"?{text:kindWord(k),tone:"urgent" as const}:kindWord(k)];})})}/></div>
     <ListTools lang={lang} query={query} onQuery={setQuery} shown={shown.length} total={base.length} label={t.search} chip={chip} onChip={k=>setChip(k as Chip)}
      chips={[{id:"all",label:t.all,count:counts.all},{id:"assigned",label:t.sAssigned,count:counts.assigned},{id:"accepted",label:t.sAccepted,count:counts.accepted},{id:"missed",label:t.sMissed,count:counts.missed}]}/>
     {!shown.length?<p className={d2.quiet} role="status">{t.none}</p>:<div className={d2.rowsWrap}><table className={listClass+" "+d2.cardRows}>

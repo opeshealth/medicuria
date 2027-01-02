@@ -65,6 +65,7 @@ public class SyncService {
    if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(c.get("status")))throw new Violation("invalid_transition");
    if(FacilitySettings.needsAnother(a,c,"createdBy"))throw new Violation("approver_must_be_independent");
+   SecondJobs.require(db,a);
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_offline.contracts SET status=?,approved_by=?,version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"CONTRACT",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
@@ -139,6 +140,7 @@ public class SyncService {
     .stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(!"PENDING".equals(d.get("status")))throw new Violation("invalid_transition");
    if(FacilitySettings.needsAnother(a,d,"registeredBy")||(a.id().equals(d.get("registeredBy"))&&a.id().equals(d.get("boundUser"))))throw new Violation("enrollment_checker_must_be_independent");
+   SecondJobs.require(db,a);
    Instant now=db.clock.instant();
    long v=((Number)d.get("version")).longValue();
    int attempts=((Number)d.get("enrollmentAttempts")).intValue();
@@ -562,6 +564,7 @@ public class SyncService {
    if(!"OPEN".equals(x.get("status")))throw new Violation("invalid_transition");
    if(!SettingSpec.codesOf(FacilitySettings.current(db).get("conflict_reasons")).contains(r.reasonCode()))throw new Violation("reason_required");
    if(FacilitySettings.needsAnother(a,x,"authorId"))throw new Violation("resolver_must_be_independent");
+   SecondJobs.require(db,a);
    UUID headId=(UUID)x.get("headId");
    Map<String,Object> h=lockHead(headId);
    long headV=((Number)h.get("headVersion")).longValue(),epoch=((Number)h.get("ownershipEpoch")).longValue();

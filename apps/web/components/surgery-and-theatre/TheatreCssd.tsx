@@ -32,14 +32,14 @@ const ACTION_WORDS:Record<string,[string,string]>={CREATED:["Set added","Boîte 
  STERILE:["Released as sterile","Libérée stérile"],ISSUED:["Issued to theatre","Remise au bloc"],RETURNED:["Returned from theatre","Revenue du bloc"],RESERVED:["Reserved for an operation","Réservée pour une opération"],
  UNRESERVED:["Reservation ended","Réservation levée"],FAILED:["Load failed","Charge refusée"],QUARANTINED:["Quarantined","Mise en quarantaine"],
  CSSD_CYCLE_STARTED:["Cycle started","Cycle démarré"],CSSD_CYCLE_VALUES_RECORDED:["Values recorded","Valeurs notées"],CSSD_CYCLE_RELEASED:["Load released","Charge libérée"],CSSD_CYCLE_FAILED:["Load failed","Charge refusée"],
- CSSD_CYCLE_DECIDED_WITHOUT_SECOND_PERSON:["Decided by the person who ran the cycle","Décidé par la personne qui a lancé le cycle"],CSSD_CYCLE_RECALLED:["Load recalled","Charge rappelée"],CSSD_RECALL_CASE_AFFECTED:["Recall: an operation used a set of this load","Rappel : une opération a utilisé une boîte de cette charge"],
+ CSSD_CYCLE_DECIDED_WITHOUT_SECOND_PERSON:["Decided by the person who ran the cycle","Décidé par la personne qui a lancé le cycle"],CSSD_SET_ISSUED_IN_EMERGENCY:["Issued in an emergency","Remise en urgence"],CSSD_CYCLE_RECALLED:["Load recalled","Charge rappelée"],CSSD_RECALL_CASE_AFFECTED:["Recall: an operation used a set of this load","Rappel : une opération a utilisé une boîte de cette charge"],
  RUNNING:["Running","En cours"],CHECK:["Waiting to be checked","À contrôler"],RELEASED:["Released","Libérée"],RECALLED:["Recalled","Rappelée"],
  ADDED:["Steriliser added","Stérilisateur ajouté"],DAILY_TEST:["Daily test","Test quotidien"],BIOLOGICAL_TEST:["Biological test","Test biologique"],OUT_OF_SERVICE:["Taken out of service","Mis hors service"],IN_SERVICE:["Back in service","Remis en service"]};
 export const cssdActionWord=(l:L,code:string|undefined)=>{const x=code?ACTION_WORDS[code]:undefined;return x?pick(l,x[0],x[1]):code?stateLabel(code,l):"";};
 
 export type CssdView="sets"|"cycles"|"sterilisers";
 
-type FormKey="newSet"|"startCycle"|"dailyTest"|"outOfService"|"bioTest"|"recall"|"values"|"decide"|"pack"|"clean"|"issue"|"return"|"addMachine"|"equipment";
+type FormKey="newSet"|"startCycle"|"dailyTest"|"outOfService"|"bioTest"|"recall"|"values"|"decide"|"pack"|"clean"|"issue"|"issueEmergency"|"return"|"addMachine"|"equipment";
 
 /** The drawn chip words and the service state each one shows. */
 const SET_CHIPS:[string,string][]=[["Issued to theatre","ISSUED"],["Sterile: ready","STERILE"],["Used: to clean","DIRTY"],["Packed: to sterilise","PACKED"],["Cleaned: to pack","CLEAN"],["In steriliser","LOADED"]];
@@ -83,6 +83,8 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
  const releaseTwo=useM14Setting<number>("cssd_release_needs_second_person");
  const cyclesSub=releaseTwo===null?pick(l,"Load, run, record the values and indicators, then release: a second person does it, unless your hospital lets one person do both.","Charger, contrôler, puis libérer : une seconde personne le fait, sauf si votre hôpital laisse une seule personne faire les deux.")
   :releaseTwo===0?pick(l,"Load, run, record the values and indicators, then release. The same person may release.","Charger, contrôler, puis libérer. La même personne peut libérer."):w("Load, run, record the values and indicators, then a second person releases.");
+ // Null while it is not read: a set to check again is then treated as stopped, as the service ships.
+ const testStops=useM14Setting<number>("cssd_failed_biological_test_stops_steriliser")!==0;
  const staffNames=useStaffNames();
  const staffName=(id:string|null)=>id?colleague(staffNames,id)?.displayName??"—":"—";
 
@@ -147,10 +149,11 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
      :Number(v.pieces)!==setDetail.data?.set.pieces?w("The count does not match the set list: ")+v.pieces+" / "+(setDetail.data?.set.pieces??"—")
      :{to:"PACKED",countOk:true,piecesCounted:Number(v.pieces),indicatorPlaced:true,expectedVersion:setDetail.data?.set.version??0})};
    // "For case" (V1077): the set goes to one open case; the reserved case is chosen first.
-   case "issue":return {title:w("Issue to theatre"),ok:w("Save"),fields:[{name:"c",label:w("For case"),type:"select",required:true,
+   // V1991: a set to check again leaves only in a true emergency, with a written reason of the theatre lead.
+   case "issue":case "issueEmergency":return {title:k==="issue"?w("Issue to theatre"):pick(l,"Issue in an emergency","Remettre en urgence"),ok:w("Save"),fields:[{name:"c",label:w("For case"),type:"select",required:true,
      options:openCases.cases.filter(c=>["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE"].includes(c.state)).map(c=>[c.caseId,(c.scheduledStart?showTime(c.scheduledStart)+" · ":"")+who(c.patientRef)+" · "+caseWord("PROCEDURE",c.procedureCode)] as [string,string]),
-     value:setDetail.data?.set.reservedCaseId??""}],
-    onSubmit:submit("cssd/sets/"+t+"/advance",v=>({to:"ISSUED",caseId:v.c,expectedVersion:setDetail.data?.set.version??0}))};
+     value:setDetail.data?.set.reservedCaseId??""},...(k==="issueEmergency"?[{name:"why",label:pick(l,"Why this set cannot wait (the biological test of its steriliser failed)","Pourquoi cette boîte ne peut pas attendre (le test biologique de son stérilisateur a échoué)"),type:"textarea",required:true} as FieldSpec]:[])],
+    onSubmit:submit("cssd/sets/"+t+"/advance",v=>k==="issueEmergency"&&(v.why??"").trim().length<8?cssdError(l,"invalid_emergency_reason"):({to:"ISSUED",caseId:v.c,...(k==="issueEmergency"?{emergencyReason:v.why.trim()}:{}),expectedVersion:setDetail.data?.set.version??0}))};
    // "Condition" on return; a missing or damaged piece needs "Say which piece." (V1077).
    case "return":return {title:pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),ok:w("Save"),fields:[
      {name:"cond",label:w("Condition"),type:"select",required:true,options:[["COMPLETE",pick(l,"Complete","Complète")],["PIECE_MISSING",pick(l,"Piece missing","Pièce manquante")],["PIECE_DAMAGED",pick(l,"Piece damaged","Pièce endommagée")]]},
@@ -260,7 +263,8 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
   const act=(label:string,Icon:typeof Plus,on:()=>void)=><button type="button" className="button-secondary b" disabled={stepBusy} onClick={on}><Icon aria-hidden="true"/><span>{label}</span></button>;
   const expired=!!s&&s.state==="STERILE"&&!!s.sterileUntil&&s.sterileUntil<(d?.today??"");
   /** The label on the wrapped set: which set, until when it is sterile, and the cycle it came from. */
-  const unsafe=s?.state==="QUARANTINE"||expired;
+  const unsafe=s?.state==="QUARANTINE"||expired||!!s?.checkAgain;
+  const held=!!s?.checkAgain&&testStops;
   // A set that is not sterilised again yet still names its last cycle: that one says nothing about the pack now in hand.
   const packCycle=s&&["LOADED","STERILE","ISSUED","QUARANTINE"].includes(s.state)?d?.cycle:null;
   const printLabel=()=>s&&printNurse({kind:"label",title:s.name,number:s.code,label:{width:70,height:40},record:{kind:"NURSING_SHEET",ref:"set:"+s.setId},
@@ -269,9 +273,10 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
    <Crumb label={w("Instrument sets")} here={s?s.code:(id??"—")} href={THEATRE_ROUTES.sets}/>
    <Head variant="stock" icon={Box} title={s?s.code+" · "+s.name:w("Instrument sets")} sub={s?stateWord(s.state)+(s.sterileUntil?" · "+w("Sterile until")+" "+s.sterileUntil:""):""}
     actions={<>{s?.state==="DIRTY"&&open("clean",pick(l,"Record cleaning","Enregistrer le nettoyage"),Droplets,true,s.setId)}{s?.state==="CLEAN"&&open("pack",pick(l,"Record packing and count","Enregistrer l'emballage et le comptage"),Package,true,s.setId)}
-     {s?.state==="STERILE"&&!expired&&open("issue",w("Issue to theatre"),Send,true,s.setId)}{(s?.state==="ISSUED"||s?.state==="QUARANTINE"||expired)&&open("return",pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),Undo2,true,s.setId)}
+     {s?.state==="STERILE"&&!expired&&(!held?open("issue",w("Issue to theatre"),Send,true,s.setId):mayAdd&&open("issueEmergency",pick(l,"Issue in an emergency","Remettre en urgence"),TriangleAlert,false,s.setId))}{(s?.state==="ISSUED"||s?.state==="QUARANTINE"||expired)&&open("return",pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),Undo2,true,s.setId)}
      <button type="button" className="button-secondary b" disabled={!s} onClick={printLabel}><Printer aria-hidden="true"/><span>{w("Print set label")}</span></button></>}/>
    <p className="fnote" role="alert" aria-live="polite">{stepErr}</p>
+   {s?.checkAgain&&<p className="fnote" role="alert" data-check-again="">{pick(l,"To check again: the biological test of its steriliser failed after this load.","À revérifier : le test biologique de son stérilisateur a échoué après cette charge.")} {held&&s.state==="STERILE"?pick(l,"It is not reserved or issued. Open the cycle and recall the load, then clean and sterilise the set. In a true emergency the theatre lead may issue it with a written reason.","Elle n’est ni réservée ni remise. Ouvrez le cycle et rappelez la charge, puis nettoyez et stérilisez la boîte. En cas d’urgence réelle, le responsable du bloc peut la remettre avec un motif écrit."):pick(l,"Open the cycle and recall the load.","Ouvrez le cycle et rappelez la charge.")}</p>}
    {gate(setDetail.phase,()=>void setDetail.reload())??<Stack>
     <Card id="th-trace" title={w("Traceability")}>{setDetail.phase==="loading"?loading:d?.cycle?<p>{d.cycle.code} · {d.cycle.sterilizerName} · {progWord(d.cycle.programme)} · <Pill tone={cycleTone(d.cycle.state)}>{cycleWord(d.cycle.state)}</Pill></p>:nothing}
      <div className="cx-row">{d?.cycle?<Link className="button-secondary b" href={cyclePath(d.cycle.cycleId)}><Flame aria-hidden="true"/><span>{w("Open the cycle")}</span></Link>:<button type="button" className="button-secondary b" disabled><Flame aria-hidden="true"/><span>{w("Open the cycle")}</span></button>}</div></Card>

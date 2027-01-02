@@ -373,11 +373,11 @@ public final class Issuer {
     return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE, how);
   }
   /**
-   * ,"medicuria_jobs":["JOB_PHARMACIST"] for the three services that read it, the pharmacy, the clinical service and the audit service; otherwise nothing, and nothing for a
-   * person without a job. The request never says a job.
+   * ,"medicuria_jobs":["JOB_PHARMACIST"] for the services that read it: the pharmacy, the clinical service, the audit service, the health programmes,
+   * clinical content and offline work; otherwise nothing, and nothing for a person without a job. The request never says a job.
    */
   private static String jobsClaim(String aud, List<String> jobs) {
-    if (jobs.isEmpty() || !aud.equals(clinicalAudience) && !aud.endsWith("-pharmacy") && !aud.endsWith("-audit")) return "";
+    if (jobs.isEmpty() || !aud.equals(clinicalAudience) && !aud.endsWith("-pharmacy") && !aud.endsWith("-audit") && !aud.endsWith("-programmes") && !aud.endsWith("-content") && !aud.endsWith("-offline")) return "";
     return ",\"medicuria_jobs\":[" + jobs.stream().map(Issuer::q).collect(java.util.stream.Collectors.joining(",")) + "]";
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }

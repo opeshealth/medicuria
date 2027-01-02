@@ -24,6 +24,7 @@ import {PatientBanner,StaffPicker,StateMessage,useConfirmDialog,type StateKind} 
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -279,6 +280,8 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const retry=<button type="button" className={cx.secondary} onClick={()=>void loadQueue()}><RefreshCw size={20} aria-hidden="true"/>{t.retry}</button>;
  return <section className={styles.root+" "+cx.cmd} lang={lang} aria-label={title} data-m03-command-screen={screen}>
   <div className={styles.head}>{isS05&&<div><h1 className="page-title">{title}</h1><p className={cx.lead}>{t.s05.lead}</p></div>}
+   {isS05&&<PrintRowsButton lang={lang} className={cx.secondary} disabled={listState!=="ready"||!queue.length} make={()=>({title:t.s05.listCaption,warnings:[listStale&&t.s05.stale],
+    cols:["Patient",lang==="fr"?"État":"State",t.s05.colArrived],rows:queue.map(r=>[{text:patientLabel(who[r.patientId],lang),strong:true},triageWord(r.stage,lang),showTime(r.arrivedAt)])})}/>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {isS05?<div className={cx.listCard}>
    <h2 id="s05-list">{t.s05.listCaption}</h2>

@@ -53,6 +53,7 @@ deploy/synthetic/init/force-rls-check.sh
 deploy/synthetic/init/gen-authority.sh
 deploy/synthetic/init/hr-signin-link.sh
 deploy/synthetic/init/audit-signin-link.sh
+deploy/synthetic/init/second-jobs-link.sh
 deploy/synthetic/init/identity-init.sh
 deploy/synthetic/init/import-demo-v4.sh
 deploy/synthetic/init/job-access.catalog

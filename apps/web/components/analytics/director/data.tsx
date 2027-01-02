@@ -91,7 +91,10 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const dailyDay=view==="reports"&&/^\d{4}-\d\d-\d\d$/.test(reportDay)&&reportDay<today?reportDay:today;
  /** Opens a paper of the director in the one print preview: the tables and lines of `node`, for the dates in `covers`. */
  const doc=(title:string,node:ReactNode,covers?:string)=>{const {sections,warnings}=sectionsFrom(node);
-  printDocument({kind:"report",title,period:covers,warnings,sections:sections.map(withTotals),record:{kind:"NURSING_SHEET",title}},L);};
+  // A list or a table of figures prints on the clean list paper. A letter, a note or the sheet of one record (item and detail) keeps its look.
+  const record=sections.some(x=>x.type==="table"&&x.columns.length===2&&["Detail","Détail"].includes(String(typeof x.columns[1]==="object"&&"label" in x.columns[1]?x.columns[1].label:x.columns[1])));
+  const list=!record&&sections.some(x=>x.type==="table")&&sections.every(x=>x.type==="table"||x.type==="text"||x.type==="notes");
+  printDocument({kind:list?"list":"report",title,period:covers,warnings,sections:sections.map(withTotals),record:{kind:"NURSING_SHEET",title}},L);};
  /* The statistics are asked only by the pages that show them: a page without them does not wait for five services. */
  const day=useAreaData(AREAS,today&&(view==="home"||view==="reports")?{from:dailyDay,to:dailyDay}:null,zone);
  const range=chosenRange(choice,today);

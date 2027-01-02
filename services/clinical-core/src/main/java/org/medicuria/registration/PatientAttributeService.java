@@ -212,6 +212,15 @@ public final class PatientAttributeService {
    return out;
   });
  }
+ /**
+  * Keyed search tokens (V1696), so a number is found among any count of patients without opening them all. A phone is keyed by its last nine digits:
+  * the same number with and without the country code share the token, and the whole number is compared afterwards. Null when there is too little to key.
+  */
+ private byte[] phoneToken(TrustedAccessContext a,String digits){
+  return digits.length()<6?null:searchToken(a,"CONTACT",digits.length()>9?digits.substring(digits.length()-9):digits);
+ }
+ private byte[] fileToken(TrustedAccessContext a,String key){return key.length()<2?null:searchToken(a,OLD_FILE,key);}
+ private byte[] searchToken(TrustedAccessContext a,String kind,String key){return hmac("m01-search-token-v1|"+a.tenantId()+"|"+a.facilityId()+"|"+kind+"|"+key);}
  /** Seals and writes one attribute with its event and outbox row, in the caller's transaction. */
  private UUID insert(Connection c,TrustedAccessContext a,UUID command,UUID patient,String kind,String c0,Map<String,String> payload,String json,byte[] fp,Instant now)throws SQLException{
    byte[] token=null;
@@ -226,7 +235,8 @@ public final class PatientAttributeService {
    }
    UUID id=UUID.randomUUID();var res=keys.envelope();String keyId=res.activeId();
    var env=LongitudinalEnvelopeCrypto.seal(ctx(a,patient,id,keyId),json.getBytes(StandardCharsets.UTF_8),res.activeKey());
-   try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_attributes(tenant_id,facility_id,attribute_id,patient_id,attribute_kind,code,identifier_token,envelope_key_id,envelope,status,created_by,created_at,related_patient_id) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?)")){
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_identity_attributes(tenant_id,facility_id,attribute_id,patient_id,attribute_kind,code,identifier_token,envelope_key_id,envelope,status,created_by,created_at,related_patient_id,search_token) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?,?)")){
+    s.setBytes(13,kind.equals("CONTACT")?phoneToken(a,digitsOf(payload.get("value"))):OLD_FILE.equals(c0)?fileToken(a,fileKey(payload.get("value"))):null);
     s.setObject(12,kind.equals("PARENT")?UUID.fromString(payload.get("value")):null,java.sql.Types.OTHER);
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setObject(4,patient);s.setString(5,kind);s.setString(6,c0);s.setBytes(7,token);s.setString(8,env.keyId());s.setBytes(9,env.value());s.setObject(10,a.actorId());s.setTimestamp(11,Timestamp.from(now));s.executeUpdate();
    }
@@ -571,18 +581,19 @@ public final class PatientAttributeService {
    Set<String> own=new HashSet<>();Map<UUID,Map<String,Object>> found=new LinkedHashMap<>();
    record Other(UUID patient,String status,long revision,String digits){}
    List<Other> others=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision FROM patient_identity_attributes t "+
+   String numbers="SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision FROM patient_identity_attributes t "+
     "JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
-    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND m.identity_status<>'MERGED' "+
-    "ORDER BY (t.patient_id=?) DESC,t.created_at DESC,t.attribute_id LIMIT 20000")){
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND m.identity_status<>'MERGED' ";
+   try(PreparedStatement s=c.prepareStatement(numbers+"AND t.patient_id=? LIMIT 200")){
     bind(s,a.tenantId(),a.facilityId(),patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){String d=digitsOf(contactValue(a,patient,r.getObject(2,UUID.class),r.getString(3),r.getBytes(4)));if(d.length()>=6)own.add(d);}}
+   }
+   // Without a number of their own there is nothing to compare. Rows from before V1696 have no token and are opened one by one.
+   if(!own.isEmpty())try(PreparedStatement s=c.prepareStatement(numbers+"AND t.patient_id<>? AND (t.search_token=ANY(?) OR t.search_token IS NULL) ORDER BY t.created_at DESC,t.attribute_id LIMIT 20000")){
+    bind(s,a.tenantId(),a.facilityId(),patient,c.createArrayOf("bytea",own.stream().map(d->phoneToken(a,d)).toArray(byte[][]::new)));
     try(ResultSet r=s.executeQuery()){while(r.next()){
-     UUID p=r.getObject(1,UUID.class);
-     // The patient's own rows come first: without a number there is nothing to compare.
-     if(!p.equals(patient)&&own.isEmpty())break;
-     String digits=digitsOf(contactValue(a,p,r.getObject(2,UUID.class),r.getString(3),r.getBytes(4)));
-     if(digits.length()<6)continue;
-     if(p.equals(patient))own.add(digits);else others.add(new Other(p,r.getString(5),r.getLong(6),digits));
+     UUID p=r.getObject(1,UUID.class);String digits=digitsOf(contactValue(a,p,r.getObject(2,UUID.class),r.getString(3),r.getBytes(4)));
+     if(digits.length()>=6)others.add(new Other(p,r.getString(5),r.getLong(6),digits));
     }}
    }
    for(Other o:others){
@@ -604,10 +615,10 @@ public final class PatientAttributeService {
  }
  /**
   * Search by a phone number held as a CONTACT attribute (the reception Patients page and M01-S01
-  * already send {phone}). Contact values are sealed, so there is no keyed index to reuse: this reads
-  * the facility's active contact attributes (bounded, newest first), decrypts each one inside the
-  * caller's scope and compares digit sequences (exact, or a 9+ digit suffix either way, so a local
-  * number matches its +country form). Same capability, rate limit and audit as name search; the
+  * already send {phone}). Contact values are sealed: the keyed token of the last nine digits (V1696) finds
+  * the candidates among all patients; each one is opened inside the caller's scope and the digit
+  * sequences are compared (exact, or a 9+ digit suffix either way, so a local number matches its
+  * +country form). Rows from before V1696 have no token and are opened one by one, newest first. Same capability, rate limit and audit as name search; the
   * searched number itself is never stored.
   */
  public List<Map<String,Object>> searchByPhone(TrustedAccessContext a,String phone,Instant now){
@@ -618,8 +629,8 @@ public final class PatientAttributeService {
    try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision "+
     "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
     "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND m.identity_status<>'MERGED' "+
-    "ORDER BY t.created_at DESC,t.attribute_id LIMIT 20000")){
-    bind(s,a.tenantId(),a.facilityId());
+    "AND (t.search_token=? OR t.search_token IS NULL) ORDER BY t.created_at DESC,t.attribute_id LIMIT 20000")){
+    bind(s,a.tenantId(),a.facilityId(),phoneToken(a,digits));
     try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
      UUID patient=r.getObject(1,UUID.class);if(ids.contains(patient))continue;
      UUID id=r.getObject(2,UUID.class);String keyId=r.getString(3);
@@ -636,8 +647,8 @@ public final class PatientAttributeService {
   });
  }
  /**
-  * Search by the number of the hospital's earlier paper file, kept as an IDENTIFIER attribute. Like phone numbers the values are sealed: they are
-  * opened inside the caller's scope and compared without spaces, punctuation or case. Same capability, rate limit and audit as the other modes.
+  * Search by the number of the hospital's earlier paper file, kept as an IDENTIFIER attribute. Like phone numbers the values are sealed and found by
+  * their keyed token (V1696), then opened inside the caller's scope and compared without spaces, punctuation or case. Same capability, rate limit and audit as the other modes.
   */
  public List<Map<String,Object>> searchByFileNumber(TrustedAccessContext a,String number,Instant now){
   String wanted=fileKey(number);
@@ -647,8 +658,8 @@ public final class PatientAttributeService {
    try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,m.identity_status,m.revision,t.attribute_id,t.envelope_key_id,t.envelope "+
     "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
     "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='IDENTIFIER' AND t.code=? AND m.identity_status<>'MERGED' "+
-    "ORDER BY t.created_at DESC,t.attribute_id LIMIT 50000")){
-    bind(s,a.tenantId(),a.facilityId(),OLD_FILE);
+    "AND (t.search_token=? OR t.search_token IS NULL) ORDER BY t.created_at DESC,t.attribute_id LIMIT 50000")){
+    bind(s,a.tenantId(),a.facilityId(),OLD_FILE,fileToken(a,wanted));
     try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
      UUID patient=r.getObject(1,UUID.class);if(ids.contains(patient))continue;
      UUID id=r.getObject(4,UUID.class);String keyId=r.getString(5);

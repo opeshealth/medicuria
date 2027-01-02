@@ -23,7 +23,7 @@ Captures vital signs and other measurements with units, time and source, flags i
 - The nurse enters the values at triage, on the ward or from a paper sheet filled during a power cut.
 - A value beyond the limits of what is possible is held back, once the hospital has entered those limits. Somebody else then releases or discards it (`workflowRules.observation.held_second_person`, on).
 - A critical value raises an alert that somebody must acknowledge, once the hospital has entered its critical limits. They can differ by age. None is in force until the hospital approves it.
-- Published limits are offered on the page of the measurement rules, with their source: pulse and breathing for adults (12 years and over) and for children under 1, 1 to 4 and 5 to 11 years, temperature and oxygen for every age. One person sends the chosen lines and another one activates them, always (V1671). A measurement the hospital has, or had, its own limit for is not offered.
+- Published limits are offered on the page of the measurement rules, with their source: pulse and breathing for adults (12 years and over) and for children under 1, 1 to 4 and 5 to 11 years, temperature and oxygen for every age. One person sends the chosen lines and another one activates them (`workflowRules.observation.standard_limit_second_person`, on). A measurement the hospital has, or had, its own limit for is not offered.
 - Source, read on 2 January 2027: World Health Organization, International Committee of the Red Cross and Médecins Sans Frontières, Interagency Integrated Triage Tool, sheets "age 12 and over" and "under 12 years", files of December 2023, both linked from https://www.who.int/tools/triage. They are signs for a first triage, not limits made for a ward, and the page says so. The sheet for children gives the upper numbers, and the lower numbers for breathing, without a sign; they are read like the adult sheet: critical above the upper and below the lower number. Blood pressure is not offered: the sheets give none as a general vital sign.
 - A correction keeps the first value and says who changed it.
 - A second person for checking, or for limits the hospital enters itself, is off by default (`workflowRules.observation.verification_second_person`, `workflowRules.observation.policy_second_person`).
@@ -43,7 +43,7 @@ Main pages:
 
 ## Settings
 
-12 settings, from the settings register.
+13 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -58,6 +58,7 @@ Main pages:
 | `workflowRules.observation.alert_second_person` | Another person must acknowledge a critical measurement | off | on a page |
 | `workflowRules.observation.held_second_person` | Another person decides about a measurement that was held back | on | on a page |
 | `workflowRules.observation.policy_second_person` | Another person must approve a critical limit | off | on a page |
+| `workflowRules.observation.standard_limit_second_person` | Another person must approve a standard critical limit for a vital sign | on | on a page |
 | `workflowRules.observation.verification_second_person` | Another person must verify a measurement | off | on a page |
 
 How settings work: [configuration](../04-configuration.md).

@@ -68,8 +68,8 @@ test("who asks for leave reads the hospital's notice; without one nothing is sai
  for(const none of [0,undefined,null])assert.equal(leaveNotice(none,false),null);
  for(const p of ["hr/MyLeave.tsx","dashboards/doctor/drawn/ProfileTabs.tsx","hr/people/forms.ts"])assert.match(read("apps/web/components/"+p),/leaveNotice\(/);
 });
-test("a pay setting that no calculation reads says so on the control panel",()=>{
+test("the last day for changes is used and the payroll has no second currency",()=>{
  const all=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
- for(const key of ["payroll_cutoff_day","pay_currency"]){
-  const s=all.find(x=>x.key===key);assert.match(s.helpEn,/not used? .*yet|not used yet/i);assert.match(s.helpFr,/pas (?:\S+ )?encore/i);assert.match(s.labelEn,/not in use yet/);}
+ assert.doesNotMatch(all.find(x=>x.key==="payroll_cutoff_day").labelEn,/not in use yet/);
+ assert.equal(all.find(x=>x.key==="pay_currency"),undefined);assert.equal(all.find(x=>x.key==="min_rest_hours").default,11);
 });

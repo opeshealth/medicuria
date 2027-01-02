@@ -63,6 +63,7 @@ const M={
  calibration_evidence_required:["Add the calibration certificate first.","Ajoutez d’abord le certificat d’étalonnage."],
  asset_not_calibratable:["This equipment is not in use, so no calibration can be recorded for it.","Cet équipement n’est pas en service : aucun étalonnage ne peut être enregistré."],
  hold_already_released:["This safety hold is already lifted. Reload the page.","Ce blocage de sécurité est déjà levé. Rechargez la page."],
+ announcement_not_forwarded:["An announcement goes to everybody it concerns and is not sent on.","Une annonce est adressée à toutes les personnes concernées et ne se transfère pas."],
  forward_to_self:["Choose a colleague: you cannot send a message on to yourself.","Choisissez un collègue : vous ne pouvez pas vous transférer un message."],
  always_on_notification_type:["Critical and urgent alerts cannot be switched off.","Les alertes critiques et urgentes ne peuvent pas être désactivées."],
  not_schedulable:["This message has already left, so its time cannot be changed.","Ce message est déjà parti : son heure ne peut plus être modifiée."],

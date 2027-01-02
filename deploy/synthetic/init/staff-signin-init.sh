@@ -47,6 +47,9 @@ sh /init/portal-signin-link.sh "$S"
 # The audit service's own secret: who holds the jobs that review the audit record. audit-signin-link.sh also runs alone (live).
 # Recreate staff-signin and audit-core when it says "changed".
 sh /init/audit-signin-link.sh "$S"
+# One secret with which three services ask whether a picked job is held. second-jobs-link.sh also runs alone (live).
+# Recreate staff-signin, programmes-core, clinical-content-core and offline-sync-core when it says "changed".
+sh /init/second-jobs-link.sh "$S"
 # clinical-core and pharmacy-core each get only the derived key that verifies a witness's PIN proof. witness-keys.sh also runs alone (live).
 # Recreate the two services when it says "changed".
 sh /init/witness-keys.sh "$S"

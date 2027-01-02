@@ -60,8 +60,8 @@ export function DailyRegister(){
     return [showTime(registerMoment(order,by),{part:"time"}),labNumbers(order)||null,
      {text:names[patient]??both("Name not read","Nom non lu"),note:recordNumber(patient)||null},
      {text:testNames(result.testCode),note:both(plainCode(s(result.analyteCode),"en"),plainCode(s(result.analyteCode),"fr"))},
-     {text:both(valueWords(result,"en"),valueWords(result,"fr")),strong:true,alert:critical||undefined},
-     flag?{text:flag,strong:true,alert:critical||undefined}:null,
+     {text:both(valueWords(result,"en"),valueWords(result,"fr")),strong:true,...(critical?{tone:"critical" as const}:{alert:!!flag})},
+     flag?{text:flag,strong:true,...(critical?{tone:"critical" as const}:{alert:true})}:null,
      s(order.outsideDoctorName)||(s(order.orderingClinicianId)?registeredName(staff,s(order.orderingClinicianId),lang):null),
      verifier||null];
    });

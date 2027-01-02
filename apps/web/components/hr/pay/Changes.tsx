@@ -13,6 +13,7 @@ import {requestTone,runPeriod,type AccountChange,type Adjustment,type Run} from 
 import {NcForm} from "./forms";
 import {useAccountNewSend} from "./PayRegistersLive";
 import {useAllAdjustments,useStaffOptions} from "./hooks";
+import {useChangeMonth} from "./change-month";
 import {Acts,ActionFail,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,useApi,useCommand,usePay,refusal,type FieldSpec,type PayRow} from "./kit";
 import {payHref} from "./routes";
 
@@ -46,9 +47,10 @@ export function ChangesList({embedded}:{embedded?:boolean}){
  const open=adj.periods.filter(p=>p.status==="OPEN");
  const addBtn=<PayBtn kind="p" label={t("changes.add")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setDlg("new")} reason={adj.phase==="ready"&&open.length===0?t("runs.noOpenPeriod"):null}/>;
  const approvedRuns=(useApi<{items:Run[]}>("runs",{page:0,size:100},[]).data?.items??[]).filter(r=>["APPROVED","RECONCILED"].includes(r.status));
+ const month=useChangeMonth(open,adj.phase==="ready");
  const fields:FieldSpec[]=[
   {name:"staff",label:l("Employee","Employé"),type:"select",required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))},
-  {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:`${runPeriod(p)} · ${p.employerCode}`}))},
+  {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:`${runPeriod(p)} · ${p.employerCode}`})),...month.field},
   {name:"kind",label:l("Kind","Type"),type:"select",required:true,options:[
    ...ADJ_KINDS.map(k=>({value:k,label:enumLabel(lang,"adj",k)})),
    {value:"UNPAID",label:l("Unpaid days","Jours non payés"),off:t("changes.kindOff")},{value:"M13",label:l("Thirteenth month","Treizième mois"),off:t("changes.kindOff")}]},
@@ -60,7 +62,7 @@ export function ChangesList({embedded}:{embedded?:boolean}){
   <ActionFail failure={cmd.failure} onReload={()=>{adj.reload();cmd.clear();}}/>
   <PayList title={t("changes.title")} exportName="changes-of-the-month" cols={[t("c.employee"),t("c.month"),t("c.kind"),t("changes.amountOrDays"),t("c.why"),t("c.state"),""]} rows={rows}
    loading={adj.phase==="loading"} failure={adj.phase==="failed"?adj.failure:null} onRetry={adj.reload}/>
-  {dlg==="new"&&<PayForm title={t("changes.formTitle")} fields={fields} submit={t("c.sendApproval")} onClose={()=>setDlg(null)}
+  {dlg==="new"&&<PayForm key={month.key} title={t("changes.formTitle")} fields={fields} submit={t("c.sendApproval")} onClose={()=>setDlg(null)}
    onSubmit={async v=>{
     if(!validMoney(v.amount.trim()))return t("changes.amountHint");
     const r=await call("POST","adjustments",{body:{periodId:v.period,staffId:v.staff,kind:v.kind,amount:v.amount.trim(),reason:v.why.trim(),...(v.corrects?{correctsRunId:v.corrects}:{})}});

@@ -34,6 +34,7 @@ import {StateMessage} from "../kit";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
+import {PrintRowsButton,searchedFor} from "../../drawn-support/PrintRowsButton";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
 import {resultId,takeResult} from "../../../lib/dashboards/open-result";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -282,8 +283,24 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const screenOf=(r:Row)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
  return <Dw2Page data-drawn-results="">
-  <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title" actions={<PageMore lang={lang} screens={["M11-S09","M12-S07"]}
-   items={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/>}/>
+  <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title" actions={<>
+   {(tab==="review"||tab==="critical"||tab==="waiting"||tab==="reviewed")&&<PrintRowsButton lang={lang} className={"button-secondary "+drawn.headMinor} disabled={!(tab==="waiting"?waits:tab==="reviewed"?doneShown:anyReady?shown:[]).length} make={()=>
+    tab==="waiting"?{title:t.waitTitle,warnings:[expected.more&&fill(t.waitPart,{n:expected.rows.length})],cols:[t.patient,t.request,t.sent,t.department,t.flag],
+     rows:waits.map(w=>[{text:name(w.patientId),strong:true},w.request,w.sent?showTime(w.sent):w.lab?.dueAt?t.due+" "+showTime(w.lab.dueAt):null,w.dept,w.late?{text:t.overdue,tone:"urgent" as const}:w.lab?.entered?t.entered:null])}
+    :tab==="reviewed"?{title:t.reviewed,filters:[searchedFor(query,lang)],warnings:[reviews.data?.truncated&&t.reviewedCut,reviews.phase!=="ready"&&t.reviewedPart],cols:[t.patient,t.mrn,t.result,t.time,t.flag],
+     rows:doneShown.map(v=>[{text:name(v.patientId),strong:true},recordNumber(v.patientId),testName(v),v.at?showTime(v.at):null,t.flagReviewed])}
+    :{title:tab==="critical"?t.criticalList:t.list,filters:[kind!=="all"&&t[kind],searchedFor(query,lang)],warnings:[failedSrc.length>0&&fill(t.failed,{which:failedSrc.join(", ")}),deniedSrc.length>0&&fill(t.denied,{which:deniedSrc.join(", ")}),full.length>0&&fill(t.listFull,{which:full.map(k=>t.fullOf[k]).join(", ")})],
+     cols:[t.patient,t.mrn,t.result,t.department,t.time,t.flag],rows:shown.map(r=>[{text:name(r.patientId),strong:true},recordNumber(r.patientId),what(r),kindWord(r),r.at?showTime(r.at):null,
+      {text:[r.marked?t.flagCritical:t.flagNew,unreleased(r)&&t.notReleased].filter(Boolean).join(" · "),...(r.marked?{tone:"critical" as const}:{})}])}}/>}
+   {(tab==="imgRequests"||tab==="labReports"||tab==="imgReports")&&(()=>{const img=tab==="imgReports",asked=(imgReq.data??[]).filter(x=>!q||[name(x.patientId),x.study].some(v=>v.toLocaleLowerCase().includes(q))),
+     reports=((img?imaging.data:lab.data)??[]).filter(r=>!q||[name(r.patientId),what(r)].some(x=>x.toLocaleLowerCase().includes(q))),cut=(k:(typeof full)[number])=>full.includes(k)&&fill(t.listFull,{which:t.fullOf[k]});
+    return <PrintRowsButton lang={lang} className={"button-secondary "+drawn.headMinor} disabled={tab==="imgRequests"?shownPhase(imgReq)!=="ready"||!asked.length:(img?imagingPhase:labPhase)!=="ready"||!reports.length} make={()=>
+     tab==="imgRequests"?{title:t.imgRequests,filters:[searchedFor(query,lang)],warnings:[cut("imagingRequests")],cols:[t.patient,t.mrn,t.study,t.requested,t.state],
+      rows:asked.map(x=>[{text:name(x.patientId),strong:true},recordNumber(x.patientId),x.study,x.at?showTime(x.at):null,plainCode(x.state,lang)])}
+     :{title:img?t.imgReports:t.labReports,filters:[searchedFor(query,lang)],warnings:[cut(img?"imagingResults":"labResults")],cols:[t.patient,t.mrn,img?t.study:t.test,img?t.reported:t.released,t.state],
+      rows:reports.map(r=>[{text:name(r.patientId),strong:true},recordNumber(r.patientId),what(r),r.at?showTime(r.at):null,r.critical?{text:t.flagCritical,tone:"critical" as const}:t.verified])}}/>;})()}
+   <PageMore lang={lang} screens={["M11-S09","M12-S07"]}
+   items={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/></>}/>
   {toast}
   {desk.unread&&<NotConnected>{deskUnreadWords(lang)}</NotConnected>}
   {missing&&<StateMessage kind="empty" message={t.notListed}/>}

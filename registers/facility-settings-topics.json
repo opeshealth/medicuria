@@ -417,6 +417,11 @@
   ],
   "PROGRAMMES": [
    {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "secondJobs$"
+   },
+   {
     "en": "Link with the national platforms",
     "fr": "Liaison avec les plateformes nationales",
     "match": "certificate|interval|retry|max_|timeout|receipt|circuit"
@@ -791,7 +796,7 @@
    {
     "en": "Who decides",
     "fr": "Qui décide",
-    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$|secondJobs$"
    },
    {
     "en": "Second person",
@@ -851,6 +856,11 @@
    }
   ],
   "M38": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "secondJobs$"
+   },
    {
     "en": "Second person",
     "fr": "Seconde personne",

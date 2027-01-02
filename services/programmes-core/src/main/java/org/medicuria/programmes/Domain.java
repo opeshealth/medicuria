@@ -45,8 +45,10 @@ public final class Domain {
    RECONCILIATION_READ,RECONCILIATION_COMMAND,RECONCILIATION_APPROVE,IDENTITY_READ,IDENTITY_COMMAND,IDENTITY_APPROVE,SETTINGS_MANAGE,
    SURVEILLANCE_READ,SURVEILLANCE_COMMAND,SURVEILLANCE_APPROVE,SURVEILLANCE_SIGNAL,COVERAGE_READ,COVERAGE_COMMAND,COVERAGE_APPROVE,FINANCE_READ,FINANCE_COMMAND,FINANCE_APPROVE,FOLLOWUP_READ,FOLLOWUP_COMMAND,STATISTICS_READ,HEALTH_ID_READ);
  }
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
-  public Actor{grants=Set.copyOf(grants);}
+ /** jobs: the jobs the token names. A job gives no right by itself; it only answers a pick of jobs. */
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<String> jobs){
+  public Actor{grants=Set.copyOf(grants);jobs=Set.copyOf(jobs);}
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants){this(id,cell,facility,grants,Set.of());}
   public void require(String p){if(!grants.contains(p))throw new Violation("permission_denied");}
   public boolean has(String p){return grants.contains(p);}
   /** The exchange worker of one facility. It holds no permission and calls only internal methods. */

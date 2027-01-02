@@ -77,6 +77,12 @@ export const ratesInUse=(rules:readonly RuleSet[])=>rules.filter(x=>x.status==="
 /** True when a real run of this month would be refused because all the rates that cover it have the old meaning. */
 export const onlyOldRates=(p:Pick<Period,"employerCode"|"countryCode"|"periodEnd">,rules:readonly RuleSet[])=>
  ratesInUse(rules.filter(x=>x.employerCode===p.employerCode&&x.countryCode===p.countryCode&&x.effectiveFrom<=p.periodEnd))?.oldMeaning===true;
+/** Where a pay change goes: the first open month whose last day for changes (setting payroll_cutoff_day) has not passed. closed says whether a month is past it. */
+export function changeMonth(open:readonly Period[],today:string,lastDay:number|null){
+ const closed=(p?:Period)=>!!p&&lastDay!==null&&today>p.periodEnd.slice(0,8)+String(Math.min(lastDay,Number(p.periodEnd.slice(8,10)))).padStart(2,"0");
+ const first=[...open].sort((a,b)=>a.periodEnd.localeCompare(b.periodEnd)).find(p=>!closed(p));
+ return {first:lastDay===null?"":first?.id??"",closed};
+}
 /** The last days of the months an allowance that starts in this period can repeat to. */
 export const repeatMonths=(periodEnd:string,n=36)=>Array.from({length:n},(_,i)=>monthDays(periodEnd,i+1).end);
 /** The first days of the months from which an approved repeating allowance can be stopped. */

@@ -8,7 +8,7 @@ const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("
 const between=(text,from,to)=>{const i=text.indexOf(from);assert.ok(i>=0,from);return text.slice(i,text.indexOf(to,i));};
 const settings=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json")),forms=JSON.parse(read("registers/facility-settings-forms.json"));
 
-const java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),v1666=read("services/operations-core/db/migration/V1666__switching_off_a_second_person_needs_two_people.sql");
+const java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/** V1991 holds the newest wording of the V1666 rule. */v1666=read("services/operations-core/db/migration/V1991__m14_failed_biological_test_stops_the_steriliser.sql");
 const wholeModules=new Set([...between(java,"TWO_PERSON=Set.of(",");").matchAll(/"(M\d+)"/g)].map(m=>m[1]));
 const always=new Set([...between(java,"TWO_PERSON_KEYS=Set.of(",");").matchAll(/"(M\d+\/\w+)"/g)].map(m=>m[1]));
 const named=Object.fromEntries([...between(java,"NAMED_SAFE=Map.ofEntries(",");").matchAll(/Map\.entry\("(\w+)",(\d)L\)/g)].map(m=>[m[1],Number(m[2])]));
@@ -43,12 +43,14 @@ const OWN_STEP={"m04.wards.isolationWarning":"POST .../{version}/decision (anoth
 const ONE_ADMINISTRATOR=new Set(["m03.emergency.arrivalAlert","m03.triage.reassessmentAlert","workflowRules.triage.first_look_before_call","workflowRules.triage.triage_before_consultation",
  "workflowRules.triage.signed_assessment_before_consultation","workflowRules.note.registration_before_signing","observation.device_readings_must_be_verified","workflowRules.prescription.allergies_read_before_signing",
  "workflowRules.medication.dose_batch_and_expiry","workflowRules.lab.critical_tells_responsible_doctor","workflowRules.lab.critical_tells_ward_nurses","m12.workflow.arrivalQuestionsRequired","m12.workflow.vettingRequired",
- "theatre_readiness_check","cssd_daily_test_required","cssd_failed_biological_test_stops_steriliser","theatre_team_before_entry","theatre_first_count_before_incision","theatre_medicine_allergy_tick","receipt_quarantine_on_receipt","recall_answers_required_to_close",
+ "theatre_readiness_check","cssd_daily_test_required","theatre_team_before_entry","theatre_first_count_before_incision","theatre_medicine_allergy_tick","receipt_quarantine_on_receipt","recall_answers_required_to_close",
  // Off gives no level at all, on shows that the hospital has not confirmed its list: neither takes away an approval of two people.
  "workflowRules.triage.standard_levels_until_confirmed","transport_handover_check","accept_daily_allergy_news"]);
 /** The words match, the meaning does not: no rule about who does a step. */
 const OTHER_MEANING=new Set(["theatre_consent_exception_confirm_hours","expense_cashier_can_list","m01.registration.patientSearchesPerMinute","department_head_decides_swaps","m10.doctor.mayReportIncidents",
- "m02.followUps.reasonLookbackDays","m37.roleEscalationTarget","min_rest_hours"]);
+ "m02.followUps.reasonLookbackDays","m37.roleEscalationTarget","min_rest_hours",
+ // A pick of jobs narrows who may be the second person; it never removes that person, and the widest pick is the one that ships.
+ "programmes.secondJobs"]);
 
 const NAME=/second_?(person|check|reader|review)|(single|one|same|two)_?(person|people)|separate_people|by_other|own_?(proposal|result|posted)|_people$|two_signatures|unverified/i;
 const LABEL=/another person|second person|same person|one person|other people|two people|someone else|themselves|their own/i;

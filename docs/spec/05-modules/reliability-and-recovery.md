@@ -15,7 +15,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 ## How the work goes
 
 - A backup runs every night at a chosen time, encrypted and checked. A copy goes to a second place when one is given.
-- A restore from the page is asked for by the IT administrator and approved by the hospital director. It goes into a separate empty database, never over the working one. A lost server is restored with a script: [operations](../09-operations.md).
+- A restore from the page is asked for by the IT administrator and approved by the hospital director, unless the hospital chose that one person may do both (`restore_needs_second_person`). It goes into a separate empty database, never over the working one. A lost server is restored with a script: [operations](../09-operations.md).
 - The administrator is told the same day when the nightly backup of the server failed, is late or cannot be seen, and when a place switched on for copies is not connected or refuses a backup. The server writes how the night ended into a folder of its own, `status`, without any backup or key in it, so the backup folder can stay closed to the services.
 - The nightly backup does not start when it would fill the disk.
 - The recovery pages guide and record the steps; the work itself is done on the server.
@@ -37,7 +37,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 
 ## Settings
 
-42 settings.
+46 settings.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -83,6 +83,10 @@ Watches the services, makes backups, restores them safely and records incidents.
 | `signal_freshness_seconds` | Seconds a health signal stays current | `300` | on a page |
 | `speed_alarm_p95_ms` | Speed alarm: 95% of requests within (ms) over 5 minutes | `1000` | on a page |
 | `speed_alarm_repeat_minutes` | Speed alarm: minutes before the same alarm is sent again | `30` | on a page |
+| `backup_check_needs_second_person` | A backup is checked by another person than the one who recorded it (if not, the same person may) | `1` | on a page |
+| `restore_needs_second_person` | Putting a backup back is approved by another person than the one who asked (if not, the same person may) | `1` | on a page |
+| `recovery_start_needs_second_person` | A recovery is authorised by another person than the one who planned it (if not, the same person may) | `1` | on a page |
+| `recovery_reopen_needs_second_person` | After a recovery, the services are reopened by a person who neither planned nor authorised it (if not, the same person may) | `1` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -109,7 +113,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - [ ] For seven nights in a row the backup is there in the morning, checked, with its copy in the second place.
 - [ ] The IT administrator restores last night's backup on a spare machine; a patient, a payment and a document are found in it. The time it took is written down.
-- [ ] The person who asked for a restore cannot approve it.
+- [ ] The person who asked for a restore cannot approve it, unless the hospital switched that off; switching it off took two people.
 - [ ] A failed backup and a nearly full disk reach the IT administrator as a warning.
 - [ ] A service is stopped as an exercise: the health page shows it and an incident is recorded to its end.
 - [ ] Two people keep the backup passphrase away from the server and have both opened a backup with it.

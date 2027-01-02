@@ -19,6 +19,7 @@ import {LiveBox} from "../shared-pickers/LiveBox";
 import {DateInput} from "../ui/DateInput";
 import {PhoneInput} from "../ui/PhoneInput";
 import {printDocument} from "../print/PrintPreview";
+import {StockListPreview} from "../stock-office/StockHeadActions";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {call} from "../../lib/billing-and-cashier/client";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -103,6 +104,11 @@ export function CounterSalesPage(){
   <Head variant="stock" icon={ShoppingBasket} title={w.title} sub={w.sub} actions={<>
    <button type="button" className={cx("button-secondary",css.btn)} disabled={busy!==""} onClick={()=>{setNote(null);void load();void readAsked();}}><RefreshCw aria-hidden="true"/>{w.refresh}</button>
    {value?.maySell&&<button type="button" className={cx("button-primary",css.btn)} disabled={busy!==""} onClick={()=>{setNote(null);setAdding(true);}}><Plus aria-hidden="true"/>{w.add}</button>}
+   {value&&<StockListPreview label={lang==="fr"?"Imprimer la liste":"Print list"} title={w.title} lang={lang} cols={w.cols.filter(c=>c!=="")}
+    note={value.total>sales.length?(lang==="fr"?`Cette feuille porte les ${sales.length} ventes de la page ${page} sur ${value.total}.`:`This sheet holds the ${sales.length} sales of page ${page}, out of ${value.total}.`):undefined}
+    rows={sales.map(x=>({key:x.id,cells:[<span key="c"><b>{x.customer||w.walkIn}</b><small>{[x.phone,x.reference,when(x.at)].filter(Boolean).join(" · ")}</small></span>,
+     x.lines.map(l=>[l.quantity+" × "+l.name,l.unit,Number(l.returned)>0?w.cameBack(l.returned):""].filter(Boolean).join(" ")).join("; "),money(x),x.invoice||"—",
+     <span key="s">{stateWords(x.state,lang)}{cancelWaits(x)&&<small>{w.cancelAsked}</small>}</span>]}))}/>}
   </>}/>
   <p className={cx(css.line,own.narrow)} role="note">{w.desktop}</p>
   {value&&!value.on&&<p className={css.line} role="note">{w.off}</p>}

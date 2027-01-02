@@ -560,4 +560,28 @@ class ContentPgIntegrationTest {
   Map<String,Object> e=body(ok(formulary.create(who,k(),new FormularyService.EntryRequest(key,v,"D1A","tablet 500 mg","ORAL","adult analgesia",List.of()))));
   return body(ok(formulary.submit(who,k(),id(e),new FormularyService.Transition(ver(e)))));
  }
+ /** V564: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
+ @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){
+  UUID cell=author.cell(),facility=author.facility();
+  var nobody=new SecondJobs(db,new JobHolders((c,f,j)->false));var jobs=new SecondJobs(db,new JobHolders((c,f,j)->true));
+  Actor manager=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.GOV_SETTINGS,Perm.FORM_APPROVE));String director="JOB_HOSPITAL_DIRECTOR";
+  assertEquals("BY_RIGHT",jobs.settings(manager).get("jobs"));
+  assertEquals("picked_jobs_without_holder",code(()->nobody.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("job_holders_unavailable",code(()->new SecondJobs(db,new JobHolders(null)).choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("invalid_second_jobs",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("JOB_CASHIER",0,"The director decides"))));
+  assertEquals(200,jobs.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides")).status());
+  assertEquals("stale_version",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",0,"Back to the right"))));
+  assertEquals("own_access_forbidden",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",1,"Back to the right"))));
+  assertEquals(Set.of("JOB_DOCTOR"),SecondJobs.held(List.of("JOB_DOCTOR")));assertEquals(Set.of(),SecondJobs.held(null));
+  for(Object wrong:List.of("JOB_DOCTOR",List.of("doctor"),List.of("JOB_DOCTOR","JOB_DOCTOR")))assertThrows(IllegalArgumentException.class,()->SecondJobs.held(wrong));
+  Map<String,Object> e=submitted(author,"SJ-1",drugVersion());
+  assertEquals("second_job_required",code(()->formulary.decide(clinician,k(),id(e),new FormularyService.Decision(ver(e),true,null))));
+  Actor picked=new Actor(UUID.randomUUID(),cell,facility,clinician.grants(),Set.of(director));
+  Map<String,Object> ap=body(ok(formulary.decide(picked,k(),id(e),new FormularyService.Decision(ver(e),true,null))));
+  assertEquals(director,admin.queryForObject("SELECT second_jobs FROM medicuria_content.formulary_entries WHERE id=?",String.class,id(ap)));
+  var use=new ActivationService.ActivateRequest("FORMULARY",id(ap),null);
+  assertEquals("second_job_required",code(()->activations.activate(activator,k(),use)));
+  ok(activations.activate(new Actor(UUID.randomUUID(),cell,facility,activator.grants(),Set.of(director)),k(),use));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.second_job_picks SET jobs='BY_RIGHT'"));
+ }
 }

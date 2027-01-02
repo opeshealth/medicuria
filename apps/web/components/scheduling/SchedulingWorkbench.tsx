@@ -45,9 +45,10 @@ import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
-import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
+import {APPOINTMENT_FILTER_LABELS,APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -676,6 +677,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {/* The drawn page head (FINAL-reception.html appts()): icon mark, title and what the page is for. */}
   <div className={styles.head+" "+rd.head}><div className={rd.title}><span className={rd.mark}>{(()=>{const Mark=SCREEN_ICONS[screen];return <Mark aria-hidden="true"/>;})()}</span><div>
    <h1>{current[lang]}</h1><p>{lang==="fr"?"Réserver, déplacer, annuler, rappeler et enregistrer l’arrivée":"Book, move, cancel, remind and check in"}</p></div></div>
+   {/* The calendar prints the chosen day; the other pages print the list as it is filtered. */}
+   {state==="ready"&&(screen==="M02-S01"?<PrintRowsButton lang={lang} className={act.secondary} disabled={!day?.items.length} make={()=>({title:t.day,filters:[dayDate],warnings:[day?.truncated&&t.dayMore],
+     cols:[t.time,t.patient,t.serviceDetail,t.status],rows:(day?.items??[]).map(x=>[when(x.startsAt),{text:names(x.patientRef),strong:true},readName(x,lang)+" · "+kindName(x.resourceType,lang),stateLabel(x.status,lang)])})}/>
+    :<PrintRowsButton lang={lang} className={act.secondary} disabled={!shownRows.length} make={()=>({title:({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table],
+     filters:[isAppointments?apptFilter!=="all"&&(APPOINTMENT_FILTER_LABELS[lang] as Record<string,string>)[apptFilter]:activeStatus!=="ALL"&&stateLabel(activeStatus,lang),searchedFor(listQuery,lang)],
+     warnings:[cursor&&(lang==="fr"?"Liste incomplète : d’autres lignes restent à charger sur la page.":"Not the whole list: the page has more lines to load.")],
+     cols:[...(table==="slots"?[t.start,t.end,t.serviceDetail]:table==="appointments"?[t.time,t.patient,t.serviceDetail]:table==="waitlist"?[t.patient,t.serviceDetail,t.priority]:[t.resourceCode,t.kind,t.rosterRequired]),t.status],
+     rows:shownRows.map(r=>[...(table==="slots"?[r.starts_at?when(r.starts_at):null,r.ends_at?when(r.ends_at):null,resourceName(resourceOf(r.resource_id),lang)]:table==="appointments"?[bookedTime(r),{text:names(r.patient_ref),strong:true},bookedService(r)]
+      :table==="waitlist"?[{text:names(r.patient_ref),strong:true},resourceName(resourceOf(r.resource_id),lang),r.priority??null]:[[r.resource_code,serviceName(r,lang)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · "),kindName(r.resource_type,lang),r.roster_required?t.yes:t.no]),stateLabel(r.status,lang)])})}/>)}
    {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions+" "+rd.acts}>
     <button type="button" onClick={()=>{setErrors({});setMessage("");setPanel("form");}}>
      {screen==="M02-S02"?<><CalendarPlus aria-hidden="true"/>{t.newAppointment}</>:<><Hourglass aria-hidden="true"/>{t.createWait}</>}</button></div>}

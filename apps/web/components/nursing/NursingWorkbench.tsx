@@ -42,6 +42,7 @@ import {NurseWriteHandover} from "./NurseWriteHandover";
 // <total-nurse-3> end
 import {printNurse,printNurseList} from "./NursePrintSheet";
 import {ReceiverOptions} from "./ReceiverOptions";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {nursingStaff} from "../../lib/nursing/handover-receivers";
 import {ReportIncident} from "../profile/ReportIncident";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
@@ -437,11 +438,15 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
 
  /** A task for the whole ward has no patient and no stay: there is no care plan to open; it is done on the Tasks page. */
  const wardTask=(r:Json)=>!str(r.patientId)&&!str(r.encounterId);
- const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
+ const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:<>
+  <div className="button-row"><PrintRowsButton lang={lang} make={()=>({title:source==="verify"?t.toVerify:source==="ward"?t.tabWard:t.mine,filters:source==="verify"?[]:[overdueOnly&&t.overdue,criticalOnly&&t.critical,searchedFor(workQuery,lang)],
+   cols:[t.patientName,t.category,t.priority,t.due,t.status,t.assigned],rows:rows.map(r=>[{text:wardTask(r)?t.wholeWard:patientName(r.patientId),strong:true},{text:str(r.categoryDisplay)||str(r.description)||null,note:str(r.categoryDisplay)?str(r.description)||null:null},
+    r.critical===true?{text:display(r.priority)+" · "+t.critical,tone:"critical" as const}:display(r.priority),when(r.dueAt),
+    {text:display(r.status)+(r.verificationPending===true?" · "+t.toVerify:""),...(r.overdue===true?{note:t.overdue,tone:"urgent" as const}:{})},str(r.assignedTo)?t.isAssigned:t.unassigned])})}/></div>
   <div className={styles.tableWrap+" "+listIn}><table className={styles.table}><thead><tr><th>{t.patientName}</th><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
    <tbody>{rows.map(r=><tr key={str(r.taskId)}><td data-label={t.patientName}>{wardTask(r)?t.wholeWard:patientName(r.patientId)}</td><td data-label={t.category}>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td data-label={t.priority}>{display(r.priority)}{r.critical===true?" · "+t.critical:""}</td><td data-label={t.due}>{when(r.dueAt)}</td>
     <td data-label={t.status}>{display(r.status)}{r.verificationPending===true?" · "+t.toVerify:""}{" "}<strong>{r.overdue===true?t.overdue:r.overdue===false?t.onTime:""}</strong></td><td data-label={t.assigned}>{str(r.assignedTo)?t.isAssigned:t.unassigned}</td>
-    <td>{wardTask(r)?view==="M10-S03"?null:<a className="button-secondary" href={screenPath("M10-S03")} data-whole-ward-task=""><ListChecks size={20} aria-hidden="true"/>{t.seeOpenTasks}</a>:<button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button>}</td></tr>)}</tbody></table></div>;
+    <td>{wardTask(r)?view==="M10-S03"?null:<a className="button-secondary" href={screenPath("M10-S03")} data-whole-ward-task=""><ListChecks size={20} aria-hidden="true"/>{t.seeOpenTasks}</a>:<button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button>}</td></tr>)}</tbody></table></div></>;
 
  const locked=state==="gated"||state==="integrated"||state==="signin"||state==="forbidden";
  const head=<>

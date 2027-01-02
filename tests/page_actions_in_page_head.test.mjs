@@ -60,7 +60,7 @@ test("shared list templates: the create action is given to the page head, before
   ["components/hr/people/StaffRegister.tsx",'acts={canAdd?<><Btn kind="p"',"<DwTable","<DwHead title={t(\"Staff register\""],
   ["components/hr/pay/kit.tsx",'<DwHead id="pay-heading" title={title} sub={sub} icon={icon} acts={acts}/>',"<DwTable"],
   ["components/identity-and-access/admin-it/Register.tsx",'<Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>','<table className="list-rows">'],
-  ["components/support-clinics/register/Workspace.tsx","<Head title={pick(scr.n,lang)} sub={pick(scr.sub,lang)} ic={scr.icon} acts={createBtn}/>",'<table className="list-rows">'],
+  ["components/support-clinics/register/Workspace.tsx","<Head title={pick(scr.n,lang)} sub={pick(scr.sub,lang)} ic={scr.icon} acts={<>{createBtn}",'<table className="list-rows">'],
   ["components/drawn-support/register/RegisterApp.tsx",'{create&&mayCreate&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}>','<div className="cx-bar fil">'],
   ["components/programmes/drawn/Register.tsx",'{create&&<button type="button" className="button-primary b" onClick={()=>openCreate()}>','<table className="list-rows">',"// ---------- list ----------"],
  ]){

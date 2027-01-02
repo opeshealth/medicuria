@@ -26,6 +26,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {PageMore} from "../PageMore";
+import {PrintRowsButton,searchedFor} from "../../../drawn-support/PrintRowsButton";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead,type ReadPhase} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
@@ -303,6 +304,10 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  for(const r of [...sentAll,...received])levels[levelOf(r)]++;
  return <Dw2Page data-drawn-referrals="">
   <DrawnHead icon={ArrowRightLeft} title={t.title} line={t.line} id="rf2-title" actions={<><button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>
+   <PrintRowsButton lang={lang} className={"button-secondary "+drawn.headMinor} disabled={!(tab==="answer"||ready)||!shown.length} make={()=>({title:t.title,filters:[{sent:t.sent,answer:t.answer,declined:t.declined,closed:t.closed}[tab],searchedFor(query,lang)],
+    warnings:[tab!=="answer"&&forms.phase!=="ready"&&(lang==="fr"?"Non lu : ":"Not read: ")+t.forms,tab!=="answer"&&(forms.data?.length??0)>=100&&fill(t.formsMore,{n:forms.data!.length}),tab==="answer"&&received.length>=100&&fill(t.more,{n:received.length}),tab!=="answer"&&read.cut&&fill(t.cut,{n:all.length})],
+    cols:[t.patient,tab==="answer"?t.from:t.to,t.reason,t.date,t.urgency,t.where],rows:shown.map(r=>{const level=levelOf(r);return [{text:nameOf(r),strong:true},r.to||null,r.reason?reasonText(r,lang):null,r.at?showTime(r.at,{part:"date"}):null,
+     level==="routine"?t[level]:{text:t[level],tone:level==="emergency"?"critical" as const:"urgent" as const},t.steps[stepOf(r)-1]??stateLabel(r.status,lang)];})})}/>
    <PageMore screens={["M16-S02","M16-S03","M16-S04","M16-S05"]} lang={lang}/></>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox,count:inbound.phase==="ready"?lists.answer!.length:undefined},

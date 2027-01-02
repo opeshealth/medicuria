@@ -22,6 +22,7 @@ import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useDates,useStockText} from "../stock-requests/shared";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {StockShell} from "../stock-office/StockShell";
+import {StockListPreview} from "../stock-office/StockHeadActions";
 import {stockMoney,useStockRuleOff,useStockSettings,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {ownReasons} from "../stock-office/stock-settings";
 import {codeWord} from "../stock-office/stock-words";
@@ -98,7 +99,8 @@ export function StockApprovalQueue(){
   catch(e){setNote({key:i.key,text:officeRefusal(lang,e instanceof OperationsError?e.message:"operations_unavailable"),bad:true});}
   finally{setBusy(null);}};
  return <StockShell>
-  <Head variant="stock" icon={SquareCheck} title={w.title} sub={ownListed?w.subAlone:w.sub}/>
+  <Head variant="stock" icon={SquareCheck} title={w.title} sub={ownListed?w.subAlone:w.sub} actions={<StockListPreview label={lang==="fr"?"Imprimer la liste":"Print list"} title={w.title} lang={lang} cols={w.cols.filter(c=>c!=="")}
+   rows={shown.map(i=>({key:i.key,cells:[<span key="r"><b>{i.no}</b><small>{w.kinds[i.kind]}{i.urgent?" · Urgent":""}</small></span>,i.what,<span key="b">{name(i.byId)}<small>{i.at?when(i.at):""}</small></span>,i.value]}))}/>}/>
   {rows.state==="failed"?<StateMessage kind="unavailable" lang={lang} message={w.unread} onRetry={()=>load()}/>:
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}><SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/><span className={css.count} aria-live="polite">{t.of(shown.length,items.length)}</span></div>

@@ -98,7 +98,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
      ||(p.populationNote()!=null&&(p.populationNote().isBlank()||p.populationNote().length()>200)))throw new Refused("invalid_policy");
   // An age span (V1237) is for critical limits only: both ends, in months of life.
   if((p.fromMonths()==null)!=(p.toMonths()==null)||p.fromMonths()!=null&&(p.kind()!=PolicyKind.CRITICAL||p.fromMonths()<0||p.toMonths()<=p.fromMonths()||p.toMonths()>1800))throw new Refused("invalid_policy");
-  if(StandardVitalLimits.named(p.sourceRef())&&!StandardVitalLimits.holds(p))throw new Refused("invalid_policy");
+  if(StandardVitalLimits.named(p.sourceRef().strip())&&!StandardVitalLimits.holds(p))throw new Refused("invalid_policy");
   boolean staleness=p.kind()==PolicyKind.STALENESS;
   if(staleness){
    if(p.lower()!=null||p.upper()!=null||p.maxAgeSeconds()==null||p.maxFutureSkewSeconds()==null||p.maxAgeSeconds()<=0||p.maxFutureSkewSeconds()<0)throw new Refused("invalid_policy");
@@ -133,6 +133,8 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return new Result(id,false);
   });
  }
+ /** A published value nobody of the hospital typed has a rule of its own (V1671); the trigger on the table reads the same one. */
+ private static WorkflowRule secondPerson(String sourceRef){return StandardVitalLimits.named(sourceRef)?WorkflowRule.OBSERVATION_STANDARD_LIMIT_SECOND_PERSON:WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON;}
  /** The status of a policy version; fills in who proposed it and what it is about (kind, code, unit, source). */
  private String statusOf(Connection c,UUID policyId,UUID[] proposerOut,String[] keyOut) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT status,proposed_by,policy_kind,observation_code,unit,source_ref FROM observation_policy_versions WHERE policy_id=?")){
@@ -150,8 +152,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   tx(c->{
    UUID[] proposer=new UUID[1];String[] key=new String[4];
    if(!"PROPOSED".equals(statusOf(c,policyId,proposer,key)))throw new Refused("policy_not_pending");
-   // A published value nobody of the hospital typed always needs two people (V1671); for the hospital's own values its rule decides.
-   if(proposer[0].equals(reviewer.actorId())&&(StandardVitalLimits.named(key[3])||WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON)))throw new Refused("maker_checker");
+   if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,secondPerson(key[3])))throw new Refused("maker_checker");
    exec(c,"UPDATE observation_policy_versions SET status='RETIRED',retired_by=?,retired_at=? WHERE status='ACTIVE' AND policy_kind=? AND observation_code=? AND unit=? "
      +"AND EXISTS (SELECT 1 FROM observation_policy_versions n WHERE n.policy_id=? AND n.age_from_months IS NOT DISTINCT FROM observation_policy_versions.age_from_months AND n.age_to_months IS NOT DISTINCT FROM observation_policy_versions.age_to_months)",
     reviewer.actorId(),now,key[0],key[1],key[2],policyId);
@@ -168,7 +169,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   tx(c->{
    UUID[] proposer=new UUID[1];String[] key=new String[4];
    if(!"PROPOSED".equals(statusOf(c,policyId,proposer,key)))throw new Refused("policy_not_pending");
-   if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,WorkflowRule.OBSERVATION_POLICY_SECOND_PERSON))throw new Refused("maker_checker");
+   if(proposer[0].equals(reviewer.actorId())&&WorkflowRules.on(c,reviewer,secondPerson(key[3])))throw new Refused("maker_checker");
    if(exec(c,"UPDATE observation_policy_versions SET status='REJECTED',reviewed_by=?,reviewed_at=?,review_note=? WHERE policy_id=? AND status='PROPOSED'",
       reviewer.actorId(),now,note.strip(),policyId)!=1)throw new Refused("policy_not_pending");
    policyChanged(c,reviewer,policyId,"rejected",UUID.randomUUID());

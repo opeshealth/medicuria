@@ -33,6 +33,7 @@ import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {CONSULT_PRESS} from "../../../encounters/consult-press";
 import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
+import {PrintRowsButton} from "../../../drawn-support/PrintRowsButton";
 import a from "./appointments.module.css";
 
 const TEXT={
@@ -124,7 +125,9 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
  /** The diary: every booking and every free time of the day, by the clock. */
  const lines=[...onDay.map(x=>({at:x.startsAt,item:x,free:null})),...freeOnDay.map(x=>({at:x.startsAt,item:null,free:x}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  return <Page data-drawn-doctor="appointments">
-  <Head icon={CalendarCheck} title={t.title} line={t.line} id="ap-title" actions={<><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn><Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn></>}/>
+  <Head icon={CalendarCheck} title={t.title} line={t.line} id="ap-title" actions={<><PrintRowsButton lang={lang} className={cx.sm} disabled={!ready||!onDay.length} make={()=>({title:t.title,filters:[dayName(shownDay,lang)],warnings:[diary?.truncated&&t.tooMany],cols:[t.time,t.patient,t.type,t.where],
+   rows:onDay.map(x=>{const st=stateOf(x,t);return [showTime(x.startsAt,{part:"time"}),x.patientId?{text:patientLabel(who[x.patientId],lang),strong:true}:null,visitWord(x.visitType,lang),st.tone==="urg"?{text:st.word,tone:"urgent" as const}:st.word];})})}/>
+   <Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn><Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn></>}/>
   {toast}
   <Tiles label={t.tiles} items={[
    {key:"booked",icon:CalendarCheck,label:t.booked,value:n(live),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(x=>stepOf(x)===1),why:t.what},

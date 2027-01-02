@@ -24,7 +24,7 @@ import type {Director} from "./context";
  * their own page, where the figures stand beside Approve and Return: nobody approves a report from this list without having seen it.
  */
 function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has lines: no "nothing waits" under it. */quiet:boolean}){
- const {tr,L,personName,approvalCols}=w;
+ const {tr,L,personName,approvalCols,printList}=w;
  const [read,setRead]=useState<{rows:StatReport[];names:Record<string,string>;more:boolean}|"off"|"failed"|null>(null),[turn,setTurn]=useState(0);
  useEffect(()=>{
   const c=new AbortController(),twice=<T extends {status:number}>(read:()=>Promise<T>)=>readTwice(read,{stopped:()=>c.signal.aborted});
@@ -43,7 +43,10 @@ function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has 
  if(read==="failed")return <StateMessage kind="unavailable" lang={L} message={tr("The monthly reports could not be read.","Les rapports mensuels n’ont pas pu être lus.")}
   retryLabel={tr("Try again","Réessayer")} onRetry={()=>{setRead(null);setTurn(n=>n+1);}}/>;
  if(!read.rows.length)return quiet?null:<Empty>{tr("No report waiting.","Aucun rapport en attente.")}</Empty>;
- return <><Table cols={approvalCols} rows={read.rows.map(x=>({key:x.id,
+ return <><Row>{printList(tr("Monthly reports waiting","Rapports mensuels en attente"),[tr("Report","Rapport"),tr("Period","Période"),tr("Prepared by","Préparé par"),tr("State","État")],
+   read.rows.map(x=>[read.names[x.reportType]||whatOf(x.reportType,L),dmy(x.periodStart)+" – "+dmy(x.periodEnd),personName(x.preparedBy),x.status==="READY"?tr("Waiting","En attente"):tr("Approved, not sent yet","Approuvé, pas encore envoyé")]),
+   undefined,tr("Print the monthly reports list","Imprimer la liste des rapports mensuels"))}</Row>
+  <Table cols={approvalCols} rows={read.rows.map(x=>({key:x.id,
   cells:[<><b>{read.names[x.reportType]||whatOf(x.reportType,L)}</b><small>{dmy(x.periodStart)+" – "+dmy(x.periodEnd)}</small></>,"—",personName(x.preparedBy),
    x.status==="READY"?<Pill key="s" tone="warn" icon={Clock}>{tr("Waiting","En attente")}</Pill>:<Pill key="s" tone="ok" icon={Check}>{tr("Approved, not sent yet","Approuvé, pas encore envoyé")}</Pill>,
    <Btn key="o" icon={Eye} label={x.status==="READY"?tr("Review","Examiner"):tr("Open","Ouvrir")} href={screenPath("M28-S24")+"?report="+encodeURIComponent(x.id)}/>]}))}/>
@@ -166,7 +169,9 @@ export function reportsPage(w:Director){
           rows={b.items.map(x=>[showTime(String(x.decidedAt??"")),kindWord(x),x.source==="GOV"?"—":apTitle(x),whatOf(String(x.decision??""),L)])}/>
        </>,dmy(range.from)+" – "+dmy(range.to));});}}/>
    </Row></Card>
-   <Card title={tr("Reports waiting to leave","Rapports en attente")} id="rp-wait">
+   <Card title={tr("Reports waiting to leave","Rapports en attente")} id="rp-wait" extra={Array.isArray(outReports)&&outReports.length>0&&w.printList(tr("Reports waiting to leave","Rapports en attente"),
+    [tr("Report","Rapport"),tr("To","À"),tr("Period","Période"),tr("Asked by","Par"),tr("State","État")],
+    rpRows.map(x=>[String(x.title??""),String(x.destination??""),rpPeriod(x),personName(x.createdBy),rpWord(x)]))}>
     {Array.isArray(outReports)&&outReports.length>0&&listBar("rp",rpRows.length,outReports.length)}
     {outReports===null?<Busy/>:Array.isArray(outReports)?(rpRows.length===0?outReports.length>0?<Empty>{tr("Nothing matches.","Rien ne correspond.")}</Empty>:null
      :<Table cols={approvalCols}

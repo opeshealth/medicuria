@@ -10,12 +10,12 @@ import {refusedMessage} from "../../../lib/clinical/server-message";
 import {api as bloodApi} from "../../../lib/blood-bank/client";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
-import {Bell,Check,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert,Undo2} from "lucide-react";
+import {Bell,Check,CheckCheck,CircleCheck,Lock,Settings,TriangleAlert,Undo2} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
 import {shellClass} from "../../drawn-work/DrawnWork";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
-import {usePreview} from "../DualPreview";
+import {PrintRowsButton} from "../PrintRowsButton";
 import css from "../support.module.css";
 import {CONNECTORS} from "./connectors";
 import {iconOf} from "./icons";
@@ -26,7 +26,7 @@ import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import type {RegScreen,RegSpec} from "./types";
 import {SETTINGS_17,type DrawnSettingIO,type DrawnSettingView} from "./settings-17";
 import type {Lang} from "../support-text";
-import {RegisterReport,rowInPeriod,useOfficePeriod,type RegisterSource} from "../../office-reports/OfficeReports";
+import {RegisterReport,periodWords,rowInPeriod,useOfficePeriod,type RegisterSource} from "../../office-reports/OfficeReports";
 import {OW} from "../../office-reports/words";
 import {mayBeCut} from "../../../lib/office-reports/figures";
 import {VehicleUse} from "../../office-reports/VehicleUse";
@@ -43,21 +43,21 @@ const screensOf=(spec:RegSpec,area:Area)=>REPORT_SCOPE[area].map(id=>spec.screen
 
 function ReportCard({spec,screen,lang,range,onRead}:{spec:RegSpec;screen:RegScreen;lang:Lang;range:Range|null;onRead:(x:RegisterSource)=>void}){
  const r=R[lang],conn=CONNECTORS[screen.id],{state}=useRegisterRows(conn);
- const preview=usePreview(lang);
+ const cut=state.cut||mayBeCut(state.rows.length);
  const inside=state.rows.filter(x=>rowInPeriod(x.at,range));
  const counts=Object.keys(spec.states).map(k=>[spec.states[k].l[lang],inside.filter(x=>x.st===k).length] as [string,number]).filter(x=>x[1]);
  // The page adds the same rows up in its key figures and its table: every register is read once.
  useEffect(()=>{onRead({id:screen.id,name:screen.n[lang],phase:state.phase,rows:state.rows.map(x=>({state:spec.states[x.st]?.l[lang]??x.st,at:x.at})),cut:state.cut||undefined});},[state,lang]); // eslint-disable-line react-hooks/exhaustive-deps
  const max=Math.max(1,...counts.map(x=>x[1]));
  const cols=screen.f.slice(0,3);
- const open=()=>preview.open({title:(lang==="fr"?"REGISTRE · ":"REGISTER · ")+screen.n[lang].toUpperCase(),table:{columns:[r.docNumber,...cols.map(f=>f.l[lang]),r.state],rows:state.rows.map(x=>[x.id,...cols.map(f=>x.v[f.k]??""),spec.states[x.st]?.l[lang]??x.st])}});
+ // The paper has the rows the card counts: those of the chosen period, which it names.
+ const paper=()=>({title:(lang==="fr"?"Registre · ":"Register · ")+screen.n[lang],cols:[r.docNumber,...cols.map(f=>f.l[lang]),r.state],rows:inside.map(x=>[x.id,...cols.map(f=>x.v[f.k]??""),spec.states[x.st]?.l[lang]??x.st]),filters:[periodWords(range,lang)],warnings:[cut&&OW[lang].cutList]});
  return <div className="cx-card"><div className="ch"><h2>{screen.n[lang]}</h2>
-  <button type="button" className="button-secondary b" disabled={state.phase!=="ready"} onClick={open}><Printer aria-hidden="true"/><span>{r.register}</span></button></div>
+  <PrintRowsButton lang={lang} className="button-secondary b" disabled={state.phase!=="ready"||!inside.length} make={paper}/></div>
   {state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
    :state.phase==="ready"?(counts.length?<div className="bars">{counts.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/max+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{range?OW[lang].nothing:r.noneYet}</b></div>)
    :<p className={cx(css.state,css.bad)} role="status"><TriangleAlert aria-hidden="true" size={14}/> {state.phase==="unconnected"?<><b>{r.notConnected}.</b> {conn?.reasonRead?conn.reasonRead[lang]:r.noList}</>:state.phase==="login"?r.login:state.phase==="denied"?r.denied:state.phase==="off"?r.off:r.unreadable}</p>}
-  {state.phase==="ready"&&(state.cut||mayBeCut(state.rows.length))&&<p className="fnote">{OW[lang].cutList}</p>}
-  {preview.node}</div>;
+  {state.phase==="ready"&&cut&&<p className="fnote">{OW[lang].cutList}</p>}</div>;
 }
 
 export function RegisterReports({area}:{area:Area}){

@@ -857,6 +857,10 @@ case "$PORTALLINK" in *"link: changed"*) REDO+="staff-signin portal-core " ;; es
 AUDITLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/audit-signin-link.sh </dev/null)
 echo "$AUDITLINK"
 case "$AUDITLINK" in *"link: changed"*) REDO+="staff-signin audit-core " ;; esac
+# The secret with which the health programmes, clinical content and offline work ask whether a job picked for the second person is held.
+JOBSLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/second-jobs-link.sh </dev/null)
+echo "$JOBSLINK"
+case "$JOBSLINK" in *"link: changed"*) REDO+="staff-signin programmes-core clinical-content-core offline-sync-core " ;; esac
 WITNESS=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/witness-keys.sh </dev/null)
 echo "$WITNESS"
 case "$WITNESS" in *"keys: changed"*) REDO+="clinical-core pharmacy-core " ;; esac

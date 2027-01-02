@@ -13,6 +13,16 @@ BEGIN
   INTO n;
  IF n>0 THEN RAISE EXCEPTION 'V009 is in use: % rows',n; END IF;
 END $u$;
+DO $p$ BEGIN IF EXISTS(SELECT 1 FROM medicuria_offline.second_job_picks) THEN RAISE EXCEPTION 'the hospital picked jobs: keep V009'; END IF; END $p$;
+DROP TRIGGER zz_contracts_second_jobs ON medicuria_offline.contracts;
+ALTER TABLE medicuria_offline.contracts DROP COLUMN second_jobs;
+DROP TRIGGER zz_devices_second_jobs ON medicuria_offline.devices;
+ALTER TABLE medicuria_offline.devices DROP COLUMN second_jobs;
+DROP TRIGGER zz_ownership_transfers_second_jobs ON medicuria_offline.ownership_transfers;
+ALTER TABLE medicuria_offline.ownership_transfers DROP COLUMN second_jobs;
+DROP TRIGGER zz_conflicts_second_jobs ON medicuria_offline.conflicts;
+ALTER TABLE medicuria_offline.conflicts DROP COLUMN second_jobs;
+DROP FUNCTION medicuria_offline.stamp_second_jobs();
 DROP TRIGGER facility_settings_off_needs_two ON medicuria_offline.facility_settings;
 DROP FUNCTION medicuria_offline.switching_off_needs_two();
 DROP TABLE medicuria_offline.second_person_off_requests;
@@ -74,4 +84,7 @@ ALTER TABLE medicuria_offline.ownership_transfers DROP CONSTRAINT transfer_check
 ALTER TABLE medicuria_offline.ownership_transfers DROP COLUMN single_person_allowed;
 DROP FUNCTION medicuria_offline.keep_single_person();
 DROP FUNCTION medicuria_offline.stamp_single_person();
+DROP FUNCTION medicuria_offline.second_jobs_now(uuid,uuid);
+DROP TABLE medicuria_offline.second_job_picks;
+DROP FUNCTION medicuria_offline.keep_second_job_pick();
 COMMIT;

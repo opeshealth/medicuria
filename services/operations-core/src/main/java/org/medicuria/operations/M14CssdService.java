@@ -60,11 +60,11 @@ public final class M14CssdService {
   long n=jdbc.queryForObject("SELECT count(*) FROM "+S+table+" WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility())+1;
   return prefix+String.format(Locale.ROOT,"%04d",n);
  }
- private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note){setEvent(a,setId,action,from,to,caseId,cycleId,note,M14CssdRules.StepDetails.NONE);}
+ private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note){setEvent(a,setId,action,from,to,caseId,cycleId,note,M14CssdRules.StepDetails.NONE,null);}
  /** The step details (V1075) ride on the add-only event row: clean method and dry, pieces counted and indicator placed. */
- private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note,M14CssdRules.StepDetails d){
-  jdbc.update("INSERT INTO "+S+"m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,note,actor_id,clean_method,clean_dry_confirmed,pieces_counted,indicator_placed,return_condition) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-   a.cell(),a.facility(),UUID.randomUUID(),setId,action,from,to,caseId,cycleId,note,a.actor(),d.method(),d.cleanDry(),d.pieces(),d.indicator(),d.condition());
+ private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note,M14CssdRules.StepDetails d,String emergencyReason){
+  jdbc.update("INSERT INTO "+S+"m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,note,actor_id,clean_method,clean_dry_confirmed,pieces_counted,indicator_placed,return_condition,emergency_reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+   a.cell(),a.facility(),UUID.randomUUID(),setId,action,from,to,caseId,cycleId,note,a.actor(),d.method(),d.cleanDry(),d.pieces(),d.indicator(),d.condition(),emergencyReason);
  }
  private void machineEvent(Actor a,UUID machine,String kind,String result,String note){
   jdbc.update("INSERT INTO "+S+"m14_cssd_steriliser_events(cell_id,facility_id,event_id,sterilizer_id,kind,result,note,actor_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -144,7 +144,7 @@ public final class M14CssdService {
    var used=rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id,e.cycle_id) e.case_id AS \"caseId\",e.cycle_id AS \"cycleId\",e.action,e.occurred_at AS \"reservedAt\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\","+
     "k.procedure_code AS \"procedureCode\",k.room_code AS \"roomCode\",k.state FROM "+S+"m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id "+
     "WHERE e.cell_id=? AND e.facility_id=? AND e.set_id=? AND "+RECEIVED+"ORDER BY e.case_id,e.cycle_id,(e.action='ISSUED') DESC,e.occurred_at DESC) q ORDER BY q.\"reservedAt\" DESC LIMIT 200",a.cell(),a.facility(),id);
-   var history=rows("SELECT occurred_at AS \"at\",actor_id AS \"by\",action,from_state AS \"fromState\",to_state AS \"toState\",cycle_id AS \"cycleId\",case_id AS \"caseId\",note FROM "+S+
+   var history=rows("SELECT occurred_at AS \"at\",actor_id AS \"by\",action,from_state AS \"fromState\",to_state AS \"toState\",cycle_id AS \"cycleId\",case_id AS \"caseId\",COALESCE(emergency_reason,note) AS note FROM "+S+
     "m14_cssd_set_events WHERE cell_id=? AND facility_id=? AND set_id=? ORDER BY occurred_at DESC,event_id LIMIT 500",a.cell(),a.facility(),id);
    var m=new LinkedHashMap<String,Object>();
    m.put("set",set.getFirst());m.put("cycle",cycle);m.put("usedFor",used);m.put("history",history);m.put("today",today(a).toString());
@@ -195,6 +195,10 @@ public final class M14CssdService {
   var r=jdbc.queryForList("SELECT result FROM "+S+"m14_cssd_steriliser_events WHERE cell_id=? AND facility_id=? AND sterilizer_id=? AND kind='BIOLOGICAL_TEST' ORDER BY occurred_at DESC,event_id DESC LIMIT 1",
    String.class,a.cell(),a.facility(),machine);
   return r.isEmpty()?null:r.getFirst();
+ }
+ /** Is this load one to check again ({@link #LOAD_TO_CHECK})? */
+ private boolean toCheckAgain(Actor a,UUID cycleId){
+  return cycleId!=null&&jdbc.queryForObject("SELECT count(*) FROM "+S+"m14_cssd_cycles c WHERE c.cell_id=? AND c.facility_id=? AND c.cycle_id=? AND "+LOAD_TO_CHECK,Long.class,a.cell(),a.facility(),cycleId)>0;
  }
  private boolean failedTestStops(Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_failed_biological_test_stops_steriliser")==1;}
  /**
@@ -275,7 +279,13 @@ public final class M14CssdService {
   });
  }
  public Map<String,Object> advanceSet(Actor a,UUID setId,Map<String,Object> b){
-  requireRecorder(a);
+  // A set to check again leaves for theatre only in a true emergency: the theatre lead writes why (V1991).
+  String emergency=b.get("emergencyReason")==null?null:M14CssdRules.text(b.get("emergencyReason"),"invalid_emergency_reason",8,500).strip();
+  if(emergency==null)requireRecorder(a);
+  else{
+   a.require("m14:configure");
+   if(emergency.length()<8||!"ISSUED".equals(b.get("to")))throw new WorkflowViolation("invalid_emergency_reason");
+  }
   String to=M14CssdRules.oneOf(b.get("to"),M14CssdRules.ADVANCE_TARGETS,"invalid_target_state");long expected=M14CssdRules.expectedVersion(b.get("expectedVersion"));
   Boolean countOk=b.get("countOk") instanceof Boolean x?x:null;String note=M14CssdRules.optionalText(b.get("note"),"invalid_note",500);
   var details=M14CssdRules.StepDetails.of(b);
@@ -284,6 +294,7 @@ public final class M14CssdService {
   String condition=details.condition();
   M14CssdRules.requireConditionNote(condition,note);
   var req=new TreeMap<String,Object>();req.put("set",setId.toString());req.put("to",to);req.put("v",expected);req.put("count",String.valueOf(countOk));req.put("note",note==null?"":note);req.put("details",details.toString());req.put("case",String.valueOf(forCase));req.put("cond",String.valueOf(condition));
+  if(emergency!=null)req.put("emergency",emergency);
   readZone(a);
   return theatre.cmd(a,b.get("commandId"),"CSSD_SET_ADVANCE",req,()->{
    var s=lockSet(a,setId);
@@ -291,8 +302,15 @@ public final class M14CssdService {
    String from=(String)s.get("state");
    String action=M14CssdRules.advanceAction(from,to,date(s.get("sterile_until")),today(a),countOk);
    M14CssdRules.requireStepDetails(action,details,((Number)s.get("pieces")).intValue());
-   boolean back="DIRTY".equals(to);
-   jdbc.update("UPDATE "+S+"m14_cssd_sets SET state=?,version=version+1"+(back?",reserved_case_id=NULL,sterile_until=NULL":"")+" WHERE cell_id=? AND facility_id=? AND set_id=?",to,a.cell(),a.facility(),setId);
+   boolean back="DIRTY".equals(to),toCheck="ISSUED".equals(to)&&failedTestStops(a)&&toCheckAgain(a,(UUID)s.get("last_cycle_id"));
+   if("ISSUED".equals(to))M14CssdRules.requireNotToCheckAgain(toCheck,true,emergency);
+   // The reason opens this one door only: any other issue keeps its own right.
+   if(!toCheck)requireRecorder(a);
+   // A reason written for a set that needs none is not kept.
+   String why=toCheck?emergency:null;
+   bindActor(a);
+   jdbc.update("UPDATE "+S+"m14_cssd_sets SET state=?,emergency_reason=?,emergency_by=?,version=version+1"+(back?",reserved_case_id=NULL,sterile_until=NULL":"")+" WHERE cell_id=? AND facility_id=? AND set_id=?",
+    to,why,why==null?null:a.actor(),a.cell(),a.facility(),setId);
    UUID issuedFor=null;
    if("ISSUED".equals(to)){
     issuedFor=forCase!=null?forCase:(UUID)s.get("reserved_case_id");
@@ -300,8 +318,14 @@ public final class M14CssdService {
     var c=theatre.lockCase(a,issuedFor,false);
     if(!Set.of("BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
    }
-   setEvent(a,setId,action,from,to,issuedFor,(UUID)s.get("last_cycle_id"),note,details);
+   setEvent(a,setId,action,from,to,issuedFor,(UUID)s.get("last_cycle_id"),note,details,why);
    theatre.audit(a,b.get("commandId"),issuedFor,"set:"+setId,"CSSD_SET_"+action,from,to,expected+1,req);
+   if(why!=null){
+    theatre.audit(a,b.get("commandId"),issuedFor,"set:"+setId,"CSSD_SET_ISSUED_IN_EMERGENCY",from,to,expected+1,req);
+    theatre.tell(a,theatre.caseTeamAnd(a,issuedFor,"m14:intraop"),"Set issued in an emergency / Boîte remise en urgence",
+     "Set "+s.get("code")+" is to check again: the biological test of its steriliser failed. It was issued in an emergency; the reason is on the case. / La boîte "+s.get("code")+
+     " est à revérifier : le test biologique de son stérilisateur a échoué. Elle est remise en urgence ; le motif est dans le dossier.");
+   }
    // Issued to another case than the one it was kept for: that case is told, because it now has no sterile set.
    UUID keptFor=(UUID)s.get("reserved_case_id");
    if(issuedFor!=null&&keptFor!=null&&!keptFor.equals(issuedFor)&&!"CANCELLED".equals(theatre.lockCase(a,keptFor,false).get("state")))
@@ -332,6 +356,7 @@ public final class M14CssdService {
    LocalDate until=date(s.get("sterile_until"));
    if(!"STERILE".equals(s.get("state"))||until==null)throw new WorkflowViolation("m14_cssd_set_not_sterile");
    if(until.isBefore(today(a)))throw new WorkflowViolation("m14_cssd_set_expired");
+   M14CssdRules.requireNotToCheckAgain(toCheckAgain(a,(UUID)s.get("last_cycle_id")),failedTestStops(a),null);
    jdbc.update("UPDATE "+S+"m14_cssd_sets SET reserved_case_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",caseId,a.cell(),a.facility(),setId);
    setEvent(a,setId,"RESERVED","STERILE","STERILE",caseId,(UUID)s.get("last_cycle_id"),null);
    theatre.audit(a,b.get("commandId"),caseId,"set:"+setId,"CSSD_SET_RESERVED","STERILE","STERILE",next,req);
@@ -343,7 +368,9 @@ public final class M14CssdService {
   a.require("m14:read");
   return store.scoped(a,()->{
    theatre.lockCase(a,caseId,false);
-   return rows("SELECT DISTINCT ON (s.set_id) s.set_id AS \"setId\",s.code,s.name,s.state,s.sterile_until AS \"sterileUntil\",e.cycle_id AS \"cycleId\",c.code AS \"cycleCode\",c.state AS \"cycleState\",e.action FROM "+S+
+   return rows("SELECT DISTINCT ON (s.set_id) s.set_id AS \"setId\",s.code,s.name,s.state,s.sterile_until AS \"sterileUntil\",e.cycle_id AS \"cycleId\",c.code AS \"cycleCode\",c.state AS \"cycleState\",e.action,e.emergency_reason AS \"emergencyReason\","+
+    "CASE WHEN e.emergency_reason IS NOT NULL THEN e.actor_id END AS \"emergencyBy\",CASE WHEN e.emergency_reason IS NOT NULL THEN e.occurred_at END AS \"emergencyAt\","+
+    "COALESCE(s.state IN('STERILE','ISSUED') AND s.last_cycle_id=e.cycle_id AND "+LOAD_TO_CHECK+",false) AS \"checkAgain\" FROM "+S+
     "m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id JOIN "+S+"m14_cssd_sets s ON s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.set_id=e.set_id LEFT JOIN "+S+"m14_cssd_cycles c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id "+
     "AND c.cycle_id=e.cycle_id WHERE e.cell_id=? AND e.facility_id=? AND e.case_id=? AND "+RECEIVED+"ORDER BY s.set_id,(e.action='ISSUED') DESC,e.occurred_at DESC",a.cell(),a.facility(),caseId);
   });

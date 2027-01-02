@@ -2,11 +2,11 @@
  * Words, tiles, lists and buttons shown by more than one page of the director. What only one page uses is in that page's file.
  */
 import {exportCsv} from "../../hr/people/lists";
-import {CalendarRange,Check,Clock,Download,Eye,MessageCircleQuestion,Search,SquareArrowOutUpRight,X,type LucideIcon} from "lucide-react";
+import {CalendarRange,Check,Clock,Download,Eye,MessageCircleQuestion,Printer,Search,SquareArrowOutUpRight,X,type LucideIcon} from "lucide-react";
 import type {ReactNode} from "react";
 import Link from "next/link";
 import {StateMessage} from "../../dashboards/kit";
-import {Btn,NotConnected,Pill,type Kpi} from "../../dashboards/dw/dw";
+import {Btn,DocTable,NotConnected,Pill,type Kpi} from "../../dashboards/dw/dw";
 import {PageMore,type MoreItem} from "../../dashboards/doctor/PageMore";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {whatOf} from "../../../lib/audit/activity";
@@ -28,7 +28,7 @@ import type {DirectorData} from "./data";
 
 /** The words, lists, tiles and buttons that more than one page shows. */
 export function directorPieces(w:DirectorData){
- const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents}=w;
+ const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents,doc,setDlg}=w;
  const amt=(v:unknown,cur:unknown)=>moneyOf(v,cur,L==="fr"?"fr":"en");
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature")
   :st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
@@ -89,6 +89,9 @@ export function directorPieces(w:DirectorData){
   onClick:()=>setShowPeriod(s=>!s)};
  const exportList=(name:string,head:string[],rows:string[][])=><Btn icon={Download} label={tr("Export","Exporter")} disabled={!rows.length}
   onClick={()=>exportCsv(name,[head,...rows])}/>;
+ /** "Print list": the lines of one list as they are shown, through the one print preview. An open side panel closes first, so that the preview is not under it. */
+ const printList=(title:string,head:string[],rows:ReactNode[][],covers?:string,label=tr("Print list","Imprimer la liste"))=><Btn icon={Printer} label={label} disabled={!rows.length}
+  onClick={()=>{setDlg(null);doc(title,<DocTable head={head} rows={rows}/>,covers);}}/>;
  /* The drawn list bar ("Search this list", "Sort: As listed / By name", count) over rows already read; one state per list. */
  const listBar=(id:string,shown:number,total:number)=><div className="cx-bar fil">
   <label className="cx-search"><Search aria-hidden="true"/>
@@ -159,7 +162,7 @@ export function directorPieces(w:DirectorData){
  const one=key&&Array.isArray(incidents)?incidents.find(i=>i.incidentId===key):null;
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
  return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,buyTitle,
-  askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
+  askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,printList,listBar,sv,areaState,kpi,shown,retryBar,
   waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,stockShort,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }
 export type DirectorPieces=ReturnType<typeof directorPieces>;

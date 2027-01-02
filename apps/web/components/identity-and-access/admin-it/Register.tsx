@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import {useContext,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {printRegister} from "../../print/print-register";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
@@ -178,6 +179,9 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
       catalogue, opened a form whose Confirm could never be pressed: they are not shown. */}
   {s.tools.filter(x=>BINDINGS[page]?.tools?.[x.id]).map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
   <OlderFormsButton lang={lang}/>
+  {/* The jobs in plain words, every one of them, stand on a paper of their own. */}
+  {page==="roles"&&phase==="ready"&&<PrintListLink list="jobs-and-rights" className="button-secondary b" label={["Print jobs and rights","Imprimer les postes et droits"]}/>}
+  {phase==="ready"&&<Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:name,filters:[active&&stateText(active,lang),q.trim()].filter(Boolean),table:table()},lang)}/>}
  </>;
  const ready=phase==="ready";
  return <>
@@ -224,7 +228,6 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
-   <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:name,table:table()},lang)}/>
   </div>
  </>;
 }

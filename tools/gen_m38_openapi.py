@@ -12,12 +12,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/offline-sync-core/src/main/java/org/medicuria/offline"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("SyncService", "TransferService", "FacilitySettings", "SettingHistory")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("SyncService", "TransferService", "FacilitySettings", "SettingHistory", "SecondJobs")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m38:[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}, "Long": {"type": "integer"}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}, "Long": {"type": "integer"}, "Integer": {"type": "integer"}}
 
 
 def schema_of(t: str):
@@ -72,7 +72,7 @@ for sname, body in services.items():
 for one in (("FacilitySettings", "view"), ("SettingHistory", "list")):
     perm_by_method[one] = PERM_CONST["SYNC_READ"]
 ALSO = {("FacilitySettings", "view"): PERM_CONST["CONTRACT_MANAGE"], ("SettingHistory", "list"): PERM_CONST["CONTRACT_MANAGE"]}
-FIELD_TO_SERVICE = {"sync": "SyncService", "transfers": "TransferService", "settings": "FacilitySettings", "settingHistory": "SettingHistory"}
+FIELD_TO_SERVICE = {"sync": "SyncService", "transfers": "TransferService", "settings": "FacilitySettings", "settingHistory": "SettingHistory", "secondJobs": "SecondJobs"}
 
 paths = {}
 op_ids = set()

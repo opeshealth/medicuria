@@ -13,6 +13,7 @@ import {fmtDay,fmtTime} from "../ui";
 import {allowanceMarks,allowanceMonths} from "../../../lib/hr/pay-items";
 import {repeatMonths,requestTone,runPeriod,stopMonths} from "./data";
 import {useAllAdjustments,useStaffOptions} from "./hooks";
+import {useChangeMonth} from "./change-month";
 import {useState} from "react";
 import {X} from "lucide-react";
 import {call} from "../../../lib/hr/client";
@@ -102,11 +103,11 @@ export function GiveAllowance({staffId,onClose,onDone}:{staffId?:string;onClose:
  const adj=useAllAdjustments(12);
  const types=(useApi<Page<AllowanceType>>("allowance-types",{page:0,size:100}).data?.items??[]).filter(x=>x.status==="APPROVED");
  const open=adj.periods.filter(p=>p.status==="OPEN");
- const label=l("Allowance","Prime");
- return <PayForm title={l("Give an allowance","Attribuer une prime")} submit={t("c.sendApproval")} onClose={onClose}
+ const label=l("Allowance","Prime"),month=useChangeMonth(open,adj.phase==="ready");
+ return <PayForm key={month.key} title={l("Give an allowance","Attribuer une prime")} submit={t("c.sendApproval")} onClose={onClose}
   offReason={adj.phase==="ready"&&!open.length?t("runs.noOpenPeriod"):null}
   fields={[...(staffId?[]:[{name:"staff",label:l("Employee","Employé"),type:"select" as const,required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))}]),
-   {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:runPeriod(p)}))},
+   {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:runPeriod(p)})),...month.field},
    types.length?{name:"type",label,type:"select",required:true,options:types.map(x=>({value:x.id,label:`${l(x.nameEn,x.nameFr)} · ${showMoney(x.usualAmount,lang)} · ${allowanceMarks(lang,{taxable:x.taxable,cnps:x.cnpsCounted})}`})),
     hint:l("Tax and CNPS follow the marks of the type.","L’impôt et la CNPS suivent les marques du type.")}:{name:"type",label,required:true,maxLength:300,hint:l("Without an allowance type it is taxed and counted for CNPS.","Sans type de prime, elle est imposée et compte pour la CNPS.")},
    {name:"amount",label:l("Monthly amount","Montant mensuel"),type:"number",required:true},

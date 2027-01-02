@@ -26,6 +26,7 @@ import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,Circl
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {printDocument} from "../print/PrintPreview";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {paperAllergy} from "../consultation/prescription-doc";
 import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -496,7 +497,13 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    <DrawnTabs tabs={tabs} active={tab} onChange={k=>setTab(k as typeof tab)} label={t.work} idPrefix="rf-list"/>
    <input id="rf-search" className={drawn.search+" "+styles.topSearch} type="search" value={search} autoComplete="off" placeholder={t.search} aria-label={t.search} onChange={e=>setSearch(e.target.value)}/>
   </div>}
-  {state==="ready"&&view==="list"&&<DrawnCard icon={Send} title={t.work} titleId="rf-list-h" actions={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
+  {state==="ready"&&view==="list"&&<DrawnCard icon={Send} title={t.work} titleId="rf-list-h" actions={<>
+   <PrintRowsButton lang={lang} disabled={!shown.length} make={()=>({title:t.work,filters:[tab!=="all"&&tabLabels[tab as GroupKey],searchedFor(search,lang)],
+    warnings:[cursor&&(lang==="fr"?"Seules les "+rows.length+" premières références ont été lues.":"Only the first "+rows.length+" referrals were read.")],
+    cols:[t.subject,t.reasonCol,t.time,t.urgency,t.status,t.deadline,t.owner],
+    rows:shown.map(r=>[{text:who(r.patient_ref),strong:true},reasonText(r.reason_code),showTime(r.created_at),r.urgency?{text:stateLabel(r.urgency,lang),tone:r.urgency==="EMERGENCY"?"critical" as const:undefined}:"—",stateLabel(r.status,lang),
+     {text:r.response_deadline?showTime(r.response_deadline):"—",...(overdue(r)?{tone:"critical" as const,note:t.overdue}:{})},stateLabel(r.owner_side,lang)])})}/>
+   <PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction></>}>
    <TabPanel idPrefix="rf-list" tabKey={tab} active>
     <p className={drawn.count+" "+styles.showing} aria-live="polite">{t.showing.replace("{a}",shown.length?"1":"0").replace("{b}",String(shown.length)).replace("{n}",String(found.length))}</p>
     {!shown.length?<StateMessage kind="empty" message={needle?t.noMatch:t.empty}/>:

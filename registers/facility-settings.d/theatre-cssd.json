@@ -113,8 +113,8 @@
   "module": "M14",
   "labelEn": "A steriliser whose last biological test failed starts no cycle and releases no load until a test passes",
   "labelFr": "Un stérilisateur dont le dernier test biologique a échoué ne lance aucun cycle et ne libère aucune charge avant un test réussi",
-  "helpEn": "On (default): after a failed biological test the steriliser stops until a passing test is recorded. Off: the hospital is only warned. In both cases the sets sterilised since the last passing test are listed to check again. A load can always be failed or recalled.",
-  "helpFr": "Activé (défaut) : après un test biologique non conforme, le stérilisateur s’arrête jusqu’à un test réussi. Désactivé : l’hôpital est seulement averti. Dans les deux cas, les boîtes stérilisées depuis le dernier test réussi sont listées à revérifier. Une charge peut toujours être refusée ou rappelée.",
+  "helpEn": "On (default): after a failed biological test the steriliser stops until a passing test is recorded. Off: the hospital is only warned. In both cases the sets sterilised since the last passing test are listed to check again. Such a set is not reserved or issued until its load is recalled, except in an emergency with a written reason by the theatre lead. A load can always be failed or recalled. Switching it off waits until another person agrees.",
+  "helpFr": "Activé (défaut) : après un test biologique non conforme, le stérilisateur s’arrête jusqu’à un test réussi. Désactivé : l’hôpital est seulement averti. Dans les deux cas, les boîtes stérilisées depuis le dernier test réussi sont listées à revérifier. Une telle boîte n’est ni réservée ni remise avant le rappel de sa charge, sauf en urgence avec un motif écrit du responsable du bloc. Une charge peut toujours être refusée ou rappelée. Le désactiver attend l’accord d’une autre personne.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -128,6 +128,6 @@
   "screenId": "M14-S01",
   "permission": "m14:configure",
   "effect": "immediate",
-  "basis": "Ships 1: common sterile-services practice takes a steriliser out of use after a positive biological indicator until a test passes, and checks the loads since the last passing one. The rule and the last test are stamped on the cycle at its start and at its release, and PostgreSQL checks them (V1991)."
+  "basis": "Ships 1: common sterile-services practice takes a steriliser out of use after a positive biological indicator until a test passes, and checks the loads since the last passing one. The rule and the last test are stamped on the cycle at its start and at its release, and PostgreSQL checks them (V1991). Switching it off takes two people."
  }
 ]

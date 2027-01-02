@@ -62,8 +62,8 @@ export function saveSheet(s:Sheet,period:string){
 /** Print and Export of one table. The paper carries the hospital's letterhead. */
 export function SheetActions({sheet,period,lang}:{sheet:Sheet;period:string;lang:Lang}){
  const w=OW[lang],none=!sheet.rows.length;
- const print=()=>printDocument(docFromReport({title:sheet.title,period,figures:sheet.figures,tables:[{columns:sheet.cols.map(cell),rows:sheet.rows.map(r=>r.map(cell)),totals:sheet.total?[sheet.total]:undefined}],
-  charts:sheet.charts,notes:sheet.notes,record:{kind:"REGISTER_PRINT",title:sheet.title}}),lang);
+ const print=()=>printDocument({...docFromReport({title:sheet.title,period,figures:sheet.figures,tables:[{columns:sheet.cols.map(cell),rows:sheet.rows.map(r=>r.map(cell)),totals:sheet.total?[sheet.total]:undefined}],
+  charts:sheet.charts,notes:sheet.notes,record:{kind:"REGISTER_PRINT",title:sheet.title}}),kind:"list"},lang);
  return <span className={css.acts}>
   <button type="button" className="button-secondary b" disabled={none} onClick={print} aria-haspopup="dialog"><Printer aria-hidden="true"/><span>{w.print}</span></button>
   <button type="button" className="button-secondary b" disabled={none} onClick={()=>saveSheet(sheet,period)}><Download aria-hidden="true"/><span>{w.exportIt}</span></button></span>;

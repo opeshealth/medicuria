@@ -11,6 +11,7 @@ import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
 import {ArrowRight,Eye,FilterX} from "lucide-react";
 import {InFrontDialog} from "../dashboards/kit";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,patientLink} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
@@ -106,6 +107,7 @@ function Inner(){
    </form>
    <div className={styles.actions}>
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setF(INITIAL);setPage(0);}}><FilterX aria-hidden="true"/>{t("wl.clear")}</button>
+    <PrintListLink list="diets" className={`${styles.btn} ${styles.btnSecondary}`} label={["Print diets of all inpatients","Imprimer les régimes de tous les hospitalisés"]}/>
    </div>
   </section>
 

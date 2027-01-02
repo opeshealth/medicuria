@@ -55,6 +55,8 @@ class AcuityPolicyContract(unittest.TestCase):
             ('P4', '4', 'Less urgent', '60*MINUTE'), ('P5', '5', 'Non-urgent', '120*MINUTE')])
         self.assertRegex(scale, r'\)\),true\);', 'the list says that it is the standard one')
         self.assertIn('"standard\\":true', HANDLER)
+        queue = (ROOT / 'apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx').read_text(encoding='utf-8')
+        self.assertIn('<StandardValuesNote show={standard&&Object.values(ann).some(a=>a.priority)}', queue, "the triage nurse's own queue says it too")
         self.assertIn('policy.standard()', (java / 'ConsultationHttpHandler.java').read_text(encoding='utf-8'))
         store = (java / 'TriageAcuityPolicyJdbc.java').read_text(encoding='utf-8')
         self.assertIn('WorkflowRule.TRIAGE_STANDARD_LEVELS_UNTIL_CONFIRMED)?Optional.of(StandardAcuity.POLICY):Optional.empty()', store)

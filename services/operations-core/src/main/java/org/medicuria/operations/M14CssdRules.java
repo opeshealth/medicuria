@@ -111,6 +111,13 @@ final class M14CssdRules {
  static void requireBiologicalTest(String lastResult,boolean failedTestStops){
   if(failedTestStops&&"FAIL".equals(lastResult))throw new WorkflowViolation("m14_cssd_biological_test_failed");
  }
+ /**
+  * A set sterilised between the last passing biological test and a failed one is not given to a case while the setting is on (V1991). Only an issue with
+  * a written reason passes; the service asks the right m14:configure for that reason, and PostgreSQL asks for the reason too.
+  */
+ static void requireNotToCheckAgain(boolean toCheckAgain,boolean failedTestStops,String emergencyReason){
+  if(toCheckAgain&&failedTestStops&&emergencyReason==null)throw new WorkflowViolation("m14_cssd_set_to_check_again");
+ }
  /** Step details of a set (V1075): Method and "Visibly clean and dry" when cleaned; pieces counted and "Indicator placed inside" when packed. */
  record StepDetails(String method,Boolean cleanDry,Integer pieces,Boolean indicator,String condition){
   static final StepDetails NONE=new StepDetails(null,null,null,null,null);

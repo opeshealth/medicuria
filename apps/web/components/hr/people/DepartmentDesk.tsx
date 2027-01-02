@@ -7,6 +7,8 @@ import {Check,Eye,Undo2,UserCheck,UserPlus,UserX,X} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
 import {facilityDayOf,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {DwCard,DwChips,DwEmpty,DwTable} from "../dw/Dw";
 import {Btn,Pill} from "./blocks";
 import {refusalWords} from "./DepartmentRoleFields";
@@ -70,7 +72,7 @@ export function RostersWaitingCard(){
 type Show="all"|"head"|"assistant"|"roster"|"waiting";
 /** Every department with its head, its assistant and next week's roster. */
 export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
- const p=usePeople();const {t,lang}=p;
+ const p=usePeople();const {t,lang}=p;const mayPrint=useMayRead("hrStaff");
  const [st,setSt]=useState<{rows?:Posts[];gaps?:Map<string,Gap>;gapsFailed?:boolean;failure?:Failure}>({});
  const [show,setShow]=useState<Show>("all");const [error,setError]=useState("");
  const load=useCallback(()=>{const c=new AbortController();
@@ -110,7 +112,7 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
   return <span key={post}>{id?holder??t("Name not shown","Nom non affiché"):<Pill tone="w">{t("Nobody","Personne")}</Pill>}
    {wait&&<><small>{pending(d,post)}</small>{can?<span className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(d,post,true)}/><Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(d,post,false)}/></span>:<small>{t("A second person confirms it.","Une seconde personne le confirme.")}</small>}</>}</span>;};
  const list=rows.filter(is[show]);
- return <DwCard title={title}>
+ return <DwCard title={title} extra={mayPrint&&rows.length>0&&<PrintListLink list="department-heads" className="button-secondary b"/>}>
   {error&&<p className={styles.err} role="alert">{error}</p>}
   {st.failure?<Refused failure={st.failure} retry={load}/>:!st.rows?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:<>
    {st.gapsFailed&&<p className="fnote" role="alert">{t("Next week’s rosters could not be read.","Les plannings de la semaine prochaine n’ont pas pu être lus.")} <button type="button" className="lnk" onClick={load}>{t("Try again","Réessayer")}</button></p>}

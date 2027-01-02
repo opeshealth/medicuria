@@ -7,12 +7,12 @@ import org.medicuria.safety.ContentJson;
 
 /**
  * Critical limits for vital signs of adults and children, each taken from a published sheet that is named with it. They are only offered: a limit is in force
- * once a person has sent it and another one has approved it (V1671), so nobody is alerted, or not alerted, on a value the hospital did not confirm. A
+ * once a person has sent it and, unless the hospital decided otherwise (V1671), another one has approved it, so nobody is alerted, or not alerted, on a value the hospital did not confirm. A
  * measurement with a critical limit entered by the hospital is never offered. The sources stand in docs/spec/05-modules/observations-and-vitals.md.
  */
 public final class StandardVitalLimits {
  private StandardVitalLimits(){}
- /** The start of every source reference of this list; the check of V1671 reads the same words. */
+ /** The start of every source reference of this list; the triggers of V1671 read the same words. */
  static final String PREFIX="Standard value:";
  /** A value is critical below {@code lower} or above {@code upper}. Ages as in V1237; both null: every age. */
  public record Standard(String code,String unit,BigDecimal lower,BigDecimal upper,Integer fromMonths,Integer toMonths,String sourceRef){}
@@ -38,7 +38,7 @@ public final class StandardVitalLimits {
  private static Integer months(Object v){return v==null?null:((Number)v).intValue();}
 
  /** Whether a proposal names a published sheet as its source. */
- static boolean named(String sourceRef){return sourceRef!=null&&sourceRef.strip().startsWith(PREFIX);}
+ static boolean named(String sourceRef){return sourceRef!=null&&sourceRef.startsWith(PREFIX);}
  /** Whether the proposal is a line of the list, number for number: a changed value may not carry the name of the sheet. */
  static boolean holds(ObservationGovernanceJdbc.PolicyProposal p){
   return p.kind()==ObservationPorts.PolicyKind.CRITICAL&&LIST.stream().anyMatch(s->s.code().equals(p.code())&&s.unit().equals(p.unit())&&s.sourceRef().equals(p.sourceRef().strip())

@@ -264,6 +264,7 @@ public class TerminologyService {
    if(((Number)mp.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(mp.get("status")))throw new Violation("invalid_transition");
    if(GovernanceService.needsAnother(a,mp,"proposedBy"))throw new Violation("approver_must_be_independent");
+   SecondJobs.require(db,a);
    if(d.approve()&&"EQUIVALENT".equals(mp.get("relation"))&&!db.rows("SELECT 1 FROM medicuria_content.concept_mappings WHERE status='APPROVED' AND relation='EQUIVALENT' "+
      "AND source_version_id=? AND source_code=? AND target_version_id=?",mp.get("sourceVersionId"),mp.get("sourceCode"),mp.get("targetVersionId")).isEmpty())
     throw new Violation("mapping_conflict");

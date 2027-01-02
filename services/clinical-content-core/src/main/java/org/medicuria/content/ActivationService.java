@@ -107,8 +107,10 @@ public class ActivationService {
    c=assess(a,r.subjectType(),r.subjectId());
    UUID currentId=c.current()==null?null:(UUID)c.current().get("id");
    if(!Objects.equals(currentId,r.expectedActiveId()))throw new Violation("activation_conflict");
+   if(c.blockers().contains("ACTIVATOR_IS_AUTHOR"))throw new Violation("activator_must_be_independent",c.blockers());
+   // Only the first time something is put in use is the decision of a second person (V564); an update back to what was in use before never waits for a job.
+   if(db.rows("SELECT 1 AS one FROM medicuria_content.activations WHERE subject_type=? AND subject_id=? LIMIT 1",c.type(),c.id()).isEmpty())SecondJobs.require(db,a);
    if(!c.blockers().isEmpty()){
-    if(c.blockers().contains("ACTIVATOR_IS_AUTHOR"))throw new Violation("activator_must_be_independent",c.blockers());
     String first=c.blockers().getFirst();
     if(first.startsWith("APPROVAL")||first.equals("NOT_APPROVED"))throw new Violation(first.equals("APPROVAL_EXPIRED")?"approval_expired":"approvals_incomplete",c.blockers());
     if(first.startsWith("DEPENDENCY"))throw new Violation("dependency_not_active",c.blockers());

@@ -51,7 +51,7 @@ test("a file size is typed in megabytes and sent in whole bytes, and its name do
 });
 test("a value no service uses yet is shown without a way to change it, in the control panel and on the pay page",()=>{
  const text=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8"),unused=all.filter(s=>/\(not in use yet\)/i.test(s.labelEn));
- assert.deepEqual(unused.map(s=>s.key).sort(),["pay_currency","payroll_cutoff_day"]);
+ assert.deepEqual(unused.map(s=>s.key).sort(),[]);
  assert.match(text("facility-configuration/SettingsRegister.tsx"),/mayChange=!unused&&changeable\(/);assert.match(text("hr/pay/Misc.tsx"),/live=!NOT_USED\.has\(r\.k\)&&/);
 });
 test("the request for a vehicle at departure can be switched off by the hospital",()=>{

@@ -71,6 +71,17 @@ final class DirectorMessagesPgTest {
   assertEquals(1,items(gov.announcements(dir(),10)).getFirst().get("readBy"));
   assertNull(admin().queryForObject("SELECT ack_deadline_at FROM medicuria_operations.notification_jobs WHERE item_id=?",java.sql.Timestamp.class,message),"never raised as an unanswered alert");
  }
+ @Test void anAnnouncementIsNotForwardedAndAMessageOnlyToSomebodyWithAnInbox(){
+  ready();staff(nurse,"JOB_NURSE");staff(pharmacist,"JOB_PHARMACIST");
+  gov.announce(dir(),m("commandId",UUID.randomUUID(),"title","Notice","body","Text","audience","ALL_STAFF"));
+  UUID notice=admin().queryForObject("SELECT message_id FROM medicuria_operations.gov_announcements WHERE facility_id=?",UUID.class,fac);
+  denied("announcement_not_forwarded",()->m37.forward(as(nurse,"m37:inbox"),notice,UUID.randomUUID(),pharmacist,"synthetic reason"));
+  UUID own=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M37','MESSAGE','DELIVERED',1,?,?,'{\"title\":\"Synthetic\",\"severity\":\"HIGH\"}'::jsonb)",own,cell,fac,director,director);
+  admin().update("INSERT INTO medicuria_operations.notification_jobs(cell_id,facility_id,item_id,recipient_ref,template_ref,channel,state,created_at) VALUES(?,?,?,?,'staff-message','internal','DELIVERED',now())",cell,fac,own,"staff:"+nurse);
+  denied("recipient_unresolved",()->m37.forward(as(nurse,"m37:inbox"),own,UUID.randomUUID(),UUID.randomUUID(),"synthetic reason"));
+  assertEquals("staff:"+pharmacist,m37.forward(as(nurse,"m37:inbox"),own,UUID.randomUUID(),pharmacist,"synthetic reason").get("to"));
+ }
  @Test void oneAcknowledgementDoesNotCloseAnAnnouncementForTheOthers(){
   ready();staff(nurse,"JOB_NURSE");staff(pharmacist,"JOB_PHARMACIST");
   gov.announce(dir(),m("commandId",UUID.randomUUID(),"title","Notice","body","Text","audience","ALL_STAFF"));

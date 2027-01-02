@@ -34,7 +34,9 @@ import {NEW,isQuick,mayFill,pressDone} from "../one-press";
 import {PATIENT_KEY} from "./patient-lookup";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../../lib/payment-state";
 import {usePreview} from "../DualPreview";
-import type {Lang} from "../support-text";
+import {docFromList} from "../../print/print-adapters";
+import {PrintListLink} from "../../print-lists/PrintListLink";
+import {W,type Lang} from "../support-text";
 import css from "../support.module.css";
 import {CONNECTORS} from "./connectors";
 import {iconOf} from "./icons";
@@ -229,7 +231,11 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
  },[press,key,row,missing,state.phase,rights]); // eslint-disable-line react-hooks/exhaustive-deps -- the rest is read at that moment
 
  const said=(v:string|Bi)=>typeof v==="string"?v:v[lang];
- const printList=()=>preview.open({title:screen.n[lang],table:{columns:[cols[0].l[lang],...cols.slice(1).map(f=>f.l[lang]),r.state],rows:list.map(x=>[shown(x,cols[0])||x.id,...cols.slice(1).map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])}});
+ // The rows of the page as a clean list: what the reader filtered is said, and an urgent or waiting state keeps its colour.
+ const printList=()=>{const title=screen.n[lang],tones:Record<string,"critical"|"urgent"|"attention"|"done">={crit:"critical",urg:"urgent",warn:"attention",ok:"done"};
+  preview.open({title,doc:docFromList({title,filters:[tab==="All"?"":spec.states[tab]?.l[lang]??tab,q.trim()].filter(Boolean),columns:[...cols.map(f=>f.l[lang]),r.state],
+   rows:list.map(x=>[{text:who(x,cols[0])||shown(x,cols[0])||x.id,note:who(x,cols[0])?shown(x,cols[0]):null},...cols.slice(1).map(f=>shown(x,f)),{text:spec.states[x.st]?.l[lang]??x.st,tone:tones[toneOf(spec,x.st)]}]),
+   record:{kind:"REGISTER_PRINT",title},more:{status:W[lang].workingCopy,...(state.cut?{warnings:[RELATED.cut[lang]]}:{})}})});};
  const exportList=()=>csvDownload(screen.id,[[ "", ...cols.map(f=>f.l[lang]),r.state],...list.map(x=>[x.id,...cols.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])]);
  const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
   {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string]),
@@ -288,6 +294,8 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
   body=<>
    {head(<>
     {create&&mayCreate&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}><CreateIcon aria-hidden="true"/><span>{create.l[lang]}</span></button>}
+    <button type="button" className="button-secondary b" disabled={!list.length} onClick={printList}><Printer aria-hidden="true"/><span>{r.printList}</span></button>
+    {id==="units"&&<><PrintListLink list="blood-stock" className="button-secondary b" label={["Print blood stock","Imprimer le stock de sang"]}/><PrintListLink list="blood-products" className="button-secondary b" label={["Print blood products","Imprimer les produits sanguins"]}/></>}
     {classic}
    </>)}
    {phaseLine}
@@ -314,7 +322,6 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
    </div>
    <div className="listtools">
     <button type="button" className="button-secondary b" disabled={!list.length} onClick={exportList}><Download aria-hidden="true"/><span>{r.export}</span></button>
-    <button type="button" className="button-secondary b" disabled={!list.length} onClick={printList}><Printer aria-hidden="true"/><span>{r.printList}</span></button>
    </div>
   </>;
  }

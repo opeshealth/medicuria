@@ -10,6 +10,12 @@ DO $u$ BEGIN
   OR EXISTS(SELECT 1 FROM medicuria_content.rule_packages WHERE single_person_allowed)
  THEN RAISE EXCEPTION 'the hospital used this setting: keep V564'; END IF;
 END $u$;
+DO $p$ BEGIN IF EXISTS(SELECT 1 FROM medicuria_content.second_job_picks) THEN RAISE EXCEPTION 'the hospital picked jobs: keep V564'; END IF; END $p$;
+DROP TRIGGER zz_formulary_entries_second_jobs ON medicuria_content.formulary_entries;
+ALTER TABLE medicuria_content.formulary_entries DROP COLUMN second_jobs;
+DROP TRIGGER zz_concept_mappings_second_jobs ON medicuria_content.concept_mappings;
+ALTER TABLE medicuria_content.concept_mappings DROP COLUMN second_jobs;
+DROP FUNCTION medicuria_content.stamp_second_jobs();
 DROP TRIGGER governance_settings_off_needs_two ON medicuria_content.governance_settings;
 DROP FUNCTION medicuria_content.switching_off_needs_two();
 DROP TABLE medicuria_content.second_person_off_requests;
@@ -53,4 +59,7 @@ DROP TRIGGER rule_packages_stamp_single_person ON medicuria_content.rule_package
 ALTER TABLE medicuria_content.rule_packages DROP COLUMN single_person_allowed;
 DROP FUNCTION medicuria_content.stamp_single_person();
 ALTER TABLE medicuria_content.governance_settings DROP COLUMN content_second_person, DROP COLUMN package_second_person;
+DROP FUNCTION medicuria_content.second_jobs_now(uuid,uuid);
+DROP TABLE medicuria_content.second_job_picks;
+DROP FUNCTION medicuria_content.keep_second_job_pick();
 COMMIT;

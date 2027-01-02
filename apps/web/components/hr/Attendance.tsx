@@ -7,6 +7,8 @@ import {facilityInputToIso,FacilityDateTimeInput} from "../dashboards/kit/Safety
 import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {InFrontDialog,TabList,TabPanel} from "../dashboards/kit";
 import {CalendarPlus,CalendarX,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,X} from "lucide-react";
+import {useMayReadAny} from "../../lib/app-shell/viewer-access";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {StaffPicker} from "./StaffPicker";
 import type {StaffHit} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
@@ -24,7 +26,7 @@ const ATT_STATUSES=["CAPTURED","DISPUTED","CORRECTED","APPROVED"] as const;
 const LEAVE_STATUSES=["SUBMITTED","APPROVED","REJECTED","CANCELLED"] as const;
 
 function Inner(){
- const {t,lang,who,caps}=useHr();
+ const {t,lang,who,caps}=useHr();const mayRead=useMayReadAny();
  const [tab,setTab]=useState<Tab>("attendance");
  /** The form open in front of the page: record attendance, a new leave request, a public holiday or a leave type. */
  const [form,setForm]=useState<null|"capture"|"leave"|"holiday"|"type">(null);
@@ -100,6 +102,8 @@ function Inner(){
    tabs={[{key:"attendance",label:t("at.tab.attendance"),count:attCounts.CAPTURED},{key:"leave",label:t("at.tab.leave"),count:leaveCounts.SUBMITTED},{key:"balances",label:t("at.tab.balances")}]}/>
   {/* Page actions: in the page head, right of the title, for the tab that is open. Each form opens in front; none stands under or beside a list. */}
   <HrHeadActions>
+   {tab==="attendance"&&mayRead("hrAttendance")&&<PrintListLink list="attendance-list" label={["Print attendance","Imprimer les présences"]}/>}
+   {tab==="leave"&&mayRead("hrLeave")&&<PrintListLink list="leave-list" label={["Print leave","Imprimer les congés"]}/>}
    {tab==="attendance"&&mayCapture&&<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>open("capture")}><Clock aria-hidden="true"/><span>{t("at.capture")}</span></button>}
    {tab==="leave"&&mayAsk&&<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>open("leave")}><Send aria-hidden="true"/><span>{t("at.leaveNew")}</span></button>}
    {tab==="balances"&&mayPolicy&&<button type="button" className="button-secondary" aria-haspopup="dialog" onClick={()=>open("holiday")}><CalendarPlus aria-hidden="true"/><span>{t("at.addHoliday")}</span></button>}

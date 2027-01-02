@@ -45,3 +45,6 @@ medicuria:
     # Install setting: the hospital's time zone, used while the scheduling service (M02) gives none.
     facility-zone: ${MEDICURIA_CONTENT_FACILITY_ZONE:Africa/Douala}
     db-runtime-role: ${MEDICURIA_CONTENT_DB_RUNTIME_ROLE:medicuria_content_runtime}
+    # Staff sign-in, asked who holds the jobs picked for the second person (JobHolders). Empty: a pick of jobs is refused, everybody by right still works.
+    signin-origin: ${MEDICURIA_CONTENT_SIGNIN_ORIGIN:}
+    signin-secret: ${MEDICURIA_CONTENT_SIGNIN_SECRET:}

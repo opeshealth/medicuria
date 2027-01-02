@@ -115,6 +115,10 @@
 "Another person must approve a critical limit",
 "Une autre personne doit approuver une limite critique"
 ],
+"observation.standard_limit_second_person": [
+"Another person must approve a standard critical limit for a vital sign",
+"Une autre personne doit approuver une limite critique standard pour un signe vital"
+],
 "allergy.reconciliation_second_person": [
 "Another person must confirm an allergy reconciliation",
 "Une autre personne doit confirmer un rapprochement des allergies"

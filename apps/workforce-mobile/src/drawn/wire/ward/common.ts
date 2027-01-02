@@ -35,6 +35,7 @@ const REFUSED: Record<string, Bi> = {
   m14_cssd_second_person_required: 'Another person must accept this load: you started its cycle.|Une autre personne doit accepter cette charge : vous avez lancé son cycle.',
   m14_cssd_daily_test_missing: 'Record today’s daily test of this steriliser first.|Enregistrez d’abord le test quotidien de ce stérilisateur.',
   m14_cssd_biological_test_failed: 'The last biological test of this steriliser failed. Nothing starts and no load is accepted until a test passes.|Le dernier test biologique de ce stérilisateur a échoué. Rien ne démarre et aucune charge n’est acceptée avant un test réussi.',
+  m14_cssd_set_to_check_again: 'This set must be checked again: the biological test of its steriliser failed. Take another set. In a true emergency the theatre lead can issue it on the web page, with a written reason.|Cette boîte est à revérifier : le test biologique de son stérilisateur a échoué. Prenez une autre boîte. En cas d’urgence réelle, le responsable du bloc peut la remettre sur la page web, avec un motif écrit.',
   m14_cssd_maintenance_overdue: 'The maintenance of this steriliser is overdue. Use another one.|L’entretien de ce stérilisateur est en retard. Utilisez-en un autre.',
   m14_cssd_steriliser_busy: 'This steriliser is already running a cycle.|Ce stérilisateur a déjà un cycle en cours.',
   m14_cssd_steriliser_out_of_service: 'This steriliser is out of service.|Ce stérilisateur est hors service.',

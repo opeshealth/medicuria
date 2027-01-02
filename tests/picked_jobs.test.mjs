@@ -74,3 +74,13 @@ test("the identity file is in every list that applies it",()=>{
  const java="services/staff-signin/src/main/java/org/medicuria/signin/";
  assert.ok(read(java+"StaffNoticeSender.java").includes('"PICKS_EMPTY"')&&sql.includes("'PICKS_EMPTY'"));
 });
+test("what waits for an approver follows the pick: both admissions apply it, and no message is addressed by the right alone",()=>{
+ const O="services/operations-core/src/main/java/org/medicuria/operations/",src=p=>readFileSync(new URL("../"+O+p,import.meta.url),"utf8");
+ for(const p of ["WorkforceAdmission.java","billing/BillingAdmission.java"])assert.match(src(p),/DecisionJobs\.apply\(/,p);
+ assert.match(src("ApprovalsInbox.java"),/a\.permissions\(\)\.contains\("m21:approve"\)/);assert.match(src("billing/M19ApprovalsSource.java"),/Set<String> p=a\.permissions\(\)/);
+ const rights=[...new Set([...src("api/DecisionJobs.java").matchAll(/rule\([A-Z_]+,"m\d\d:",List\.of\([^)]*\),List\.of\(([^)]*)\)/g)].flatMap(m=>[...m[1].matchAll(/"([^"]+)"/g)].map(x=>x[1])))];
+ assert.ok(rights.length>=14,String(rights.length));
+ // A list of people read from the rights table would still name somebody the hospital did not pick. The head of the stores is told by two rights on purpose.
+ const files=readdirSync(new URL("../"+O,import.meta.url),{recursive:true}).filter(f=>f.endsWith(".java"));
+ for(const f of files){const t=src(f.replaceAll("\\","/"));for(const r of rights)assert.ok(!new RegExp(`'${r}'\\s*=\\s*ANY|onShift(?:OrAll)?\\([^;]*"${r}"`).test(t),f+" "+r);}
+});

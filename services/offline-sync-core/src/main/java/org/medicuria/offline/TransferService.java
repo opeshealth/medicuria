@@ -86,6 +86,7 @@ public class TransferService {
    Map<String,Object> t=lock(id,d.expectedVersion());
    if(!"FENCED".equals(t.get("status")))throw new Violation("invalid_transition");
    if(FacilitySettings.needsAnother(a,t,"proposedBy"))throw new Violation("approver_must_be_independent");
+   SecondJobs.require(db,a);
    if(d.approve())move(a,cmd,id,t,"APPROVED","APPROVE","approved_by=?",a.id());
    else{abort(a,cmd,id,t,d.reason());}
    return new Reply(200,view(id));

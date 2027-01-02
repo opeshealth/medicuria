@@ -5,6 +5,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {printDocument} from "../print/PrintPreview";
 import {docFromReport} from "../print/print-adapters";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {BarChart3,Check,CircleCheck,Plus,Printer,ReceiptText as Receipt,Send,TriangleAlert,X} from "lucide-react";
@@ -290,6 +291,7 @@ function Exceptions(){
  return <section className={styles.opsPanel} aria-labelledby="m25-exc-h">
   {/* The action of this list stands in its head, right of the title, filled; the form opens in front, never under the list. */}
   <div className={styles.opsHeader}><div><h3 id="m25-exc-h">{L.exTitle}</h3></div>
+   <PrintShownButton lang={lang==="fr"?"fr":"en"} title={L.exTitle} scope="section" filters={[state==="OPEN"?L.open:state==="CLOSED"?L.resolved:null]}/>
    <button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>{setFormNotice(null);setRaising(true);}}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
   <p role="note">{L.independence}</p>
   <InFrontDialog open={raising} onClose={()=>setRaising(false)} title={L.raise} icon={TriangleAlert} lang={lang==="fr"?"fr":"en"} busy={busy}>

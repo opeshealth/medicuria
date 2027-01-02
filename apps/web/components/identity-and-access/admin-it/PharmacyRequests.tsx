@@ -9,6 +9,7 @@ import {serverMessage} from "../../../lib/clinical/server-message";
 import {showTime} from "../../../lib/facility-profile";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import type {Lang} from "../../../lib/identity-and-access/admin-it/model";
+import {printRegister} from "../../print/print-register";
 import {useSavedNotice} from "../../ui/SavedNotice";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useWho} from "../AccessFrame";
@@ -55,7 +56,9 @@ export function PharmacyRequestsPage(){
  const opened=list.items.find(r=>r.requestId===open)??null;
  return <Dw15 className={css.root}>
   <Head icon="pill" title={title} sub={say("The pharmacy asks for a change to a colleague’s access. Make the change on the staff account, then say here what was done.","La pharmacie demande un changement d’accès pour un collègue. Faites-le sur le compte du personnel, puis indiquez ici ce qui a été fait.")}
-   acts={<Btn label={say("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>}/>
+   acts={<><Btn label={say("Staff accounts","Comptes du personnel")} icon="users" onClick={()=>router.push(pageHref("accounts"))}/>
+    {list.phase==="ready"&&<Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,filters:[closed?say("Closed","Closes"):say("Waiting","En attente")],table:{columns:[say("Staff member","Membre du personnel"),say("Change asked","Changement demandé"),say("Asked by","Demandé par"),t.when],
+     rows:shown.map(r=>[who(r.staffRef),r.changeAsked,who(r.requestedBy),showTime(r.requestedAt)])}},lang)}/>}</>}/>
   {list.phase!=="ready"?<PhaseMessage phase={list.phase} lang={lang} onRetry={list.retry}/>:<div className="cx-card cx-list">
    <div className="cx-chips" role="group" aria-label={title}>
     <button type="button" aria-pressed={!closed} onClick={()=>setClosed(false)}>{say("Waiting","En attente")}<em>{waiting.length}</em></button>

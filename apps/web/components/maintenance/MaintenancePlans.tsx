@@ -19,7 +19,7 @@ import {intentKey} from "../../lib/operations/intent-call.mjs";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import actions from "../shared-pickers/actions.module.css";
-import {word} from "./MaintenancePanel";
+import {PrintRows,word} from "./MaintenancePanel";
 
 /**
  * PA-05 / PA-12, M23-S03: preventive maintenance plans. A plan or a new plan version is proposed, then decided by another person unless the hospital lets one person do both
@@ -109,7 +109,9 @@ export function MaintenancePlans(){
  };
  const assetList=(assets??[]).filter(a=>a.recordType==="ASSET"&&(a as Asset&{status?:string}).status!=="RETIRED");
  return <section className={styles.opsPanel} aria-labelledby="m23-plans-h">
-  <div className={styles.opsHeader}><h3 id="m23-plans-h">{t.title}</h3><button type="button" className="button" disabled={busy} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-plans-h">{t.title}</h3><button type="button" className="button" disabled={busy} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
+   <PrintRows title={t.plans} lang={l} columns={[t.asset,t.type,t.version,t.anchor,t.state,t.proposedBy]}
+    rows={(rows??[]).map(r=>[assetName(r.assetRef),word(r.serviceType,l)+" · "+String(r.intervalDays)+" "+t.days+(r.calibrationIntervalDays?" / "+String(r.calibrationIntervalDays)+" "+t.days:""),Number(r.version),String(r.anchorDate??"—")+" "+String(r.localTime??"").slice(0,5),word(r.decision,l),person(r.proposedBy)])}/></div>
   <p>{alone?t.introAlone:t.intro}</p>
   {/* While the hospital profile is still being read nothing is said to be missing. */}
   {!zone&&mayPropose&&profile!==NEUTRAL_PROFILE&&<p role="alert">{t.noZone}</p>}

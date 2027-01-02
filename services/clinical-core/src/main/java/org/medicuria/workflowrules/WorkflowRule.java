@@ -84,6 +84,8 @@ public enum WorkflowRule {
  OBSERVATION_ALERT_SECOND_PERSON("observation.alert_second_person",false),
  /** Somebody else approves a critical limit or another measurement rule that a person proposed (V1220). */
  OBSERVATION_POLICY_SECOND_PERSON("observation.policy_second_person",false),
+ /** Somebody else approves a published critical limit for a vital sign that a person sent (V1671). On by default. */
+ OBSERVATION_STANDARD_LIMIT_SECOND_PERSON("observation.standard_limit_second_person",true),
  /** Somebody else confirms an allergy reconciliation. */
  ALLERGY_RECONCILIATION_SECOND_PERSON("allergy.reconciliation_second_person",false),
  /** Somebody else confirms a medicines reconciliation. */

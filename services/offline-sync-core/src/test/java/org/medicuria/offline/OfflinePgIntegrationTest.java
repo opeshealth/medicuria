@@ -667,4 +667,26 @@ class OfflinePgIntegrationTest {
   assertEquals("enrollment_checker_must_be_independent",code(()->verify(maker,id(boss),enrollCode(boss))),"no use of it for whoever switched it off");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.devices SET single_person_allowed=true WHERE id=?",id(own)));
  }
+ /** V009: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
+ @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){
+  var nobody=new SecondJobs(db,new JobHolders((c,f,j)->false));var jobs=new SecondJobs(db,new JobHolders((c,f,j)->true));
+  Actor manager=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.CONTRACT_MANAGE,Perm.CONTRACT_APPROVE));String director="JOB_HOSPITAL_DIRECTOR";
+  assertEquals("BY_RIGHT",jobs.settings(manager).get("jobs"));
+  assertEquals("picked_jobs_without_holder",code(()->nobody.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("job_holders_unavailable",code(()->new SecondJobs(db,new JobHolders(null)).choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("invalid_second_jobs",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("JOB_CASHIER",0,"The director decides"))));
+  assertEquals(200,jobs.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides")).status());
+  assertEquals("stale_version",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",0,"Back to the right"))));
+  assertEquals("own_access_forbidden",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",1,"Back to the right"))));
+  assertEquals(Set.of("JOB_DOCTOR"),SecondJobs.held(List.of("JOB_DOCTOR")));assertEquals(Set.of(),SecondJobs.held(null));
+  for(Object wrong:List.of("JOB_DOCTOR",List.of("doctor"),List.of("JOB_DOCTOR","JOB_DOCTOR")))assertThrows(IllegalArgumentException.class,()->SecondJobs.held(wrong));
+  Map<String,Object> c=body(ok(sync.createContract(maker,k(),new ContractRequest("note.jobs","note","docs",true,false,false,60))));
+  Actor plain=actor(cell,facility,Perm.CONTRACT_APPROVE),picked=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.CONTRACT_APPROVE),Set.of(director)),noRight=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.SYNC_READ),Set.of(director));
+  assertEquals("second_job_required",code(()->sync.decideContract(plain,k(),id(c),new Decision(ver(c),true))));
+  assertEquals("permission_denied",code(()->sync.decideContract(noRight,k(),id(c),new Decision(ver(c),true))),"the pick gives nobody the right");
+  assertThrows(DataAccessException.class,()->db.scoped(plain,()->db.jdbc.update("UPDATE medicuria_offline.contracts SET status='ACTIVE',approved_by=?,version=version+1 WHERE id=?",plain.id(),id(c))),"the database asks again");
+  ok(sync.decideContract(picked,k(),id(c),new Decision(ver(c),true)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_offline.contracts WHERE id=? AND second_jobs=?",id(c),director));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.second_job_picks SET jobs='BY_RIGHT'"));
+ }
 }

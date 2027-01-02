@@ -383,6 +383,10 @@ export function PayList({title,exportName,cols,rows,loading,failure,onRetry,notC
  const off=notConnected?(notConnected===true?t("nc.noService"):notConnected):null;
  const paged=shown.slice(page*size,(page+1)*size);
  return <>
+  <div className="listtools">
+   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={doExport}><Download aria-hidden="true"/><span>{t("c.export")}</span></button>
+   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={()=>prev.open({title,table:{columns:plainCols,rows:plainRows()}})}><Printer aria-hidden="true"/><span>{t("c.printList")}</span></button>
+  </div>
   <div className="cx-card">
    {top}
    {kinds.length>0&&<DwChips label={t("c.state")} value={tab} onChange={setTab} chips={[{key:"",label:t("c.all"),count:rows.length},...kinds.map(k=>({key:k.key,label:k.label,count:k.n}))]}/>}
@@ -398,10 +402,6 @@ export function PayList({title,exportName,cols,rows,loading,failure,onRetry,notC
     {!failure&&!off&&shown.length>0&&<><DwTable label={title} keys={paged.map(r=>r.key)} cols={cols} rows={paged.map(r=>r.cells)}/>
      <DwPages page={page} size={size} total={shown.length} onPage={setPage} previous={t("c.prev")} next={t("c.next")}/></>}
    </div>
-  </div>
-  <div className="listtools">
-   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={doExport}><Download aria-hidden="true"/><span>{t("c.export")}</span></button>
-   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={()=>prev.open({title,table:{columns:plainCols,rows:plainRows()}})}><Printer aria-hidden="true"/><span>{t("c.printList")}</span></button>
   </div>
   {prev.node}
  </>;

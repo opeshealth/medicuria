@@ -12,9 +12,10 @@ import {useState,type ReactNode} from "react";
 import {CalendarDays,Check,ChevronDown,Save,type LucideIcon} from "lucide-react";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {Btn,Ic,Unread,cx,fill,type Lang} from "./Kit";
+import {PrintRowsButton,searchedFor,type PrintRows} from "../../../drawn-support/PrintRowsButton";
 
-/** A wired list: the read's phase, what it reads (for the reading/failed line) and the rows matching the search. */
-export type WiredList=(q:string,day:string)=>{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";what:string;rows:ReactNode[]};
+/** A wired list: the read's phase, what it reads (for the reading/failed line), the rows matching the search, and the same rows for paper (one value per drawn column). */
+export type WiredList=(q:string,day:string)=>{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";what:string;rows:ReactNode[];paper?:()=>Pick<PrintRows,"rows"|"warnings">};
 
 export type GenericScreen={en:string;fr:string;lineEn:string;lineFr:string;icon:LucideIcon;
  form?:{fields:readonly {en:string;fr:string;options?:readonly string[];area?:boolean}[];submitEn:string;submitFr:string};
@@ -54,6 +55,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
    </form>}
    {v.list&&<section className={cx.card} aria-labelledby="gd-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="gd-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={v.icon}/></span>{fr?v.fr:v.en}{w?.phase==="ready"?" ("+w.rows.length+")":""}</h2>
+     {w?.paper&&<PrintRowsButton lang={lang} className={cx.sm} disabled={w.phase!=="ready"||!w.rows.length} make={()=>({title:fr?v.fr:v.en,filters:[searchedFor(q,lang)],cols:v.list!.cols.map(c=>fr?c.fr:c.en),...w.paper!()})}/>}
      <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
     {w&&<p className={cx.showing} aria-live="polite">{fill(fr?"Affichage de {a} à {b} sur {n}":"Showing {a}–{b} of {n}",{a:w.rows.length?1:0,b:w.rows.length,n:w.rows.length})}</p>}
     {w&&<Unread phase={w.phase} lang={lang} what={w.what}/>}

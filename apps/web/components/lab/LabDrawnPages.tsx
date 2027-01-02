@@ -35,6 +35,8 @@ import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
 import {changesOf,populationText,criticalLeftBehind,criticalText,withoutCritical,matchesTest,pageOf,rangeText,testLines,type ChangeField,type Price} from "../../lib/lab/test-list";
 import {LabTestListOutput} from "./LabTestListOutput";
+import {PrintListLink} from "../print-lists/PrintListLink";
+import {LabPrintTable} from "./LabPrintTable";
 
 /** The drawn column widths. A free column (1fr) never gets narrower than 160px: squeezed to nothing, a test name was printed one letter per line. */
 const FREE=/(^| )1fr(?= |$)/g;
@@ -399,7 +401,7 @@ function TestCatalog({t}:{t:LabPageText}){
    <div className={css.inRow} role="group" aria-label={t.cols.section}>
     {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>
    {tab==="tests"&&critsRead&&<button type="button" className={css.chip} aria-pressed={noCrit} onClick={()=>setNoCrit(x=>!x)}>{w.onlyNoCrit} ({bare.length})</button>}
-   <span className={css.spacer}/><LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):"",onlyBare?w.onlyNoCrit:""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={lists?.CRITICAL_LIMIT?active("CRITICAL_LIMIT"):null} prices={prices instanceof Map?prices:null} ready={readyText}/>
+   <span className={css.spacer}/>{tab==="critical"&&<PrintListLink list="lab-critical" className={css.chip} label={["Critical limits","Limites critiques"]}/>}{tab==="sampleTypes"&&<PrintListLink list="lab-samples" className={css.chip} label={["Tubes and samples guide","Guide des tubes et échantillons"]}/>}<LabTestListOutput lang={own} all={active("TEST")} shown={tests} filter={[query.trim(),sec?plainCode(sec,lang):"",onlyBare?w.onlyNoCrit:""].filter(Boolean).join(" · ")} refs={lists?.REFERENCE_INTERVAL?active("REFERENCE_INTERVAL"):null} crits={lists?.CRITICAL_LIMIT?active("CRITICAL_LIMIT"):null} prices={prices instanceof Map?prices:null} ready={readyText}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(newKind)}><Plus aria-hidden="true"/>{newKind==="TEST"?<>{t.proposeTest}</>:PROPOSE[own].titles[newKind]}</button></div>
   {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
@@ -551,7 +553,14 @@ function Results({t}:{t:LabPageText}){
   {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
   {/* "Results I am waiting for" is the list of the clinician who ordered the test: offered to those who may order (a doctor, a midwife, or a
       laboratory person who holds lab:order), not to the laboratory bench, where it is always empty. */}
-  <div className={css.bar}>{(office||mayOrderTests===true)&&<button type="button" className={css.chip} aria-pressed={false} data-lab-awaited="" onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>}{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}</div>
+  <div className={css.bar}>{(office||mayOrderTests===true)&&<button type="button" className={css.chip} aria-pressed={false} data-lab-awaited="" onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>}{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}
+   <span className={css.spacer}/><LabPrintTable title={t.title.results} filters={[t.resultTabs[tab]]} head={["Patient",t.cols.test,t.resultCols.result,lang==="fr"?"Demandé le / À faire avant":"Requested / due",lang==="fr"?"État":"State"]}
+    rows={(list??[]).map(r=>{const values=tab==="validate"||tab==="release"?valuesOf(r):[],crit=(x:unknown)=>s(x).startsWith("CRITICAL");
+     const main=r.mainResultStatus?plainCode(s(r.mainResultAnalyteCode),lang)+" "+valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang):null;
+     return [{text:nameAlone(patient(r.patientId)),note:recordNumber(s(r.patientId))},tab==="critical"?testNames(r.testCode):testNames(r.testCodes),
+      tab==="critical"?{text:finding(r),tone:"critical" as const}:values.length?{text:values.map(x=>plainCode(s(x.analyteCode),lang)+" "+valueWords(x,lang)+(crit(x.interpretation)?lang==="fr"?" (critique)":" (critical)":"")).join("\n"),...(values.some(x=>crit(x.interpretation))?{tone:"critical" as const}:{})}
+       :main?{text:main,...(crit(r.mainResultInterpretation)?{tone:"critical" as const}:{})}:null,
+      when(tab==="critical"?r.dueAt:r.requestedAt),tab==="critical"?criticalState(r,lang):r.correction?"Correction":t.resultSteps[tab]];})}/></div>
   <Flow now={4}/>
   {!list?<ReadLine failed={failed} reload={reread}/>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="minmax(150px,250px) 1fr minmax(130px,180px) 130px minmax(130px,260px)">{[
@@ -616,7 +625,9 @@ function Patients({t}:{t:LabPageText}){
  const needle=query.trim().toLowerCase();
  const shown=people.filter(([id])=>!needle||(patient(id)+" "+recordNumber(id)).toLowerCase().includes(needle));
  return <div className={css.page}>
-  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/></div>
+  <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/>
+   <span className={css.spacer}/><LabPrintTable title={t.title.patients} filters={query.trim()?[query.trim()]:[]} warning={!!orders.hidden&&(lang==="fr"?"Seules les demandes les plus récentes sont lues : cette liste n’est pas complète.":"Only the latest requests are read: this list is not complete.")} head={["Patient",lang==="fr"?"Dernières analyses demandées":"Latest tests requested",t.lastRequest,t.ordersCount,lang==="fr"?"État":"State"]}
+    rows={shown.map(([id,{order,count}])=>[{text:nameAlone(patient(id)),note:recordNumber(id)},testNames(order.testCodes),when(order.requestedAt),count,labStatus(lt,lang,order.status)])}/></div>
   {!orders.rows?<ReadLine failed={orders.failed} reload={()=>void orders.load()}/>
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
     <Who key="w" patientId={id} name={nameAlone(patient(id))} sub={recordNumber(id)}/>,

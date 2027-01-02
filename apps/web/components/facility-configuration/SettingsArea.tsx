@@ -22,6 +22,7 @@ import {AwaitingApproval,useApprovals} from "./AwaitingApproval";
 import {FirstDayLink} from "./FirstDayLink";
 import {GovernanceSettingsForm} from "./GovernanceSettingsForm";
 import {HierarchySection} from "./HierarchySection";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {ProfileSection,profileDirty,useHospitalProfile} from "./ProfileSection";
 import {LimitsAndFees,ProfileProposals} from "./control-panel/DirectorExtras";
 import {FoundInForms} from "./control-panel/FoundInForms";
@@ -225,6 +226,8 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
    </>:Page?<div className={panel.main}>{placed&&<Page key={active+reloadKey} locale={locale} go={go} approvals={approvals}/>}</div>:<>
     <header className={styles.sectionHead}><div><div className={styles.headline}><h2 id="m29-section-title">{t[active]}{many&&area?": "+area.label:""}</h2><Explain name={t[active]} lead={sectionHelp(active,locale)} locale={locale}/></div>
       <p className={styles.note}>{t[(active+"Note") as keyof typeof t]}</p></div>
+     {active==="profile"&&area?.id==="areaProfile"&&<PrintListLink list="hospital-settings" label={["Print hospital settings","Imprimer les paramètres de l’hôpital"]}/>}
+     {active==="profile"&&area?.id==="areaPoints"&&<PrintListLink list="consultation-rooms"/>}
      {profileDirty(store,active)&&<Badge tone="warning">{t.changed}</Badge>}</header>
     {areas.length>1&&!many&&<div className={panel.tabs} role="tablist" aria-label={t[active]}>{areas.map((a,i)=><button key={a.id} type="button" role="tab" id={"tab-"+a.id} aria-selected={area?.id===a.id} aria-controls="m29-tab" tabIndex={area?.id===a.id?0:-1} onClick={()=>open(active,a.id)}
      onKeyDown={e=>{const to=e.key==="ArrowRight"?areas[(i+1)%areas.length]:e.key==="ArrowLeft"?areas[(i+areas.length-1)%areas.length]:null;if(to){e.preventDefault();open(active,to.id);document.getElementById("tab-"+to.id)?.focus();}}}>{a.label}{a.count>0&&<small>{a.count}</small>}</button>)}</div>}

@@ -1051,6 +1051,7 @@ public final class FacilitySettings {
   Map.entry("invoice_cancellation_needs_request",1L),
   Map.entry("supplier_change_confirmation",1L),
   Map.entry("stores_journal_requires_signed_period",1L),
+  Map.entry("cssd_failed_biological_test_stops_steriliser",1L),
   Map.entry("theatre_exception_before_confirmation",0L),
   Map.entry("recall_close_releases_stock",0L),
   Map.entry("cashier_collects_own_posted_charges",0L),

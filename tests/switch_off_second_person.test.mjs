@@ -80,9 +80,9 @@ test("the kitchen goes back from two people to one only with a second person, in
 
 test("every setting the control panel saves in its module has an open way to the service",async()=>{
  const lib=m=>import("../apps/web/lib/"+m+"/proxy-policy.ts"),register=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
- const [hr,nutrition,analytics,reliability,programmes,privacy,integrations,offline]=await Promise.all(["hr","nutrition","analytics","reliability","programmes","privacy","integrations","offline"].map(lib));
+ const [hr,nutrition,analytics,reliability,programmes,privacy,integrations,offline,fleet]=await Promise.all(["hr","nutrition","analytics","reliability","programmes","privacy","integrations","offline","fleet"].map(lib));
  const route=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
- const open={"billing-and-cashier":isAllowed,hr:hr.isAllowed,nutrition:nutrition.isAllowed,analytics:analytics.isAllowed,reliability:reliability.isAllowed,privacy:privacy.isAllowed,offline:offline.isAllowed,
+ const open={"billing-and-cashier":isAllowed,hr:hr.isAllowed,nutrition:nutrition.isAllowed,analytics:analytics.isAllowed,reliability:reliability.isAllowed,privacy:privacy.isAllowed,offline:offline.isAllowed,fleet:fleet.isAllowed,
   programmes:programmes.allowed,integrations:integrations.allowed,"blood-bank":(method,path)=>blood(method,path)&&bloodRoute(path)==="/api/v1/operations/M15/"+path,
   // The operations route holds its rules itself: a rule for changing a setting that names this module.
   operations:(_,path)=>route.split("\n").some(l=>/xtraPost\.push|Writes=/.test(l)&&l.includes("facility-settings")&&!l.includes("proposals")&&l.includes(path.slice(1,3)))};

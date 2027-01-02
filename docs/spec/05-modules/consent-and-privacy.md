@@ -24,7 +24,7 @@ Records consent and other legal authority for care and disclosure, enforces rest
 - A parent or guardian signs for a child.
 - A restriction set by the patient works at once.
 - A request for a copy, a correction or an erasure opens a case with a date. Retention lists are prepared as drafts.
-- An erasure and a disclosure always need two people. So does the release of a legal hold, unless the hospital chose otherwise (`hold_release_needs_second_person`).
+- An erasure always needs two people: it cannot be undone. A disclosure and the release of a legal hold need two people unless the hospital chose otherwise (`disclosure_review_needs_second_person`, `hold_release_needs_second_person`).
 - An approved erasure does not delete clinical data by itself. The department does it and records the proof.
 - Printed here: consent copy.
 
@@ -42,7 +42,7 @@ Other pages in the menus: Data erasure requests.
 
 ## Settings
 
-20 settings, from the settings register. One is a list and is not in the table: record retention policies (`m32.retentionPolicies`). Chosen at installation: `privacy.clinicalConsentCheck`. The others are changed on a page.
+22 settings, from the settings register. One is a list and is not in the table: record retention policies (`m32.retentionPolicies`). Chosen at installation: `privacy.clinicalConsentCheck`. The others are changed on a page.
 
 | Setting | Meaning | Default |
 |---|---|---|
@@ -65,6 +65,8 @@ Other pages in the menus: Data erasure requests.
 | `privacy.noticeTextFr` | The hospital's own privacy notice, in French | empty |
 | `restrictedRecords.askReason` | Ask for a reason when a marked record is opened | on |
 | `restrictedRecords.reasonHours` | Hours one reason lasts for a marked record | `12` |
+| `disclosure_review_needs_second_person` | A request to share a patient's data is decided by another person than the one who asked (if not, the same person may) | `1` |
+| `retention_policy_needs_second_person` | A keeping period is put in force by another person than the one who wrote it (if not, the same person may) | `1` |
 
 How settings work: [configuration](../04-configuration.md).
 

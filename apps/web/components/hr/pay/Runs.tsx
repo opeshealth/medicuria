@@ -1,6 +1,6 @@
 "use client";
 /** Monthly payroll (11-payroll.html: the run list, a run, and one person's line of the run). Connected to the payroll service: periods, calculate, submit, decide, reverse, export. */
-import {facilityToday} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,facilityToday} from "../../../lib/facility-profile";
 import {ArrowLeft,Book,Calculator,CalendarPlus,Check,FileDown,Notebook,Printer,ReceiptText as Receipt,RefreshCw,Send,Trash2,Undo2,Landmark,Eye,X,CalendarDays,Banknote,Users,Building2,Wallet} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
@@ -31,7 +31,7 @@ export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean})
  // A new month opens with the codes of the latest month, or of the pay rules when it is the first: codes that match nothing pay nobody.
  const newMonth=()=>{const last=[...(periods.data?.items??[])].sort((a,b)=>b.periodEnd.localeCompare(a.periodEnd))[0],home=payHome(rules.data??[]);
   const d=last?monthDays(last.periodEnd,1):monthDays(facilityToday());
-  return {employer:last?.employerCode??home.employer,country:last?.countryCode??home.country,currency:last?String(last.currency).trim():home.currency,start:d.start,end:d.end};};
+  return {employer:last?.employerCode??home.employer,country:last?.countryCode??home.country,currency:last?String(last.currency).trim():home.currency||facilityCurrencyCode()||"",start:d.start,end:d.end};};
  const [dlg,setDlg]=useState<null|"calc"|"period"|"preview">(null);
  const [seen,setSeen]=useState<PayPreview|null>(null);
  const fr=lang==="fr";

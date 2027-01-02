@@ -11,8 +11,12 @@ import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {LiveBox} from "../../shared-pickers/LiveBox";
 import {useEffect,useMemo,useRef,useState} from "react";
+import {flushSync} from "react-dom";
 import type {CSSProperties,ReactNode} from "react";
-import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,LayoutList,Meh,Search,X} from "lucide-react";
+import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,LayoutList,Meh,Printer,Search,X} from "lucide-react";
+import {printDocument} from "../../print/PrintPreview";
+import {sectionsOf} from "../../print/print-page";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
@@ -182,7 +186,26 @@ export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:stri
 export function Pager({page,pages,hasNext,busy,onPage}:{page:number;pages:string|number;hasNext:boolean;busy?:boolean;onPage:(n:number)=>void}){const w=useW();
  return <div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={page===0||!!busy} reason={w("This is the first page")} onClick={()=>onPage(page-1)}/><span>{w("Page")} {page+1} {w("of")} {pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!hasNext||!!busy} reason={w("This is the last page")} onClick={()=>onPage(page+1)}/></div>;
 }
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek,startChip}:{
+/**
+ * A whole list on the clean list paper, from a table React drew out of sight with every row (the list on the screen shows twelve). Initials and icons are
+ * left out, and so is a column that only holds buttons.
+ */
+function printTable(table:HTMLTableElement,title:string,lang:"en"|"fr",filters:string[],warnings:string[]){
+ const copy=table.cloneNode(true) as HTMLTableElement;
+ copy.querySelectorAll("[aria-hidden=true],.cx-av").forEach(x=>x.remove());
+ // A state shown in red on the screen stays red on paper.
+ copy.querySelectorAll(".pill.crit,.pill.urg").forEach(x=>x.setAttribute("data-alert",""));
+ const body=[...copy.tBodies[0].rows],heads=copy.tHead!.rows[0].cells;
+ for(let i=heads.length-1;i>=0;i--){
+  const cells=body.map(r=>r.cells[i]);
+  if(!cells.some(c=>c.querySelector("button,a")))continue;
+  const bare=cells.every(c=>{const x=c.cloneNode(true) as HTMLElement;x.querySelectorAll("button,a.b,a[class^=button-]").forEach(b=>b.remove());return !x.textContent?.trim();});
+  if(bare){heads[i].remove();cells.forEach(c=>c.remove());}
+ }
+ const whole=document.createElement("div");whole.append(copy);
+ printDocument({kind:"list",title,filters,warnings,sections:sectionsOf(whole),record:{kind:"REGISTER_PRINT",title}},lang);
+}
+export function List<T>({printId,rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek,startChip}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
  /** The words typed are also searched on the service (useSeek): what it found for them is shown even when it is on a page not read yet. */
@@ -194,8 +217,10 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
  rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
- more?:{has:boolean;load:()=>void;all?:()=>void;busy?:boolean;failed?:boolean};label:string;server?:ServerList}){
- const w=useW();
+ more?:{has:boolean;load:()=>void;all?:()=>void;busy?:boolean;failed?:boolean};label:string;server?:ServerList;
+ /** The printable list with the same rows, for a list the service pages: what stands here is one page of it only. */
+ printId?:string}){
+ const w=useW();const {lang}=useBilling();const [printing,setPrinting]=useState(false);const paper=useRef<HTMLTableElement>(null);
  const [ownQ,setOwnQ]=useState("");const [ownChip,setOwnChip]=useState("All");const [ownSort,setOwnSort]=useState(0);const [page,setPage]=useState(0);
  useEffect(()=>{if(startChip)setOwnChip(startChip);},[startChip]);
  const q=server?server.q:ownQ,chip=server?server.chip:ownChip,sort=server?server.sort:ownSort;
@@ -212,13 +237,24 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const selected=sel?rows.find(r=>rowKey(r)===sel):undefined;const all=total??rows.length;
  const canNext=pg<pages-1||!!more?.has;
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
+ const cut=!server&&(!!more?.has||all>rows.length);
+ const print=()=>{
+  // Drawn at once, read, and taken away: the cells keep the names and words this page already has.
+  flushSync(()=>setPrinting(true));
+  const n=shown.length,says=lang==="fr"?`Cette liste n’est pas complète : ${n} lignes imprimées. Les plus anciennes n’ont pas encore été lues.`:`This list is not complete: ${n} rows printed. The older ones have not been read yet.`;
+  if(paper.current)printTable(paper.current,label,lang==="fr"?"fr":"en",[chip!=="All"?chips?.find(x=>x.key===chip)?.label??"":"",q.trim()].filter(Boolean),cut?[says]:[]);
+  setPrinting(false);
+ };
  // Where the panel stands under the list (a phone, a small tablet), the page goes to it: a tap otherwise only coloured the row.
  const side=useRef<HTMLElement>(null),pressed=useRef(false);
  const choose=(k:string)=>{pressed.current=true;onSel?.(k);if(k===sel)toPanel();};
  const toPanel=()=>{pressed.current=false;if(window.matchMedia("(max-width:1100px)").matches)side.current?.scrollIntoView({block:"start"});};
  useEffect(()=>{if(sel&&pressed.current&&side.current)toPanel();},[sel]);
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
-  <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span></div>
+  <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span>
+   {printId?<PrintListLink list={printId}/>:!server&&<button type="button" className="button-secondary" aria-haspopup="dialog" disabled={!shown.length} onClick={print}><Printer aria-hidden="true"/><span>{w("Print list")}</span></button>}</div>
+  {printing&&<div style={{display:"none"}}><table ref={paper}><thead><tr>{cols.filter(c=>!c.act).map(c=><th key={c.t} data-num={c.num?"":undefined}>{c.t}</th>)}</tr></thead>
+   <tbody>{shown.map(r=><tr key={rowKey(r)}>{cols.filter(c=>!c.act).map(c=><td key={c.t}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
   {wants&&!more?.busy&&<Note tone="warn">{w("The oldest records are not searched. Choose a period, or press Next on the last page to read more.")}</Note>}
   {seek?.failed&&q&&<Note tone="warn">{w("The search did not reach the older records. Only the list below is searched.")}</Note>}
   {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}

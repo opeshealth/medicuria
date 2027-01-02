@@ -13,7 +13,7 @@ import {leaveWords} from "../../../lib/hr/leave-words";
 import {ledDepartments,rosterDays,rosterOfWeek,weekLines,type MyDepartment as Dept,type MyDepartments,type RosterRow,type ShiftRow} from "../../../lib/hr/my-department";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DwCard,DwChips,DwEmpty,DwField,DwHead,DwKv,DwNote,DwRow,DwSelect,DwTable,DwTools,DwWho} from "../dw/Dw";
-import {Btn,Pill} from "./blocks";
+import {Btn,Pill,PrintTable} from "./blocks";
 import {DepartmentTasks} from "../../nursing/DepartmentTasks";
 import {DepartmentResults} from "./DepartmentResults";
 import {refusalWords} from "./DepartmentRoleFields";
@@ -92,7 +92,8 @@ function OnDuty({d}:{d:Dept}){
  const {t,lang}=usePeople();
  const list=useAnswer<{date:string;items:DutyItem[]}>(s=>call("GET","rosters/shifts",{signal:s,query:{unit:d.code}}),"duty"+d.id);
  const state=(k:string):["g"|"w"|"i"|"n"|"r",string]=>k==="CLOCKED_IN"?["g",t("At work","Au travail")]:k==="ON_LEAVE"?["w",t("On leave","En congé")]:k==="FINISHED"?["n",t("Finished","Terminé")]:k==="UPCOMING"?["i",t("Later today","Plus tard")]:["w",t("Expected, not clocked in","Attendu, pas pointé")];
- return <Answer d={list}>{x=><DwCard title={t("On duty today","En service aujourd’hui")+" · "+fmtDate(x.date,lang)}>
+ return <Answer d={list}>{x=><DwCard title={t("On duty today","En service aujourd’hui")+" · "+fmtDate(x.date,lang)} extra={<PrintTable name={t("On duty","En service")} no={departmentName(d.name,lang)+" · "+fmtDate(x.date,lang)} tables={[{cols:[t("Staff ID","Matricule"),t("Employee","Employé"),t("Job","Poste"),t("Shift","Vacation"),t("Hours","Horaires"),t("Status","Statut")],
+   rows:x.items.map(i=>[i.signInId??i.staffNumber,i.displayName,jobTitle(i.role,lang),i.shiftCode,hours(i.startsAt,i.endsAt),state(i.state)[1]])}]}/>}>
   {x.items.length?<DwTable label={t("On duty today","En service aujourd’hui")} cols={[t("Employee","Employé"),t("Shift","Vacation"),t("Hours","Horaires"),t("Status","Statut")]} keys={x.items.map(i=>i.shiftId)}
    rows={x.items.map(i=>{const [tone,word]=state(i.state);return [<DwWho key="w" name={i.displayName} sub={`${jobTitle(i.role,lang)} · ${i.signInId??i.staffNumber}`}/>,i.shiftCode,hours(i.startsAt,i.endsAt),<Pill key="s" tone={tone}>{word}</Pill>];})}/>
    :<DwEmpty>{t("No published shift today. Only an approved roster is shown here.","Aucune vacation publiée aujourd’hui. Seul un planning approuvé s’affiche ici.")}</DwEmpty>}</DwCard>}</Answer>;
@@ -102,7 +103,9 @@ const loadStaff=(id:string)=>(s:AbortSignal)=>call<{items:StaffItem[]}>("GET",`d
 function StaffTab({d}:{d:Dept}){
  const {t,lang}=usePeople();
  const list=useAnswer(loadStaff(d.id),"staff"+d.id);
- return <Answer d={list}>{x=><DwCard title={t("Staff of the department","Personnel du service")+" · "+x.items.length}>
+ return <Answer d={list}>{x=><DwCard title={t("Staff of the department","Personnel du service")+" · "+x.items.length} extra={<PrintTable name={t("Staff of the department","Personnel du service")} no={departmentName(d.name,lang)} tables={[{cols:[t("Staff ID","Matricule"),t("Employee","Employé"),t("Job","Poste"),t("Role in the department","Rôle dans le service"),t("Status","Statut")],
+   rows:x.items.map(i=>[i.signInId??i.staffNumber,`${i.givenName} ${i.familyName}`,jobTitle(i.jobTitle,lang)??"—",i.role==="HEAD"?t("Head of department","Chef de service"):i.role==="ASSISTANT"?t("Assistant head","Adjoint"):t("Member","Membre"),
+    [STAFF_STATUS[i.status]?.l[lang==="fr"?1:0]??i.status,i.onLeaveToday&&t("On leave today","En congé aujourd’hui")].filter(Boolean).join(", ")])}]} note={t(`Total: ${x.items.length}`,`Total : ${x.items.length}`)}/>}>
   {x.items.length?<DwTable label={t("Staff of the department","Personnel du service")} cols={[t("Employee","Employé"),t("Job","Poste"),t("Role in the department","Rôle dans le service"),t("Status","Statut")]} keys={x.items.map(i=>i.id)}
    rows={x.items.map(i=>[<DwWho key="w" name={`${i.givenName} ${i.familyName}`} sub={i.signInId??i.staffNumber}/>,jobTitle(i.jobTitle,lang)??"—",i.role==="HEAD"?t("Head of department","Chef de service"):i.role==="ASSISTANT"?t("Assistant head","Adjoint"):t("Member","Membre"),
     <span key="s"><Pill tone={STAFF_STATUS[i.status]?.tone??"n"}>{STAFF_STATUS[i.status]?.l[lang==="fr"?1:0]??i.status}</Pill> {i.onLeaveToday&&<Pill tone="w">{t("On leave today","En congé aujourd’hui")}</Pill>} {!i.hasAccount&&<Pill tone="n">{t("No sign-in account","Sans compte de connexion")}</Pill>}</span>])}/>
@@ -128,8 +131,12 @@ function RosterTab({d}:{d:Dept}){
  const step=(path:string,words:string)=>void cmd.run(()=>call("POST",`rosters/${r!.id}/${path}`,{body:{expectedVersion:r!.version}}),changed(words));
  const people=(staff.data?.items??[]).filter(x=>x.status!=="TERMINATED").map(x=>({id:x.id,name:`${x.givenName} ${x.familyName}`,sub:jobTitle(x.jobTitle,lang)??x.signInId??x.staffNumber}));
  const dayName=(day:string)=>new Date(day+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"2-digit",month:"2-digit",timeZone:"UTC"});
- return <DwCard title={`${t("Week","Semaine")} ${fmtDate(from,lang)} → ${fmtDate(to,lang)}`} extra={r?<Pill tone={r.status==="PUBLISHED"?"g":r.status==="REJECTED"?"r":r.status==="SUBMITTED"?"w":"i"}>{r.status==="REJECTED"?t("Returned","Renvoyé"):r.status==="SUBMITTED"?t("Waiting for approval","En attente d’approbation"):enumLabel(lang,"roster",r.status)}</Pill>:undefined}>
-  <DwTools><Btn label={t("Previous week","Semaine précédente")} icon={ChevronLeft} onClick={()=>move(offset-1)}/>{offset!==0&&<Btn label={t("This week","Cette semaine")} icon={CalendarDays} onClick={()=>move(0)}/>}<Btn label={t("Next week","Semaine suivante")} icon={ChevronRight} onClick={()=>move(offset+1)}/></DwTools>
+ const rosterState=r?r.status==="REJECTED"?t("Returned","Renvoyé"):r.status==="SUBMITTED"?t("Waiting for approval","En attente d’approbation"):enumLabel(lang,"roster",r.status):"";
+ return <DwCard title={`${t("Week","Semaine")} ${fmtDate(from,lang)} → ${fmtDate(to,lang)}`} extra={r?<Pill tone={r.status==="PUBLISHED"?"g":r.status==="REJECTED"?"r":r.status==="SUBMITTED"?"w":"i"}>{rosterState}</Pill>:undefined}>
+  <DwTools><Btn label={t("Previous week","Semaine précédente")} icon={ChevronLeft} onClick={()=>move(offset-1)}/>{offset!==0&&<Btn label={t("This week","Cette semaine")} icon={CalendarDays} onClick={()=>move(0)}/>}<Btn label={t("Next week","Semaine suivante")} icon={ChevronRight} onClick={()=>move(offset+1)}/>
+   {r&&<PrintTable label={t("Print the roster","Imprimer le planning")} name={t("Roster of the week","Planning de la semaine")} no={`${departmentName(d.name,lang)} · ${fmtDate(from,lang)} → ${fmtDate(to,lang)} · ${rosterState}`}
+    tables={[{cols:[t("Employee","Employé"),...week.map(dayName)],rows:weekLines(people,r.shifts,week,facilityDayOf).map(l=>[l.person?.name??t("Nobody yet","Personne encore"),...l.days.map(c=>c.map(s=>`${s.templateCode} ${hours(s.startsAt,s.endsAt)}`).join(", ")||"—")])}]}
+    note={staff.failure?t("The staff list could not be read; only people with a shift are shown.","La liste du personnel n’a pas pu être lue ; seules les personnes avec une vacation s’affichent."):undefined}/>}</DwTools>
   {!d.canPrepareRoster&&<DwNote>{t("The head prepares the roster. In this hospital the assistant prepares it only while the head is away.","Le chef prépare le planning. Dans cet hôpital, l’adjoint ne le prépare que pendant l’absence du chef.")}</DwNote>}
   {cmd.error}
   <Answer d={list}>{()=>!row?<><DwEmpty>{t("No roster for this week.","Aucun planning pour cette semaine.")}</DwEmpty>
@@ -190,7 +197,9 @@ function Requests({d}:{d:Dept}){
  const settle=(x:Leave,approve:boolean)=>void answer.run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve,note:approve?undefined:why.trim()}}),()=>{say(approve?t("The leave is approved.","Le congé est approuvé."):t("The leave is refused.","Le congé est refusé."));setNo(null);setWhy("");leave.reload();});
  const decide=(x:Swap,approve:boolean)=>void cmd.run(()=>call("POST",`roster-swaps/${x.id}/decision`,{body:{expectedVersion:x.version,approve,note:approve?undefined:note.trim()}}),()=>{say(approve?t("The swap is approved.","L’échange est approuvé."):t("The swap is refused.","L’échange est refusé."));setRefusing(null);setNote("");swaps.reload();});
  return <>
-  <DwCard title={t("Leave","Congés")}>
+  <DwCard title={t("Leave","Congés")} extra={leave.data&&<PrintTable name={t("Leave","Congés")} no={departmentName(d.name,lang)+" · "+(status==="SUBMITTED"?t("Waiting","En attente"):t("Approved","Approuvés"))} tables={[{cols:[t("Staff ID","Matricule"),t("Employee","Employé"),t("Leave","Congé"),t("Dates","Dates"),t("Days","Jours")],
+    rows:leave.data.items.filter(l=>l.departmentId===d.id).map(l=>[l.staffNumber,`${l.givenName??""} ${l.familyName}`.trim(),leaveWords(l.leaveType,lang),`${fmtDate(l.fromDate,lang)} → ${fmtDate(l.toDate,lang)}`,String(l.days)])}]}
+    note={leave.data.total>leave.data.items.length?t("This list is not complete.","Cette liste n’est pas complète."):undefined}/>}>
    <DwChips label={t("Status","Statut")} value={status} onChange={setStatus} chips={[{key:"SUBMITTED",label:t("Waiting","En attente")},{key:"APPROVED",label:t("Approved","Approuvés")}]}/>
    <p className="fnote">{t("Approve or refuse what waits for you. Where there is no button, somebody else decides.","Approuvez ou refusez ce qui vous attend. Sans bouton, une autre personne décide.")}</p>
    {answer.error}
@@ -200,7 +209,9 @@ function Requests({d}:{d:Dept}){
    {no&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();if(why.trim()&&!answer.busy)settle(no,false);}}>
     <DwField required label={`${t("Reason for refusing","Motif du refus")} · ${no.givenName??""} ${no.familyName}`}><input autoFocus maxLength={300} value={why} onChange={e=>setWhy(e.target.value)}/></DwField>
     <DwRow><button type="submit" className="button-primary b" disabled={!why.trim()||answer.busy}><X aria-hidden="true"/><span>{t("Refuse the leave","Refuser le congé")}</span></button><Btn label={t("Cancel","Annuler")} icon={X} onClick={()=>setNo(null)}/></DwRow></form>}</DwCard>
-  <DwCard title={t("Swaps waiting","Échanges en attente")}>
+  <DwCard title={t("Swaps waiting","Échanges en attente")} extra={swaps.data&&<PrintTable name={t("Swaps waiting","Échanges en attente")} no={departmentName(d.name,lang)} tables={[{cols:[t("Date","Date"),t("Hours","Horaires"),t("From","De"),t("To","À"),t("Answer of the colleague","Réponse du collègue"),t("Reason","Motif")],
+    rows:swaps.data.items.filter(s=>s.departmentId===d.id).map(s=>[fmtDate(facilityDayOf(s.startsAt)??"",lang),hours(s.startsAt,s.endsAt),`${s.givenName} ${s.familyName}`,`${s.colleagueGivenName} ${s.colleagueFamilyName}`,s.colleagueAcceptedAt?t("has accepted","a accepté"):t("has not answered","n’a pas répondu"),s.reason])}]}
+    note={swaps.data.total>swaps.data.items.length?t("This list is not complete.","Cette liste n’est pas complète."):undefined}/>}>
    {cmd.error}
    {!d.canDecideSwaps&&<p className="fnote">{t("In this hospital the head decides swaps, or somebody else is chosen for it.","Dans cet hôpital, le chef décide des échanges, ou une autre personne est désignée.")}</p>}
    <Answer d={swaps}>{x=>{const rows=x.items.filter(s=>s.departmentId===d.id);return rows.length?<DwTable label={t("Swaps waiting","Échanges en attente")} cols={[t("Shift","Vacation"),t("From","De"),t("To","À"),t("Reason","Motif"),""]} keys={rows.map(s=>s.id)}

@@ -87,6 +87,6 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
     rows={(f.expiring as DRow[]).map(x=>[whatOf(String(x.kind),L),String(x.count??0),dmy(x.firstOn)])}/>}
   </>);};
  const staffReady=[staffCount,onDuty,onLeave,vacant,staffFig].every(v=>v!==null);
- return {financeDoc,financeReady,budgetUse,figureDoc,notRead,att,attRows,staffSummary,staffReady};
+ return {covers,financeDoc,financeReady,budgetUse,figureDoc,notRead,att,attRows,staffSummary,staffReady};
 }
 export type DirectorDocuments=ReturnType<typeof directorDocuments>;

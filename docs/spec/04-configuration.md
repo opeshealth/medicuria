@@ -125,4 +125,4 @@ A price is also needed for every test, scan and medicine. Without one, an outpat
 ## Open decisions for the owner
 
 1. May the installer ship clinical starting templates marked "not approved", or must every hospital load its own approved content?
-2. Values with no starting value yet: shortest rest between two shifts (`min_rest_hours`), age of the last allergy check for trays (`allergy_max_age_hours`), length of a meal service (`meal_window_minutes`). The hospital must give them.
+2. Values with no starting value yet: age of the last allergy check for trays (`allergy_max_age_hours`), length of a meal service (`meal_window_minutes`). The hospital must give them.

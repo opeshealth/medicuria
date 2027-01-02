@@ -21,6 +21,8 @@ import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {printDocument} from "../../../print/PrintPreview";
 import {readText} from "../../../print/print-page";
+import {PrintRowsButton} from "../../../drawn-support/PrintRowsButton";
+import {PrintShownButton} from "../../../drawn-support/PrintShownButton";
 import {useJsonRead} from "../DrawnMore";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
 import {allReadings} from "../../../../lib/clinical/vitals-line.mjs";
@@ -213,10 +215,14 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
  if(selected)return <IncidentPage row={selected} lang={lang} onBack={()=>setSelected(null)}/>;
  const titles:Record<Tab,string>={open:t.openReports,mine:t.mineReports,closed:t.closedReports};
  return <Page data-drawn-doctor="incidents">
-  <Head icon={OctagonAlert} title={t.title} line={t.line} id="in-title" actions={<Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>}/>
+  <Head icon={OctagonAlert} title={t.title} line={t.line} id="in-title" actions={<><Btn primary icon={OctagonAlert} onClick={()=>openForm()}>{t.report}</Btn>
+   <PrintRowsButton lang={lang} className={cx.sm} disabled={current.phase!=="ready"||!current.rows.length} make={()=>({title:titles[tab],cols:[t.number,t.what,t.patient,t.whereWhen,t.harmCol,t.review],
+    warnings:[[50,100].includes((tab==="mine"?mine:unit).rows.length)&&fill(t.capped,{n:(tab==="mine"?mine:unit).rows.length}),unit.ownOnly&&tab!=="mine"&&(lang==="fr"?"Seuls vos propres signalements sont affichés.":"Only your own reports are shown.")],
+    rows:current.rows.map(r=>[incidentNo(r),{text:word(r.category,INCIDENT_CATEGORIES,lang),strong:true,note:r.description},(r.patientId&&repWho[r.patientId.toLowerCase()]?.name)||"—",
+     {text:r.place||"—",note:r.occurredAt?showTime(r.occurredAt):r.createdAt?showTime(r.createdAt):null},word(r.severity,INCIDENT_SEVERITIES,lang),t.st[reviewAt(r.status)]])})}/></>}/>
   <Tiles label={t.tiles} items={[{key:"open",icon:FolderOpen,label:t.open,value:open.phase==="ready"?open.rows.length:null,why:open.phase==="ready"?undefined:t.noIncident},{key:"mine",icon:User,label:t.mine,value:mine.phase==="ready"?mine.rows.length:null,why:mine.phase==="ready"?undefined:t.noIncident},
    {key:"harm",icon:TriangleAlert,label:t.harm,value:harmCount,why:harmCount===null?t.noIncident:undefined},{key:"missed",icon:AlarmClock,label:t.missedNow,value:read.phase==="ready"?missed.length:null,why:t.tasksWhat}]}/>
-  <Card icon={AlarmClock} title={t.missed} id="in-missed">
+  <Card icon={AlarmClock} title={t.missed} id="in-missed" actions={<PrintShownButton lang={lang} title={t.missed} scope="section" className={cx.sm} filters={[q.trim()]}/>}>
    {read.phase==="ready"&&<ListBar q={q} onQ={setQ} shown={shown.length} total={missed.length} lang={lang}/>}
    <Unread phase={read.phase} lang={lang} what={t.tasksWhat}/>
    {(read.phase==="failed"||read.phase==="off")&&<Btn icon={RefreshCw} onClick={()=>setTaskTry(n=>n+1)}>{t.tryAgain}</Btn>}

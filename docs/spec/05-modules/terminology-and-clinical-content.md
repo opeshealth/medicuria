@@ -41,7 +41,7 @@ Pharmacists propose and approve medicines. The medical director decides the clin
 
 ## Settings
 
-6 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
+7 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
 
 | Setting | Meaning | Default |
 |---|---|---|
@@ -51,10 +51,11 @@ Pharmacists propose and approve medicines. The medical director decides the clin
 | `m30.governance.decider` | Who decides the clinical governance reviews | `MEDICAL_DIRECTOR` |
 | `m30.packageSecondPerson` | The author of the prescribing rules gives no review of them | on |
 | `m30.rulePackageApproval` | Who writes and approves the prescribing rule package | `THREE_JOBS` |
+| `m30.secondJobs` | Jobs that may be the second person for medicines and codes | `BY_RIGHT` |
 
 ## Connections
 
-- Service: clinical-content-core. Contract: 1 file, 60 operations.
+- Service: clinical-content-core. Contract: 1 file, 62 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (27, in the database of clinical-content-core, schema `medicuria_content`): every table.
 - Sends: own outbox, only counted by analytics-feed; active packages are read through content-client.

@@ -176,6 +176,23 @@ final class PatientAttributePgIntegrationTest {
   assertTrue(svc(a).samePhone(a,third,20,now).stream().anyMatch(m->same.toString().equals(m.get("patientId"))&&"SAME_PHONE".equals(m.get("basis"))),"the same number with and without the country code");
  }
 
+ /** V1696: a phone and an old file number are found by their keyed token, with or without the country code and punctuation; a row from before it is still found. */
+ @Test void phoneAndOldFileNumberAreFoundByTheirKeyedToken()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);UUID p=register(a,"Token Patient"),before=register(a,"Earlier Patient"),far=register(who(fac2,ALL),"Far Patient");
+  svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","+237 611 222 333"),now);
+  svc(a).add(a,UUID.randomUUID(),p,"IDENTIFIER","OLD_FILE_NUMBER",null,Map.of("value","OLD-26-00017"),now);
+  var b=who(fac2,ALL);svc(b).add(b,UUID.randomUUID(),far,"CONTACT","PHONE",null,Map.of("value","611222333"),now);
+  assertEquals(2L,count("SELECT count(*) FROM patient_identity_attributes WHERE tenant_id=? AND patient_id=? AND octet_length(search_token)=32",tenant,p));
+  assertEquals(2L,count("SELECT count(DISTINCT search_token) FROM patient_identity_attributes WHERE tenant_id=? AND attribute_kind='CONTACT'",tenant),"the same number has another token in another facility");
+  for(String typed:List.of("611222333","00237611222333"))assertEquals(List.of(p.toString()),svc(a).searchByPhone(a,typed,now).stream().map(m->m.get("patientId")).toList(),typed);
+  assertEquals(List.of(),svc(a).searchByPhone(a,"699222333",now));
+  assertEquals(List.of(p.toString()),svc(a).searchByFileNumber(a,"old 26/00017",now).stream().map(m->m.get("patientId")).toList());
+  // A row of the earlier service version: sealed, without a token.
+  UUID row=svc(a).add(a,UUID.randomUUID(),before,"CONTACT","PHONE",null,Map.of("value","655444333"),now).attributeId();
+  try(Connection c=admin()){c.setAutoCommit(false);exec(c,"ALTER TABLE patient_identity_attributes DISABLE TRIGGER USER");exec(c,"UPDATE patient_identity_attributes SET search_token=NULL WHERE attribute_id=?",row);exec(c,"ALTER TABLE patient_identity_attributes ENABLE TRIGGER USER");c.commit();}
+  var fresh=who(fac,ALL);assertEquals(List.of(before.toString()),svc(fresh).searchByPhone(fresh,"655444333",now).stream().map(m->m.get("patientId")).toList());
+ }
+
  @Test void wrongRoleCrossFacilityAndRetiredCodeAreRefused()throws Exception{
   ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Scope Patient");
   activate(a,b,"CONTACT_USE","syn.use",false);

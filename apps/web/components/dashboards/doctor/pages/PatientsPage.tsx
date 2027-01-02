@@ -31,6 +31,7 @@ import {consentUnanswered,withConsentUnanswered} from "../../../../lib/triage/co
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {PageMore} from "../PageMore";
+import {PrintRowsButton,searchedFor} from "../../../drawn-support/PrintRowsButton";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead} from "../DrawnMore";
 import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,usePageItems,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
@@ -129,7 +130,10 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const lastVisit=(at:string|null)=>{if(!at)return "—";try{return showDate(at,lang);}catch{return "—";}};
  return <Dw2Page data-drawn-patients="">
   {said&&<p role="status">{said}</p>}
-  <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<><TodayChip lang={lang}/><PageMore lang={lang} items={nurse?[
+  <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<><TodayChip lang={lang}/><PrintRowsButton lang={lang} className={"button-secondary "+drawn.headMinor} disabled={!(asking?hits.state==="ready":ready)||!rows.length} make={()=>({title:t.title,filters:[searchedFor(query,lang)],
+    warnings:asking?[]:(nurse?[[t.srcTriage,triage.phase],[t.srcBeds,beds.phase]]:[[t.srcQueue,queue.phase],[t.srcMine,mine.phase]]).filter(([,p])=>p!=="ready").map(([what])=>(lang==="fr"?"Non lu : ":"Not read: ")+what),
+    cols:[t.patient,lang==="fr"?"N° de dossier":"Record number",t.sexAge,t.last],rows:rows.map(r=>{const w=who[r.id];return [{text:patientLabel(w?{...w,age:null}:undefined,lang),strong:true},r.mrn||w?.number||null,
+     w&&!w.loading?rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)||null:null,asking?null:lastVisit(r.at)];})})}/><PageMore lang={lang} items={nurse?[
    {key:"consent",icon:Signature,label:t.consent,onClick:()=>setForm("consent")},...links,{key:"emergency",icon:LockOpen,label:t.emergency,onClick:()=>setForm("emergency")}]:links}/></>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
   <DrawnCard icon={Search} title={t.list+((asking?hits.state==="ready":ready)?" ("+rows.length+")":"")} titleId="pt-list-h"

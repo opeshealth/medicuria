@@ -11,6 +11,7 @@ import {ArrowLeft,Check,Clock,Eye,Inbox,MessageSquareReply,Plus,ShieldAlert} fro
 import {useState} from "react";
 import {Btn,Card,Dw,DwCtx,Empty,FormDrawer,Head,Kv,Pill,SavedLine,Table,Timeline,type FormSpec} from "./dw/dw";
 import {StateMessage} from "./kit";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {listOf,useRead,dmy,govPost,type DRow} from "../analytics/director/shared";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
@@ -55,7 +56,7 @@ function Lists({L,tr,tick,open,reread}:PageProps){
    fields:[{k:"note",label:asked?tr("Your answer","Votre réponse"):tr("What was done (optional)","Ce qui a été fait (facultatif)"),type:"textarea",req:asked,len:500}],
    run:v=>govPost("actions/"+String(x.actionId)+"/done",{expectedVersion:x.version,...(line(v.note)?{note:line(v.note)}:{})},command).then(e=>e?refusal(e,tr):reread())});};
  return <>
-  <Head icon={Inbox} title={tr("Given to me","Confié à moi")} sub={tr("Actions, questions and incidents that management asked you to handle.","Actions, questions et incidents que la direction vous a confiés.")}/>
+  <Head icon={Inbox} title={tr("Given to me","Confié à moi")} sub={tr("Actions, questions and incidents that management asked you to handle.","Actions, questions et incidents que la direction vous a confiés.")}><PrintShownButton lang={L} title={tr("Given to me","Confié à moi")} scope="[data-given-to-me]" className="button-secondary b"/></Head>
   <Card title={tr("Actions and questions","Actions et questions")} id="gm-act">
    {actions===null?<StateMessage kind="loading" message={tr("Loading…","Chargement…")} lang={L}/>
     :actions==="denied"?<StateMessage kind="empty" message={tr("Your account has no list of actions from management, so nothing can be given to you here. The administrator can change this.","Votre compte n’a pas de liste d’actions de la direction : rien ne peut vous être confié ici. L’administrateur peut changer cela.")} lang={L}/>

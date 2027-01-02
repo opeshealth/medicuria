@@ -118,6 +118,8 @@ type Cfg = {
 };
 const rk = (r: Row, i: number) => str(r.itemId) + str(r.requestNo) + str(r.receiptRef) + str(r.invoiceRef) + str(r.donationId) + str(r.loanId) + str(r.complaintId) + str(r.inspectionId) + str(r.disposalId) + str(r.recallId) + str(r.parId) + str(r.kitId) + str(r.movementId) + str(r.countId) + str(r.purchaseRef) + str(r.contractRef) + str(r.returnRef) + i;
 const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={pillClass(tone === "ok" ? "done" : tone === "warn" ? "waiting" : tone === "urg" ? "urgent" : tone === "crit" ? "critical" : "info")}>{text}</span>;
+/** A quantity in stock: one below zero is marked, so the paper prints it in red. */
+const stockQty = (v: unknown): ReactNode => { const n = num(v); return n != null && n < 0 ? <span data-critical="">{n}</span> : n ?? "—"; };
 /** A state sent as a code, shown as a word in the reader's language (stock-words.ts). */
 const codePill = (code: unknown, good: boolean | null, lang: Lang) => statePill(codeWord(code, lang), good);
 /** What an audit line is about. The registers have a technical title of their own ("… (audit subject)") that tells staff nothing. */
@@ -151,14 +153,14 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    // S318: category name in the chosen language, never the raw class code.
    (lang === "fr" ? str(r.categoryNameFr) : str(r.categoryNameEn)) || str(r.categoryName) || "—",
    <span key="u">{str(r.unit) || "—"}{str(r.packFactor) && str(r.purchaseUnit) ? <small className={css.sub}>1 {str(r.purchaseUnit)} = {num(r.packFactor)} {str(r.issueUnit) || str(r.unit)}</small> : null}</span>,
-   num(r.available) ?? "—", stockWord(r, lang)],
+   stockQty(r.available), stockWord(r, lang)],
   detailHref: r => "/workforce/stores/items/" + str(r.itemId)},
  "stores-and-bins": {path: OFFICE + "stores-bins?limit=100",
   cells: (r, w, lang) => [<span key="b"><b>{str(r.bin)}</b><small className={css.sub}>{[str(r.store), r.retired === true || r.storeRetired === true ? (lang === "fr" ? "Inactif" : "Inactive") : ""].filter(Boolean).join(" · ")}</small></span>, num(r.batches) ?? "—", num(r.items) ?? "—"]},
  "cold-chain": {path: OFFICE + "temperature?limit=100",
   cells: (r, w, lang) => [dayOf(r.recordedAt, lang), str(r.unitCode), (str(r.temperatureCelsius) || "—") + " °C", str(r.personName) || "—",
    codePill(str(r.result), str(r.result) === "OK" ? true : false, lang)],
-  secondList: {path: OFFICE + "items-overview?limit=100", cells: (r, w, lang) => [<span key="t">{str(r.title) || str(r.sku)}<small className={css.sub}>{str(r.sku)}</small></span>, str(r.lot) || "—", num(r.available) ?? "—", stockWord(r, lang)],
+  secondList: {path: OFFICE + "items-overview?limit=100", cells: (r, w, lang) => [<span key="t">{str(r.title) || str(r.sku)}<small className={css.sub}>{str(r.sku)}</small></span>, str(r.lot) || "—", stockQty(r.available), stockWord(r, lang)],
    // S314: drawn columns Item, Batch, Quantity, Status; the batch that expires first comes first.
    cols: lang => lang === "fr" ? ["Article", "Lot", "Quantité", "Statut"] : ["Item", "Batch", "Quantity", "Status"]}},
  kits: {path: OFFICE + "kits?limit=100",
@@ -244,13 +246,13 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    rows.filter(r => (num(r.onHand) ?? 0) !== (num(r.available) ?? 0)).length, 0],
   chipOf: r => [(num(r.onHand) ?? 0) !== (num(r.available) ?? 0) ? 1 : 3],
   cells: (r, w) => [<span key="t"><b>{str(r.title) || "—"}</b></span>, str(r.sku) || "—",
-   num(r.onHand) ?? "—", num(r.available) ?? "—", (num(r.onHand) ?? 0) - (num(r.available) ?? 0),
+   stockQty(r.onHand), stockQty(r.available), (num(r.onHand) ?? 0) - (num(r.available) ?? 0),
    statePill((num(r.onHand) ?? 0) === (num(r.available) ?? 0) ? w.balanced : w.difference, (num(r.onHand) ?? 0) === (num(r.available) ?? 0))]},
  "stock-ledger": {path: OFFICE + "ledger?limit=100",
   chipOf: r => [str(r.movement) === "ISSUE" ? 2 : str(r.movement) === "RECEIVE" ? 3 : str(r.movement) === "TRANSFER_OUT" ? 4 : -1],
   knownChips: [0, 2, 3, 4],
   cells: (r, w, lang) => [dayOf(r.occurredAt, lang), <span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
-   pill(codeWord(r.movement, lang)), num(r.quantity) ?? "—", num(r.balance) ?? "—",
+   pill(codeWord(r.movement, lang)), num(r.quantity) ?? "—", stockQty(r.balance),
    <span key="ref">{str(r.referenceCode)}<small className={css.sub}>{str(r.personName)}</small></span>]},
  "ward-par-levels": {path: OFFICE + "par-levels?limit=100",
   chipOf: r => [(num(r.toTopUp) ?? 0) > 0 ? 1 : 2],
@@ -727,7 +729,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    (num(r.issued) ?? 0) - (num(r.received) ?? 0), statePill((num(r.issued) ?? 0) === (num(r.received) ?? 0) ? w.balanced : w.difference, null)];
   return cfg ? cfg.cells(r, w, lang) : [];
  };
- const preview = (label: string) => <StockListPreview label={label} title={spec.title} lang={lang} cols={cols.slice(0, dataColCount)} rows={shown.map((r, i) => ({key: rk(r, i), cells: cellsFor(r)}))}/>;
+ const preview = (label: string) => <StockListPreview label={label} title={spec.title} lang={lang} cols={cols.slice(0, dataColCount)} rows={shown.map((r, i) => ({key: rk(r, i), cells: cellsFor(r)}))}
+  note={[more ? lang === "fr" ? `Seules les ${rows.length} lignes les plus récentes ont été lues ; cette liste n’est pas complète.` : `Only the latest ${rows.length} lines were read; this list is not complete.` : "", data.state === "ok" && data.gap ? data.gap[lang === "fr" ? 1 : 0] : ""].filter(Boolean).join(" ") || undefined}/>;
+ /** Every page with a list prints it from the head; these three kinds already have their own print button there. */
+ const headPrint = (cfg?.path || deptPage) && dataColCount > 0 && page !== "items" && !(page === "suppliers" && spec.actions?.length) && !(RECONCILIATION_PAGES.includes(page) && spec.actions?.length === 2) ? preview(lang === "fr" ? "Imprimer la liste" : "Print list") : null;
  const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
  // S289/S290: the drawn head buttons are real buttons; on pages with a create form they open it in the drawn pop-up
  // (same request as before). Pages without a form keep the words as plain text rather than a dead button.
@@ -747,7 +752,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
   : FORM_BUTTON[page] ? !mayHead ? undefined : <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : page === "suppliers" && headMay.can(HEAD_RIGHT[page]) === true ? (lang === "fr" ? "Enregistrer, approuver et suivre les fournisseurs" : "Register, approve and monitor suppliers") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : page === "suppliers" && headMay.can(HEAD_RIGHT[page]) === true ? (lang === "fr" ? "Enregistrer, approuver et suivre les fournisseurs" : "Register, approve and monitor suppliers") : spec.sub) || undefined} actions={page === "stock-ledger" ? <><FinancePostingButton lang={lang} inHead/>{headPrint}</> : headPrint ? <>{actionButtons}{headPrint}</> : actionButtons}/>
   {saved && !formOpen && <p className={css.line} role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {page === "cold-chain" && data.state === "ok" && <ColdChainChart rows={rows} lang={lang}/>}

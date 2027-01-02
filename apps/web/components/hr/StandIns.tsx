@@ -111,15 +111,15 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
   const path="delegations/"+x.id+"/end",body={expectedVersion:x.version};
   after(await govPost(path,body,commandFor(path,body))||null,words);
  };
- const max=data?.settings.max_days??366;
+ const max=data?.settings?.max_days??366;
  const bad={who:!v.who,from:!v.from||v.from<today,to:!v.to||v.to<v.from,long:!!v.from&&!!v.to&&v.to>=v.from&&daysOf(v.from,v.to)>max,what:!v.what.length,why:v.why.trim().length<5};
  const save=()=>{setTried(true);if(Object.values(bad).some(Boolean))return;
   void post(PATH,{personId:v.who,startsOn:v.from,endsOn:v.to,decisions:v.what,reason:v.why.trim()},
-   data?.settings.second_person?tr("Saved. It starts when a second person has confirmed it.","Enregistré. Cela commence dès qu’une seconde personne l’a confirmé."):tr("Saved. The person gets a message.","Enregistré. La personne reçoit un message."));};
+   data?.settings?.second_person?tr("Saved. It starts when a second person has confirmed it.","Enregistré. Cela commence dès qu’une seconde personne l’a confirmé."):tr("Saved. The person gets a message.","Enregistré. La personne reçoit un message."));};
  const both=earlierOverlaps(rows.map(x=>({...x,open:open(x),decisions:hr.find(h=>x.from==="HR"&&h.id===x.id)?.decisions})),v.from,v.to,v.what) as Row[];
  const days=Number(rules.days),wrong={namers:!rules.namers.length,days:!Number.isInteger(days)||days<1||days>366,what:!rules.what.length,why:rules.why.trim().length<5};
  const saveRules=()=>{setTried(true);if(Object.values(wrong).some(Boolean)||!data)return;
-  void post(PATH+"/settings",{version:data.settings.version,namers:rules.namers,maxDays:days,decisions:rules.what,secondPerson:rules.second,reason:rules.why.trim()},tr("Saved.","Enregistré."));};
+  void post(PATH+"/settings",{version:data?.settings?.version,namers:rules.namers,maxDays:days,decisions:rules.what,secondPerson:rules.second,reason:rules.why.trim()},tr("Saved.","Enregistré."));};
  const toggled=(list:string[],code:string,on:boolean)=>on?[...list,code]:list.filter(x=>x!==code);
  const ticks=(options:[string,string][],held:string[],change:(next:string[])=>void)=>options.map(([code,label])=>
   <div className="field-check" key={code}><label><input type="checkbox" value={code} checked={held.includes(code)} onChange={e=>{change(toggled(held,code,e.target.checked));setError("");}}/><span>{label}</span></label></div>);
@@ -131,7 +131,7 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
  if(!page)return <StateMessage kind="loading" message={tr("Loading…","Chargement…")}/>;
  if(!page.ok&&page.status!==403)return <StateMessage kind="error" message={tr("The list could not be read.","La liste n’a pas pu être lue.")} action={<button type="button" className="button-secondary" onClick={()=>void load()}>{tr("Try again","Réessayer")}</button>}/>;
  if(!rows.length&&!data?.may_name&&!data?.may_set)return <StateMessage kind="denied" message={tr("The director and the administrator name who stands in.","Le directeur et l’administrateur désignent le remplaçant.")}/>;
- const offered=(data?.decisions??[]).filter(d=>data?.settings.decisions.includes(d.code));
+ const offered=(data?.decisions??[]).filter(d=>data?.settings?.decisions.includes(d.code));
  return <>
   <PanelHead actions={<>
    {data?.may_name&&<HeadAction primary hook="stand-in-add" label={tr("Name a person","Désigner une personne")} icon={Plus}

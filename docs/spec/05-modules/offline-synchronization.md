@@ -47,12 +47,13 @@ Lets work go on when the internet or the server cannot be reached, then brings t
 | `move_second_person_required` | A second person approves moving a record to another site (1 = yes, 0 = no) | `1` | on a page |
 | `rules_second_person_required` | A second person approves the rules for offline work (1 = yes, 0 = no) | `1` | on a page |
 | `web.staffAppDownload` | Address of the staff app offered on the sign-in page | a download address, given at installation | at installation |
+| `m38.secondJobs` | Jobs that may be the second person for offline work | `BY_RIGHT` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: offline-sync-core. Contract: 37 operations. Phone part: `packages/offline-device-sdk` and `apps/workforce-mobile`.
+- Service: offline-sync-core. Contract: 39 operations. Phone part: `packages/offline-device-sdk` and `apps/workforce-mobile`.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (13, in the database of offline-sync-core, schema `medicuria_offline`): every table.
 - Sends: own outbox, only counted by analytics-feed.

@@ -1012,4 +1012,25 @@ class ExchangePgIntegrationTest {
   assertEquals("LINKED",b(g.decideLink(maker,k(),id(l),new LinkDecision(v(l),"APPROVE","One person does both"))).get("status"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_programmes.identity_links SET decided_by=proposed_by WHERE id=?",id(old)));
  }
+ /** V111: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
+ @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){
+  UUID cell=maker.cell(),facility=maker.facility();
+  var nobody=new SecondJobs(db,new JobHolders((c,f,j)->false));var jobs=new SecondJobs(db,new JobHolders((c,f,j)->true));
+  Actor manager=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.SETTINGS_MANAGE,Perm.IDENTITY_APPROVE));String director="JOB_HOSPITAL_DIRECTOR";
+  assertEquals("BY_RIGHT",jobs.settings(manager).get("jobs"));
+  assertEquals("picked_jobs_without_holder",code(()->nobody.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("job_holders_unavailable",code(()->new SecondJobs(db,new JobHolders(null)).choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("invalid_second_jobs",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("JOB_CASHIER",0,"The director decides"))));
+  assertEquals(200,jobs.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides")).status());
+  assertEquals("stale_version",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",0,"Back to the right"))));
+  assertEquals("own_access_forbidden",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",1,"Back to the right"))));
+  assertEquals(Set.of("JOB_DOCTOR"),SecondJobs.held(List.of("JOB_DOCTOR")));assertEquals(Set.of(),SecondJobs.held(null));
+  for(Object wrong:List.of("JOB_DOCTOR",List.of("doctor"),List.of("JOB_DOCTOR","JOB_DOCTOR")))assertThrows(IllegalArgumentException.class,()->SecondJobs.held(wrong));
+  var l=b(g.proposeLink(maker,k(),new LinkRequest(k(),"NID-SYN","EXT-SJ-1","ISSUER_CONFIRMED","CAND-3",List.of("EV-3"),"Issuer confirmed")));
+  assertEquals("second_job_required",code(()->g.decideLink(checker,k(),id(l),new LinkDecision(v(l),"APPROVE","Checked"))));
+  Actor picked=new Actor(UUID.randomUUID(),cell,facility,checker.grants(),Set.of(director));
+  assertEquals("LINKED",b(g.decideLink(picked,k(),id(l),new LinkDecision(v(l),"APPROVE","Checked"))).get("status"));
+  assertEquals(director,admin.queryForObject("SELECT second_jobs FROM medicuria_programmes.identity_links WHERE id=?",String.class,id(l)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_programmes.second_job_picks SET jobs='BY_RIGHT'"));
+ }
 }

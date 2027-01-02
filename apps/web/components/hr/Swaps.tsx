@@ -5,7 +5,7 @@ import {Check,Send,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
-import {enumLabel} from "../../lib/hr/i18n";
+import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import {notAllowedReason} from "../ui/ActionButton";
 import {StaffPicker} from "./StaffPicker";
 import {PrintListButton} from "./HrPrint";
@@ -69,6 +69,17 @@ export function SwapList({version}:{version:number}){
  const picked=list.data?.items.find((x:any)=>x.id===sel);
  return <DwCard title={t("sw.title")}>
   <p className="fnote">{t("sw.intro")}</p>
+  <DwTools><PrintListButton title={t("pr.swaps")} columns={[t("common.date"),t("pr.colFrom"),t("pr.colTo"),t("pr.colReason"),t("common.status")]}
+   load={async()=>{
+    const out:string[][]=[];
+    for(let p=0;p<20;p++){
+     const res=await call<Page<any>>("GET","roster-swaps",{query:{status:status||undefined,page:p,size:100}});
+     if(!res.ok)return res;
+     for(const x of res.data.items)out.push([fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10)),who(x.familyName,x.givenName,x.staffNumber),who(x.colleagueFamilyName,x.colleagueGivenName,x.colleagueStaffNumber),x.reason,enumLabel(lang,"swap",x.status)]);
+     if((p+1)*100>=res.data.total)break;
+    }
+    return out;
+   }}/></DwTools>
   <ActionError failure={failure} onReload={()=>{setTick(n=>n+1);setFailure(null);}}/>
   {done&&<Notice>{done}</Notice>}
   <DwChips label={t("sw.status")} value={status} onChange={s=>{setStatus(s);setPage(0);}}
@@ -83,11 +94,11 @@ export function SwapList({version}:{version:number}){
      rows={list.data.items.map((x:any)=>[
       <>{fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10))}<small>{fmtTime(lang,x.startsAt)} → {fmtTime(lang,x.endsAt)}</small></>,
       <DwWho name={`${x.familyName} ${x.givenName}`} sub={x.staffNumber}/>,
-      <DwWho name={`${x.colleagueFamilyName} ${x.colleagueGivenName}`} sub={x.colleagueStaffNumber}/>,
+      <DwWho name={`${x.colleagueFamilyName} ${x.colleagueGivenName}`} sub={`${x.colleagueStaffNumber} · ${x.colleagueAcceptedAt?(lang==="fr"?"a accepté":"has agreed"):(lang==="fr"?"n’a pas encore répondu":"has not answered yet")}`}/>,
       <>{x.reason}{x.decisionNote&&<small>{t("sw.decisionNote")}: {x.decisionNote}</small>}</>,
       <DwPill tone={pillTone(toneFor(x.status))}>{enumLabel(lang,"swap",x.status)}</DwPill>,
       x.status==="REQUESTED"?<DwRow>
-       <ActionButton need={M24.rosterReview} tone="primary" icon={Check} label={t("sw.approve")} confirmFor={t("sw.line",{from:x.familyName,to:x.colleagueFamilyName})} busy={busy} onClick={()=>void decide(x,true)}/>
+       <ActionButton need={M24.rosterReview} tone="primary" icon={Check} label={t("sw.approve")} confirmFor={t("sw.line",{from:x.familyName,to:x.colleagueFamilyName})} reason={["DRAFT","SUBMITTED","PUBLISHED"].includes(x.rosterStatus)?null:safetyLabel(lang,"ROSTER_REPLACED")} busy={busy} onClick={()=>void decide(x,true)}/>
        <ActionButton need={M24.rosterReview} icon={X} label={t("sw.refuse")} onClick={()=>{setSel(x.id);setNote("");}}/></DwRow>:"-"])}/>
     <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
   </div>
@@ -98,16 +109,5 @@ export function SwapList({version}:{version:number}){
     <ActionButton need={M24.rosterReview} tone="danger" icon={X} label={t("sw.refuse")} busy={busy} reason={note.trim()?null:t("err.reason_required")} onClick={()=>void decide(picked,false)}/>
     <button type="button" className="button-secondary b" onClick={()=>setSel(null)}><X aria-hidden="true"/><span>{t("common.cancel")}</span></button>
    </DwRow></form>}
-  <DwTools><PrintListButton title={t("pr.swaps")} columns={[t("common.date"),t("pr.colFrom"),t("pr.colTo"),t("pr.colReason"),t("common.status")]}
-   load={async()=>{
-    const out:string[][]=[];
-    for(let p=0;p<20;p++){
-     const res=await call<Page<any>>("GET","roster-swaps",{query:{status:status||undefined,page:p,size:100}});
-     if(!res.ok)return res;
-     for(const x of res.data.items)out.push([fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10)),who(x.familyName,x.givenName,x.staffNumber),who(x.colleagueFamilyName,x.colleagueGivenName,x.colleagueStaffNumber),x.reason,enumLabel(lang,"swap",x.status)]);
-     if((p+1)*100>=res.data.total)break;
-    }
-    return out;
-   }}/></DwTools>
  </DwCard>;
 }

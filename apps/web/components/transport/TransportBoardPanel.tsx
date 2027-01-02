@@ -7,6 +7,7 @@ import {StateMessage} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 import {TransportActionsPanel} from "./TransportActionsPanel";
 import {codeLabel,langOf,useLabels,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -103,6 +104,10 @@ function BoardView(){
      <button type="button" aria-pressed={viewMode==="kanban"} onClick={()=>setViewMode("kanban")}><LayoutGrid aria-hidden="true"/>{lang==="fr"?"Colonnes":"Columns"}</button>
      <button type="button" aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><Table2 aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
     </div>
+    {/* The trips, as columns or as a table on the screen, print as one table. */}
+    <PrintRowsButton lang={lang==="fr"?"fr":"en"} disabled={phase!=="ready"||!data?.trips.length} make={()=>({title:L.trips,warnings:[(data?.trips.length??0)>=50&&(lang==="fr"?"Seuls les 50 premiers trajets ont été lus.":"Only the first 50 trips were read.")],
+     cols:[t("board.trip"),t("board.state"),t("board.priority"),t("board.route"),t("board.driverResponse"),t("board.kind")],
+     rows:(data?.trips??[]).map(r=>[{text:text(r.title),strong:true},codeLabel(t,text(r.status)),text(r.priority),text(r.origin_ref)+" → "+text(r.destination_ref),text(r.driver_response),text(r.transfer_kind)])})}/>
    </div>
   </div>
   <Gate phase={phase} failure={failure} retry={reload}/>
@@ -162,7 +167,8 @@ function TimelineView(){
  const {phase,data,failure,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
  const trips=board.data?.trips??[];
  return <section className={styles.opsPanel} aria-labelledby="m25-timeline-h">
-  <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3></div>
+  <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3><PrintRowsButton lang={langOf(t)==="fr"?"fr":"en"} disabled={trip===null||phase!=="ready"||!data?.length} make={()=>({title:L.timeline,filters:[text(trips.find(r=>text(r.trip_id)===trip)?.title??null)],
+   cols:[t("board.time"),t("board.source"),t("board.event"),t("board.detail")],rows:(data??[]).map(r=>[when(r.at),codeLabel(t,text(r.source)),codeLabel(t,text(r.kind)),stateLabel(text(r.detail),langOf(t))])})}/></div>
   {board.phase==="ready"&&trips.length>0&&<div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
    <table className={styles.opsTable}>
     <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.route")}</th><th scope="col">{L.show}</th></tr></thead>

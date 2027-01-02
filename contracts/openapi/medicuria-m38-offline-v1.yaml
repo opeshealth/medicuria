@@ -18,6 +18,51 @@ servers:
 security:
 - oidc: []
 paths:
+  /second-jobs:
+    get:
+      operationId: secondJobsView
+      summary: Second jobs view
+      description: Requires `m38:contract_manage`.
+      x-permission: m38:contract_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: secondJobsChoose
+      summary: Second jobs choose
+      description: Requires `m38:contract_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m38:contract_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecondJobsChange'
   /facility-settings:
     get:
       operationId: settingsView
@@ -105,7 +150,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '202': {description: 'Asked: switching a *_second_person_required setting off waits until another person sends the same change'}
         '201':
           $ref: '#/components/responses/Result'
         '404':
@@ -1499,6 +1543,16 @@ components:
       additionalProperties: false
       properties:
         value: {}
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
+    SecondJobsChange:
+      type: object
+      additionalProperties: false
+      properties:
+        jobs:
+          type: string
         expectedVersion:
           type: integer
         reason:

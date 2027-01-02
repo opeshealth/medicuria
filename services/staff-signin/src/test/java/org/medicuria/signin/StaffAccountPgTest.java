@@ -341,6 +341,13 @@ class StaffAccountPgTest {
     refusal(401, "unauthorized", held.held("Bearer web", home, here, "JOB_HR_OFFICER", null));
     for (String wrong : List.of("", "HR", "JOB_HR_OFFICER,")) refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, wrong, null));
     refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", "somebody"));
+    // The services that only ask whether a picked job is held have their own secret; without one they are refused.
+    String asking = "synthetic-job-question-secret-for-tests";
+    refusal(401, "unauthorized", held.held("Bearer " + asking, home, here, "JOB_HR_OFFICER", null));
+    refusal(401, "unauthorized", held.held("Bearer ", home, here, "JOB_HR_OFFICER", null));
+    var both = new JobHeldController(() -> cell, hr, asking, url, screensUser, screensPw);
+    assertEquals("{\"held\":true}", ok(both.held("Bearer " + asking, home, here, "JOB_HR_OFFICER", null)).getBody());
+    assertEquals("{\"held\":true}", ok(both.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", null)).getBody());
   }
 
   /** The audit service asks for holders and leaves its pick here, with its own secret and for its own hospital only. */
@@ -385,7 +392,7 @@ class StaffAccountPgTest {
     // The step itself is never stopped.
     ok(api.endJob(form(checker, UUID.randomUUID(), "reason", "Moved to another hospital"), job));
     owner(tell, cell, "2027-02-01");
-    int first = count("staff_notices", mine);
+    long first = count("staff_notices", mine);
     assertTrue(first > 0);
     owner(tell, cell, "2027-02-01");
     assertEquals(first, count("staff_notices", mine), "once a day");
@@ -862,4 +869,3 @@ class StaffAccountPgTest {
     assertEquals(1, Integer.parseInt(owner("SELECT count(*) FROM medicuria_identity.director_stand_ins WHERE cell_id=?", cell)));
   }
 }
-           

@@ -55,6 +55,7 @@ import {useSteps} from "./LabDrawnFrame";
 import {useLabRequestRight,useLabRights,useLabViewer,useMayOrderLab} from "./LabViewer";
 import {LabHeadMore} from "./LabMore";
 import {PrintWorklist} from "../LabWorklistPrint";
+import {LabPrintTable} from "../LabPrintTable";
 import {pages,f} from "../lab-classes";
 import {EmptyLine,OlderHidden,ReadLine,StaleLine,fromLocal,nowLocal,readLabSettings,toLocal} from "../lab-drawn-bits";
 import {PaperSheetLine} from "../../notes/PaperSheetLine";
@@ -106,7 +107,7 @@ function Row5({c,cells,urgent}:{c:string;cells:ReactNode[];urgent?:boolean}){ret
 function useFind(){
  const {lang}=useLab();const [query,setQuery]=useState<string|null>(null);
  const needle=(query??"").trim().toLowerCase(),label=L(lang)("Search this list","Rechercher dans la liste");
- return {finds:(...text:unknown[])=>!needle||text.map(s).join(" ").toLowerCase().includes(needle),
+ return {said:needle?[L(lang)("Search: ","Recherche : ")+query!.trim()]:[],finds:(...text:unknown[])=>!needle||text.map(s).join(" ").toLowerCase().includes(needle),
   item:{key:"find",icon:Search,label,onClick:()=>setQuery(q=>q===null?"":null)},
   field:query!==null&&<div className={pages.bar}><input type="search" className={pages.input} aria-label={label} placeholder={label} autoFocus autoComplete="off" spellCheck={false} value={query} onChange={e=>setQuery(e.target.value)}/></div>};
 }
@@ -147,6 +148,11 @@ export function Samples(){
   {office&&<RangesMissing/>}
   <div className={pages.bar}>{chips.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><button type="button" className={pages.chip} aria-haspopup="dialog" onClick={openScan}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
+   <LabPrintTable title={say("Laboratory requests","Demandes de laboratoire")} filters={[...chips.filter(c=>c.key===chip).map(c=>say(c.en,c.fr)),...find.said]}
+    warning={!!orders.hidden&&say("Older requests are not in this list: ","Des demandes plus anciennes ne figurent pas dans cette liste : ")+orders.hidden}
+    head={["Patient",say("Tests","Examens"),say("Requested","Demandé le"),say("Priority","Priorité"),say("State","État"),say("Payment","Paiement")]}
+    rows={list.map(r=>{const p=person(r.patientId),x=STAGE[stageOf(r)],pay=paymentKind(r);return [{text:p.name,note:p.sub,strong:true},testNames(r.testCodes),when(r.requestedAt),
+     {text:s(r.priority)==="STAT"?"STAT":stateLabel(s(r.priority),lang),alert:urgentPriority(r.priority)},{text:x?say(x[1],x[2]):plainCode(s(r.status),lang),alert:x?.[3]==="bad"},pay?paymentWords(r,"lab",lang==="fr"):"—"];})}/>
    {mayRegister&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openRegister()}><Plus aria-hidden="true"/>{office?say("New request","Nouvelle demande"):say("Register sample","Enregistrer un échantillon")}</button>}</div>
   {find.field}
   <Flow now={1}/>

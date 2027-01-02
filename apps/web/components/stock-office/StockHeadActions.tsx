@@ -14,9 +14,9 @@ export function printStockList({title,cols,rows,lang,note}:{title:string;cols:st
  printDocument({kind:"list",title,date:showDate(facilityToday()+"T12:00:00Z",lang),business:true,warnings:note?[...warnings,note]:warnings,sections,record:{kind:"STOCK_LIST",title}},lang);
 }
 /** A list as it stands on the page (after search and filters), in the print preview. */
-export function StockListPreview({label,title,cols,rows,lang}:{label:string;title:string;cols:string[];rows:{key:string;cells:ReactNode[]}[];lang:Lang}){
+export function StockListPreview({label,title,cols,rows,lang,note}:{label:string;title:string;cols:string[];rows:{key:string;cells:ReactNode[]}[];lang:Lang;/** What the paper leaves out, in words. */note?:string}){
  return <button type="button" className={cx("button-secondary",css.btn)} disabled={!rows.length} title={rows.length?undefined:lang==="fr"?"Rien à imprimer.":"Nothing to print."} aria-haspopup="dialog"
-  onClick={()=>printStockList({title,cols,lang,rows:rows.map(r=>r.cells)})}><Printer aria-hidden="true"/>{label}</button>;
+  onClick={()=>printStockList({title,cols,lang,rows:rows.map(r=>r.cells),note})}><Printer aria-hidden="true"/>{label}</button>;
 }
 
 /** The drawn reconciliation pages: the first head button prepares the page for a second person's signature. */

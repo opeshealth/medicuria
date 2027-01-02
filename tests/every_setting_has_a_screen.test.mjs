@@ -44,7 +44,7 @@ const withJobKeys=text=>text.replace(/SettingSpec\.text\(DecisionJobs\.([A-Z_]+)
 // A key may also be a constant of a class beside it: SettingSpec.number(MedicineSupplyRelay.TELL, ...).
 const constantOf=(dir,cls,name)=>{const p=dir+"/"+cls+".java";return existsSync(new URL("../"+p,import.meta.url))?read(p).match(new RegExp("\\b"+name+"\\s*=\\s*\"([a-z][a-z0-9_]+)\""))?.[1]:undefined;};
 const withNeighbours=(dir,text)=>text.replace(/(SettingSpec\.[a-zA-Z]+\()([A-Z]\w+)\.([A-Z_]+)/g,(all,call,cls,name)=>{const key=constantOf(dir,cls,name);return key?`${call}"${key}"`:all;});
-const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,withJobKeys(readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>withNeighbours(dir,read(dir+"/"+f))).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n")));return folders.get(dir);};
+const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,withJobKeys(readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>withNeighbours(dir,read(dir+"/"+f))).filter(t=>/SettingSpec\.|new SettingSpec\(|new Spec\(|class PersonRules /.test(t)).join("\n")));return folders.get(dir);};
 test("a module setting is one its service knows, under a key its table and the browser proxy accept",()=>{
  for(const s of settings.filter(x=>x.web.screen==="module")){
   const {base,key}=s.web.module,file=sourceOf(base);

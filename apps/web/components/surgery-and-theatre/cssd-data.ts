@@ -93,6 +93,8 @@ export function cssdError(lang:"en"|"fr",code:string):string{
   m14_cssd_indicator_failed:[w13("en","This load cannot be released: fail it."),w13("fr","This load cannot be released: fail it.")],
   m14_cssd_daily_test_missing:[w13("en","Do today’s test first."),w13("fr","Do today’s test first.")],
   m14_cssd_biological_test_failed:["The last biological test of this steriliser failed. No cycle starts and no load is released until a passing test is recorded on the page Sterilisers. You can fail the load.","Le dernier test biologique de ce stérilisateur a échoué. Aucun cycle ne démarre et aucune charge n’est libérée avant qu’un test réussi soit noté à la page Stérilisateurs. Vous pouvez refuser la charge."],
+  m14_cssd_set_to_check_again:["This set must be checked again: the biological test of its steriliser failed. Recall its load, then clean and sterilise the set. In a true emergency the theatre lead may issue it with a written reason.","Cette boîte est à revérifier : le test biologique de son stérilisateur a échoué. Rappelez sa charge, puis nettoyez et stérilisez la boîte. En cas d’urgence réelle, le responsable du bloc peut la remettre avec un motif écrit."],
+  invalid_emergency_reason:["Write why this set is issued in an emergency (at least 8 characters).","Écrivez pourquoi cette boîte est remise en urgence (au moins 8 caractères)."],
   m14_cssd_maintenance_overdue:["This steriliser's maintenance is overdue.","La maintenance de ce stérilisateur est en retard."],
   m14_cssd_steriliser_out_of_service:[w13("en","This machine is out of service."),w13("fr","This machine is out of service.")],
   m14_cssd_set_not_packed:["Only packed sets can be loaded.","Seules les boîtes emballées peuvent être chargées."],

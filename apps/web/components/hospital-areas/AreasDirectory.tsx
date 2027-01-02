@@ -5,6 +5,7 @@ import Link from "next/link";
 import {MapPin,UserCheck} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {KINDS,areaHref,areaName,isMine,kindLabel,sortAreas,type Area} from "../../lib/hospital-areas/areas.mjs";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {useHospitalAreas,useMyPlaces} from "./data";
 import {KIND_ICONS,TEXT,type Lang,type Text} from "./text";
 import {Dw,DwCard,DwHead,Msg,Tag} from "./drawn";
@@ -27,7 +28,7 @@ export function AreasDirectory({reads}:{reads?:{points:boolean;shifts:boolean}}=
  const areas=state.phase==="ready"?sortAreas(state.areas,l):[];
  const mine=areas.filter(a=>isMine(a,places));
  return <Dw>
-  <DwHead icon={MapPin} title={t.title} sub={t.lead}/>
+  <DwHead icon={MapPin} title={t.title} sub={t.lead} acts={areas.length>0&&<PrintListLink list="hospital-areas" className="button-secondary b"/>}/>
   {state.phase==="loading"&&<Msg kind="loading" message={t.loading}/>}
   {state.phase==="failed"&&<Msg kind="unavailable" message={t.failed} onRetry={reload} retryLabel={t.retry}/>}
   {state.phase==="ready"&&areas.length===0&&<Msg kind="empty" message={t.notConfigured}/>}

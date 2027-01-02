@@ -39,6 +39,7 @@ const ERR:Record<string,[string,string]>={
  module_not_authorized:["This part is not switched on at this hospital. Ask your administrator.","Cette partie n'est pas activée dans cet hôpital. Adressez-vous à votre administrateur."],
  identity_denied:["Sign in again.","Reconnectez-vous."],grant_expired:["Your session expired. Sign in again.","Votre session a expiré. Reconnectez-vous."],
  permission_denied:["Your role cannot do this.","Votre rôle ne permet pas cette action."],
+ second_job_required:["Your job does not take this decision here. Ask somebody with one of the jobs the hospital chose for it in the control panel.","Votre poste ne prend pas cette décision ici. Demandez à une personne occupant un des postes choisis par l’hôpital dans le panneau de configuration."],
  second_person_required:["Another person must approve this.","Une autre personne doit approuver."],
  stale_version:["Someone else changed this. Reload and check.","Quelqu'un d'autre a modifié cet élément. Rechargez et vérifiez."],
  invalid_transition:["This step is not possible in the current state.","Cette étape n'est pas possible dans l'état actuel."],

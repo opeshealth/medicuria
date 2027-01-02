@@ -30,6 +30,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Acts,Bars,Btn,Chart,Charts,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Ring,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
+import {PrintRowsButton} from "../../../drawn-support/PrintRowsButton";
 
 type Task=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:"";
@@ -137,6 +138,11 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const urgentRows=list.filter(urgentTask),otherRows=list.filter(x=>!urgentTask(x));
  return <Page data-drawn-doctor="tasks">
   <Head icon={ListChecks} title={t.title} line={t.line} id="tk-title" actions={<>
+   <PrintRowsButton lang={lang} className={cx.sm} disabled={phase!=="ready"||!list.length} make={()=>({title:t.title,filters:[{mine:t.mine,missed:t.missed,assigned:t.assigned,completed:t.completed}[tab],urgentOnly&&t.urgent],
+    cols:[t.task,"Patient",t.from,t.givenTo,t.due,lang==="fr"?"État":"State"],
+    rows:list.map(x=>{const pid=s(x.patientId).toLowerCase(),side=isGiven(x);return [{text:s(x.description)||s(x.categoryDisplay)||null,strong:true},UUID.test(pid)?patientLabel(who[pid]?{...who[pid],age:null}:undefined,lang):t.wardLevel,
+     x.assignedBy?name(x.assignedBy):null,side||x.assignedTo?name(x.assignedTo):null,s(x.dueAt)?showTime(s(x.dueAt)):null,
+     !isOpen(x)?t.done:x.overdue===true?{text:t.missed,tone:"urgent" as const}:urgentTask(x)?{text:priorityLabel(s(x.priority).toUpperCase(),lang),tone:"urgent" as const}:t.routine];})})}/>
    <Btn icon={OctagonAlert} href={screenPath("M40-S02")}>{t.incident}</Btn>
    <Btn primary icon={Plus} onClick={()=>setCreating(true)}>{t.newTask}</Btn></>}/>
   <Tiles label={t.tiles} items={[

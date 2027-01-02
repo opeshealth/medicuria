@@ -71,6 +71,7 @@ BEGIN
  IF NEW.subject_type='RULE_PACKAGE' THEN SELECT r.author_id,r.single_person_allowed INTO author,alone FROM medicuria_content.rule_packages r WHERE r.id=NEW.subject_id;
  ELSIF NEW.subject_type='FORMULARY' THEN SELECT r.author_id,r.single_person_allowed INTO author,alone FROM medicuria_content.formulary_entries r WHERE r.id=NEW.subject_id;
  ELSE SELECT r.imported_by,r.single_person_allowed INTO author,alone FROM medicuria_content.code_system_versions r WHERE r.id=NEW.subject_id; END IF;
+ PERFORM medicuria_content.second_jobs_now(NEW.cell_id,NEW.facility_id);
  IF author=NEW.activated_by AND NOT coalesce(alone,false) THEN
   RAISE EXCEPTION 'm30_second_person: another person than the author puts content in use' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NEW;
@@ -113,6 +114,48 @@ BEGIN
 END $t$;
 REVOKE ALL ON FUNCTION medicuria_content.switching_off_needs_two() FROM PUBLIC;
 CREATE TRIGGER governance_settings_off_needs_two BEFORE INSERT ON medicuria_content.governance_settings FOR EACH ROW EXECUTE FUNCTION medicuria_content.switching_off_needs_two();
+-- Which jobs may be the second person (setting m30: second jobs). No row means BY_RIGHT: everybody who holds the right, as before. A pick only narrows that
+-- circle: the right and the other person are still asked. The pick in force is written on the record when it is decided (second_jobs), and the jobs of the
+-- person come from the verified sign-in (medicuria.jobs, set by the service for each transaction). One row per change; nothing is edited or removed.
+CREATE TABLE medicuria_content.second_job_picks(
+ cell_id uuid NOT NULL,facility_id uuid NOT NULL,version integer NOT NULL CHECK(version>=1),
+ jobs varchar(300) NOT NULL CHECK(jobs ~ '^(BY_RIGHT|JOB_[A-Z0-9_]{2,44})(,(BY_RIGHT|JOB_[A-Z0-9_]{2,44})){0,5}$'),
+ changed_by uuid NOT NULL,reason varchar(300) NOT NULL CHECK(char_length(btrim(reason)) BETWEEN 5 AND 300),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(cell_id,facility_id,version));
+CREATE FUNCTION medicuria_content.keep_second_job_pick() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN RAISE EXCEPTION 'a pick of jobs is permanent' USING ERRCODE='integrity_constraint_violation'; END $t$;
+CREATE TRIGGER second_job_picks_keep BEFORE UPDATE OR DELETE ON medicuria_content.second_job_picks FOR EACH ROW EXECUTE FUNCTION medicuria_content.keep_second_job_pick();
+CREATE TRIGGER second_job_picks_no_truncate BEFORE TRUNCATE ON medicuria_content.second_job_picks FOR EACH STATEMENT EXECUTE FUNCTION medicuria_content.keep_second_job_pick();
+ALTER TABLE medicuria_content.second_job_picks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_content.second_job_picks FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_content.second_job_picks FROM PUBLIC;
+CREATE POLICY second_job_picks_scope ON medicuria_content.second_job_picks FOR ALL TO medicuria_content_runtime
+ USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT ON medicuria_content.second_job_picks TO medicuria_content_runtime;
+-- The pick in force; refuses the decision when the person holds none of its jobs.
+CREATE FUNCTION medicuria_content.second_jobs_now(c uuid,f uuid) RETURNS varchar LANGUAGE plpgsql STABLE AS $t$
+DECLARE pick varchar:=COALESCE((SELECT p.jobs FROM medicuria_content.second_job_picks p WHERE p.cell_id=c AND p.facility_id=f ORDER BY p.version DESC LIMIT 1),'BY_RIGHT');
+BEGIN
+ IF NOT string_to_array(pick,',') && (string_to_array(COALESCE(current_setting('medicuria.jobs',true),''),',')||'BY_RIGHT'::text) THEN
+  RAISE EXCEPTION 'second_job_required' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN pick;
+END $t$;
+-- TG_ARGV: the column of the person who decides. Runs after every other trigger of the table (order of the names), so no guard sees the stamp as a change.
+CREATE FUNCTION medicuria_content.stamp_second_jobs() RETURNS trigger LANGUAGE plpgsql AS $t$
+DECLARE who text:=to_jsonb(NEW)->>TG_ARGV[0]; was text;
+BEGIN
+ IF TG_OP='UPDATE' THEN was:=to_jsonb(OLD)->>TG_ARGV[0]; NEW.second_jobs:=OLD.second_jobs; ELSE NEW.second_jobs:='BY_RIGHT'; END IF;
+ IF who IS NOT NULL AND who IS DISTINCT FROM was THEN NEW.second_jobs:=medicuria_content.second_jobs_now(NEW.cell_id,NEW.facility_id); END IF;
+ RETURN NEW;
+END $t$;
+REVOKE ALL ON FUNCTION medicuria_content.keep_second_job_pick(),medicuria_content.second_jobs_now(uuid,uuid),medicuria_content.stamp_second_jobs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION medicuria_content.second_jobs_now(uuid,uuid) TO medicuria_content_runtime;
+ALTER TABLE medicuria_content.formulary_entries ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_formulary_entries_second_jobs BEFORE INSERT OR UPDATE ON medicuria_content.formulary_entries FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_second_jobs('approver_id');
+ALTER TABLE medicuria_content.concept_mappings ADD COLUMN second_jobs varchar(300) NOT NULL DEFAULT 'BY_RIGHT';
+CREATE TRIGGER zz_concept_mappings_second_jobs BEFORE INSERT OR UPDATE ON medicuria_content.concept_mappings FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_second_jobs('decided_by');
 DO $fence$ BEGIN
  IF to_regprocedure('medicuria_content_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_content_fence.m39_attach_cell_write_fence(); END IF;
 END $fence$;

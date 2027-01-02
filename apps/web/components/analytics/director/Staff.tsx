@@ -3,7 +3,7 @@
  */
 import {DepartmentStaff} from "./DepartmentStaff";
 import {Clock,Printer,TreePalm,UserPlus,Users,type LucideIcon} from "lucide-react";
-import {Bars,Btn,Card,Grid,Head,Kpis,Kv,NotConnected,Table,type Kpi} from "../../dashboards/dw/dw";
+import {Bars,Btn,Card,Grid,Head,Kpis,Kv,NotConnected,Row,Table,type Kpi} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
 import {Busy} from "../../statistics/ui";
@@ -12,7 +12,7 @@ import {PAGE,type DRow,expiringTitle,nOf} from "./shared";
 import type {Director} from "./context";
 
 export function staffPage(w:Director){
- const {staffFig,staffCount,tr,noFigure,L,staffReady,staffSummary,more,onDuty,onLeave,vacant,establishment,dialog,att,attRows,params,chooseDept,allowedModule,openPage}=w;
+ const {staffFig,staffCount,tr,noFigure,L,staffReady,staffSummary,more,onDuty,onLeave,vacant,establishment,dialog,printList,att,attRows,params,chooseDept,allowedModule,openPage}=w;
  /** A tile opens the list behind its number, on the HR page that keeps it (the staff directory, the clock records, the leave), for a job that may open HR. */
  const list=(href:string)=>allowedModule("M24")?{go:()=>openPage(href)}:{};
  const byDepartment=staffFig&&typeof staffFig==="object"?staffFig.byDepartment as DRow[]:[];
@@ -25,6 +25,8 @@ export function staffPage(w:Director){
   :<><Bars items={items} empty={empty}/>{note&&<p className="fnote">{note}</p>}</>;
  /** The jobs behind the number of vacant posts. Posts are planned by Human Resources, so the panel says where. */
  const openPosts=()=>dialog(tr("Posts vacant","Postes vacants"),<>
+  <Row>{printList(tr("Posts vacant","Postes vacants"),[tr("Job","Emploi"),tr("Department","Service"),tr("Planned","Prévus"),tr("Working","En poste"),tr("Vacant","Vacants")],
+   (establishment&&typeof establishment==="object"?establishment.jobs:[]).filter(x=>x.planned!=null).map(x=>[String(x.title??""),departmentName(String(x.department??""),L)??"",...[x.planned,x.active,x.vacant].map(v=>String(v??"—"))]))}</Row>
   <Table cols={[tr("Job","Emploi"),tr("Planned","Prévus"),tr("Working","En poste"),tr("Vacant","Vacants")]}
    rows={(establishment&&typeof establishment==="object"?establishment.jobs:[]).filter(x=>x.planned!=null).map((x,i)=>({key:String(x.positionId??i),
     cells:[<><b>{String(x.title??"")}</b><small>{departmentName(String(x.department??""),L)}</small></>,...[x.planned,x.active,x.vacant].map((v,j)=>

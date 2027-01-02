@@ -66,6 +66,7 @@ import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferF
 import {historyLabel} from "../../scheduling/appointment-detail.mjs";
 import {ticketSections} from "../../check-in/ticket-paper";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
+import {PrintRowsButton} from "../../drawn-support/PrintRowsButton";
 import {StockPage} from "./ReceptionStock";
 import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import type {RECEPTION_PAGES} from "./reception-views";
@@ -1957,7 +1958,10 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const recordOpen=!!sel&&rows.some(p=>p.patientId===sel),IN_PANEL=[t.phone,t.healthId,t.state];
  const listCols=recordOpen?cols.filter(c=>!IN_PANEL.includes(c.t)):cols;
  return <>
-  <Head icon={Folders} title={t.patients} sub={t.patientsSub} acts={<Go href={deskHref("register")} icon={UserPlus} primary>{t.register}</Go>}/>
+  <Head icon={Folders} title={t.patients} sub={t.patientsSub} acts={<><PrintRowsButton lang={lang} disabled={!rows.length} make={()=>({title:t.patients,
+    warnings:[Array.isArray(state)&&state.length>=SEARCH_MAX&&t.searchCut,state===null&&!!recent.next&&(lang==="fr"?"Liste incomplète : la page a d’autres patients à afficher.":"Not the whole list: the page has more patients to show.")],
+    cols:[t.patient,lang==="fr"?"N° de dossier":"Record number",lang==="fr"?"Sexe":"Sex",t.born,t.phone,t.state],rows:rows.map(p=>[{text:p.name||null,strong:true},recordNumber(p.patientId),sexShort(p.sex,lang)||null,bornText(t,p),p.phone||null,STATUS_WORD(t,p.status)])})}/>
+   <Go href={deskHref("register")} icon={UserPlus} primary>{t.register}</Go></>}/>
   <List rows={rows} cols={listCols} rowKey={p=>p.patientId} lang={lang} data="patients" initialQ={asked} onSearch={search} sel={sel} onSel={setSel} panel={p=><PatientPanel p={p} ctx={ctx} t={t} onChanged={reread}/>}
    total={state===null&&counts.phase==="ready"?Math.max(counts.data.total,rows.length):undefined} emptyIsState={state==="loading"||state==="failed"||reading||(state===null&&!Array.isArray(recent.rows))}
    noMatch={reading?t.loading:t.noPatient} onChip={c=>setChipState(c==="all"?"":c)} chipTotals={state===null&&counts.phase==="ready"?{...counts.data.byState,all:counts.data.total}:undefined}
@@ -2512,7 +2516,9 @@ function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.state,f:r=>st(r)==="notRead"?<span className="g">{t.failed}</span>:<Pill tone={st(r)==="done"?"ok":"warn"}>{stWord(r)}</Pill>},
   {t:t.action,f:r=>r.own?desk.action(r.own):st(r)==="todo"?<Go href={r.href} icon={Play} primary>{t.start}</Go>:"—"}];
  return <>
-  <Head icon={ListChecks} title={t.tasks} sub={t.tasksSub} acts={<button type="button" className="button-primary" aria-expanded={addOpen} onClick={()=>{setAddOpen(v=>!v);setSaid("");}} data-reception-add-task><Plus aria-hidden="true"/><span>{t.addTask}</span></button>}/>
+  <Head icon={ListChecks} title={t.tasks} sub={t.tasksSub} acts={<><PrintRowsButton lang={ctx.lang} disabled={!rows.length} make={()=>({title:t.tasks,warnings:[desk.failed&&t.deptTasks+": "+t.failed],cols:[t.task,t.due,t.priority,t.state],
+    rows:rows.map(r=>[{text:r.task+(r.n?` (${r.n})`:""),strong:true},dueWord(dueOf(r),ctx,t),isHigh(r)?{text:t.high,tone:"urgent" as const}:t.normal,st(r)==="notRead"?t.failed:stWord(r)])})}/>
+   <button type="button" className="button-primary" aria-expanded={addOpen} onClick={()=>{setAddOpen(v=>!v);setSaid("");}} data-reception-add-task><Plus aria-hidden="true"/><span>{t.addTask}</span></button></>}/>
   <Said text={said}/>
    {addOpen&&<TaskAddForm ctx={ctx} t={t} ward={wardId} onWard={setWardId} onClose={()=>setAddOpen(false)} onDone={(m,id)=>{setAddOpen(false);setSaid(m);setAdded(l=>[id,...l]);setDeptTick(n=>n+1);}}/>}
   {desk.error&&<p className="cx-note urg" role="alert">{desk.error}</p>}
@@ -2671,7 +2677,8 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   // Open shows the chosen report in the side panel (was a button with no action).
   {t:t.action,f:r=><button type="button" className="button-secondary" onClick={()=>setPicked(r.id)} data-reception-incident-open><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>
-  <Head icon={AlertOctagon} title={t.incidents} sub={t.incidentsSub} acts={<><RegisterComplaint lang={lang}/><button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-report-incident><AlertOctagon aria-hidden="true"/><span>{t.report}</span></button></>}/>
+  <Head icon={AlertOctagon} title={t.incidents} sub={t.incidentsSub} acts={<><PrintRowsButton lang={lang} disabled={!rows.length} make={()=>({title:t.incidents,cols:[t.number,t.kind,t.when,t.severity,t.state],
+    rows:rows.map(r=>[{text:incidentNo(r),strong:true},kindWord(r.category,t),whenOf(r),r.severity==="SEVERE"||r.severity==="DEATH"?{text:sevWord(r.severity,t),tone:"urgent" as const}:sevWord(r.severity,t),stateWord(r,t)])})}/><RegisterComplaint lang={lang}/><button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-report-incident><AlertOctagon aria-hidden="true"/><span>{t.report}</span></button></>}/>
   <Said text={said}/>
   {showForm&&<div data-reception-card="incident-add"><FormCard title={t.reportTitle} data="incident-add" error={error&&<p className="cx-note urg" role="alert" data-reception-form-error="">{error}</p>}
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
@@ -2746,7 +2753,8 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
     :<button type="button" className="button-secondary" disabled title={t.noAccount} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span><span className="visually-hidden"> ({t.noAccount})</span></button>;}}];
  const vacant=useVacancies(date,ctx.timeZone,teamExtended&&(ctx.can?.("M24")??false));
  return <>
-  <Head icon={UsersRound} title={t.team} sub={t.teamSub}/>
+  <Head icon={UsersRound} title={t.team} sub={t.teamSub} acts={<PrintRowsButton lang={ctx.lang} disabled={!rows.length} make={()=>({title:t.team,filters:[dmy(date),departmentName(unit?.name,ctx.lang)||unit?.code],cols:[t.name,ctx.lang==="fr"?"Fonction":"Job",t.hours,t.state],
+   rows:rows.map(s=>[{text:s.displayName||null,strong:true},jobTitle(s.role,ctx.lang)||null,`${time(s.startsAt)} – ${time(s.endsAt)}`,word(s.state)||null])})}/>}/>
   {teamExtended&&<Row><Field label={t.date}><DateInput className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
   {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void read()}/>
    :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,jobTitle(s.role,ctx.lang),s.shiftCode,word(s.state)].join(" ")}

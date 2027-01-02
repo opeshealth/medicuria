@@ -1,0 +1,580 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Medicuria records of the former system",
+    "version": "1.0.0",
+    "description": "What the hospital's former system held about a patient, loaded once. Reading only: these records are history, and nothing in Medicuria counts them, alerts on them or waits for them.\n\nEach kind is opened by the right that opens the same kind of record of Medicuria: VISIT `encounter.read`, ADMISSION `encounter.read`, PROCEDURE `encounter.read`, NOTE `note.read`, DIAGNOSIS `diagnosis:read`, VITALS `observation.read`, PRESCRIPTION `medication:read`, DISPENSING `medication:read`, TREATMENT `medication:read`, LABORATORY `lab:read`, IMAGING `imaging:read`, BIRTH `maternity:read`, RELATIVE `patient:read`, PROFILE `patient:read`. The patient must be in the caller's care, consent is asked as for the record of Medicuria, and each reading is written to the read audit in its own transaction."
+  },
+  "servers": [
+    {
+      "url": "https://{cellHost}",
+      "description": "The hospital's clinical service. Paths below are complete.",
+      "variables": {
+        "cellHost": {
+          "default": "hospital.example.invalid"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Former records",
+      "description": "Records of the former system."
+    }
+  ],
+  "paths": {
+    "/api/v1/clinical/former-records/patients/{patientId}": {
+      "get": {
+        "operationId": "countFormerRecords",
+        "tags": [
+          "Former records"
+        ],
+        "summary": "How many former records of each kind the caller may read",
+        "description": "Kinds without a record, and kinds the caller may not read, are left out.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "diagnosis:read",
+            "encounter.read",
+            "imaging:read",
+            "lab:read",
+            "maternity:read",
+            "medication:read",
+            "note.read",
+            "observation.read",
+            "patient:read"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many former records of each kind the caller may read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address or a header is not in the form above.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such patient in the caller's care.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`reason_required`: the record is marked and the caller has given no reason (medicuria-clinical-restricted-records-v1). Only with the header `X-Record-Reason: ask`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/former-records/patients/{patientId}/{kind}": {
+      "get": {
+        "operationId": "readFormerRecords",
+        "tags": [
+          "Former records"
+        ],
+        "summary": "One page of one kind, newest first",
+        "description": "Fifty records at most. Records of a patient merged into this one are included.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "diagnosis:read",
+            "encounter.read",
+            "imaging:read",
+            "lab:read",
+            "maternity:read",
+            "medication:read",
+            "note.read",
+            "observation.read",
+            "patient:read"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "visit",
+                "admission",
+                "procedure",
+                "note",
+                "diagnosis",
+                "vitals",
+                "prescription",
+                "dispensing",
+                "treatment",
+                "laboratory",
+                "imaging",
+                "birth",
+                "relative",
+                "profile"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The value of `next` of the page before.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of one kind, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address or a header is not in the form above.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such patient in the caller's care.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`reason_required`: the record is marked and the caller has given no reason (medicuria-clinical-restricted-records-v1). Only with the header `X-Record-Reason: ask`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/former-records/laboratory": {
+      "get": {
+        "operationId": "readFormerLaboratoryRegister",
+        "tags": [
+          "Former records"
+        ],
+        "summary": "The laboratory's register between two days, newest first",
+        "description": "Both days are included, as days of the hospital's time zone. Every patient on the page is written to the read audit.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "allOf": [
+            "lab:read",
+            "lab:facility"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "First day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Last day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The value of `next` of the page before.",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The laboratory's register between two days, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address or a header is not in the form above.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the right.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot answer now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Counts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kinds"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "count"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "VISIT",
+                    "ADMISSION",
+                    "PROCEDURE",
+                    "NOTE",
+                    "DIAGNOSIS",
+                    "VITALS",
+                    "PRESCRIPTION",
+                    "DISPENSING",
+                    "TREATMENT",
+                    "LABORATORY",
+                    "IMAGING",
+                    "BIRTH",
+                    "RELATIVE",
+                    "PROFILE"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "records",
+          "next"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recordId",
+          "kind",
+          "at",
+          "title",
+          "state",
+          "visit",
+          "fields",
+          "lines"
+        ],
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only in the laboratory register."
+          },
+          "kind": {
+            "enum": [
+              "VISIT",
+              "ADMISSION",
+              "PROCEDURE",
+              "NOTE",
+              "DIAGNOSIS",
+              "VITALS",
+              "PRESCRIPTION",
+              "DISPENSING",
+              "TREATMENT",
+              "LABORATORY",
+              "IMAGING",
+              "BIRTH",
+              "RELATIVE",
+              "PROFILE"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the former system said about the record, for example NO_RESULT or REMOVED."
+          },
+          "visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Number of the visit in the former system."
+          },
+          "fields": {
+            "type": "object",
+            "description": "Values by name, as the former system held them.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Rows of a laboratory report: test, value, reference, remark.",
+            "items": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "status",
+          "code"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

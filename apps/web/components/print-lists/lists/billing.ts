@@ -1,11 +1,11 @@
 /** The printable lists of billing and insurance. The rows are made in lib/print-lists/billing.ts; here is only where each list is read. */
-import {Banknote,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,Moon,ReceiptText,ScrollText,ShieldCheck,Undo2,WalletCards} from "lucide-react";
+import {Baby,Banknote,BedDouble,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,Moon,ReceiptText,Scissors,ScrollText,ShieldCheck,Stethoscope,Syringe,Undo2,WalletCards} from "lucide-react";
 import {readFacilityProfile} from "../../../lib/facility-configuration/facility-settings";
 import {facilityDay,showDateTime} from "../../../lib/facility-format";
 import {GROUPS,budgetsSheet,chargeCodeSheet,dayPaymentsSheet,givenSheet,groupName,leftAtNightSheet,monthDays,moneyOf,monthPaymentsSheet,paymentsOf,payersSheet,priceSheet,rulesSheet,shiftsSheet,unpaidSheet,unpricedSheet,waysSheet,type Row,type When} from "../../../lib/print-lists/billing";
 import {billingStateWords} from "../../../lib/beds/discharge-payment.mjs";
 import {ListReadError,readAll,readExtra,readJson} from "../read";
-import type {Ctx,Option,PrintGroup} from "../types";
+import type {Bi,Ctx,Option,PrintGroup,PrintList} from "../types";
 
 const BILLING_API="/api/billing-and-cashier/proxy/",M20="/api/insurance/proxy/",OPS="/api/operations/proxy/";
 type Page={items:Row[];total:number;hasMore?:boolean;nextCursor?:string|null};
@@ -46,6 +46,10 @@ async function staffNames(signal?:AbortSignal):Promise<(id:unknown)=>string|null
 }
 const payers=(signal?:AbortSignal)=>readJson<Row[]>(M20+"payers?limit=100",signal);
 
+/** The price list of one department, for the people of that department to verify. Laboratory, imaging and medicines have their own with the details of the test, examination or medicine. */
+const departmentPrices=(group:(typeof GROUPS)[number],ref:string,icon:PrintList["icon"],title:Bi):PrintList=>({id:"billing-prices-"+group.toLowerCase(),read:"billing",title,say:["Every price in force of this department","Tous les prix en vigueur de ce service"],icon,ref,module:"M19",
+ load:async c=>{const [t,rows]=await Promise.all([tools(c),cursor("price-list?inForce=true&group="+group+"&sort=name",c.signal)]);return priceSheet(rows,t,group);}});
+
 export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Facturation et assurance"],icon:Banknote,lists:[
  {id:"billing-prices",read:"billing",title:["Hospital price list","Tarif des prestations"],say:["Every price in force, by department","Tous les prix en vigueur, par service"],icon:ScrollText,ref:"PRI",module:"M19",
   params:[{key:"department",label:["Department","Service"],kind:"choice",options:({lang}):Option[]=>[{value:"ALL",label:lang==="fr"?"Tous les services":"All departments"},...GROUPS.map(g=>({value:g,label:groupName(g,lang)}))]}],
@@ -54,6 +58,11 @@ export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Fa
     // A job that only consults the settings (the director) reads the same prices without departments.
     .then(x=>({rows:x.flat(),narrow:false}),async e=>{if(!(e instanceof ListReadError)||e.kind!=="forbidden"||groups.length<GROUPS.length)throw e;return {rows:await readJson<Row[]>(BILLING_API+"tariff-prices",c.signal),narrow:true};});
    const [t,x]=await Promise.all([tools(c),read]);return priceSheet(x.rows,t,wanted,x.narrow);}},
+ departmentPrices("CONSULTATION","PRCO",Stethoscope,["Consultation price list","Tarif des consultations"]),
+ departmentPrices("WARD","PRWA",BedDouble,["Ward and bed price list","Tarif des hospitalisations et des lits"]),
+ departmentPrices("THEATRE","PRTH",Scissors,["Theatre price list","Tarif du bloc opératoire"]),
+ departmentPrices("PROCEDURES","PRAC",Syringe,["Procedures price list","Tarif des actes"]),
+ departmentPrices("MATERNITY","PRMA",Baby,["Maternity price list","Tarif de la maternité"]),
  {id:"billing-unpriced",read:"billing",title:["Services without a price","Prestations sans prix"],say:["Services that cannot be billed until a price is set","Prestations non facturables tant qu’un prix manque"],icon:CircleOff,ref:"NOP",module:"M19",
   load:async c=>{const [t,codes,prices,mappings,given]=await Promise.all([tools(c),cursor("config/charge-codes/page?status=ACTIVE",c.signal),readJson<Row[]>(BILLING_API+"tariff-prices",c.signal),readExtra<Row[]>(BILLING_API+"config/service-tariffs",c.signal),
    optional(offsets("worklists/unpriced",r=>r.sourceKind+"|"+r.sourceRef,c.signal),c.signal)]);return unpricedSheet(codes,prices,mappings,given,t);}},

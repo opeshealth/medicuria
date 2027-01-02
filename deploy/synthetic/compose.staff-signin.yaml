@@ -107,6 +107,17 @@ services:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 
+  # These ask whether anybody holds a job picked for the second person: staff-signin-init writes the address and the secret first (init/second-jobs-link.sh).
+  programmes-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+  clinical-content-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+  offline-sync-core:
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
   # The patient portal asks whether the hospital switched its module (M18) off. The secret opens that one list only (init/portal-signin-link.sh).
   portal-core:
     environment:

@@ -438,6 +438,8 @@ public final class SyntheticTestCompositionRoot {
   var nurseAssignments=new org.medicuria.facility.NurseShiftAssignmentHttpHandler(bearer,scoped,clock);
   // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
   var directorNotes=new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->scoped.forActor(a)::open,clock);
+  // What the hospital's former system held about a patient (V1697): reading only.
+  var formerRecords=new org.medicuria.longitudinal.FormerRecordsHttpHandler(bearer,evidence,a->scoped.forActor(a)::open,clock,facilityZone::of);
   var workflowRulesHandler=new org.medicuria.workflowrules.WorkflowRulesHttpHandler(bearer,scoped,clock);
   var handOffLate=org.medicuria.events.HandoffStatus.lateAfter(env.apply(org.medicuria.events.HandoffStatus.LATE_ENV));
   var handOffs=new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.forActor(a).open(),clock,handOffLate);
@@ -551,8 +553,9 @@ public final class SyntheticTestCompositionRoot {
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
-    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path),
-   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes),
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.FormerRecordsHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes,formerRecords),
    MARKING);
   return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes,ohnMerges);
  }
@@ -645,14 +648,19 @@ public final class SyntheticTestCompositionRoot {
   if(!roster.facilityScope())return roster;
   Map<String,DirectoryCache.Held> cache=dir.held;
   return roster.withDirectory((tenant,facility,actor)->{
-   String key=tenant+"|"+facility;DirectoryCache.Held held=cache.get(key);long now=System.nanoTime();long gen=dir.generation.get();
+   String key=tenant+"|"+facility;DirectoryCache.Held held=cache.get(key);
+   if(held!=null&&System.nanoTime()-held.at()<5_000_000_000L)return held.ids();
+   // One reading at a time: with tens of thousands of patients, every request that arrives at the end of the five seconds must not read them all again.
+   synchronized(dir){
+   held=cache.get(key);long now=System.nanoTime();long gen=dir.generation.get();
    if(held!=null&&now-held.at()<5_000_000_000L)return held.ids();
    try(Connection c=ds.getConnection()){
     c.setAutoCommit(false);
     ScopedDbTransaction.bind(c,new org.medicuria.security.TrustedAccessContext(tenant,facility,actor,java.util.Set.of(),java.util.Set.of()));
     java.util.Set<java.util.UUID> ids=new java.util.HashSet<>();
-    try(var p=c.prepareStatement("SELECT patient_id FROM patient_master_index WHERE tenant_id=? AND home_facility_id=? LIMIT 50000")){
-     p.setObject(1,tenant);p.setObject(2,facility);
+    // Every patient, without a limit: one left out would be "not found" for the doctor who treats them.
+    try(var p=c.prepareStatement("SELECT patient_id FROM patient_master_index WHERE tenant_id=? AND home_facility_id=?")){
+     p.setFetchSize(5000);p.setObject(1,tenant);p.setObject(2,facility);
      try(var r=p.executeQuery()){while(r.next())ids.add(r.getObject(1,java.util.UUID.class));}
     }
     c.rollback();
@@ -661,6 +669,7 @@ public final class SyntheticTestCompositionRoot {
     if(dir.generation.get()==gen)cache.put(key,new DirectoryCache.Held(now,ids));
     return ids;
    }catch(SQLException e){throw new IllegalStateException("patient_directory_unavailable");}
+   }
   });
  }
  /** Connections of medicuria_lookup_indexer to the same database, bound to the scope being indexed. Null when its password is not given. */

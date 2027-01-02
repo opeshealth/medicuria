@@ -96,7 +96,9 @@ public final class PatientMergeReversal {
   // The stability a nurse marked for the patient at handover.
   new Source("nursing_handover_stability_marks","mark_id::text","recorded_at"),
   // Ward checks chosen for this patient (with the reason) and each check recorded.
-  new Source("nursing_ward_checks","check_id::text","added_at"),new Source("nursing_ward_check_entries","entry_id::text","recorded_at"));
+  new Source("nursing_ward_checks","check_id::text","added_at"),new Source("nursing_ward_check_entries","entry_id::text","recorded_at"),
+  // What the hospital's former system held about the patient (V1697).
+  new Source("former_clinical_records","record_id::text","loaded_at"));
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
  static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
  /**
