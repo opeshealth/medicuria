@@ -102,6 +102,7 @@
    "PURCHASES",
    "STOCK",
    "PRICES_REFUNDS",
+   "RELEASE_UNPAID",
    "BUDGETS",
    "COMPLAINTS",
    "INCIDENTS",
@@ -123,6 +124,7 @@
    "PURCHASES",
    "STOCK",
    "PRICES_REFUNDS",
+   "RELEASE_UNPAID",
    "BUDGETS",
    "COMPLAINTS",
    "INCIDENTS",
@@ -164,6 +166,10 @@
    "PRICES_REFUNDS": [
     "Prices, refunds and discounts",
     "Prix, remboursements et remises"
+   ],
+   "RELEASE_UNPAID": [
+    "Release of a patient who cannot pay",
+    "Sortie d'un patient qui ne peut pas payer"
    ],
    "BUDGETS": [
     "Budgets and the director's account",

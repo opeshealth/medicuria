@@ -116,6 +116,34 @@ final class ImagingWalkInPgIntegrationTest {
   ask(create(p,"CLEARED"),1,"Yes","Synthetic reason","CLEARED");
   ask(create(p,"CLEARED"),1,"Not applicable",null,"CLEARED");
  }
+ /** V1694: an implant is cleared for an MRI with a note, by the service and by the database; another machine, or the setting off, asks for none. */
+ @Test void anImplantIsClearedForAnMriWithItsReason()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.activate("SCREENING_PROTOCOL","CT");s.activate("SCREENING_PROTOCOL","MR");setting(2,true);
+  UUID p=s.patient(),mri=s.svc(rq()).createRequest(rq(),UUID.randomUUID(),request(p,"MR","CLEARED"),s.now).id();
+  refused("implant_reason_required",()->implant(mri,null));
+  try(var c=admin()){
+   var e=assertThrows(java.sql.SQLException.class,()->s.exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,answers,allergy_contrast,allergy_drugs,allergy_latex,recorded_by,recorded_at,authorization_ref)"
+    +" VALUES (?,?,gen_random_uuid(),gen_random_uuid(),?,'ARRIVAL','CLEARED','{\"IMPLANT_OR_METAL\":\"Yes\"}'::jsonb,false,false,false,gen_random_uuid(),now(),'SYN:AUTH:V1694')",s.tenant,s.fac,mri));
+   assertTrue(e.getMessage().contains("cleared for MRI with a note"),e.getMessage());
+  }
+  implant(mri,"Synthetic reason");
+  implant(create(p,"CLEARED"),null);
+  var k=s.who(s.checker,CONFIG_CHECKER);
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_IMPLANT",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,false,"",60,1,false),s.now);
+  implant(s.svc(rq()).createRequest(rq(),UUID.randomUUID(),request(p,"MR","CLEARED"),s.now).id(),null);
+ }
+ /** An order left on a record that was joined to another one is refused at check-in, before anything is written. */
+ @Test void anOrderOnAJoinedRecordIsNotCheckedIn()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.activate("SCREENING_PROTOCOL","CT");setting(2,true);
+  UUID p=s.patient(),inUse=s.patient(),req=create(p,"CLEARED");
+  try(var c=admin()){s.exec(c,"SET session_replication_role=replica");s.exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=? WHERE patient_id=?",inUse,p);}
+  refused("patient_merged",()->s.svc(rg()).checkIn(rg(),UUID.randomUUID(),req,1,new ImagingJdbc.CheckInInput(true,true,true,"YES",null,null),s.now));
+ }
+ private void implant(UUID request,String note){
+  s.svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),request,1,new ImagingJdbc.ArrivalScreeningInput(Map.of("IMPLANT_OR_METAL","Yes"),false,false,false,note,"CLEARED"),s.now);
+ }
  private void ask(UUID request,int version,String pregnancy,String note,String outcome){
   s.svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),request,version,new ImagingJdbc.ArrivalScreeningInput(Map.of("PREGNANCY",pregnancy),false,false,false,note,outcome),s.now);
  }

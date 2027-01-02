@@ -570,17 +570,10 @@ const m14CaseRecordWrites=new RegExp(m14Case+"/(?:incidents|implants|times|preop
 extraGet.push(m14CaseRecordReads);
 extraPost.push(m14CaseRecordWrites);
 extraLimited.push(/^M14\/registers\/(?:incidents|implants)$/);
-// The sterilisation register pages cycles with offset (M14CssdService.listCycles, 0..1 000 000), checked before the state.
-extraQuery.push({test:p=>p==="M14/cssd/cycles",keys:["state","offset"],validate:(sp,url)=>{
+// The sterilisation register pages cycles and sets with offset (M14CssdService, 0..1 000 000), checked before the state.
+extraQuery.push({test:p=>p==="M14/cssd/cycles"||p==="M14/cssd/sets",keys:["state","offset"],validate:(sp,url)=>{
  const offset=sp.get("offset");
  if(offset!==null){if(!/^\d{1,7}$/.test(offset)||Number(offset)>1_000_000)return "invalid_offset";url.searchParams.set("offset",offset);}
- const state=sp.get("state");
- if(state===null)return null;
- if(!/^[A-Z_]{2,20}$/.test(state))return "invalid_state";
- url.searchParams.set("state",state);
- return null;
-}});
-extraQuery.push({test:p=>p==="M14/cssd/sets",keys:["state"],validate:(sp,url)=>{
  const state=sp.get("state");
  if(state===null)return null;
  if(!/^[A-Z_]{2,20}$/.test(state))return "invalid_state";

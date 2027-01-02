@@ -48,6 +48,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^admin-requests$"),
  // Prescriptions the pharmacy has not received, with the reason.
  new RegExp("^order-deliveries$"),
+ // Medicines departments received or sent back that the stock does not show yet.
+ new RegExp("^department-supplies$"),
  // The reasons for not supplying, the ward stock of one prescription, and the controlled medicines register between two dates.
  new RegExp("^not-supplied-reasons$"),
  new RegExp("^orders/"+U+"/ward-stock$"),
@@ -102,6 +104,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^admin-requests$"),
  new RegExp("^admin-requests/"+U+"/close$"),
  new RegExp("^order-deliveries/"+U+"/send-again$"),
+ new RegExp("^department-supplies/"+U+"/(proposal|decision)$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/(reference|relations)$"),
  new RegExp("^medicine-(reference|relations)/"+U+"/(decision|retire)$"),
  // Opening stock from Excel: the check of a file (writes nothing), sending it in, and the decision of a leader.
@@ -110,6 +113,8 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^opening-stock/"+U+"/decision$"),
  // Counter sale: a new sale, handing it over, cancelling it, and the mark "sold without a prescription" on a medicine.
  new RegExp("^counter-sales$"),
+ // The search is a body, so that no name or phone of a customer stands in an address or a log.
+ new RegExp("^counter-sales/search$"),
  new RegExp("^counter-sales/"+U+"/(hand-over|cancel|return)$"),
  new RegExp("^counter-sales/medicines/[A-Z0-9_.-]{1,80}/mark$"),
  new RegExp("^counter-sales/marks/"+U+"/decision$"),
@@ -130,7 +135,7 @@ export function policy(method:"GET"|"POST",route:string){return (method==="GET"?
 export function upstreamRoute(route:string){return PHARMACY_UPSTREAM_BASE+route;}
 /** What may stand behind the "?", by route: only the lists of the counter sale take anything, each name once. Everything else is refused. No customer's name or phone is sent this way: the page searches the sales it has read. */
 const QUERY:Record<string,Record<string,RegExp>>={
- "counter-sales/medicines":{q:/^[^\u0000-\u001f]{1,80}$/,all:/^true$/},
+ "counter-sales/medicines":{q:/^[^\u0000-\u001f]{1,80}$/,all:/^true$/,codes:/^[A-Z0-9_.-]{1,80}(?:,[A-Z0-9_.-]{1,80}){0,99}$/},
  "counter-sales":{state:/^(?:WAITING_PAYMENT|PAID_READY|HANDED_OVER|CANCELLED|EXPIRED)$/,day:/^\d{4}-\d{2}-\d{2}$/,page:/^[1-9]\d{0,4}$/},
 };
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route=""){

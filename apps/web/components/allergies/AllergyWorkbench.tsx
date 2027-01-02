@@ -13,7 +13,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
-import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
+import {uuid} from "../../lib/clinical-bff";
+import {codeFromWords} from "../../lib/signing/codes";
 import {allergyCall} from "../../lib/allergies/client";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {SubstancePicker} from "./SubstancePicker";
@@ -59,15 +60,15 @@ export function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|n
  if(coded&&d.codeVersion.trim())substance.version=d.codeVersion.trim();
  if(coded&&d.display.trim())substance.display=d.display.trim();
  if(d.reactions.some(r=>!r.system.trim()||!r.code.trim()||(inWords(r)&&!r.display.trim())))return null; // a reaction in words needs its words
- if(d.reasonCode.trim()&&!reasonPattern.test(d.reasonCode.trim()))return null;
- if(mode==="correct"&&!reasonPattern.test(d.reasonCode.trim()))return null;
+ const why=codeFromWords(d.reasonCode); // the person writes words; the service keeps them as a code
+ if(!why&&(mode==="correct"||d.reasonCode.trim()))return null;
  const body:Record<string,unknown>={type:d.type,verificationStatus:d.verification,substance,sourceType:d.sourceType};
  if(d.category)body.category=d.category;
  if(d.criticality)body.criticality=d.criticality;
  if(mode==="correct")body.clinicalStatus=d.verification==="entered-in-error"?null:d.clinical;else body.clinicalStatus="active";
  if(d.onset)body.onsetOn=d.onset;
  if(d.sourceRef.trim())body.sourceRef=d.sourceRef.trim();
- if(d.reasonCode.trim())body.reasonCode=d.reasonCode.trim();
+ if(why)body.reasonCode=why;
  if(d.reactions.length)body.reactions=d.reactions.map(r=>({system:r.system.trim(),code:r.code.trim(),...(r.display.trim()?{display:r.display.trim()}:{}),...(r.severity?{severity:r.severity}:{})}));
  return body;
 }
@@ -300,8 +301,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <Field lang={lang} id="al-areason" label={t("declaredReason")} value={assess.reasonCode} onChange={v=>setAssess({...assess,reasonCode:v})} required={assess.kind==="UNKNOWN"} hint={t("reasonHint")}/>
      <Select lang={lang} id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
      <Field lang={lang} id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></FormSection>
-    <div className={styles.actions}><button type="button" disabled={busy||live.length>0||(assess.kind==="UNKNOWN"&&!reasonPattern.test(assess.reasonCode))||(assess.reasonCode!==""&&!reasonPattern.test(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
-     {kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
+    <div className={styles.actions}><button type="button" disabled={busy||live.length>0||((assess.kind==="UNKNOWN"||assess.reasonCode.trim()!=="")&&!codeFromWords(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
+     {kind:assess.kind,sourceType:assess.sourceType,...(codeFromWords(assess.reasonCode)?{reasonCode:codeFromWords(assess.reasonCode)}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
   </>}
 
   {screen==="M07-S02"&&<section className={styles.panel} aria-labelledby="al-new"><h2 id="al-new">{t("recordAllergy")}</h2>
@@ -332,13 +333,13 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>{
      const lines:Record<string,unknown>[]=[];
      for(const e of live){const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};
-      if(["REFUTE","ENTER_IN_ERROR"].includes(d.disposition)&&!reasonPattern.test(d.reasonCode)){setNotice(t("invalid"));return;}
-      if(d.reasonCode&&!reasonPattern.test(d.reasonCode)){setNotice(t("invalid"));return;}
-      lines.push({disposition:d.disposition,allergyId:e.allergyId,observedVersion:e.version,...(d.reasonCode?{reasonCode:d.reasonCode}:{})});}
+      const why=codeFromWords(d.reasonCode);
+      if(!why&&(["REFUTE","ENTER_IN_ERROR"].includes(d.disposition)||d.reasonCode.trim())){setNotice(t("invalid"));return;}
+      lines.push({disposition:d.disposition,allergyId:e.allergyId,observedVersion:e.version,...(why?{reasonCode:why}:{})});}
      for(const d of incoming){const b=entryBody({...d,clinical:"active"},"new");if(!b){setNotice(t("invalid"));return;}lines.push({disposition:"ADD_INCOMING",incoming:b});}
-     if(recon.contextRef&&!uuid.test(recon.contextRef)||(recon.declared==="UNKNOWN"&&!reasonPattern.test(recon.reasonCode))||(recon.reasonCode&&!reasonPattern.test(recon.reasonCode))){setNotice(t("invalid"));return;}
+     if(recon.contextRef&&!uuid.test(recon.contextRef)||((recon.declared==="UNKNOWN"||recon.reasonCode.trim())&&!codeFromWords(recon.reasonCode))){setNotice(t("invalid"));return;}
      void run(()=>postThen("prepare/"+patient.toLowerCase(),{contextType:recon.contextType,declaredState:recon.declared,sourceType:recon.sourceType,
-      ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(recon.reasonCode?{reasonCode:recon.reasonCode}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();await loadQueue();}));
+      ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(codeFromWords(recon.reasonCode)?{reasonCode:codeFromWords(recon.reasonCode)}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();await loadQueue();}));
     }} className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
     <Field lang={lang} id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason} hint={t("reasonHint")}/>
@@ -346,8 +347,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <thead><tr><th scope="col">{t("contextType")}</th><th scope="col">{t("status")}</th><th scope="col">{t("basisVersion")}</th><th scope="col">{t("declared")}</th><th scope="col">{t("preparedBy")}</th><th scope="col">{t("decidedBy")}</th><th scope="col">{t("confirm")}</th></tr></thead>
      <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{who(r.preparedBy)}</td><td>{who(r.decidedBy)}</td>
       <td>{r.status==="SUBMITTED"&&<div className={styles.actions}>
-       {(["CONFIRM","REJECT","CANCEL"] as const).map(dc=><button key={dc} type="button" disabled={busy||(dc==="REJECT"&&!reasonPattern.test(decisionReason))}
-        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();await loadQueue();}))} className={dc==="CONFIRM"?"button":actions.secondary}>
+       {(["CONFIRM","REJECT","CANCEL"] as const).map(dc=><button key={dc} type="button" disabled={busy||(dc==="REJECT"&&!codeFromWords(decisionReason))}
+        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{decision:dc,...(codeFromWords(decisionReason)?{reasonCode:codeFromWords(decisionReason)}:{})},async()=>{await loadSummary();await loadRecons();await loadQueue();}))} className={dc==="CONFIRM"?"button":actions.secondary}>
         {dc==="CONFIRM"?<Check className="icon-md" aria-hidden="true"/>:<X className="icon-md" aria-hidden="true"/>}{dc==="CONFIRM"?t("confirm"):dc==="REJECT"?t("reject"):t("cancel")}</button>)}</div>}</td></tr>)}</tbody></table></div>}
    </section>}
   </>}

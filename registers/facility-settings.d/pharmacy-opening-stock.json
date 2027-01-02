@@ -98,5 +98,28 @@
   "effect": "immediate",
   "state": "working",
   "table": "medicuria_pharmacy.governed_config_versions"
+ },
+ {
+  "key": "m13.openingStock.sameLineOnce",
+  "module": "M13",
+  "labelEn": "A batch and place is loaded from an opening stock file only once",
+  "labelFr": "Un lot et son emplacement ne sont chargés qu’une fois depuis un fichier de stock d’ouverture",
+  "helpEn": "On: a line whose batch and place came with an earlier applied file is an error, so a list saved again and sent again never counts the stock twice. Off: the quantity is added, and the page says how many lines were loaded before.",
+  "helpFr": "Activé : une ligne dont le lot et l’emplacement sont venus d’un fichier déjà appliqué est une erreur ; une liste enregistrée et envoyée de nouveau ne compte donc jamais le stock deux fois. Désactivé : la quantité est ajoutée, et la page dit combien de lignes ont déjà été chargées.",
+  "type": "BOOLEAN",
+  "default": true,
+  "clinical": true,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "Opening stock is counted once; the same list saved again has other bytes, so the check on the file itself does not see it. Later stock comes by receipts. Governed configuration kind DISPENSING, key OPENING_STOCK_SAME_LINE_ONCE; the database reads it itself when a file is applied (pharmacy V1587).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions"
  }
 ]

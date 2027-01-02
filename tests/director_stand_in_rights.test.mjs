@@ -19,7 +19,7 @@ const director=(()=>{
 })();
 
 test("every decision has its rights, and every one of them is a right of the director",()=>{
- assert.equal(decisions.length,19);assert.ok(director.size>50);
+ assert.equal(decisions.length,20);assert.ok(director.size>50);
  // staff changes and leave are marks for Human Resources, which no job has
  assert.deepEqual(Object.keys(mapped).sort(),decisions.filter(d=>!["STAFF_CHANGES","LEAVE"].includes(d)).sort());
  assert.deepEqual(Object.entries(mapped).flatMap(([d,list])=>list.filter(p=>!director.has(p)).map(p=>d+" "+p)),[]);
@@ -37,6 +37,26 @@ test("a right to decide that the director gets later is put under a decision or 
 test("managing access, the director's office and changing settings are never handed over",()=>{
  const given=Object.values(mapped).flat();
  assert.deepEqual(given.filter(p=>/^m33:|^gov:(?:director|acting)$|^m24:(?:staff_approve|department_head_manage|settings_manage)$|settings_manage$|_propose$|:configure$/.test(p)),[]);
+});
+test("the copy for the messages names each picked decision and never the director's own job",()=>{
+ const holders=body("stand_in_holders");
+ assert.match(holders,/SELECT 'JOB_STAND_IN_'\|\|c FROM unnest\(d\.decisions\)/);assert.doesNotMatch(holders,/'JOB_HOSPITAL_DIRECTOR'/);
+ // the name has to fit what operations accept (V1323), and the two services and operations use the same one
+ for(const d of decisions)assert.match("JOB_STAND_IN_"+d,/^[A-Z][A-Z0-9_]{2,47}$/);
+ const OPS="services/operations-core/src/main/java/org/medicuria/operations/",HR="services/hr-payroll-core/src/main/java/org/medicuria/hr/";
+ assert.match(read(OPS+"NotificationDeliveryService.java"),/String STAND_IN="JOB_STAND_IN_";/);assert.match(read(HR+"DecisionNoticeWorker.java"),/"JOB_STAND_IN_"\+decision/);
+ assert.match(read(OPS+"billing/DischargeClearance.java"),/"JOB_STAND_IN_RELEASE_UNPAID"/);assert.deepEqual(mapped.RELEASE_UNPAID,["m19:read"]);
+ for(const [,name,code] of read(HR+"DecisionNotices.java").match(/static final String STAFF_CHANGES=[^;]*;/)[0].matchAll(/(\w+)="(\w+)"/g)){assert.equal(name,code);assert.ok(decisions.includes(code),code);}
+});
+test("nobody gains by their own act, and a record ends with the last job",()=>{
+ for(const step of ["name_director_stand_in","decide_director_stand_in"]){const at=sql.indexOf("FUNCTION medicuria_identity."+step+"(");assert.match(sql.slice(at,sql.indexOf("END $$;",at)),/stand_in_own_gain\(/,step);}
+ assert.match(sql,/CREATE CONSTRAINT TRIGGER director_stand_in_leaves [^;]*DEFERRABLE INITIALLY DEFERRED[^;]*NEW\.status='ENDED'/);
+ const undo=read("services/identity/undo/U_director_stand_in_v1.sql");
+ assert.match(undo,/DROP TRIGGER IF EXISTS director_stand_in_leaves/);assert.match(undo,/staff_access_current\(/,"the grants are built again at once");
+ const java=read("services/staff-signin/src/main/java/org/medicuria/signin/DirectorStandInController.java"),words=read("apps/web/components/hr/StandIns.tsx");
+ const codes=new Set([...sql.matchAll(/'(STAND_IN_(?!RULES)[A-Z_]+)'(?= USING| THEN| END)/g)].map(m=>m[1]));
+ assert.ok(codes.size>=7);
+ for(const code of codes){assert.ok(java.includes('"'+code+'"'),code);assert.ok(words.includes(code.toLowerCase()+":["),code+" has its words");}
 });
 test("the register, the contract and the database name the same decisions",()=>{
  const register=JSON.parse(read("registers/facility-settings.d/director-stand-in.json")),of=k=>register.find(s=>s.key==="m33.directorStandIn."+k);

@@ -357,7 +357,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
    {patient&&<EncounterPicker id="inf-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={setVisit}/>}<Field id="inf-person" label={t.person}><input id="inf-person" className={cx.in} maxLength={160} placeholder={t.personPh} value={person} onChange={e=>setPerson(e.target.value)}/></Field></>)}
   {part(4,t.p4,<><Field id="inf-what" label={t.whatHappened}><textarea id="inf-what" className={cx.in} maxLength={1000} value={what} onChange={e=>setWhat(e.target.value)} aria-invalid={bad==="what"||undefined} aria-describedby={bad==="what"?"inf-said":undefined} aria-required="true"/></Field>
    <b className={cx.n}><Ic icon={ListOrdered}/> {t.order}</b>
-   {events.map((ev,i)=><div key={i} className={cx.grid2}><input type="time" className={cx.in} aria-label={t.timeW} value={ev.t} onChange={e=>setEvents(a=>a.map((x,j)=>j===i?{...x,t:e.target.value}:x))}/>
+   {events.map((ev,i)=><div key={i} className={cx.grid2}><DateInput type="time" className={cx.in} aria-label={t.timeW} value={ev.t} onChange={e=>setEvents(a=>a.map((x,j)=>j===i?{...x,t:e.target.value}:x))}/>
     <input className={cx.in} maxLength={200} aria-label={t.thenW} placeholder={t.thenW} value={ev.w} onChange={e=>setEvents(a=>a.map((x,j)=>j===i?{...x,w:e.target.value}:x))}/></div>)}
    <Btn icon={Plus} onClick={()=>setEvents(a=>a.length<20?[...a,{t:"",w:""}]:a)}>{t.addLine}</Btn></>)}
   {part(5,t.p5,<><fieldset id="inf-harm" tabIndex={-1} className={cx.grid2} aria-invalid={bad==="harm"||undefined} aria-describedby={bad==="harm"?"inf-said":undefined} aria-required="true"><legend>{t.harmLabel}</legend>

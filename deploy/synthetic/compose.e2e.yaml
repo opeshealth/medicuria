@@ -253,6 +253,12 @@ services:
       MEDICURIA_OPERATIONS_HR_BASE_URL: https://hr-api-synthetic.test:8443
       # The share agreed with an insurer, read with the cashier's own insurance token; without this address every typed share is marked as not checked.
       MEDICURIA_OPERATIONS_INSURANCE_BASE_URL: https://insurance-api-synthetic.test:8443
+      # A medicine a department receives or sends back changes the stock of the pharmacy (MedicineSupplyRelay). The client secret and the
+      # hospital arrive in service.env (init/round3-links.sh); until that has run the messages wait and the log says so.
+      MEDICURIA_M22_PHARMACY_BASE_URL: https://pharmacy-api-synthetic.test:8443
+      MEDICURIA_M22_PHARMACY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_M22_PHARMACY_CLIENT_ID: medicuria-synthetic-m22-pharmacy
+      MEDICURIA_M22_PHARMACY_AUDIENCE: medicuria-synthetic-pharmacy
       # Public letterhead: MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY arrive in service.env (init/round3-links.sh).
       # Mortuary release register: SYNTHETIC demo only, no M01 death confirmation link. MortuaryConfig refuses this mode unless the three
       # synthetic switches below hold and the database name says synthetic; live leaves it at deny (or clinical-http).

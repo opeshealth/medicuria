@@ -1980,7 +1980,7 @@ paths:
     post:
       operationId: overtimeWorked
       summary: Overtime worked
-      description: Requires `m24:attendance_capture`.
+      description: Requires `m24:attendance_capture`. Refused for one's own shift (`decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2009,7 +2009,7 @@ paths:
     post:
       operationId: overtimePaid
       summary: Overtime paid
-      description: Requires `m24:payroll_prepare`.
+      description: Requires `m24:payroll_prepare`. Refused for the person who authorised it (`approver_must_be_independent`) and for one's own shift (`decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2505,6 +2505,283 @@ paths:
           $ref: '#/components/responses/Result'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/photo:
+    get:
+      operationId: myPhoto
+      summary: My photo
+      description: Requires `staff:self_profile`. The own photo, and the one that waits for Human Resources.
+      x-permission: staff:self_profile
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: saveMyPhoto
+      summary: Save my photo
+      description: 'Requires `staff:self_profile`. The type is told by the content (JPEG or PNG), at most the setting `staff_photo_max_bytes`. Only
+        a small JPEG drawn again is kept, without the place, camera or date of the file. It replaces the earlier photo, whose picture is erased.
+        Refusals: photo_type_refused, photo_too_large, photo_too_many_pixels, photo_unreadable; permission_denied when the setting `staff_photo_changed_by`
+        does not name this side. It waits for a confirmation (status WAITING) while the setting `staff_photo_needs_confirmation` is on.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPhoto'
+      x-permission: staff:self_profile
+      responses:
+        '201':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/photo/remove:
+    post:
+      operationId: removeMyPhoto
+      summary: Remove my photo
+      description: Requires `staff:self_profile`. The picture is erased; who removed it and when stays.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoRemoved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo:
+    get:
+      operationId: photoOf
+      summary: Photo of a member of staff
+      description: Requires `m24:staff_read`. A photo that waits is shown only to the person and to whoever keeps the staff files.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: saveStaffPhoto
+      summary: Save the photo of a member of staff
+      description: 'Requires `m24:staff_manage` or `m24:staff_approve`. The type is told by the content (JPEG or PNG), at most the setting `staff_photo_max_bytes`.
+        Only a small JPEG drawn again is kept, without the place, camera or date of the file. It replaces the earlier photo, whose picture is erased.
+        Refusals: photo_type_refused, photo_too_large, photo_too_many_pixels, photo_unreadable; permission_denied when the setting `staff_photo_changed_by`
+        does not name this side.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPhoto'
+      x-permission: m24:staff_manage
+      responses:
+        '201':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo/remove:
+    post:
+      operationId: removeStaffPhoto
+      summary: Remove the photo of a member of staff
+      description: Requires `m24:staff_manage` or `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoRemoved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo/decision:
+    post:
+      operationId: decideStaffPhoto
+      summary: Confirm or refuse a photo the person added
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. Never the own photo (403 decider_is_subject). A refusal needs a note.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoDecision'
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff-photos:
+    get:
+      operationId: smallStaffPhotos
+      summary: Small photos for one page of a list
+      description: Requires `m24:staff_read`. People without a photo are left out.
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        style: form
+        explode: false
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmallStaffPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff-photos/waiting:
+    get:
+      operationId: waitingStaffPhotos
+      summary: Photos that wait for a confirmation
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. Never the caller's own.
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitingStaffPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Invalid'
   /me/workspace:
@@ -8795,6 +9072,148 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    NewPhoto:
+      type: object
+      required:
+      - contentBase64
+      properties:
+        contentBase64:
+          type: string
+          contentEncoding: base64
+    PhotoDecision:
+      type: object
+      required:
+      - photoId
+      - expectedVersion
+      - approve
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+    KeptStaffPhoto:
+      type: object
+      required:
+      - id
+      - version
+      - uploadedAt
+      - dataUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        uploadedAt:
+          type: string
+          format: date-time
+        dataUrl:
+          type: string
+          description: data:image/jpeg;base64,…
+    StaffPhotoView:
+      type: object
+      required:
+      - photo
+      - waiting
+      - mayChange
+      - mayDecide
+      - maxBytes
+      - confirmation
+      properties:
+        photo:
+          oneOf:
+          - $ref: '#/components/schemas/KeptStaffPhoto'
+          - type: 'null'
+        waiting:
+          oneOf:
+          - $ref: '#/components/schemas/KeptStaffPhoto'
+          - type: 'null'
+        mayChange:
+          type: boolean
+        mayDecide:
+          type: boolean
+        maxBytes:
+          type: integer
+        confirmation:
+          type: boolean
+    StaffPhotoSaved:
+      type: object
+      required:
+      - id
+      - status
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - CURRENT
+          - WAITING
+          - REFUSED
+        version:
+          type: integer
+    StaffPhotoRemoved:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - REMOVED
+    SmallStaffPhotos:
+      type: object
+      required:
+      - photos
+      properties:
+        photos:
+          type: object
+          additionalProperties:
+            type: string
+          description: Staff id to data URL
+    WaitingStaffPhotos:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - version
+            - uploadedAt
+            - dataUrl
+            - staffId
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+              uploadedAt:
+                type: string
+                format: date-time
+              dataUrl:
+                type: string
+                description: data:image/jpeg;base64,…
+              staffId:
+                type: string
+                format: uuid
+              name:
+                type: string
     Error:
       type: object
       required:

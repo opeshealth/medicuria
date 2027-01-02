@@ -344,6 +344,12 @@ public final class BedOccupancyJdbc {
   try{return tx(c->WardObservationSettings.approvedRoundHours(c,a));}catch(Refused r){return null;}
  }
 
+ /** Ward setting "A bed is cleaned before it is used again", for the board: false when it cannot be read, so no bed is marked then; placement itself still checks. */
+ boolean cleanBeforeReuse(TrustedAccessContext a){
+  need(a,"bed:read");
+  try{return tx(c->WardObservationSettings.cleanBeforeReuse(c,a));}catch(Refused r){return false;}
+ }
+
  /** The same as {@link #placementOf}, with the nurses whose running shift covers the bed or its whole ward. A nurse the staff register does not name has a null name; the whole
   *  list is null when it could not be read, so the place of the patient never depends on it. */
  public Map<String,Object> placementWithNurses(TrustedAccessContext a,UUID encounter,Instant now){

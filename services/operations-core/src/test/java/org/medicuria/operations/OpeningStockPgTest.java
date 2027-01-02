@@ -267,4 +267,9 @@ final class OpeningStockPgTest {
   assertEquals("APPLIED", applied.get("state"));
   assertEquals(5000L, count("stock_movements WHERE movement='OPENING_BALANCE'"));
   assertEquals(2500L, count("items WHERE module_id='M22' AND record_type='STOCK_ITEM'"));
-  assertEquals(expectedQuantity, admin().queryForObject("SELECT sum(quantity) FROM medicuria_operations.stock_movements WHERE cell_id=? AND facility_id=? AND movement='OPENING
+  assertEquals(expectedQuantity, admin().queryForObject("SELECT sum(quantity) FROM medicuria_operations.stock_movements WHERE cell_id=? AND facility_id=? AND movement='OPENING_BALANCE'",
+    Long.class, cell, facility).longValue());
+  System.out.println("opening stock, 5,000 lines: check " + checkMs + " ms, send " + sendMs + " ms, apply " + applyMs + " ms");
+  assertTrue(checkMs < 60_000, "check took " + checkMs + " ms"); assertTrue(sendMs < 60_000, "send took " + sendMs + " ms"); assertTrue(applyMs < 60_000, "apply took " + applyMs + " ms");
+ }
+}

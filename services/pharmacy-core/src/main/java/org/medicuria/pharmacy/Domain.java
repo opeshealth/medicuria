@@ -37,9 +37,11 @@ public final class Domain {
    // Procurement follows approved returns and claims with the supplier and records the answer (05-H10). No stock, dispensing or patient data.
    SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up",
    // Whoever decides a merge of two patient records: how many supplies the closed record holds. A number only.
-   MERGE_CHECK="pharmacy.merge_check.read";
+   MERGE_CHECK="pharmacy.merge_check.read",
+   // operations-core tells what a department received or sent back (V1588). Held by that service alone; it reads nothing.
+   DEPARTMENT_SUPPLY="pharmacy.department_supply";
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP,MERGE_CHECK);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP,MERGE_CHECK,DEPARTMENT_SUPPLY);
  }
 
  /**

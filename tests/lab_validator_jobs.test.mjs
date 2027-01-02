@@ -35,4 +35,13 @@ test("the page offers the validating steps to a picked job, and no other step",(
  const viewer=read(lab+"drawn/LabViewer.tsx"),text=read(lab+"lab-text.ts");
  assert.match(viewer,/const VALIDATING=\["lab:verify","lab:release"\];/);
  assert.match(read(lab+"drawn/LabTeamSettings.tsx"),/<ValidatorJobsRow t=\{t\} now=\{now\}/);
- for(const code of ["validator_job_required","self_grant_refused","validator_jobs_without_holder"])assert.equal(text.split(cod
+ for(const code of ["validator_job_required","self_grant_refused","validator_jobs_without_holder"])assert.equal(text.split(code+":\"").length,3,code+" has words in English and French");
+});
+test("jobs nobody holds are refused where the identity database can be asked, and the page warns where it cannot",()=>{
+ const sql=read("services/identity/db/staff_current_jobs_v1.sql");
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION medicuria_identity\.any_job_held\(uuid,uuid,text\[\]\) TO medicuria_identity_grant_feed_reader;/);
+ assert.match(sql,/w\.status='ACTIVE' AND w\.expires_at>clock_timestamp\(\)/);
+ assert.match(read("services/identity/undo/U_staff_current_jobs_v1.sql"),/DROP FUNCTION IF EXISTS medicuria_identity\.any_job_held/);
+ for(const root of ["production/ProductionCompositionRoot","testdeployment/SyntheticTestCompositionRoot"])assert.match(read(java+root+".java"),/withJobHolders\(\(a,jobs\)->\w+\.anyoneHolds\([^)]*\(\)[^;]*a\.facilityId\(\),jobs\)\)|withJobHolders\(\(a,jobs\)->\w+\.anyoneHolds\(a\.facilityId\(\),jobs\)\)/,root);
+ assert.match(read(lab+"drawn/LabTeamSettings.tsx"),/validatorJobHoldersChecked===false/);
+});

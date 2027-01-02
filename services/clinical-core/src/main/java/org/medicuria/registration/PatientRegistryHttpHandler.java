@@ -29,6 +29,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  "/names?ids=a,b,c"               name, birth date, age and sex of up to 50 patients of one list, in one read
  *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
  *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language, what each page shows)
+ *   GET|POST "/provisional-worklist"     identities to complete; POST puts emergency patients without a name, who have no reason yet, on it
  *   GET|POST "/reception-day-plan"       My workday at reception: today's steps of the hospital's day plan and the caller's own "Mark done"
  */
 public final class PatientRegistryHttpHandler implements HttpHandler {
@@ -111,6 +112,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private volatile org.medicuria.registration.api.RecordedDeaths recordedDeaths=org.medicuria.registration.api.RecordedDeaths.NONE;
  /** What stops the medicine orders when a death is marked on the identity record. */
  public PatientRegistryHttpHandler recordedDeaths(org.medicuria.registration.api.RecordedDeaths d){this.recordedDeaths=Objects.requireNonNull(d);return this;}
+ private volatile org.medicuria.registration.api.EmergencyArrivals emergencyArrivals=org.medicuria.registration.api.EmergencyArrivals.NONE;
+ /** Who came as an emergency, for the button that puts people without a name on the list of identities to complete. */
+ public PatientRegistryHttpHandler emergencyArrivals(org.medicuria.registration.api.EmergencyArrivals e){this.emergencyArrivals=Objects.requireNonNull(e);return this;}
  private volatile org.medicuria.registration.api.MergedRecords mergedRecords=org.medicuria.registration.api.MergedRecords.NONE;
  /** Wires who is told of a merge, its reversal and a record given to the other patient. */
  public PatientRegistryHttpHandler mergedRecords(org.medicuria.registration.api.MergedRecords m){this.mergedRecords=Objects.requireNonNull(m);return this;}
@@ -212,9 +216,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
    boolean changes="change-history".equals(sub),cand=changes||"duplicate-candidates".equals(sub), // both: one record, GET only, no query
-lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),dayPlan="reception-day-plan".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9))||dayPlan,reception="reception-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
+lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),dayPlan="reception-day-plan".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9))||dayPlan,reception="reception-settings".equals(m.group(9)),toList="provisional-worklist".equals(m.group(9))&&method.equals("POST"),listing=m.group(9)!=null&&!toList&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
    boolean preview="unmerge-preview".equals(sub),deathMark="death-mark".equals(sub);
-   boolean isWrite=merge||unmerge||item||settings?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
+   boolean isWrite=merge||unmerge||item||settings||toList?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
    boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview||deathMark);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
@@ -259,6 +263,12 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
       if(k.equals("limit")){if(!v.matches("[0-9]{1,4}"))throw new PatientIdentityJdbc.Refused("invalid_limit");limit=Integer.parseInt(v);}
       else if(k.equals("after"))after=v;else throw new IllegalArgumentException("query");}
      send(x,200,render(proofs.unreconciled(a,limit,after)),rid);return;
+    }
+    if(toList){
+     if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
+     allow(body,"commandId");
+     var o=proofs.listUnidentified(a,uuid(body.get("commandId")),emergencyArrivals,now);
+     send(x,200,"{\"recorded\":"+o.recorded()+",\"more\":"+o.more()+"}",rid);return;
     }
     if(isRead&&"names".equals(m.group(9))){
      // One list, one read: exactly one key, 1 to 50 distinct ids. Ids the caller may not see are left out, never named.

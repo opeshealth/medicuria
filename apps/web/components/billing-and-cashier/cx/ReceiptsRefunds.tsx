@@ -26,7 +26,7 @@ import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {givenBack,oneList,receiptState} from "../../../lib/billing-and-cashier/receipt-state";
 import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
-import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
+import {DepositUses,askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrint} from "./Preview";
@@ -148,7 +148,7 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
    <div className="cx-foot">{no&&<ReceiptQr no={no} kind="DEP"/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
-  {numv(d.appliedMinor)>0&&<Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/>}
+  {numv(d.appliedMinor)>0&&<><Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/><DepositUses w={w} money={f.money} can={flow.can} depositId={id} done={()=>done(w("The deposit is off the bill and free again."))}/></>}
   {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
   <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>

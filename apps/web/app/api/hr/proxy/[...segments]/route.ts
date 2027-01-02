@@ -2,7 +2,7 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
-import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/hr/proxy-policy";
+import {bodyLimit,isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/hr/proxy-policy";
 
 /**
  * Same-origin proxy for the M24 browser screens. It adds the bearer token from the HttpOnly session
@@ -51,7 +51,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   const key=request.headers.get("idempotency-key")||"";
   if(!/^[0-9a-fA-F-]{36}$/.test(key))return send("idempotency_key_required",422);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
-  const read=await readBoundedBody(request,32768);
+  const read=await readBoundedBody(request,bodyLimit(path));
   if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
   body=read.text;
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}

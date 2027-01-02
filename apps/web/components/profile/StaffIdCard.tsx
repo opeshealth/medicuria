@@ -3,7 +3,7 @@
  * The one staff identity card (front and back) used by every profile page that shows it: My profile and the doctor profile.
  * Drawn in 2-doctor.html doctorPage() (waves, chip, seal, face, slot, micro, front, back; lines 1137-1161), styled by
  * staff-id-card.module.css only. Everything printed comes from the signed-in staff record and the hospital profile (name, seal,
- * address, telephone). What no service sends (photo, blood group) shows "Not recorded". When HR has issued the card (V736,
+ * address, telephone). The photo is the one of the staff file (V1590). What no service sends (blood group) shows "Not recorded". When HR has issued the card (V736,
  * GET /me/card), the QR code opens /verify/staff-card with the signed card token (not a credential); otherwise it holds the staff ID.
  */
 import {Building2,Printer,User} from "lucide-react";
@@ -15,6 +15,7 @@ import {printDocument} from "../print/PrintPreview";
 import {drawingOf} from "../print/print-page";
 import {day} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
+import {StaffFace,useStaffPhoto} from "./StaffPhoto";
 import s from "./staff-id-card.module.css";
 import {departmentName,jobTitle} from "../../lib/service-names";
 import {useHospitalName} from "../../lib/hospital-name";
@@ -67,9 +68,11 @@ function Face({label,children}:{label:string;children:React.ReactNode}){
 
 export type IssuedCard={status:string;token:string|null;issuedAt?:string;revokedAt?:string|null};
 /** Front and back faces only (no panel), for pages that wrap the card in their own section. */
-export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[];
+export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued,photoOf}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[];
  /** The card of the person shown, when somebody else prints it. Absent: the signed-in person's own card is read. */
- issued?:IssuedCard}){
+ issued?:IssuedCard;
+ /** The staff file whose photo stands on the card, with `issued`. Absent: the signed-in person's own photo. */
+ photoOf?:string}){
  const t=copy[lang];
  const hospital=useFacilityProfile().values,hospitalName=useHospitalName(lang);
  const staffId=employment.staffId??employment.staffNumber;
@@ -77,6 +80,7 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued}
  useEffect(()=>{if(theirs)return;let live=true;
   fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setOwn(d);}).catch(()=>{});
   return()=>{live=false;};},[theirs]);
+ const {picture}=useStaffPhoto(photoOf??(theirs?undefined:null)),fullName=`${employment.givenName} ${employment.familyName}`;
  const verifyUrl=card?.token&&typeof window!=="undefined"?`${window.location.origin}/verify/staff-card?token=${encodeURIComponent(card.token)}`:null;
  const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(verifyUrl??staffId);q.make();return q.createDataURL(3,2);},[staffId,verifyUrl]);
  const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
@@ -90,7 +94,7 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued}
     <svg className={s.headBg} viewBox="0 0 340 146" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H340V112C260 150 120 96 0 138Z" fill="#0F8B9D"/><path d="M0 0H340V96C250 136 130 78 0 120Z" fill="#104766"/></svg>
     <div className={s.headText}><Building2 aria-hidden="true"/><b>{hName}</b><span>{t.card}</span></div>
    </div>
-   <div className={s.photo} role="img" aria-label={t.photo}><User aria-hidden="true"/><small>{t.photo}</small></div>
+   {picture?<div className={s.photo}><StaffFace picture={picture} name={fullName} initials=""/></div>:<div className={s.photo} role="img" aria-label={t.photo}><User aria-hidden="true"/><small>{t.photo}</small></div>}
    {seal?<img className={s.seal} src={seal} alt=""/>:<DrawnSeal/>}
    <Chip/>
    <div className={s.name}><b>{employment.givenName} {employment.familyName}</b><span>{departmentName(employment.departmentName,lang)||t.notRecorded}</span></div>

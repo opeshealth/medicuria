@@ -147,6 +147,10 @@ A caesarean call opens the theatre request in operations-core and alerts theatre
 
 A dose given for an order that the department supplies from its own stock lowers the stock of that ward's department in operations-core, once per dose, and a correction of the dose writes the opposite line. clinical-core reads `MEDICURIA_M09_STOCK_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m22:dose_use`. While they are not set the events wait and a start-up warning says so; nothing is lost, and the department writes the use by hand on its Department stock page. The installed stack gets the identity from `init/round3-links.sh`.
 
+## M22 medicines of the departments to the pharmacy (M13)
+
+A medicine a department receives lowers the stock of the pharmacy by the same quantity, once, and one it sends back comes back there. operations-core reads `MEDICURIA_M22_PHARMACY_BASE_URL`, `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_AUDIENCE`, `_CELL` and `_FACILITY`. Without the client secret the connection is off; with it and another value missing the service does not start. The service identity holds exactly `pharmacy.department_supply`. While they are not set the events wait and a start-up warning says so; nothing is lost, and everything that waited is told when the connection is made. The installed stack gets the identity from `init/round3-links.sh`.
+
 ## M01 corrected identities and deaths to scheduling (M02)
 
 When the identity of a patient is corrected, the check-in proofs made from it end in scheduling-core; when a death is recorded, the open appointments are cancelled there. clinical-core reads `MEDICURIA_M01_SCHEDULING_ORIGIN`, `_ISSUER`, `_AUDIENCE`, `_SERVICE_ACTOR_ID` and `_TOKEN_DIR` (or `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`). The service identity holds exactly `m02:proof_revoke`. While they are not set the events wait and a start-up warning says so; nothing is lost. The installed stack gets the identity from `init/round3-links.sh`.

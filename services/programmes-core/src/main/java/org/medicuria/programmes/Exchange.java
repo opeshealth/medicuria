@@ -341,7 +341,7 @@ public class Exchange {
     if("REDRIVE".equals(how))redriveable(x);
     db.jdbc.update("UPDATE "+S+"exchange_exceptions SET status='PROPOSED',resolution=?,corrected_source_ref=?,reason=?,proposed_by=?,version=version+1 WHERE id=?",how,q.correctedSourceRef(),why,a.id(),id);
    }else{
-    if(a.id().equals(x.get("proposedBy")))throw new Violation("second_person_required");
+    FacilitySettings.otherPerson(a,x,"proposedBy");
     if("RETURN".equals(q.action()))db.jdbc.update("UPDATE "+S+"exchange_exceptions SET status='OPEN',resolution=NULL,proposed_by=NULL,reason=?,version=version+1 WHERE id=?",why,id);
     else{
      db.jdbc.update("UPDATE "+S+"exchange_exceptions SET status='RESOLVED',approved_by=?,resolved_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),id);

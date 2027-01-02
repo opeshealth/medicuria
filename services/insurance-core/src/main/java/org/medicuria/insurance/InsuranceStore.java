@@ -818,16 +818,22 @@ public class InsuranceStore{
      if(!covered)findings.add(finding("AUTHORIZATION_REQUIRED",sys,code));
     }
    }
+   // More than the insurer agreed to: the hospital chose whether the person is told, or the claim is stopped.
+   String rule=overRule(a);
+   List<Map<String,Object>> warnings="OFF".equals(rule)?List.of():overAgreement(a,lines,authIds,((String)c.get("currency")).trim(),served!=null,Timestamp.from(held));
+   boolean over=!warnings.isEmpty();
+   if("REFUSE".equals(rule)){findings.addAll(warnings);warnings=List.of();}
    String outcome=findings.isEmpty()?"PASS":"FAIL";
-   jdbc.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id) VALUES(?,?,?,?,?,?,?::jsonb,?)",
-    UUID.randomUUID(),a.cell(),a.facility(),claimId,cv,outcome,encode(findings),a.id());
+   List<Map<String,Object>> kept=new ArrayList<>(findings);kept.addAll(warnings);
+   jdbc.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id,over_agreement) VALUES(?,?,?,?,?,?,?::jsonb,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),claimId,cv,outcome,encode(kept),a.id(),over);
    long v=expected;String state="DRAFT";
    if("PASS".equals(outcome)){
     v=expected+1;state="VALIDATED";
     jdbc.update("UPDATE medicuria_insurance.claims SET status='VALIDATED',version=?,validated_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,a.id(),claimId,a.cell(),a.facility());
    }
    event(a,key,"CLAIM",claimId,"DRAFT",state,v,"PASS".equals(outcome)?"validated":"validation_failed");if(alone)decidedAlone(a,key,"CLAIM",claimId,v);
-   Map<String,Object> body=new LinkedHashMap<>();body.put("id",claimId.toString());body.put("status",state);body.put("version",v);body.put("outcome",outcome);body.put("findings",findings);
+   Map<String,Object> body=new LinkedHashMap<>();body.put("id",claimId.toString());body.put("status",state);body.put("version",v);body.put("outcome",outcome);body.put("findings",findings);body.put("warnings",warnings);
    return new Reply(200,body);
   });
  }
@@ -1057,7 +1063,7 @@ public class InsuranceStore{
    // Billing answers before this transaction is committed. The id sent to it belongs to the claim, not to this attempt: when the save fails after
    // billing answered, the next attempt (by anybody) gets the same posting back instead of a second one. A claim settles only once.
    UUID posted=UUID.nameUUIDFromBytes(("m20.settle|"+a.cell()+"|"+a.facility()+"|"+claimId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-   String posting=req(ledger.settleClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),approved,((String)c.get("currency")).trim(),paymentRef,posted),160,"billing_ledger_unavailable");
+   String posting=posted(()->ledger.settleClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),approved,((String)c.get("currency")).trim(),paymentRef,posted));
    jdbc.update("INSERT INTO medicuria_insurance.settlements(id,cell_id,facility_id,claim_id,amount_minor,currency,payment_ref,ledger_posting_ref,settled_by) VALUES(?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,posting,a.id());
    long v=expected+1;
@@ -1065,6 +1071,61 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"ADJUDICATED","SETTLED",v,"settle");return ok(200,claimId,"SETTLED",v);
   });
  }
+
+ /**
+  * Asks billing to post a payment. A key that billing knows with other content means the payment is already in billing, with another reference or amount, and only
+  * the save here is missing: the person is told that, and not that something collided.
+  */
+ private static String posted(java.util.function.Supplier<String> billing){
+  try{return req(billing.get(),160,"billing_ledger_unavailable");}
+  catch(Problem e){throw "billing_ledger_rejected:idempotency_collision".equals(e.code)?new Problem("payment_already_in_billing"):e;}
+ }
+ /** The insurer paid a claim of the insurance desk: the same posting in billing as the Claims page makes. Needs m20:settle. Returns billing's reference. */
+ String settleDeskClaim(Actor a,UUID claimCase,UUID patient,String visit,UUID payer,long amount,String currency,String paymentRef,UUID command){
+  a.require("m20:settle");
+  try{return posted(()->ledger.settleVisit(a.cell(),a.facility(),claimCase,patient,visit,payer.toString(),amount,currency,paymentRef,command));}
+  catch(Problem e){
+   throw switch(e.code){
+    case "billing_ledger_rejected:claim_visit_not_found"->new Problem("claim_visit_not_found");
+    // Billing has less left to pay on this bill than the insurer paid: settled before, paid by the patient, or not issued yet.
+    case "billing_ledger_rejected:settlement_amount_mismatch","billing_ledger_rejected:claim_allocation_not_found"->new Problem("insurer_share_not_on_bill");
+    default->e;
+   };
+  }
+ }
+ /** What happens when a claim asks for more than the insurer agreed to. WARN is the shipped choice (V1321). */
+ static final String OVER_KEY="claim_over_agreement";
+ static final List<String> OVER_CHOICES=List.of("WARN","REFUSE","OFF");
+ String overRule(Actor a){return jdbc.queryForObject("SELECT medicuria_insurance.claim_over_agreement(?,?)",String.class,a.cell(),a.facility());}
+ /**
+  * Compares the lines that the named, valid authorisations cover with what the insurer agreed to: the total amount and the total quantity. Several
+  * authorisations count together. One without a limit, or in another currency, sets none.
+  */
+ private List<Map<String,Object>> overAgreement(Actor a,List<Map<String,Object>> lines,List<String> authorizations,String currency,boolean served,Timestamp held){
+  Map<String,Map<String,Object>> agreed=new LinkedHashMap<>();long amount=0,units=0;
+  for(var l:lines){
+   boolean covered=false;
+   for(String au:new LinkedHashSet<>(authorizations)){
+    var r=jdbc.queryForList("SELECT x.approved_minor,x.limit_units,x.currency FROM medicuria_insurance.authorizations x JOIN medicuria_insurance.authorization_services s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.authorization_id=x.id "+
+     "WHERE x.cell_id=? AND x.facility_id=? AND x.id=?::uuid AND (x.status='APPROVED' OR x.status='EXPIRED' AND ?) AND x.valid_until>? AND s.code_system=? AND s.service_code=?",
+     a.cell(),a.facility(),au,served,held,l.get("codeSystem"),l.get("code"));
+    if(!r.isEmpty()){covered=true;agreed.put(au,r.getFirst());}
+   }
+   if(covered){amount=Math.addExact(amount,((Number)l.get("totalMinor")).longValue());units=Math.addExact(units,((Number)l.get("quantity")).longValue());}
+  }
+  List<Map<String,Object>> out=new ArrayList<>();
+  if(agreed.isEmpty())return out;
+  if(agreed.values().stream().allMatch(x->x.get("approved_minor")!=null&&currency.equals(String.valueOf(x.get("currency")).trim()))){
+   long limit=agreed.values().stream().mapToLong(x->((Number)x.get("approved_minor")).longValue()).sum();
+   if(amount>limit)out.add(over("OVER_AGREED_AMOUNT",amount,limit));
+  }
+  if(agreed.values().stream().allMatch(x->x.get("limit_units")!=null)){
+   long limit=agreed.values().stream().mapToLong(x->((Number)x.get("limit_units")).longValue()).sum();
+   if(units>limit)out.add(over("OVER_AGREED_QUANTITY",units,limit));
+  }
+  return out;
+ }
+ private static Map<String,Object> over(String kind,long claimed,long agreed){Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("claimed",claimed);m.put("agreed",agreed);return m;}
 
  // ---------------------------------------------------------------- write-off of a refused claim (V1286)
  /**

@@ -8,7 +8,8 @@ import {LOST_CODE,sendSave} from "../../lib/answer-lost";
 import {answerLostText} from "../../lib/clinical/server-message";
 import {w13} from "../drawn-work/words13";
 import {plainWords} from "../../lib/surgery-and-theatre/theatre-workflow";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {get,phaseOf,type Phase} from "./theatre-data";
 
@@ -36,15 +37,18 @@ export async function post(path:string,body:Record<string,unknown>):Promise<stri
 export const newCommand=()=>crypto.randomUUID();
 
 /** One read with its phase; reload() reads again after a write. */
-export function useCssd<T>(path:string|null){
+/** live: read again every half minute. A timed read without an answer keeps what is on the page; only a refusal takes it away. */
+export function useCssd<T>(path:string|null,live=false){
  const [phase,setPhase]=useState<Phase>("loading");const [data,setData]=useState<T|null>(null);
- const load=useCallback(async(signal?:AbortSignal)=>{
+ const reading=useRef(0);
+ const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
   if(!path)return;
-  const r=await get<T>(path,signal);
-  if(signal?.aborted)return;
-  if(r.ok){setData(r.data);setPhase("ready");}else setPhase(phaseOf(r.status,r.error));
+  const mine=++reading.current,r=await get<T>(path,signal);
+  if(signal?.aborted||mine!==reading.current)return;
+  if(r.ok){setData(r.data);setPhase("ready");}else if(!quiet||r.status===401||r.status===403)setPhase(phaseOf(r.status,r.error));
  },[path]);
  useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ useAutoRefresh(()=>load(undefined,true),live&&!!path&&phase==="ready");
  return {phase,data,reload:()=>load()};
 }
 

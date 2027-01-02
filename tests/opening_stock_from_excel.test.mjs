@@ -149,4 +149,4 @@ test("the same list saved again is told, and refused by service and PostgreSQL u
 test("the module page says what is written and what is not yet proven",()=>{
  const doc=read("docs/spec/05-modules/stores.md");
  assert.match(doc,/Opening stock from Excel/);assert.match(doc,/V1870/);assert.match(doc,/opening_stock_approvers/);
-});
+});

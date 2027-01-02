@@ -37,7 +37,10 @@ test("the payment settings added on 23 December have their form too",()=>{
 });
 // Some services keep a group of their settings in a file beside FacilitySettings.java.
 const folders=new Map();
-const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>read(dir+"/"+f)).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n"));return folders.get(dir);};
+// The job picks of operations are named by a constant of DecisionJobs; only a constant that stands in a SettingSpec counts as declared.
+const jobKeys=Object.fromEntries([...read("services/operations-core/src/main/java/org/medicuria/operations/api/DecisionJobs.java").matchAll(/\b([A-Z_]+)="([a-z][a-z0-9_]+_jobs)"/g)].map(m=>[m[1],m[2]]));
+const withJobKeys=text=>text.replace(/SettingSpec\.text\(DecisionJobs\.([A-Z_]+)/g,(all,name)=>jobKeys[name]?`SettingSpec.text("${jobKeys[name]}"`:all);
+const declared=file=>{const dir=path.posix.dirname(file);if(!folders.has(dir))folders.set(dir,withJobKeys(readdirSync(new URL("../"+dir,import.meta.url)).filter(f=>f.endsWith(".java")).map(f=>read(dir+"/"+f)).filter(t=>/SettingSpec\.|new Spec\(|class PersonRules /.test(t)).join("\n")));return folders.get(dir);};
 test("a module setting is one its service knows, under a key its table and the browser proxy accept",()=>{
  for(const s of settings.filter(x=>x.web.screen==="module")){
   const {base,key}=s.web.module,file=sourceOf(base);

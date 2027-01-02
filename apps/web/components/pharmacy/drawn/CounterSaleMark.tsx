@@ -3,7 +3,7 @@
  * The mark "sold without a prescription" of one medicine, in the drawer of Drug Information (owner, 2 January 2027). The pharmacy service decides who
  * marks (setting m13.counterSale.markers), refuses a controlled medicine whatever anybody asks, and says whether a second person has to agree.
  */
-import {useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {Check,Info,Lock,ShoppingBasket,Undo2,X} from "lucide-react";
 import {saleError} from "../../counter-sales/counter-sale-words";
 import {refusalDetails} from "../../../lib/pharmacy/counter-sale";
@@ -11,12 +11,42 @@ import {sendSave} from "../../../lib/answer-lost";
 import {uuidV4} from "../../../lib/uuid";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {colleague,useStaffNames} from "../../notes/use-staff-names";
-import {B,Bar,Field,Line,Note,Ok,css,isId,s,useRead,useSay,type Row} from "./kit";
+import {B,Bar,Field,Line,Note,Ok,css,isId,s,useIo,useRead,useSay,type Row} from "./kit";
 
-/** May this person mark medicines? Read once for the page; a refusal or an outage answers no and the button stays away. */
-export function useMayMark():boolean{
- const read=useRead<Row>("counter-sales/medicines");
- return !!read&&read!=="failed"&&read.mayMark===true;
+/** May this person mark medicines, and see which are marked? Read once for the page; a refusal or an outage answers no: the button and the column stay away. */
+export function useMayMark():{mayMark:boolean;maySee:boolean}{
+ const read=useRead<Row>("counter-sales/medicines"),maySee=!!read&&read!=="failed";
+ return {mayMark:maySee&&read.mayMark===true,maySee};
+}
+type Mark="sold"|"waiting"|"no"|"unread";
+/** The marks of the medicines on the screen: the rows of a page ask in the same moment and become one read by code. `tick` grows after a mark, and the rows ask again. */
+export function useSoldMarks(tick:number):{ask:(id:string)=>void;of:(id:string)=>Mark|undefined}{
+ const {get}=useIo();const [marks,setMarks]=useState<ReadonlyMap<string,Mark>>(new Map());
+ const ask=useMemo(()=>{
+  const asked=new Set<string>();let next:string[]=[];
+  const read=async()=>{
+   const ids=next.slice(0,100);next=next.slice(100);if(next.length)setTimeout(()=>void read(),0);
+   let items:Row[]|null=null;
+   try{const r=await get<Row>("counter-sales/medicines?"+new URLSearchParams({codes:ids.join(",")}).toString());items=Array.isArray(r?.items)?r.items as Row[]:null;}catch{items=null;}
+   setMarks(old=>{const now=new Map(old);
+    for(const id of ids){const m=items?entryOf({items},id):undefined;now.set(id,!items?"unread":m?.sold===true?"sold":m?.waiting?"waiting":"no");}
+    return now;});
+  };
+  return (id:string)=>{
+   if(asked.has(id)||!/^[A-Z0-9_.-]{1,80}$/.test(id))return;
+   asked.add(id);next.push(id);if(next.length===1)setTimeout(()=>void read(),0);
+  };
+  // A new tick makes a new asker, so that every row on the screen asks again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[get,tick]);
+ return {ask,of:id=>marks.get(id)};
+}
+/** One medicine of the list: sold without a prescription, waiting for a second person, or not. */
+export function SoldMark({id,marks}:{id:string;marks:ReturnType<typeof useSoldMarks>}){
+ const {say}=useSay(),{ask}=marks,mark=marks.of(id);
+ useEffect(()=>{ask(id);},[ask,id]);
+ return mark==="sold"?<b>{say("Yes","Oui")}</b>:mark==="waiting"?<>{say("Waits for a second person","Attend une seconde personne")}</>:mark==="no"?<>{say("No","Non")}</>
+  :<span title={mark==="unread"?say("The marks could not be read","Désignations impossibles à lire"):undefined}>—</span>;
 }
 /** What the service says about one medicine: its own entry, never another one whose name holds the same letters. */
 const entryOf=(read:Row,id:string)=>(Array.isArray(read.items)?read.items as Row[]:[]).find(x=>[s(x.productCode),s(x.code)].some(c=>c.toUpperCase()===id.toUpperCase()));

@@ -37,6 +37,8 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
  static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated",VERIFIED="imaging.report_verified",AMENDED="imaging.report_amended",
   RETURNED="imaging.order_returned",REVIEWED="imaging.screening_reviewed",ARRIVAL_REVIEWED="imaging.arrival_screening_reviewed",PRICE="imaging.price_change_requested",UNREPORTED="imaging.images_unreported",MACHINE_FAULT="imaging.machine_fault",WITHDRAWN="imaging.report_returned";
+ /** A corrected report, when the patient was given the earlier one (V1692). */
+ private static final String HOLDS_OLDER="The patient holds the earlier report. Open your results inbox to read the corrected one and tell the patient. / Le patient détient l’ancien compte rendu. Ouvrez vos résultats pour lire la version corrigée et prévenez le patient.";
  private static final Set<String> REPORTS=Set.of(VERIFIED,AMENDED),SENT_BACK=Set.of(RETURNED,REVIEWED,ARRIVAL_REVIEWED);
  /** Older news is not announced: it is still on the doctor's lists. */
  private static final String FRESH="now()-interval '1 day'";
@@ -77,7 +79,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
    case VERIFIED,AMENDED->{
     to=UUID.fromString(String.valueOf(payload.get("requestingClinicianId"))).toString();
     title=AMENDED.equals(type)?"Imaging report corrected / Compte rendu d’imagerie corrigé":"Imaging report ready / Compte rendu d’imagerie prêt";
-    return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,"body","Open your results inbox to read it. / Ouvrez vos résultats pour le lire.","severity",AMENDED.equals(type)?"HIGH":"MEDIUM","locale","en",
+    return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,"body",Boolean.TRUE.equals(payload.get("patientHoldsOlderReport"))?HOLDS_OLDER:"Open your results inbox to read it. / Ouvrez vos résultats pour le lire.","severity",AMENDED.equals(type)?"HIGH":"MEDIUM","locale","en",
      "link",DOCTOR_PAGE+UUID.fromString(String.valueOf(payload.get("requestId"))));
    }
    case RETURNED,REVIEWED,ARRIVAL_REVIEWED->{

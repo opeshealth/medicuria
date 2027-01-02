@@ -723,6 +723,7 @@
     "m12.workflow.scanAfterArrival": "scanAfterArrival",
     "m12.workflow.arrivalQuestionsRequired": "arrivalQuestionsRequired",
     "m12.acquisition.machineRequired": "machineRequired",
+    "m12.workflow.mriImplantNoteRequired": "mriImplantNoteRequired",
     "m12.display.dateLocale": "dateLocale",
     "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes",
     "m12.workflow.unreportedLookBackDays": "unreportedLookBackDays",
@@ -775,6 +776,12 @@
       "name": "machineRequired",
       "labelEn": "The machine used must be named when a scan is recorded",
       "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+      "type": "boolean"
+     },
+     {
+      "name": "mriImplantNoteRequired",
+      "labelEn": "An implant or metal is cleared for an MRI only with a note that says why",
+      "labelFr": "Un implant ou du métal n’est accepté pour une IRM qu’avec une note qui dit pourquoi",
       "type": "boolean"
      },
      {
@@ -3588,6 +3595,7 @@
     "m13.openingStock.maxRows",
     "m13.openingStock.maxFileKb",
     "m13.openingStock.expiredAllowed",
+    "m13.openingStock.sameLineOnce",
     "m13.secondPerson.stockJobs",
     "m13.secondPerson.settingsJobs",
     "m13.secondPerson.problemsJobs",
@@ -3600,7 +3608,10 @@
     "m13.counterSale.payFirst",
     "m13.counterSale.nameRequired",
     "m13.counterSale.maxQuantity",
-    "m13.counterSale.expiryHours"
+    "m13.counterSale.expiryHours",
+    "m13.counterSale.returnsOn",
+    "m13.counterSale.returnDays",
+    "m13.counterSale.returnJobs"
    ],
    "file": "apps/web/components/pharmacy/PharmacySettings.tsx",
    "text": "config/"
@@ -3854,6 +3865,10 @@
   "m40.server.memoryLimits": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_MEMORY_LIMITS, when the services are started.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
+  },
+  "m40.server.nightFreeSpaceGb": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_BACKUP_MIN_FREE_GB. It applies the next night.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_BACKUP_MIN_FREE_GB. Il s’applique la nuit suivante."
   }
  },
  "safetyWhenOn": [

@@ -3174,14 +3174,6 @@
    "reason": "Longest reporting period of the statistics contract v1 (366 days, a leap year); the same bound in every service and in the web proxy."
   },
   {
-   "file": "apps/web/lib/statistics/rma-template.draft.json",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 6,
-   "category": "example_text",
-   "reason": "Draft, non-official RMA layout shipped for configuration; the hospital's assigned report form (report-forms settings) replaces it, currency rows included."
-  },
-  {
    "file": "apps/web/lib/synthetic-preview/backend.mjs",
    "kind": "currency",
    "text": "INR",
@@ -6540,6 +6532,22 @@
    "count": 1,
    "category": "never_setting",
    "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1590__m24_staff_photo.sql",
+   "kind": "second_person",
+   "text": "decided_by<>uploaded_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a photo the person added waits for Human Resources is the setting staff_photo_needs_confirmation, read by the service and by the trigger staff_photo_guard (V1590). Nobody ever confirms their own photo (AGENTS.md section 5)."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffPhotoService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"decider_is_subject\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a photo the person added waits for Human Resources is the setting staff_photo_needs_confirmation, read by the service and by the trigger staff_photo_guard (V1590). Nobody ever confirms their own photo (AGENTS.md section 5)."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",

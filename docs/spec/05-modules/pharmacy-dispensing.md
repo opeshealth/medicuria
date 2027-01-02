@@ -35,7 +35,8 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 - A file without an error is sent in and waits for a leader the hospital picked (`m13.openingStock.approvers`, head pharmacist as shipped). When it is applied, every line becomes a batch and an approved receipt (reason `OPENING_STOCK`) in the pharmacy's own stock register, asked by the person who sent the file and approved by the person who applied it, all in one transaction with one audit record. The same file is applied once.
 - The person who sent a file applies it alone only where the hospital lets one person approve stock changes (`m13.secondPerson.stock` off) and the file holds no controlled medicine. A file with a controlled medicine always needs the second person: its lines stand in the controlled register with both names.
 - Sale without a prescription (owner, 2 January 2027; written, not compiled or checked): a pharmacist marks a medicine as "sold without a prescription", with a reason. A controlled medicine can never be marked or sold this way. A person who is not a patient then buys it at the counter: the pharmacy writes the sale (name and phone optional), billing makes the bill, the cashier takes the money and the pharmacy hands the medicine over. Only then does the stock go down, from the batch that expires first.
-- A counter sale takes whole quantities only, from batches in date and not in quarantine, and counts what other open sales hold. It makes no reservation against prescriptions: a prescription goes first, and a sale that can no longer be filled is given back at the cashier. A sale nobody paid ends by itself after the hospital's delay, when somebody next opens the counter sales. It is cancelled with a reason before hand-over; a medicine already handed over is not taken back here.
+- A counter sale takes whole quantities only, from batches in date and not in quarantine, and counts what other open sales hold. It makes no reservation against prescriptions: a prescription goes first, and a sale that can no longer be filled is given back at the cashier. A sale nobody paid ends by itself after the hospital's delay, when somebody next opens the counter sales. It is cancelled with a reason before hand-over.
+- After the hand-over a whole line or a part of it can come back within the days the hospital allows, with a reason. It goes to quarantine, never to the shelf. The cashier gives the money back with the refund of the bill; the pharmacy neither makes nor asks for that refund.
 - A sale ends only after its bill is cancelled at billing. Where the hospital wants a second person for that cancellation, the sale stays open, holds its stock and can still be paid until the bill is cancelled; the next read then closes it. Billing is asked at every hand-over: nothing leaves the pharmacy on a cancelled bill or while billing does not answer.
 - If the answer of billing is lost, pressing again or reading the sale repairs it; the sale's own number keeps it to one bill.
 - If the reply to a release is lost, the medicine is not given twice: the case goes to reconciliation.
@@ -86,6 +87,7 @@ Other pages in the menus: Inventory, Request medicines from the store, Request o
 | `m13.openingStock.maxRows` | Most filled lines in one opening stock file | `5000` | on a page |
 | `m13.openingStock.maxFileKb` | Largest opening stock file, in kilobytes | `2048` | on a page |
 | `m13.openingStock.expiredAllowed` | An opening stock file may hold expired batches | off | on a page |
+| `m13.openingStock.sameLineOnce` | A batch and place is loaded from an opening stock file only once | on | on a page |
 | `m13.secondPerson.stockJobs` | Jobs that may be the second person for stock changes | empty: whoever holds the approving right | on a page |
 | `m13.secondPerson.settingsJobs` | The same for rules and lists | empty | on a page |
 | `m13.secondPerson.problemsJobs` | The same for problems and open supplies | empty | on a page |
@@ -99,14 +101,17 @@ Other pages in the menus: Inventory, Request medicines from the store, Request o
 | `m13.counterSale.maxQuantity` | Most of one medicine in a sale | `10` | on a page |
 | `m13.counterSale.nameRequired` | The customer's name is needed | off | on a page |
 | `m13.counterSale.expiryHours` | Hours before an unpaid sale ends | `24` | on a page |
+| `m13.counterSale.returnsOn` | The pharmacy takes back what it sold at the counter | on | on a page |
+| `m13.counterSale.returnDays` | Days in which a sale may come back | `7` | on a page |
+| `m13.counterSale.returnJobs` | Jobs that take a sale back | empty: the jobs that sell | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: pharmacy-core. Contract: 6 files, 113 operations.
+- Service: pharmacy-core. Contract: 6 files, 124 operations.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (37, in the database of pharmacy-core, schema `medicuria_pharmacy`): every table.
+- Tables (49, in the database of pharmacy-core, schema `medicuria_pharmacy`): every table.
 - Sends: own outbox, read by nobody yet.
 - Receives: medication orders and stops from M08 (worker m13-feed-relay); payment state asked from M19; release asked from M08. A refused prescription is reported to M08, once per refusal, and its prescriber gets a message (needs the connection `MEDICURIA_M13_REFUSALS_*`).
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
@@ -136,8 +141,8 @@ How settings work: [configuration](../04-configuration.md).
 - Paying first needs a price for each medicine. Without one the hand-over waits.
 - Written after the code audit of 28 December 2026 and not yet checked on the demo: “Dispense all” prints every label in one print job; a prescription held for payment is not offered as the next one; the medicine of a change is found by typing; the dispensing report of yesterday or another day (`GET reports/summary/day/{day}`, Java not compiled); the hand-overs file in the language of the page.
 - Written 2 January 2027, not compiled, not run and not seen in a browser: the jobs of the second person (`m13.secondPerson.*Jobs`, pharmacy V1585), any job of the catalogue as approver of an opening stock file, the built-in reason `OPENING_STOCK` for such a file (V1584, no list has to be changed), and the sale without a prescription (V1586, `CounterSaleService`). A picked job comes from the sign-in token (`medicuria_jobs`); without it the service derives the job from the person's rights, as before. A picked person still needs one right in the pharmacy to get a pharmacy session, and `pharmacy.read` to see the list of problems.
-- Counter sale, the pages (2 January 2027): written, not opened in a browser. A medicine is marked in Drug Information ("Without a prescription"); the sale is made, handed over, cancelled and its slip printed at `/workforce/pharmacy/counter-sales`. The list shows no mark per medicine, because the service answers 50 medicines at a time: the mark is read when the medicine is opened.
-- Counter sale, known limits: a return after hand-over is not built; a counter sale is not counted in the statistics line "consumption", only in the closing stock; each marked medicine needs a price in billing, or the sale is refused with the names of the medicines without one.
+- Counter sale, the pages (2 January 2027): written, not opened in a browser. A medicine is marked in Drug Information ("Without a prescription"); the sale is made, handed over, cancelled and its slip printed at `/workforce/pharmacy/counter-sales`. The list of Drug Information shows which medicines are marked. The search looks in every sale and is sent as a body, so that no name or phone stands in an address. Returns (V1586) and the check that an opening stock file does not load a batch and place twice (V1587) are written, not compiled or run.
+- Counter sale, known limits: the batch that came back is not asked for, so a return is booked on the batches that were given, the one that expires last first; with payment first switched off, a cancellation and a hand-over in the same second can leave a handed-over sale without a bill; a counter sale is not counted in the statistics line "consumption", only in the closing stock; each marked medicine needs a price in billing, or the sale is refused with the names of the medicines without one.
 - Automatic tests use invented data; they are not hospital approval.
 
 ## For developers

@@ -75,7 +75,7 @@ test("the task screens are drawn as the drawing's pages: white page card, drawn 
  const src=read("apps/web/components/pharmacy/PharmacyWorkbench.tsx"),css=read("apps/web/components/pharmacy/pharmacy-drawn.module.css");
  assert.match(src,/<section className=\{styles\.root\+\(detail\?"":" "\+drawn\.page\)\}/,"the screen is the drawing's page card");
  assert.match(css,/\.page\.page\{background:var\(--surface\);border:1px solid var\(--border\);border-radius:10px;padding:20px 24px/);
- assert.match(css,/\.b\.b\.b\.b,[^{]*\{height:36px;min-height:0;padding:0 14px;border:1px solid var\(--border-strong\);border-radius:7px;font-size:13px;font-weight:600/,"the drawing's .b");
+ assert.match(css,/\.b\.b\.b\.b,[^{]*\{height:var\(--control-height\);min-height:0;padding:0 14px;border:1px solid var\(--border-strong\);border-radius:var\(--radius-control\);font-size:13px;font-weight:600/,"the drawing's .b at the one button height and radius (docs/spec/styling.md)");
  assert.match(css,/\.page\.page td \.b\.b\.b\.b\{height:32px\}/,"row controls 32px");
  assert.match(css,/th\{text-align:left;background:var\(--surface-subtle\);padding:10px;font-size:12\.5px/,"the drawing's table head");
  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/#[0-9a-fA-F]{3,8}\b|shadow|gradient/i);

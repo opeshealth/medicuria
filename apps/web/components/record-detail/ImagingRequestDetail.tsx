@@ -26,6 +26,7 @@ import {FormButton} from "../imaging-drawn/DrawnExtras";
 import {RepeatForm} from "../imaging-drawn/ImagingDrawnForms";
 import {StudyRecordParts} from "../imaging-drawn/ReportKit";
 import {STATUS,STATUS_TONE,T,type Drawn} from "../imaging-drawn/imaging-drawn-text";
+import {holdsOlderReport,olderReportWords,type ReportHeld} from "../../lib/imaging/report-held";
 import {Facts,RecordPage,RecordPatient,Related,Timeline,detailCss,readJson,rows,s,useDetailText,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
 const TEXT={
@@ -112,6 +113,7 @@ export function ImagingRequestDetail({requestId}:{requestId:string}){
     {label:x.missed,value:s(order.noShowCount),hidden:!order.noShowCount},
     {label:x.arrived,value:when(r.arrivedAt),hidden:!r.arrivedAt},
     {label:x.released,value:[when(r.releasedAt),stateLabel(r.releasedToCode,lang),s(r.releaseCollectorName)].filter(Boolean).join(" · "),hidden:!r.releasedAt},
+    {label:x.reports,value:<strong>{olderReportWords(r as ReportHeld,lang==="fr")}</strong>,hidden:!holdsOlderReport(r as ReportHeld)},
     {label:x.cancelled,value:r.cancelledAt?when(r.cancelledAt):"",hidden:!r.cancelledAt},
    ]}/>
    <Panel title={x.bookings}>

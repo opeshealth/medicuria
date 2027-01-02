@@ -109,14 +109,16 @@ public final class M14CssdService {
  }
 
  // ---------------------------------------------------------------- reads
- public Map<String,Object> listSets(Actor a,String state,Integer limit){
-  a.require("m14:read");
+ public Map<String,Object> listSets(Actor a,String state,Integer limit){return listSets(a,state,limit,null);}
+ /** offset pages past the first page, so a packed or sterile set is never missing from a choice (invalid_offset otherwise). */
+ public Map<String,Object> listSets(Actor a,String state,Integer limit,Integer offset){
+  a.require("m14:read");int o=M14CssdRules.offset(offset);
   if(state!=null&&!M14CssdRules.SET_STATES.contains(state))throw new WorkflowViolation("invalid_state");
   int n=M14CssdRules.limit(limit);
   readZone(a);
   return store.scoped(a,()->{
-   var items=state==null?rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? ORDER BY code LIMIT ?",a.cell(),a.facility(),n)
-    :rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND state=? ORDER BY code LIMIT ?",a.cell(),a.facility(),state,n);
+   var items=state==null?rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? ORDER BY code,set_id LIMIT ? OFFSET ?",a.cell(),a.facility(),n,o)
+    :rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND state=? ORDER BY code,set_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,n,o);
    return Map.of("items",items,"today",today(a).toString());
   });
  }

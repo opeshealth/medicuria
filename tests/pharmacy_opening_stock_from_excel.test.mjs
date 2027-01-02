@@ -61,9 +61,10 @@ test("the contract names the eight routes, and the web door lets exactly them th
  assert.match(door,/opsCheckCsrf/);assert.match(door,/idempotency_key_required/);
 });
 
-test("the four settings are registered under their topic and reach the control panel; the second person is the pharmacy's existing rule",()=>{
+test("the five settings are registered under their topic and reach the control panel; the second person is the pharmacy's existing rule",()=>{
  const all=JSON.parse(read("registers/facility-settings.d/pharmacy-opening-stock.json")),by=Object.fromEntries(all.map(s=>[s.key,s]));
- assert.deepEqual(Object.keys(by).sort(),["m13.openingStock.approvers","m13.openingStock.expiredAllowed","m13.openingStock.maxFileKb","m13.openingStock.maxRows"]);
+ assert.deepEqual(Object.keys(by).sort(),["m13.openingStock.approvers","m13.openingStock.expiredAllowed","m13.openingStock.maxFileKb","m13.openingStock.maxRows","m13.openingStock.sameLineOnce"]);
+ assert.equal(by["m13.openingStock.sameLineOnce"].default,true);assert.match(service,/SAME_LINE_ONCE="OPENING_STOCK_SAME_LINE_ONCE"/);
  assert.deepEqual(by["m13.openingStock.approvers"].default,["HEAD_PHARMACIST"]);assert.equal(by["m13.openingStock.maxRows"].default,5000);
  assert.equal(by["m13.openingStock.maxFileKb"].default,2048);assert.equal(by["m13.openingStock.expiredAllowed"].default,false);
  for(const s of all){assert.equal(s.module,"M13");assert.equal(s.ownerService,"pharmacy-core");assert.ok(s.labelFr&&s.helpFr&&s.basis,s.key);}
@@ -101,6 +102,12 @@ test("the page says every answer in English and French, and holds no rule of its
  const route=read("apps/web/app/workforce/pharmacy/opening-stock/page.tsx");
  assert.match(route,/statuses\.M13/);assert.match(route,/bilingualTitle\("Opening stock of medicines · Medicuria","Stock d’ouverture des médicaments · Medicuria"\)/);
  assert.match(read("apps/web/components/print-lists/lists/pharmacy.ts"),/id:"pharmacy-opening-stock-import"[^\n]*signs:true,carries:\["importId"\]/);
+});
+
+test("a batch and place an earlier file loaded is refused by the service and by PostgreSQL, and the page says so",()=>{
+ const once=read("services/pharmacy-core/db/migration/V1587__m13_opening_stock_line_loaded_once.sql");
+ assert.match(once,/OPENING_STOCK_SAME_LINE_ONCE/);assert.match(service,/"opening_stock_loaded_before"/);assert.match(once,/CREATE TRIGGER opening_imports_once/);
+ assert.match(service,/"linesLoadedBefore",c\.linesLoadedBefore\(\)/);assert.match(page,/w\.loadedBefore\(check\.linesLoadedBefore\)/);
 });
 
 test("the general stores' page sends medicines to the pharmacy's page",()=>{

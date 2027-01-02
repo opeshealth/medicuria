@@ -21,6 +21,8 @@ import {col} from "../../../lib/hr/people/model";
 import {icon} from "./icons";
 import {exportCsv,fmtDate,useOrg} from "./lists";
 import styles from "./people.module.css";
+import {StaffPhotosWaiting} from "../../profile/StaffPhoto";
+import {smallPhotos} from "../../../lib/hr/staff-photo";
 import {PrintListLink} from "../../print-lists/PrintListLink";
 import {departmentName,jobTitle} from "../../../lib/service-names";
 
@@ -38,6 +40,9 @@ export function StaffRegister(){
   const id=setTimeout(()=>void loadStaffPage({q,departmentId:dept,status,page,size:10},c.signal).then(r=>{if(c.signal.aborted)return;setState(r.ok?{phase:"ready",data:r.data}:{phase:"failed",failure:r});}),q?250:0);
   return()=>{clearTimeout(id);c.abort();};
  },[q,dept,status,page,tick]);
+ const [faces,setFaces]=useState<Record<string,string>>({});
+ const shown=(state.data?.items??[]).map(r=>r.id).join(",");
+ useEffect(()=>{const c=new AbortController();void smallPhotos(shown?shown.split(","):[],c.signal).then(r=>{if(!c.signal.aborted)setFaces(r);});return()=>c.abort();},[shown]);
  const rows=(state.data?.items??[]).filter(r=>!job||r.positionTitle===job);
  const jobs=useMemo(()=>[...new Set((state.data?.items??[]).map(r=>r.positionTitle).filter(Boolean))],[state.data]);
  const canAdd=role==="officer"||role==="manager";
@@ -68,6 +73,7 @@ export function StaffRegister(){
   {numbers&&<IdentityImport onClose={()=>setNumbers(false)}/>}
   {hires&&<HireDates onClose={()=>{setHires(false);setTick(x=>x+1);}}/>}
   {adding&&<DepartmentRoleDialog departmentId={dept} onClose={()=>setAdding(false)} onSaved={()=>setTick(x=>x+1)}/>}
+  {(p.caps.can(M24.staffManage)===true||p.caps.can(M24.staffApprove)===true)&&<StaffPhotosWaiting lang={lang} hrefOf={HR_PATH.file}/>}
   {state.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{state.failure?.kind==="forbidden"?t("Your job cannot read the staff register.","Votre poste ne peut pas lire le registre du personnel."):state.failure?.kind==="unauthorized"?t("Sign in again to read the register.","Reconnectez-vous pour lire le registre."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={()=>setTick(x=>x+1)}>{t("Try again","Réessayer")}</button></div>}
   <div className="listtools">
    {canAdd&&p.caps.can(M24.staffManage)===true&&<Btn label={t("Import identity numbers","Importer les numéros d’identité")} icon={FileUp} onClick={()=>setNumbers(true)}/>}
@@ -82,7 +88,7 @@ export function StaffRegister(){
      <DwSelect label={t("Job","Poste")} value={job} onChange={setJob}><option value="">{t("All","Tous")}</option>{jobs.map(j=><option key={j} value={j}>{jobTitle(j,lang)}</option>)}</DwSelect></>}/>
    {state.phase==="loading"&&!state.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:rows.length?
     <DwTable cols={header} keys={rows.map(r=>r.id)} label={t("Staff register","Registre du personnel")}
-     rows={rows.map(r=>[<DwWho key="w" name={`${r.givenName} ${r.familyName}`} sub={idOf(r)} onOpen={()=>router.push(HR_PATH.file(r.id))}/>,deptName(r.departmentCode),hired(r),
+     rows={rows.map(r=>[<DwWho key="w" name={`${r.givenName} ${r.familyName}`} sub={idOf(r)} photo={faces[r.id]} onOpen={()=>router.push(HR_PATH.file(r.id))}/>,deptName(r.departmentCode),hired(r),
       <Pill key="s" tone={STAFF_STATUS[r.status]?.tone??"n"}>{statusLabel(r.status)}</Pill>,<Btn key="o" label={t("Open file","Ouvrir le dossier")} icon={icon("Eye")} href={HR_PATH.file(r.id)}/>])}/>:
     <DwEmpty>{t("Nothing here.","Rien ici.")}</DwEmpty>}
    <DwPages page={page} size={10} total={state.data?.total??0} onPage={setPage} previous={t("Previous","Précédent")} next={t("Next","Suivant")}/>

@@ -11,3 +11,5 @@ MedicineCodesPgIntegrationTest
 MergeCheckPgIntegrationTest
 ReviewCancelPgIntegrationTest
 MedicineOpeningPgIntegrationTest
+CounterSalePgIntegrationTest
+SecondPersonJobsPgIntegrationTest

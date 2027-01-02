@@ -62,14 +62,29 @@ final class DecisionNotices {
  static String pageOf(Job job,UUID request,String link){
   return job!=Job.DIRECTOR?link:"/workforce/hr/approval"+(request==null?"":"/"+request);
  }
- /** Tells the jobs that may decide it that the request waits. */
- static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
-  for(Job j:jobs)write(db,a,cmd,null,j,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ /** The director's decisions that Human Resources ask for, by the codes of who stands in for the director (services/identity/db/director_stand_in_v1.sql). */
+ static final String STAFF_CHANGES="STAFF_CHANGES",LEAVE="LEAVE",RECRUITMENT="RECRUITMENT",PAYROLL="PAYROLL";
+ /** Tells the jobs that may decide it that the request waits. Whoever stands in for the director is not told: it is not one of the decisions they can be given. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){ask(db,a,cmd,what,request,link,jobs,null);}
+ /** The same; {@code decision}: whoever stands in for the director for exactly this decision is told with them. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs,String decision){
+  for(Job j:jobs)write(db,a,cmd,null,j,j==Job.DIRECTOR?decision:null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ }
+ /** What payroll prepares in numbers: one notice a day for each kind, however many are asked, or fifty bonuses would be fifty messages. */
+ static final Matter PAY_CHANGES=new Matter("Pay changes","Changements de paie",false),PAY_GRADES=new Matter("Salary grades","Grades de salaire",false),
+  GRADES_OF_PEOPLE=new Matter("Grades of staff","Grades du personnel",false),BANK_FORMATS=new Matter("Bank file formats","Formats de fichier bancaire",false),
+  ALLOWANCES=new Matter("Allowances","Indemnités",true),OVERTIME_RATES=new Matter("Overtime rates","Taux des heures supplémentaires",false);
+ /** Tells the director once a day that something of this kind waits; the page lists them all. The day is the hospital's. */
+ static void askOnceADay(Db db,Actor a,Matter kind,String decision){
+  UUID id=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+LocalDate.ofInstant(db.clock.instant(),db.zone())+"|waits|"+kind.en()).getBytes(StandardCharsets.UTF_8));
+  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,NULL,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+   id,a.cell(),a.facility(),Job.DIRECTOR.code,decision,a.id(),ASK_EN+kind.en()+" / "+ASK_FR+kind.fr(),
+   "Open the page to read what waits and decide. You get this message once a day."+OR+"Ouvrez la page pour lire ce qui attend et décider. Vous recevez ce message une fois par jour.",pageOf(Job.DIRECTOR,null,null));
  }
  static final Matter RUN_CHECK=new Matter("Payroll run to check before its approval","Paie à contrôler avant son approbation",true);
  /** The check of a 3-step run. It opens the run itself: the approvals list holds a run only after its check. The words say what the check costs. */
  static void askCheck(Db db,Actor a,UUID cmd,UUID run){
-  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
+  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,j==Job.DIRECTOR?PAYROLL:null,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
    "Whoever checks it cannot approve it afterwards: another person does."+OR+"La personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
  }
  /** The same for one person: the head of the department, whose post is a relationship and not a job. */
@@ -96,10 +111,11 @@ final class DecisionNotices {
   write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
    "Requests that wait are decided by the director again."+OR+"Les demandes en attente sont de nouveau décidées par le directeur.","/workforce/my-profile");
  }
- private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
+ private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){write(db,a,cmd,person,job,null,title,body,link);}
+ private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String decision,String title,String body,String link){
   // the same command, receiver and matter always give the same id, which is also the command id at the notification service
   UUID id=UUID.nameUUIDFromBytes((cmd+"|notice|"+(person==null?job.code:person)+"|"+title).getBytes(StandardCharsets.UTF_8));
-  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decided_by,title,body,link) VALUES (?,?,?,?,?,?,?,?,?)",
-   id,a.cell(),a.facility(),person,job==null?null:job.code,a.id(),title,body,link);
+  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,?,?,?,?,?,?,?)",
+   id,a.cell(),a.facility(),person,job==null?null:job.code,decision,a.id(),title,body,link);
  }
 }

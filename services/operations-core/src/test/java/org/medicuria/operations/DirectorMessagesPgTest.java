@@ -159,14 +159,32 @@ final class DirectorMessagesPgTest {
   m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
   assertEquals(2,m37.inbox(as(it,"m37:inbox"),null,null,50).size());
  }
- /** A message to the hospital director also reaches whoever stands in, once, and nobody else. */
- @Test void whoStandsInReceivesWhatIsForTheDirector(){
-  ready();UUID standIn=UUID.randomUUID(),other=UUID.randomUUID();
-  staff(director,"JOB_HOSPITAL_DIRECTOR");staff(standIn,"JOB_STAND_IN_DIRECTOR");staff(other,"JOB_DOCTOR");
-  m37.tellManagement(as(second,"m37:inbox"),"GOV",UUID.randomUUID(),"Synthetic request","Synthetic");
+ /** Whoever stands in is told of the decisions they were given, with the director, and of nothing else that is for the director. */
+ @Test void whoStandsInReceivesOnlyWhatTheyDecide(){
+  ready();UUID leave=UUID.randomUUID(),rules=UUID.randomUUID(),other=UUID.randomUUID();
+  staff(director,"JOB_HOSPITAL_DIRECTOR");staff(leave,"JOB_STAND_IN_LEAVE");staff(rules,"JOB_STAND_IN_HOSPITAL_RULES");staff(other,"JOB_DOCTOR");
+  java.util.function.ToIntFunction<UUID> got=who->{m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),20);return m37.inbox(as(who,"m37:inbox"),null,null,50).size();};
+  m37.tellManagement(as(second,"m37:inbox"),"GOV",UUID.randomUUID(),"Synthetic fault","Synthetic");
+  m37.compose(as(second,"m37:create"),UUID.randomUUID(),"role:JOB_HOSPITAL_DIRECTOR","For the director alone","Synthetic","MEDIUM","en");
+  assertEquals(2,got.applyAsInt(director));assertEquals(0,got.applyAsInt(leave));assertEquals(0,got.applyAsInt(rules));
+  m37.compose(as(second,"m37:create"),UUID.randomUUID(),"role:JOB_STAND_IN_LEAVE","Leave waits","Synthetic","MEDIUM","en");
+  assertEquals(3,got.applyAsInt(director));assertEquals(1,got.applyAsInt(leave));assertEquals(0,got.applyAsInt(rules));
+  UUID command=UUID.randomUUID();
+  for(int i=0;i<2;i++)m37.tellManagement(as(second,"m37:inbox"),"M29",command,"A change of the settings waits","Synthetic");
+  assertEquals(4,got.applyAsInt(director));assertEquals(1,got.applyAsInt(leave));assertEquals(1,got.applyAsInt(rules));
+  assertEquals(0,got.applyAsInt(other));
+ }
+ /** Nobody stands in for it: the message is the director's, and never waits for a stand-in who does not exist. Nobody is the director: the stand-in is told. */
+ @Test void aDecisionReachesTheDirectorWithoutAStandInAndTheStandInWithoutADirector(){
+  ready();UUID standIn=UUID.randomUUID();staff(director,"JOB_HOSPITAL_DIRECTOR");
+  m37.compose(as(second,"m37:create"),UUID.randomUUID(),"role:JOB_STAND_IN_PAYROLL","Payroll waits","Synthetic","MEDIUM","en");
+  m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
+  assertEquals(1,m37.inbox(as(director,"m37:inbox"),null,null,50).size());
+  staff(standIn,"JOB_STAND_IN_PURCHASES");
+  admin().update("UPDATE medicuria_operations.staff_job_holders SET ends_at=now()-interval '1 minute' WHERE actor_id=?",director);
+  m37.compose(as(second,"m37:create"),UUID.randomUUID(),"role:JOB_STAND_IN_PURCHASES","Purchase waits","Synthetic","MEDIUM","en");
   m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
   assertEquals(1,m37.inbox(as(standIn,"m37:inbox"),null,null,50).size());
-  assertEquals(0,m37.inbox(as(other,"m37:inbox"),null,null,50).size());
  }
  @Test void theAccountIsReadByItsOwnRightAndAddedUpPerCurrency(){
   ready();

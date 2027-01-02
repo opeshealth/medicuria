@@ -148,13 +148,13 @@ const W:Record<string,[string,string]>={
  record:["Record","Enregistrer"],voidIt:["Void","Annuler"],product:["Approved product code","Code de produit approuvé"],quantity:["Quantity given","Quantité donnée"],unit:["Unit","Unité"],
  notDeliveredReason:["Reason code when not delivered","Code du motif si non donné"],deliveredAt:["Given at","Donné le"],
  policyVersion:["Policy version","Version de la politique"],episode:["Obstetric episode reference","Référence de l'épisode obstétrical"],round:["Campaign round","Tournée de campagne"],
- synthetic:["Not about a real patient","Ne concerne pas un vrai patient"],indicatorsBlocked:["Programme indicators are not shown: their definitions are not approved yet and the analytics projection is not available yet.","Les indicateurs du programme ne s'affichent pas : leurs définitions ne sont pas encore approuvées et la projection d'analyse n'est pas encore disponible."],
+ synthetic:["Not about a real patient","Ne concerne pas un vrai patient"],indicatorsBlocked:["Programme indicators are not shown: their definitions are not approved yet and their figures are not prepared yet.","Les indicateurs du programme ne s'affichent pas : leurs définitions ne sont pas encore approuvées et leurs chiffres ne sont pas encore préparés."],
  scheme:["Scheme reference (as in the insurance module)","Référence du régime (comme dans le module d'assurance)"],subject:["Subject","Objet"],evidence:["Evidence references, one per line","Références des pièces, une par ligne"],
  amount:["Amount in minor units","Montant en unités mineures"],currency:["Currency (ISO code)","Devise (code ISO)"],submit2:["Submit","Soumettre"],takeReview:["Take for review","Prendre en revue"],
  authorityRef:["Authority or committee reference","Référence de l'autorité ou du comité"],ownerRef:["Billing record that applied it","Enregistrement de facturation qui l'a appliqué"],
  emergency:["Emergency care is never blocked by coverage.","Les soins d'urgence ne sont jamais bloqués par la couverture."],
  adapters:["Coverage adapters","Adaptateurs de couverture"],adapterKind:["Adapter","Adaptateur"],adapterSource:["Payer, registry or authority reference","Référence du payeur, du registre ou de l'autorité"],
- baseUrl:["HTTPS address","Adresse HTTPS"],authMode:["Authentication","Authentification"],tokenUrl:["Token address","Adresse du jeton"],clientRef:["Client reference","Référence du client"],
+ baseUrl:["HTTPS address","Adresse HTTPS"],authMode:["Authentication","Authentification"],tokenUrl:["Sign-in address of the other system","Adresse de connexion de l’autre système"],clientRef:["Client reference","Référence du client"],
  secretRefU:["Client secret name in the secret store","Nom du secret client dans le coffre"],certRef:["Client certificate name in the secret store","Nom du certificat client dans le coffre"],
  tokenScope:["Permissions to request (optional)","Droits à demander (facultatif)"],timeoutMs:["Time limit (ms)","Délai maximal (ms)"],referenceMinutes:["Minutes an answer stays current","Minutes pendant lesquelles une réponse reste actuelle"],
  mode:["Mode","Mode"],gateRef:["Gate evidence reference (real mode)","Référence de preuve de validation (mode réel)"],
@@ -178,7 +178,7 @@ const W:Record<string,[string,string]>={
  ownerDown:["An owner module did not answer, or its answer was incomplete. No balance is shown, so that no partial figure is taken as a real one.","Un module responsable n'a pas répondu, ou sa réponse était incomplète. Aucun solde n'est affiché, afin qu'aucun chiffre partiel ne passe pour réel."],
  listMissing:["No approved commodity list: no balance is shown.","Aucune liste de produits approuvée : aucun solde n'est affiché."],
  bandDays:["Days per band","Jours par tranche"],ageingDown:["The billing module did not answer, or its answer was incomplete or unreadable. No ageing is shown.","Le module de facturation n'a pas répondu, ou sa réponse était incomplète ou illisible. Aucune ancienneté n'est affichée."],
- closes:["Monthly closes","Clôtures mensuelles"],periodMonth:["Month (first day)","Mois (premier jour)"],reports:["Included reports, one per line: COST_SNAPSHOT | id, REMITTANCE | id or DOCUMENT | reference","Rapports inclus, un par ligne : COST_SNAPSHOT | id, REMITTANCE | id ou DOCUMENT | référence"],
+ closes:["Monthly closes","Clôtures mensuelles"],periodMonth:["Month (first day)","Mois (premier jour)"],reports:["Included reports, one per line: costs | number, payment | number, or document | reference","Rapports inclus, un par ligne : coûts | numéro, versement | numéro, ou document | référence"],
  propose2:["Propose the close","Proposer la clôture"],closeIt:["Close the month","Clôturer le mois"]
 };
 export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?programmeDisplayText(w[lang==="fr"?1:0],lang):key;}
@@ -192,8 +192,8 @@ export const SUR_PAGES:{slug:SurSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"Signals from approved diagnosis and laboratory rules, and manual signals. Each is routed to the one open case of the patient for the condition, or dismissed with a reason.",
   introFr:"Signaux issus des règles approuvées de diagnostic et de laboratoire, et signaux manuels. Chacun est rattaché au seul cas ouvert du patient pour l'affection, ou écarté avec un motif."},
  {slug:"notification",id:"SUR-F-P03",en:"Case notification",fr:"Notification des cas",
-  introEn:"Classified cases waiting for notification, and their deadline. Notification leaves through the exchange outbox; when it cannot wait, record the approved fallback reference.",
-  introFr:"Cas classés en attente de notification, avec leur échéance. La notification part par la file d'échange ; si elle ne peut attendre, notez la référence de la voie de secours approuvée."},
+  introEn:"Classified cases waiting for notification, and their deadline. Notification leaves with the outgoing messages; when it cannot wait, record the approved fallback reference.",
+  introFr:"Cas classés en attente de notification, avec leur échéance. La notification part avec les messages sortants ; si elle ne peut attendre, notez la référence de la voie de secours approuvée."},
  {slug:"line-list",id:"SUR-F-P04",en:"Case list and correction",fr:"Liste des cas et correction",
   introEn:"The one case record of the hospital. Classification, correction and retraction add a revision; history is never edited. A notified case sends its correction at once.",
   introFr:"Le seul dossier de cas de l'hôpital. Classement, correction et retrait ajoutent une révision ; l'historique n'est jamais modifié. Un cas notifié envoie sa correction aussitôt."},
@@ -216,8 +216,8 @@ export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"The order is made in the laboratory module, on the laboratory request screen. Only test codes on the approved list can be linked to a malaria case.",
   introFr:"La demande se fait dans le module de laboratoire, sur l'écran de demande de laboratoire. Seuls les codes de test de la liste approuvée peuvent être liés à un cas de paludisme."},
  {slug:"results",id:"MAL-F-P04",en:"Malaria laboratory verification",fr:"Vérification des résultats de laboratoire du paludisme",
-  introEn:"Results are verified in the laboratory module. Verified results of approved tests arrive from the laboratory relay with test, method, specimen and organism, and leave through the exchange outbox.",
-  introFr:"Les résultats sont vérifiés dans le module de laboratoire. Les résultats vérifiés des tests approuvés arrivent par le relais du laboratoire avec test, méthode, échantillon et organisme, et partent par la file d'échange."},
+  introEn:"Results are verified in the laboratory module. Verified results of approved tests arrive from the laboratory relay with test, method, specimen and organism, and leave with the outgoing messages.",
+  introFr:"Les résultats sont vérifiés dans le module de laboratoire. Les résultats vérifiés des tests approuvés arrivent par le relais du laboratoire avec test, méthode, échantillon et organisme, et partent avec les messages sortants."},
  {slug:"cases",id:"MAL-F-P05",en:"Malaria case and episode register",fr:"Registre des cas et épisodes de paludisme",
   introEn:"Malaria cases of the facility, read from the shared surveillance case record. Nothing is listed until a condition approved for the malaria programme exists.",
   introFr:"Cas de paludisme de l'établissement, lus dans le dossier de cas partagé de la surveillance. Rien n'apparaît tant qu'aucune affection approuvée pour le programme paludisme n'existe."},
@@ -306,7 +306,7 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
  {slug:"cashier",id:"FIN-F-P05",en:"Co-payment, receipts and mobile money",fr:"Ticket modérateur, reçus et argent mobile",
   introEn:"Payments are collected in the billing module. Live money exchange stays off.",introFr:"Les paiements s'encaissent dans le module de facturation. L'échange d'argent réel reste désactivé."},
  {slug:"claims",id:"FIN-F-P06",en:"Claim workbench and validation",fr:"Préparation et validation des demandes de remboursement",
-  introEn:"Claims are prepared in the insurance module; submitted claims leave through the exchange outbox. No message content is shown.",introFr:"Les demandes se préparent dans le module d'assurance ; les demandes soumises partent par la file d'échange. Aucun contenu n'est affiché."},
+  introEn:"Claims are prepared in the insurance module; submitted claims leave with the outgoing messages. No message content is shown.",introFr:"Les demandes se préparent dans le module d'assurance ; les demandes soumises partent avec les messages sortants. Aucun contenu n'est affiché."},
  {slug:"claim-detail",id:"FIN-F-P07",en:"Claim status, denial and correction",fr:"Statut, refus et correction des demandes",
   introEn:"Payer decisions arrive in the OHN feedback inbox; a person applies each one in the insurance module and records it on the OHN feedback page.",introFr:"Les décisions du payeur arrivent dans les retours d'OHN ; une personne applique chacune dans le module d'assurance et l'enregistre sur la page des retours d'OHN."},
  {slug:"receivables",id:"FIN-F-P08",en:"Payer receivables and ageing",fr:"Créances des payeurs et ancienneté",
@@ -336,4 +336,4 @@ export function programmePageReference(id:string,lang:Lang){
  return null;
 }
 /** Only for static programme explanations, not actual clinical or financial codes. */
-export function programmeDisplayText(value:string,lang:Lang){return specificationLabel(value,lang).replace(/\b(?:X|UHC|MAL|SUR|FIN)-F-P\d{2}\b/g,id=>programmePageReference(id,lang)?.label??(lang==="fr"?"Page du programme":"Programme page"));}
+export function programmeDisplayText(value:string,lang:Lang){return specificationLabel(value,lang).replace(/\b(?:X|UHC|MAL|SUR|FIN)-F-P\d{2}\b/g,id=>programmePageReference(id,lang)?.label??(lang==="fr"?"Page du programme":"Programme page"));}

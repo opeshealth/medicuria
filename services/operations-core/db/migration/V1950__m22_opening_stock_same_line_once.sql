@@ -25,4 +25,4 @@ BEGIN
 END $f$;
 -- What the check and the trigger look up: the opening movements of one item, batch and location.
 CREATE INDEX stock_movements_opening_line ON medicuria_operations.stock_movements(cell_id,facility_id,item_id,lot_code,bin_code) WHERE movement='OPENING_BALANCE';
-COMM
+COMMIT;

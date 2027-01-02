@@ -20,6 +20,7 @@ import {ReportDhis2} from "./ReportDhis2";
 import {DocActions,RmaLayout,RmaNote,RmaSections} from "./StatPrint";
 import {rt} from "./i18n-reports";
 import type {RKey} from "./i18n-reports";
+import {facilityCurrencyCode,useFacilityProfile} from "../../lib/facility-profile";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {ActionAlert,Alert,Busy,Done,Fail,PageHead,Section,StatusBadge,areaName,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
 import type {Key} from "./i18n";
@@ -62,7 +63,9 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
  const chosen=useMemo(()=>x&&!formPending?reportLayout(x,form.data?[form.data]:[],draftOf(x)):null,[x,form.data,formPending]);
  const assigned=chosen?.origin==="assigned"?chosen.layout:null;
  const formWords=chosen?.version?chosen.version.formName+" · "+chosen.version.revision:"";
- const rma=useMemo(()=>chosen?.layout&&rows.length>0?rmaDocument(rows,lang,chosen.layout):null,[chosen,rows,lang]);
+ // Amounts of the layout are in the currency of the hospital (its setting); the screen is drawn again when the setting has been read.
+ useFacilityProfile();const currency=facilityCurrencyCode();
+ const rma=useMemo(()=>chosen?.layout&&rows.length>0?rmaDocument(rows,lang,chosen.layout,currency):null,[chosen,rows,lang,currency]);
  // Identity: as written at the signature; before it (or for a report signed before identities were kept), the settings in force now.
  const signed=useMemo(()=>signedIdentity(x?.identity) as Identity|null,[x?.identity]);
  const settings=useLoad(s=>loadIdentity({signal:s}),[],false);

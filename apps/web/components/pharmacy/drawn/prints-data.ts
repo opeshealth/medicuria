@@ -15,7 +15,7 @@ export const s=(v:unknown)=>v==null?"":String(v);
 /** The drawn part-supply reasons (dispense drawer), in both languages for the bilingual printout; a hospital's own code is shown as recorded. */
 const PARTIAL_REASONS:Record<string,string>={ALLERGY_DOCTOR_ASKED:"Allergie, le médecin a demandé · Allergy, doctor asked",LOW_STOCK:"Stock bas · Low stock",PATIENT_ASKED_PART:"Le patient n’en veut qu’une partie · Patient asked for part",DOCTOR_CHANGED:"Le médecin a changé · Doctor changed it"};
 const partialReason=(code:unknown)=>{const c=s(code);return c?(PARTIAL_REASONS[c]??c):"Non noté · Not recorded";};
-export type DocId="label"|"restock"|"daily"|"partial"|"slip"|"controlled"|"moves"|"expiry"|"problems"|"rxsheet"|"drugsheet"|"countsheet"|"variance"|"shelf"|"calllist";
+export type DocId="label"|"restock"|"daily"|"partial"|"slip"|"controlled"|"moves"|"expiry"|"problems"|"rxsheet"|"drugsheet"|"countsheet"|"variance"|"shelf"|"calllist"|"destroyed";
 export type DocMeta={id:DocId;code:string;fr:string;en:string;paper:"A4"|"A5"|"80mm"|"100x75"};
 export const DOCLIST:DocMeta[]=[
  {id:"label",code:"PH-LBL",fr:"Étiquette de dispensation",en:"Dispensing label",paper:"100x75"},
@@ -33,12 +33,15 @@ export const DOCLIST:DocMeta[]=[
  {id:"variance",code:"PH-C2",fr:"Rapport des écarts",en:"Count variance report",paper:"A4"},
  {id:"shelf",code:"PH-C3",fr:"Étiquette de péremption",en:"Expiry shelf label",paper:"100x75"},
  {id:"calllist",code:"PH-C4",fr:"Liste d'appel du lot",en:"Batch call list",paper:"A4"},
+ {id:"destroyed",code:"PH-C5",fr:"Certificat de destruction de médicament",en:"Medicine destruction certificate",paper:"A4"},
 ];
 export const docMeta=(id:DocId):DocMeta=>DOCLIST.find(d=>d.id===id)??DOCLIST[0];
 
 export type DocData={
  dispenses?:Row[];stock?:Row[];moves?:Row[];exceptions?:Row[];summary?:Row|null;
  count?:Row|null;batch?:Row|null;dispense?:Row|null;
+ /** The stock movement a destruction certificate is for, and whether the hospital classified its medicine as controlled (absent: not read). */
+ move?:Row|null;controlled?:boolean;
  rx?:{/** The prescription this paper belongs to. */orderRef:string;patientLine:string;prescriber:string;allergy:string;items:{medicine:string;dose:string;route:string;frequency:string;duration:string;quantity:string;how?:string}[]}|null;
  /** The instructions of the prescription for the label, in French and English; null when they could not be read. */
  how?:{fr:string;en:string}|null;
@@ -58,7 +61,7 @@ const WORDS:Record<string,[string,string]>={ACTIVE:["Actif","Active"],QUARANTINE
  PROPOSED:["Proposé","Proposed"],PENDING:["En attente","Waiting"],APPROVED:["Approuvé","Approved"],REJECTED:["Rejeté","Rejected"],OPEN:["Ouvert","Open"],RESOLVED:["Résolu","Resolved"],
  COUNTING:["En cours","Counting"],NEEDS_REASONS:["Motifs à donner","Needs reasons"],WAITING_APPROVAL:["En attente d’approbation","Waiting approval"],
  STOP_REQUESTED:["Arrêt demandé","Stop requested"],UNCONFIRMED_HANDOVER:["Remise non confirmée","Unconfirmed handover"],OUTCOME_UNKNOWN:["Résultat inconnu","Outcome unknown"],STOCK_DISCREPANCY:["Écart de stock","Stock discrepancy"],
- DISPENSE:["Remise","Handed over"],WARD_USE:["Dose prise dans le service","Dose taken on the ward"],
+ DISPENSE:["Remise","Handed over"],COUNTER_SALE:["Vente au comptoir","Counter sale"],SALE_RETURN:["Retour d’une vente au comptoir","Return of a counter sale"],WARD_USE:["Dose prise dans le service","Dose taken on the ward"],DEPT_SUPPLY:["Fourni à un service","Supplied to a department"],DEPT_RETURN:["Renvoyé par un service","Sent back by a department"],
  COUNT_VARIANCE:["Écart de comptage","Count difference"],DAMAGED:["Endommagé","Damaged"],EXPIRED_WRITE_OFF:["Sortie pour péremption","Expired write-off"],LOST:["Perdu","Lost"],FOUND:["Retrouvé","Found"],DATA_CORRECTION:["Correction de données","Data correction"]};
 export function bilingual(code:unknown):string{
  const k=s(code).trim().toUpperCase();if(!k)return "—";
@@ -93,10 +96,15 @@ const at=(d:DocData,v:unknown,part?:"date"|"time")=>s(v)?d.clock?.(v,part)||s(v)
 /** The state of a batch on paper: an active batch is expired from its last day on, as in the pharmacy service. */
 const batchState=(r:Row,today:string)=>bilingual(s(r.status)==="ACTIVE"&&isExpired(r,today)?"EXPIRED":r.status);
 
+/** An approved movement that takes a medicine out to be destroyed: a return that is not put back, or expired or damaged stock written off. A lost one is not destroyed. */
+export const toDestroy=(m:Row):boolean=>s(m.status)==="APPROVED"&&(s(m.movementType)==="RETURN"?s(m.returnOutcome)==="DESTROY":s(m.movementType)==="ADJUST_OUT"&&/EXPIR|DAMAG|DESTR|BROKEN/.test(s(m.reasonCode).toUpperCase()));
+/** The witness of a destruction: the one named on the movement, else the second person who approved it, as in the controlled medicines register. Never the person who wrote it. */
+const witnessOf=(m:Row)=>s(m.witnessId)||(s(m.decidedBy)!==s(m.proposedBy)?s(m.decidedBy):"");
+
 /** The reference printed on a paper: the batch number, or the reference of a count. A list or a report has none, and none is invented. */
 export function docReference(id:DocId,d:DocData):string{
  if(id==="shelf"||id==="calllist")return s(d.batch?.batchNo);
- return id==="countsheet"||id==="variance"?short(d.count?.countId):"";
+ return id==="destroyed"?short(d.move?.movementId):id==="countsheet"||id==="variance"?short(d.count?.countId):"";
 }
 /**
  * Which paper this is, for the print record and the DUPLICATA mark: the id of its record (dispense, prescription, batch, count, medicine), or for a
@@ -104,7 +112,7 @@ export function docReference(id:DocId,d:DocData):string{
  */
 export function docRecord(id:DocId,d:DocData):string{
  const own=id==="shelf"||id==="calllist"?d.batch?.batchId:id==="countsheet"||id==="variance"?d.count?.countId:id==="label"?(d.dispense??handed(d)[0])?.dispenseId
-  :id==="slip"||id==="rxsheet"?d.rx?.orderRef:id==="drugsheet"?d.drug?.code:"";
+  :id==="destroyed"?d.move?.movementId:id==="slip"||id==="rxsheet"?d.rx?.orderRef:id==="drugsheet"?d.drug?.code:"";
  const period=id==="controlled"&&d.register?[d.register.from,d.register.to]:id==="daily"||id==="partial"||id==="controlled"?[d.summary?.from]:[];
  return s(own)||[docMeta(id).code,d.today.replaceAll("-",""),...period.map(x=>s(x).slice(0,10)),s(d.drug?.code)].filter(Boolean).join("-");
 }
@@ -204,8 +212,17 @@ export function docTable(id:DocId,d:DocData):DocTable{
   case "calllist":{
    const rows=(d.dispenses??[]).filter(r=>s(r.handedOverAt)&&!s(r.givenInErrorAt));
    return {head:["Patient","Qté · Qty","Remis le · Given on","Retiré par · Collected by","Appelé le · Called on","Réponse · Answer"],
-    rows:rows.map(r=>[d.person(r.patientRef),amount(r.quantity,r.unit),d.clock?.(r.handedOverAt,"date")??s(r.handedOverAt).slice(0,10),[s(r.recipientName),s(r.recipientPhone)].filter(Boolean).join(" · ")||"—","",""]),
+    rows:rows.map(r=>[/* Sold without a prescription: no patient; the customer, when a name was given. */s(r.status)==="COUNTER_SALE"?[bilingual("COUNTER_SALE"),s(r.recipientName)].filter(Boolean).join(" · "):s(r.status)==="DEPT_SUPPLY"?[bilingual("DEPT_SUPPLY"),s(r.recipientRef)].filter(Boolean).join(" · "):d.person(r.patientRef),amount(r.quantity,r.unit),d.clock?.(r.handedOverAt,"date")??s(r.handedOverAt).slice(0,10),[s(r.recipientName),s(r.recipientPhone)].filter(Boolean).join(" · ")||"—","",""]),
     lead:d.batch?`${d.med(d.batch.productCode)} · Lot · Batch ${s(d.batch.batchNo)} · ${bilingual(d.batch.status)} · ${rows.length}`:undefined};}
+  // One destroyed medicine: what left the stock, why, who wrote it, who was the witness. Both sign on the paper at the moment of the destruction.
+  case "destroyed":{
+   const m=d.move,unit=(d.stock??[]).find(r=>s(m?.batchId)?s(r.batchId)===s(m?.batchId):s(r.batchNo)===s(m?.batchNo));
+   return {head:["Médicament · Medicine","Lot · Batch","Exp. · Expiry","Qté · Qty","Motif · Reason"],
+    rows:m?[[d.med(m.productCode),s(m.batchNo)||"—",day(m.expiryDate??unit?.expiryDate),amount(m.quantity,m.unit??unit?.unit),bilingual(m.reasonCode)]]:[],
+    subject:m?[...(d.controlled===undefined?[]:[["Médicament contrôlé · Controlled medicine",d.controlled?"Oui · Yes":"Non · No"]] as [string,string][]),
+     ["Écrit par · Written by",[by(d,m.proposedBy),at(d,m.proposedAt)].join(", ")],["Approuvé par · Approved by",[by(d,m.decidedBy),at(d,m.decidedAt)].join(", ")],
+     ["Témoin · Witness",witnessOf(m)?by(d,witnessOf(m)):"Aucun nom noté, à écrire à la main · No name recorded, write it by hand"]]:undefined,
+    note:"Détruit en présence du témoin. Les deux personnes signent. · Destroyed in the presence of the witness. Both people sign."};}
   case "shelf":{
    return {head:[],rows:[]};}
  }

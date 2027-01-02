@@ -8,7 +8,7 @@ import {Fragment,useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import {refusedMessage} from "../../lib/clinical/server-message";
 import {readJobs,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
-import {ANNOUNCEMENT_GROUPS} from "../../lib/announcement-groups";
+import {roleName as nameOfRole} from "../../lib/notifications/role-names";
 import {showTime} from "../../lib/facility-profile";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
@@ -19,17 +19,6 @@ type Cover={roles:{role:string;jobs:string[];holders:number;gapFrom:string|null}
  /** Who receives ordinary messages. Nobody waits on duty for these, so an empty one is no alarm. An older service does not send them. */
  otherRoles?:{role:string;jobs:string[];holders:number}[]};
 const PATH="connectors/M37/settings/alert-cover",SECOND="";
-const ROLES:Record<string,readonly [string,string]>={DOCTOR:["Doctor on duty","Médecin de garde"],EMERGENCY_NURSE:["Emergency nurse","Infirmier des urgences"],M06_ON_DUTY_TEAM:["Team for critical vital signs","Équipe pour les constantes critiques"],
- PATIENT_PORTAL_DESK:["Messages from patients","Messages des patients"],CRITICAL_LIMIT_REVIEWER:["Review of critical limits","Revue des seuils critiques"],
- IMAGING_PRICE_REVIEWER:["Price requests from imaging","Demandes de prix de l’imagerie"],TRANSPORT_TEAM:["Emergency ambulance requests","Demandes d’ambulance en urgence"],
- STAFF_EMERGENCY_TEAM:["Announcements: Emergency team","Annonces : Équipe des urgences"]};
-/** STAFF_ and the code of a group: the announcements of that group. */
-const nameOf=(role:string,i:0|1)=>{
- if(ROLES[role])return ROLES[role][i];
- if(!role.startsWith("STAFF_"))return role;
- const code=role.slice(6);
- return ["Announcements: ","Annonces : "][i]+(ANNOUNCEMENT_GROUPS[code]?.[i]??code.replaceAll("_"," ").toLowerCase());
-};
 const dict={
  en:{heading:"Who answers urgent alerts",note:"An alert reaches the people of these jobs who are on the rota HR has published. When the rota names nobody, everybody who holds the job is told.",
   second:"When nobody answers in time, also tell",people:(n:number)=>n===1?"1 person":n+" people",nobody:"Nobody holds these jobs",nobodyDetail:(r:string)=>r+": no alert reaches anybody until one of these jobs is given to a person on Staff accounts.",
@@ -45,14 +34,14 @@ const dict={
  * goes back to the screen.
  */
 export function AlertCover({api,lang,revision,onRevision}:{api:NotificationApi;lang:"en"|"fr";revision:number;onRevision:(revision:number)=>void}){
- const t=dict[lang],i=lang==="fr"?1:0,[data,setData]=useState<Cover|null>(null),[chosen,setChosen]=useState<Record<string,string[]>>({}),[all,setAll]=useState<StaffJob[]>([]);
+ const t=dict[lang],[data,setData]=useState<Cover|null>(null),[chosen,setChosen]=useState<Record<string,string[]>>({}),[all,setAll]=useState<StaffJob[]>([]);
  const [failed,setFailed]=useState<ReadFailure|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const load=useCallback(async()=>{const r=await api<Cover>("GET",PATH);
   if(r.ok){setData(r.data);setChosen({...Object.fromEntries(r.data.roles.map(x=>[x.role,x.jobs])),...Object.fromEntries((r.data.otherRoles??[]).map(x=>[x.role,x.jobs])),[SECOND]:r.data.escalationJobs});setFailed(null);}else{setData(null);setFailed({status:r.status,code:r.error});}},[api]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{let on=true;void readJobs().then(r=>{if(on&&r.ok)setAll(r.data.jobs);});return()=>{on=false;};},[]);
  if(!data)return failed?<div className={styles.panel}><h2>{t.heading}</h2><UnreadList failure={failed}/></div>:null;
- const jobName=(code:string)=>{const j=all.find(x=>x.code===code);return j?(lang==="fr"?j.name_fr:j.name_en):code;},roleName=(role:string)=>nameOf(role,i);
+ const jobName=(code:string)=>{const j=all.find(x=>x.code===code);return j?(lang==="fr"?j.name_fr:j.name_en):code;},roleName=(role:string)=>nameOfRole(role,lang);
  const groups=[...data.roles.map(r=>({key:r.role,title:roleName(r.role),holders:r.holders})),{key:SECOND,title:t.second,holders:data.escalationHolders}];
  const others=(data.otherRoles??[]).map(r=>({key:r.role,title:roleName(r.role),holders:r.holders}));
  /** Other messages are sent only when their jobs changed: the service keeps what is left out, and a group without jobs stops nobody from saving. */

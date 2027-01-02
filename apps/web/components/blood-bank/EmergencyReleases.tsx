@@ -4,6 +4,7 @@
  * Those not yet reviewed are listed here; another person than the signer reviews each one afterwards. The service decides who may do it.
  */
 import {useCallback,useEffect,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {CircleCheck,CircleX,RotateCw} from "lucide-react";
 import {Badge,Field,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
 import {PATIENT_DECEASED} from "../../lib/registry/deceased-words";
@@ -24,18 +25,20 @@ export function EmergencyReleases({lang,patientName,staff}:{lang:"en"|"fr";patie
  // BloodRequestStore.reviewEmergency asks for one of these two rights; a job with neither reads the list and is told who decides.
  const {can}=useCapabilities("operations",["m15:reaction_review","m15:screen_review"]),mayReview=can("m15:reaction_review")!==false||can("m15:screen_review")!==false;
  const [rows,setRows]=useState<Release[]|null|undefined>(undefined),[note,setNote]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- const load=useCallback(async()=>{
+ // quiet: the timed read. When it fails, the releases already listed stay; only a refusal takes them away.
+ const load=useCallback(async(quiet=false)=>{
   const out:Release[]=[];
   // Every page is read, so an old release still waiting is never left out.
   for(let offset=0;;offset+=200){
    const r=await api<Release[]>("GET","requests",{query:{limit:200,offset}});
-   if(!r.ok||!Array.isArray(r.data)){setRows(null);return;}
+   if(!r.ok||!Array.isArray(r.data)){if(!quiet||r.ok||r.status===401||r.status===403)setRows(null);return;}
    out.push(...r.data.filter(x=>x.emergencySignedAt&&!x.emergencyReviewedAt));
    if(r.data.length<200)break;
   }
   setRows(out);
  },[]);
  useEffect(()=>{void load();},[load]);
+ useAutoRefresh(()=>load(true),!busy);
  /** Records whether an emergency release was justified. The service refuses the doctor who signed it. */
  const review=async(x:Release,outcome:"JUSTIFIED"|"NOT_JUSTIFIED")=>{
   if(busy)return;

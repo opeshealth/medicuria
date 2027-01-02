@@ -268,6 +268,13 @@ public final class StockRequestService {
   jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,"
     + "event_version,payload) VALUES (?,?,?,?,'M22',?,?,?::jsonb)", ev, a.cell(), a.facility(), subject, action, v, payload);
  }
+ /** The audit row and an outbox row with its own contents, for an event another service is told (MedicineSupplyRelay). */
+ void auditWithBody(OperationWorkflow.Actor a, String event, UUID command, String requestNo, Map<String, Object> body) {
+  String json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body);
+  UUID ev = auditRow(a, event, null, event, command, requestNo, json);
+  jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES (?,?,?,?,'M22',?,1,?::jsonb)",
+    ev, a.cell(), a.facility(), registerSubject(a), event, json);
+ }
  // ---------------------------------------------------------------- view
  private Map<String, Object> view(OperationWorkflow.Actor a, String no, boolean office) {
   var r = jdbc.queryForMap("SELECT request_id::text AS \"requestId\",request_no AS \"requestNo\",unit_code AS \"unitCode\",status,"

@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy department supplies
+  version: 1.0.0
+  description: >
+    What departments received of a medicine, and sent back, moves the stock of the pharmacy by the same quantity, once. operations-core tells each receipt and
+    return (its outbox events STOCK_MEDICINE_SUPPLIED and STOCK_MEDICINE_SENT_BACK). The line settles itself where the medicine, its unit and enough stock are
+    certain: the batch that expires first for a supply; the batches that department was supplied with, into quarantine, for a return. Otherwise it waits for
+    a pharmacist, who names the batches, and for a second person (pharmacy rule STOCK). A medicine that is or ever was controlled always waits for two people;
+    the second one is its witness in the register. A receipt is never refused because the stock is short, and the stock never goes below zero.
+paths:
+  /api/v1/pharmacy/department-supplies/told:
+    post:
+      operationId: tellDepartmentSupply
+      description: >
+        For operations-core alone (service principal with pharmacy.department_supply, a right no staff job holds). The same event again answers what is
+        recorded. askAgain true - the medicines list could not be read, tell the same event again later.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, description: The eventId, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Told'}}}
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [supplyId, state, waitReason, askAgain]
+                properties:
+                  supplyId: {type: string, format: uuid}
+                  state: {$ref: '#/components/schemas/State'}
+                  waitReason: {$ref: '#/components/schemas/WaitReason'}
+                  askAgain: {type: boolean}
+        '400': {description: 'malformed_request, invalid_quantity, invalid_text'}
+        '403': {description: permission_denied}
+        '409': {description: idempotency_collision (the same event with other contents)}
+  /api/v1/pharmacy/department-supplies:
+    get:
+      operationId: listDepartmentSupplies
+      description: Read with pharmacy.read, or by a person whose job the hospital picked to approve stock (who gets the waiting lines only).
+      responses:
+        '200':
+          description: Every line that waits, the oldest first, and the 200 latest settled ones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [waiting, quarantinePlaces]
+                properties:
+                  waiting: {type: array, items: {$ref: '#/components/schemas/Supply'}}
+                  settled: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Supply'}}
+                  quarantinePlaces: {type: array, items: {type: string}}
+        '403': {description: permission_denied}
+  /api/v1/pharmacy/department-supplies/{supplyId}/proposal:
+    post:
+      operationId: proposeDepartmentSupply
+      description: The pharmacist (pharmacy.stock.propose) names the batches and places. No stock moves. A total below what the department wrote, or no line at all, needs a note.
+      parameters:
+        - {name: supplyId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/Line'}}
+                note: {type: [string, 'null'], minLength: 5, maxLength: 400}
+      responses:
+        '200': {description: PROPOSED}
+        '403': {description: permission_denied}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition, insufficient_unreserved_stock, idempotency_collision'}
+        '422': {description: 'more_than_department_said, reason_required, quarantine_place_required, not_from_quarantine'}
+  /api/v1/pharmacy/department-supplies/{supplyId}/decision:
+    post:
+      operationId: decideDepartmentSupply
+      description: >
+        Another person (pharmacy.stock.approve, or a job the hospital picked) agrees and the stock moves, or refuses with a reason and the line waits again. The
+        same person only where the hospital's rule STOCK allows it, never for a controlled medicine and never when no batch is named.
+      parameters:
+        - {name: supplyId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: {type: boolean}
+                note: {type: [string, 'null'], minLength: 3, maxLength: 400}
+      responses:
+        '200': {description: SETTLED or TO_SETTLE}
+        '403': {description: 'permission_denied, approver_must_be_independent, controlled_needs_two_people'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition, insufficient_unreserved_stock, idempotency_collision'}
+        '422': {description: 'reason_required, quarantine_place_required, not_from_quarantine'}
+components:
+  schemas:
+    State: {type: string, enum: [TO_SETTLE, PROPOSED, SETTLED]}
+    WaitReason: {type: [string, 'null'], enum: [NEW, LIST_UNREAD, MEDICINE_UNKNOWN, UNIT_UNCLEAR, NOT_ENOUGH, CONTROLLED, BATCH_NOT_KNOWN, TO_COUNT, null]}
+    Told:
+      type: object
+      required: [eventId, kind, unitCode, medicineName, quantity, occurredAt]
+      properties:
+        eventId: {type: string, format: uuid}
+        kind: {type: string, enum: [SUPPLY, RETURN]}
+        unitCode: {type: string, pattern: '^[A-Z0-9_]{2,32}$'}
+        medicineCode: {type: [string, 'null']}
+        medicineName: {type: string}
+        unit: {type: [string, 'null']}
+        quantity: {type: string}
+        reference: {type: [string, 'null'], description: Number of the request of the department}
+        returnTo: {type: [string, 'null'], enum: [QUARANTINE, COUNT, null], description: 'For a return only: the setting medicine_return_to_quarantine of the stores when it was sent back'}
+        toldBy: {type: [string, 'null'], format: uuid, description: Who confirmed the receipt or sent it back}
+        occurredAt: {type: string, format: date-time}
+    Line:
+      type: object
+      required: [batchId, locationCode, quantity]
+      properties:
+        batchId: {type: string, format: uuid}
+        locationCode: {type: string}
+        quantity: {type: string, description: In the unit of the batch}
+    Supply:
+      type: object
+      properties:
+        supplyId: {type: string, format: uuid}
+        kind: {type: string, enum: [SUPPLY, RETURN]}
+        unitCode: {type: string}
+        productCode: {type: [string, 'null']}
+        medicineName: {type: string}
+        unit: {type: [string, 'null']}
+        quantity: {type: string}
+        reference: {type: [string, 'null']}
+        returnTo: {type: [string, 'null']}
+        occurredAt: {type: string, format: date-time}
+        state: {$ref: '#/components/schemas/State'}
+        waitReason: {$ref: '#/components/schemas/WaitReason'}
+        proposal: {type: [array, 'null'], items: {$ref: '#/components/schemas/Line'}}
+        note: {type: [string, 'null']}
+        proposedBy: {type: [string, 'null'], format: uuid}
+        proposedAt: {type: [string, 'null'], format: date-time}
+        settledBy: {type: [string, 'null'], format: uuid}
+        settledAt: {type: [string, 'null'], format: date-time}
+        settledQuantity: {type: [string, 'null']}
+        automatic: {type: boolean, description: Settled by itself}
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+security:
+  - bearerAuth: []

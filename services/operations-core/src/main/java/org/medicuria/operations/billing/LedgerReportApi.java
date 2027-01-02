@@ -42,7 +42,11 @@ public final class LedgerReportApi {
  @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
  public org.springframework.http.ResponseEntity<Map<String,String>> integrity(org.springframework.dao.DataIntegrityViolationException ex){return dbCode(ex,409,"billing_integrity_conflict");}
  @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
- public org.springframework.http.ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){return dbCode(ex,503,"billing_unavailable");}
+ public org.springframework.http.ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){
+  var answer=dbCode(ex,503,"billing_unavailable");
+  if(answer.getStatusCode().value()==503)org.medicuria.operations.api.FailureLog.logFailure(ex);
+  return answer;
+ }
 
  @GetMapping("/ledger/statements") public Map<String,Object> statements(@RequestParam(required=false) String currency,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
   return ledger.statements(actor(jwt),currency,from,to);

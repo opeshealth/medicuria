@@ -13,6 +13,8 @@ export function useKeepFocus(active:boolean,box:RefObject<HTMLElement|null>,onEs
  useEffect(()=>{now.current={onEscape,paused};});
  useEffect(()=>{
   if(!active)return;
+  // One box opened from another: the button that did it went away with the first box, which has just given the focus back to the page.
+  if(!opener.current?.isConnected&&!box.current?.contains(document.activeElement))opener.current=document.activeElement;
   if(!box.current?.contains(document.activeElement))box.current?.querySelector<HTMLElement>("[autofocus],"+FIELDS)?.focus();
   const key=(e:KeyboardEvent)=>{
    // A list or a dialog that already used the key keeps it.

@@ -250,4 +250,13 @@
       "required": true,
       "options": [
        "HOSPITAL_POLICY",
-       
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

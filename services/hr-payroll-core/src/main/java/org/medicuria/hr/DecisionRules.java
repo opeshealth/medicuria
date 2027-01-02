@@ -84,10 +84,10 @@ final class DecisionRules {
  /** Tells the leaders the hospital picked that a staff change waits, and whoever stands in for the director. {@code link} is the page of Human Resources. */
  static void askForStaffChange(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,UUID request,String link){
   Set<String> picked=picked(choice(db,STAFF_CHANGES));
-  for(String j:picked){Job job=Job.valueOf(j);DecisionNotices.ask(db,a,cmd,what,request,job==Job.HR||job==Job.DIRECTOR?link:WAITING_PAGE,EnumSet.of(job));}
+  for(String j:picked){Job job=Job.valueOf(j);DecisionNotices.ask(db,a,cmd,what,request,job==Job.HR||job==Job.DIRECTOR?link:WAITING_PAGE,EnumSet.of(job),DecisionNotices.STAFF_CHANGES);}
   if(picked.contains("DIRECTOR"))askStandIns(db,a,cmd,what,"STAFF_CHANGES");
  }
- /** The people of the earlier records. Whoever was named in the one step is told with the director: the notification service knows them (stand_in_holders). */
+ /** The people of the earlier records. Whoever was named in the one step is told with the director: the notice carries the decision, and the notification service knows them (stand_in_holders). */
  private static void askStandIns(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,String decision){
   for(var r:db.rows("SELECT user_ref FROM medicuria_hr.director_stand_ins WHERE ended_at IS NULL AND clock_timestamp()>=begins_at AND clock_timestamp()<ends_at AND ?=ANY(decisions)",decision))
    if(!a.id().equals(r.get("userRef")))DecisionNotices.askPerson(db,a,cmd,what,(UUID)r.get("userRef"),WAITING_PAGE);
@@ -116,7 +116,7 @@ final class DecisionRules {
  }
  /** Where the director is asked about leave, whoever stands in for them is asked too. */
  private static void askLeave(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,UUID request,String link,Collection<Job> jobs){
-  DecisionNotices.ask(db,a,cmd,what,request,link,jobs);
+  DecisionNotices.ask(db,a,cmd,what,request,link,jobs,DecisionNotices.LEAVE);
   if(jobs.contains(Job.DIRECTOR))askStandIns(db,a,cmd,what,"LEAVE");
  }
  /** The director's side is the narrow right m24:recruitment_decide; the side of Human Resources is m24:staff_approve. */

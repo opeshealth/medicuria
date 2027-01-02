@@ -16,7 +16,9 @@ test("a sale is read as the service gives it: who may hand over, cancel or retur
  assert.deepEqual([x.customer,x.invoice,x.totalMinor,x.mayHandOver,x.mayCancel,x.mayReturn],["","41",800,true,false,false]);
  assert.equal(sale.saleOf({...RAW,mayHandOver:false}).mayHandOver,false,"paid, and still not for this person");
  assert.match(page,/\{x\.mayHandOver&&<button/);assert.match(page,/\{x\.mayCancel&&/);assert.match(page,/\{x\.mayReturn&&/);
- for(const k of ["mayHandOver","mayCancel","reached","refusalProducts","invoiceNumber","lineNo"])assert.ok(contract.includes(k+":"),k);
+ assert.deepEqual([sale.saleOf({...RAW,mayReturn:true}).mayReturn,x.cancellationAsked,sale.saleOf({...RAW,cancellationAsked:true}).cancellationAsked],[true,false,true]);
+ assert.match(page,/cancelWaits=\(x:Sale\)=>x\.cancellationAsked\|\|/);
+ for(const k of ["mayHandOver","mayCancel","mayReturn","cancellationAsked","returnedQuantity","reached","refusalProducts","invoiceNumber","lineNo"])assert.ok(contract.includes(k+":"),k);
 });
 test("a sale carries whole quantities only, and no empty name or phone",()=>{
  const medicine={key:"PARA500|",code:"PARA500",name:"Paracetamol",unit:"",available:8,most:10};
@@ -28,6 +30,9 @@ test("a return sends the lines that come back, never more than was sold",()=>{
  const x=sale.saleOf(RAW);
  assert.deepEqual(sale.returnLines(x,{1:"3",2:""}),[{lineNo:1,quantity:"3"}]);
  for(const bad of [{},{1:"0"},{1:"11"},{1:"1.5"},{1:"2",2:"3"}])assert.equal(sale.returnLines(x,bad),null,JSON.stringify(bad));
+ // 8 of 10 came back before: 2 are still with the customer.
+ const part=sale.saleOf({...RAW,lines:RAW.lines.map(l=>l.lineNo===1?{...l,returnedQuantity:"8"}:l)});
+ assert.equal(sale.stillOut(part.lines[0]),2);assert.equal(sale.returnLines(part,{1:"3"}),null);assert.deepEqual(sale.returnLines(part,{1:"2"}),[{lineNo:1,quantity:"2"}]);
 });
 test("when billing does not answer, the page says so for open sales and offers to try again",()=>{
  const silent=state=>sale.billingSilent([sale.saleOf({...RAW,state,billing:{reached:false}})]);
@@ -40,15 +45,21 @@ test("every refusal of the contract has its sentence in English and French",()=>
  for(const c of [...codes,"job_not_picked"]){assert.ok(words.knownSaleError(c),c);assert.notEqual(words.saleError(c,"en"),words.saleError(c,"fr"),c);}
  assert.match(words.saleError("counter_sale_price_missing","en","Paracetamol"),/Paracetamol/);
  assert.deepEqual(Object.keys(words.WORDS.en).sort(),Object.keys(words.WORDS.fr).sort());
+ assert.match(words.saleError("counter_sale_return_too_late","en","","7"),/7 days/);assert.match(words.saleError("counter_sale_return_too_much","en","ORS","2"),/ORS.*2 may/);
  assert.match(words.WORDS.en.stockGone("ORS"),/cashier, who pays back/);
 });
 test("the proxy lets exactly the counter-sale routes through",()=>{
  const src=read("apps/web/lib/pharmacy/proxy-policy.ts");
- assert.match(src,/hand-over\|cancel\|return\)/);assert.match(src,/counter-sales/);assert.ok(Object.keys(policy).length);
+ assert.match(src,/hand-over\|cancel\|return\)/);assert.match(src,/counter-sales/);
+ assert.ok(policy.policy("POST","counter-sales/search"));assert.ok(!policy.policy("GET","counter-sales/search"));
+ const codes=q=>policy.scopedQuery("GET",new URLSearchParams({codes:q}),"counter-sales/medicines");
+ assert.ok(codes("PARA500,ORS"));
+ assert.ok(policy.policy("POST","counter-sales/"+ID+"/return"));
 });
 test("no name or phone of a customer stands in an address",()=>{
  assert.equal(sale.salesAddress({state:"PAID_READY",day:"2027-01-02",page:2}),"counter-sales?state=PAID_READY&day=2027-01-02&page=2");
- assert.ok(sale.saleMatches(sale.saleOf({...RAW,customerName:"Éva Ngo"}),"eva para"));
+ assert.deepEqual(sale.salesSearch({q:" Éva para ",state:"",day:"",page:2}),{q:"Éva para",page:2});
+ assert.match(page,/"POST","counter-sales\/search",\{body:salesSearch\(/);assert.doesNotMatch(page,/salesAddress\(\{[^}]*q/);
 });
 test("a bill of a counter sale never stands for a patient",()=>{
  const r={accountKind:"COUNTER_SALE",patientRef:ID,customerName:null};

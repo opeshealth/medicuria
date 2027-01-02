@@ -15,4 +15,8 @@
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M22/facility-settings",
   "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
-  "screenId": "
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ }
+]

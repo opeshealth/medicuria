@@ -801,13 +801,24 @@ public class BillingService implements BillingLedgerPort {
  /** Puts up to {@code wanted} of a claim on the issued invoices of its admission or visit ({@link VisitBills}), never more than each still owes, and on
   * a bill that also holds services of other days never more than the services of this visit. A share billing had
   * already typed for the same insurer without a claim becomes the claim's. {@code careful}: an invoice that carries another insurer's share is left to people. Returns what was put. */
- private long share(Cmd c,String claimRef,UUID encounterRef,String payerRef,long wanted,String currency,boolean careful){
+ private long share(Cmd c,String claimRef,UUID encounterRef,String payerRef,long wanted,String currency,boolean careful){return share(c,claimRef,encounterRef,payerRef,wanted,currency,careful,List.of());}
+ /** The bills of one patient whose visit starts with these eight characters. Refused when there is none, or when two visits of the patient start the same. */
+ private List<UUID> visitInvoices(OperationWorkflow.Actor a,UUID patientRef,String visitCode){
+  if(patientRef==null||!visitCode.matches("[0-9a-fA-F]{8}"))throw BillingException.conflict("claim_visit_not_found");
+  List<Map<String,Object>> bills=core.jdbc.queryForList("SELECT account_id,CASE WHEN left(visit_ref::text,8)=lower(?) THEN visit_ref::text ELSE encounter_ref::text END AS visit FROM medicuria_operations.m19_accounts "+
+   "WHERE cell_id=? AND facility_id=? AND patient_ref=? AND (left(visit_ref::text,8)=lower(?) OR left(encounter_ref::text,8)=lower(?))",visitCode,a.cell(),a.facility(),patientRef,visitCode,visitCode);
+  if(bills.stream().map(b->b.get("visit")).distinct().count()!=1)throw BillingException.conflict("claim_visit_not_found");
+  return core.jdbc.queryForList("SELECT invoice_id FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=ANY(?::uuid[]) AND status='ISSUED' ORDER BY issued_at,invoice_id",
+   UUID.class,a.cell(),a.facility(),bills.stream().map(b->b.get("account_id").toString()).toArray(String[]::new));
+ }
+ private long share(Cmd c,String claimRef,UUID encounterRef,String payerRef,long wanted,String currency,boolean careful,List<UUID> named){
   OperationWorkflow.Actor a=c.actor();long left=wanted;
   Map<UUID,Long> most=new HashMap<>();
-  for(VisitBills.Item x:VisitBills.of(core,a,encounterRef))if(x.invoice()!=null)most.merge(x.invoice(),x.shared()?x.amount():Long.MAX_VALUE,(p,q)->p==Long.MAX_VALUE||q==Long.MAX_VALUE?Long.MAX_VALUE:Math.addExact(p,q));
+  for(UUID invoice:named)most.put(invoice,Long.MAX_VALUE);
+  if(encounterRef!=null)for(VisitBills.Item x:VisitBills.of(core,a,encounterRef))if(x.invoice()!=null)most.merge(x.invoice(),x.shared()?x.amount():Long.MAX_VALUE,(p,q)->p==Long.MAX_VALUE||q==Long.MAX_VALUE?Long.MAX_VALUE:Math.addExact(p,q));
   String[] bills=most.keySet().stream().map(UUID::toString).toArray(String[]::new);
   for(UUID invoice:core.jdbc.queryForList("SELECT i.invoice_id FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
-    "WHERE i.cell_id=? AND i.facility_id=? AND (ac.encounter_ref=? OR i.invoice_id=ANY(?::uuid[])) AND i.status='ISSUED' AND i.currency=? ORDER BY i.issued_at,i.invoice_id",UUID.class,a.cell(),a.facility(),encounterRef,bills,currency)){
+    "WHERE i.cell_id=? AND i.facility_id=? AND (ac.encounter_ref=?::uuid OR i.invoice_id=ANY(?::uuid[])) AND i.status='ISSUED' AND i.currency=? ORDER BY i.issued_at,i.invoice_id",UUID.class,a.cell(),a.facility(),encounterRef,bills,currency)){
    if(left<=0)break;
    lockInvoice(a,invoice);
    List<Map<String,Object>> typed=core.jdbc.queryForList("SELECT allocation_id,payer_ref FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status='ALLOCATED' AND claim_ref IS NULL ORDER BY allocation_id",a.cell(),a.facility(),invoice);
@@ -849,11 +860,14 @@ public class BillingService implements BillingLedgerPort {
   * The insurer paid {@code amountMinor} of a claim. Shares of the claim above it go back: the patient owes the refused part, or a credit note takes it off
   * when the hospital chose so. Shares below it are completed on the issued invoices of {@code encounterRef}. The total settled is always exactly the amount paid.
   */
- public ClaimSettlementView settleClaim(Cmd c,String claimRef,long amountMinor,String currency,String paymentRef,UUID encounterRef,String payerRef){
+ public ClaimSettlementView settleClaim(Cmd c,String claimRef,long amountMinor,String currency,String paymentRef,UUID encounterRef,String payerRef){return settleClaim(c,claimRef,amountMinor,currency,paymentRef,encounterRef,payerRef,null,null);}
+ /** As above for a claim of the insurance desk, which names the patient and the first eight characters of the visit as the bill shows them. */
+ public ClaimSettlementView settleClaim(Cmd c,String claimRef,long amountMinor,String currency,String paymentRef,UUID encounterRef,String payerRef,UUID patientRef,String visitCode){
   OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
   claimBody(claimRef,payerRef,amountMinor,currency);
   if(paymentRef==null||paymentRef.isBlank()||paymentRef.length()>160)throw BillingException.bad("invalid_paymentRef");
   Map<String,Object> out=core.command(c,BillingCore.fingerprint("payer.settle_claim","claim",claimRef,"amount",amountMinor,"cur",currency,"ref",paymentRef),()->{
+   List<UUID> named=visitCode==null?List.of():visitInvoices(a,patientRef,visitCode);
    List<Map<String,Object>> live=liveShares(a,claimRef);
    for(Map<String,Object> al:live)if(!currency.equals(al.get("currency").toString().trim()))throw BillingException.conflict("settlement_amount_mismatch");
    long over=sum(live)-amountMinor;
@@ -865,7 +879,7 @@ public class BillingService implements BillingLedgerPort {
      creditNote(new Cmd(new OperationWorkflow.Actor(ChargeCaptureService.CAPTURE_PRINCIPAL,a.cell(),a.facility(),Set.of("m19:cancel_invoice")),claimStep(claimRef,"credit|"+id)),invoice,Map.of("amountMinor",off,"reason","Not paid by the insurer"));
     over-=off;
    }
-   if(over<0&&encounterRef!=null&&payerRef!=null)over+=share(c,claimRef,encounterRef,payerRef,-over,currency,false);
+   if(over<0&&(encounterRef!=null||!named.isEmpty())&&payerRef!=null)over+=share(c,claimRef,encounterRef,payerRef,-over,currency,false,named);
    live=liveShares(a,claimRef);
    if(live.isEmpty())throw BillingException.notFound("claim_allocation_not_found");
    if(over!=0)throw BillingException.conflict("settlement_amount_mismatch");

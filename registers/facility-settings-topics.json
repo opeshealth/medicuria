@@ -23,7 +23,7 @@
    {"en": "Overtime, advances and end of service", "fr": "Heures supplémentaires, avances et fin de service", "match": "overtime|advance|severance|settlement"},
    {"en": "Pay", "fr": "Paie", "match": "pay|acct_|thirteenth|bank_layout"},
    {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal|staff_change"},
-   {"en": "Staff files, visitors and safety", "fr": "Dossiers du personnel, visiteurs et sécurité", "match": "visitor|occupational|exposure|expiry|directory|TimeZone"}
+   {"en": "Staff files, visitors and safety", "fr": "Dossiers du personnel, visiteurs et sécurité", "match": "visitor|occupational|exposure|expiry|directory|staff_photo|TimeZone"}
   ],
   "M22": [
    {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption|department_stock|ward_stock"},

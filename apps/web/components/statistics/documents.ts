@@ -78,9 +78,9 @@ export function responsesFromRows(rows:FlatRow[]):Partial<Record<string,StatResp
  }
  return out;
 }
-/** The rows laid over an assigned form, or over the draft layout when none is given; null when the layout cannot be used. */
-export function rmaDocument(rows:FlatRow[],lang:string,layout?:RmaTemplate|null):RmaDocument|null{
- try{return layout?buildRma(layout,responsesFromRows(rows),lang):buildRma(RMA_TEMPLATE,responsesFromRows(rows),lang);}catch{return null;}
+/** The rows laid over an assigned form, or over the draft layout when none is given; null when the layout cannot be used. `currency` is the hospital's setting. */
+export function rmaDocument(rows:FlatRow[],lang:string,layout?:RmaTemplate|null,currency:string|null=null):RmaDocument|null{
+ try{return layout?buildRma(layout,responsesFromRows(rows),lang,currency):buildRma(RMA_TEMPLATE,responsesFromRows(rows),lang,currency);}catch{return null;}
 }
 /**
  * What a new report is prepared on. With a form in force for its period: that version (sent as `templateId`) and its layout.

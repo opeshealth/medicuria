@@ -45,7 +45,7 @@ test("every screen that sends one of these has the sentence, in both languages",
  assert.equal(sendRefusal(409,"patient_deceased"),"deceased");
  assert.match(read("apps/web/lib/clinical/server-message.ts"),/ patient_deceased:p\("[^"]+","[^"]+"\)/);
  for(const f of ["triage/EmergencyIntakeWorkbench","triage/RecordArrival","triage/ConsultationAssignStep","triage/QueueSteps","consultation/ArrivalDesk","dashboards/office/ReceptionPages","dashboards/doctor/drawn/DoctorTriageForms","nursing/NurseTriageAgain"])
-  assert.match(read("apps/web/components/"+f+".tsx"),/serverMessage\("patient_deceased"/,f);
+  assert.match(read("apps/web/components/"+f+".tsx"),/serverMessage\("patient_deceased"|isKnownServerCode\(r\.error\)\?serverMessage\(r\.error/,f);
 });
 test("a known patient who arrives in an emergency is not labelled as having a provisional identity",()=>{
  assert.match(read("apps/web/components/triage/EmergencyIntakeWorkbench.tsx"),/\{!done\.onFile&&<span className=\{styles\.badge\}>\{t\.provisional\}<\/span>\}/);

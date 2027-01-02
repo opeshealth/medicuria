@@ -311,6 +311,8 @@ public final class LabHttpHandler implements HttpHandler {
     optText(b, "targetValue"), optText(b, "tolerance"), optText(b, "unit"), optText(b, "qcOutcome"), instant(b, "observedAt"), optText(b, "note"), optText(b, "actionTaken"));
    return created(res(new LabQcService(x.k()).record(x.a(), command(b), run, x.now())));
   });
+  post("/qc-levels/retire", s("analyzerCode", "controlLevel", "reason"), s(), x -> created(res(new LabQcService(x.k()).retireLevel(x.a(), command(x.body()),
+   text(x.body(), "analyzerCode"), text(x.body(), "controlLevel"), text(x.body(), "reason"), x.now()))));
   get("/analyzers", x -> new Out(200, Map.of("analyzers", new LabEquipmentService(x.k()).list(x.a()))));
   post("/analyzers", s("analyzerCode", "display"), s("location", "nextServiceOn"), x -> {
    Map<String, Object> b = x.body();
@@ -431,7 +433,7 @@ public final class LabHttpHandler implements HttpHandler {
    case "self_review_refused": case "second_person_required": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "manual_entry_qc_refused": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": case "list_too_long": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
-   case "analyzer_not_registered": case "manual_entry_reason_required": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": case "send_change_alone": case "validator_jobs_without_holder": return 422;
+   case "analyzer_not_registered": case "manual_entry_reason_required": case "invalid_qc": case "qc_level_planned": case "invalid_equipment": case "invalid_settings": case "invalid_period": case "send_change_alone": case "validator_jobs_without_holder": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }
  }
@@ -488,4 +490,12 @@ public final class LabHttpHandler implements HttpHandler {
     int st = statusFor(r.code());
     send(x, st, ClinicalResponse.problem(st, r.code()), rid);
    } catch (IllegalArgumentException e) {
-    
+    send(x, 400, ClinicalResponse.problem(400, "invalid_request"), rid);
+   }
+  } catch (org.medicuria.persistence.RecordReasonRequired ask) { send(x, 409, ask.problem(), rid);
+  } catch (RuntimeException e) { send(x, 503, ClinicalResponse.problem(503, "unavailable"), rid); }
+ }
+
+ private static Set<String> union(Set<String> a, Set<String> b) { Set<String> u = new HashSet<>(a); u.addAll(b); return u; }
+
+}

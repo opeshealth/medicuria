@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {arrivalAnswers,arrivalReviewWaits,heldAtArrival,reviewDecision} from "../apps/web/lib/imaging/arrival-safety.ts";
+import {canHandOver,holdsOlderReport,olderReportWords} from "../apps/web/lib/imaging/report-held.ts";
 import {policy} from "../apps/web/lib/imaging/proxy-policy.ts";
 
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -31,6 +32,22 @@ test("a possible pregnancy is cleared with a reason, unless the doctor wrote it 
  assert.equal(arrivalAnswers(pregnant,3,{modalityCode:"US"}).outcome,"CLEARED");
  assert.equal(arrivalAnswers(pregnant,3,{modalityCode:"DX",doctorReason:"Trauma"}).outcome,"CLEARED");
  assert.equal(arrivalAnswers({...filled,pregnancy:"Not applicable"},3,{modalityCode:"CT"}).outcome,"CLEARED");
+});
+test("an implant or metal is cleared for an MRI with a reason, unless the hospital asks for none",()=>{
+ const metal={...filled,implant:"Yes"};
+ assert.equal(arrivalAnswers(metal,3,{modalityCode:"MR"}),null);
+ assert.equal(arrivalAnswers({...metal,note:"MR-safe hip, card seen"},3,{modalityCode:"MR"}).allergyNote,"MR-safe hip, card seen");
+ assert.equal(arrivalAnswers({...metal,goAhead:"ASK"},3,{modalityCode:"MR"}).outcome,"REVIEW");
+ assert.equal(arrivalAnswers(metal,3,{modalityCode:"MR",implantNote:false}).outcome,"CLEARED");
+ assert.equal(arrivalAnswers(metal,3,{modalityCode:"CT"}).outcome,"CLEARED");
+});
+test("a patient who holds an older report is named, and the corrected one can be given out once",()=>{
+ const older={releasedAt:"2027-01-02T08:00:00Z",patientReportVersion:1,currentReportVersion:2};
+ assert.equal(holdsOlderReport(older),true);assert.match(olderReportWords(older,false),/older report \(version 1\)\. Version 2/);assert.match(olderReportWords(older,true),/ancien compte rendu \(version 1\)/);
+ assert.equal(canHandOver(older),true);
+ assert.equal(canHandOver({...older,patientReportVersion:2}),false);assert.equal(olderReportWords({...older,patientReportVersion:2},false),"");
+ assert.equal(canHandOver({...older,patientReportVersion:null}),true,"released to the doctor alone: the patient can still be given it");
+ assert.equal(canHandOver({...older,releasedAt:null}),false,"the first release has its own form");
 });
 test("the body is the one the phone sends, with the version read",()=>{
  assert.deepEqual(arrivalAnswers(filled,3),{expectedVersion:3,answers:{PREGNANCY:"No",IMPLANT_OR_METAL:"No",KIDNEY_FUNCTION_CHECKED:"Yes"},

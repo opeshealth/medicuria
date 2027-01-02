@@ -348,7 +348,7 @@ function AppointmentDetailDrawn({lang,zone,appts,who,onChanged}:{lang:Lang;zone:
    <div><label htmlFor="ad-p">{t.patient}</label><select id="ad-p" className={cx.in} value={id} onChange={e=>pick(e.target.value)}><option value="">{t.choose}</option>
     {appts.map(y=><option key={y.id} value={y.id}>{showTime(y.startsAt)+" · "+(y.patientId?(who[y.patientId]?.name??"…"):"—")}</option>)}</select></div>
    <div><label htmlFor="ad-d">{t.date}</label><DateInput id="ad-d" type="date" className={cx.in} value={date} disabled={action!=="move"} onChange={e=>setDate(e.target.value)}/></div>
-   <div><label htmlFor="ad-t">{t.time}</label><input id="ad-t" type="time" className={cx.in} value={time} disabled={action!=="move"} onChange={e=>setTime(e.target.value)}/></div>
+   <div><label htmlFor="ad-t">{t.time}</label><DateInput id="ad-t" type="time" className={cx.in} value={time} disabled={action!=="move"} onChange={e=>setTime(e.target.value)}/></div>
    <div><label htmlFor="ad-u">{t.purpose}</label><input id="ad-u" className={cx.in} value={x?visitWord(x.visitType,lang)+(x.reason?" · "+x.reason:""):""} readOnly/></div>
    <div><label htmlFor="ad-a">{t.action}</label><select id="ad-a" className={cx.in} value={action} onChange={e=>{setAction(e.target.value as "keep"|"move"|"cancel");setMsg("");setError("");}}>
     <option value="keep">{t.keep}</option><option value="move">{t.move}</option><option value="cancel">{t.cancel}</option></select></div>

@@ -79,7 +79,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static Integer score(Object v){if(v==null)return null;if(!(v instanceof Long l)||l<0||l>20)throw new IllegalArgumentException("score");return l.intValue();}
  /** Adds the bed markers and the current stay's last round to each bed of the board. A missing V481 table must not break placement, so an
   *  unavailable extras read leaves the beds as they are (the board then shows default markers). */
- private static List<Map<String,Object>> withExtras(List<Map<String,Object>> beds,WardBoardJdbc board,TrustedAccessContext a,UUID ward,Integer frequencyHours){
+ private static List<Map<String,Object>> withExtras(List<Map<String,Object>> beds,WardBoardJdbc board,TrustedAccessContext a,UUID ward,Integer frequencyHours,boolean cleanFirst){
   Map<String,Map<String,Object>> extras;
   try{extras=board.boardExtras(a,ward);}catch(BedOccupancyJdbc.Refused r){return beds;}
   for(var b:beds){
@@ -88,6 +88,8 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    // is free, or the rounds could not be read (never computed from a default).
    Instant due=b.get("assignmentId")==null||e==null?null:WardSetupJdbc.nextRoundDue(instant(b.get("assignedAt")),instant(e.get("lastRoundAt")),frequencyHours);
    b.put("nextRoundDueAt",due==null?null:due.toString());
+   // No patient may be put in this free bed yet: the placement refuses it (bed_not_clean) while the ward setting asks for a clean bed.
+   b.put("waitsForCleaning",cleanFirst&&b.get("assignmentId")==null&&e!=null&&e.get("meta") instanceof Map<?,?> meta&&meta.get("evs")!=null&&!"CLEAN".equals(meta.get("evs")));
   }
   return beds;
  }
@@ -183,7 +185,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
      case "placement"->send(x,200,render(svc.placementWithNurses(a,id,now)),rid);
      case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);// the ward's own approved frequency, else the approved ward setting "Hours between nursing rounds" (V821)
       Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:svc.approvedRoundHours(a);
-      send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}
+      send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours,svc.cleanBeforeReuse(a)))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}
      case "create-ward"->{
       allowSome(body,Set.of("code","name"),Set.of("floor","wing","wardNumber"));
       UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),WardSetupJdbc.details(body.get("floor"),body.get("wing"),body.get("wardNumber")),now);

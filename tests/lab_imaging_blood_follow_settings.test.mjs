@@ -2,14 +2,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
+import {posix} from "node:path";
 import ts from "typescript";
 
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
-const load=async(file,...swaps)=>{
+/** A module of the web app as a data: address. A data: address has no folder, so each module it imports from its own folder is put in the same way. */
+const address=(file,swaps=[])=>{
  let src=read(file);for(const [a,b] of swaps){assert.ok(src.includes(a),a);src=src.replace(a,b);}
- const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
- return import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+ const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+  .replace(/(from\s*)"(\.{1,2}\/[^"]+)"/g,(_,from,to)=>from+JSON.stringify(address(posix.join(posix.dirname(file),to.replace(/\.ts$/,"")+".ts"))));
+ return "data:text/javascript;base64,"+Buffer.from(js).toString("base64");
 };
+const load=(file,...swaps)=>import(address(file,swaps));
 
 test("the short connection form carries over every value it does not show",async()=>{
  const {archiveChange}=await load("apps/web/lib/facility-configuration/medicine-settings.ts");

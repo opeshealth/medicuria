@@ -135,7 +135,7 @@ export function StaffRecord({id}:{id:string}){
      lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/>}>
     {lines.phase==="ready"&&slipRows.length===0?<DwEmpty>{t("payslips.none")}</DwEmpty>:
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.payslips")}>
-      <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"/></tr></thead>
+      <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
       <tbody>{slipRows.map(r=><tr key={r.key}>{r.cells.map((c,i)=><td key={i}><div>{c}</div></td>)}</tr>)}</tbody></table></div>}
    </DwCard>
   </div><div>

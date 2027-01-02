@@ -1765,7 +1765,7 @@
    },
    "post": {
     "operationId": "recordQcRun",
-    "summary": "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given",
+    "summary": "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given. A failed run stops the analyzer; it returns when the latest run of every control level passes (V1691)",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.qc.recorded"
@@ -1880,7 +1880,7 @@
   "/api/v1/clinical/lab/analyzers": {
    "get": {
     "operationId": "listAnalyzers",
-    "summary": "Registered analyzers with their latest QC outcome and recent equipment events (V512)",
+    "summary": "Registered analyzers with their latest QC outcome and recent equipment events (V512); failedControlLevels names the control levels that still hold a stopped analyzer (V1691)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -5602,6 +5602,83 @@
     }
    }
   },
+  "/api/v1/clinical/lab/qc-levels/retire": {
+   "post": {
+    "operationId": "retireQcLevel",
+    "summary": "A control level this analyzer does not use any more, with the reason: its runs up to now no longer hold the machine (V1691). It returns no machine by itself, a control must pass afterwards. Refused with qc_level_planned while the level is in the daily plan",
+    "x-required-capability": "lab:config_propose",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "analyzerCode",
+         "commandId",
+         "controlLevel",
+         "reason"
+        ],
+        "properties": {
+         "analyzerCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "controlLevel": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/analyzers/{id}/fault": {
    "post": {
     "operationId": "reportAnalyzerFault",
@@ -6731,4 +6808,22 @@
      "content": {
       "application/json": {
        "schema": {
-        "type"
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

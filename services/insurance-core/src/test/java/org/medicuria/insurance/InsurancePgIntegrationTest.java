@@ -431,6 +431,47 @@ class InsurancePgIntegrationTest{
   assertEquals("db_role_denied",code(()->asOwner.payers(who(ADMIN),5)));
  }
 
+ /** An agreement for SCAN with its own limits: the claim of these tests holds 2 scans, 15000. */
+ private UUID agreed(UUID cov,UUID enc,Long amount,Integer units){
+  UUID au=id(store.createAuthorization(who(CLERK),key(),eligible(cov),enc,LocalDate.now(),LocalDate.now().plusDays(5),List.of(new ServiceLine("LOCAL","SCAN",2,15000)),"CLIN-1",SHA,Instant.now().plusSeconds(86400)));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  store.recordAuthorizationDecision(who(PEER),key(),au,2,"APPROVED","AUTH-REF-1",SHA,amount,units,null,Instant.now().plusSeconds(86400));return au;
+ }
+ private void overRule(String choice){
+  admin.update("INSERT INTO medicuria_insurance.register_setting_changes(id,cell_id,facility_id,setting_key,text_value,reason,proposed_by,command_id,status,decided_by,decided_at) VALUES(?,?,?,'claim_over_agreement',?,'Synthetic decision',?,?,'APPROVED',?,clock_timestamp())",
+   UUID.randomUUID(),CELL,FAC,choice,ADMIN,UUID.randomUUID(),CHECKER);
+ }
+ private static List<?> kinds(Object found){return ((List<?>)found).stream().map(x->((Map<?,?>)x).get("kind")).toList();}
+ @Test void aClaimAboveWhatTheInsurerAgreedToIsToldRefusedOrNotComparedAsTheHospitalChose(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID();
+  UUID low=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(agreed(cov,enc,9000L,1)),List.of(new Evidence("EV-1",SHA))));
+  overRule("REFUSE");
+  var no=body(store.validateClaim(who(CHECKER),key(),low,1));
+  assertEquals("FAIL",no.get("outcome"));assertEquals(List.of("OVER_AGREED_AMOUNT","OVER_AGREED_QUANTITY"),kinds(no.get("findings")));
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id,over_agreement) VALUES(?,?,?,?,1,'PASS','[]',?,true)",
+   UUID.randomUUID(),CELL,FAC,low,CHECKER),"the database follows the same choice");
+  overRule("WARN");
+  var told=body(store.validateClaim(who(CHECKER),key(),low,1));
+  assertEquals("PASS",told.get("outcome"));assertEquals(List.of(),told.get("findings"));assertEquals(List.of("OVER_AGREED_AMOUNT","OVER_AGREED_QUANTITY"),kinds(told.get("warnings")));
+  assertEquals(15000L,((Number)((Map<?,?>)((List<?>)told.get("warnings")).getFirst()).get("claimed")).longValue());
+  overRule("OFF");UUID enc2=UUID.randomUUID();
+  UUID other=id(store.prepareClaim(who(CLERK),key(),enc2,cov,List.of(agreed(cov,enc2,9000L,1)),List.of(new Evidence("EV-1",SHA))));
+  assertEquals(List.of(),body(store.validateClaim(who(CHECKER),key(),other,1)).get("warnings"));
+  // Exactly what was agreed is not above it.
+  overRule("REFUSE");UUID enc3=UUID.randomUUID();
+  UUID exact=id(store.prepareClaim(who(CLERK),key(),enc3,cov,List.of(agreed(cov,enc3,15000L,2)),List.of(new Evidence("EV-1",SHA))));
+  assertEquals("PASS",body(store.validateClaim(who(CHECKER),key(),exact,1)).get("outcome"));
+ }
+ @Test void aRetryWithAnotherBankReferenceIsToldWhatHappened(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID(),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  adjudicatedClaim(claim,"PAID",20000);
+  var knows=newStore(new BillingLedgerPort(){
+   @Override public EncounterCharges chargesForEncounter(UUID c,UUID f,UUID e){return ledger.chargesForEncounter(c,f,e);}
+   @Override public String postPayerSettlement(UUID c,UUID f,UUID x,long a,String cur,String ref,UUID cmd){if("FIRST".equals(ref))return "LEDGER-1";throw new Problem("billing_ledger_rejected:idempotency_collision");}
+  },gateway);
+  assertEquals("payment_already_in_billing",code(()->knows.settleClaim(who(CLERK),key(),claim,4,"SECOND",20000L)));
+  assertEquals("SETTLED",body(knows.settleClaim(who(CLERK),key(),claim,4,"FIRST",20000L)).get("status"),"the first reference finishes it");
+ }
  @Test void concurrentSettlementPostsToTheLedgerExactlyOnce()throws Exception{
   UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
   UUID claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));

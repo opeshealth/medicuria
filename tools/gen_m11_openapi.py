@@ -87,9 +87,10 @@ META = {
     ("POST", "/reports/{id}/acknowledge"): ("acknowledgeLabReport", "Closed-loop acknowledgement that a clinician read the latest released report version (once per version; a repeat replays)", "lab:order", []),
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified. lab.validatorJobs applies as for the first release (V1644)", "lab:amend", ["lab.notice.ward_results_corrected", "lab.report.amended"]),
     ("GET", "/qc-runs"): ("listQcRuns", "Quality-control runs of the facility, newest first (V512)", "lab:read", []),
-    ("POST", "/qc-runs"): ("recordQcRun", "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given", "lab:result_enter", ["lab.qc.recorded"]),
+    ("POST", "/qc-runs"): ("recordQcRun", "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given. A failed run stops the analyzer; it returns when the latest run of every control level passes (V1691)", "lab:result_enter", ["lab.qc.recorded"]),
     ("GET", "/results/submissions"): ("listPendingAnalyzerResults", "Analyser results waiting for review: inbound submissions still ENTERED (newest first, at most 500), patients in the caller scope only; read-only. Each gives machineNote, the reference bounds (referenceLower, referenceUpper) and the previous verified value of the same analyte (previousValueNumeric or previousValueText, previousUnit, previousObservedAt)", "lab:read", []),
-    ("GET", "/analyzers"): ("listAnalyzers", "Registered analyzers with their latest QC outcome and recent equipment events (V512)", "lab:read", []),
+    ("POST", "/qc-levels/retire"): ("retireQcLevel", "A control level this analyzer does not use any more, with the reason: its runs up to now no longer hold the machine (V1691). It returns no machine by itself, a control must pass afterwards. Refused with qc_level_planned while the level is in the daily plan", "lab:config_propose", []),
+    ("GET", "/analyzers"): ("listAnalyzers", "Registered analyzers with their latest QC outcome and recent equipment events (V512); failedControlLevels names the control levels that still hold a stopped analyzer (V1691)", "lab:read", []),
     ("POST", "/analyzers"): ("registerAnalyzer", "Register an analyzer of this laboratory", "lab:config_propose", ["lab.analyzer.registered"]),
     ("POST", "/analyzers/{id}/fault"): ("reportAnalyzerFault", "Record an analyzer fault; an unusable machine leaves service", "lab:result_enter", ["lab.equipment.event", "lab.notice.analyser_fault"]),
     ("POST", "/analyzers/{id}/service"): ("recordAnalyzerService", "Record maintenance done and the next service date", "lab:result_enter", ["lab.equipment.event"]),
@@ -320,4 +321,11 @@ def build():
             members = sorted(required | optional)
             op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {
                 "type": "object", "additionalProperties": False, "required": sorted(required),
-                "properties": {n: prop(n) f
+                "properties": {n: prop(n) for n in members}}}}}
+        spec["paths"].setdefault(BASE + t, {})[method.lower()] = op
+    return spec
+
+
+if __name__ == "__main__":
+    OUT.write_text(json.dumps(build(), indent=1) + "\n", encoding="utf-8", newline="\n")
+    print("wrote", OUT.relative_to(ROOT))

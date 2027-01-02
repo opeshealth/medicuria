@@ -30,6 +30,7 @@ import {dayAt} from "../../../lib/billing-and-cashier/hospital-day";
 import {agesOf,owedByAge,ageLabels} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {refusal} from "./CashierDesk";
+import {releaseDepositAct} from "./Deposits";
 import {usePrint} from "./Preview";
 import {useW} from "./words";
 import {patientRefOf} from "../../../lib/billing-and-cashier/counter-sale";
@@ -76,7 +77,7 @@ export function Ledger(){
  // One currency at a time: two currencies are never added together. o = balance brought forward, d and c = the period, x = closing balance.
  const tb=trialRows.filter(r=>!cur||!str(r.currency)||str(r.currency).trim()===cur).map(r=>{const o=numv(r.openingDebitMinor)-numv(r.openingCreditMinor),d=numv(r.debitMinor),c=numv(r.creditMinor);
   return {code:str(r.accountCode),name:str(r.name??r.accountName),cls:str(r.syscohadaClass)||str(r.accountCode).slice(0,1),kept:r.openingDebitMinor!=null,o,d,c,x:o+d-c};});
- const sub=useGet<{items?:R[];currency?:string}>(tab==="Patients, insurers, suppliers"?"ledger/subledger":null,{kind:subKind,currency:cur||undefined},[tab,subKind,tick]);
+ const sub=useGet<{items?:R[];currency?:string;truncated?:boolean}>(tab==="Patients, insurers, suppliers"?"ledger/subledger":null,{kind:subKind,currency:cur||undefined},[tab,subKind,tick]);
  const periods=useGet<{items?:R[];steps?:R[];canLock?:boolean;secondPerson?:boolean}>(tab==="Months"||tab==="Journals"?"ledger/periods":null,undefined,[tab,tick]);
  const transfers=useGet<{items?:R[];canMove?:boolean}>(tab==="Cash & transfers"?"ledger/transfers":null,undefined,[tab,tick]);
  const shiftsNow=useGet<R[]>(tab==="Cash & transfers"?"shifts":null,undefined,[tab,tick]);
@@ -133,10 +134,10 @@ export function Ledger(){
     const lines=debit?[{accountCode:o.a,debitMinor:n.minor,creditMinor:0},{accountCode:capital,debitMinor:0,creditMinor:n.minor}]:[{accountCode:capital,debitMinor:n.minor,creditMinor:0},{accountCode:o.a,debitMinor:0,creditMinor:n.minor}];
     const r=await call("POST","ledger/journals",{body:{journalCode:"OD",reference:src.slice(0,60),postedAt:o.dt+"T12:00:00Z",label:w("Opening balance")+": "+src,currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const printSt=async(view:string,title:string)=>{const e=await pr.print("print/ledger/statements",title,{view,currency:cur||undefined,...(view==="gl"?{accountCode:glAcc}:{}),from:from?dayAt(from):undefined,until:to?dayAt(to,1):undefined});if(e)toast.fail(refusal(w,e));};
- const exportCsv=async()=>{const r=await call<{items?:R[]}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
+ const exportCsv=async()=>{const r=await call<{items?:R[];truncated?:boolean}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
   if(!r.ok){toast.fail(refusal(w,r.code));return;}
   const items=listOf(r.data?.items);if(!items.length){toast.fail(w("Nothing to show."));return;}
-  if(exportIsCut(items.length)){toast.fail(exportCutText(lang));return;}
+  if(exportIsCut(items.length,r.data?.truncated)){toast.fail(exportCutText(lang));return;}
   const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
   const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[str(x.postedAt)?facilityDayOf(str(x.postedAt))+" "+facilityClock(str(x.postedAt)):"",wordOf(x),x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
@@ -204,6 +205,7 @@ export function Ledger(){
    :{n:str(r.patientName)||"—",k:subKind==="COUNTER_SALES"?"CS-"+str(r.patientRef).slice(0,8).toUpperCase():shownPatientNumber(patientRefOf(r)),d:numv(r.invoicedMinor),c:patientCredit(r)});
   const sum=(k:(r:typeof rows[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["COUNTER_SALES","Counter sales"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
+   {sub.data?.truncated===true&&<Note tone="warn">{w("Only the 500 largest balances are shown. The total is the total of these lines, not of the whole book.")}</Note>}
    {sub.failure?<Note tone="urg">{w(readFailed(sub.failure))}</Note>
    :sub.loading&&sub.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :grid([who,"Reference","Debit","Credit","Balance"],[...rows.map(r=>[r.n,r.k,m(r.d),m(r.c),<b key="b">{signed(r.d-r.c)}</b>]),
@@ -312,10 +314,30 @@ export function Ledger(){
   <Tabs label={w("Ledger")} items={LEDGER_TABS.map(k=>({key:k,label:w(k)}))} value={tab} onChange={k=>{setTab(k);setOpen(null);setSel(null);setSeek(null);}}/>
   {(trial.failure||journals.failure)&&<Note tone="urg">{w(readFailed(trial.failure??journals.failure))}</Note>}
   {body}
+  <BooksToCheck/>
   <Grid2 insight><Chart title={w("Balances by account")} sub={w("Debit or credit, whichever is larger")}><HBars rows={largest} fmt={m} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Money held")} sub={w("Cash, mobile money, bank")}><Donut rows={held} label={w("Money held")} fmt={m} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
   {pr.node}{toast.node}
  </Page>;
+}
+
+/** What the books still carry from before: bills cancelled with a deposit left on them, and hand entries that stand on another day. Shown only when there is one. */
+function BooksToCheck(){
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const toast=useToast();
+ const g=useGet<{depositsOnCancelledBills?:{items?:R[];truncated?:boolean};entriesOnAnotherDay?:{items?:R[];truncated?:boolean}}>("ledger/checks",undefined,[tick]);
+ const bills=listOf(g.data?.depositsOnCancelledBills?.items),entries=listOf(g.data?.entriesOnAnotherDay?.items);
+ if(g.failure)return <Note tone="warn">{w("The checks of the books could not be read. Reload the page.")}</Note>;
+ if(!bills.length&&!entries.length)return toast.node;
+ const cut=<Note tone="warn">{w("Only the newest 200 are shown.")}</Note>;
+ return <>{bills.length>0&&<Card title={w("Cancelled bills that still hold a deposit")}>
+   {g.data?.depositsOnCancelledBills?.truncated===true&&cut}
+   {bills.map(b=><div key={str(b.applicationId)}><Line a={w("Bill")+" "+str(b.invoiceNumber)+" · "+w("Deposit")+" "+str(b.depositReceiptNumber)+" · "+f.day(b.cancelledAt)} b={f.money(b.amountMinor,b.currency)}/>
+    <Actions items={[releaseDepositAct({w,can:flow.can,applicationId:str(b.applicationId),done:()=>setTick(x=>x+1)})]} open={open} setOpen={setOpen} onDone={()=>toast.show(w("The deposit is off the bill and free again."))}/></div>)}</Card>}
+  {entries.length>0&&<Card title={w("Hand entries that stand on another day")}>
+   {g.data?.entriesOnAnotherDay?.truncated===true&&cut}
+   <p>{w("Written before entries followed their own day. They are not changed: reverse one and write it again if it is in the wrong month.")}</p>
+   {entries.map(e=><Line key={str(e.journalId)} a={str(e.entryNumber)+" · "+str(e.label)} b={w("Day given")+" "+str(e.valueDate)+" · "+w("In the books")+" "+str(e.bookDate)}/>)}</Card>}
+  {toast.node}</>;
 }
 
 /* ------------------------------------------------------------------ Expenses */

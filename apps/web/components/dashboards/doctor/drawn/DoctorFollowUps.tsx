@@ -296,7 +296,7 @@ function BookFollowUp({lang,zone,patient,onClose,onListed,onDone}:{lang:Lang;zon
    {!askClinic&&clinicField}
    <Field id="bf-pri" label={t.priority}><select id="bf-pri" className={cx.in} value={priority} onChange={e=>setPriority(e.target.value)}>
     {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}</select></Field>
-   <Field id="bf-from" label={t.fromT}><input id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
+   <Field id="bf-from" label={t.fromT}><DateInput id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
    <Field id="bf-until" label={t.untilW}><DateInput id="bf-until" type="date" className={cx.in} min={date||today} value={until} onChange={e=>setUntil(e.target.value)}/></Field>
    <Field id="bf-ph" label={t.phone}><PhoneInput id="bf-ph" className={cx.in} maxLength={32} value={phone} onValueChange={setPhone}/></Field>
   </details>

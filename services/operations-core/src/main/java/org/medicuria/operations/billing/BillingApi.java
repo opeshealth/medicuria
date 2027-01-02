@@ -247,8 +247,8 @@ public final class BillingApi {
   return billing.writeOffClaim(cmd(jwt,k),claimRef,Body.of(body,"reason").text("reason",240));
  }
  @PostMapping("/ledger/claims/{claimRef}/settlements") public ClaimSettlementView settleClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  Body b=Body.of(body,"amountMinor","currency","paymentRef","encounterRef","payerRef");
-  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160),b.optUuid("encounterRef"),b.optText("payerRef",120));
+  Body b=Body.of(body,"amountMinor","currency","paymentRef","encounterRef","payerRef","patientRef","visitCode");
+  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160),b.optUuid("encounterRef"),b.optText("payerRef",120),b.optUuid("patientRef"),b.optText("visitCode",8));
  }
  /** M20, when a claim is sent: the insurer's part is billed to the insurer at once (service-to-service only). */
  @PostMapping("/ledger/claims/{claimRef}/shares") public Map<String,Object> shareClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){

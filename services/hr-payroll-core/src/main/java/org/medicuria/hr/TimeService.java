@@ -1361,29 +1361,31 @@ public class TimeService {
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=?",id));
   });
  }
- /** Authorised overtime marked worked (attendance capture), then marked paid by someone other than the authoriser (payroll). */
+ /** Authorised overtime marked worked (attendance capture), then marked paid by someone other than the authoriser (payroll). Never by the person who worked it. */
  public Reply overtimeWorked(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.ATTENDANCE_CAPTURE);
   return db.command(a,cmd,"OVERTIME_WORKED|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT overtime,overtime_authorized_at,overtime_worked_at,ends_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT staff_id,overtime,overtime_authorized_at,overtime_worked_at,ends_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(!Boolean.TRUE.equals(x.get("overtime"))||x.get("overtimeAuthorizedAt")==null||x.get("overtimeWorkedAt")!=null)throw new Violation("invalid_transition");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nobody says that their own overtime was worked
    if(Instant.parse((String)x.get("endsAt")).isAfter(db.clock.instant()))throw new Violation("invalid_transition",List.of("SHIFT_NOT_ENDED"));
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_worked_at=clock_timestamp(),overtime_worked_by=? WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_WORKED","AUTHORISED","WORKED",1,m());
    return new Reply(200,m("id",shiftId,"status","WORKED"));
   });
  }
- /** Marks worked overtime as paid, once. Not by the person who authorised it. */
+ /** Marks worked overtime as paid, once. Not by the person who authorised it, nor by the one who worked it. */
  public Reply overtimePaid(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"OVERTIME_PAID|"+shiftId,m("id",shiftId.toString()),()->{
-   List<Map<String,Object>> s=db.rows("SELECT overtime_authorized_by,overtime_worked_at,overtime_paid_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   List<Map<String,Object>> s=db.rows("SELECT staff_id,overtime_authorized_by,overtime_worked_at,overtime_paid_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
    if(s.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=s.getFirst();
    if(x.get("overtimeWorkedAt")==null||x.get("overtimePaidAt")!=null)throw new Violation("invalid_transition");
    if(a.id().equals(x.get("overtimeAuthorizedBy")))throw new Violation("approver_must_be_independent");
+   if(DepartmentService.isSelf(db,x.get("staffId")))throw new Violation("decider_is_subject");   // nor that it was paid
    db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_paid_at=clock_timestamp(),overtime_paid_by=? WHERE id=?",a.id(),shiftId);
    db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_PAID","WORKED","PAID",1,m());
    return new Reply(200,m("id",shiftId,"status","PAID"));

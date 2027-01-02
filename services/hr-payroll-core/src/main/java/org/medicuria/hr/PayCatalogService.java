@@ -132,6 +132,7 @@ public class PayCatalogService {
    db.jdbc.update("INSERT INTO medicuria_hr.allowance_types(id,cell_id,facility_id,code,name_en,name_fr,usual_amount,taxable,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
     id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),amt,r.taxable(),a.id(),note(r.reason(),false));
    db.audit(a,cmd,"ALLOWANCETYPE",id,"PROPOSE",null,"PROPOSED",1,m("code",c));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.ALLOWANCES,null);
    return new Reply(201,plain(new LinkedHashMap<>(db.one("SELECT "+AT_COLS+" FROM medicuria_hr.allowance_types WHERE id=?",id)),"usualAmount"));
   });
  }
@@ -157,6 +158,7 @@ public class PayCatalogService {
    db.jdbc.update("INSERT INTO medicuria_hr.overtime_rates(id,cell_id,facility_id,code,name_en,name_fr,extra_percent,band,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
     id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),pct,band,a.id(),note(r.reason(),false));
    db.audit(a,cmd,"OVERTIMERATE",id,"PROPOSE",null,"PROPOSED",1,m("code",c));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.OVERTIME_RATES,null);
    return new Reply(201,plain(new LinkedHashMap<>(db.one("SELECT "+OT_COLS+" FROM medicuria_hr.overtime_rates WHERE id=?",id)),"extraPercent"));
   });
  }

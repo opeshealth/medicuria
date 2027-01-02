@@ -7,7 +7,7 @@ import {Ban,Check,IdCard,RefreshCw,Ticket,UserPlus,X} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {isKnownServerCode,serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -42,7 +42,7 @@ const TEXT={
   SELF:"Self (QR code)",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",
   IDENTITY:"Identity to confirm",REGISTERED:"Registered",AWAITING_TRIAGE:"Waiting for triage",AWAITING_VITALS:"Waiting for vital signs",AWAITING_PAYMENT:"Waiting for payment",
   WAITING:"In the queue",CALLED:"Called",IN_CONSULTATION:"In consultation",COMPLETED:"Seen",REMOVED:"Left the queue",CANCELLED:"Cancelled",
-  outside:"Identified patient (outside your care scope)",identify:"Confirm identity",identifyTitle:"Confirm who this person is",identifyBody:"Choose the registered patient this ticket belongs to. The ticket keeps its number and joins the queue.",
+  outside:"Identified patient (not one of your patients)",identify:"Confirm identity",identifyTitle:"Confirm who this person is",identifyBody:"Choose the registered patient this ticket belongs to. The ticket keeps its number and joins the queue.",
   confirm:"Confirm",cancel:"Cancel ticket",cancelTitle:"Cancel this ticket",reason:"Reason",reasonMissing:"Give the reason.",close:"Close",
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",queueNote:"Queue",held:"The queue gate answered: "},
@@ -54,14 +54,14 @@ const TEXT={
   SELF:"Lui-même (code QR)",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",
   IDENTITY:"Identité à confirmer",REGISTERED:"Enregistré",AWAITING_TRIAGE:"En attente du triage",AWAITING_VITALS:"En attente des signes vitaux",AWAITING_PAYMENT:"En attente du paiement",
   WAITING:"Dans la file",CALLED:"Appelé",IN_CONSULTATION:"En consultation",COMPLETED:"Vu",REMOVED:"Sorti de la file",CANCELLED:"Annulé",
-  outside:"Patient identifié (hors de votre périmètre de soins)",identify:"Confirmer l’identité",identifyTitle:"Confirmer l’identité de cette personne",identifyBody:"Choisissez le patient enregistré à qui appartient ce ticket. Le ticket garde son numéro et rejoint la file.",
+  outside:"Patient identifié (pas un de vos patients)",identify:"Confirmer l’identité",identifyTitle:"Confirmer l’identité de cette personne",identifyBody:"Choisissez le patient enregistré à qui appartient ce ticket. Le ticket garde son numéro et rejoint la file.",
   confirm:"Confirmer",cancel:"Annuler le ticket",cancelTitle:"Annuler ce ticket",reason:"Motif",reasonMissing:"Indiquez le motif.",close:"Fermer",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",queueNote:"File",held:"Réponse de la file : "}
 } as const;
 type T=(typeof TEXT)["en"]|(typeof TEXT)["fr"];
 function refusal(t:T,r:{status:number;error:string}){
- return r.error==="patient_deceased"?serverMessage("patient_deceased",t===TEXT.fr?"fr":"en"):r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
+ return r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.status===404?t.scope:r.status===403?t.forbidden:isKnownServerCode(r.error)?serverMessage(r.error,t===TEXT.fr?"fr":"en"):t.unknown;
 }
 
 /**

@@ -923,7 +923,7 @@ paths:
   /internal/workforce/director-stand-ins:
     get:
       operationId: readDirectorStandIns
-      summary: 'Who stands in for the hospital director, newest first (at most 200), with the settings in force and what the caller may do. The director and the administrator, and whoever the setting namers picks; a person who stands in reads only their own periods.'
+      summary: 'Who stands in for the hospital director, newest first (at most 200), with the settings in force and what the caller may do. The director and the administrator, and whoever the setting namers picks, read every period; everybody else only their own, an empty list when they never stood in.'
       security:
       - unlockSecret: []
         staffToken: []
@@ -968,7 +968,7 @@ paths:
         '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied (the hospital did not pick a job of the caller) or maker_checker_required (nobody names themselves)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '409': {description: 'stand_in_overlap (somebody covers one of the decisions on one of the days) or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '422': {description: 'reason_required, stand_in_period, stand_in_too_long, stand_in_decisions, stand_in_no_account (no open account or no running job) or stand_in_job_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required, stand_in_period, stand_in_too_long, stand_in_decisions, stand_in_no_account (no open account or no running job), stand_in_job_conflict, stand_in_named_back (this person named or confirmed the caller for a period that is not over) or stand_in_same_name (the account carries the name of the caller)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/director-stand-ins/{id}/decision:
     post:
@@ -1663,7 +1663,7 @@ components:
               status: {type: string, enum: [check_in_clinical_service]}
               recorded_by: {type: string}
               check: {type: string}
-    DirectorDecision: {type: string, enum: [STAFF_CHANGES, LEAVE, RECRUITMENT, PAYROLL, PURCHASES, STOCK, PRICES_REFUNDS, BUDGETS, COMPLAINTS, INCIDENTS, MEDICINES, CLINICAL_RULES, INSURANCE, PROGRAMMES, REPORTS, HOSPITAL_RULES, EMERGENCY, EMERGENCY_ACCESS, SYSTEMS]}
+    DirectorDecision: {type: string, enum: [STAFF_CHANGES, LEAVE, RECRUITMENT, PAYROLL, PURCHASES, STOCK, PRICES_REFUNDS, RELEASE_UNPAID, BUDGETS, COMPLAINTS, INCIDENTS, MEDICINES, CLINICAL_RULES, INSURANCE, PROGRAMMES, REPORTS, HOSPITAL_RULES, EMERGENCY, EMERGENCY_ACCESS, SYSTEMS]}
     DirectorStandInNamer: {type: string, enum: [DIRECTOR, ADMINISTRATOR, HR, MEDICAL_DIRECTOR]}
     DirectorStandInSaved:
       type: object

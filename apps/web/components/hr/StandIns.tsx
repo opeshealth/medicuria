@@ -13,6 +13,7 @@ import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {call as hrCall} from "../../lib/hr/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {call,type Result} from "../../lib/identity-and-access/client";
+import {earlierOverlaps} from "../../lib/hr/stand-in-pages.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {govPost} from "../analytics/director/shared";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
@@ -78,6 +79,8 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
   stand_in_decisions:["The hospital does not hand over one of these decisions. Open the page again.","L’hôpital ne délègue pas l’une de ces décisions. Rouvrez la page."],
   stand_in_no_account:["This person has no open staff account with a running job.","Cette personne n’a pas de compte ouvert avec un poste en cours."],
   stand_in_job_conflict:["The hospital does not allow this person’s job together with these decisions.","L’hôpital n’autorise pas le poste de cette personne avec ces décisions."],
+  stand_in_named_back:["This person named you, or confirmed your naming, for a period that is not over. Somebody else must name them.","Cette personne vous a désigné, ou a confirmé votre désignation, pour une période qui n’est pas terminée. Une autre personne doit la désigner."],
+  stand_in_same_name:["This account carries your own name. Somebody else must name this person.","Ce compte porte votre propre nom. Une autre personne doit désigner cette personne."],
   self_grant_forbidden:["Nobody names themselves, and nobody gives themselves this right.","Personne ne se désigne soi-même ni ne se donne ce droit."],
   maker_checker_required:["Another person must confirm: not who named, and not who is named.","Une autre personne doit confirmer : ni celle qui a désigné, ni celle qui est désignée."],
   authority_denied:["The hospital did not give you this step.","L’hôpital ne vous a pas confié cette étape."],permission_denied:["The hospital did not give you this step.","L’hôpital ne vous a pas confié cette étape."],
@@ -113,6 +116,7 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
  const save=()=>{setTried(true);if(Object.values(bad).some(Boolean))return;
   void post(PATH,{personId:v.who,startsOn:v.from,endsOn:v.to,decisions:v.what,reason:v.why.trim()},
    data?.settings.second_person?tr("Saved. It starts when a second person has confirmed it.","Enregistré. Cela commence dès qu’une seconde personne l’a confirmé."):tr("Saved. The person gets a message.","Enregistré. La personne reçoit un message."));};
+ const both=earlierOverlaps(rows.map(x=>({...x,open:open(x),decisions:hr.find(h=>x.from==="HR"&&h.id===x.id)?.decisions})),v.from,v.to,v.what) as Row[];
  const days=Number(rules.days),wrong={namers:!rules.namers.length,days:!Number.isInteger(days)||days<1||days>366,what:!rules.what.length,why:rules.why.trim().length<5};
  const saveRules=()=>{setTried(true);if(Object.values(wrong).some(Boolean)||!data)return;
   void post(PATH+"/settings",{version:data.settings.version,namers:rules.namers,maxDays:days,decisions:rules.what,secondPerson:rules.second,reason:rules.why.trim()},tr("Saved.","Enregistré."));};
@@ -126,7 +130,7 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
 
  if(!page)return <StateMessage kind="loading" message={tr("Loading…","Chargement…")}/>;
  if(!page.ok&&page.status!==403)return <StateMessage kind="error" message={tr("The list could not be read.","La liste n’a pas pu être lue.")} action={<button type="button" className="button-secondary" onClick={()=>void load()}>{tr("Try again","Réessayer")}</button>}/>;
- if(!data&&!rows.length)return <StateMessage kind="denied" message={tr("The director and the administrator name who stands in.","Le directeur et l’administrateur désignent le remplaçant.")}/>;
+ if(!rows.length&&!data?.may_name&&!data?.may_set)return <StateMessage kind="denied" message={tr("The director and the administrator name who stands in.","Le directeur et l’administrateur désignent le remplaçant.")}/>;
  const offered=(data?.decisions??[]).filter(d=>data?.settings.decisions.includes(d.code));
  return <>
   <PanelHead actions={<>
@@ -178,6 +182,8 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
     <FormSection legend={tr("What they decide for the director","Ce qu’elle décide à la place du directeur")} columns={2}>
      {ticks(offered.map(d=>[d.code,tr(d.en,d.fr)]),v.what,what=>setV({...v,what}))}
     </FormSection>
+    {both.length>0&&<p className="fnote" role="status" data-stand-in-overlap="">{tr("An earlier record covers some of these days and decisions too: ","Un ancien enregistrement couvre aussi une partie de ces jours et de ces décisions : ")
+     +both.map(x=>x.who+" ("+day(x.starts)+" – "+day(x.ends)+")").join(", ")+tr(". Both people could decide. End the earlier record in the list if only one should.",". Les deux personnes pourraient décider. Mettez fin à l’ancien enregistrement dans la liste si une seule doit le faire.")}</p>}
     {tried&&bad.what&&<p role="alert">{tr("Tick at least one.","Cochez au moins une case.")}</p>}
     {error&&<p role="alert">{error}</p>}
     <FormActions primary={tr("Save","Enregistrer")} icon={<Plus aria-hidden="true"/>} busy={busy}/>
@@ -191,15 +197,4 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
     <FormSection legend={tr("How long, and who confirms","Durée et confirmation")} columns={2}>
      <Field lang={locale} label={tr("Longest period in days","Durée maximale en jours")} required error={tried&&wrong.days?tr("A whole number from 1 to 366.","Un nombre entier de 1 à 366."):null}>
       <input type="number" inputMode="numeric" min={1} max={366} step={1} value={rules.days} onChange={e=>{setRules({...rules,days:e.target.value});setError("");}}/></Field>
-     <div className="field-check"><label><input type="checkbox" checked={rules.second} onChange={e=>{setRules({...rules,second:e.target.checked});setError("");}}/><span>{tr("A second person confirms each naming","Une seconde personne confirme chaque désignation")}</span></label></div>
-    </FormSection>
-    <FormSection legend={tr("Decisions that may be handed over","Décisions qui peuvent être confiées")} columns={2}>{ticks((data?.decisions??[]).map(d=>[d.code,tr(d.en,d.fr)]),rules.what,what=>setRules({...rules,what}))}</FormSection>
-    {tried&&wrong.what&&<p role="alert">{tr("Tick at least one.","Cochez au moins une case.")}</p>}
-    {why(rules.why,t=>setRules({...rules,why:t}),wrong.why)}
-    <p className="fnote">{tr("What was named before keeps the rules of its day.","Ce qui a été désigné auparavant garde les règles de son jour.")}</p>
-    {error&&<p role="alert">{error}</p>}
-    <FormActions primary={tr("Save","Enregistrer")} icon={<Check aria-hidden="true"/>} busy={busy}/>
-   </form>
-  </InFrontDialog>
- </>;
-}
+     <div className="field-check"><label><input type="checkbox" checked={rules.second} onChange={e=>{setRules({...rules,second:e.target.checked});setError("");}}/><span>{tr("A second person confirms each naming","Une seconde personne confirme chaque désignation")}</span></label></di

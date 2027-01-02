@@ -91,6 +91,32 @@ final class EmergencyIntakePgIntegrationTest {
   assertEquals(0L,rows("patient_provisional_reasons",named.patientId()));
  }
 
+ /** People who came before the intake wrote the reason itself: one press puts each on the list with its own event, and nobody else. */
+ @Test void namelessEmergencyPatientsFromBeforeAreListedByTheRecordsOffice()throws Exception{
+  ready();fixtures();var me=who(tenantA,facA1,CAPS);Instant now=Instant.now();
+  var first=service.intake(me,OPEN,UUID.randomUUID(),unknown(),"AMBULANCE",now);var second=service.intake(me,OPEN,UUID.randomUUID(),estimated(),"WALK_IN",now);
+  var named=service.intake(me,OPEN,UUID.randomUUID(),new RegistrationDraft("Synthetic Name",null,null,RegistrationDraft.BirthInformation.UNKNOWN,null,false),"AMBULANCE",now);
+  var elsewhere=service.intake(who(tenantA,facA2,CAPS),OPEN,UUID.randomUUID(),unknown(),"AMBULANCE",now);
+  // As the records of an earlier release are: no reason and no event of it.
+  try(Connection c=admin()){c.setAutoCommit(false);exec(c,"SET LOCAL session_replication_role = replica");
+   for(UUID p:List.of(first.patientId(),second.patientId(),elsewhere.patientId())){exec(c,"DELETE FROM patient_provisional_reasons WHERE patient_id=?",p);exec(c,"DELETE FROM patient_identity_events WHERE patient_id=?",p);}
+   c.commit();}
+  var office=who(tenantA,facA1,Set.of("patient:register","patient:read"));
+  var proofs=new PatientIdentityProofService(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,office);return c;},null,PatientIdentityProofService.NO_IDENTIFIERS);
+  org.medicuria.registration.api.EmergencyArrivals arrivals=org.medicuria.triage.api.EmergencyArrivalReads::firstRegistered;
+  assertThrows(PatientIdentityJdbc.Refused.class,()->proofs.listUnidentified(who(tenantA,facA1,Set.of("patient:read")),UUID.randomUUID(),arrivals,now),"only who registers patients");
+  assertEquals(0,proofs.listUnidentified(office,UUID.randomUUID(),org.medicuria.registration.api.EmergencyArrivals.NONE,now).recorded(),"a nameless record that was no emergency is left alone");
+  UUID press=UUID.randomUUID();
+  assertEquals(new PatientIdentityProofService.Listed(2,false),proofs.listUnidentified(office,press,arrivals,now));
+  assertEquals(new PatientIdentityProofService.Listed(0,false),proofs.listUnidentified(office,press,arrivals,now),"the same press again records nobody twice");
+  for(UUID p:List.of(first.patientId(),second.patientId())){
+   assertEquals(1L,count("SELECT count(*) FROM patient_provisional_reasons WHERE patient_id=? AND reason='UNIDENTIFIED' AND recorded_by=?",p,office.actorId()));
+   assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE patient_id=? AND event_kind='PROVISIONAL_REASON_RECORDED' AND actor_id=?",p,office.actorId()));
+  }
+  assertEquals(0L,rows("patient_provisional_reasons",named.patientId()));assertEquals(0L,rows("patient_provisional_reasons",elsewhere.patientId()));
+  assertEquals(2L,proofs.unreconciled(office).get("total"));
+ }
+
  @Test void replayAndConflictingReuseWriteNothingMore()throws Exception{
   ready();fixtures();var me=who(tenantA,facA1,CAPS);UUID cmd=UUID.randomUUID();
   var a=service.intake(me,OPEN,cmd,estimated(),"REFERRAL",Instant.now());

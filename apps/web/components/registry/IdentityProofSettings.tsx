@@ -3,7 +3,8 @@ import {clientIntents,requestIntent} from "../../lib/uuid";
 import {refusedMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
-import {bff,reason} from "../../lib/clinical-bff";
+import {bff} from "../../lib/clinical-bff";
+import {codeFromWords} from "../../lib/signing/codes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {Save} from "lucide-react";
 import ps from "./patient-search.module.css";
@@ -17,11 +18,11 @@ const dict={
  en:{title:"Identity proof settings",note:"These values apply to this facility from the next proof. Every change is recorded.",verifiedDays:"Days a proof of a verified identity stays valid (1 to 365)",provisionalDays:"Days a proof of a provisional identity stays valid (1 to 30)",
   presentMinutes:"Minutes to present a new proof (2 to 15)",intakeMinutes:"Minutes to book with a presented proof (5 to 60)",needVerified:"Only a verified identity is accepted for",kinds:"Accepted checks",types:"Accepted documents, one per line: CODE|English name|French name",registrar:"The person who registered the patient may also confirm the identity for a booking. Off: a colleague must do it.",
   purposes:{BOOK:"Booking",WAITLIST:"Waitlist",ARRIVAL:"Arrival"},kindNames:{DEMOGRAPHICS:"Name and date of birth",MRN:"Recorded number",DOCUMENT:"Identity document",GUARDIAN:"Parent, guardian or next of kin",PROVISIONAL_RECORD:"Newborn, unidentified or undocumented"},
-  why:"Reason code",save:"Save settings",invalid:"Check the values and enter a reason code.",saved:"Settings saved.",asked:"Asked for. Nothing changes until another person makes the same change here.",stale:"Someone else changed the settings. The current values were loaded again.",refused:"Refused: ",denied:"Your role cannot view these settings.",fail:"Settings unavailable.",version:"Version",standard:"standard values"},
+  why:"Reason (a few words)",save:"Save settings",invalid:"Check the values and give the reason.",saved:"Settings saved.",asked:"Asked for. Nothing changes until another person makes the same change here.",stale:"Someone else changed the settings. The current values were loaded again.",refused:"Refused: ",denied:"Your role cannot view these settings.",fail:"Settings unavailable.",version:"Version",standard:"standard values"},
  fr:{title:"Paramètres des preuves d'identité",note:"Ces valeurs s'appliquent à cet établissement dès la prochaine preuve. Chaque modification est enregistrée.",verifiedDays:"Jours de validité d'une preuve d'identité vérifiée (1 à 365)",provisionalDays:"Jours de validité d'une preuve d'identité provisoire (1 à 30)",
   presentMinutes:"Minutes pour présenter une nouvelle preuve (2 à 15)",intakeMinutes:"Minutes pour réserver avec une preuve présentée (5 à 60)",needVerified:"Seule une identité vérifiée est acceptée pour",kinds:"Contrôles acceptés",types:"Documents acceptés, un par ligne : CODE|Nom anglais|Nom français",registrar:"La personne qui a enregistré le patient peut aussi confirmer son identité pour une réservation. Désactivé : un collègue doit le faire.",
   purposes:{BOOK:"Réservation",WAITLIST:"Liste d'attente",ARRIVAL:"Arrivée"},kindNames:{DEMOGRAPHICS:"Nom et date de naissance",MRN:"Numéro enregistré",DOCUMENT:"Pièce d'identité",GUARDIAN:"Parent, tuteur ou proche",PROVISIONAL_RECORD:"Nouveau-né, non identifié ou sans papiers"},
-  why:"Code du motif",save:"Enregistrer les paramètres",invalid:"Vérifiez les valeurs et saisissez un code de motif.",saved:"Paramètres enregistrés.",asked:"Demande envoyée. Rien ne change tant qu’une autre personne ne fait pas la même modification ici.",stale:"Une autre personne a modifié les paramètres. Les valeurs actuelles ont été rechargées.",refused:"Refusé : ",denied:"Votre rôle ne permet pas de voir ces paramètres.",fail:"Paramètres indisponibles.",version:"Version",standard:"valeurs standard"}
+  why:"Motif (quelques mots)",save:"Enregistrer les paramètres",invalid:"Vérifiez les valeurs et indiquez le motif.",saved:"Paramètres enregistrés.",asked:"Demande envoyée. Rien ne change tant qu’une autre personne ne fait pas la même modification ici.",stale:"Une autre personne a modifié les paramètres. Les valeurs actuelles ont été rechargées.",refused:"Refusé : ",denied:"Votre rôle ne permet pas de voir ces paramètres.",fail:"Paramètres indisponibles.",version:"Version",standard:"valeurs standard"}
 } as const;
 const NUMBERS=["verifiedDays","provisionalDays","presentMinutes","intakeMinutes"] as const;
 /** The hospital's rules for identity proofs. A change needs a reason and the version that was read. */
@@ -36,12 +37,12 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
  useEffect(()=>{void load();},[load]);
  const save=async()=>{
   if(!s||busy)return;
-  if(!reason.test(why)||NUMBERS.some(k=>!Number.isInteger(s[k])||s[k]<1)||!s.evidenceKinds){setNote(t.invalid);return;}
+  if(!codeFromWords(why)||NUMBERS.some(k=>!Number.isInteger(s[k])||s[k]<1)||!s.evidenceKinds){setNote(t.invalid);return;}
   setBusy(true);setNote("");
   try{
    const {version,changedAt:_,...values}=s;
    // One commandId per intent: a retry after a lost answer replays the original result instead of reporting a false "changed by someone else".
-   const plain={expectedVersion:version,...values,reasonCode:why},intent=requestIntent("POST","registry/identity-proof-settings",plain),commandId=clientIntents.id(intent);
+   const plain={expectedVersion:version,...values,reasonCode:codeFromWords(why)},intent=requestIntent("POST","registry/identity-proof-settings",plain),commandId=clientIntents.id(intent);
    const r=await bff("registry","POST","identity-proof-settings",{body:{commandId,...plain},idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
    if(r.ok){setWhy("");await load();setNote(r.status===202?t.asked:t.saved);}

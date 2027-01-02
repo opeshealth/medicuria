@@ -18,7 +18,7 @@ test("the four rules are facility settings with the same defaults in register, S
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),/payment_before_scan SET DEFAULT true/); // V870 said false
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60,1\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60,1,true\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 

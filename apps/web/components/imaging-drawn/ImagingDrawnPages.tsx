@@ -25,6 +25,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
 import {heldAtArrival} from "../../lib/imaging/arrival-safety";
 import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,showDate,showTime as hospitalTime,useFacilityProfile} from "../../lib/facility-profile";
+import {canHandOver,holdsOlderReport,olderReportWords} from "../../lib/imaging/report-held";
 import {adoptImagingSettings,imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {wordsLocale} from "../../lib/imaging/date-format";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -65,6 +66,7 @@ export const isImagingPage=(v:string):v is ImagingPage=>(IMAGING_PAGES as readon
 type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureDisplay:string;procedureCode?:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;
  cancelledAt:string|null;indication?:string;requestedAt?:string;createdAt?:string;version?:number;vettingState?:string;vettingProtocol?:string|null;/** The start of the booking still standing, and the images of the newest scan (absent from an older service). */bookedStartsAt?:string|null;numberOfImages?:number|null;arrivedAt?:string|null;noShowAt?:string|null;noShowCount?:number;
  releasedAt?:string|null;releasedToCode?:string|null;releaseCollectorName?:string|null;requesterId?:string;requesterName?:string|null;
+ /** The report version the patient was given, and the verified one in force (V1692). */patientReportVersion?:number|null;currentReportVersion?:number|null;
  /** The latest report version of the request, and whether the scan room may take the patient (V1170). */
  reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean;
  /** The safety questions asked at arrival: null when nobody asked them yet; the review list says it with a flag of its own. */
@@ -135,7 +137,7 @@ function GateMessage({gate,lang,onRetry}:{gate:Gate;lang:Lang;onRetry:()=>void})
 type Crit="Not communicated"|"Communicated"|"Acknowledged";
 export type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
  kind?:string;crit?:Crit;/** The critical finding of the row: says when its report was sent back or replaced. */finding?:FindingLike;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;bookedAt?:string|null;images?:number|null;noShowCount?:number;
- releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
+ patientReportVersion?:number|null;currentReportVersion?:number|null;releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
  /** Outcome of the safety questions at arrival; undefined when this list does not say. */
  arrival?:string|null;scan?:{modalityCode?:string;doctorReason?:string|null};requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
 /** What tells one row of a list from the next. */
@@ -166,7 +168,7 @@ function drawnState(r:Row):Drawn{
 const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.patientId,exam:r.procedureDisplay||r.accessionNumber,mod:modOf(r.modalityCode),pri:priOf(r.priority),
  st:drawnState(r),question:r.indication??"",screening:r.screeningState,at:r.requestedAt??r.createdAt??null,
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,bookedAt:r.bookedStartsAt??null,images:r.numberOfImages??null,noShowCount:r.noShowCount??0,
- releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
+ patientReportVersion:r.patientReportVersion??null,currentReportVersion:r.currentReportVersion??null,releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
  reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null,
  paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,scan:{modalityCode:r.modalityCode,doctorReason:r.screeningConfirmReason??null},requestedByMe:r.requestedByMe});
 /** The request as its own page reads it (GET requests/{id}), as the same row the lists use: the last report, the last safety questions and the open critical finding are taken from its own lists. */
@@ -255,7 +257,7 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
   tabs:t=>[{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"XRCT",label:t.xrayAndCt,test:o=>o.mod==="XR"||o.mod==="CT"},{key:"AM",label:t.amendments,test:o=>o.kind==="AMENDMENT"}]},
  "critical-findings":{source:["alerts"],cols:"crit",rows:l=>l.alerts?l.alerts.map(a=>({row:a.alertId,id:a.requestId,acc:a.accessionNumber,patientId:a.patientId,exam:a.procedureDisplay||a.accessionNumber,mod:modOf(a.modalityCode),pri:"Routine" as Pri,st:"To verify" as Drawn,question:"",screening:"",at:a.raisedAt,crit:critOf(a),finding:a,alertId:a.alertId,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""})):null,
   tabs:t=>[{key:"nc",label:t.notCommunicated,test:o=>o.crit==="Not communicated"},{key:"wa",label:t.waitingAck,test:o=>o.crit==="Communicated"},{key:"ak",label:t.acknowledged,test:o=>o.crit==="Acknowledged"}]},
- "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
+ "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"||holdsOlderReport(o)},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
  "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"||o.st==="Draft"}]},
 };
 const PER_PAGE=8;
@@ -316,7 +318,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="request-queue"&&o.st==="Returned"&&o.requestedByMe!==false)return pick(t.resendBtn,Send);
    if(page==="arrival-queue"&&o.st==="Scheduled"||walkIn(o)&&!step(o))return pick(t.checkIn,DoorOpen);
    if(asksSafety(o))return pick(lang==="fr"?"Questions de sécurité":"Safety questions",ShieldHalf);
-   if(page==="results-to-release"&&o.st==="Verified")return pick(t.release,Send);
+   if(page==="results-to-release"&&(o.st==="Verified"||holdsOlderReport(o)))return pick(o.st==="Verified"?t.release:lang==="fr"?"Remettre la version corrigée":"Give the corrected report",Send);
    if(page==="critical-findings"&&o.alertId)return pick(t.recordCall,Phone);
    return null;
   };
@@ -332,6 +334,8 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
    if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} scan={o.scan} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   // A corrected report is given out again, and one released to the doctor alone can be given to the patient later.
+   if(page==="results-to-release"&&canHandOver(o))return <ReleaseForm requestId={o.id} expectedVersion={o.version} again={olderReportWords(o,lang==="fr")} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"&&a.canAcknowledge!==false}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
    return null;
   };
@@ -385,6 +389,7 @@ function OrderSide({o,who,lang,step,slot,onPick,options,form}:{o:Ord;who:Patient
     {o.returnReason&&<div><dt>{t.returnedBecause}</dt><dd>{stateLabel(o.returnReason,lang)}</dd></div>}
     {o.vettingProtocol&&<div><dt>{t.protocol}</dt><dd>{o.vettingProtocol}</dd></div>}
     {o.releasedAt&&<div><dt>{t.releasedTab}</dt><dd>{when(o.releasedAt)}{o.releaseCollectorName?" · "+o.releaseCollectorName:""}</dd></div>}
+    {holdsOlderReport(o)&&<div><dt>{t.verified}</dt><dd><strong>{olderReportWords(o,lang==="fr")}</strong></dd></div>}
    <div><dt>{t.safety}</dt><dd>{o.screening==="PENDING_REVIEW"?t.needsReview:o.screening==="CLEARED"||o.screening==="REVIEW_APPROVED"?t.cleared:o.screening?t.notScreened:"—"}</dd></div>
    <div><dt>{t.payment}</dt><dd>{paymentKind(o)?paymentWords(o,"imaging",lang==="fr"):t.notRead}</dd></div>
   </dl>
@@ -997,7 +1002,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number;unreportedLookBackDays?:number};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;mriImplantNoteRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number;unreportedLookBackDays?:number};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();

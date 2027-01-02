@@ -73,3 +73,21 @@ test("a row of tabs with one tab stop is moved with the arrow keys", () => {
     assert.match(src, /role="tab"[\s\S]{0,260}onKeyDown=\{e=>\{if\(e\.key!=="ArrowRight"&&e\.key!=="ArrowLeft"\)return;/, f);
   }
 });
+
+test("the laboratory analyser and send-out boxes keep the focus, close on Escape and give the focus back", () => {
+  const src = read(C + "lab/drawn/LabAnalyserSendout.tsx");
+  assert.equal(src.match(/useKeepFocus\(true,box,onClose\);/g)?.length, 2);
+  assert.equal(src.match(/<div ref=\{box\} className=\{f\.box\} role="dialog" aria-modal="true"/g)?.length, 2);
+  assert.equal(src.match(/role="dialog"/g)?.length, 2, "a new box of this page needs the same");
+});
+
+test("the second triage, the laboratory proposals and the transport delay say their error at the field", () => {
+  const again = read(C + "nursing/NurseTriageAgain.tsx");
+  assert.ok(again.includes('textId="na-said"') && again.includes('<VitalField key={id} prefix="na"'));
+  assert.equal(again.match(/aria-describedby=\{bad===id\?"na-said":undefined\}/g)?.length, 2);
+  const lab = read(C + "lab/LabDrawnPages.tsx");
+  assert.equal(lab.match(/<span id=\{"lab-note-"\+id\}/g)?.length, 2);
+  assert.ok(lab.includes('<p id="pf-said"'));
+  const trip = read(C + "transport/TransportActionsPanel.tsx");
+  assert.match(trip, /id="m25-exc-delay-said" className="field-error" role="alert">\{lang==="fr"\?"Écrivez un nombre entier de minutes/);
+});

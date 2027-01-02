@@ -287,6 +287,14 @@ if ! grep -q '^medicuria-synthetic-m09-stock|' "$OUT/issuer/service_clients"; th
 fi
 chown 10001:10001 "$OUT/clinical-core/m09_stock_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
 
+# What a department receives or sends back of a medicine changes the stock of the pharmacy (operations-core MedicineSupplyRelay): its own principal with
+# pharmacy.department_supply only. It reads nothing there. The address, the client and the audience stand in compose.e2e.yaml.
+if ! grep -q '^medicuria-synthetic-m22-pharmacy|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); nl "$OUT/operations-core/service.env"
+  printf 'medicuria-synthetic-m22-pharmacy|%s|medicuria-synthetic-pharmacy|%s|%s|pharmacy.department_supply|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf "export MEDICURIA_M22_PHARMACY_CLIENT_SECRET='%s' MEDICURIA_M22_PHARMACY_CELL='%s' MEDICURIA_M22_PHARMACY_FACILITY='%s'\n" "$S" "$CELL" "$FACILITY" >> "$OUT/operations-core/service.env"
+fi
+
 # A merged or restored patient record is told to the programmes service (clinical-core PatientOhnMergeRelay): its own principal with
 # programmes:outbox:command only. Nothing leaves the hospital by this: the notice waits in the exchange until two people activate a connection there.
 if ! grep -q '^medicuria-synthetic-m01-programmes|' "$OUT/issuer/service_clients"; then

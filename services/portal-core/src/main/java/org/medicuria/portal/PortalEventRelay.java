@@ -168,7 +168,7 @@ public class PortalEventRelay implements SmartLifecycle {
   timer.scheduleWithFixedDelay(()->{
    try{var res=d.runOnce(holder,Instant.now(),10,300,sink);
     if(res.failed()>0||res.deadLettered()>0)LOG.warn("{} delivered={} failed={} deadLettered={}",worker,res.delivered(),res.failed(),res.deadLettered());}
-   catch(RuntimeException e){LOG.warn("{} unavailable: {}",worker,e.getMessage());}
+   catch(RuntimeException e){LOG.warn("{} unavailable: {} caused by {}",worker,e.getClass().getName(),e.getCause()==null?"nothing else":e.getCause().getClass().getName());}
   },5,5,TimeUnit.SECONDS);
   running=true;
  }

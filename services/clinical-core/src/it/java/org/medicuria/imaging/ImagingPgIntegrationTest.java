@@ -166,6 +166,7 @@ final class ImagingPgIntegrationTest {
   assertEquals("VERIFIED",d.get("lifecycleState"));assertEquals(7,((List<?>)d.get("events")).size());
  }
 
+ private int version(UUID req){try{return Integer.parseInt(s.str("SELECT version::text FROM imaging_requests WHERE request_id=?",req));}catch(Exception e){throw new AssertionError(e);}}
  @Test void amendmentPreservesTheVerifiedReportAndIsVerifiedByADifferentPerson()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);
   UUID v1=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(false),null,null,s.now).id();
@@ -186,7 +187,21 @@ final class ImagingPgIntegrationTest {
   // V1219: a second person is asked for only where the hospital switched the rule on.
   try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
   refused("separation_of_duties",()->s.svc(rl()).verifyReport(rl(),UUID.randomUUID(),a1,2,s.now));
+  // V1692: the patient took version 2 before the correction. The same version is not given out twice.
+  var give=new ImagingJdbc.ReleaseInput("ORDERING_DOCTOR_AND_PATIENT","Synthetic Collector",true);
+  s.svc(rl2()).release(rl2(),UUID.randomUUID(),req,version(req),give,s.now);
+  refused("already_released",()->s.svc(rl2()).release(rl2(),UUID.randomUUID(),req,version(req),give,s.now));
   s.svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),a1,2,s.now);
+  assertEquals("true",s.str("SELECT payload->>'patientHoldsOlderReport' FROM clinical_outbox WHERE event_type='imaging.report_amended' AND payload->>'requestId'=?",req.toString()),"the doctor is told with the correction");
+  var held=s.svc(rl2()).detail(rl2(),req);
+  assertEquals("2",String.valueOf(held.get("patientReportVersion")));assertEquals("3",String.valueOf(held.get("currentReportVersion")));
+  try(Connection on=ImagingPgSupport.admin()){
+   var e=assertThrows(java.sql.SQLException.class,()->s.exec(on,"INSERT INTO imaging_report_handovers(tenant_id,facility_id,handover_id,command_id,request_id,version_id,version_no,released_to_code,identity_checked,handed_by,handed_at,authorization_ref) VALUES(?,?,gen_random_uuid(),gen_random_uuid(),?,?,2,'ORDERING_DOCTOR',true,gen_random_uuid(),now(),'SYN:AUTH:V1692')",s.tenant,s.fac,req,v2));
+   assertTrue(e.getMessage().contains("only the verified report in force"),e.getMessage());}
+  UUID again=UUID.randomUUID();int at=version(req);
+  s.svc(rl2()).release(rl2(),again,req,at,give,s.now);assertTrue(s.svc(rl2()).release(rl2(),again,req,at,give,s.now).replayed());
+  var now=s.svc(rl2()).detail(rl2(),req);
+  assertEquals("3",String.valueOf(now.get("patientReportVersion")));assertEquals(2,((List<?>)now.get("handovers")).size(),"both handovers stay");
   assertEquals("VERIFIED",s.str("SELECT status FROM imaging_report_versions WHERE version_id=?",v2));
   assertEquals("Synthetic findings corrected",s.str("SELECT findings FROM imaging_report_versions WHERE version_id=?",v2),"the verified original is untouched");
   assertEquals("VERIFIED",s.str("SELECT lifecycle_state FROM imaging_requests WHERE request_id=?",req));

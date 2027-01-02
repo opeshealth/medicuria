@@ -22,7 +22,7 @@ public class Governance {
  public record Decision(Long expectedVersion,Boolean approve,String reason){}
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static void at(Map<String,Object> row,Long expected){if(expected==null||version(row)!=expected)throw new Violation("stale_version");}
- private static void other(Map<String,Object> row,String field,Actor a){if(a.id().equals(row.get(field)))throw new Violation("second_person_required");}
+ private static void other(Map<String,Object> row,String field,Actor a){FacilitySettings.otherPerson(a,row,field);}
  private static String[] array(Collection<String> v){return v.toArray(String[]::new);}
  private static List<String> codes(List<String> v,String field,int max){
   if(v==null||v.isEmpty()||v.size()>max||new HashSet<>(v).size()!=v.size())throw new Violation("invalid_field",List.of(field));
@@ -268,7 +268,8 @@ public class Governance {
    var r=db.one("SELECT * FROM "+S+"sharing_policies WHERE id=? FOR SHARE",id);
    at(r,q.expectedVersion());
    if(!"RETIRED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().toString().equals(String.valueOf(r.get("createdBy"))))throw new Violation("second_person_required");
+   // The copy is a new record: the rule of today is written on it, and the database checks it against this person.
+   if(a.id().equals(r.get("createdBy"))&&FacilitySettings.current(db).get(FacilitySettings.SHARING_SECOND_PERSON)!=0)throw new Violation("second_person_required");
    if(!db.rows("SELECT id FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE'",r.get("dataset")).isEmpty())throw new Violation("invalid_transition");
    UUID nid=UUID.randomUUID();int rev=revision("sharing_policies","dataset=?",r.get("dataset"));
    db.jdbc.update("INSERT INTO "+S+"sharing_policies(id,cell_id,facility_id,dataset,revision,status,purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,effective_from,effective_to,created_by,approved_by,decided_at,reason) "+

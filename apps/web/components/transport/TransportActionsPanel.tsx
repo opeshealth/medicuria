@@ -301,7 +301,8 @@ function Exceptions(){
      <select id="m25-exc-kind" value={kind} onChange={e=>setKind(e.target.value)}>
       {kinds.map(k=><option key={k.code} value={k.code}>{k.label}</option>)}</select></label>
     {kind==="DELAY"&&<label className={styles.opsField} htmlFor="m25-exc-delay"><span>{L.delay}</span>
-     <input id="m25-exc-delay" type="text" inputMode="numeric" value={delay} onChange={e=>setDelay(e.target.value)} aria-invalid={delay!==""&&!delayOk} autoComplete="off"/></label>}
+     <input id="m25-exc-delay" type="text" inputMode="numeric" value={delay} onChange={e=>setDelay(e.target.value)} aria-invalid={delay!==""&&!delayOk} aria-describedby={delay!==""&&!delayOk?"m25-exc-delay-said":undefined} autoComplete="off"/>
+     {delay!==""&&!delayOk&&<small id="m25-exc-delay-said" className="field-error" role="alert">{lang==="fr"?"Écrivez un nombre entier de minutes, de 1 à 1440.":"Write a whole number of minutes, from 1 to 1440."}</small>}</label>}
     <label className={styles.opsField} htmlFor="m25-exc-detail"><span>{L.detail}</span>
      <input id="m25-exc-detail" type="text" maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </div>

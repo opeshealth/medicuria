@@ -1,7 +1,7 @@
 "use client";
 import {DateInput} from "../ui/DateInput";
 import {PhoneInput} from "../ui/PhoneInput";
-import {BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Trash2} from "lucide-react";
+import {BadgeCheck,Camera,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Trash2} from "lucide-react";
 import nextDynamic from "next/dynamic";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
@@ -26,6 +26,7 @@ import {MySchedule} from "./MySchedule";
 import {OwnStaffId} from "./OwnStaffId";
 import {ProfileReviews} from "./ProfileReviews";
 import {StaffIdCard} from "./StaffIdCard";
+import {StaffPhotoEditor} from "./StaffPhoto";
 import {useSubmit} from "./use-submit";
 import styles from "./profile.module.css";
 import {departmentName,jobTitle} from "../../lib/service-names";
@@ -55,11 +56,11 @@ const TAB_ORDER:Tab[]=["overview","card","schedule","leave","requests","pay","do
 const more={
  en:{tabs:"Parts of my profile",record:"Staff record",licenceActive:"Licence active",personal:"Personal particulars",appointment:"Appointment",
   surname:"Surname",otherNames:"Other names",telephone:"Telephone",homeAddress:"Home address",onFile:"On file",notRecorded:"Not recorded",
-  room:"Consultation points",licenceSummary:"Licence and qualifications",editContacts:"My contact details",
+  room:"Consultation points",licenceSummary:"Licence and qualifications",editContacts:"My contact details",photo:"My photo",
   securityTitle:"Security",signinMethod:"Sign-in",signinValue:"Staff ID and PIN"},
  fr:{tabs:"Parties de mon profil",record:"Dossier du personnel",licenceActive:"Autorisation valide",personal:"État civil",appointment:"Affectation",
   surname:"Nom",otherNames:"Prénoms",telephone:"Téléphone",homeAddress:"Adresse du domicile",onFile:"Enregistré",notRecorded:"Non renseigné",
-  room:"Lieux de consultation",licenceSummary:"Autorisation et diplômes",editContacts:"Mes coordonnées",
+  room:"Lieux de consultation",licenceSummary:"Autorisation et diplômes",editContacts:"Mes coordonnées",photo:"Ma photo",
   securityTitle:"Sécurité",signinMethod:"Connexion",signinValue:"Matricule et code PIN"}};
 
 export function MyProfile(){
@@ -155,6 +156,7 @@ function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment
      <span className={styles.quiet}>{t.expiresOn}: {day(x.expiresOn)}</span></li>)}</ul>}
    </Panel>
   </div>
+  <Panel title={m.photo} icon={Camera}><StaffPhotoEditor staffId={null} lang={lang} given={employment.givenName} family={employment.familyName}/></Panel>
   <Panel title={m.editContacts} icon={PenLine}>
    {/* keyed by version: a reload after saving shows what the service stored */}
    <ContactsForm key={c?.version??0} lang={lang} profile={c} onDone={onSaved}/>

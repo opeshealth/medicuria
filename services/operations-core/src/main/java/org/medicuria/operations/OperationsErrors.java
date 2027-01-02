@@ -48,6 +48,7 @@ public class OperationsErrors {
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
         "invalid_acknowledgement_note","acknowledgement_note_required","invalid_read_request","invalid_admin_record","attachment_too_large","invalid_document","document_too_large","document_type_refused","content_digest_mismatch","reason_required","invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty","invalid_payment_reason","invalid_vehicle_reason","due_in_past","period_in_past","date_in_future","answer_required","invalid_decision_note"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
+   case "picked_jobs_without_holder"->HttpStatus.UNPROCESSABLE_ENTITY;
    case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","evidence_signing_not_configured","evidence_settings_not_approved","external_integration_not_connected",
         "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
@@ -72,12 +73,13 @@ public class OperationsErrors {
   if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
      ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
      ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
-  System.getLogger(OperationsErrors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+  org.medicuria.operations.api.FailureLog.logFailure(e);
   return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error"));
  }
  /** Any other database failure answers 503, without details. */
  @ExceptionHandler(DataAccessException.class)
  public ResponseEntity<Map<String,String>> databaseUnavailable(DataAccessException ex){
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","operations_unavailable"));
  }
 }

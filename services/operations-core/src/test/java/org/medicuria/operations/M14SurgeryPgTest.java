@@ -552,7 +552,7 @@ final class M14SurgeryPgTest {
   var links=new M14WardLinkService(store,jdbc,e.s);Actor ward=e.a(e.p1,"m14:read");
   var booked=e.s.submitBooking(e.A(),cmd("patientRef",old.toString(),"procedureCode","PROC2","laterality","NOT_APPLICABLE","surgeonId",e.p3.toString(),"priority","ELECTIVE")).get("caseId");
   assertEquals(List.of(),links.patientCases(ward,kept.toString()).get("items"));
-  admin().update("INSERT INTO medicuria_operations.patient_factsevent_id,cell_id,facility_id,patient_ref,kind,kept_ref,revision,received_by) VALUES(?,?,?,?,'MERGED',?,1,?)",UUID.randomUUID(),e.cell,e.fac,old,kept,UUID.randomUUID());
+  admin().update("INSERT INTO medicuria_operations.patient_facts(event_id,cell_id,facility_id,patient_ref,kind,kept_ref,revision,received_by) VALUES(?,?,?,?,'MERGED',?,1,?)",UUID.randomUUID(),e.cell,e.fac,old,kept,UUID.randomUUID());
   assertEquals(List.of(booked),((List<Map<String,Object>>)links.patientCases(ward,kept.toString()).get("items")).stream().map(c->c.get("caseId")).toList());
  }
  /** The clinical service reads the newest change of each case, so it can tell the ward; a first booking is no change, and theatre staff have no use for it. */
@@ -562,14 +562,20 @@ final class M14SurgeryPgTest {
   var links=new M14WardLinkService(store,jdbc,e.s);Actor reader=e.a(UUID.randomUUID(),"m14:request");
   UUID id=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");Instant day=Instant.now().plus(1,ChronoUnit.DAYS);
   e.sched(id,"R1",day,1);
-  assertEquals(List.of(),links.wardChanges(reader).get("items"));
+  assertEquals(List.of(),links.wardChanges(reader,null).get("items"));
   e.sched(id,"R2",day,2);
-  var moved=((List<Map<String,Object>>)links.wardChanges(reader).get("items")).getFirst();
+  var moved=((List<Map<String,Object>>)links.wardChanges(reader,null).get("items")).getFirst();
   assertEquals("MOVED",moved.get("kind"));assertEquals("ext-pt-1",moved.get("patientRef"));assertEquals(e.p3.toString(),moved.get("surgeonId"));
   e.s.cancel(e.A(),id,cmd("reason","synthetic","expectedVersion",3));
-  var items=(List<Map<String,Object>>)links.wardChanges(reader).get("items");
+  var items=(List<Map<String,Object>>)links.wardChanges(reader,null).get("items");
   assertEquals(1,items.size(),"the newest change of the case only");assertEquals("CANCELLED",items.getFirst().get("kind"));assertNotEquals(moved.get("changeId"),items.getFirst().get("changeId"));
-  assertEquals("capability_denied",code(()->links.wardChanges(e.a(e.p2,"m14:read"))));
+  assertEquals(day.truncatedTo(ChronoUnit.MILLIS),Instant.parse(String.valueOf(items.getFirst().get("operationAt"))).truncatedTo(ChronoUnit.MILLIS),"the time it had");
+  // After an outage the reader asks from its last reading on; what was read before is not read again.
+  var answer=links.wardChanges(reader,Instant.now().minus(3,ChronoUnit.DAYS).toString());
+  assertEquals(1,((List<?>)answer.get("items")).size());assertEquals(false,answer.get("more"));
+  assertEquals(List.of(),links.wardChanges(reader,String.valueOf(answer.get("readThrough"))).get("items"));
+  assertEquals("invalid_since",code(()->links.wardChanges(reader,"yesterday")));
+  assertEquals("capability_denied",code(()->links.wardChanges(e.a(e.p2,"m14:read"),null)));
  }
  /** A stay ends with an operation still booked: it is listed, theatre is asked once, and only a holder of m14:cancel takes it off the list. */
  @Test @SuppressWarnings("unchecked") void aStayThatEndsAsksTheatreToCancelAndCancelsNothingItself(){

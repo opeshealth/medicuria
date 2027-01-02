@@ -252,6 +252,8 @@ public final class SyntheticTestCompositionRoot {
     return org.medicuria.laboratory.LabCriticalSweepWorker.FACILITIES.equals(key)&&(v==null||v.isBlank())?String.join(",",listed.facilities(peerTenant)):v;};
    var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(sweepEnv,peerTenant,a->()->scoped.forActor(a).open(),new org.medicuria.laboratory.LabModuleGate(env::apply),moduleClock,sweepWarnings);
    for(String w:sweepWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
+   // As in production: the same rounds copy the picked validating jobs to the identity database.
+   if(labSweep!=null&&staffRights!=null)labSweep.alsoEachRound(a->staffRights.noteValidatorJobs(a.facilityId(),org.medicuria.laboratory.LabSettingsService.validatorJobsInForce(new org.medicuria.laboratory.LabKernel(()->scoped.forActor(a).open(),new org.medicuria.laboratory.LabModuleGate(env::apply)))));
    if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(sweepEnv));
    // M10 task reminders on a schedule, when MEDICURIA_M10_REMINDER_SWEEP_ACTOR_ID, _FACILITIES and _SECONDS are set (V613).
    // An empty facility list means every facility of the staff file, as for the laboratory sweep.
@@ -356,6 +358,7 @@ public final class SyntheticTestCompositionRoot {
   catch(IllegalArgumentException invalid){System.err.println(invalid.getMessage());throw new SyntheticDeploymentRefused("facility_time_zone");}
   // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day, as in production.
   registry.hospitalDay(facilityZone::today);
+  registry.emergencyArrivals(org.medicuria.triage.api.EmergencyArrivalReads::firstRegistered);
   deathConfirmations.inZone(facilityZone); // a year of the deaths register is a year of the hospital
   // The waiting-room display counts its earlier numbers from midnight in the hospital's zone, as in production.
   queueCalls.inZone(facilityZone::of);
@@ -385,6 +388,8 @@ public final class SyntheticTestCompositionRoot {
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
   // As in production: laboratory days are hospital days, and its lists carry age and sex.
+  // Jobs picked for validating must be held by somebody: answered where staff added on screen are read, otherwise the page warns.
+  if(staffRights!=null)laboratory.withJobHolders((a,jobs)->staffRights.anyoneHolds(a.facilityId(),jobs));
   laboratory.inZone(facilityZone::of).withServicePayment(servicePayment).withPatientFacts((a,ids,at)->{
    var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
    patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
@@ -751,10 +756,4 @@ public final class SyntheticTestCompositionRoot {
    }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
   }
  }
- /** TEST-ONLY: the M01 lookup key of the synthetic stack, HMAC-SHA256 of a fixed label under the synthetic data key. */
- static byte[] syntheticLookupKey(byte[] dataKey){
-  try{var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(dataKey,"HmacSHA256"));
-   return mac.doFinal("medicuria-synthetic-m01-lookup-key".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}
-  catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
- }
-}
+ /** TEST-ONLY: the M01 lookup key of the synthetic stack, HMAC-SHA256 of a fixed label under the synthetic

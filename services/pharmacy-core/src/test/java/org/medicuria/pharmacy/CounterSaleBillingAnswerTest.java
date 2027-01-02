@@ -25,4 +25,13 @@ class CounterSaleBillingAnswerTest {
  }
  @Test void oneAnswerHoldsManyBills(){
   UUID other=UUID.randomUUID(),odd=UUID.randomUUID(),stranger=UUID.randomUUID();
-  var bills=H
+  var bills=HttpCounterSaleBilling.bills(List.of(SALE,other,odd),JSON.readTree("{\"items\":[{\"saleId\":\""+SALE+"\",\"state\":\"PAID\",\"invoiceNumber\":7},{\"saleId\":\""+other+"\",\"state\":\"NOT_PAID\",\"cancellationAsked\":true},"
+   +"{\"saleId\":\""+odd+"\",\"state\":\"SOMETHING\"},{\"saleId\":\""+stranger+"\",\"state\":\"PAID\"}]}"));
+  assertEquals(java.util.Set.of(SALE,other),bills.keySet(),"one that is not understood, or was not asked for, is left out");
+  assertEquals("7",bills.get(SALE).invoiceNumber());assertFalse(bills.get(SALE).cancellationAsked());assertTrue(bills.get(other).cancellationAsked());
+  assertEquals(CounterSaleBilling.UNAVAILABLE,assertThrows(Violation.class,()->HttpCounterSaleBilling.bills(List.of(SALE),JSON.readTree("{}"))).code());
+ }
+ @Test void anUnknownStateIsNoAnswer(){
+  assertEquals(CounterSaleBilling.UNAVAILABLE,assertThrows(Violation.class,()->read("SOMETHING","1")).code());
+ }
+}

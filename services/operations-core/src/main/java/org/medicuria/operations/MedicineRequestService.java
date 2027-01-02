@@ -10,7 +10,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
  * The pharmacy's "Request from stores" for medicines (5-pharmacy.html, Procurement: Waiting for stores, Approved, Received).
  * Medicines stay refused in the general stock office (StockClassGuard, V027): this service keeps only the request, the stores' answer and
  * the receipt (V1289). It never touches a stock item, batch, balance or movement of the stores; the pharmacy records the delivery in its own inventory.
- * What a department confirms as arrived is written in the stock book of that department (DepartmentStockService, V1850).
+ * What a department confirms as arrived is written in the stock book of that department (DepartmentStockService, V1850), and the pharmacy is told, so
+ * that its stock goes down by the same quantity (MedicineSupplyRelay).
  * Rules: only a member of a unit named by the setting M22 medicine_request_units may ask (default: the pharmacy); another person answers, unless the
  * hospital set M22 medicine_request_needs_second_person to 0 (V1663);
  * a member of the unit confirms what arrived. Permissions: m22:request for the pharmacy, m22:approve for the answer. Every write is
@@ -160,6 +161,9 @@ public final class MedicineRequestService {
       a.cell(), a.facility(), no);
     DepartmentStockService.receivedMedicine(jdbc, a, (String) r.get("unit_code"), (String) m.get("medicine_code"), (String) m.get("medicine_name"), (String) m.get("unit"),
       req.quantityReceived(), no);
+    // The pharmacy gave it: its stock goes down by the same quantity, once.
+    MedicineSupplyRelay.supplied(jdbc, a, requests, (String) r.get("unit_code"), (String) m.get("medicine_code"), (String) m.get("medicine_name"), (String) m.get("unit"),
+      req.quantityReceived(), no, req.commandId());
    }
    requests.claimCommand(a, req.commandId(), hash, no, "MEDICINE_RECEIVED");
    requests.audit(a, "STOCK_MEDICINE_REQUEST_RECEIVED", "APPROVED", "RECEIVED", req.commandId(), no, hash);

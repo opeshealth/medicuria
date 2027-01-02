@@ -72,7 +72,7 @@ test("the pass copies the job holders per facility; an installation without the 
  assert.deepEqual(good.seen.find(q=>/apply_staff_job_holders/.test(q.text)).values,[cell,fac,JSON.stringify([holder])]);
  assert.match(feedWithJobs.seen.find(q=>/staff_assignments/.test(q.text)).text,/status='ACTIVE' AND starts_at<=clock_timestamp\(\) AND ends_at>clock_timestamp\(\)/);
  // who stands in for the director goes with the jobs; somebody who already has the job is named once
- const standIn={actor_id:"33333333-3333-4333-8333-333333333399",profile_code:"JOB_STAND_IN_DIRECTOR",ends_at:"2027-01-01 00:00:00+00"};
+ const standIn={actor_id:"33333333-3333-4333-8333-333333333399",profile_code:"JOB_STAND_IN_PURCHASES",ends_at:"2027-01-01 00:00:00+00"};
  const both=client(t=>/to_regprocedure/.test(t)?{rows:[{known:true}]}:/stand_in_holders/.test(t)?{rows:[standIn,holder]}:/staff_assignments/.test(t)?{rows:[holder]}:/workforce_grants_feed/.test(t)?{rows:[row(live,true,"2027-01-01T00:00:00Z")]}:{rows:[]});
  const named=ops(()=>({rows:[{changed:2}]}));
  await syncWorkforceGrantFeed({feedClient:both,writerClient:named,cells:[cell]});

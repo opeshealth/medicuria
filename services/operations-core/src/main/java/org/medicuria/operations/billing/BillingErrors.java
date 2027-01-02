@@ -38,10 +38,12 @@ public class BillingErrors {
    String m=t.getMessage();
    if(m!=null){Matcher x=CODE.matcher(m);if(x.find())return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",x.group(1)));}
   }
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
  }
  @ExceptionHandler(DataAccessException.class)
  public ResponseEntity<Map<String,String>> unavailable(DataAccessException ex){
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
  }
 }

@@ -56,7 +56,7 @@ class DirectorStandInController {
   /** The refusals that only this page knows; null for the ones every access page shares. */
   static String refusal(SQLException e) {
     String m = String.valueOf(e.getMessage());
-    for (String s : List.of("STAND_IN_OVERLAP", "STAND_IN_TOO_LONG", "STAND_IN_PERIOD", "STAND_IN_DECISIONS", "STAND_IN_NO_ACCOUNT", "STAND_IN_JOB_CONFLICT"))
+    for (String s : List.of("STAND_IN_OVERLAP", "STAND_IN_TOO_LONG", "STAND_IN_PERIOD", "STAND_IN_DECISIONS", "STAND_IN_NO_ACCOUNT", "STAND_IN_JOB_CONFLICT", "STAND_IN_NAMED_BACK", "STAND_IN_SAME_NAME"))
       if (m.contains(s)) return s.toLowerCase(Locale.ROOT);
     // The identity database of this installation does not have director_stand_in_v1.sql yet.
     return "42883".equals(e.getSQLState()) ? "not_configured" : null;

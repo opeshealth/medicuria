@@ -457,7 +457,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // Free beds of every ward in one list; when they cannot be read, the ward and the typed bed number stay as before. While they are read only
   //  the note is shown: the form stays the same form when they arrive, so what is typed first is kept.
   if(form==="transfer"&&freeBeds===null){s.fields=s.fields.filter(f=>f.name==="note");s.intro=tr(l,["The free beds are being read…","Lecture des lits libres…"]);}
-  else if(form==="transfer"&&Array.isArray(freeBeds)&&freeBeds.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,options:freeBeds},...s.fields.filter(f=>f.name==="note")];
+  else if(form==="transfer"&&freeBeds&&freeBeds!=="failed"&&freeBeds.options.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,...freeBeds},...s.fields.filter(f=>f.name==="note")];
   else if(form==="transfer")s.fields=s.fields.map(f=>f.name==="ward"?{...f,options:(wards??[]).map(w=>[w.wardId,w.name] as [string,string])}:f);
   if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string]),value:read.plans?.length===1?read.plans[0].planId:undefined},...s.fields];
   // What is decided is read in the form itself: the plan to authorise or send back, the transfer to accept.
@@ -739,8 +739,9 @@ function useWardChoices(open:boolean):{wardId:string;name:string}[]|null{
 }
 
 /** Every free bed of every ward the person may read, as "ward · bed", for the transfer form; null until read, "failed" when they could not be read. */
-function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[string,string][]|"failed"|null{
- const [v,setV]=useState<[string,string][]|"failed"|null>(null);
+function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):{options:[string,string][];off:string[]}|"failed"|null{
+ const lang=useShellLanguage()[0]==="fr"?"fr":"en";
+ const [v,setV]=useState<{options:[string,string][];off:string[]}|"failed"|null>(null);
  useEffect(()=>{
   setV(null);
   if(!open||!wards)return;
@@ -750,10 +751,13 @@ function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[str
    // A ward that could not be read is not passed over in silence: the form then keeps the ward and the typed bed number.
    if(!live)return;
    if(boards.length<wards.length||boards.some(b=>!b)){setV("failed");return;}
-   setV(wards.flatMap((w,i)=>boards[i]!.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId).map(b=>[w.wardId+"|"+b.bed,w.name+" · "+b.bed] as [string,string])));
+   // A bed still to be cleaned is listed, so the ward sees that it is free, and cannot be chosen: the transfer would be refused when it is accepted.
+   const free=wards.flatMap((w,i)=>boards[i]!.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId).map(b=>({key:w.wardId+"|"+b.bed,name:w.name+" · "+b.bed,dirty:b.waitsForCleaning===true})));
+   free.sort((a,b)=>Number(a.dirty)-Number(b.dirty));
+   setV({options:free.map(x=>[x.key,x.name+(x.dirty?" · "+tr(lang,["not cleaned yet","pas encore nettoyé"]):"")] as [string,string]),off:free.filter(x=>x.dirty).map(x=>x.key)});
   });
   return()=>{live=false;};
- },[open,wards]);
+ },[open,wards,lang]);
  return v;
 }
 

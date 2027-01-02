@@ -27,6 +27,7 @@ import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit"
 import p from "./profile.module.css";
 import type {MyPayslip,MyPayslips} from "../../../../lib/hr/my-payslips";
 import {StaffIdCardFaces,printStaffCard} from "../../../profile/StaffIdCard";
+import {StaffPhotoEditor} from "../../../profile/StaffPhoto";
 import {printDocument} from "../../../print/PrintPreview";
 
 const T={
@@ -92,6 +93,7 @@ export function DrawnIdCard({lang,employment,profile,credentials}:{lang:Lang;emp
  const print=()=>printStaffCard(card.current,employment.staffId??employment.staffNumber,lang);
  return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={print}>{t.print}</Btn>}>
   <div ref={card}><StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/></div>
+  <StaffPhotoEditor staffId={null} lang={lang} given={employment.givenName} family={employment.familyName}/>
  </Sheet>;
 }
 

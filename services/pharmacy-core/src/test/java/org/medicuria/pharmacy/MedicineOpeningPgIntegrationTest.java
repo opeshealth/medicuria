@@ -226,4 +226,32 @@ class MedicineOpeningPgIntegrationTest {
   UUID id=id(opening.send(sender,k(),file("jobs.csv",A+";;TABLET;LOT-1;31/12/2099;100;;MAIN;\r\n")),"importId");
   Actor finance=new Actor(k(),cell,fac,Set.of(Perm.STATISTICS_READ),null,null,Set.of("JOB_FINANCE_MANAGER"));
   Actor other=new Actor(k(),cell,fac,Set.of(Perm.READ,Perm.STOCK_APPROVE),null,null,Set.of("JOB_CASHIER"));
-  assertEquals("permission_denied",refused(()->opening.decid
+  assertEquals("permission_denied",refused(()->opening.decide(other,k(),id,apply())));
+  assertEquals("APPLIED",body(opening.decide(finance,k(),id,apply())).get("state"));
+  assertEquals("JOB_FINANCE_MANAGER",admin().queryForObject("SELECT decided_as FROM "+P+"opening_imports WHERE import_id=?",String.class,id));
+ }
+
+ /**
+  * The largest file the shipped settings take. Sending in writes the lines as one batch of inserts; applying writes five statements for the whole
+  * file (batches, receipt requests, their approval, ledger entries, the file's own row), so the transaction does not grow by one round trip for each
+  * line. It must end well inside the 60 seconds the web door waits.
+  */
+ @Test void fiveThousandLinesAreAppliedInOneTransaction(){
+  List<Entry> list=new ArrayList<>();
+  for(int i=0;i<250;i++)list.add(new Entry(k().toString().toUpperCase(Locale.ROOT),"SYN-"+i,"SYN_MED_"+i,"Tablet","ORAL",true,true,"Synthetic medicine "+i,null));
+  medicines.list=List.copyOf(list);
+  StringBuilder lines=new StringBuilder(5000*48);
+  for(int i=0;i<5000;i++)lines.append("SYN_MED_").append(i%250).append(";;TABLET;LOT-").append(i/250).append(";31/12/2099;").append(1+i%40).append(";15;MAIN;\r\n");
+  var big=file("big.csv",lines.toString());
+  long started=System.nanoTime();
+  Map<String,Object> check=opening.check(sender,big);
+  assertEquals(5000,check.get("rowCount"));assertEquals(0,check.get("errorLines"));assertEquals(2000,check.get("rowsShown"));
+  UUID id=id(opening.send(sender,k(),big),"importId");
+  assertEquals("APPLIED",body(opening.decide(head,k(),id,apply())).get("state"));
+  long seconds=Duration.ofNanos(System.nanoTime()-started).toSeconds();
+  assertTrue(seconds<60,"check, sending and applying 5,000 lines took "+seconds+" s");
+  assertEquals(5000,count("batches",""));assertEquals(5000,count("movement_requests","status='APPROVED'"));assertEquals(5000,count("stock_ledger","entry_type='RECEIPT'"));
+  assertEquals(5000,count("stock_balances","on_hand>0"));
+  assertEquals(1,count("audit_events","aggregate_type='OPENING_STOCK' AND action='APPLIED'"),"one audit record for the file, which names its lines by the file");
+ }
+}

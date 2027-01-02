@@ -91,6 +91,17 @@ public final class DepartmentStockService {
   String name = cut(title, 240);
   write(jdbc, a, UUID.randomUUID(), unit, "ITEM:" + item, item, null, name == null ? item.toString() : name, cut(itemUnit, 40), "RECEIVED", quantity, requestNo, null, null, null);
  }
+ /**
+  * The stores gave an item to a department by a voucher, without a request (the custody of an ISSUE movement): it enters the department's book in the same
+  * transaction, so what left the shelf stands somewhere. Nothing for a place that is not a department of the list. The issue of a department request writes
+  * its own custody and enters the book when the department confirms what arrived ({@link #receivedItem}), so nothing is counted twice.
+  */
+ static void issuedItem(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, UUID item, long quantity, String reference) {
+  if (jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND unit_code=?", a.cell(), a.facility(), unit).isEmpty()) return;
+  var i = jdbc.queryForMap("SELECT COALESCE(NULLIF(btrim(fields->>'title'),''),NULLIF(btrim(fields->>'sku'),''),id::text) AS title,"
+    + "fields->>'unit' AS unit FROM medicuria_operations.items WHERE id=?", item);
+  receivedItem(jdbc, a, unit, item, (String) i.get("title"), (String) i.get("unit"), quantity, cut(reference, 40));
+ }
  /** A medicine the department confirmed as arrived (the receipt of a medicine request). Runs in the transaction of the receipt. */
  static void receivedMedicine(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, String code, String name, String itemUnit, long quantity, String requestNo) {
   write(jdbc, a, UUID.randomUUID(), unit, medicineKey(code, name), null, code, cut(name, 240), cut(itemUnit, 40), "RECEIVED", quantity, requestNo, null, null, null);
@@ -215,6 +226,9 @@ public final class DepartmentStockService {
    UUID id = UUID.randomUUID();
    write(jdbc, a, id, code, req.itemKey(), (UUID) b.get("item_id"), (String) b.get("medicine_code"), (String) b.get("item_name"), (String) b.get("unit"),
      req.kind(), change, null, note, req.commandId(), hash);
+   // A medicine goes back to the pharmacy, anything else to the stores.
+   if ("RETURNED".equals(req.kind()) && b.get("item_id") == null) MedicineSupplyRelay.sentBack(jdbc, a, requests, code, (String) b.get("medicine_code"),
+     (String) b.get("item_name"), (String) b.get("unit"), req.quantity(), req.commandId());
    if ("RETURNED".equals(req.kind())) tellStores(a, code, (UUID) b.get("item_id"), req.quantity(), note, id, req.commandId());
    requests.audit(a, "DEPARTMENT_STOCK_" + req.kind(), null, req.kind(), req.commandId(), null, hash + "|" + id);
    return line(a, id);
@@ -372,19 +386,4 @@ public final class DepartmentStockService {
   String cols = "SELECT item_key,item_id,medicine_code,item_name,unit,dose_unit,dose_per_unit FROM medicuria_operations.department_stock_balances "
     + "WHERE cell_id=? AND facility_id=? AND unit_code=? ";
   if (code != null) {
-   var rows = jdbc.queryForList(cols + "AND upper(medicine_code)=? ORDER BY quantity DESC,item_key LIMIT 1 FOR UPDATE", a.cell(), a.facility(), unit, code);
-   if (!rows.isEmpty()) return rows.getFirst();
-  }
-  String plain = plainName(name);
-  if (plain.isEmpty()) return null;
-  for (var r : jdbc.queryForList(cols + "AND item_key LIKE 'MED:%' ORDER BY quantity DESC,item_key FOR UPDATE", a.cell(), a.facility(), unit))
-   if (plain.equals(plainName((String) r.get("item_name")))) return r;
-  return null;
- }
- private void writeDose(OperationWorkflow.Actor a, UUID id, String unit, String key, UUID item, String medicine, String name, String itemUnit, String kind,
-   long change, UUID writer, DoseUse u, String label) {
-  jdbc.update("INSERT INTO medicuria_operations.department_stock_movements (movement_id,cell_id,facility_id,unit_code,item_key,item_id,medicine_code,"
-    + "item_name,unit,kind,quantity,balance_after,actor_id,dose_ref,dose_seq,patient_ref,patient_label,ward_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)",
-    id, a.cell(), a.facility(), unit, key, item, medicine, name, itemUnit, kind, change, writer, u.doseId(), u.seq(), u.patientId(), label, cut(u.wardCode(), 32));
- }
-}
+   var rows = jdbc.queryForList(cols + "AND upper(medicine_code)=? ORDER BY quantity DESC,item_key LIMIT 

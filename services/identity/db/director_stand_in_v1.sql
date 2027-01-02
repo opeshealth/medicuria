@@ -8,7 +8,8 @@
 -- * A right that stands in no decision below is never handed over: managing accounts and access, the director's own mark (gov:director), naming a stand-in.
 -- * The person keeps their own job and must have one that runs; the stand-in only adds to it.
 -- * Human Resources get two marks instead of the director's wide rights, and work out the rest themselves (hr-payroll-core V1572).
--- Never a setting: nobody names, confirms or extends it for themselves; two people never take the same decision on the same day; a row is never deleted.
+-- * Messages and the release of a patient who cannot pay follow the picked decisions too (stand_in_holders); nothing else of the director's goes along.
+-- Never a setting: nobody names, confirms or extends it for themselves, also not by way of a person they named; two people never take the same decision on the same day; a row is never deleted.
 -- Settings of the hospital (director_stand_in_settings, every change is a new row): who may name, longest period, which decisions, second person.
 -- The earlier tables (medicuria_hr.director_stand_ins, medicuria_operations.gov_delegations) keep working for the rows they hold.
 BEGIN;
@@ -23,15 +24,15 @@ CREATE OR REPLACE FUNCTION medicuria_identity.director_decisions() RETURNS TABLE
  VALUES(1,'STAFF_CHANGES','Staff changes','Changements de personnel'),(2,'LEAVE','Leave','Congés'),
   (3,'RECRUITMENT','Recruitment and requests of staff','Recrutement et demandes du personnel'),(4,'PAYROLL','Payroll','Paie'),
   (5,'PURCHASES','Purchases','Achats'),(6,'STOCK','Stock to destroy','Stocks à détruire'),
-  (7,'PRICES_REFUNDS','Prices, refunds and discounts','Prix, remboursements et remises'),(8,'BUDGETS','Budgets and the director''s account','Budgets et compte du directeur'),
-  (9,'COMPLAINTS','Complaints and actions','Plaintes et actions'),(10,'INCIDENTS','Incidents','Incidents'),
-  (11,'MEDICINES','Pharmacy requests and medicine rules','Demandes de la pharmacie et règles des médicaments'),
-  (12,'CLINICAL_RULES','Care, laboratory and imaging rules','Règles de soins, de laboratoire et d''imagerie'),
-  (13,'INSURANCE','Insurers','Assureurs'),(14,'PROGRAMMES','Health programmes','Programmes de santé'),(15,'REPORTS','Reports and statistics','Rapports et statistiques'),
-  (16,'HOSPITAL_RULES','Changes of the hospital''s settings that wait','Changements des réglages de l''hôpital en attente'),(17,'EMERGENCY','Declaring an emergency','Déclaration d''une urgence'),
-  (18,'EMERGENCY_ACCESS','Review of emergency access','Examen des accès d''urgence'),(19,'SYSTEMS','Connections, releases and backups','Connexions, mises à jour et sauvegardes')
+  (7,'PRICES_REFUNDS','Prices, refunds and discounts','Prix, remboursements et remises'),(8,'RELEASE_UNPAID','Release of a patient who cannot pay','Sortie d''un patient qui ne peut pas payer'),
+  (9,'BUDGETS','Budgets and the director''s account','Budgets et compte du directeur'),(10,'COMPLAINTS','Complaints and actions','Plaintes et actions'),(11,'INCIDENTS','Incidents','Incidents'),
+  (12,'MEDICINES','Pharmacy requests and medicine rules','Demandes de la pharmacie et règles des médicaments'),
+  (13,'CLINICAL_RULES','Care, laboratory and imaging rules','Règles de soins, de laboratoire et d''imagerie'),
+  (14,'INSURANCE','Insurers','Assureurs'),(15,'PROGRAMMES','Health programmes','Programmes de santé'),(16,'REPORTS','Reports and statistics','Rapports et statistiques'),
+  (17,'HOSPITAL_RULES','Changes of the hospital''s settings that wait','Changements des réglages de l''hôpital en attente'),(18,'EMERGENCY','Declaring an emergency','Déclaration d''une urgence'),
+  (19,'EMERGENCY_ACCESS','Review of emergency access','Examen des accès d''urgence'),(20,'SYSTEMS','Connections, releases and backups','Connexions, mises à jour et sauvegardes')
 $$;
--- The rights of each decision, with the reading it needs. tests/director_stand_in_rights.test.mjs compares this list with the director's job.
+-- The rights of each decision, with the reading it needs. RELEASE_UNPAID has no right of its own: billing asks who holds the job (stand_in_holders). tests/director_stand_in_rights.test.mjs compares this list with the director's job.
 CREATE OR REPLACE FUNCTION medicuria_identity.director_decision_rights() RETURNS TABLE(code text,permission text) LANGUAGE sql IMMUTABLE AS $$
  SELECT d.code,p FROM (VALUES
   ('RECRUITMENT',ARRAY['m24:recruitment_decide','m24:self_request_decide','m24:staff_read']),
@@ -39,6 +40,7 @@ CREATE OR REPLACE FUNCTION medicuria_identity.director_decision_rights() RETURNS
   ('PURCHASES',ARRAY['m21:approve','m21:second_signature','m21:read']),
   ('STOCK',ARRAY['m22:disposal_approve','m22:read']),
   ('PRICES_REFUNDS',ARRAY['m19:price_approve','m19:refund_approve','m19:discount_approve','m19:coverage_approve','m19:read','m19:config_read','m19:lab_price_read','m19:medicine_price_read']),
+  ('RELEASE_UNPAID',ARRAY['m19:read']),
   ('BUDGETS',ARRAY['gov:budget_manage','gov:account_confirm','gov:account_read','gov:read']),
   ('COMPLAINTS',ARRAY['gov:complaints_manage','gov:actions_manage','gov:read']),
   ('INCIDENTS',ARRAY['incident:manage','incident:read','incident:read_unit']),
@@ -140,7 +142,13 @@ BEGIN
 END $policy$;
 
 -- ---- the rights, worked out at every reading ------------------------------------------------------------------------------------
--- The confirmed periods of this person that run at this moment. Without a running job of their own there are none.
+-- The hospital may have said that the director's job and a job of this person never go together (job_conflicts).
+CREATE OR REPLACE FUNCTION medicuria_identity.stand_in_conflict(p_cell uuid,p_fac uuid,p_actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT EXISTS(SELECT 1 FROM medicuria_identity.job_conflicts k JOIN medicuria_identity.staff_assignments a ON a.cell_id=k.cell_id AND a.facility_id=k.facility_id AND a.actor_id=p_actor AND a.status='ACTIVE' AND a.ends_at>clock_timestamp()
+   AND a.profile_code=CASE 'JOB_HOSPITAL_DIRECTOR' WHEN k.profile_a THEN k.profile_b WHEN k.profile_b THEN k.profile_a END WHERE k.cell_id=p_cell AND k.facility_id=p_fac AND k.active)
+$$;
+-- The confirmed periods of this person that run at this moment. Without a running job of their own, or with one that may not go together with the
+-- director's (also when they got it after the naming), there are none.
 CREATE OR REPLACE FUNCTION medicuria_identity.running_stand_ins(p_cell uuid,p_fac uuid,p_actor uuid) RETURNS SETOF medicuria_identity.director_stand_ins
 LANGUAGE sql STABLE AS $$
  SELECT d.* FROM medicuria_identity.director_stand_ins d WHERE d.cell_id=p_cell AND d.facility_id=p_fac AND d.actor_id=p_actor AND d.status='ACTIVE'
@@ -148,6 +156,7 @@ LANGUAGE sql STABLE AS $$
   AND EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments a WHERE a.cell_id=p_cell AND a.facility_id=p_fac AND a.actor_id=p_actor AND a.status='ACTIVE'
    AND a.starts_at<=clock_timestamp() AND a.ends_at>clock_timestamp())
   AND EXISTS(SELECT 1 FROM medicuria_identity.workforce_accounts w WHERE w.account_id=d.account_id AND w.status='ACTIVE' AND w.expires_at>clock_timestamp())
+  AND NOT medicuria_identity.stand_in_conflict(p_cell,p_fac,p_actor)
 $$;
 -- Per service: what the director's job holds there today, cut down to the picked decisions. Operations and clinical care also follow the job's profile,
 -- so a right an administrator took from the director is not handed over either. The two marks for Human Resources are no rights of any job.
@@ -332,10 +341,19 @@ CREATE OR REPLACE FUNCTION medicuria_identity.stand_in_people(p_cell uuid,p_fac 
    UNION SELECT person_id FROM medicuria_identity.staff_request_people WHERE cell_id=p_cell AND facility_id=p_fac AND active) c
   WHERE CASE WHEN p_namers THEN medicuria_identity.stand_in_namer(p_cell,p_fac,c.id) IS NOT NULL ELSE 'DIRECTOR'=ANY(medicuria_identity.stand_in_leader_jobs(p_cell,p_fac,c.id)) END)
 $$;
+-- Nobody gains by their own act: p_by may not name, or confirm, a person by whom p_by was named or confirmed in a period that is not over, and not an
+-- account that carries their own name (a second account of the same person). Somebody else who may name can still do it.
+CREATE OR REPLACE FUNCTION medicuria_identity.stand_in_own_gain(p_cell uuid,p_fac uuid,p_by uuid,p_person uuid) RETURNS text LANGUAGE sql STABLE AS $$
+ SELECT CASE WHEN p_person=p_by THEN 'SELF_GRANT_FORBIDDEN'
+  WHEN EXISTS(SELECT 1 FROM medicuria_identity.director_stand_ins d WHERE d.cell_id=p_cell AND d.facility_id=p_fac AND d.actor_id=p_by AND p_person IN(d.named_by,d.decided_by)
+   AND d.status IN('WAITING','ACTIVE') AND d.ends_at>clock_timestamp()) THEN 'STAND_IN_NAMED_BACK'
+  WHEN lower(regexp_replace(btrim(medicuria_identity.staff_person_name(p_cell,p_fac,p_by)),'\s+',' ','g'))
+   =lower(regexp_replace(btrim(medicuria_identity.staff_person_name(p_cell,p_fac,p_person)),'\s+',' ','g')) THEN 'STAND_IN_SAME_NAME' END
+$$;
 -- The one step. The same command id gives the same record; with other content it is refused.
 CREATE OR REPLACE FUNCTION medicuria_identity.name_director_stand_in(p_cmd uuid,p_cell uuid,p_fac uuid,p_by uuid,p_person uuid,p_from date,p_to date,p_zone text,
  p_decisions text[],p_reason text) RETURNS jsonb LANGUAGE plpgsql AS $$
-DECLARE d medicuria_identity.director_stand_ins; r record; v_as text; v_account uuid; v_picked text[];
+DECLARE d medicuria_identity.director_stand_ins; r record; v_as text; v_account uuid; v_picked text[]; v_gain text;
 BEGIN
  PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
  PERFORM medicuria_identity.staff_command_lock(p_cell,p_cmd);
@@ -348,7 +366,10 @@ BEGIN
  END IF;
  v_as:=medicuria_identity.stand_in_namer(p_cell,p_fac,p_by);
  IF v_as IS NULL THEN RAISE EXCEPTION 'AUTHORITY_DENIED:STAND_IN' USING ERRCODE='42501'; END IF;
- IF p_person=p_by THEN RAISE EXCEPTION 'SELF_GRANT_FORBIDDEN' USING ERRCODE='42501'; END IF;
+ -- The lock first: two people who name each other in the same moment are seen one after the other.
+ PERFORM pg_advisory_xact_lock(hashtextextended('m33standin:'||p_cell::text||':'||p_fac::text,0));
+ v_gain:=medicuria_identity.stand_in_own_gain(p_cell,p_fac,p_by,p_person);
+ IF v_gain IS NOT NULL THEN RAISE EXCEPTION '%',v_gain USING ERRCODE='42501'; END IF;
  SELECT * INTO r FROM medicuria_identity.director_stand_in_rules(p_cell,p_fac);
  IF p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 300 THEN RAISE EXCEPTION 'REASON_REQUIRED' USING ERRCODE='22023'; END IF;
  IF p_person IS NULL OR p_zone IS NULL OR p_from IS NULL OR p_to IS NULL OR p_to<p_from OR p_from<(clock_timestamp() AT TIME ZONE p_zone)::date THEN RAISE EXCEPTION 'STAND_IN_PERIOD' USING ERRCODE='22023'; END IF;
@@ -361,9 +382,7 @@ BEGIN
    AND EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments a WHERE a.cell_id=p_cell AND a.facility_id=p_fac AND a.actor_id=p_person AND a.status='ACTIVE'
     AND a.starts_at<=clock_timestamp() AND a.ends_at>GREATEST(clock_timestamp(),p_from::timestamp AT TIME ZONE p_zone));
  IF v_account IS NULL THEN RAISE EXCEPTION 'STAND_IN_NO_ACCOUNT' USING ERRCODE='23514'; END IF;
- -- The hospital may have said that the director's job and a job of this person never go together (job_conflicts).
- IF EXISTS(SELECT 1 FROM medicuria_identity.job_conflicts k JOIN medicuria_identity.staff_assignments a ON a.cell_id=k.cell_id AND a.facility_id=k.facility_id AND a.actor_id=p_person AND a.status='ACTIVE' AND a.ends_at>clock_timestamp()
-   AND a.profile_code=CASE 'JOB_HOSPITAL_DIRECTOR' WHEN k.profile_a THEN k.profile_b WHEN k.profile_b THEN k.profile_a END WHERE k.cell_id=p_cell AND k.facility_id=p_fac AND k.active) THEN
+ IF medicuria_identity.stand_in_conflict(p_cell,p_fac,p_person) THEN
   RAISE EXCEPTION 'STAND_IN_JOB_CONFLICT' USING ERRCODE='23514'; END IF;
  INSERT INTO medicuria_identity.director_stand_ins(stand_in_id,cell_id,facility_id,actor_id,account_id,starts_on,ends_on,time_zone,begins_at,ends_at,decisions,reason,max_days,second_person,status,command_id,named_by,named_as)
   VALUES(gen_random_uuid(),p_cell,p_fac,p_person,v_account,p_from,p_to,p_zone,p_from::timestamp AT TIME ZONE p_zone,(p_to+1)::timestamp AT TIME ZONE p_zone,v_picked,btrim(p_reason),r.max_days,r.second_person,
@@ -379,10 +398,11 @@ BEGIN
 END $$;
 -- The second person, when the hospital asks for one: another person who may name, never the one who named and never the one who is named.
 CREATE OR REPLACE FUNCTION medicuria_identity.decide_director_stand_in(p_cmd uuid,p_cell uuid,p_fac uuid,p_by uuid,p_id uuid,p_approve boolean,p_note text) RETURNS jsonb LANGUAGE plpgsql AS $$
-DECLARE d medicuria_identity.director_stand_ins; v_new text:=CASE WHEN p_approve THEN 'ACTIVE' ELSE 'REFUSED' END; v_before text;
+DECLARE d medicuria_identity.director_stand_ins; v_new text:=CASE WHEN p_approve THEN 'ACTIVE' ELSE 'REFUSED' END; v_before text; v_gain text;
 BEGIN
  PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
  PERFORM medicuria_identity.staff_command_lock(p_cell,p_cmd);
+ PERFORM pg_advisory_xact_lock(hashtextextended('m33standin:'||p_cell::text||':'||p_fac::text,0));
  v_before:=medicuria_identity.m33_replay(p_cell,p_cmd,'DIRECTOR_STAND_IN_DECIDE');
  SELECT * INTO d FROM medicuria_identity.director_stand_ins WHERE stand_in_id=p_id AND cell_id=p_cell AND facility_id=p_fac FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'REQUEST_NOT_FOUND' USING ERRCODE='P0002'; END IF;
@@ -392,6 +412,10 @@ BEGIN
   RETURN medicuria_identity.stand_in_json(d); END IF;
  IF medicuria_identity.stand_in_namer(p_cell,p_fac,p_by) IS NULL THEN RAISE EXCEPTION 'AUTHORITY_DENIED:STAND_IN' USING ERRCODE='42501'; END IF;
  IF p_by IN(d.named_by,d.actor_id) THEN RAISE EXCEPTION 'MAKER_CHECKER_VIOLATION' USING ERRCODE='42501'; END IF;
+ IF p_approve THEN
+  v_gain:=medicuria_identity.stand_in_own_gain(p_cell,p_fac,p_by,d.actor_id);
+  IF v_gain IS NOT NULL THEN RAISE EXCEPTION '%',v_gain USING ERRCODE='42501'; END IF;
+ END IF;
  IF p_approve IS NULL OR (NOT p_approve AND COALESCE(char_length(btrim(p_note)),0) NOT BETWEEN 5 AND 300) THEN RAISE EXCEPTION 'REASON_REQUIRED' USING ERRCODE='22023'; END IF;
  IF d.status<>'WAITING' OR d.ends_at<=clock_timestamp() THEN RAISE EXCEPTION 'INVALID_TRANSITION:STAND_IN' USING ERRCODE='55000'; END IF;
  UPDATE medicuria_identity.director_stand_ins SET status=v_new,decided_by=p_by,decided_at=clock_timestamp(),note=NULLIF(left(btrim(p_note),300),''),version=version+1 WHERE stand_in_id=p_id RETURNING * INTO d;
@@ -423,6 +447,26 @@ BEGIN
  PERFORM medicuria_identity.staff_access_current(p_cell,d.actor_id);
  RETURN medicuria_identity.stand_in_json(d);
 END $$;
+-- Whoever loses their last job here no longer stands in: the record ends with it, or the next job would bring the decisions back. Asked at the end of
+-- the transaction, so that moving somebody from one job to another in one step changes nothing.
+CREATE OR REPLACE FUNCTION medicuria_identity.stand_in_leaves() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,medicuria_identity,pg_temp AS $$
+DECLARE d medicuria_identity.director_stand_ins; v_was text;
+BEGIN
+ IF EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments a WHERE a.cell_id=NEW.cell_id AND a.facility_id=NEW.facility_id AND a.actor_id=NEW.actor_id
+   AND a.status='ACTIVE' AND a.ends_at>clock_timestamp()) THEN RETURN NULL; END IF;
+ FOR d IN SELECT * FROM medicuria_identity.director_stand_ins s WHERE s.cell_id=NEW.cell_id AND s.facility_id=NEW.facility_id AND s.actor_id=NEW.actor_id
+   AND s.status IN('WAITING','ACTIVE') AND s.ends_at>clock_timestamp() ORDER BY s.stand_in_id FOR UPDATE LOOP
+  v_was:=d.status;
+  UPDATE medicuria_identity.director_stand_ins SET status='ENDED',ended_by=NEW.ended_by,ended_at=clock_timestamp(),version=version+1 WHERE stand_in_id=d.stand_in_id RETURNING * INTO d;
+  UPDATE medicuria_identity.staff_notices SET status='NOT_NEEDED' WHERE cell_id=d.cell_id AND account_id=d.account_id AND status='PENDING' AND message_id IS NULL AND kind='REQUEST' AND facts->>'request'='STAND_IN';
+  PERFORM medicuria_identity.stand_in_told(d,'GRANT_REVOKED','DIRECTOR_STAND_IN_ENDED',NEW.ended_by,'ENDED','ENDED',
+   medicuria_identity.stand_in_people(d.cell_id,d.facility_id,false)||CASE WHEN v_was='ACTIVE' THEN ARRAY[d.actor_id,d.named_by] ELSE ARRAY[d.named_by] END);
+ END LOOP;
+ RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS director_stand_in_leaves ON medicuria_identity.staff_assignments;
+CREATE CONSTRAINT TRIGGER director_stand_in_leaves AFTER UPDATE ON medicuria_identity.staff_assignments DEFERRABLE INITIALLY DEFERRED
+ FOR EACH ROW WHEN (OLD.status='ACTIVE' AND NEW.status='ENDED') EXECUTE FUNCTION medicuria_identity.stand_in_leaves();
 -- The four settings at once. The director and the administrator change them; nobody gives the naming to a job of their own that does not have it.
 CREATE OR REPLACE FUNCTION medicuria_identity.set_director_stand_in_rules(p_cmd uuid,p_cell uuid,p_fac uuid,p_by uuid,p_version integer,p_namers text[],p_max_days integer,
  p_decisions text[],p_second boolean,p_reason text) RETURNS text LANGUAGE plpgsql AS $$
@@ -450,7 +494,7 @@ BEGIN
   jsonb_build_object('before',to_jsonb(r),'namers',v_namers,'maxDays',p_max_days,'decisions',v_decisions,'secondPerson',p_second,'version',r.version+1,'actor',p_by));
  RETURN 'SAVED';
 END $$;
--- Everything the page shows, in one answer. Whoever stands in, and holds no leader job, reads their own periods only.
+-- Everything the page shows, in one answer. Everybody else reads their own periods only, an empty list when they never stood in: the menu asks this.
 CREATE OR REPLACE FUNCTION medicuria_identity.director_stand_in_page(p_cell uuid,p_fac uuid,p_by uuid) RETURNS jsonb LANGUAGE plpgsql STABLE AS $$
 DECLARE v_jobs text[]; v_namer boolean; v_all boolean; v_items jsonb;
 BEGIN
@@ -460,7 +504,6 @@ BEGIN
  v_all:=v_namer OR v_jobs && ARRAY['DIRECTOR','ADMINISTRATOR'];
  SELECT COALESCE(jsonb_agg(medicuria_identity.stand_in_json(q.d)||jsonb_build_object('may_decide',v_namer AND p_by NOT IN((q.d).named_by,(q.d).actor_id)) ORDER BY (q.d).starts_on DESC,(q.d).named_at DESC),'[]') INTO v_items
   FROM (SELECT d FROM medicuria_identity.director_stand_ins d WHERE d.cell_id=p_cell AND d.facility_id=p_fac AND (v_all OR d.actor_id=p_by) ORDER BY d.starts_on DESC,d.named_at DESC LIMIT 200) q;
- IF NOT v_all AND v_items='[]'::jsonb THEN RAISE EXCEPTION 'AUTHORITY_DENIED:STAND_IN' USING ERRCODE='42501'; END IF;
  RETURN jsonb_build_object('items',v_items,'may_name',v_namer,'may_set',v_jobs && ARRAY['DIRECTOR','ADMINISTRATOR'],
   'settings',(SELECT to_jsonb(r) FROM medicuria_identity.director_stand_in_rules(p_cell,p_fac) r),
   'decisions',(SELECT jsonb_agg(jsonb_build_object('code',x.code,'en',x.name_en,'fr',x.name_fr) ORDER BY x.n) FROM medicuria_identity.director_decisions() x),
@@ -469,14 +512,15 @@ BEGIN
      AND w.status='ACTIVE' AND w.expires_at>clock_timestamp() AND EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments a WHERE a.cell_id=p_cell AND a.facility_id=p_fac
       AND a.actor_id=o.subject_id AND a.status='ACTIVE' AND a.starts_at<=clock_timestamp() AND a.ends_at>clock_timestamp())),'[]') ELSE '[]'::jsonb END);
 END $$;
--- For the copy of who holds which job (operations staff_job_holders). JOB_STAND_IN_DIRECTOR is an address for messages and no job: it gives no right
--- and stands in no list of jobs. There the director's own job also lets a patient who cannot pay leave (m19_holds_job), a decision about money: only
--- whoever decides prices and refunds for the director is named under it.
+-- For the copy of who holds which job (operations staff_job_holders): one name for each picked decision, JOB_STAND_IN_ and its code. It is no job, gives
+-- no right and stands in no list of jobs. Operations sends the person the director's messages about that decision only, and lets whoever has
+-- JOB_STAND_IN_RELEASE_UNPAID release a patient who cannot pay where the hospital gave that to its director. Never the director's own job: the hospital
+-- may have picked that job for other decisions (V1940), which would then go along.
 CREATE OR REPLACE FUNCTION medicuria_identity.stand_in_holders(p_cell uuid,p_fac uuid) RETURNS TABLE(actor_id uuid,profile_code text,ends_at timestamptz) LANGUAGE plpgsql STABLE AS $$
 BEGIN
  PERFORM medicuria_identity.m33s_scope(p_cell,p_fac);
  RETURN QUERY SELECT d.actor_id,x.code,max(d.ends_at) FROM medicuria_identity.director_stand_ins d
-  CROSS JOIN LATERAL (SELECT 'JOB_STAND_IN_DIRECTOR' UNION ALL SELECT 'JOB_HOSPITAL_DIRECTOR' WHERE 'PRICES_REFUNDS'=ANY(d.decisions)) x(code)
+  CROSS JOIN LATERAL (SELECT 'JOB_STAND_IN_'||c FROM unnest(d.decisions) c) x(code)
   WHERE d.cell_id=p_cell AND d.facility_id=p_fac AND d.status='ACTIVE' AND EXISTS(SELECT 1 FROM medicuria_identity.running_stand_ins(p_cell,p_fac,d.actor_id) r WHERE r.stand_in_id=d.stand_in_id)
   GROUP BY d.actor_id,x.code;
 END $$;
@@ -485,7 +529,7 @@ END $$;
 DO $f$
 DECLARE s text; part text[];
 BEGIN
- FOREACH s IN ARRAY ARRAY['director_decisions()|','director_decision_rights()|','director_stand_in_rules(uuid,uuid)|','running_stand_ins(uuid,uuid,uuid)|','stand_in_rights(uuid,uuid,uuid)|',
+ FOREACH s IN ARRAY ARRAY['director_decisions()|','director_decision_rights()|','director_stand_in_rules(uuid,uuid)|','stand_in_conflict(uuid,uuid,uuid)|','stand_in_own_gain(uuid,uuid,uuid,uuid)|','stand_in_leaves()|','running_stand_ins(uuid,uuid,uuid)|','stand_in_rights(uuid,uuid,uuid)|',
   'person_permissions(uuid,uuid,uuid)|','person_access_until(uuid,uuid,uuid)|','stand_in_reviews(uuid,uuid,uuid)|','bg_director_reviews(uuid,uuid,uuid)|','emergency_review_notices(uuid)|',
   'stand_in_leader_jobs(uuid,uuid,uuid)|','stand_in_namer(uuid,uuid,uuid)|','stand_in_json(medicuria_identity.director_stand_ins)|','stand_in_people(uuid,uuid,boolean)|',
   'stand_in_told(medicuria_identity.director_stand_ins,text,text,uuid,text,text,uuid[])|','staff_current_jobs(uuid,uuid,uuid)|m33_screens_runtime',

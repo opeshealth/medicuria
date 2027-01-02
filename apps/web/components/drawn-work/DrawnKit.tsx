@@ -64,7 +64,7 @@ export function NotConnected({lang,why}:{lang:L;why:string}){
   return <p className="fnote" role="status">{pick(lang,"Not connected: ","Non connecté : ")+why}</p>;
 }
 
-export type FieldSpec={name:string;label:string;type?:"text"|"tel"|"number"|"date"|"time"|"select"|"textarea"|"checkbox"|"file";required?:boolean;options?:[string,string][];value?:string;hint?:string;min?:number;max?:number;
+export type FieldSpec={name:string;label:string;type?:"text"|"tel"|"number"|"date"|"time"|"select"|"textarea"|"checkbox"|"file";required?:boolean;options?:[string,string][];/** Options that are shown and cannot be chosen now; the words of the option say why. */off?:string[];value?:string;hint?:string;min?:number;max?:number;
  /** The most characters the service keeps: a longer text is refused with a sentence and stays in the form, never cut. */keep?:number};
 /** A telephone field: the one phone box, with the hospital's dialling code. The form still reads the value by its name. */
 function TelField({name,value,lang,disabled}:{name:string;value?:string;lang:"en"|"fr";disabled?:boolean}){
@@ -133,7 +133,7 @@ export function DrawnForm(p:FormProps){
       const star=f.required?" *":"";const dis={disabled:off};
       if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} defaultChecked={f.value==="1"||f.value==="true"} {...dis}/> {f.label}</label>;
       return <label key={f.name}><span><WordIcon words={f.label}/>{f.label+star}</span>
-        {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
+        {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k} disabled={f.off?.includes(k)}>{l}</option>)}</select>
          :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...dis}/>
          :f.type==="tel"?<TelField name={f.name} value={f.value} lang={p.lang==="fr"?"fr":"en"} {...dis}/>
          :<DateInput name={f.name} type={f.type??"text"} defaultValue={f.value} min={f.min} max={f.max} {...dis}/>}

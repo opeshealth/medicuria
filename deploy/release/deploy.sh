@@ -707,7 +707,8 @@ if [ "$REHEARSE" = 0 ] && [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$P
   REHEARSAL=$name
   docker run -d --name "$name" --network "$net" --memory "${MEDICURIA_DEPLOY_REHEARSAL_MEMORY:-1g}" -e POSTGRES_PASSWORD_FILE=/run/medicuria/postgres_password \
     --mount "type=volume,source=${PROJECT}_secrets,target=/run/medicuria,readonly,volume-subpath=db" --user postgres \
-    postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 postgres -c fsync=off -c shared_buffers=256MB >/dev/null
+    postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 postgres -c fsync=off -c shared_buffers=256MB \
+    -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c log_error_verbosity=terse >/dev/null
   up=0; for _ in $(seq 60); do if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres </dev/null; then up=1; break; fi; sleep 2; done
   [ "$up" = 1 ] || die "the rehearsal server did not start"
   # The dump also makes the login "postgres", which the new server already has: the one error that is expected.

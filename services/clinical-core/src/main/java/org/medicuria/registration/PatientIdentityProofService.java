@@ -161,10 +161,42 @@ public final class PatientIdentityProofService {
    else{Master[] pair=db.lockPair(c,patient,mother);m=pair[0];if("MERGED".equals(pair[1].status()))throw no("patient_merged");}
    if(!"PROVISIONAL".equals(m.status()))throw no("not_provisional");
    if(exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient))throw no("conflict");
-   exec(c,"INSERT INTO patient_provisional_reasons(tenant_id,facility_id,patient_id,reason,mother_patient_id,note_ref,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),patient,reason,mother,noteRef,a.actorId(),now);
-   db.event(c,a,command,patient,m.revision(),"PROVISIONAL_REASON_RECORDED",reason,noteRef,mother,now);
-   db.outbox(c,a,patient,m.revision(),"patient.provisional.reason_recorded",command);
+   writeReason(c,a,command,patient,m.revision(),reason,mother,noteRef,now);
    return new Outcome(false,m.revision());
+  });
+ }
+ /** The reason, its event and its outbox row, in the caller's transaction. */
+ private void writeReason(Connection c,TrustedAccessContext a,UUID command,UUID patient,long revision,String reason,UUID mother,String noteRef,Instant now) throws SQLException {
+  exec(c,"INSERT INTO patient_provisional_reasons(tenant_id,facility_id,patient_id,reason,mother_patient_id,note_ref,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),patient,reason,mother,noteRef,a.actorId(),now);
+  db.event(c,a,command,patient,revision,"PROVISIONAL_REASON_RECORDED",reason,noteRef,mother,now);
+  db.outbox(c,a,patient,revision,"patient.provisional.reason_recorded",command);
+ }
+ /** What one press of the button did: how many people were put on the list, and whether others still wait for a next press. */
+ public record Listed(int recorded,boolean more){}
+ /**
+  * Emergency patients registered without a name before the intake wrote the reason itself: they are on no list, so nobody is asked to identify them.
+  * The records office puts them on it. Each person gets the reason UNIDENTIFIED with an event of their own, in the name of the person who pressed.
+  * At most {@link #MAX_PROVISIONAL} people at a time. Pressed again, it finds only those who still have no reason, so nobody is recorded twice.
+  */
+ public Listed listUnidentified(TrustedAccessContext a,UUID command,org.medicuria.registration.api.EmergencyArrivals arrivals,Instant now){
+  need(a,"patient:register");
+  return db.tx(c->{
+   List<UUID> waiting=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id FROM patient_master_index m JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id "
+     +"WHERE m.tenant_id=? AND m.home_facility_id=? AND m.identity_status='PROVISIONAL' AND COALESCE(btrim(d.legal_name),'')='' AND m.patient_id=ANY(?) "
+     +"AND NOT EXISTS(SELECT 1 FROM patient_provisional_reasons p WHERE p.tenant_id=m.tenant_id AND p.patient_id=m.patient_id) ORDER BY m.patient_id LIMIT "+(MAX_PROVISIONAL+1))){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",arrivals.firstRegistered(c,a).toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next())waiting.add(r.getObject(1,UUID.class));}
+   }
+   int recorded=0;
+   for(UUID patient:waiting.subList(0,Math.min(waiting.size(),MAX_PROVISIONAL))){
+    // Somebody may have verified, merged or explained this identity since the list was read.
+    Master m=db.lock(c,patient);
+    if(!"PROVISIONAL".equals(m.status())||exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient))continue;
+    UUID each=UUID.nameUUIDFromBytes((command+"|"+patient).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    writeReason(c,a,each,patient,m.revision(),"UNIDENTIFIED",null,null,now);recorded++;
+   }
+   return new Listed(recorded,waiting.size()>MAX_PROVISIONAL);
   });
  }
  /** Largest and default page of the provisional worklist; {@code total} always counts every row. */

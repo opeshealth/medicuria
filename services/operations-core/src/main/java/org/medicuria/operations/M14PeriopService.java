@@ -136,7 +136,12 @@ public final class M14PeriopService {
   req.put("allergies",String.valueOf(ticked));
   UUID id=UUID.randomUUID();final Boolean tick=ticked;
   return theatre.cmd(a,b.get("commandId"),"MEDICATION_GIVEN",req,()->{
-   var c=theatre.lockCase(a,caseId,true);requireState(c,Set.of("PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"));
+   var c=theatre.lockCase(a,caseId,true);
+   // A wrong line is still corrected when the operation is over (V1990); a new medicine is not added then.
+   requireState(c,corrects==null?Set.of("PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"):Set.of("PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY","COMPLETED"));
+   // One line has one correction: two people correcting the same line would leave two lines in force, one dose counted twice. The case is locked above.
+   if(corrects!=null&&jdbc.queryForObject("SELECT count(*) FROM "+S+"m14_medication_entries WHERE cell_id=? AND facility_id=? AND corrects_entry_id=?",Long.class,a.cell(),a.facility(),corrects)>0)
+    throw new WorkflowViolation("m14_periop_already_corrected");
    // theatre_medicine_allergy_tick (default 1, a safety check) is stamped on the row; the database repeats the refusal from the stamp.
    boolean required=kind.equals("MEDICINE")&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","theatre_medicine_allergy_tick")==1;
    if(required&&!Boolean.TRUE.equals(tick))throw new WorkflowViolation("m14_allergy_check_missing");

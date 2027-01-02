@@ -59,17 +59,29 @@ public final class M14WardLinkService {
  }
 
  /**
-  * The operations moved, postponed by an emergency or cancelled in the last day: the newest change of each, for the clinical service, which knows the ward of
-  * the patient and tells its team. changeId is the id of the audit row, so the reader takes a change once. The reason stays in the case: it can be clinical.
+  * The operations moved, postponed by an emergency or cancelled since the moment the reader names (without one: in the last day), oldest first: the newest
+  * change of each, for the clinical service, which knows the ward of the patient and tells its team. changeId is the id of the audit row, so the reader takes a
+  * change once. readThrough is the moment to ask from next; more says that the list was cut there. operationAt is the time the operation has now, or had when it
+  * was cancelled; empty while it waits for a new one. The reason stays in the case: it can be clinical.
   */
- public Map<String,Object> wardChanges(Actor a){
+ public Map<String,Object> wardChanges(Actor a,String since){
   a.require("m14:request");
-  return store.scoped(a,()->Map.of("items",rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id) e.event_id AS \"changeId\",e.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.surgeon_id AS \"surgeonId\","+
-   "CASE e.action WHEN 'CASE_CANCELLED' THEN 'CANCELLED' WHEN 'CASE_DISPLACED' THEN 'WAITING' ELSE 'MOVED' END AS kind,e.occurred_at AS \"changedAt\" "+
+  Instant asked=M14PeriopService.instant(since,"invalid_since",false);
+  return store.scoped(a,()->{
+   Instant now=jdbc.queryForObject("SELECT clock_timestamp()",java.sql.Timestamp.class).toInstant(),from=asked==null?now.minus(java.time.Duration.ofHours(24)):asked;
+   var found=rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id) e.event_id AS \"changeId\",e.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.surgeon_id AS \"surgeonId\","+
+   "CASE e.action WHEN 'CASE_CANCELLED' THEN 'CANCELLED' WHEN 'CASE_DISPLACED' THEN 'WAITING' ELSE 'MOVED' END AS kind,e.occurred_at AS \"changedAt\","+
+   "CASE WHEN e.action<>'CASE_DISPLACED' THEN c.scheduled_start END AS \"operationAt\" "+
    "FROM "+S+"m14_audit_events e JOIN "+S+"m14_cases c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.case_id=e.case_id "+
-   "WHERE e.cell_id=? AND e.facility_id=? AND e.action IN ('CASE_RESCHEDULED','CASE_DISPLACED','CASE_CANCELLED') AND e.occurred_at>clock_timestamp()-interval '24 hours' "+
-   "ORDER BY e.case_id,e.occurred_at DESC) x ORDER BY \"changedAt\" DESC LIMIT 500",a.cell(),a.facility())));
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.action IN ('CASE_RESCHEDULED','CASE_DISPLACED','CASE_CANCELLED') AND e.occurred_at>=? "+
+   "ORDER BY e.case_id,e.occurred_at DESC) x ORDER BY \"changedAt\",\"changeId\" LIMIT "+(CHANGES+1),a.cell(),a.facility(),java.sql.Timestamp.from(from));
+   boolean more=found.size()>CHANGES;
+   var items=more?found.subList(0,CHANGES):found;
+   return Map.of("items",items,"more",more,"readThrough",more?String.valueOf(items.getLast().get("changedAt")):now.toString());
+  });
  }
+
+ private static final int CHANGES=500;
 
  // ---------------------------------------------------------------- ward to theatre
  /** "Ready for theatre" on the ward nurse's form. The ward right is m14:receive, the one the ward already uses to exchange patients with theatre. */

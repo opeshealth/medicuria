@@ -14,7 +14,7 @@ HANDLER_ROUTES = {
     ('POST', BASE + '/unmerge-requests'), ('POST', BASE + '/unmerge-requests/{id}/decision'),
     ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'), ('GET', BASE + '/names'),
     ('GET', BASE + '/identity-proof-settings'), ('POST', BASE + '/identity-proof-settings'),
-    ('GET', BASE + '/{id}/unmerge-preview'), ('GET', BASE + '/reversal-items'), ('GET', BASE + '/provisional-worklist'),
+    ('GET', BASE + '/{id}/unmerge-preview'), ('GET', BASE + '/reversal-items'), ('GET', BASE + '/provisional-worklist'), ('POST', BASE + '/provisional-worklist'),
     ('POST', BASE + '/reversal-items/{id}/proposal'), ('POST', BASE + '/reversal-items/{id}/decision'),
     ('GET', BASE + '/{id}/death-mark'), ('POST', BASE + '/{id}/death-mark'),  # V1241
     ('POST', BASE + '/{id}/identity-proofs'), ('POST', BASE + '/{id}/provisional-reason'), ('GET', BASE + '/counts'),
@@ -34,6 +34,7 @@ ALLOW = {
     'decideReversalAttribution': {'commandId', 'expectedVersion', 'approve', 'reasonCode'},
     'issuePatientIdentityProof': {'commandId', 'purpose', 'evidenceKind', 'evidenceRef', 'legalName', 'dateOfBirth', 'identifierCode', 'identifierValue', 'guardianRelation', 'documentType'},
     'changeIdentityProofSettings': {'commandId', 'expectedVersion', 'verifiedDays', 'provisionalDays', 'presentMinutes', 'intakeMinutes', 'verifiedPurposes', 'evidenceKinds', 'documentTypes', 'registrarMayProve', 'reasonCode'},
+    'listUnidentifiedEmergencyPatients': {'commandId'},
     'recordProvisionalReason': {'commandId', 'reason', 'motherPatientId', 'noteRef'},
     'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode',
                                 'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',

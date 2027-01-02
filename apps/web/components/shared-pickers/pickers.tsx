@@ -406,11 +406,11 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
   {note&&<p className={css.note} role="status">{t[note]}</p>}</div>;
 }
 
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;/** Free, and nobody can be placed in it before it is clean. */waitsForCleaning?:boolean};
 /** Free, in-service beds of the chosen ward (bed board route). */
 export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:string;value:string;onChange:(bedId:string)=>void;lang?:PickerLocale}){
  const [result,setResult]=useState<{ward:string;rows:BedRow[];note:string;ready:boolean}>({ward:"",rows:[],note:"",ready:false});
- const copy=lang==="fr"?{label:"Lit",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",selected:"Selected",pick:"Select a ward first.",empty:"No free bed in this ward.",fail:"Bed list unavailable."};
+ const copy=lang==="fr"?{label:"Lit",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",dirty:" · pas encore nettoyé",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",selected:"Selected",pick:"Select a ward first.",empty:"No free bed in this ward.",dirty:" · not cleaned yet",fail:"Bed list unavailable."};
  useEffect(()=>{
   let live=true;
   setResult({ward,rows:[],note:ward?"":copy.pick,ready:false});
@@ -434,7 +434,7 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
  const current=result.ward===ward;
  const rows=current?result.rows:[];
  const note=current?result.note:(ward?"":copy.pick);
- return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed+(bed.waitsForCleaning?copy.dirty:"")}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};

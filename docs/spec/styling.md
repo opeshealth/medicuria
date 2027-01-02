@@ -121,7 +121,7 @@ The gaps a drawing gave to single rows or groups of one job are not read: the rh
 `tests/desktop_widths_one_layout.test.mjs` fails when one of these shared rules is missing or when the content column of the shell gets a maximum width.
 
 ## 9. Dates and numbers
-**One date format: DD/MM/YYYY HH:mm** (28/12/2026 05:23), 24-hour, in the hospital's time zone (setting; default Africa/Douala). A date alone is DD/MM/YYYY. Never 2026-12-28 05:19 and never "25 Dec 19:23" on a screen or a paper. Amounts and codes use tabular figures.
+**One date format: DD/MM/YYYY HH:mm** (28/12/2026 05:23), 24-hour, in the hospital's time zone (setting; default Africa/Douala). A date alone is DD/MM/YYYY. A date, a time or both are typed in one box, `components/ui/DateInput.tsx` (`date`, `time`, `datetime-local`), in the hospital's date format and 12 or 24 hours; never the browser's own box. Never 2026-12-28 05:19 and never "25 Dec 19:23" on a screen or a paper. Amounts and codes use tabular figures.
 
 ## 10. Forms, dialogs and states
 Label above the field, 8px between them; fields in readable columns (section 8a); a required field is marked; an error is told in words beside the field, with the red edge. The field names those words (`aria-describedby`) and is marked `aria-invalid`. The edge of a field and of a search box is `--control-border`, never `--border-strong` (1.5:1). A search box whose field hides its own focus ring shows the ring on its frame. Dialogs: radius 6px, 1px edge, `--overlay` behind, no shadow; the buttons at the foot, the main action last. Every screen has its loading, empty, error, no-permission and offline states, each with words. Every visible text is in English and French; WCAG 2.2 AA.

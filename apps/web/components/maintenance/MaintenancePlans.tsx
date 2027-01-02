@@ -122,7 +122,7 @@ export function MaintenancePlans(){
     <Field label={t.interval} lang={l} required><input inputMode="numeric" maxLength={3} value={form.interval??""} disabled={busy} onChange={set("interval")}/></Field>
     {needsCalibration(form.type)&&<Field label={t.calibration} lang={l} required><input inputMode="numeric" maxLength={4} value={form.calibration??""} disabled={busy} onChange={set("calibration")}/></Field>}
     <Field label={t.anchor} lang={l} required><DateInput type="date" value={form.anchor??""} disabled={busy} onChange={set("anchor")}/></Field>
-    <Field label={t.time} lang={l} required><input type="time" value={form.time??""} disabled={busy} onChange={set("time")}/></Field>
+    <Field label={t.time} lang={l} required><DateInput type="time" value={form.time??""} disabled={busy} onChange={set("time")}/></Field>
     <Field label={t.rule} lang={l} required><select value={form.rule} disabled={busy} onChange={set("rule")}>{RULES.map(r=><option key={r} value={r}>{t[r]}</option>)}</select></Field>
    </FormSection>
    <FormError message={error}/>

@@ -171,10 +171,23 @@ const PAID:Field={k:"paid",l:b("Amount paid by the insurer","Montant payé par l
 /** The amount paid goes in front of the note as a plain figure ("25000"); one that cannot be read for certain is refused, never kept as typed. */
 const paidText=(input:Input)=>str(input.paid).trim()?typedMajor(str(input.paid),currencyCodeNow()):"";
 const paidNote=(step:string,input:Input)=>{const p=step==="a1"?paidText(input):"";return p?p+" · "+str(input.why).trim():null;};
-const paidCheck=(step:string,input:Input):Record<string,unknown>|{error:string}=>step==="a1"&&paidText(input)===null?{error:"invalid_amount"}:{};
+const BANK_REF:Field={k:"bankRef",l:b("Bank reference of the payment","Référence bancaire du paiement"),t:"text",r:false};
+/** Under "Paid in full": only when it is not the whole claim, for a patient who pays a part. */
+const PAID_ALL:Field={k:"paid",l:b("Amount paid, when it is not the whole claim","Montant payé, s’il n’est pas celui de toute la demande"),t:"text",r:false};
+/** The money the insurer paid goes to billing as a figure, with its bank reference; the service posts it on the patient's bill. */
+const paidCheck=(step:string,input:Input):Record<string,unknown>|{error:string}=>{
+ if(step!=="a0"&&step!=="a1")return {};
+ if(step==="a1"&&paidText(input)===null)return {error:"invalid_amount"};
+ const m=amountOf(input,"paid");if("error" in m)return m;
+ const ref=str(input.bankRef).trim();
+ return {...(m.amountMinor===null?{}:{amountMinor:m.amountMinor,currency:m.currency}),...(ref?{paymentRef:ref}:{})};
+};
 /** Why a charge that another claim holds was claimed again. */
 const againFact=async(row:RegRow):Promise<[Bi,string][]>=>row.v.f9?[[b("Claimed again because","Demandé de nouveau parce que"),row.v.f9]]:[];
-const moneyPlace=async():Promise<[Bi,Bi][]>=>[[b("Insurer's money","Argent de l’assureur"),
+const moneyPlace=async(row:RegRow):Promise<[Bi,Bi][]>=>Number((row.raw as Row|undefined)?.settled_minor)>0?[[b("Insurer's money","Argent de l’assureur"),
+ (x=>b("Posted to billing on the patient's bill: "+x,"Porté en facturation sur la facture du patient : "+x))(moneyText((row.raw as Row).settled_minor,(row.raw as Row).claim_currency??currencyCodeNow()))]]
+ :row.st==="SENT"?[[b("Insurer's money","Argent de l’assureur"),b("Recorded with the answer: it is then posted to billing on the patient's bill.","Enregistré avec la réponse : il est alors porté en facturation sur la facture du patient.")]]
+ :[[b("Insurer's money","Argent de l’assureur"),
  b("Not settled by this record. The billing office settles the insurer's share on the invoice.","Non réglé par ce dossier. Le bureau de facturation règle la part de l’assureur sur la facture.")]];
 /** The insurers to choose from: those in use, then those saved and not in use yet, named as such and with what choosing one means. */
 export const insurerChoices=(active:readonly string[],waiting:readonly string[]):NonNullable<Choices[string]["list"]>=>[
@@ -308,5 +321,5 @@ export const INSURANCE:Connectors={payers:{...payers,detail:insurerFile,may:{cre
  tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},may:{act:{a0:"insurerRequest"}},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[],money:["f2","limit"]},
  // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
  claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withFollowers(withCases(claims,"claims",io,{amountField:"f5",patient:pf,facts:againFact}),["submissions","appeals"],io))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown,money:["f5"]},
- submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote,more:paidCheck})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[],money:["f4"]},
+ submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote,more:paidCheck})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>!registered(row)?[]:step==="a1"?[PAID,BANK_REF]:step==="a0"?[PAID_ALL,BANK_REF]:[],money:["f4","paid"]},
  appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(appealChecker(withCases(appeals,"appeals",io,{amountField:"f3"})))),plain:["a0"],money:["f3"]}};

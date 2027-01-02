@@ -116,7 +116,7 @@ function Inner(){
   {form==="addTemplate"&&<ActionError failure={failure}/>}
   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <DwField required label={t("ro.templateCode")}><input value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></DwField>
-    <DwField required label={t("ro.start")}><input type="time" value={tp.start} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></DwField>
+    <DwField required label={t("ro.start")}><DateInput type="time" value={tp.start} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></DwField>
     <DwField required label={t("ro.minutes")}><input inputMode="numeric" value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={Plus} tone="primary" label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setForm(null);setDone(t("ro.addTemplate"));})}/></DwRow>

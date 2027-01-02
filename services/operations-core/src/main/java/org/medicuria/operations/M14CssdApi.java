@@ -22,7 +22,7 @@ public final class M14CssdApi {
  private Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  private static <T> ResponseEntity<T> ok(T body){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);}
 
- @GetMapping("/cssd/sets") public ResponseEntity<Map<String,Object>> sets(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.listSets(actor(jwt),state,limit));}
+ @GetMapping("/cssd/sets") public ResponseEntity<Map<String,Object>> sets(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@RequestParam(required=false)Integer offset,@AuthenticationPrincipal Jwt jwt){return ok(service.listSets(actor(jwt),state,limit,offset));}
  @PostMapping("/cssd/sets") public ResponseEntity<Map<String,Object>> createSet(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.createSet(actor(jwt),body));}
  @GetMapping("/cssd/sets/{setId}") public ResponseEntity<Map<String,Object>> set(@PathVariable UUID setId,@AuthenticationPrincipal Jwt jwt){return ok(service.setDetails(actor(jwt),setId));}
  @PostMapping("/cssd/sets/{setId}/advance") public ResponseEntity<Map<String,Object>> advance(@PathVariable UUID setId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.advanceSet(actor(jwt),setId,body));}

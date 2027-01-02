@@ -605,4 +605,12 @@ export function StockRequests({t}:{t:LabPageText}){
   </div>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
   {!list?<EmptyLine kind={failed?"failed":"loading"} onRetry={failed&&storesOn?()=>{setFailed(false);setAsked(n=>n+1);}:undefined}>{!failed?lt.loading:storesOn?lt.listFailedTitle+". "+t.stockManageNote:lang==="fr"?"Le magasin n’est pas activé dans cet hôpital. L’administrateur peut l’activer.":"The hospital stores are not switched on in this hospital. The administrator can switch them on."}</EmptyLine>
-   :shown.length?<d
+   :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
+    <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
+    <span key="w">{when(r.createdAt)}</span>,
+    <span key="l">{r.lineCount}</span>,
+    <span key="s" className={css.pill}>{plainCode(r.status,lang)}</span>,
+    <Link key="a" className={css.chip} href={"/workforce/stock-requests/"+r.requestNo}>{t.open}</Link>]}/>)}</div>
+   :<EmptyLine>{query||tab?lt.noMatch:t.noRows}</EmptyLine>}
+ </div>;
+}

@@ -30,9 +30,9 @@ const refused=(code,work)=>assert.rejects(work,e=>{assert.match(String(e.message
 const job=(code,permissions,audience=OPS)=>({code,category:"OPERATIONS",name_en:code,name_fr:code,menu_key:code.toLowerCase().replace(/_/g,""),password_only:false,
  clinical_steps:"",patient_scope:false,head:false,audience,permissions});
 let count=0;
-async function hire(code){
+async function hire(code,given){
  const n=++count,account=await one(S,`SELECT ${P}create_staff_account($1,$2,$3,$4,$5,$6,NULL::text,false,'STN',0,$7,$8::jsonb,now(),NULL::timestamptz,$9,NULL::text)::text`,
-  [randomUUID(),cell,fac,first,"Person"+n,"Test",department,JSON.stringify([{code,department_head:false}]),"SECOND_ADMINISTRATOR"]);
+  [randomUUID(),cell,fac,first,given??"Person"+n,"Test",department,JSON.stringify([{code,department_head:false}]),"SECOND_ADMINISTRATOR"]);
  await call(S,"decide_staff_account",randomUUID(),cell,fac,account,second,true,"Checked with the file");
  const person=await one(null,`SELECT subject_id FROM ${P}workforce_accounts WHERE account_id=$1`,[account]);
  await call(null,"staff_access_current",cell,person);
@@ -75,7 +75,7 @@ test("one naming opens the picked decisions in every service at once, and the pe
  assert.equal(await number("staff_notices","recipient=$2 AND facts->>'request'='STAND_IN' AND facts->>'outcome'='NAMED'",nurse.person),1);
  assert.equal(await number("m33_outbox","subject_ref=$2 AND event_type='DIRECTOR_STAND_IN_NAMED'",x.id),1);
  const holders=await run("grant_feed_reader",`SELECT profile_code FROM ${P}stand_in_holders($1,$2)`,[cell,fac]);
- assert.deepEqual(holders.map(h=>h.profile_code),["JOB_STAND_IN_DIRECTOR"],"no money decision, so no director's job in the copy");
+ assert.deepEqual(holders.map(h=>h.profile_code).sort(),["JOB_STAND_IN_MEDICINES","JOB_STAND_IN_PURCHASES","JOB_STAND_IN_STAFF_CHANGES"],"one name for each picked decision, and never the director's own job");
 
  const done=await end(director.person,x);
  assert.equal(done.state,"ENDED");assert.deepEqual(await rights(nurse.person),before,"gone in every service at once");
@@ -106,6 +106,56 @@ test("nobody names themselves, and nobody without the picked job names anybody",
   VALUES(gen_random_uuid(),$1,$2,$3,$4,'2027-02-01','2027-02-01','UTC','2027-02-01T00:00:00Z','2027-02-02T00:00:00Z','{LEAVE}','Synthetic own gain',366,false,'ACTIVE',gen_random_uuid(),$3,'DIRECTOR')`,[cell,fac,nurse.person,nurse.account]));
 });
 
+test("nobody gains through somebody they were named by, or through a second account of their own",async()=>{
+ const today=await day(0),later=await day(1),it2=await hire("JOB_IT_ADMINISTRATOR");
+ const x=await name(it.person,it2.person,today,today,["LEAVE"]);
+ await refused("STAND_IN_NAMED_BACK",()=>name(it2.person,it.person,later,later,["PURCHASES"]));
+ await end(it.person,x);
+ await end(it2.person,await name(it2.person,it.person,later,later,["PURCHASES"]));
+ // the same person under a second account: capitals do not matter
+ const own=await one(null,`SELECT given_name FROM ${P}staff_account_people WHERE account_id=$1`,[it.account]),again=await hire("JOB_CLERK",own.toUpperCase());
+ await refused("STAND_IN_SAME_NAME",()=>name(it.person,again.person,today,today,["LEAVE"]));
+ const y=await name(director.person,again.person,today,today,["LEAVE"]);assert.equal(y.state,"ACTIVE","somebody else may still name them");
+ await end(director.person,y);
+});
+
+test("the release of a patient who cannot pay is a decision of its own, and no other one brings it",async()=>{
+ const today=await day(0),named=async list=>{const x=await name(director.person,nurse.person,today,today,list);
+  const codes=(await run("grant_feed_reader",`SELECT profile_code FROM ${P}stand_in_holders($1,$2)`,[cell,fac])).map(h=>h.profile_code);await end(director.person,x);return codes;};
+ assert.deepEqual(await named(["PRICES_REFUNDS"]),["JOB_STAND_IN_PRICES_REFUNDS"]);
+ assert.deepEqual(await named(["RELEASE_UNPAID"]),["JOB_STAND_IN_RELEASE_UNPAID"]);
+});
+
+test("whoever loses their last job no longer stands in, and a later job does not bring it back",async()=>{
+ const today=await day(0),gone=await hire("JOB_NURSE"),x=await name(director.person,gone.person,today,await day(5),["PURCHASES"]);
+ const jobs=await run(null,`SELECT assignment_id FROM ${P}staff_assignments WHERE cell_id=$1 AND actor_id=$2 AND status='ACTIVE'`,[cell,gone.person]);
+ const copy=`INSERT INTO ${P}staff_assignments(assignment_id,cell_id,facility_id,actor_id,profile_code,department,starts_at,ends_at,status,requested_by,decided_by,decided_at)
+  SELECT gen_random_uuid(),cell_id,facility_id,actor_id,profile_code,department,now()-interval '1 minute',ends_at,'ACTIVE',requested_by,decided_by,now() FROM ${P}staff_assignments WHERE assignment_id=$1`,
+  stop=`UPDATE ${P}staff_assignments SET status='ENDED',ended_by=$2,ended_at=clock_timestamp() WHERE assignment_id=$1`,state=()=>one(null,`SELECT status FROM ${P}director_stand_ins WHERE stand_in_id=$1`,[x.id]);
+ assert.equal(jobs.length,1);
+ // one job for another in one transaction: nothing changes
+ const c=await pool.connect();
+ try{await c.query("BEGIN");await c.query("SELECT set_config('medicuria.cell',$1,true),set_config('medicuria.facility',$2,true)",[cell,fac]);
+  await c.query(stop,[jobs[0].assignment_id,first]);await c.query(copy,[jobs[0].assignment_id]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
+ assert.equal(await state(),"ACTIVE");
+ const now=(await run(null,`SELECT assignment_id FROM ${P}staff_assignments WHERE cell_id=$1 AND actor_id=$2 AND status='ACTIVE'`,[cell,gone.person]))[0].assignment_id;
+ await run(null,stop,[now,first]);
+ assert.equal(await state(),"ENDED");assert.equal(await one(null,`SELECT ended_by FROM ${P}director_stand_ins WHERE stand_in_id=$1`,[x.id]),first);
+ assert.equal(await number("m33_outbox","subject_ref=$2 AND event_type='DIRECTOR_STAND_IN_ENDED'",x.id),1);
+ await run(null,copy,[now]);
+ assert.ok(!Object.values(await rights(gone.person)).flat().includes("m21:approve"));
+});
+
+test("a job that may not go together with the director's ends the decisions, also when it is ruled out after the naming",async()=>{
+ const today=await day(0),x=await name(director.person,nurse.person,today,today,["PURCHASES"]);
+ assert.ok((await rights(nurse.person))[OPS].includes("m21:approve"));
+ await run(null,`INSERT INTO ${P}job_conflicts(cell_id,facility_id,profile_a,profile_b,updated_by) VALUES($1,$2,'JOB_HOSPITAL_DIRECTOR','JOB_NURSE',$3)`,[cell,fac,first]);
+ assert.ok(!Object.values(await rights(nurse.person)).flat().includes("m21:approve"));
+ await refused("STAND_IN_JOB_CONFLICT",()=>name(director.person,nurse.person,today,today,["LEAVE"]));
+ await run(null,`UPDATE ${P}job_conflicts SET active=false WHERE cell_id=$1 AND facility_id=$2`,[cell,fac]);
+ await end(director.person,x);
+});
+
 test("outside the days there is nothing: not before, not after, and never longer than the hospital allows",async()=>{
  const before=await rights(nurse.person);
  const later=await name(director.person,nurse.person,await day(3),await day(5),["PURCHASES"]);
@@ -125,7 +175,8 @@ test("another hospital sees nothing of it and ends nothing",async()=>{
  const today=await day(0),x=await name(director.person,nurse.person,today,today,["PURCHASES"]);
  assert.deepEqual(await rights(nurse.person,other),{});
  await refused("REQUEST_NOT_FOUND",()=>one(S,`SELECT ${P}end_director_stand_in($1,$2,$3,$4,$5,$6)`,[randomUUID(),cell,other,director.person,x.id,x.version],other));
- await refused("AUTHORITY_DENIED",()=>one(S,`SELECT ${P}director_stand_in_page($1,$2,$3)`,[cell,other,director.person],other));
+ const there=await one(S,`SELECT ${P}director_stand_in_page($1,$2,$3)`,[cell,other,director.person],other);
+ assert.deepEqual([there.items,there.people,there.may_name,there.may_set],[[],[],false,false]);
  assert.deepEqual(await run("grant_feed_reader",`SELECT * FROM ${P}stand_in_holders($1,$2)`,[cell,other],other),[]);
  await end(director.person,x);
 });

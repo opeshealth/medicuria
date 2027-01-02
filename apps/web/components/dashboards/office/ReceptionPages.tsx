@@ -52,7 +52,7 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
-import {answerLostText,serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
+import {answerLostText,isKnownServerCode,serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
@@ -289,9 +289,9 @@ function RecordCharts({t,canRegistry,canOhn:ohnModule}:{t:T;canRegistry:boolean;
 }
 function refusal(t:T,r:{status:number;error:string}){
  // A lost answer may well be saved: never "Not recorded".
- return LOST_CODE.test(r.error)?t.lost:r.error==="patient_deceased"?serverMessage("patient_deceased",t===P.fr?"fr":"en"):r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
+ return LOST_CODE.test(r.error)?t.lost:r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
   :r.error==="appointment_not_today"||r.error==="appointment_not_arrived"?t.arriveNotToday
-  :r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
+  :r.status===404?t.scope:r.status===403?t.forbidden:isKnownServerCode(r.error)?serverMessage(r.error,t===P.fr?"fr":"en"):t.unknown;
 }
 
 /* Arrival steps, in the drawing's words. */

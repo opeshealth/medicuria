@@ -454,6 +454,7 @@ final class OperationsStatisticsPgTest {
   assertEquals("15.00",value(res,"finance.invoiced_amount",xts));
   assertEquals("15.00",value(res,"finance.amount_by_payer_category",xts),"the parts add up to the amount invoiced");
   assertEquals("1.00",payer(res,"SELF_PAY"));
+  assertEquals("1",value(res,"finance.visits_covered_by_payer",Map.of()),"one of the three visits has a payer share");
   assertEquals("3.00",payer(res,"THIRD_PARTY_UNMAPPED"),"no payer category is defined, so the share is shown but not classified");
   assertEquals("5.00",payer(res,"EXEMPTION"));
   assertEquals("5.00",payer(res,"CREDIT"));

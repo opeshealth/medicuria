@@ -176,6 +176,8 @@ public final class LabSettingsService {
   List<String> v = one(c, "SELECT validator_jobs FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> jobList(r.getArray(1)));
   return v == null ? List.of() : v;
  }
+ /** The same for the copy in the identity database, which warns when nobody holds a picked job any more ({@link PickedJobsCopy}). */
+ public static List<String> validatorJobsInForce(LabKernel k) { return k.tx(LabSettingsService::validatorJobs); }
  private static List<String> jobList(java.sql.Array a) throws SQLException { return a == null ? List.of() : java.util.stream.Stream.of((String[]) a.getArray()).sorted().toList(); }
  /** The first picked job this person holds now, by the jobs the sign-in names in the token; null when none. */
  static String pickedJob(TrustedAccessContext a, List<String> jobs) { return jobs.stream().filter(a.jobs()::contains).findFirst().orElse(null); }
@@ -449,4 +451,16 @@ public final class LabSettingsService {
    if (waits) return new Changed(command, false, true);
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
     + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel,manual_entry_when_qc_failed,manual_entry_qc_free,validator_jobs,validator_changer_jobs,validator_changer_could) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::text[],?::text[],?::boolean)",
-    a.tenantId(), a.facilityId(), id, com
+    a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
+    analyserSecond, phone, reasonCode, a.actorId(), now,
+    dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel, manualQc, MANUAL_QC_ALLOWED.equals(manualQc),
+    jobs.isEmpty() ? null : jobs.toArray(String[]::new), jobsChange ? ownJobs : null, jobsChange ? could : null);
+   k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
+   k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
+   return new Changed(id, false, false);
+  });
+ }
+ /** One wish for each check of a change; the same again when the change is sent again. */
+ static UUID wishId(UUID command, String key) { return UUID.nameUUIDFromBytes((command + "|" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+ private static Department withRetire(Department d, Boolean retire) {

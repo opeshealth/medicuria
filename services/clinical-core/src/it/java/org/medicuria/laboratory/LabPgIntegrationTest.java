@@ -1880,7 +1880,7 @@ final class LabPgIntegrationTest {
  /** Jobs nobody holds are not picked: the laboratory would have no validator. */
  @Test void aListOfJobsNobodyHoldsIsRefusedWhereThatCanBeKnown() throws Exception {
   ready();
-  var a = fx.ctx(maker);
+  var a = fx.ctx(maker, "lab:config_propose", "lab:read"); // may not validate, so neither a list nor its removal lets them in
   var held = new java.util.concurrent.atomic.AtomicReference<Set<String>>(Set.of(SCIENTIST));
   LabSettingsService.JobHolders holders = (who, jobs) -> { if (held.get() == null) throw new IllegalStateException("identity database down"); return jobs.stream().anyMatch(held.get()::contains); };
   var s = new LabSettingsService(fx.kernel(a), holders);
@@ -1920,4 +1920,67 @@ final class LabPgIntegrationTest {
   assertEquals(DOCTOR, scalar("SELECT validator_job FROM lab_sendout_events WHERE sendout_id=? AND event_kind='REVIEWED'", sent));
  }
  /** The setting lab.qcStopOnFail lifts the stop of the failed control only: an analyser also reported unusable stays refused. */
- @Test void withTheControlStopOffAnAnalyserReportedUnusableIsStillRefused() t
+ @Test void withTheControlStopOffAnAnalyserReportedUnusableIsStillRefused() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ta = fx.ctx(tech);
+  var machines = new LabEquipmentService(fx.kernel(ta));
+  UUID machine = machines.register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  java.util.function.Supplier<String> use = () -> refusal(() -> results(tech).enter(ta, UUID.randomUUID(), r.specimen(),
+    new LabResultService.Entry("SYN-T1", "SYN-A1", "QUANTITY", "5", "SYN-U", null, Instant.now().minusSeconds(1), "SYN-M1"), Instant.now()));
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  assertTrue(settingsChange(maker, false, null).waiting());
+  assertFalse(settingsChange(checker, false, null).waiting());
+  machines.fault(ta, UUID.randomUUID(), machine, false, "synthetic fault", Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine));
+  assertEquals("analyzer_out_of_service", use.get(), "the stop of the control is off, the fault is not");
+  machines.returnToService(ta, UUID.randomUUID(), machine, null, Instant.now());
+  assertEquals("NO_REFUSAL", use.get(), "with the fault repaired the hospital's choice lets the failed control pass");
+ }
+ /** V1691: one passing level does not put a machine back in use while another level fails; a level that is no longer used is retired with a reason. */
+ @Test void anAnalyserReturnsOnlyWhenEveryControlLevelPasses() throws Exception {
+  ready();
+  var ta = fx.ctx(tech);
+  var boss = fx.ctx(maker);
+  var qc = new LabQcService(fx.kernel(ta));
+  UUID machine = new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  qc.record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  qc.record(ta, UUID.randomUUID(), level("L2", "FAILED"), Instant.now());
+  qc.record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "level 2 still fails");
+  assertEquals("L2", new LabEquipmentService(fx.kernel(ta)).list(ta).get(0).get("failedControlLevels"));
+  // The database refuses the same whatever the application does.
+  String forced = scalar("SELECT coalesce(lab_qc_failed_levels(tenant_id,facility_id,analyzer_code),'none') FROM lab_analyzers WHERE analyzer_id=?", machine);
+  assertEquals("L2", forced);
+  String refused = attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
+  assertTrue(refused.startsWith("23514") && refused.contains("still fails"), refused);
+  qc.record(ta, UUID.randomUUID(), level("L2", "WARNING"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a warning repairs nothing");
+  qc.record(ta, UUID.randomUUID(), level("L2", "PASSED"), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+
+  // A level that is not used any more: with the supervisor's reason it holds the machine no longer, but a control must pass afterwards.
+  qc.record(ta, UUID.randomUUID(), level("L3", "FAILED"), Instant.now());
+  var bossQc = new LabQcService(fx.kernel(boss));
+  assertEquals("invalid_qc", refusal(() -> bossQc.retireLevel(boss, UUID.randomUUID(), "SYN-M1", "L3", " ", Instant.now())));
+  assertEquals("invalid_qc", refusal(() -> bossQc.retireLevel(boss, UUID.randomUUID(), "SYN-M1", "L9", "synthetic reason", Instant.now())));
+  UUID command = UUID.randomUUID();
+  assertFalse(bossQc.retireLevel(boss, command, "SYN-M1", "L3", "synthetic reason", Instant.now()).replayed());
+  assertTrue(bossQc.retireLevel(boss, command, "SYN-M1", "L3", "synthetic reason", Instant.now()).replayed());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "retiring a level returns no machine by itself");
+  String early = attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
+  assertTrue(early.startsWith("23514") && early.contains("no control of this analyser passed"), early);
+  qc.record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+  qc.record(ta, UUID.randomUUID(), level("L3", "FAILED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a level that is run again counts again");
+ }
+ private static LabQcService.Run level(String level, String outcome) {
+  return new LabQcService.Run("SYN-M1", level, null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
+ }
+ private static LabQcService.Run control(String outcome) {
+  return new LabQcService.Run("SYN-M1", "L1", null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
+ }
+ private static String machine(UUID id) throws Exception { return scalar("SELECT status||'|'||qc_failed::text FROM lab_analyzers WHERE analyzer_id=?", id); }
+}

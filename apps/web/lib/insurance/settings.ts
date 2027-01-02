@@ -22,6 +22,7 @@ export function insuranceCodeLabel(code:unknown,lang:"en"|"fr"):string{
  return hit?hit[lang==="fr"?1:0]:String(code);
 }
 const REFUSALS:Record<string,[string,string]>={
+ payment_already_in_billing:["Billing already has this payment, with another bank reference or amount: it was recorded, and only the save here did not finish. Press again with the same reference and amount as the first time. The bill shows them, under its payments.","La facturation a déjà ce paiement, avec une autre référence bancaire ou un autre montant : il a été enregistré, seul l'enregistrement ici n'a pas abouti. Recommencez avec la même référence et le même montant que la première fois. La facture les montre, dans ses paiements."],
  offline:["You are offline. Nothing was changed.","Vous êtes hors ligne. Rien n'a été modifié."],
  insurance_answer_lost:["We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois."],insurance_unavailable:["The insurance service did not answer. Nothing was changed. Try again.","Le service d'assurance n'a pas répondu. Rien n'a été modifié. Réessayez."],
  billing_ledger_unavailable:["Billing did not answer, so the amounts could not be read. Nothing was changed. Try again.","La facturation n'a pas répondu ; les montants n'ont pas pu être lus. Rien n'a été modifié. Réessayez."],
@@ -76,6 +77,13 @@ const CLAIM_WORDS={
  recordedAmount:["Recorded answer","Réponse enregistrée"]
 } as const satisfies Record<string,readonly [string,string]>;
 export function claimWord(key:keyof typeof CLAIM_WORDS,lang:"en"|"fr"):string{return CLAIM_WORDS[key][lang==="fr"?1:0];}
+/** A claim that asks for more than the insurer agreed to, with both figures. Null when the finding is of another kind. */
+export function overAgreementText(x:{kind?:unknown;claimed?:unknown;agreed?:unknown},lang:"en"|"fr",money:(minor:unknown)=>string):string|null{
+ const fr=lang==="fr";
+ if(x.kind==="OVER_AGREED_AMOUNT")return fr?`La demande dépasse le montant accordé par l'assureur : ${money(x.claimed)} demandés, ${money(x.agreed)} accordés.`:`The claim is above the amount the insurer agreed to: ${money(x.claimed)} claimed, ${money(x.agreed)} agreed.`;
+ if(x.kind==="OVER_AGREED_QUANTITY")return fr?`La demande dépasse la quantité accordée par l'assureur : ${String(x.claimed)} demandés, ${String(x.agreed)} accordés.`:`The claim is above the quantity the insurer agreed to: ${String(x.claimed)} claimed, ${String(x.agreed)} agreed.`;
+ return null;
+}
 /** What staff read when the insurance service refuses a step. A code with no plain text gives the general sentence, never the code. */
 export function insuranceRefusal(code:string,lang:"en"|"fr"):string{
  const hit=REFUSALS[code];

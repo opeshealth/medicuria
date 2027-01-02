@@ -43,6 +43,7 @@ public class BloodErrors {
  }
  @ExceptionHandler(DataAccessException.class)
  public ResponseEntity<Map<String,String>> unavailable(DataAccessException ex){
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","operations_unavailable"));
  }
 }

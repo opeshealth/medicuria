@@ -58,6 +58,7 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
  "m13.openingStock.maxRows":{key:"OPENING_STOCK_MAX_ROWS",kind:"count",standard:5000,range:[1,20000],unit:["lines","lignes"]},
  "m13.openingStock.maxFileKb":{key:"OPENING_STOCK_MAX_KB",kind:"count",standard:2048,range:[64,8192],unit:["kilobytes","kilo-octets"]},
  "m13.openingStock.expiredAllowed":{key:"OPENING_STOCK_EXPIRED_ALLOWED",kind:"switch",standard:false,weaker:{when:v=>v===true,text:["Batches that have already expired will enter the pharmacy’s stock book. They still cannot be given to a patient.","Des lots déjà périmés entreront dans le stock de la pharmacie. Ils ne peuvent toujours pas être remis à un patient."]}},
+ "m13.openingStock.sameLineOnce":{key:"OPENING_STOCK_SAME_LINE_ONCE",kind:"switch",standard:true,weaker:{when:off,text:["The same list, saved and sent again, will add its quantities to the stock a second time.","La même liste, enregistrée et envoyée de nouveau, ajoutera ses quantités au stock une deuxième fois."]}},
  // The jobs the second person of each step may hold (SecondPersonService).
  "m13.secondPerson.stockJobs":secondJobs("STOCK"),
  "m13.secondPerson.settingsJobs":secondJobs("SETTINGS"),
@@ -73,6 +74,9 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
  "m13.counterSale.nameRequired":{key:"COUNTER_SALE_NAME_REQUIRED",kind:"switch",standard:false},
  "m13.counterSale.maxQuantity":{key:"COUNTER_SALE_MAX_QUANTITY",kind:"count",standard:10,range:[1,1000],unit:["units","unités"]},
  "m13.counterSale.expiryHours":{key:"COUNTER_SALE_EXPIRY_HOURS",kind:"count",standard:24,range:[1,720],unit:["hours","heures"]},
+ "m13.counterSale.returnsOn":{key:"COUNTER_SALE_RETURNS_ON",kind:"switch",standard:true},
+ "m13.counterSale.returnDays":{key:"COUNTER_SALE_RETURN_DAYS",kind:"count",standard:7,range:[1,365],unit:["days","jours"]},
+ "m13.counterSale.returnJobs":{key:"COUNTER_SALE_RETURNERS",kind:"ticks",pick:true,standard:[],words:JOB_WORDS,empty:["The jobs that sell at the counter","Les postes qui vendent au comptoir"]},
 };
 /** The value a stored version carries, in the form the control shows. */
 export function ruleValue(rule:PharmacyRule,body:unknown):unknown{
@@ -92,8 +96,8 @@ export function pharmacyProposal(rule:PharmacyRule,value:unknown,source:string):
  else if(rule.kind==="days"){const n=String(value??"").trim();body=/^\d{1,3}$/.test(n)&&Number(n)>=1&&Number(n)<=730?{days:Number(n)}:null;}
  else if(rule.kind==="count"){const n=String(value??"").trim(),[least,most]=rule.range??[1,20000];body=/^\d{1,5}$/.test(n)&&Number(n)>=least&&Number(n)<=most?{count:Number(n)}:null;}
  else if(rule.kind==="choice")body=typeof value==="string"&&!!rule.words?.[value]?{codes:[value]}:null;
- // A pick of jobs: at least one is ticked, and there is no "none".
- else if(rule.kind==="ticks"&&rule.pick){const list=value as string[];body=list.length?{codes:list}:null;}
+ // A pick of jobs: none ticked is a choice only where the rule says in words what that means (empty); anywhere else at least one is ticked.
+ else if(rule.kind==="ticks"&&rule.pick){const list=value as string[];body=list.length||rule.empty?{codes:list}:null;}
  else if(rule.kind==="ticks"){const list=value as string[];body={codes:list.length?list:["NONE"]};}
  else{
   const list=[...new Set(value as string[])];

@@ -9,6 +9,14 @@ import {useBilling} from "../ui";
 import {REFUSALS_FR} from "./refusal-words";
 
 export const FR:Record<string,string>={
+ "Take the deposit off this bill":"Retirer le dépôt de cette facture","Take it off":"Retirer","Taken off again":"Retiré","The cashier takes a deposit off a bill.":"Le caissier retire un dépôt d’une facture.",
+ "The bill is owed again and the deposit is free: use it on another bill, or ask for a refund. The entry is added, nothing is erased.":"La facture est de nouveau due et le dépôt est libre : utilisez-le sur une autre facture ou demandez un remboursement. L’écriture est ajoutée, rien n’est effacé.",
+ "The bills this deposit was used on could not be read. Reload the page.":"Les factures réglées avec ce dépôt n’ont pas pu être lues. Rechargez la page.","The deposit is off the bill and free again.":"Le dépôt est retiré de la facture et de nouveau libre.",
+ "Only the 500 largest balances are shown. The total is the total of these lines, not of the whole book.":"Seuls les 500 soldes les plus élevés sont affichés. Le total est celui de ces lignes, pas de tout le livre.",
+ "The checks of the books could not be read. Reload the page.":"Les contrôles des livres n’ont pas pu être lus. Rechargez la page.","Only the newest 200 are shown.":"Seuls les 200 plus récents sont affichés.",
+ "Cancelled bills that still hold a deposit":"Factures annulées qui retiennent encore un dépôt","Hand entries that stand on another day":"Écritures manuelles portées à un autre jour",
+ "Written before entries followed their own day. They are not changed: reverse one and write it again if it is in the wrong month.":"Saisies avant que les écritures suivent leur propre jour. Elles ne sont pas modifiées : contre-passez l’écriture et saisissez-la de nouveau si elle est dans le mauvais mois.",
+ "Day given":"Jour indiqué","In the books":"Dans les livres",
  // What the service refuses, in words (refusal-words.ts keeps both languages together).
  ...REFUSALS_FR,
  "Your job does not approve the rules of an insurer.":"Votre poste n’approuve pas les règles d’un assureur.",

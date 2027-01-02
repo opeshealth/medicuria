@@ -7,7 +7,7 @@ import {escapeText} from "../../print/print-text";
 import {showDay} from "../../record-detail/medicine-links.mjs";
 import {docMeta,docRecord,docReference,docTable,shelfLines,type DocData,type DocId} from "./prints-data";
 
-const KIND:Record<DocId,PrintKind>={label:"label",shelf:"label",slip:"receipt",restock:"list",calllist:"list",countsheet:"list",daily:"report",partial:"report",controlled:"report",moves:"report",expiry:"report",problems:"report",variance:"report",rxsheet:"document",drugsheet:"document"};
+const KIND:Record<DocId,PrintKind>={label:"label",shelf:"label",slip:"receipt",restock:"list",calllist:"list",countsheet:"list",daily:"report",partial:"report",controlled:"report",moves:"report",expiry:"report",problems:"report",variance:"report",destroyed:"document",rxsheet:"document",drugsheet:"document"};
 /** "Médicament · Medicine": the French and the English word, so a paper in one language shows one of them. Anything else stays as it is. */
 export const twoWords=(v:string):Say=>{const x=v.split(" · ");return x.length===2?{fr:x[0],en:x[1]}:v;};
 /** Every pharmacy paper names the department it comes from. */

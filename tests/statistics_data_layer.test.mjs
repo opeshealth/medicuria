@@ -571,6 +571,20 @@ test("every row of the monthly activity layout reads an indicator its service gi
  const lost=draft.sections.flatMap(s=>s.rows).filter(r=>r.source&&!known.has(r.source.indicator)).map(r=>r.id+" -> "+r.source.indicator);
  assert.deepEqual(lost,[]);
 });
+test("amounts of the activity report are in the currency of the hospital's setting; no layout names one",()=>{
+ const first=JSON.parse(read("lib/statistics/rma-template.draft-0.1.json"));
+ for(const t of [draft,first])assert.doesNotMatch(JSON.stringify(t),/\b(XAF|XOF|EUR|USD|FCFA)\b/);
+ const finance=(...codes)=>({finance:{area:"finance",indicators:[{key:"finance.invoiced_amount",unit:"AMOUNT"}],notCaptured:[],quality:[],
+  rows:codes.map((currency,i)=>({indicator:"finance.invoiced_amount",breakdown:{currency},value:String(1000+i),status:"OBSERVED"}))}});
+ const billed=(responses,currency,lang="en")=>rma.buildRma(draft,responses,lang,currency).sections.flatMap(s=>s.rows).find(r=>r.id==="fin_billed");
+ // Two currencies in use: the setting decides. One alone: the figures decide, so a stored report survives a change of the setting.
+ assert.deepEqual([billed(finance("XTS","XXX"),"XXX").label,billed(finance("XTS","XXX"),"XXX").cells[0].raw],["Amount billed (XXX)","1001"]);
+ assert.deepEqual([billed(finance("XTS"),"XXX","fr").label,billed(finance("XTS"),"XXX").cells[0].raw],["Montant facturé (XTS)","1000"]);
+ // Not known: no code is guessed, the figure is missing and the label stays clean.
+ const none=billed(finance("XTS","XXX"),null);
+ assert.equal(none.label,"Amount billed");assert.equal(none.cells[0].status,"MISSING");
+ for(const f of ["PrepareReport.tsx","ReportView.tsx"])assert.match(read("components/statistics/"+f),/facilityCurrencyCode\(\)[\s\S]*rmaDocument\(rows,lang,[a-z]+\.layout,currency\)/);
+});
 test("a report prepared on the first draft is still drawn on it, and the new draft loses none of its rows",()=>{
  const first=JSON.parse(read("lib/statistics/rma-template.draft-0.1.json")),ids=t=>t.sections.flatMap(s=>s.rows.map(r=>r.id));
  assert.equal(rma.validateTemplate(first).ok,true);assert.equal(first.key,draft.key);assert.equal(first.version,"0.1");assert.notEqual(draft.version,first.version);

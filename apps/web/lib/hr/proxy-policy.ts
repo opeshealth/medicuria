@@ -22,6 +22,7 @@ const GET_ROUTES = [
  // payroll registers V520-V522
  "bank-layouts", `bank-layouts/${uuid}`, "payment-methods", `runs/${uuid}/payment-methods`, "pay-grades", `pay-grades/${uuid}`,
  // V736 own staff card token; V737 a person's grade and step
+ "me/photo", `staff/${uuid}/photo`, "staff-photos", "staff-photos/waiting",
  "me/card", `staff/${uuid}/card`, `staff/${uuid}/grade-assignments`, "me/workspace", "domain-steps", "payments", `staff/${uuid}/onboarding`,
  // V761 allowance types, overtime rates, declarations; payroll report figures
  "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
@@ -76,6 +77,7 @@ const POST_ROUTES = [
  `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, "visitors/passes", `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
  // The gate's list of people not allowed in (m24:visitor_block).
  "visitors/blocked", `visitors/blocked/${uuid}/remove`,
+ "me/photo", "me/photo/remove", `staff/${uuid}/photo`, `staff/${uuid}/photo/(?:remove|decision)`,
  `staff/${uuid}/card`, `staff/${uuid}/card/revoke`, `staff/${uuid}/profile`, "me/workspace", `staff/${uuid}/grade-assignments`, `grade-assignments/${uuid}/decision`,
  // V761 allowance types, overtime rates, declarations
  "allowance-types", `allowance-types/${uuid}/decision`, "overtime-rates", `overtime-rates/${uuid}/decision`, "declarations", `declarations/${uuid}/filing`
@@ -93,6 +95,9 @@ const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staf
  // The history of the settings: a period, a person and a page.
  "staff", "offset", "limit"
 ]);
+const PHOTO_IDS = new RegExp(`^${uuid}(?:,${uuid}){0,49}$`);
+/** Largest body of a change: a photo of a member of staff is a file (10 MB at most, the highest value of staff_photo_max_bytes, as base64). */
+export const bodyLimit = (path: string) => /^(?:me|staff\/[^/]+)\/photo$/.test(path) ? 14_100_000 : 32768;
 /** The question a browser may send with an HR route, or null to refuse it. Gate and badge routes take none. The staff search
  * asks in the body of POST /api/hr/search/staff (inBody), like the patient search. */
 export function safeQuery(search: URLSearchParams, path?: string, inBody = false): URLSearchParams | null {
@@ -108,6 +113,12 @@ export function safeQuery(search: URLSearchParams, path?: string, inBody = false
   // The staff list with each person's sex: asked for by the reports only.
   if(path==="staff"&&k==="includeSex"){
    if(out.has(k)||v!=="true")return null;
+   out.append(k,v);
+   continue;
+  }
+  // The small photos of one page of staff: up to 50 staff files.
+  if(path==="staff-photos"){
+   if(k!=="ids"||out.has(k)||!PHOTO_IDS.test(v))return null;
    out.append(k,v);
    continue;
   }

@@ -432,4 +432,9 @@ const OBSERVATION_STEPS:Record<string,Pair>={
  "observation.reject":p("Reject","Rejeter"),
  "observation.invalidate":p("Invalidate","Invalider"),
 };
-/** The plain name
+/** The plain name of an observation step. A step that is not listed is shown as its own words. */
+export function observationStep(operation:unknown,lang:string):string{
+ if(typeof operation!=="string"||!operation)return "—";
+ if(Object.hasOwn(OBSERVATION_STEPS,operation))return OBSERVATION_STEPS[operation][lang==="fr"?"fr":"en"];
+ return stateLabel(operation.replace(/^observation\./,""),lang);
+}

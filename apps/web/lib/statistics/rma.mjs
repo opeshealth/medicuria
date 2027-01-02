@@ -139,6 +139,7 @@ function cell(source,breakdown,responses,lang){
  if(!response||typeof response!=="object")return empty("MISSING");
  const indicator=(response.indicators??[]).find(i=>i.key===source.indicator);
  if(!indicator)return empty("NOT_CAPTURED");
+ if(!breakdown)return empty("MISSING");
  const want=breakdownText(breakdown);
  const row=(response.rows??[]).find(r=>r.indicator===source.indicator&&breakdownText(r.breakdown)===want);
  if(!row)return empty("MISSING");
@@ -149,20 +150,37 @@ function cell(source,breakdown,responses,lang){
  return {value:displayValue({status,value:raw,unit:indicator.unit,dims:row.breakdown??{}},lang),raw,status,note};
 }
 
+/** In a layout, a breakdown `{"currency":"HOSPITAL"}` and the word {currency} in a label stand for the currency of the hospital: no layout names one. */
+const HOSPITAL_CURRENCY="HOSPITAL";
+/**
+ * The currency a report is drawn in. The figures speak first: when every amount of the report is in one currency it is that one, so a report kept
+ * from before a change of the setting stays true. Otherwise the currency of the hospital's setting; null when neither is known.
+ */
+function currencyOf(responses,setting){
+ const used=new Set(Object.values(responses??{}).flatMap(r=>(r?.rows??[]).map(x=>x.breakdown?.currency).filter(Boolean)));
+ return used.size===1?[...used][0]:typeof setting==="string"&&/^[A-Z]{3}$/.test(setting)?setting:null;
+}
+/** A breakdown with the currency filled in; null when the currency is not known, so the cell says the figure is missing and never picks one. */
+function withCurrency(breakdown,currency){
+ if(breakdown.currency!==HOSPITAL_CURRENCY)return breakdown;
+ return currency?{...breakdown,currency}:null;
+}
+
 /**
  * The report for one period: every section and row of the template with its cells, the rows whose source is not captured, and a digest
  * of the template identity and the figures (the same in either language).
  * @param {RmaTemplate} template @param {Partial<Record<string,StatResponse>>} responsesByArea one response per endpoint area, absent when the area could not be read
- * @param {string} lang @returns {RmaDocument}
+ * @param {string} lang @param {string|null} [hospitalCurrency] the currency code of the hospital's setting @returns {RmaDocument}
  */
-export function buildRma(template,responsesByArea,lang){
+export function buildRma(template,responsesByArea,lang,hospitalCurrency=null){
  const check=validateTemplate(template);
  if(!check.ok)throw new Error("invalid RMA template: "+check.errors.join("; "));
- const say=b=>lang==="fr"?b.fr:b.en;
+ const currency=currencyOf(responsesByArea,hospitalCurrency);
+ const say=b=>(lang==="fr"?b.fr:b.en).replace(/ ?\(\{currency\}\)/,currency?" ("+currency+")":"");
  const missing=[],lines=[];
  const sections=template.sections.map(s=>({id:s.id,title:say(s.title),rows:s.rows.map(r=>{
   const columns=r.columns??[{id:"value",label:{en:"Value",fr:"Valeur"},breakdown:{}}];
-  const cells=columns.map(c=>({columnId:c.id,label:say(c.label),...cell(r.source,{...(r.source?.breakdown??{}),...c.breakdown},responsesByArea,lang)}));
+  const cells=columns.map(c=>({columnId:c.id,label:say(c.label),...cell(r.source,withCurrency({...(r.source?.breakdown??{}),...c.breakdown},currency),responsesByArea,lang)}));
   if(cells.some(c=>c.status==="NOT_CAPTURED"))missing.push(r.id);
   for(const c of cells)lines.push(JSON.stringify([s.id,r.id,c.columnId,c.raw,c.status]));
   return {id:r.id,label:say(r.label),cells};

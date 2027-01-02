@@ -3073,7 +3073,7 @@
   },
   "/api/v1/pharmacy/opening-stock": {
    "get": {
-    "description": "The 100 latest files sent in, each with reference, state, totals, who sent and decided it, own, mayApply and mayRefuse; and mayUpload, secondPersonRequired, approverJobs, leaderJobs, reasonConfigured.",
+    "description": "The 100 latest files sent in, each with reference, state, totals, who sent and decided it, own, mayApply and mayRefuse; and mayUpload, secondPersonRequired, approverJobs, leaderJobs.",
     "operationId": "openingStockList",
     "parameters": [],
     "responses": {
@@ -3098,7 +3098,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
-    "description": "Sends the file in. It is read and checked again; 422 opening_file_has_errors when a line has an error, 409 opening_reason_not_configured when the hospital's list of receipt reasons (MOVEMENT_REASONS/RECEIPT) does not name OPENING_STOCK. The same file (SHA-256) is sent in once: a second sending answers 200 with alreadySent true. 201 WAITING for another person; or 201 APPLIED at once where the hospital's STOCK rule lets one person do both and the file holds no controlled medicine. Permission pharmacy.stock.propose.",
+    "description": "Sends the file in. It is read and checked again; 422 opening_file_has_errors when a line has an error. The same file (SHA-256) is sent in once: a second sending answers 200 with alreadySent true. 201 WAITING for another person; or 201 APPLIED at once where the hospital's STOCK rule lets one person do both and the file holds no controlled medicine. Permission pharmacy.stock.propose.",
     "operationId": "openingStockSend",
     "parameters": [
      {
@@ -3161,7 +3161,7 @@
   },
   "/api/v1/pharmacy/opening-stock/check": {
    "post": {
-    "description": "Reads a filled file (.xlsx or .csv, as base64) and checks every line. Nothing is written. A line is matched on its medicine code: a code the approved medicines list does not hold is the line error medicine_not_on_list (add it to the medicines list first); no medicine is created, changed or removed from a file. A line of the template where nothing was typed is left out (notFilled). Answers the totals and the lines, the ones with an error first (errors: stable codes), secondPersonRequired, approverJobs, reasonConfigured and alreadySent. 422 for a file that cannot be used: opening_file_type_refused, opening_file_macros_refused, opening_file_unreadable, opening_file_too_large, opening_file_too_many_rows, opening_file_headings_missing, opening_file_empty. Limits are the settings DISPENSING/OPENING_STOCK_MAX_ROWS {\"count\":1..20000} (5000 as shipped) and OPENING_STOCK_MAX_KB {\"count\":64..8192} (2048); an expired batch is the line error batch_expired unless DISPENSING/OPENING_STOCK_EXPIRED_ALLOWED {\"required\":true}. Permission pharmacy.stock.propose.",
+    "description": "Reads a filled file (.xlsx or .csv, as base64) and checks every line. Nothing is written. A line is matched on its medicine code: a code the approved medicines list does not hold is the line error medicine_not_on_list (add it to the medicines list first); no medicine is created, changed or removed from a file. A line of the template where nothing was typed is left out (notFilled). Answers the totals and the lines, the ones with an error first (errors: stable codes), secondPersonRequired, approverJobs, linesLoadedBefore and alreadySent. 422 for a file that cannot be used: opening_file_type_refused, opening_file_macros_refused, opening_file_unreadable, opening_file_too_large, opening_file_too_many_rows, opening_file_headings_missing, opening_file_empty. Limits are the settings DISPENSING/OPENING_STOCK_MAX_ROWS {\"count\":1..20000} (5000 as shipped) and OPENING_STOCK_MAX_KB {\"count\":64..8192} (2048); an expired batch is the line error batch_expired unless DISPENSING/OPENING_STOCK_EXPIRED_ALLOWED {\"required\":true}; a batch and place that an earlier applied file loaded is the line error loaded_before unless DISPENSING/OPENING_STOCK_SAME_LINE_ONCE {\"required\":false}. Permission pharmacy.stock.propose.",
     "operationId": "openingStockCheck",
     "parameters": [
      {
@@ -3286,7 +3286,7 @@
   },
   "/api/v1/pharmacy/opening-stock/{id}/decision": {
    "post": {
-    "description": "decision APPLY or REFUSE. Applying writes, in one transaction, every line through the pharmacy's register: the new batches, a RECEIPT movement asked by the sender and approved by this person, and its ledger entry; the controlled medicines register reads those rows. Who may apply: a person holding one of the leader jobs the hospital picked (DISPENSING/OPENING_STOCK_APPROVERS, codes of HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR; HEAD_PHARMACIST as shipped), never the sender, unless one person is enough and no medicine of the file is controlled: 403 approver_must_be_independent, 403 controlled_needs_two_people. The sender may take the file back (REFUSE); a leader's refusal needs a note of 5 letters or more (422 refusal_reason_required). 409 opening_stock_changed_since_check when a batch of the file was registered, recalled or quarantined since the check; 409 invalid_transition when it is decided already.",
+    "description": "decision APPLY or REFUSE. Applying writes, in one transaction, every line through the pharmacy's register: the new batches, a RECEIPT movement asked by the sender and approved by this person, and its ledger entry; the controlled medicines register reads those rows. Who may apply: a person holding one of the leader jobs the hospital picked (DISPENSING/OPENING_STOCK_APPROVERS, codes of HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR, or any JOB_ code of the job catalogue; HEAD_PHARMACIST as shipped), never the sender, unless one person is enough and no medicine of the file is controlled: 403 approver_must_be_independent, 403 controlled_needs_two_people. The sender may take the file back (REFUSE); a leader's refusal needs a note of 5 letters or more (422 refusal_reason_required). 409 opening_stock_changed_since_check when a batch of the file was registered, recalled or quarantined since the check; 409 opening_stock_loaded_before when another file loaded the same batch and place meanwhile; 409 invalid_transition when it is decided already.",
     "operationId": "openingStockDecision",
     "parameters": [
      {

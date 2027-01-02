@@ -65,6 +65,7 @@ jobs:
             tests/m15_blood_web.test.mjs \
             tests/m18_portal_page_docs.test.mjs \
             tests/m19_billing_frontend.test.mjs \
+            tests/m20_insurance_web.test.mjs \
             tests/stores_request_in_inventory.test.mjs \
             tests/payment_before_service.test.mjs tests/care_paid_first_switches.test.mjs tests/service_charges_to_cashier.test.mjs \
             tests/m23_no_duplicate_transitions.test.mjs \
@@ -111,6 +112,8 @@ jobs:
           node --test \
             tests/alert_verdict.test.mjs \
             tests/date_input.test.mjs \
+            tests/fields_focus_and_row_actions.test.mjs \
+            tests/time_input.test.mjs \
             tests/department_tasks.test.mjs \
             tests/doctor_bed_out_of_service.test.mjs \
             tests/plain_words_and_reasons.test.mjs \
@@ -155,7 +158,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
-            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/date_input_typing.test.mjs tests/reception_launch_test_fixes.test.mjs tests/launch_ward_discharge_findings.test.mjs tests/clinical_documents_quiet_refusal_and_names.test.mjs tests/department_stock_book.test.mjs tests/desktop_widths_one_layout.test.mjs tests/fault_without_asset.test.mjs tests/flat_charts_one_bar_code_slot.test.mjs tests/maternity_admit_in_labour_takes_bed.test.mjs tests/maternity_antenatal_card_fields.test.mjs tests/mortuary_intake_death_fields.test.mjs tests/notification_bell_panel.test.mjs tests/page_actions_in_page_head.test.mjs tests/hr_staff_edit_and_removal.test.mjs tests/last_lists_errors_cashier_row.test.mjs tests/note_sign_fewer_round_trips.test.mjs tests/page_actions_in_page_head_last.test.mjs tests/operations_create_form_closes_with_drafts.test.mjs tests/department_stock_dose_use.test.mjs tests/leaver_open_work.test.mjs tests/nursing_handover_next_shift.test.mjs tests/remaining_pickers_phone_busy.test.mjs tests/one_list_shared_kits.test.mjs tests/lab_pharmacy_home_fluid.test.mjs tests/page_actions_in_page_head_care.test.mjs tests/page_actions_in_page_head_ops.test.mjs tests/page_actions_in_page_head_desks.test.mjs tests/patient_live_search.test.mjs tests/patient_live_search_render.test.mjs tests/pharmacy_dispense_sheet.test.mjs tests/phone_number_helper.test.mjs tests/phone_input_box.test.mjs tests/phone_fields_and_reception_grid.test.mjs tests/staff_offboarding_keeps_work.test.mjs tests/ward_orders_from_department_stock.test.mjs tests/nurse_signs_her_note.test.mjs tests/imaging_staff_read_allergies.test.mjs tests/imaging_forms_launch_repairs.test.mjs tests/launch_t1_impossible_vitals.test.mjs tests/launch_t2_priority_chart.test.mjs tests/launch_maternity_critical_alerts.test.mjs tests/launch_test_lab_buying_transport_repairs.test.mjs tests/audit_lines_name_the_person.test.mjs tests/insurance_cover_dates_and_insurers.test.mjs tests/one_button_look.test.mjs tests/cashier_one_row_per_patient.test.mjs tests/cashier_one_payment_several_bills.test.mjs tests/reception_clinic_visit_slots.test.mjs tests/rx_line_worked_out.test.mjs tests/rx_form_medicine_change.test.mjs tests/reception_launch_round2.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs tests/administrator_audit_fixes.test.mjs tests/approvers_are_picked_among_leaders.test.mjs tests/audit_decisions_are_settings_reception.test.mjs tests/cashier_reception_audit_fixes.test.mjs tests/director_audit_fixes.test.mjs tests/finance_audit_fixes.test.mjs tests/finance_paging.test.mjs tests/finance_who_may.test.mjs tests/decision_jobs_are_picked.test.mjs tests/nav_conditions.test.mjs tests/opening_stock_from_excel.test.mjs tests/pharmacy_lab_audit_fixes.test.mjs tests/pharmacy_opening_stock_from_excel.test.mjs tests/price_item_names.test.mjs tests/stock_audit_fixes.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/date_input_typing.test.mjs tests/reception_launch_test_fixes.test.mjs tests/launch_ward_discharge_findings.test.mjs tests/clinical_documents_quiet_refusal_and_names.test.mjs tests/department_stock_book.test.mjs tests/desktop_widths_one_layout.test.mjs tests/fault_without_asset.test.mjs tests/flat_charts_one_bar_code_slot.test.mjs tests/maternity_admit_in_labour_takes_bed.test.mjs tests/maternity_antenatal_card_fields.test.mjs tests/mortuary_intake_death_fields.test.mjs tests/notification_bell_panel.test.mjs tests/page_actions_in_page_head.test.mjs tests/hr_staff_edit_and_removal.test.mjs tests/hr_staff_photo.test.mjs tests/last_lists_errors_cashier_row.test.mjs tests/note_sign_fewer_round_trips.test.mjs tests/page_actions_in_page_head_last.test.mjs tests/operations_create_form_closes_with_drafts.test.mjs tests/department_stock_dose_use.test.mjs tests/leaver_open_work.test.mjs tests/nursing_handover_next_shift.test.mjs tests/remaining_pickers_phone_busy.test.mjs tests/one_list_shared_kits.test.mjs tests/lab_pharmacy_home_fluid.test.mjs tests/page_actions_in_page_head_care.test.mjs tests/page_actions_in_page_head_ops.test.mjs tests/page_actions_in_page_head_desks.test.mjs tests/patient_live_search.test.mjs tests/patient_live_search_render.test.mjs tests/pharmacy_dispense_sheet.test.mjs tests/phone_number_helper.test.mjs tests/phone_input_box.test.mjs tests/phone_fields_and_reception_grid.test.mjs tests/staff_offboarding_keeps_work.test.mjs tests/ward_orders_from_department_stock.test.mjs tests/nurse_signs_her_note.test.mjs tests/imaging_staff_read_allergies.test.mjs tests/imaging_forms_launch_repairs.test.mjs tests/launch_t1_impossible_vitals.test.mjs tests/launch_t2_priority_chart.test.mjs tests/launch_maternity_critical_alerts.test.mjs tests/launch_test_lab_buying_transport_repairs.test.mjs tests/audit_lines_name_the_person.test.mjs tests/insurance_cover_dates_and_insurers.test.mjs tests/one_button_look.test.mjs tests/cashier_one_row_per_patient.test.mjs tests/cashier_one_payment_several_bills.test.mjs tests/reception_clinic_visit_slots.test.mjs tests/rx_line_worked_out.test.mjs tests/rx_form_medicine_change.test.mjs tests/reception_launch_round2.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs tests/administrator_audit_fixes.test.mjs tests/approvers_are_picked_among_leaders.test.mjs tests/audit_decisions_are_settings_reception.test.mjs tests/cashier_reception_audit_fixes.test.mjs tests/director_audit_fixes.test.mjs tests/finance_audit_fixes.test.mjs tests/finance_paging.test.mjs tests/finance_who_may.test.mjs tests/decision_jobs_are_picked.test.mjs tests/nav_conditions.test.mjs tests/opening_stock_from_excel.test.mjs tests/pharmacy_lab_audit_fixes.test.mjs tests/pharmacy_opening_stock_from_excel.test.mjs tests/price_item_names.test.mjs tests/stock_audit_fixes.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \
@@ -165,6 +168,8 @@ jobs:
             tests/detail_pages.test.mjs \
             tests/dispense_in_one.test.mjs \
             tests/pharmacy_counter_sales.test.mjs \
+            tests/refusals_say_what_to_do.test.mjs \
+            tests/counter_sale_right_for_edited_jobs.test.mjs tests/director_stand_in_rights.test.mjs tests/lab_validator_jobs.test.mjs tests/speed_first_page_and_lists.test.mjs \
             tests/doctor_single_patient_workflow.test.mjs \
             tests/document_field_library_fr.test.mjs \
             tests/fix_agent_f_libs.test.mjs \
@@ -577,6 +582,7 @@ jobs:
             apps/web/lib/currency-names.test.mjs \
             apps/web/lib/hr/people/staff-edit.test.mjs \
             apps/web/lib/hr/run-steps.test.mjs \
+            deploy/synthetic/e2e/no-patient-data-in-logs.test.mjs \
             deploy/synthetic/e2e/worker-health.test.mjs
       - name: Unit tests beside the web code that are written for vitest
         run: |

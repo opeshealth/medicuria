@@ -54,7 +54,7 @@ public final class ClinicalOutboxRunner {
   */
  private ClinicalOutboxDispatcher.RunResult round(Duration backlogRefresh){
   try{before.run();}
-  catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"The step before the outbox round failed; the round goes on",e);}
+  catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"The step before the outbox round failed ("+e.getClass().getName()+"); the round goes on");}
   int ok=0,failed=0,dead=0;
   for(var types:priority){
    var r=dispatcher.runOnce(worker,clock.instant(),BATCH,LEASE_SECONDS,types,urgent!=null&&types.contains(urgent)?null:orderKey,eventTypes,sink);
@@ -105,7 +105,7 @@ public final class ClinicalOutboxRunner {
     if(!BackgroundWorkGate.active()){lastRoundAt=clock.instant();wait=policy.idleMin();continue;}
     boolean worked=false;
     try{var r=round(woken?null:policy.backlogRefresh());worked=r.delivered()+r.failed()+r.deadLettered()>0;}
-    catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"Clinical outbox round failed; it is retried on the next tick");}
+    catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"Clinical outbox round failed ("+e.getClass().getName()+"); it is retried on the next tick");}
     wait=worked||woken?policy.idleMin():policy.next(wait);
    }
   },"clinical-outbox");

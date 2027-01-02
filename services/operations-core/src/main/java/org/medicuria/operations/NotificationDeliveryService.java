@@ -568,13 +568,19 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   var r=jdbc.queryForList("SELECT array_to_string(urgent_alert_jobs,',') FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
   return r.isEmpty()?DEFAULT_ALERT_JOBS:List.of(r.getFirst().split(","));
  }
- /** The address of whoever stands in for the hospital director today, copied with the job holders. It is no job and gives no right (services/identity/db/director_stand_in_v1.sql). */
- static final String STAND_IN="JOB_STAND_IN_DIRECTOR";
- /** Everybody who holds the job now and can open the inbox, on duty or not. What is for the hospital director also reaches whoever stands in. */
+ /**
+  * Whoever stands in for the hospital director today is copied with the job holders under this word and the code of each decision they were given
+  * (services/identity/db/director_stand_in_v1.sql, stand_in_holders). It is no job and gives no right. As the address of a message, for example
+  * role:JOB_STAND_IN_LEAVE, it means the hospital director together with whoever stands in for that decision. A message to the director's own job,
+  * and a copy of an urgent alert, reaches nobody who stands in: it says of no decision that they were given it.
+  */
+ static final String STAND_IN="JOB_STAND_IN_";
+ private static final String DIRECTOR="JOB_HOSPITAL_DIRECTOR";
+ /** Everybody who holds the job now and can open the inbox, on duty or not. */
  private List<UUID> holders(OperationWorkflow.Actor a,String job){
   return jdbc.queryForList("SELECT DISTINCT h.actor_id FROM medicuria_operations.staff_job_holders h JOIN medicuria_operations.workforce_grants g ON g.cell_id=h.cell_id "+
-   "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code IN(?,?) AND h.active AND h.ends_at>clock_timestamp() "+
-   "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job,"JOB_HOSPITAL_DIRECTOR".equals(job)?STAND_IN:job);
+   "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code=? AND h.active AND h.ends_at>clock_timestamp() "+
+   "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job);
  }
  private List<UUID> holdersOf(OperationWorkflow.Actor a,List<String> jobs){
   var out=new LinkedHashSet<UUID>();
@@ -1026,6 +1032,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  Resolution resolveRole(OperationWorkflow.Actor a,String role){return resolveRole(a,role,null);}
  /** The same without {@code caller}: whoever sends a message to a role they hold themselves is not its receiver. */
  Resolution resolveRole(OperationWorkflow.Actor a,String role,UUID caller){
+  if(role.startsWith(STAND_IN)){
+   // The director as the hospital's own route and jobs say, and with them whoever stands in for this decision, on duty or not.
+   Resolution own=resolveRole(a,DIRECTOR,caller);
+   var standing=without(store.scoped(a,()->holders(a,role)),caller);
+   if(standing.isEmpty())return own;
+   var people=new LinkedHashSet<>(own.people());people.addAll(standing);
+   boolean alone=own.people().isEmpty();
+   return new Resolution(own.role(),own.routeVersion()==null?Integer.valueOf(0):own.routeVersion(),List.copyOf(people),alone?"ESCALATION":own.via(),own.reason(),alone?"job:"+role:own.escalationRef());
+  }
   if(MANAGEMENT.equals(role)){
    var people=store.scoped(a,()->management(a));
    return new Resolution(role,0,people,people.isEmpty()?null:"ROLE",people.isEmpty()?"role_not_addressable":null,null);
@@ -1562,6 +1577,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  @Override public void tellManagement(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,String title,String body){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   message(onBehalfOf,"module:"+fromModule,commandId,"role:"+MANAGEMENT,title,body,"HIGH","en",true);
+  // A change of the hospital's settings that waits: whoever decides these for the director is told by name, because management is not only the director.
+  if(!fromModule.equals("M29"))return;
+  var told=store.scoped(onBehalfOf,()->management(onBehalfOf));
+  for(UUID person:store.scoped(onBehalfOf,()->holders(onBehalfOf,STAND_IN+"HOSPITAL_RULES")))if(!told.contains(person)&&!person.equals(onBehalfOf.actor()))
+   message(onBehalfOf,"module:"+fromModule,UUID.nameUUIDFromBytes((commandId+"|stand-in|"+person).getBytes(StandardCharsets.UTF_8)),person.toString(),title,body,"HIGH","en",true);
  }
  @Override public void tellAccountAdministrators(OperationWorkflow.Actor onBehalfOf,UUID commandId,String title,String body,String page){
   if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");

@@ -9,7 +9,7 @@
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {PhoneInput} from "../../ui/PhoneInput";
 import {DateInput} from "../../ui/DateInput";
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
@@ -21,6 +21,7 @@ import {facilityDayOf,useFacilityProfile} from "../../../lib/facility-profile";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine,readLabSettings} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
+import {useKeepFocus} from "./use-keep-focus";
 import {staffName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
@@ -48,7 +49,8 @@ type Field={id:string;en:string;fr:string;kind?:"text"|"select"|"date"|"number"|
  * disabled and the "Not available yet" panel says why. */
 function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"en"|"fr";title:string;fields?:Field[];save?:string;why:string;onClose:()=>void;children?:ReactNode;extra?:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
- return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
+ const box=useRef<HTMLDivElement>(null);useKeepFocus(true,box,onClose);
+ return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={box} className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
   <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={onClose} autoFocus><X aria-hidden="true"/></button>
   <h3 id={id}>{title}</h3>{children}
   {fields?.map(x=><div key={x.id} className={f.f}><label htmlFor={id+x.id}>{lang==="fr"?x.fr:x.en}</label>
@@ -229,7 +231,8 @@ const SO_NEXT:Record<string,{dlg:string;/** The right the service asks for this 
 /** A working form in the drawing's dialog frame (6-laboratory.html MP.form): the same box, fields and buttons as DrawnDialog, now saving. */
 function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"fr";title:string;onClose:()=>void;onSave?:()=>void;save?:string;busy:boolean;children:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
- return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
+ const box=useRef<HTMLDivElement>(null);useKeepFocus(true,box,onClose);
+ return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={box} className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
   <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={onClose} autoFocus><X aria-hidden="true"/></button>
   <h3 id={id}>{title}</h3>{children}
   {save&&onSave&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={onSave}>{save}</button>

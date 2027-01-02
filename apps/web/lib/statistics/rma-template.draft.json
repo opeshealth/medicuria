@@ -190,8 +190,10 @@
       "id": "referrals",
       "title": {"en": "Referrals and counter-referrals", "fr": "Références et contre-références"},
       "rows": [
-        {"id": "ref_received", "label": {"en": "Referrals received", "fr": "Références reçues"},
+        {"id": "ref_received", "label": {"en": "Referrals received from hospitals on this system", "fr": "Références reçues d'hôpitaux reliés à ce système"},
          "source": {"area": "referrals", "indicator": "referrals.incoming"}},
+        {"id": "ref_received_emergency", "label": {"en": "Patients who came to the emergency desk with a referral", "fr": "Patients arrivés aux urgences avec une référence"},
+         "source": {"area": "triage", "indicator": "triage.emergency_registrations", "breakdown": {"category": "REFERRAL"}}},
         {"id": "ref_sent", "label": {"en": "Referrals sent", "fr": "Références émises"},
          "source": {"area": "referrals", "indicator": "referrals.sent"}},
         {"id": "ref_counter_sent", "label": {"en": "Counter-referrals sent", "fr": "Contre-références émises"},
@@ -218,14 +220,14 @@
       "id": "management",
       "title": {"en": "Management, finance and coverage", "fr": "Gestion, finances et couverture"},
       "rows": [
-        {"id": "fin_billed", "label": {"en": "Amount billed (XAF)", "fr": "Montant facturé (XAF)"},
-         "source": {"area": "finance", "indicator": "finance.invoiced_amount", "breakdown": {"currency": "XAF"}}},
-        {"id": "fin_collected", "label": {"en": "Amount collected (XAF)", "fr": "Montant encaissé (XAF)"},
-         "source": {"area": "finance", "indicator": "finance.collected_amount", "breakdown": {"currency": "XAF"}}},
+        {"id": "fin_billed", "label": {"en": "Amount billed ({currency})", "fr": "Montant facturé ({currency})"},
+         "source": {"area": "finance", "indicator": "finance.invoiced_amount", "breakdown": {"currency": "HOSPITAL"}}},
+        {"id": "fin_collected", "label": {"en": "Amount collected ({currency})", "fr": "Montant encaissé ({currency})"},
+         "source": {"area": "finance", "indicator": "finance.collected_amount", "breakdown": {"currency": "HOSPITAL"}}},
         {"id": "fin_covered_visits", "label": {"en": "Visits covered by a payer", "fr": "Visites prises en charge par un tiers payant"},
-         "source": null},
-        {"id": "fin_payers", "label": {"en": "Amount charged to payers (XAF)", "fr": "Montant mis à la charge des tiers payants (XAF)"},
-         "source": {"area": "finance", "indicator": "finance.payer_allocated_amount", "breakdown": {"currency": "XAF"}}},
+         "source": {"area": "finance", "indicator": "finance.visits_covered_by_payer"}},
+        {"id": "fin_payers", "label": {"en": "Amount charged to payers ({currency})", "fr": "Montant mis à la charge des tiers payants ({currency})"},
+         "source": {"area": "finance", "indicator": "finance.payer_allocated_amount", "breakdown": {"currency": "HOSPITAL"}}},
         {"id": "fin_staff_in_post", "label": {"en": "Staff in post at the end of the month", "fr": "Personnel en poste en fin de mois"},
          "source": null}
       ]

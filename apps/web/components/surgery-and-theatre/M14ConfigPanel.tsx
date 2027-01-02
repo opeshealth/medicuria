@@ -13,6 +13,7 @@ import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {fetchTwice} from "./theatre-data";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {codeFromName,standardToPropose} from "../../lib/surgery-and-theatre/standard-list";
+import {DateInput} from "../ui/DateInput";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery
@@ -254,7 +255,7 @@ function M14SettingRows({section,lang}:{section:string;lang:Locale}){
     <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(p,false)}><X aria-hidden="true"/><span>{w("Refuse")}</span></button></div>}</div>;})}
   {rows.map(r=>{const st=live(r.key);return <div key={r.key} className="su-row"><div><b>{w(r.drawn)}</b>{st&&<small>{r.time?(lang==="fr"?"Heure de début des programmes, chaque jour":"Time the theatre lists start each day"):plainLabel(lang==="fr"?st.labelFr:st.labelEn)}</small>}</div>
    <div className="su-in">{r.choice?<select aria-label={w(r.drawn)} disabled={!data.canEdit||!st} value={r.key in draft?draft[r.key]:shown(r)} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}>
-     {!st&&<option value="">—</option>}{r.choice.map((c,i)=><option key={i} value={i===0?"1":"0"}>{lang==="fr"?c[1]:c[0]}</option>)}</select>:<input aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
+     {!st&&<option value="">—</option>}{r.choice.map((c,i)=><option key={i} value={i===0?"1":"0"}>{lang==="fr"?c[1]:c[0]}</option>)}</select>:<DateInput aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
     min={r.time?undefined:st?.min} max={r.time?undefined:st?.max} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}/>}{r.unit&&<b>{lang==="fr"?r.unit[1]:r.unit[0]}</b>}</div></div>;})}
   {data.canEdit&&<div className="su-bar"><span>{dirty.length?(lang==="fr"?"Changements non enregistrés":"Unsaved changes"):w("Change something first.")}</span>
    <input placeholder={lang==="fr"?"Motif du changement":"Reason for the change"} aria-label={lang==="fr"?"Motif du changement":"Reason for the change"} value={why} onChange={e=>setWhy(e.target.value)}/>

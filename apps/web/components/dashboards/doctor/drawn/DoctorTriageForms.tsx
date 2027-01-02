@@ -134,7 +134,7 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     const key=who+"|"+way;
     intent.current??={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
     if(intent.current.key!==key)intent.current={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
-    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:way,birthInformation:"UNKNOWN",language:lang};
+    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:way,birthInformation:"UNKNOWN"}; // no language: this form does not ask the patient's, and the language of the screen is not theirs
     if(who)body.legalName=who;
     const r=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
     let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}

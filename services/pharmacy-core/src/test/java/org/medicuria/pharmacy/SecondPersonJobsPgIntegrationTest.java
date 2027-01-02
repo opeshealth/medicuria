@@ -81,4 +81,13 @@ class SecondPersonJobsPgIntegrationTest {
   UUID free=propose(first,CounterSaleService.ON,Map.of("required",true));
   config.review(new Actor(k(),cell,fac,RULES),k(),free,yes());
   assertNull(admin().queryForMap("SELECT second_person_jobs FROM "+P+"governed_config_versions WHERE config_id=?",free).get("second_person_jobs"));
-  assertEquals("invalid_configuration",refused(()->propose(first,SecondPe
+  assertEquals("invalid_configuration",refused(()->propose(first,SecondPersonService.JOBS_KEY+"STOCK",Map.of("codes",List.of("PHARMACIST")))));
+  assertEquals("invalid_code",refused(()->propose(first,SecondPersonService.JOBS_KEY+"OTHER",Map.of("codes",List.of("JOB_MATRON")))));
+ }
+
+ @Test void theJobsAreReadFromTheClaim(){
+  assertNull(Jobs.of(null));assertNull(Jobs.of(List.of()));
+  assertEquals(Set.of("JOB_MATRON"),Jobs.of(List.of("JOB_MATRON","matron",7)));
+  assertTrue(new Actor(k(),cell,fac,Set.of(Perm.DISPENSE)).jobCodes().contains(Jobs.PHARMACY_TECHNICIAN),"without the claim: as the rights tell");
+ }
+}

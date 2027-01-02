@@ -8584,3 +8584,5 @@
         "description": "Edit item: corrects the name and the category of an item; the code never changes and the stock is not touched. Refused with stale_version when the item changed since expectedVersion was read (itemVersion of items-overview), with item_name_exists when another item has the new name and confirmSimilarName is not true, and for a category the stores do not keep. The audit record ITEM_IDENTITY_CHANGED is written in the same transaction. The same values again answer the item as it stands."
       }
     }
+  }
+}

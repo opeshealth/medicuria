@@ -1037,7 +1037,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();expand();}}>
      <FormSection legend={t.recurrence} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
-      <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
+      <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><DateInput type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
       <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} step={1} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
       <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
       <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><DateInput type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>

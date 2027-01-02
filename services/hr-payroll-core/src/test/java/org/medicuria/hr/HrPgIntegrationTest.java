@@ -3445,8 +3445,10 @@ class HrPgIntegrationTest {
   ok(time.authorizeOvertime(rosterRev,k(),shift));
   assertEquals("invalid_transition",code(()->time.overtimeWorked(attendance,k(),shift)),"the shift has not ended");
   clock.now=Instant.parse("2026-12-08T08:00:00Z");
-  UUID w=k();
+  UUID w=k(),own=k();Actor worker=a(own,Perm.ATTENDANCE_CAPTURE,Perm.PAYROLL_PREPARE);link(s1,own);
+  assertEquals("decider_is_subject",code(()->time.overtimeWorked(worker,k(),shift)),"nobody marks their own overtime as worked");
   ok(time.overtimeWorked(attendance,w,shift));ok(time.overtimeWorked(attendance,w,shift));
+  assertEquals("decider_is_subject",code(()->time.overtimePaid(worker,k(),shift)),"nobody marks their own overtime as paid");
   assertEquals("approver_must_be_independent",code(()->time.overtimePaid(a(rosterRevId,Perm.PAYROLL_PREPARE),k(),shift)));
   assertEquals("PAID",body(ok(time.overtimePaid(prep,k(),shift))).get("status"));
   // swap accepted by the colleague, not by anyone else

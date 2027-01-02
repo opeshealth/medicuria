@@ -28,22 +28,21 @@ import {bff} from "../../lib/clinical-bff";
 import {facilityToday} from "../../lib/facility-profile";
 import {liveSearch} from "../../lib/registry/live-search";
 import {uuidV4} from "../../lib/uuid";
-import {SALE_STATES,STATE_WORDS,billingSilent,lineProblem,medicinesOf,refusalDetails,returnLines,saleBody,saleMatches,saleOf,salesAddress,salesPageOf,stateWords,type CounterMedicine,type Draft,type Lang,type Sale,type SalesPage} from "../../lib/pharmacy/counter-sale";
+import {SALE_STATES,STATE_WORDS,billingSilent,lineProblem,medicinesOf,refusalDetails,returnLines,saleBody,saleOf,salesAddress,salesPageOf,salesSearch,stateWords,stillOut,type CounterMedicine,type Draft,type Lang,type Sale,type SalesPage} from "../../lib/pharmacy/counter-sale";
 import {WORDS,saleError} from "./counter-sale-words";
 import own from "./CounterSales.module.css";
 
 const BASE="/api/pharmacy/proxy/";
-/** Software limit, not a hospital choice: how many pages a search reads at most. */
-const SEARCH_PAGES=8;
 const TONE:Record<string,PillTone>={WAITING_PAYMENT:"waiting",PAID_READY:"info",HANDED_OVER:"done",CANCELLED:"idle",EXPIRED:"idle"};
-type Listing={state:"loading"}|{state:"failed"|"refused";code:string}|{state:"ok";value:SalesPage;/** A search read only the newest sales. */cut:boolean};
+type Listing={state:"loading"}|{state:"failed"|"refused";code:string}|{state:"ok";value:SalesPage};
 type Note={text:string;bad:boolean}|null;
 
 /** One save of a counter sale; the refusal comes back as the sentence to show. */
 async function save(route:string,body:unknown,lang:Lang,nameOf:(code:string)=>string):Promise<{ok:true;sale:Sale}|{ok:false;code:string;text:string;/** The medicine the refusal names. */about:string}>{
  const r=await sendSave("pharmacy",BASE+route,{body,key:uuidV4()});
  if(r.ok){announceQueueChanged();return {ok:true,sale:saleOf(r.data)};}
- const [about="",number=""]=refusalDetails(r.said);
+ // Every refusal names the medicine first, but the one about the time: it gives the days.
+ const said=refusalDetails(r.said),[about="",number=""]=r.code==="counter_sale_return_too_late"?["",...said]:said;
  return {ok:false,code:r.code,about:about?nameOf(about):"",text:saleError(r.code,lang,about?nameOf(about):"",number)};
 }
 
@@ -60,36 +59,29 @@ export function CounterSalesPage(){
   // Read whole: one that was refused since leaves the list, also when it was asked for here.
   if(r.ok&&Array.isArray(r.data)){setAsked(new Set(r.data.map(x=>String(x.invoiceId??""))));setAskedHere(new Set());}
  },[mayReadBilling]);
- const searching=q.trim()!=="";
+ // The words go to the service, which looks in every sale, a moment after the last letter.
+ const [sought,setSought]=useState(""),searching=sought!=="";
+ useEffect(()=>{const t=setTimeout(()=>setSought(q.trim()),300);return ()=>clearTimeout(t);},[q]);
  const latest=useRef(0);
  const load=useCallback(async()=>{
-  const mine=++latest.current,read=(n:number)=>bff<unknown>("pharmacy","GET",salesAddress({state,day,page:n}));
-  const first=await read(searching?1:page);
+  const mine=++latest.current;
+  // A name or a phone never stands in an address: a search is sent as a body.
+  const first=sought?await bff<unknown>("pharmacy","POST","counter-sales/search",{body:salesSearch({q:sought,state,day,page})}):await bff<unknown>("pharmacy","GET",salesAddress({state,day,page}));
   if(mine!==latest.current)return;
   // A failed refresh leaves the sales that are on the screen.
   if(!first.ok){setList(o=>first.status===403?{state:"refused",code:first.error}:o.state==="ok"?o:{state:"failed",code:first.error});return;}
-  const value=salesPageOf(first.data),pages=Math.ceil(value.total/value.pageSize);let cut=false;
-  // The words are looked for here, over the sales read, so that no name or phone of a customer stands in an address.
-  if(searching){
-   for(let n=2;n<=Math.min(pages,SEARCH_PAGES);n++){
-    const more=await read(n);if(mine!==latest.current)return;
-    if(!more.ok){cut=true;break;}
-    const seen=new Set(value.sales.map(x=>x.id));value.sales.push(...salesPageOf(more.data).sales.filter(x=>!seen.has(x.id)));
-   }
-   cut=cut||pages>SEARCH_PAGES;
-  }
-  setList({state:"ok",value,cut});
- },[state,day,page,searching]);
+  setList({state:"ok",value:salesPageOf(first.data)});
+ },[state,day,page,sought]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{void readAsked();},[readAsked]);
  useAutoRefresh(()=>Promise.all([load(),readAsked()]),busy===""&&!adding&&!cancelling&&!returning,15000);
 
- const sales=useMemo(()=>list.state!=="ok"?[]:searching?list.value.sales.filter(x=>saleMatches(x,q)):list.value.sales,[list,q,searching]);
+ const sales=useMemo(()=>list.state==="ok"?list.value.sales:[],[list]);
  const value=list.state==="ok"?list.value:null;
- const cancelWaits=(x:Sale)=>x.state==="WAITING_PAYMENT"&&x.invoiceId!==""&&(asked.has(x.invoiceId)||askedHere.has(x.invoiceId));
+ const cancelWaits=(x:Sale)=>x.cancellationAsked||x.state==="WAITING_PAYMENT"&&x.invoiceId!==""&&(asked.has(x.invoiceId)||askedHere.has(x.invoiceId));
  const nameIn=(x:Sale)=>(code:string)=>x.lines.find(l=>l.code===code)?.name??code;
  const money=(x:Sale)=>x.totalMinor===null?"—":stockMoney(x.totalMinor,x.currency,lang);
- const items=(x:Sale)=><div className={own.items}>{x.lines.map((l,i)=><span key={i}>{l.quantity} × {l.name}{l.unit&&<small className={own.sub}>{l.unit}</small>}</span>)}</div>;
+ const items=(x:Sale)=><div className={own.items}>{x.lines.map((l,i)=><span key={i}>{l.quantity} × {l.name}{l.unit&&<small className={own.sub}>{l.unit}</small>}{Number(l.returned)>0&&<small className={own.sub}>{w.cameBack(l.returned)}</small>}</span>)}</div>;
  const under=(x:Sale)=>x.refusal?saleError(x.refusal,lang,x.refusalProducts.map(nameIn(x)).join(", ")):x.state==="WAITING_PAYMENT"?(!x.invoice&&!x.billingReached?w.billWaiting:[x.billingState==="PART_PAID"?w.partPaid:"",x.expiresAt?w.until(when(x.expiresAt)):""].filter(Boolean).join(" · ")):x.state==="HANDED_OVER"?when(x.handedAt):x.reason;
 
  const handOver=async(x:Sale)=>{
@@ -143,8 +135,7 @@ export function CounterSalesPage(){
       {x.mayCancel&&!cancelWaits(x)&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy!==""} onClick={()=>{setNote(null);setCancelling(x);}}><X aria-hidden="true"/>{w.cancel}</button>}
       {x.mayReturn&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy!==""} onClick={()=>{setNote(null);setReturning(x);}}><Undo2 aria-hidden="true"/>{w.return}</button>}
      </span>]}))}/>}
-   {list.state==="ok"&&searching&&list.cut&&<p className={css.line} role="note">{w.firstSearched(list.value.sales.length)}</p>}
-   {value&&!searching&&<StockPager page={page} pages={Math.ceil(value.total/value.pageSize)} onPage={setPage} lang={lang}/>}
+   {value&&<StockPager page={page} pages={Math.ceil(value.total/value.pageSize)} onPage={setPage} lang={lang}/>}
   </section>
 
   {adding&&value&&<NewSale lang={lang} nameRequired={value.nameRequired} onClose={()=>{setAdding(false);void load();}} onSaved={x=>{setAdding(false);chosen(()=>{setState("");setDay("");setQ("");});setNote({text:x.billingReached?w.saved:w.savedNoBill,bad:!x.billingReached});void load();}}/>}
@@ -219,8 +210,8 @@ function ReturnSale({lang,sale,nameOf,onClose,onDone}:{lang:Lang;sale:Sale;nameO
    <p><b>{sale.customer||w.walkIn}</b> · {sale.reference}</p>
    <table className="list-rows"><caption className="visually-hidden">{w.medicines}</caption>
     <thead><tr>{w.returnCols.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
-    <tbody>{sale.lines.map((l,i)=>{const no=l.no;return <tr key={i}><td>{l.name}</td><td>{l.quantity} {l.unit}</td>
-     <td>{no!==null&&<input className={own.quantity} type="text" inputMode="numeric" maxLength={6} value={typed[no]??""} disabled={busy} aria-label={w.returnCols[2]+" · "+l.name} onChange={e=>{const v=e.target.value;setErr("");setTyped(t=>({...t,[no]:v}));}}/>}</td></tr>;})}</tbody></table>
+    <tbody>{sale.lines.map((l,i)=>{const no=l.no;return <tr key={i}><td>{l.name}</td><td>{l.quantity} {l.unit}</td><td>{l.returned}</td>
+     <td>{no!==null&&stillOut(l)>0&&<input className={own.quantity} type="text" inputMode="numeric" maxLength={6} value={typed[no]??""} disabled={busy} aria-label={w.returnCols[3]+" · "+l.name} onChange={e=>{const v=e.target.value;setErr("");setTyped(t=>({...t,[no]:v}));}}/>}</td></tr>;})}</tbody></table>
    <Field label={w.reason} lang={lang} required error={tried&&short?w.reasonShort:null}><input type="text" maxLength={240} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>
   </form>
  </InFrontDialog>;

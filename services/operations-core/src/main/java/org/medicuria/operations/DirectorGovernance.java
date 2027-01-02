@@ -145,7 +145,7 @@ public final class DirectorGovernance {
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
    "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<?::date) AS late,"+
    "done_at AS \"doneAt\",done_note AS \"doneNote\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_actions "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY state='DONE',due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
  }
  /** What an action row shows. A question stored before V1415 has its text in the title, after the words "Information requested: ". */
  private static final String QUESTION="CASE WHEN subject_ref IS NOT NULL THEN COALESCE(question,regexp_replace(title,'^Information requested: ','')) END AS question";

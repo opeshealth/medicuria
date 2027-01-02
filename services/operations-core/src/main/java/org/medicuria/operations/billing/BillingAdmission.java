@@ -74,7 +74,7 @@ public final class BillingAdmission {
    Instant now=Instant.now();
    if(now.isBefore((Instant)g[3])||!now.isBefore((Instant)g[4])||!now.isBefore((Instant)g[5]))throw new WorkflowViolation("workforce_shift_inactive");
    // The decisions about money then follow the jobs the hospital picked (M19 money_back_decision_jobs and the three beside it).
-   return DecisionJobs.apply(today==null?candidate:DirectorDays.today(today,candidate,current,jdbc),"M19",jdbc);
+   return DecisionJobs.apply(today==null?candidate:DirectorDays.today(today,candidate,current,jdbc),jdbc);
   }));
  }
 }

@@ -90,9 +90,9 @@ How settings work: [configuration](../04-configuration.md).
 
 - No insurer is connected. Claims, papers and answers are handled by hand.
 - Cover recorded at the registration desk (`reception_records_cover`) is written; its tests with a real database pass (2 January 2027); not yet seen on the demo.
-- A payment recorded on the insurance desk does not settle the insurer's share on the invoice.
+- A payment recorded on the insurance desk is posted to billing on the bill of the visit, once, by the same route as the Claims page (V1321). Written on 2 January 2027, not yet run with a real database. Payments written down before were never posted: the record says so, and the billing office settles them on the invoice.
 - Refusing a recorded answer, and claims after the end of a cover or an agreement, are written (2 January 2027); their tests with a real database have not run yet.
-- The check of a claim asks for an agreement for each service; it does not compare the amount or quantity agreed with the claim.
+- The check of a claim on the Claims page compares the amount and quantity with the agreements named on it: `claim_over_agreement` (`WARN` as shipped, `REFUSE`, `OFF`). Written, not yet run with a real database. Other claims under the same agreement are not added up, and the claims of the insurance desk are not compared.
 - The main contract does not describe the answers of its operations.
 - The insurer and claim pages have five settings of their own, all on as shipped (V1301, stamped on the row): `insurer_setup_second_person`, `insurer_agreement_second_person`, `claim_check_second_person`, `claim_payment_answer_second_person` and `claim_write_off_second_person`. Switching one off takes a reason and a second person; one person doing both steps has its own audit line.
 - The write-off of an appeal asks for a second person unless `m20_register_single_person_allowed` is switched on. The approval of a claim asks for one only when `claim_second_person_required` is on.

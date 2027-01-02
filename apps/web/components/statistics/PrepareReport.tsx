@@ -19,6 +19,7 @@ import {RmaLayout,RmaNote,RmaSections} from "./StatPrint";
 import {rt} from "./i18n-reports";
 import {lastCompleted,periodOf,rangeError,MAX_DAYS} from "./periods";
 import type {Frequency,Range} from "./periods";
+import {facilityCurrencyCode,useFacilityProfile} from "../../lib/facility-profile";
 import {useAreaData} from "./useAreaData";
 import {ALL_AREAS,ActionAlert,Alert,Busy,Fail,Section,areaName,failKey,isOff,periodWords,styles,typeName,useLoad,useStat} from "./ui";
 import type {Key} from "./i18n";
@@ -90,7 +91,9 @@ export function PrepareReport({types,preset,onCreated,onOpen}:{types:StatReportT
  // The form in force for the period, read with the figures. A failed read blocks saving: the report would be recorded on the wrong form.
  const form=useLoad(s=>spec?activeTemplate(spec.reportType,spec.range.from,{signal:s}):new Promise<never>(()=>{}),[spec],false);
  const on=useMemo(()=>spec&&form.phase==="ready"?preparedOn(spec.reportType,form.data??null):null,[spec,form.phase,form.data]);
- const rma=useMemo(()=>on?.layout&&!data.loading&&rows.length>0?rmaDocument(rows,lang,on.layout):null,[on,data.loading,rows,lang]);
+ // Amounts of the layout are in the currency of the hospital (its setting); the screen is drawn again when the setting has been read.
+ useFacilityProfile();const currency=facilityCurrencyCode();
+ const rma=useMemo(()=>on?.layout&&!data.loading&&rows.length>0?rmaDocument(rows,lang,on.layout,currency):null,[on,data.loading,rows,lang,currency]);
  const formWords=form.data?form.data.formName+" · "+form.data.revision:"";
  const loaded=spec!==null&&!data.loading;
  const canSave=loaded&&on!==null&&!on.unusable&&data.responses.length>0&&(broken.length===0||allowMissing);

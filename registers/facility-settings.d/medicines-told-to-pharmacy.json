@@ -1,0 +1,88 @@
+[
+ {
+  "key": "medicine_receipts_lower_pharmacy_stock",
+  "labelEn": "A medicine a department receives lowers the stock of the pharmacy (1 = yes, 0 = the pharmacy is not told)",
+  "labelFr": "Un médicament reçu par un service diminue le stock de la pharmacie (1 = oui, 0 = la pharmacie n’est pas informée)",
+  "helpEn": "On: when a department confirms a medicine, the stock of the pharmacy goes down by the same quantity, and a medicine the department sends back comes back to the pharmacy. What cannot be settled by itself waits for the pharmacist on the Inventory page. Off: for a hospital whose departments get their medicines from a store that the pharmacy does not count.",
+  "helpFr": "Activé : quand un service confirme un médicament, le stock de la pharmacie diminue de la même quantité, et un médicament renvoyé par le service revient à la pharmacie. Ce qui ne peut pas être réglé automatiquement attend le pharmacien sur la page Inventaire. Désactivé : pour un hôpital dont les services reçoivent leurs médicaments d’un magasin que la pharmacie ne compte pas.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "A quantity that stands in two books is counted twice. Shipped 1 (2 January 2027). Read by MedicineSupplyRelay in the transaction of the receipt or return; the pharmacy keeps one row for each (pharmacy V1588).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ },
+ {
+  "key": "medicine_return_to_quarantine",
+  "labelEn": "A medicine a department sends back goes to quarantine (1 = yes, 0 = it waits for a count by a pharmacist)",
+  "labelFr": "Un médicament renvoyé par un service va en quarantaine (1 = oui, 0 = il attend le comptage d’un pharmacien)",
+  "helpEn": "On: it enters the quarantine place of the pharmacy with its batch; a stock transfer, with its second person, puts it back on the shelf. Off: nothing enters the stock before a pharmacist says which batches came back, where they go, and a second person agrees.",
+  "helpFr": "Activé : il entre en quarantaine à la pharmacie avec son lot ; un transfert de stock, avec sa seconde personne, le remet en rayon. Désactivé : rien n’entre en stock avant qu’un pharmacien dise quels lots sont revenus et où ils vont, et qu’une seconde personne soit d’accord.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "How a returned medicine was kept on a ward is not known, so it is not given again before somebody looked at it: the same rule as for a medicine a patient brings back (pharmacy V573). Stamped on each return.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ },
+ {
+  "key": "medicine_stock_units",
+  "labelEn": "Departments that are the pharmacy itself",
+  "labelFr": "Services qui sont la pharmacie elle-même",
+  "helpEn": "What these departments receive from the stores is the pharmacy’s own delivery: the pharmacy records the batch and its stock goes up. Every other department is supplied by the pharmacy, whose stock goes down.",
+  "helpFr": "Ce que ces services reçoivent du magasin est la livraison de la pharmacie elle-même : elle enregistre le lot et son stock augmente. Tout autre service est fourni par la pharmacie, dont le stock diminue.",
+  "columnsEn": [
+   "Department code",
+   "In English",
+   "In French"
+  ],
+  "columnsFr": [
+   "Code du service",
+   "En anglais",
+   "En français"
+  ],
+  "columnsFrom": [
+   {
+    "path": "/api/operations/proxy/M22/stores/request-unit-directory",
+    "value": "unitCode",
+    "labelEn": [
+     "en"
+    ],
+    "labelFr": [
+     "fr"
+    ]
+   }
+  ],
+  "type": "CODES",
+  "default": [
+   {
+    "code": "PHARMACY",
+    "en": "Pharmacy",
+    "fr": "Pharmacie"
+   }
+  ],
+  "basis": "Without this list the pharmacy’s own request to the stores would lower its stock instead of raising it. Read by MedicineSupplyRelay.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ }
+]

@@ -84,7 +84,7 @@ public final class OpeningStockService {
   */
  static Set<String> leaderJobs(OperationWorkflow.Actor a) {
   Set<String> p = a.permissions(), out = new LinkedHashSet<>();
-  if (p.contains("m22:approve") && p.contains("m22:receive")) out.add("STORES_MANAGER");
+  if (org.medicuria.operations.api.DecisionJobs.ownRight(p, "m22:approve") && p.contains("m22:receive")) out.add("STORES_MANAGER");
   if (p.contains("m22:adjust")) out.add("FINANCE_MANAGER");
   if (p.contains("m22:disposal_approve")) out.add("HOSPITAL_DIRECTOR");
   if (p.contains("m22:settings_manage")) out.add("ADMINISTRATOR");

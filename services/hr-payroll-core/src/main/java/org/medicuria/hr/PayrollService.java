@@ -120,6 +120,7 @@ public class PayrollService {
    db.jdbc.update("INSERT INTO medicuria_hr.pay_adjustments(id,cell_id,facility_id,period_id,staff_id,kind,amount,reason,requested_by,status,version,corrects_run_id) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',1,?)",
     id,a.cell(),a.facility(),r.periodId(),r.staffId(),r.kind(),new BigDecimal(r.amount()),r.reason().strip(),a.id(),r.correctsRunId());
    db.audit(a,cmd,"ADJUSTMENT",id,"REQUEST",null,"REQUESTED",1,r.correctsRunId()==null?m("kind",r.kind()):m("kind",r.kind(),"correctsRunId",r.correctsRunId().toString()));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.PAY_CHANGES,DecisionNotices.PAYROLL);
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.pay_adjustments WHERE id=?",id));
   });
  }
@@ -353,7 +354,7 @@ public class PayrollService {
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,approval_steps=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),steps,id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
    if(steps==3)DecisionNotices.askCheck(db,a,cmd,id);
-   else DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
+   else DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR),DecisionNotices.PAYROLL);
    return new Reply(200,runView(id,false));
   });
  }
@@ -388,7 +389,7 @@ public class PayrollService {
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET checked_by=?,checked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"CHECK","SUBMITTED","SUBMITTED",t.expectedVersion()+1,m("step","CHECKED"));
    // Human Resources too: where the director made the check, only the head of Human Resources can still approve or send back.
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll/runs/"+id,List.of(DecisionNotices.Job.DIRECTOR,DecisionNotices.Job.HR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll/runs/"+id,List.of(DecisionNotices.Job.DIRECTOR,DecisionNotices.Job.HR),DecisionNotices.PAYROLL);
    return new Reply(200,runView(id,false));
   });
  }

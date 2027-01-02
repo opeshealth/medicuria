@@ -268,4 +268,123 @@ class CounterSalePgIntegrationTest {
   billing.single=0;billing.together=0;
   sales.list(technician,null,null,null,null);
   assertEquals(0,billing.single);assertEquals(2,billing.together,"one for the overdue sales, one for the page");
-  assertEquals("EXPIRED",sales.one(technician,ids.get(1)).get("state"));asser
+  assertEquals("EXPIRED",sales.one(technician,ids.get(1)).get("state"));assertEquals("EXPIRED",sales.one(technician,ids.get(2)).get("state"));
+ }
+
+ @Test void noRefusalOfBillingHoldsStockForEver(){
+  mark(idA);
+  billing.refusal="invalid_lines";
+  assertEquals("invalid_lines",refused(()->sales.create(technician,k(),sale(idA,"10"))));
+  assertEquals(1,count("counter_sales","state='CANCELLED' AND billing_refusal='invalid_lines'"),"refused at the first question: no bill, and the sale ends");
+  billing.refusal=null;billing.silent=true;
+  UUID unheard=id(sales.create(technician,k(),sale(idA,"10")),"saleId");
+  billing.silent=false;billing.refusal="invalid_lines";
+  assertEquals("WAITING_PAYMENT",sales.one(technician,unheard).get("state"),"after a lost answer there may be a bill");
+  timeIsOver(unheard);
+  sales.list(technician,null,null,null,null);
+  assertEquals("CANCELLED",sales.one(technician,unheard).get("state"));
+  billing.refusal=null;
+  assertEquals("WAITING_PAYMENT",body(sales.create(technician,k(),sale(idA,"10"))).get("state"));
+  assertEquals("WAITING_PAYMENT",body(sales.create(technician,k(),sale(idA,"10"))).get("state"),"all the stock is free again");
+ }
+
+ static CounterSaleService.Return back(int line,String quantity){return new CounterSaleService.Return(List.of(new CounterSaleService.ReturnLine(line,quantity)),"The wrong medicine was sold");}
+ int onHandAt(String place){
+  return admin().queryForObject("SELECT coalesce(sum(on_hand),0) FROM "+P+"stock_balances WHERE cell_id=? AND facility_id=? AND location_code=?",BigDecimal.class,cell,fac,place).intValueExact();
+ }
+ UUID handedOver(String quantity){
+  UUID id=id(sales.create(technician,k(),sale(idA,quantity)),"saleId");
+  billing.now(id,CounterSaleBilling.PAID);
+  sales.handOver(technician,k(),id);
+  return id;
+ }
+
+ @Test void whatComesBackGoesToQuarantineAndNeverToTheShelf(){
+  mark(idA);
+  UUID open=id(sales.create(technician,k(),sale(idA,"1")),"saleId");
+  assertEquals("counter_sale_not_handed_over",refused(()->sales.giveBack(technician,k(),open,back(1,"1"))));
+  UUID id=handedOver("6");
+  int shelf=onHandAt("MAIN");
+  assertEquals(Boolean.TRUE,sales.one(technician,id).get("mayReturn"));
+  assertEquals("permission_denied",refused(()->sales.giveBack(cashier,k(),id,back(1,"1"))));
+  Violation much=assertThrows(Violation.class,()->sales.giveBack(technician,k(),id,back(1,"7")));
+  assertEquals("counter_sale_return_too_much",much.code());assertEquals(List.of(idA,"6"),much.details());
+  assertEquals("malformed_request",refused(()->sales.giveBack(technician,k(),id,back(2,"1"))),"the sale has one line");
+  UUID key=k();
+  Map<String,Object> part=body(sales.giveBack(technician,key,id,back(1,"4")));
+  sales.giveBack(technician,key,id,back(1,"4"));
+  assertEquals("4",map(((List<?>)part.get("lines")).getFirst()).get("returnedQuantity"));assertEquals(Boolean.TRUE,part.get("mayReturn"));
+  assertEquals(4,onHandAt("QUARANTINE"),"a button pressed twice is one return");assertEquals(shelf,onHandAt("MAIN"),"the shelf is as it was");
+  Map<String,Object> rest=body(sales.giveBack(technician,k(),id,back(1,"2")));
+  assertEquals("HANDED_OVER",rest.get("state"));assertEquals(Boolean.FALSE,rest.get("mayReturn"));assertEquals(2,((List<?>)rest.get("returns")).size());
+  assertEquals(2,((List<?>)rest.get("batches")).size(),"what was given stays as it was");
+  assertEquals(6,onHandAt("QUARANTINE"));
+  assertEquals("counter_sale_return_too_much",refused(()->sales.giveBack(technician,k(),id,back(1,"1"))));
+  assertEquals(2,count("audit_events","aggregate_type='COUNTER_SALE' AND action='RETURNED' AND aggregate_id=?",id));
+
+  // The database refuses what the service would never write.
+  UUID other=handedOver("2");
+  String insert="INSERT INTO "+P+"counter_sale_returns(return_id,cell_id,facility_id,sale_id,line_no,quantity,location_code,reason,returned_by,returned_as,command_id,return_jobs,days_allowed) VALUES (?,?,?,?,1,?,?,'by hand',?,?,?,'',1)";
+  assertThrows(DataAccessException.class,()->admin().update(insert,k(),cell,fac,other,1,"MAIN",technician.id(),"JOB_PHARMACIST",k()),"not a quarantine place");
+  assertThrows(DataAccessException.class,()->admin().update(insert,k(),cell,fac,other,3,"QUARANTINE",technician.id(),"JOB_PHARMACIST",k()),"more than was sold");
+  assertThrows(DataAccessException.class,()->admin().update(insert,k(),cell,fac,other,1,"QUARANTINE",technician.id(),"JOB_CASHIER",k()),"a job that is not picked");
+  assertThrows(RuntimeException.class,()->admin().update(insert,k(),cell,fac,other,1,"QUARANTINE",technician.id(),"JOB_PHARMACIST",k()),"a return without its stock entry");
+  assertThrows(DataAccessException.class,()->admin().update("DELETE FROM "+P+"counter_sale_returns WHERE sale_id=?",id));
+ }
+
+ @Test void theHospitalSaysWhoTakesAReturnAndForHowLong(){
+  mark(idA);
+  UUID late=handedOver("2"),id=handedOver("2");
+  admin().execute("SET session_replication_role=replica; UPDATE "+P+"counter_sales SET handed_over_at=handed_over_at-interval '7 days' WHERE sale_id='"+late+"'; SET session_replication_role=DEFAULT");
+  assertEquals("counter_sale_return_too_late",refused(()->sales.giveBack(technician,k(),late,back(1,"1"))),"7 days as shipped");
+  assertEquals(Boolean.FALSE,sales.one(technician,late).get("mayReturn"));
+  active("DISPENSING",CounterSaleService.RETURN_DAYS,Map.of("count",10));
+  assertEquals("HANDED_OVER",body(sales.giveBack(technician,k(),late,back(1,"1"))).get("state"));
+  active("DISPENSING",CounterSaleService.RETURNERS,Map.of("codes",List.of("JOB_CASHIER")));
+  assertEquals("permission_denied",refused(()->sales.giveBack(technician,k(),id,back(1,"1"))));
+  assertEquals("HANDED_OVER",body(sales.giveBack(cashier,k(),id,back(1,"1"))).get("state"));
+  // Nobody picked again: the jobs that sell.
+  active("DISPENSING",CounterSaleService.RETURNERS,Map.of("codes",List.of()));
+  assertEquals("permission_denied",refused(()->sales.giveBack(cashier,k(),id,back(1,"1"))));
+  active("DISPENSING",CounterSaleService.RETURNS_ON,Map.of("required",false));
+  assertEquals("counter_sale_returns_off",refused(()->sales.giveBack(technician,k(),id,back(1,"1"))));
+  assertEquals("invalid_configuration",refused(()->config.propose(head,k(),"DISPENSING",new ConfigService.Propose(CounterSaleService.RETURN_DAYS,Map.of("count",366),"synthetic test citation"))));
+  assertEquals("invalid_configuration",refused(()->config.propose(head,k(),"DISPENSING",new ConfigService.Propose(CounterSaleService.SELLERS,Map.of("codes",List.of()),"synthetic test citation"))),"somebody sells");
+ }
+
+ @Test void theSearchLooksInEverySaleWithoutAccentsAndTheMarksAreReadByCode(){
+  mark(idA);
+  UUID id=id(sales.create(technician,k(),new CounterSaleService.NewSale("Éva Synthétique","600 000 001",List.of(new CounterSaleService.NewLine(idA,"1",null)))),"saleId");
+  sales.create(technician,k(),sale(idA,"1"));
+  for(String q:List.of("eva","SYNTHETIQUE Éva","600000001","eva medicine"))
+   assertEquals(List.of(id.toString()),((List<?>)sales.list(technician,null,null,q,1).get("items")).stream().map(x->map(x).get("saleId").toString()).toList(),q);
+  assertEquals(0,((List<?>)sales.list(technician,null,null,"eva 100%",1).get("items")).size(),"a sign is a sign, not a wildcard");
+  List<?> marks=(List<?>)sales.medicines(pharmacist,null,false,idA+","+idB).get("items");
+  assertEquals(2,marks.size(),"also the one that is not marked");
+  for(Object o:marks)assertEquals(idA.equals(map(o).get("productCode")),map(o).get("sold"));
+  assertEquals("malformed_request",refused(()->sales.medicines(pharmacist,null,false,String.join(",",java.util.stream.IntStream.range(0,101).mapToObj(i->"X"+i).toList()))));
+ }
+
+ @Test void theSettingsOfTheHospitalDecide(){
+  active("DISPENSING",CounterSaleService.MARK_SECOND_PERSON,Map.of("required",true));
+  Reply asked=sales.mark(pharmacist,k(),idA,new CounterSaleService.Mark(true,"Needs no prescription"));
+  assertEquals(202,asked.status());
+  UUID mark=id(asked,"markId");
+  assertEquals("counter_sale_not_marked",refused(()->sales.create(technician,k(),sale(idA,"1"))));
+  assertEquals("approver_must_be_independent",refused(()->sales.decideMark(pharmacist,k(),mark,new CounterSaleService.MarkDecision(true,null))));
+  assertEquals("permission_denied",refused(()->sales.decideMark(technician,k(),mark,new CounterSaleService.MarkDecision(true,null))));
+  assertEquals("IN_FORCE",body(sales.decideMark(head,k(),mark,new CounterSaleService.MarkDecision(true,null))).get("state"));
+
+  active("DISPENSING",CounterSaleService.PAY_FIRST,Map.of("required",false));
+  UUID id=id(sales.create(technician,k(),sale(idA,"1")),"saleId");
+  assertEquals("HANDED_OVER",body(sales.handOver(technician,k(),id)).get("state"),"this hospital hands over before the payment");
+  active("DISPENSING",CounterSaleService.NAME_REQUIRED,Map.of("required",true));
+  assertEquals("counter_sale_name_required",refused(()->sales.create(technician,k(),new CounterSaleService.NewSale(null,null,List.of(new CounterSaleService.NewLine(idA,"1",null))))));
+  active("DISPENSING",CounterSaleService.SELLERS,Map.of("codes",List.of("JOB_CASHIER")));
+  assertEquals("permission_denied",refused(()->sales.create(technician,k(),sale(idA,"1"))));
+  assertEquals("WAITING_PAYMENT",body(sales.create(cashier,k(),sale(idA,"1"))).get("state"));
+  active("DISPENSING",CounterSaleService.ON,Map.of("required",false));
+  assertEquals("counter_sales_off",refused(()->sales.create(cashier,k(),sale(idA,"1"))));
+  assertEquals("invalid_configuration",refused(()->config.propose(head,k(),"DISPENSING",new ConfigService.Propose(CounterSaleService.MAX_QUANTITY,Map.of("count",0),"synthetic test citation"))));
+ }
+}

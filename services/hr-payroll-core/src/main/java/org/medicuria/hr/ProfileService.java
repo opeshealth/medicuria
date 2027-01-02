@@ -16,7 +16,7 @@ import org.medicuria.hr.domain.Domain.*;
  * The staff profile. Everything under "me" resolves the staff record from the verified token subject (staff.user_ref) and takes no
  * staff id, so a person can only ever read or write their own record. Credentials entered here are PENDING until a second person
  * decides them, and never grant a clinical privilege. Salary is read-only here and changes only through the contract and payment
- * account maker-checker. No photo or document file is stored.
+ * account maker-checker. The photo is kept by StaffPhotoService; no document file is stored.
  */
 @Service
 public class ProfileService {

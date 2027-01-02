@@ -87,10 +87,10 @@ public class ReferralStatistics{
    .indicator("referrals.sent_to_attended_observations","Attendances in the period with a recorded sending time","Prises en charge de la période avec une heure d'envoi enregistrée","COUNT","EVENTS")
    .indicator("referrals.sent_to_attended_mean_hours","Mean time from sending to attendance at the receiving facility","Délai moyen entre l'envoi et la prise en charge dans l'établissement d'accueil","HOURS","EVENTS")
    .indicator("referrals.sent_to_attended_median_hours","Median time from sending to attendance at the receiving facility","Délai médian entre l'envoi et la prise en charge dans l'établissement d'accueil","HOURS","EVENTS");
-  // This service records what this facility sends. A referral another facility sends here is kept in that facility's own protected scope, and a
-  // referral that arrives on paper or by telephone is not recorded here at all, so there is nothing of the facility's own to count.
-  r.notCaptured("referrals.incoming","Incoming referrals received from other facilities (only referrals this facility sends are recorded here)",
-    "Références entrantes reçues d'autres établissements (seules les références envoyées par cet établissement sont enregistrées ici)","NO_SOURCE_FIELD")
+  // A referral another hospital of this installation sent here is readable once it was sent (policy received_read, V100). Its steps stay with the sender,
+  // so the date is the one on the referral itself. A patient who comes with a paper referral is counted at the emergency desk (triage.emergency_registrations).
+  r.indicator("referrals.incoming","Referrals received from other hospitals of this system (by the date the other hospital wrote them; paper referrals are not in this count)",
+    "Références reçues d'autres hôpitaux de ce système (à la date de leur rédaction par l'autre hôpital ; les références sur papier ne sont pas dans ce compte)","COUNT","EVENTS")
    .notCaptured("referrals.by_service_referred_to","Referrals by service or specialty referred to (a referral names the receiving facility, not a service)",
     "Références par service ou spécialité de destination (une référence désigne l'établissement d'accueil, pas un service)","NO_SOURCE_FIELD");
   if(grouped)r.indicator("referrals.by_reason_group","Outgoing referrals started, by the hospital's reason group (category: group code; UNMAPPED for a reason code the hospital has not grouped)",
@@ -107,6 +107,10 @@ public class ReferralStatistics{
   Timestamp start=Timestamp.from(p.start()),end=Timestamp.from(p.end()),now=Timestamp.from(cutoff);
   r.spread("referrals.initiated",jdbc.queryForList("SELECT "+DIM_COLUMNS+",count(*) AS n FROM "+S+"referrals r "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.created_at>=? AND r.created_at<? GROUP BY 1,2,3",a.cell(),a.facility(),start,end),"n",DIMS);
+
+  // Row-level security shows a received referral only once it was sent. "facility" is the hospital that sent it.
+  r.spread("referrals.incoming",jdbc.queryForList("SELECT r.facility_id::text AS facility,r.reason_code AS category,coalesce(r.urgency,'unknown') AS priority,count(*) AS n FROM "+S+"referrals r "+
+   "WHERE r.cell_id=? AND r.recipient_facility=? AND r.facility_id<>? AND r.created_at>=? AND r.created_at<? GROUP BY 1,2,3",a.cell(),a.facility(),a.facility(),start,end),"n",DIMS);
 
   // Steps come from the immutable transition history, so a referral that was reopened and sent again counts once for each time it reached the step.
   List<Map<String,Object>> steps=jdbc.queryForList("SELECT CASE WHEN e.to_status='DRAFT' THEN 'REOPENED' ELSE e.to_status END AS step,"+DIM_COLUMNS+",count(*) AS n,"+

@@ -15,7 +15,7 @@ import {api} from "../../../lib/insurance/client";
 import {everyClaim} from "../../../lib/insurance/every-claim";
 import {preparedClaims} from "../../../lib/insurance/prepared-claims";
 import {digestEvidence} from "../../../lib/insurance/evidence";
-import {payerRuleBody,insuranceRefusal,insuranceCodeLabel,claimWord} from "../../../lib/insurance/settings";
+import {payerRuleBody,insuranceRefusal,insuranceCodeLabel,claimWord,overAgreementText} from "../../../lib/insurance/settings";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling} from "../ui";
@@ -302,9 +302,13 @@ export function Claims(){
   // A claim that fails the check is said so, line by line, beside the button: never "Saved".
   prep.form!.run=async()=>{const r=await post("claim-validate/"+id,v);if(!r.ok)return r.msg;
    const wrong=Array.isArray(r.data?.findings)?r.data.findings as R[]:[];
+   const over=(x:R)=>overAgreementText(x,lang,n=>f.money(n,cur));
+   // The claim passed and asks for more than was agreed: the hospital chose to be told, so it is said with both figures.
+   const told=(Array.isArray(r.data?.warnings)?r.data.warnings as R[]:[]).map(over).filter(Boolean);
+   if(!wrong.length&&told.length){done([w("Saved"),...told].join(". "));return "";}
    if(!wrong.length){done(w("Saved"));return "";}
    setTick(x=>x+1);
-   return w("The claim did not pass the check:")+" "+wrong.map(x=>lbl(x.kind,lang)+" ("+[str(x.codeSystem),str(x.code)].filter(Boolean).join(" / ")+")").join("; ");};
+   return w("The claim did not pass the check:")+" "+wrong.map(x=>over(x)??lbl(x.kind,lang)+" ("+[str(x.codeSystem),str(x.code)].filter(Boolean).join(" / ")+")").join("; ");};
   const send=simple("send","Mark submitted",<Send aria-hidden="true"/>,"claim-submit/"+id,"Record that it was sent","Mark submitted",[{k:"r",label:w("Submission reference"),type:"text",optional:true,disabled:w(NOT_KEPT)}],true);
   const cancel=simple("ccancel","Cancel claim",<X aria-hidden="true"/>,"claim-cancel/"+id,"Cancel the claim","Cancel claim",[{k:"why",label:w("Why"),type:"area",optional:true}]);
   send.disabled=no(may("claimSend"));cancel.disabled=no(may("insuranceCancel"));

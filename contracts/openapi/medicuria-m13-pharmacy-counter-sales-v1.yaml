@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: Medicuria M13 pharmacy counter sales
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Sale of a medicine without a prescription to a person who is not a patient. The pharmacy writes the sale and hands over; billing (M19) makes the bill
     and the cashier takes the money. Amounts are billing's own, passed on in this answer and never stored here; billing.reached false means that billing
     did not answer now. Who sells and who marks are picks of jobs (DISPENSING / COUNTER_SALE_SELLERS, COUNTER_SALE_MARKERS). To make the bill the
-    person also needs the billing right m19:counter_sale. Never a controlled medicine.
+    person also needs the billing right m19:counter_sale. Never a controlled medicine. What a customer brings back goes to quarantine; the cashier gives
+    the money back with the refund of the bill, which this service neither makes nor asks for.
 paths:
   /api/v1/pharmacy/counter-sales:
     get:
@@ -15,7 +16,7 @@ paths:
       parameters:
         - {name: state, in: query, schema: {$ref: '#/components/schemas/State'}}
         - {name: day, in: query, description: Day of the sale in the hospital's time zone, schema: {type: string, format: date}}
-        - {name: q, in: query, description: 'Customer, phone, reference, bill number or medicine', schema: {type: string, maxLength: 80}}
+        - {name: q, in: query, description: 'As in the search. A name or a phone is sent to POST /search instead, so that it never stands in an address', schema: {type: string, maxLength: 80}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100000, default: 1}}
       responses:
         '200': {description: One page of sales, content: {application/json: {schema: {$ref: '#/components/schemas/SaleList'}}}}
@@ -55,6 +56,27 @@ paths:
         '409': {description: 'counter_sales_off, counter_sale_controlled, counter_sale_not_marked, counter_sale_stock_missing (details: medicine, what is free), medicine_code_ambiguous, idempotency_collision'}
         '422': {description: 'counter_sale_price_missing (details: the medicines without a price), counter_sale_too_many (details: medicine, most), counter_sale_name_required, counter_sale_unit_required (details: units), counter_sale_medicine_twice, medicine_not_on_list, quantity_not_whole, invalid_quantity, invalid_text, malformed_request, idempotency_key_required'}
         '503': {description: 'counter_sale_billing_unavailable (no connection to billing is configured), medicines_list_unavailable, module_not_authorized'}
+  /api/v1/pharmacy/counter-sales/search:
+    post:
+      operationId: searchCounterSales
+      description: >
+        The list with words to look for, sent as a body. It looks in every sale. Every word (at most 8) must be found in the customer, the phone, the
+        reference, the bill number or a medicine; accents and capitals do not count. Writes nothing and needs no command id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                q: {type: [string, 'null'], maxLength: 80}
+                state: {type: [string, 'null'], enum: [WAITING_PAYMENT, PAID_READY, HANDED_OVER, CANCELLED, EXPIRED, null]}
+                day: {type: [string, 'null'], format: date}
+                page: {type: [integer, 'null'], minimum: 1, maximum: 100000}
+      responses:
+        '200': {description: One page of sales, content: {application/json: {schema: {$ref: '#/components/schemas/SaleList'}}}}
+        '403': {description: permission_denied}
+        '422': {description: malformed_request}
   /api/v1/pharmacy/counter-sales/{saleId}:
     get:
       operationId: readCounterSale
@@ -95,13 +117,48 @@ paths:
         '409': {description: 'counter_sale_paid, counter_sale_closed, counter_sale_already_handed_over, counter_sale_cancel_needs_second_person (billing wants two people; the sale stays open until its bill is cancelled there)'}
         '422': {description: invalid_text}
         '503': {description: counter_sale_billing_unavailable}
+  /api/v1/pharmacy/counter-sales/{saleId}/return:
+    post:
+      operationId: returnCounterSale
+      description: >
+        Takes back whole lines or a part of them after the hand-over, with a reason. The medicine goes to the quarantine place of the hospital, never back to
+        the shelf. Settings DISPENSING / COUNTER_SALE_RETURNS_ON (on), COUNTER_SALE_RETURN_DAYS (7) and COUNTER_SALE_RETURNERS (empty - the jobs that sell).
+        The batch is not asked for; it is booked on the batches that were given, the one that expires last first.
+      parameters:
+        - {$ref: '#/components/parameters/SaleId'}
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines, reason]
+              properties:
+                reason: {type: string, minLength: 5, maxLength: 240}
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [lineNo, quantity]
+                    properties:
+                      lineNo: {type: integer}
+                      quantity: {type: string, description: A whole number}
+      responses:
+        '200': {description: The sale with what came back, content: {application/json: {schema: {$ref: '#/components/schemas/Sale'}}}}
+        '403': {description: permission_denied}
+        '404': {description: not_found}
+        '409': {description: 'counter_sale_returns_off, counter_sale_not_handed_over, counter_sale_return_too_late (details: days)'}
+        '422': {description: 'counter_sale_return_too_much (details: medicine, what may still come back), quantity_not_whole, invalid_quantity, invalid_text, malformed_request'}
   /api/v1/pharmacy/counter-sales/medicines:
     get:
       operationId: listCounterSaleMedicines
-      description: The marked medicines with free stock. With all=true, every approved medicine with its mark, for the person who marks. At most 50 items.
+      description: The marked medicines with free stock. With all=true, every approved medicine with its mark, for the person who marks. At most 50 items. With codes, exactly the medicines asked for, marked or not.
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 80}}
         - {name: all, in: query, schema: {type: boolean, default: false}}
+        - {name: codes, in: query, description: 'Up to 100 product codes, with a comma between them', schema: {type: string}}
       responses:
         '200': {description: Medicines, content: {application/json: {schema: {$ref: '#/components/schemas/MedicineList'}}}}
         '403': {description: permission_denied}
@@ -147,7 +204,7 @@ components:
     State: {type: string, enum: [WAITING_PAYMENT, PAID_READY, HANDED_OVER, CANCELLED, EXPIRED]}
     Sale:
       type: object
-      required: [saleId, reference, state, createdAt, createdBy, soldAs, expiresAt, paymentRequired, lines, billing, mayHandOver, mayCancel]
+      required: [saleId, reference, state, createdAt, createdBy, soldAs, expiresAt, paymentRequired, lines, billing, mayHandOver, mayCancel, mayReturn, cancellationAsked]
       properties:
         saleId: {type: string, format: uuid}
         reference: {type: string, example: CS-1A2B3C4D}
@@ -175,6 +232,7 @@ components:
               productCode: {type: string}
               name: {type: string}
               quantity: {type: string}
+              returnedQuantity: {type: string, description: What came back after the hand-over}
               unit: {type: string}
               unitPriceMinor: {type: [integer, 'null']}
               totalMinor: {type: [integer, 'null']}
@@ -202,6 +260,21 @@ components:
               quantity: {type: string}
         mayHandOver: {type: boolean}
         mayCancel: {type: boolean}
+        mayReturn: {type: boolean}
+        cancellationAsked: {type: boolean, description: Billing holds a request to cancel the bill that another person decides}
+        returns:
+          type: array
+          description: Only in the answer for one sale. What came back.
+          items:
+            type: object
+            properties:
+              lineNo: {type: integer}
+              quantity: {type: string}
+              locationCode: {type: string, description: The quarantine place}
+              reason: {type: string}
+              returnedBy: {type: string, format: uuid}
+              returnedAs: {type: string}
+              returnedAt: {type: string, format: date-time}
     SaleList:
       type: object
       properties:

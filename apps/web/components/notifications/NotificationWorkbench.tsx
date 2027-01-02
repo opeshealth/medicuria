@@ -134,7 +134,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const pick=async(j:Job)=>{
   setSel(j);setAttempts([]);setReceipts([]);
   const [a,r]=await Promise.all([api<Attempt[]>("GET","connectors/M37/"+j.item_id+"/attempts",undefined,{limit:50}),api<Receipt[]>("GET","connectors/M37/"+j.item_id+"/receipts",undefined,{limit:50})]);
-  if(a.ok)setAttempts(a.data);else setNotice(t.refused+a.error);
+  if(a.ok)setAttempts(a.data);else setNotice(refusedMessage(t.refused,a.error,lang));
   if(r.ok)setReceipts(r.data);
   setUnread({attempts:a.ok?undefined:{status:a.status,code:a.error},receipts:r.ok?undefined:{status:r.status,code:r.error}});
  };
@@ -206,7 +206,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <div className={styles.head+" "+v24.rdHead}><div className={v24.rdTitle}><span className={v24.rdMark}><MessagesSquare aria-hidden="true"/></span><h1 data-module-id="M37" data-screen-id={screen}>{screenLabel(screen,lang)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  <div aria-live="polite">{notice&&state!=="error"&&<p className={styles.notice} role="status">{/^[a-z0-9]+(_[a-z0-9]+)+$/.test(notice)?refusedMessage("",notice,lang):notice}</p>}</div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {personal&&<PersonalInbox api={api} lang={lang} onAvailable={setInbox}/>}

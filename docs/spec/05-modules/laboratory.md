@@ -124,4 +124,13 @@ How settings work: [configuration](../04-configuration.md).
 - The daily register reads at most the 500 newest validated requests and says so on the paper when that limit is reached. By day of reception it lists only requests that are fully validated.
 - The result type is not yet fixed for each line of a test in the catalogue: the person chooses number or text at entry.
 - The contract lists all operations but describes no answers.
-- Automatic tests on GitHub use fictional data; 
+- Automatic tests on GitHub use fictional data; they are not hospital approval.
+
+## In the code
+
+| Item | Values |
+|---|---|
+| Module ID | M11 |
+| File stem | laboratory |
+| Installation values | `MEDICURIA_M11_ENABLED` and `MEDICURIA_M11_AUTHORIZATION_REF` |
+| Contracts (`contracts/openapi/`) | `medicuria-m11-laboratory-v1.json` |

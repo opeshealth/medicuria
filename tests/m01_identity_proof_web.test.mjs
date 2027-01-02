@@ -12,7 +12,7 @@ const id="0f0e0d0c-1111-4222-8333-444455556666",base="/api/v1/clinical/patients"
 const read=p=>readFileSync("apps/web/components/"+p,"utf8");
 
 test("reversal, provisional and proof routes reach only their documented upstream path and method",()=>{
- const routes=[["GET","unmerge-preview/"+id,`/${id}/unmerge-preview`],["GET","reversal-items","/reversal-items"],["GET","provisional-worklist","/provisional-worklist"],
+ const routes=[["GET","unmerge-preview/"+id,`/${id}/unmerge-preview`],["GET","reversal-items","/reversal-items"],
   ["POST","reversal-proposal/"+id,`/reversal-items/${id}/proposal`],["POST","reversal-decision/"+id,`/reversal-items/${id}/decision`],
   ["POST","identity-proof/"+id,`/${id}/identity-proofs`],["POST","provisional-reason/"+id,`/${id}/provisional-reason`]];
  for(const [method,route,path] of routes){
@@ -20,6 +20,9 @@ test("reversal, provisional and proof routes reach only their documented upstrea
  }
  for(const m of ["GET","POST"])assert.ok(policy(m,"identity-proof-settings"));
  assert.equal(upstreamRoute("identity-proof-settings"),base+"/identity-proof-settings");
+ // Read by everybody who works the list; the POST puts nameless emergency patients from before on it.
+ for(const m of ["GET","POST"])assert.ok(policy(m,"provisional-worklist"));
+ assert.equal(upstreamRoute("provisional-worklist"),base+"/provisional-worklist");
  assert.ok(!policy("POST","identity-proof/x"));
  assert.ok(allowed("POST","patient-proofs"));assert.ok(!allowed("GET","patient-proofs"));assert.ok(!allowed("POST","patient-proofs/"+id));
 });

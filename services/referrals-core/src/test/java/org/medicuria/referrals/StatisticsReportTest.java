@@ -112,12 +112,12 @@ class StatisticsReportTest{
     "referrals.sent_to_decision_mean_hours","referrals.sent_to_decision_median_hours","referrals.sent_to_closed_observations",
     "referrals.sent_to_closed_mean_hours","referrals.sent_to_closed_median_hours","referrals.acceptance_rate","referrals.rejected_by_reason","referrals.withdrawn_by_reason",
     "referrals.decided_within_deadline","referrals.decided_within_deadline_rate","referrals.returned_advice_rate","referrals.sent_to_attended_observations",
-    "referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours"))declared.count(k,Map.of(),0);
+    "referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours","referrals.incoming"))declared.count(k,Map.of(),0);
   var body=declared.build();
-  assertEquals(31,list(body,"indicators").size());
-  assertEquals(List.of("referrals.incoming","referrals.by_service_referred_to","referrals.by_reason_group","referrals.counter_referral_content"),
+  assertEquals(32,list(body,"indicators").size());
+  assertEquals(List.of("referrals.by_service_referred_to","referrals.by_reason_group","referrals.counter_referral_content"),
    list(body,"notCaptured").stream().map(x->x.get("key")).toList());
-  assertEquals("NEEDS_HOSPITAL_DEFINITION",list(body,"notCaptured").get(2).get("reason"));
+  assertEquals("NEEDS_HOSPITAL_DEFINITION",list(body,"notCaptured").get(1).get("reason"));
   assertTrue(ReferralApplication.PERMISSIONS.contains(ReferralStatistics.PERMISSION));
  }
  @Test void permissionAreaAndPeriodAreCheckedBeforeAnyDatabaseAccess(){
@@ -141,10 +141,10 @@ class StatisticsReportTest{
     "referrals.sent_to_decision_mean_hours","referrals.sent_to_decision_median_hours","referrals.sent_to_closed_observations",
     "referrals.sent_to_closed_mean_hours","referrals.sent_to_closed_median_hours","referrals.acceptance_rate","referrals.rejected_by_reason","referrals.withdrawn_by_reason",
     "referrals.decided_within_deadline","referrals.decided_within_deadline_rate","referrals.returned_advice_rate","referrals.sent_to_attended_observations",
-    "referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours"))body.count(k,Map.of(),0);
+    "referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours","referrals.incoming"))body.count(k,Map.of(),0);
   var built=body.build();
-  assertEquals(32,list(built,"indicators").size());
-  assertEquals(List.of("referrals.incoming","referrals.by_service_referred_to","referrals.counter_referral_content"),list(built,"notCaptured").stream().map(x->x.get("key")).toList());
+  assertEquals(33,list(built,"indicators").size());
+  assertEquals(List.of("referrals.by_service_referred_to","referrals.counter_referral_content"),list(built,"notCaptured").stream().map(x->x.get("key")).toList());
  }
  @Test void reasonGroupsAreUpperCaseCodesAndUnmappedIsReserved(){
   assertEquals(Map.of("DIAGNOSTIC_IMAGING","GROUP_B","SPECIALIST_REVIEW","GROUP_A"),

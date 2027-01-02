@@ -30,7 +30,7 @@ import {ACTIONS,JOBS,MEDICINES_LIST_PAGE,WORDS,figure,fileError,jobsText,lineErr
 import own from "./MedicineOpening.module.css";
 
 type Row=Record<string,unknown>;
-type Check={fileName:string;rowCount:number;errorLines:number;notFilled:number;medicines:number;newBatches:number;controlledLines:number;totalQuantity:string;totalValue:string|null;unvaluedLines:number;
+type Check={fileName:string;rowCount:number;errorLines:number;notFilled:number;linesLoadedBefore:number;medicines:number;newBatches:number;controlledLines:number;totalQuantity:string;totalValue:string|null;unvaluedLines:number;
  secondPersonRequired:boolean;approverJobs:string[];alreadySent:Row|null;rows:Row[];rowsShown:number};
 type Listing={items:Row[];mayUpload:boolean;secondPersonRequired:boolean;approverJobs:string[]};
 type Picked={name:string;content:string;commandId:string};
@@ -152,6 +152,7 @@ export function MedicineOpeningPage(){
    <p className={check.errorLines>0?css.crit:css.line} role="status">{check.errorLines>0?w.hasErrors(check.errorLines):w.clean}</p>
    <p className={css.line}>{w.summary({rows:check.rowCount,medicines:check.medicines,newBatches:check.newBatches,controlled:check.controlledLines,quantity:n(check.totalQuantity),value:check.totalValue?amount(check.totalValue):"",unvalued:check.unvaluedLines,notFilled:check.notFilled})}</p>
    {offList&&<p className={css.line}>{w.addFirst} <Link prefetch={false} className={own.inline} href={MEDICINES_LIST_PAGE}><BookOpen aria-hidden="true" size={16}/>{w.openList}</Link></p>}
+   {check.errorLines===0&&check.linesLoadedBefore>0&&<p className={css.crit} role="alert">{w.loadedBefore(check.linesLoadedBefore)}</p>}
    {check.alreadySent&&<p className={css.crit} role="alert">{w.already(s(check.alreadySent.state))}</p>}
    {check.errorLines===0&&!check.alreadySent&&<p className={css.line}>{check.controlledLines>0?w.controlledSecond+" "+w.whoApplies(jobsText(check.approverJobs,lang)):check.secondPersonRequired?w.whoApplies(jobsText(check.approverJobs,lang)):w.oneMay}</p>}
    <div className={css.actions}>

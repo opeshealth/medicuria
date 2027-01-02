@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs, and the weekly summary, owner request of 22 December 2026). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {Building2,CalendarPlus,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
+import {Building2,CalendarPlus,Camera,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -32,6 +32,7 @@ import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
 import {IssuedStaffCard} from "./IssuedStaffCard";
 import type {Contacts} from "../../profile/profile-ui";
+import {initialsOf,StaffFace,StaffPhotoEditor,useStaffPhoto} from "../../profile/StaffPhoto";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {AccountCard,MonthClock,MonthRoster,OverviewFigures,overviewDays,PlaceOfWork,useStaffWork,WeekCard,WeeklySummary,type WorkRead} from "./StaffWork";
@@ -189,6 +190,9 @@ export function StaffFile({id}:{id:string}){
  const go=(k:string)=>router.replace(HR_PATH.file(id,k));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
  const [editing,setEditing]=useState(false);
+ // The own file answers through "me", so somebody who keeps no staff files can change the own photo here too.
+ const photo=useStaffPhoto(s?(own?null:s.id):undefined),[photoOpen,setPhotoOpen]=useState(false);
+ const photoWaits=!!photo.view?.waiting&&photo.view.mayDecide;
  const [left,setLeft]=useState(0); // reads the leaving card again after a leaving was started
  const reload=useCallback(()=>setTick(x=>x+1),[]);
  const staffAdmin=role==="officer"||role==="manager";
@@ -242,7 +246,7 @@ export function StaffFile({id}:{id:string}){
  return <>
   <Crumb><a className="lnk" href={HR_PATH.staff}>{t("Staff register","Registre du personnel")}</a> / {idOf(s)}</Crumb>
   <div className="cx-card profile">
-   <span className="photo" aria-hidden="true">{(s.givenName[0]??"")+(s.familyName[0]??"")}</span>
+   <span className="photo"><StaffFace picture={photo.picture} name={name} initials={initialsOf(s.givenName,s.familyName)}/></span>
    <div className="who360"><h1>{name}</h1><p><b>{t("Staff ID","Matricule")} {idOf(s)}</b></p><p>{job} · {deptName}</p>
     <p>{contacts?.workPhone||contacts?.personalPhone||"—"} &nbsp; {contacts?.workEmail||contacts?.personalEmail||"—"}</p>
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
@@ -250,6 +254,7 @@ export function StaffFile({id}:{id:string}){
     {keeper&&<Btn kind="p" label={t("Edit details","Modifier les informations")} icon={Pencil} onClick={()=>setEditing(true)} disabled={profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
     {!keeper&&(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))} disabled={staffAdmin&&!own&&profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,own,onDone:reload}))}/>}
+    {(photo.view?.mayChange||photoWaits)&&<Btn label={photoWaits?t("Photo to confirm","Photo à confirmer"):t("Photo","Photo")} icon={Camera} onClick={()=>setPhotoOpen(x=>!x)}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
     {gradeDecider&&!own&&proposal&&<>
@@ -264,6 +269,7 @@ export function StaffFile({id}:{id:string}){
     {keeper&&<RemoveStaffRecord staffId={s.id} name={name} number={idOf(s)} onExit={s.status!=="TERMINATED"?exit:undefined} onChanged={reload}/>}
    </div>
   </div>
+  {photoOpen&&<div className="cx-card"><StaffPhotoEditor staffId={own?null:s.id} lang={lang} given={s.givenName} family={s.familyName}/></div>}
   {keeper&&editing&&<EditStaffDetails open onClose={()=>setEditing(false)} staff={s} profile={prof.data?.profile??null} credentials={prof.data?.credentials??[]}
    shown={{number:idOf(s),job,department:deptName,status:st.l[lang==="fr"?1:0],grade:s.grade?.grade??null}} onSaved={reload}/>}
   <div className="ptabs" role="tablist" aria-label={t("Staff file","Dossier")}>

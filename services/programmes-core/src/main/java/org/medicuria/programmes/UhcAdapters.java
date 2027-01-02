@@ -96,7 +96,7 @@ public class UhcAdapters {
    var r=db.one("SELECT * FROM "+S+"uhc_adapters WHERE id=? FOR UPDATE",id);
    at(r,d.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if(yes){
     if("REAL".equals(r.get("mode"))&&realAuthorization.isBlank())throw new Violation("real_data_not_authorized");
     for(String k:List.of("secretRef","certificateRef"))if(r.get(k)!=null&&!secrets.isSet(a.facility(),(String)r.get(k)))throw new Violation("secret_not_set",List.of(k));

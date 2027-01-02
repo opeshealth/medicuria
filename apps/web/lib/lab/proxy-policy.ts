@@ -59,6 +59,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),
  new RegExp("^reports/"+U+"/(amendments|acknowledge)$"),
  new RegExp("^qc-runs$"),
+ new RegExp("^qc-levels/retire$"),
  new RegExp("^analyzers$"),
  new RegExp("^analyzers/"+U+"/(fault|service|return)$"),
  new RegExp("^lab-settings$"),

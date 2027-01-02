@@ -111,7 +111,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
    for(const k of dirty17){
     const io=SETTINGS_17[k],view=v17(k);if(!io||!view)continue;
     const res=await io.propose(d17[k],why.trim(),view);
-    if(!res.ok){setMsg((lang==="fr"?"Refusé : ":"Refused: ")+res.error);await s17.load();return;}
+    if(!res.ok){setMsg(refusedMessage(lang==="fr"?"Refusé : ":"Refused: ",res.error,lang));await s17.load();return;}
    }
    setD17({});
    for(const k of dirty){
@@ -177,7 +177,7 @@ function DrawnSettingProposals({lang,data,load,labelOf}:{lang:Lang;data:Record<s
  return <section className="cx-card su-panel" aria-labelledby="reg-proposals"><header><h2 id="reg-proposals">{w.title}</h2></header>
   {msg&&<p role="status" className="note">{msg}</p>}
   {!rows.length?<p className="note">{w.none}</p>
-   :<div className="list-rows-wrap"><table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th/></tr></thead><tbody>
+   :<div className="list-rows-wrap"><table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>
     {rows.map(({k,p,canEdit})=><tr key={p.proposalId}><td>{labelOf(k)}</td><td className="tabular">{shown(k,p.value)}</td><td>{p.reason??"—"}</td>
      <td className="tabular">{p.proposedBy.slice(0,8).toUpperCase()}</td><td>{w.states[p.status]??p.status}</td>
      <td>{p.status==="PROPOSED"&&canEdit&&<div className="cx-row">
@@ -239,7 +239,7 @@ function BloodSettingProposals({lang,m15}:{lang:Lang;m15:ReturnType<typeof useM1
   {msg&&<p role="status" className="note">{msg}</p>}
   {data===undefined?<p className="note">…</p>:data===null?<p className="note" role="alert">{w.unread} <button type="button" className="button-secondary b" onClick={()=>void load()}>{w.retry}</button></p>
    :!data.proposals.length?<p className="note">{w.none}</p>
-   :<div className="list-rows-wrap"><table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th/></tr></thead><tbody>
+   :<div className="list-rows-wrap"><table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>
     {data.proposals.map(p=><tr key={p.proposalId}><td>{label(p.key)}</td><td className="tabular">{said(p)??(typeof p.value==="object"?JSON.stringify(p.value):String(p.value))}</td><td>{p.reason??"—"}</td>
      <td className="tabular">{p.proposedBy.slice(0,8).toUpperCase()}</td><td>{w.states[p.status]??p.status}</td>
      <td>{p.status==="PROPOSED"&&data.canEdit&&<div className="cx-row">

@@ -4,7 +4,7 @@ import {RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {choicesIn,type Choice,type ChoicesFrom} from "../../lib/facility-configuration/setting-choices";
-import {roleWords} from "../notifications/RoleRoutes";
+import {roleName} from "../../lib/notifications/role-names";
 import type {Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -33,7 +33,7 @@ export function useChoices(from:ChoicesFrom|undefined,locale:Locale):Choices|nul
  },[path,turn]);
  const retry=useCallback(()=>{setRead({state:"loading"});setTurn(n=>n+1);},[]);
  if(!from)return null;
- const word=(code:string)=>from.words==="role"?roleWords(code):from.words==="state"?stateLabel(code,locale):code;
+ const word=(code:string)=>from.words==="role"?roleName(code,locale):from.words==="state"?stateLabel(code,locale):code;
  const found=read.state==="ready"&&read.path===path?choicesIn(read.data,from,locale,word):null;
  const state=read.path!==path?"loading":read.state==="ready"&&!found?"failed":read.state,options=found??[];
  const say=(value:string)=>value===""?(locale==="fr"?from.emptyFr:from.emptyEn)??t.none:options.find(o=>o.value===value)?.label??(from.words?word(value):state==="loading"?t.loading:state==="ready"?t.gone:t.noName);

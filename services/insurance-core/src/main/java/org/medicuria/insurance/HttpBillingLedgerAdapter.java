@@ -96,6 +96,11 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   if(claimId==null||commandId==null||currency==null||paymentRef==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
   return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef,"encounterRef",encounterRef.toString(),"payerRef",payerRef),commandId);
  }
+ /** As {@link #settleClaim}, for a claim that names the patient and the visit as written on the bill. */
+ @Override public String settleVisit(UUID cell,UUID facility,UUID claimId,UUID patientRef,String visitCode,String payerRef,long amountMinor,String currency,String paymentRef,UUID commandId){
+  if(claimId==null||commandId==null||currency==null||paymentRef==null||patientRef==null||visitCode==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
+  return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef,"patientRef",patientRef.toString(),"visitCode",visitCode,"payerRef",payerRef),commandId);
+ }
  /** Tells billing which part of the visit the insurer is asked to pay. Returns the amount billing really allocated, in minor units. */
  @Override public long shareClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,UUID commandId){
   if(claimId==null||commandId==null||currency==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");

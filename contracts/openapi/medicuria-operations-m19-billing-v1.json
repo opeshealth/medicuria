@@ -5230,7 +5230,9 @@
          "currency": {},
          "paymentRef": {},
          "encounterRef": {},
-         "payerRef": {}
+         "payerRef": {},
+         "patientRef": {},
+         "visitCode": {}
         },
         "additionalProperties": false
        }
@@ -5260,7 +5262,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "The insurer paid amountMinor of the claim. Shares above it go back to the patient's bill (or are written off with a credit note: setting claim_refused_part_written_off); shares below it are completed on the issued invoices of encounterRef for payerRef. 409 settlement_amount_mismatch when they cannot be completed, 404 claim_allocation_not_found when nothing can carry it."
+    "description": "The insurer paid amountMinor of the claim. Shares above it go back to the patient's bill (or are written off with a credit note: setting claim_refused_part_written_off); shares below it are completed on the issued invoices of encounterRef for payerRef. 409 settlement_amount_mismatch when they cannot be completed, 404 claim_allocation_not_found when nothing can carry it. patientRef with visitCode: a claim of the insurance desk names the patient and the first eight characters of the visit as the bill shows them, in place of encounterRef; 409 claim_visit_not_found when they do not name exactly one visit of that patient."
    }
   },
   "/api/v1/operations/M19/billing/ledger/encounters/{encounterRef}/charges": {
@@ -10405,6 +10407,58 @@
    }
   },
   "/api/v1/operations/M19/billing/deposits/{id}/applications": {
+   "get": {
+    "operationId": "DepositApi_get_deposits_id_applications",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.uses",
+    "x-required-permission": "m19:read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "The bills this deposit was used on, newest first, 200 at most. Each: applicationId, invoiceId, invoiceNumber, invoiceStatus, amountMinor, currency, appliedAt, and releasedAt with reason when that use was taken off again. An unknown deposit gives an empty list."
+   },
    "post": {
     "operationId": "DepositApi_post_deposits_id_applications",
     "tags": [
@@ -10481,6 +10535,84 @@
      }
     },
     "description": "Applies part or all of what a deposit still holds to an ISSUED invoice of the same folio: Dr PATIENT_DEPOSITS, Cr PATIENT_RECEIVABLE; the invoice paid amount grows and payment clearance counts it. 409 deposit_amount_exceeds_held, deposit_amount_exceeds_due, deposit_invoice_other_folio, invoice_not_issued, currency_mismatch."
+   }
+  },
+  "/api/v1/operations/M19/billing/deposit-applications/{id}/release": {
+   "post": {
+    "operationId": "DepositApi_post_deposit_applications_id_release",
+    "tags": [
+     "DepositApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DepositApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "deposits.release",
+    "x-required-permission": "m19:cashier",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reason": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Takes one use of a deposit off its bill again. Nothing is edited: a release row and its own balanced entry are added (patient receivable debited, patient deposits credited), the bill is owed again and the deposit is free. On a bill that was cancelled before, the bill keeps its figures. No money leaves the hospital: giving the deposit back stays its own request with its own approval. Answer: applicationId, depositId, invoiceId, amountMinor, currency, journalId. 400 invalid_reason: a reason of 1 to 240 characters is required. 404 not_found: no such use of a deposit in this facility. 409 deposit_use_already_released; 409 idempotency_collision: the key was used for another request."
    }
   },
   "/api/v1/operations/M19/billing/deposits/{id}/verification": {
@@ -13746,7 +13878,52 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "Flat journal lines of one currency and period in a fixed order, 5000 at most; truncated is true when more exist."
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/checks": {
+   "get": {
+    "operationId": "LedgerReportApi_get_ledger_checks",
+    "tags": [
+     "LedgerReportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "LedgerReportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "ledger.checks",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "What the books still carry that a person should look at; nothing is changed. depositsOnCancelledBills: bills cancelled while a deposit stayed used on them (applicationId, depositId, depositReceiptNumber, invoiceId, invoiceNumber, patientRef, amountMinor, currency, cancelledAt). entriesOnAnotherDay: entries written by hand that stand on another day than the one the person gave (journalId, entryNumber, label, valueDate, bookDate). Each is {items, truncated}: 200 rows at most, truncated true when more exist."
    }
   },
   "/api/v1/operations/M19/billing/invoices/{id}/allocations/percent": {
