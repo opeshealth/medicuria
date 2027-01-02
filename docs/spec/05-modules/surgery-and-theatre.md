@@ -22,6 +22,7 @@ Books theatre, runs the pre-operative checks, records the procedure and anaesthe
 - The surgeon asks for an operation. Theatre gives a room and a time.
 - A planned operation waits until the patient has paid (`procedures_wait_for_payment`, on). An emergency never waits.
 - The doctor named as surgeon of an operation schedules, starts and cancels it, also without the surgeon's job (`theatre_operating_doctor_runs_case`, on).
+- An emergency booking, an emergency call and a caesarean call are told to the theatre staff on shift. When nobody on shift holds one of the theatre rights, everybody who holds that right is told.
 - An emergency may take a room held for a planned operation (`theatre_emergency_may_displace`, on).
 - The three parts of the WHO safety checklist and the final instrument count are always done. They are not settings. The hospital enters the checklist items; whether every first count comes before the incision is a setting.
 - The team records the operation, the anaesthesia, specimens and implants.

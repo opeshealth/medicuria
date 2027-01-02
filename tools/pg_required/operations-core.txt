@@ -106,3 +106,4 @@ SwitchOffSecondPersonPgTest
 PaymentOverBillsPgTest
 DepartmentStockPgTest
 OpeningStockPgTest
+MoneyAtTheSameTimePgTest

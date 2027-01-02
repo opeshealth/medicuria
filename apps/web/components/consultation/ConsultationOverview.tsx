@@ -1135,7 +1135,7 @@ export default function ConsultationOverview({
    <div className="cvw-section">
     <h3 className="cvw-h"><Stethoscope aria-hidden="true"/>{t.diagnoses}</h3>
     {dxStatus!=="ready"?notReady(dxStatus):activeDx.length===0?nothing(t.noDiagnoses):
-     <div className="cvw-table-wrap"><table className="cvw-table">
+     <div className="cvw-table-wrap"><table className="cvw-table list-look">
       <thead><tr><th scope="col">{t.dxCode}</th><th scope="col">{t.dxDisplay}</th><th scope="col">{t.dxCertainty}</th><th scope="col">{t.dxRole}</th></tr></thead>
       <tbody>{activeDx.map(d=><tr key={d.diagnosisId||d.code}>
        <td data-label={t.dxCode}>{d.code||"—"}</td><td data-label={t.dxDisplay}>{d.display}</td><td data-label={t.dxCertainty}>{d.certainty?stateLabel(d.certainty,locale):"—"}</td><td data-label={t.dxRole}>{d.role?stateLabel(d.role,locale):"—"}</td>
@@ -1168,7 +1168,7 @@ export default function ConsultationOverview({
     {inMenu("M13-S01")&&<PatientTaskLink screen="M13-S01" patient={patientId} encounter={encounterId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openPharmacy}</PatientTaskLink>}
    </div>
    {medStatus!=="ready"?notReady(medStatus):medOrders.length===0?nothing(t.noMeds):
-    <div className="cvw-table-wrap"><table className="cvw-table">
+    <div className="cvw-table-wrap"><table className="cvw-table list-look">
      <thead><tr><th scope="col">{t.colMed}</th><th scope="col">{t.colDose}</th><th scope="col">{t.colOrderStatus}</th><th scope="col">{t.colDispense}</th><th scope="col">{t.colHandover}</th><th scope="col">{t.colOpen}</th></tr></thead>
      <tbody>{medOrders.map(o=>{
       const history=dispenses[o.orderId];
@@ -1226,7 +1226,7 @@ export default function ConsultationOverview({
        {(labEntered[ord.orderId]??0)>0&&<p><Badge tone="warning">{t.enteredWaiting}</Badge></p>}
        {ord.unreleased&&!!resList?.length&&<p data-not-released=""><Badge tone="warning">{NOT_RELEASED[locale]}</Badge></p>}
        {!resList?.length?<p className="cvw-muted">{resList===undefined?t.detailNotLoaded:resList===null?t.detailsUnavailable:t.noResults}</p>:
-        <div className="cvw-table-wrap"><table className="cvw-table">
+        <div className="cvw-table-wrap"><table className="cvw-table list-look">
          <thead><tr><th scope="col">{t.colTests}</th><th scope="col">{t.colAnalyte}</th><th scope="col">{t.colValue}</th><th scope="col">{t.colUnit}</th><th scope="col">{t.colInterp}</th></tr></thead>
          <tbody>{resList.map(r=><tr key={r.resultId||`${r.testCode}-${r.analyteCode}`}>
           <td data-label={t.colTests}>{r.outside?t.outsideLab+" "+r.outside:r.testCode?testLabel(r.testCode,testNames):"—"}</td>
@@ -1245,7 +1245,7 @@ export default function ConsultationOverview({
      {inMenu("M12-S01")&&<PatientTaskLink screen="M12-S01" patient={patientId} encounter={encounterId} className="cvw-secondary cvw-noprint"><ScanLine aria-hidden="true"/>{t.openImaging}</PatientTaskLink>}
     </div>
     {imgStatus!=="ready"?notReady(imgStatus):imgRequests.length===0&&imgResults.length===0?nothing(t.noImg):
-     <div className="cvw-table-wrap"><table className="cvw-table">
+     <div className="cvw-table-wrap"><table className="cvw-table list-look">
       <thead><tr><th scope="col">{t.colAccession}</th><th scope="col">{t.visit}</th><th scope="col">{t.colProcedure}</th><th scope="col">{t.colModality}</th><th scope="col">{t.colLifecycle}</th><th scope="col">{t.colFinding}</th></tr></thead>
       <tbody>
        {imgRequests.map(req=>{
@@ -1289,7 +1289,7 @@ export default function ConsultationOverview({
    <div className="cvw-section">
     <h3 className="cvw-h"><History aria-hidden="true"/>{t.visitsTitle}</h3><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay({kind:"record"})}>{t.openRecord}</button>
     {visitStatus!=="ready"?notReady(visitStatus):visits.length===0?nothing(t.noVisits):
-     <div className="cvw-table-wrap"><table className="cvw-table">
+     <div className="cvw-table-wrap"><table className="cvw-table list-look">
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.visit}</th><th scope="col">{t.status}</th><th scope="col"><span className="visually-hidden">{t.viewVisit}</span></th></tr></thead>
       <tbody>{visits.map(v=><tr key={v.encounterId}>
        <td data-label={t.colWhen}>{v.startedAt?showTime(v.startedAt):v.updatedAt?showTime(v.updatedAt):"—"}</td>
@@ -1304,7 +1304,7 @@ export default function ConsultationOverview({
    <div className="cvw-section">
     <h3 className="cvw-h"><Send aria-hidden="true"/>{t.refTitle}</h3>
     {refStatus!=="ready"?notReady(refStatus):referrals.length===0?nothing(t.noRefs):
-     <div className="cvw-table-wrap"><table className="cvw-table">
+     <div className="cvw-table-wrap"><table className="cvw-table list-look">
       <thead><tr><th scope="col">{t.colUrgency}</th><th scope="col">{t.status}</th><th scope="col">{t.colSide}</th><th scope="col">{t.colUpdated}</th></tr></thead>
       <tbody>{referrals.map(r=><tr key={r.id}>
        <td data-label={t.colUrgency}><Badge tone={badgeTone(r.urgency)}>{stateLabel(r.urgency,locale)}</Badge></td>
@@ -1321,7 +1321,7 @@ export default function ConsultationOverview({
     {followUpStatus==="unavailable"&&notReady(followUpStatus)}
     {followUps.length>0&&<ul className="cv1-lines" data-follow-ups="">{followUps.map(f=><li key={f.id}>{t.followShort}: <strong>{showDate(f.due,locale)}</strong>{f.reason?" · "+f.reason:""}</li>)}</ul>}
     {apptStatus!=="ready"?notReady(apptStatus):appointments.length===0?(followUps.length?null:nothing(t.noAppts)):
-     <div className="cvw-table-wrap"><table className="cvw-table">
+     <div className="cvw-table-wrap"><table className="cvw-table list-look">
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.colResource}</th><th scope="col">{t.status}</th></tr></thead>
       <tbody>{appointments.map(a=><tr key={a.id}>
        <td data-label={t.colWhen}>{a.startsAt?showTime(a.startsAt):"—"}</td>

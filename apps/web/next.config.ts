@@ -56,5 +56,9 @@ function buildSecurityHeaders(env:HeaderEnv):{key:string;value:string}[]{
  return [{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},{key:"X-Frame-Options",value:"SAMEORIGIN"},{key:"Strict-Transport-Security",value:"max-age=31536000"},{key:"Permissions-Policy",value:"camera=(self), microphone=(self), geolocation=()"},{key:"Content-Security-Policy",value:policy}];
 }
 const securityHeaders=buildSecurityHeaders(process.env);
-const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:process.env.MEDICURIA_TYPES_CHECKED==='1'},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders}],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites,...renamedApiRewrites],afterFiles:[],fallback:[]})};
+// The text font (350 KB) and the pictures of the sign-in page. Next lets a browser keep files of public/ for no time at all, so every page load asked
+// for the font again. Their names carry no build number: a new version of one of them gets a new file name.
+const LONG_KEPT=["/fonts/:path*","/login/:figure(figure-[a-z]+\\.webp)"];
+const keepFiles=LONG_KEPT.map(source=>({source,headers:[{key:"Cache-Control",value:"public, max-age=2592000"}]}));
+const nextConfig: NextConfig={allowedDevOrigins:['127.0.0.1','localhost'],transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,typescript:{ignoreBuildErrors:process.env.MEDICURIA_TYPES_CHECKED==='1'},images:{unoptimized:true},serverExternalPackages:['pg'],poweredByHeader:false,headers:async()=>[{source:"/:path*",headers:securityHeaders},...keepFiles],rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites,...renamedApiRewrites],afterFiles:[],fallback:[]})};
 export default nextConfig;

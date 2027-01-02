@@ -85,6 +85,12 @@ Other pages in the menus: Arrival queue, Scanning queue, Reporting queue, Schedu
 
 How settings work: [configuration](../04-configuration.md).
 
+Never a setting (V1690, the database checks it too):
+
+- An order the radiologist sent back waits for the doctor who asked. Until the doctor sends it again it is not booked, checked in or scanned, and it is on no list of scans to do.
+- Safety answers held for the radiologist, or refused, are cleared by the review only, never by asking the patient again.
+- A possible pregnancy at arrival goes ahead with a written reason, from the scan room or from the doctor who asked. Ultrasound needs none.
+
 ## Connections
 
 - Service: clinical-core. Contract: 1 file, 47 operations.

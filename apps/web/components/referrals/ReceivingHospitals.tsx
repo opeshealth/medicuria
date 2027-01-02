@@ -63,9 +63,9 @@ export function HospitalField({id,label,lang,value,onChange,known=[],error:shown
  const add=()=>{const body=hospitalBody(form);if(!body){setError(t.check);return;}void save("hospital-add",body);};
  return <div className="field">
   {list.length>0&&<><label htmlFor={id}>{label}</label>
-   <select id={id} value={value} aria-invalid={shownError?true:undefined} onChange={e=>{const h=list.find(x=>x.id===e.target.value);onChange(h?.id??"",h?hospitalName(h):"");}}>
+   <select id={id} value={value} aria-invalid={shownError?true:undefined} aria-describedby={shownError?id+"-said":undefined} onChange={e=>{const h=list.find(x=>x.id===e.target.value);onChange(h?.id??"",h?hospitalName(h):"");}}>
     <option value="">{t.choose}</option>{list.map(h=><option key={h.id} value={h.id}>{hospitalName(h)+(h.phone?" · "+h.phone:"")}</option>)}</select></>}
-  {shownError&&<span className="field-error" role="alert">{shownError}</span>}
+  {shownError&&<span id={id+"-said"} className="field-error" role="alert">{shownError}</span>}
   {!write&&read.phase!=="reading"&&<button type="button" className="button-secondary" onClick={()=>setAdding(true)}><Plus aria-hidden="true"/>{t.other}</button>}
   {write&&<fieldset disabled={busy}><legend>{list.length>0?t.other:label}</legend>
    {read.phase!=="ready"&&<p className="field-hint" role="status">{t.unread}</p>}

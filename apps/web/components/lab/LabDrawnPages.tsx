@@ -482,7 +482,7 @@ function Results({t}:{t:LabPageText}){
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
- const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();const may=useLabRights(),mayOrderTests=useMayOrderLab();
+ const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();const may=useLabRights(true),mayOrderTests=useMayOrderLab();
  const escalate=async()=>{
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}

@@ -31,7 +31,7 @@ public class BillingService implements BillingLedgerPort {
   return LedgerSpan.of(from,to,zones.apply(a.cell(),a.facility()).orElse(java.time.ZoneOffset.UTC));
  }
 
- static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
+ static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\","+BillingCore.customer("a")+"a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
   "i.paid_minor AS \"paidMinor\",i.payer_allocated_minor AS \"payerAllocatedMinor\",i.payer_settled_minor AS \"payerSettledMinor\",i.due_date AS \"dueDate\",i.bill_to_payer_ref AS \"billToPayerRef\","+
   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS \"patientDueMinor\",i.credited_minor AS \"creditedMinor\",i.dispute_open AS \"disputeOpen\",i.version,"+
@@ -106,7 +106,7 @@ public class BillingService implements BillingLedgerPort {
  /** The same list, one page at a time; {@code q} finds an invoice number, a whole visit or stay reference (a part would match almost any short number), or the patient's name as billing keeps it. */
  public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,String q,int offset,int limit){
   a.require("m19:read");page(offset,limit);String find=search(q);
-  return core.scoped(a,()->searched(a,"ACCOUNTS",find,core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
+  return core.scoped(a,()->searched(a,"ACCOUNTS",find,core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\","+BillingCore.customer("a")+"a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('POSTED','INVOICED')) AS \"chargedMinor\" "+
    "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) "+
    "AND (?::text IS NULL OR ? IN(a.encounter_ref::text,a.visit_ref::text) OR "+PATIENT_NAMED+
@@ -122,6 +122,7 @@ public class BillingService implements BillingLedgerPort {
    // Same field names as the account list: screens read these, not the column names.
    acc.put("accountId",acc.get("account_id"));acc.put("patientRef",acc.get("patient_ref"));
    acc.put("encounterRef",acc.get("encounter_ref"));acc.put("visitRef",acc.get("visit_ref"));
+   acc.put("accountKind",acc.get("account_kind"));acc.put("customerName",acc.get("customer_name"));acc.put("customerPhone",acc.get("customer_phone"));acc.remove("sale_request_hash");
    acc.put("charges",charges(a,accountId));
    acc.put("invoices",core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND i.account_id=? ORDER BY i.drafted_at",a.cell(),a.facility(),accountId));
    return acc;
@@ -258,7 +259,7 @@ public class BillingService implements BillingLedgerPort {
  /** Discount requests waiting for a decision, oldest first, with whether the caller asked or recorded the charge, and whether the hospital lets that same person decide. */
  public List<Map<String,Object>> pendingDiscounts(OperationWorkflow.Actor a){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.charge_code AS \"chargeCode\",c.description,c.quantity,c.currency,"+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\","+BillingCore.customer("ac")+"c.charge_code AS \"chargeCode\",c.description,c.quantity,c.currency,"+
    "c.unit_price_minor AS \"unitPriceMinor\",c.discount_requested_minor AS \"discountRequestedMinor\",c.discount_request_basis AS \"discountRequestBasis\",c.discount_requested_at AS \"requestedAt\",c.discount_requested_by AS \"requestedBy\",c.version,"+
    "(c.discount_requested_by=?) AS \"requestedByMe\",(c.created_by=?) AS \"capturedByMe\",(medicuria_operations.hospital_setting(c.cell_id,c.facility_id,'M19','discount_needs_second_person',1)=0) AS \"ownDecisionAllowed\" "+
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
@@ -383,7 +384,10 @@ public class BillingService implements BillingLedgerPort {
    p.put("invoiceNumber",number);p.put("accountId",inv.get("account_id").toString());p.put("currency",inv.get("currency").toString());
    p.put("totalMinor",inv.get("total_minor"));
    Map<String,Object> acc=account(a,(UUID)inv.get("account_id"),false);
-   p.put("patientRef",acc.get("patient_ref").toString());if(acc.get("encounter_ref")!=null)p.put("encounterRef",acc.get("encounter_ref").toString());
+   // The bill of a counter sale names its sale, never a patient (V1900).
+   if(sale(acc)){p.put("accountKind",CounterSaleService.KIND);p.put("saleId",acc.get("patient_ref").toString());}
+   else p.put("patientRef",acc.get("patient_ref").toString());
+   if(acc.get("encounter_ref")!=null)p.put("encounterRef",acc.get("encounter_ref").toString());
    core.event(c,"INVOICE",invoiceId,"ISSUED","DRAFT","ISSUED","m19.invoice.issued",p);
    if(alone)core.event(c,"INVOICE",invoiceId,"INVOICE_ISSUED_WITHOUT_SECOND_PERSON","DRAFT","ISSUED",null,Map.of("invoiceNumber",number));
    return Map.of("invoiceId",invoiceId.toString(),"status","ISSUED","invoiceNumber",number,"version",((Number)inv.get("version")).longValue()+1);
@@ -471,16 +475,48 @@ public class BillingService implements BillingLedgerPort {
    Map<String,Object> inv=lockInvoice(a,invoiceId);expectVersion(inv,b);
    String st=(String)inv.get("status");
    if(!st.equals("DRAFT")&&!st.equals("ISSUED"))throw BillingException.conflict("invalid_state");
+   boolean sale=sale(account(a,(UUID)inv.get("account_id"),false));
+   if(sale){
+    MoneyHands.require(core,a,MoneyHands.SALE_CANCEL);
+    if(CounterSaleService.secondPerson(core,a))throw BillingException.conflict(CounterSaleService.CANCEL_NEEDS_SECOND);
+   }
    long busy=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
     Long.class,a.cell(),a.facility(),invoiceId)
     +core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('ALLOCATED','SETTLED')",Long.class,a.cell(),a.facility(),invoiceId);
-   if(busy>0)throw BillingException.conflict("invoice_has_settlement_activity");
+   noUsedDeposit(a,invoiceId);
+   if(busy>0||((Number)inv.get("credited_minor")).longValue()>0)throw BillingException.conflict("invoice_has_settlement_activity");
    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='POSTED',invoice_id=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status='INVOICED'",a.cell(),a.facility(),invoiceId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='CANCELLED',cancelled_by=?,cancelled_at=clock_timestamp(),cancel_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
     a.actor(),b.text("reason",240),a.cell(),a.facility(),invoiceId);
    core.event(c,"INVOICE",invoiceId,"CANCELLED",st,"CANCELLED","m19.invoice.cancelled",Map.of("accountId",inv.get("account_id").toString()));
+   if(sale)endSale(c,(UUID)inv.get("account_id"),b.text("reason",240));
    return Map.of("invoiceId",invoiceId.toString(),"status","CANCELLED");
   });
+ }
+ /** Is this account the bill of a pharmacy counter sale (V1900), and not a patient's? */
+ private static boolean sale(Map<String,Object> account){return CounterSaleService.KIND.equals(account.get("account_kind"));}
+ private long salePayments(OperationWorkflow.Actor a,UUID invoice,String states){
+  return core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN("+states+")",Long.class,a.cell(),a.facility(),invoice);
+ }
+ /**
+  * Ends a counter sale that can no longer be cancelled because money came and went or a credit note stands on it: the service takes the rest off the bill
+  * and the audit names the person who decided it. The caller has checked that nothing is paid and that this person may.
+  */
+ void creditRestOfSale(Cmd c,Map<String,Object> inv,String reason){
+  OperationWorkflow.Actor a=c.actor();UUID invoice=(UUID)inv.get("invoice_id");
+  creditNote(new Cmd(new OperationWorkflow.Actor(ChargeCaptureService.CAPTURE_PRINCIPAL,a.cell(),a.facility(),Set.of("m19:cancel_invoice")),payableId(c,"sale-credit|"+invoice)),invoice,
+   Map.of("amountMinor",((Number)inv.get("total_minor")).longValue()-((Number)inv.get("credited_minor")).longValue(),"reason",reason));
+  core.event(c,"ACCOUNT",(UUID)inv.get("account_id"),"COUNTER_SALE_CANCELLED","OPEN","OPEN",null,Map.of("invoiceId",invoice.toString(),"reason",reason));
+ }
+ /**
+  * A cancelled counter sale is over: nobody comes back to pay it. Its charges, back to POSTED, are reversed in the books by the person who cancelled and
+  * the account is closed, in the same transaction. Otherwise the cashier would be asked again for a sale that no longer exists.
+  */
+ private void endSale(Cmd c,UUID accountId,String reason){
+  OperationWorkflow.Actor a=c.actor(),hands=new OperationWorkflow.Actor(a.actor(),a.cell(),a.facility(),Set.of("m19:reverse_charge","m19:invoice"));
+  for(UUID charge:core.jdbc.queryForList("SELECT charge_id FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status='POSTED' ORDER BY created_at,charge_id",UUID.class,a.cell(),a.facility(),accountId))
+   reverseCharge(new Cmd(hands,payableId(c,"sale-reverse|"+charge)),charge,Map.of("reason",reason));
+  closeAccount(new Cmd(hands,payableId(c,"sale-close")),accountId);
  }
  /** Re-evaluates settlement after paid/payer-settled changed: SETTLED when fully covered, back to ISSUED if a refund reopened it. */
  void reconcile(Cmd c,UUID invoiceId){
@@ -958,7 +994,7 @@ public class BillingService implements BillingLedgerPort {
    if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
    long amount=b.minor("amountMinor");
    if(amount<=0)throw BillingException.bad("invalid_amountMinor");
-   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue();
+   long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-pending(a,invoiceId);
    if(amount>due)throw BillingException.conflict("credit_note_exceeds_balance");
    List<Map<String,Object>> lines=core.jdbc.queryForList("SELECT l.*,c.charge_code FROM medicuria_operations.m19_invoice_lines l "+
     "JOIN medicuria_operations.m19_charges c ON c.cell_id=l.cell_id AND c.facility_id=l.facility_id AND c.charge_id=l.charge_id "+
@@ -1004,12 +1040,19 @@ public class BillingService implements BillingLedgerPort {
   return core.scoped(a,()->core.jdbc.queryForList("SELECT credit_note_id AS \"creditNoteId\",invoice_id AS \"invoiceId\",credit_note_number AS \"creditNoteNumber\",amount_minor AS \"amountMinor\",currency,reason,net_minor AS \"netMinor\",tax_minor AS \"taxMinor\",journal_id AS \"journalId\",credited_by AS \"creditedBy\",credited_at AS \"creditedAt\" "+
    "FROM medicuria_operations.m19_credit_notes WHERE cell_id=? AND facility_id=? AND (?::uuid IS NULL OR invoice_id=?) ORDER BY credited_at DESC,credit_note_number DESC LIMIT 200",a.cell(),a.facility(),invoiceId,invoiceId));
  }
- /** Cancellation request (V516): a reason is required; one open request per invoice. Decided by {@link #decideCancellation}. */
+ /**
+  * Cancellation request (V516): a reason is required; one open request per invoice. Decided by {@link #decideCancellation}. Needs m19:cancel_invoice; for
+  * the bill of a counter sale the jobs picked in counter_sale_cancel_by may ask as well, so the pharmacy counter asks for its own sale.
+  */
  public Map<String,Object> requestCancellation(Cmd c,UUID invoiceId,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:cancel_invoice");
+  OperationWorkflow.Actor a=c.actor();CounterSaleService.require(a,"m19:cancel_invoice","m19:counter_sale","m19:cashier","m19:finance_manager","m19:cash_bank_read");
   Body b=Body.of(raw,"reason");
   return core.command(c,BillingCore.fingerprint("invoice.cancellation.request","id",invoiceId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> inv=lockInvoice(a,invoiceId);
+   if(!a.permissions().contains("m19:cancel_invoice")){
+    if(!sale(account(a,(UUID)inv.get("account_id"),false)))a.require("m19:cancel_invoice");
+    MoneyHands.require(core,a,MoneyHands.SALE_CANCEL);
+   }
    if(!List.of("DRAFT","ISSUED").contains(inv.get("status")))throw BillingException.conflict("invalid_state");
    UUID id=UUID.randomUUID();
    try{
@@ -1036,6 +1079,9 @@ public class BillingService implements BillingLedgerPort {
    expectVersion(r,b);
    if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
    boolean alone=core.alone(a,"invoice_cancellation_needs_second_person",r.get("requested_by"),"maker_checker_violation");
+   boolean sale=sale(account(a,(UUID)r.get("account_id"),false));
+   // A counter sale has its own setting: where it asks for two people, the one for other invoices does not lift it.
+   if(alone&&sale&&CounterSaleService.secondPerson(core,a))throw BillingException.denied("maker_checker_violation");
    String next=decision.equals("APPROVE")?"APPROVED":"REJECTED";
    String note=b.optText("note",240);
    if(decision.equals("REJECT")&&note==null)throw BillingException.bad("reason_required");
@@ -1044,14 +1090,25 @@ public class BillingService implements BillingLedgerPort {
     Map<String,Object> inv=lockInvoice(a,invoiceId);
     String st=(String)inv.get("status");
     if(!st.equals("DRAFT")&&!st.equals("ISSUED"))throw BillingException.conflict("invalid_state");
-    long busy=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
+    boolean givenBack=false;
+    if(sale){
+     // Money still held, or under way, is a refund first. A sale on which money came and went cannot be cancelled: the rest is taken off by a credit note.
+     if(((Number)inv.get("paid_minor")).longValue()>0||salePayments(a,invoiceId,"'INITIATED','UNKNOWN_PENDING_LOOKUP'")>0)throw BillingException.conflict("counter_sale_paid");
+     givenBack=((Number)inv.get("credited_minor")).longValue()>0||salePayments(a,invoiceId,"'CONFIRMED'")>0;
+    }
+    long busy=givenBack?0:core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP','CONFIRMED')",
      Long.class,a.cell(),a.facility(),invoiceId)
      +core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('ALLOCATED','SETTLED')",Long.class,a.cell(),a.facility(),invoiceId);
-    if(busy>0)throw BillingException.conflict("invoice_has_settlement_activity");
+    if(!givenBack)noUsedDeposit(a,invoiceId);
+    if(busy>0||!givenBack&&((Number)inv.get("credited_minor")).longValue()>0)throw BillingException.conflict("invoice_has_settlement_activity");
+    if(givenBack)creditRestOfSale(c,inv,(String)r.get("reason"));
+    else{
     core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='POSTED',invoice_id=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status='INVOICED'",a.cell(),a.facility(),invoiceId);
     core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET status='CANCELLED',cancelled_by=?,cancelled_at=clock_timestamp(),cancel_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
      a.actor(),r.get("reason"),a.cell(),a.facility(),invoiceId);
     core.event(c,"INVOICE",invoiceId,"CANCELLED",st,"CANCELLED","m19.invoice.cancelled",Map.of("accountId",r.get("account_id").toString(),"cancellationRequestId",requestId.toString()));
+    if(sale)endSale(c,(UUID)inv.get("account_id"),(String)r.get("reason"));
+    }
    }
    core.jdbc.update("UPDATE medicuria_operations.m19_cancellation_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_id=?",
     next,a.actor(),note,a.cell(),a.facility(),requestId);
@@ -1067,7 +1124,7 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> cancellationRequests(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED").contains(status))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","invoice_cancellation_needs_second_person")+"r.decided_by AS \"decidedBy\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT r.request_id AS \"requestId\",r.invoice_id AS \"invoiceId\",r.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\","+BillingCore.customer("ac")+"r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\",r.version,(r.requested_by=?) AS \"requestedByMe\","+"("+BillingCore.cancelAlone("r")+") AS \"ownDecisionAllowed\","+"r.decided_by AS \"decidedBy\" "+
    "FROM medicuria_operations.m19_cancellation_requests r JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id "+
    "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }
@@ -1156,6 +1213,11 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ helpers shared with the cashier service
+ /** A bill that still holds money of a deposit is not cancelled: the deposit is taken off it first (DepositService.release), and is then free again. */
+ private void noUsedDeposit(OperationWorkflow.Actor a,UUID invoiceId){
+  if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_deposit_applications x WHERE x.cell_id=? AND x.facility_id=? AND x.invoice_id=? AND "+DepositService.LIVE+")",
+   Boolean.class,a.cell(),a.facility(),invoiceId)))throw BillingException.conflict("invoice_has_used_deposit");
+ }
  /** Money of payments started but not yet confirmed or failed. It stays reserved, so the same balance is never collected twice. */
  long pending(OperationWorkflow.Actor a,UUID invoiceId){
   return core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP')",

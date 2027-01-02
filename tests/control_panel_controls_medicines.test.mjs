@@ -24,9 +24,13 @@ const pharmacyAccepts=({key,body,sourceCitation})=>{
  const only=k=>Object.keys(body).length===1&&k in body,codes=body.codes??[];
  const choice={SECOND_CHECK_SCOPE:["CONTROLLED","ALL"],SUBSTITUTION_SECOND_PERSON:["NOT_APPROVED_SUBSTITUTE","ALWAYS","NEVER"],RECIPIENT_NAME_REQUIRED:["CONTROLLED","ALWAYS","NEVER"],RETURN_DEFAULT:["DESTROY","BACK_TO_STOCK"]}[key];
  if(sourceCitation.length<3||sourceCitation.length>400)return false;
- if(["COUNSELLING_BLOCKS_HANDOVER","PARTIAL_REASON_REQUIRED","MEDICINES_WAIT_FOR_PAYMENT","TECHNICIAN_MAY_DISPENSE"].includes(key))return only("required")&&typeof body.required==="boolean";
+ if(["COUNSELLING_BLOCKS_HANDOVER","PARTIAL_REASON_REQUIRED","MEDICINES_WAIT_FOR_PAYMENT","TECHNICIAN_MAY_DISPENSE","COUNTER_SALE_ON","COUNTER_SALE_MARK_SECOND_PERSON","COUNTER_SALE_PAY_FIRST","COUNTER_SALE_NAME_REQUIRED"].includes(key))return only("required")&&typeof body.required==="boolean";
  if(key==="MEDICINE_EXPIRY_WARNING_DAYS")return only("days")&&Number.isInteger(body.days)&&body.days>=1&&body.days<=730;
  if(key==="OPENING_STOCK_EXPIRED_ALLOWED")return only("required")&&typeof body.required==="boolean";
+ // CounterSaleService.settingFits and Jobs.pick: at least one job of the catalogue, each once.
+ if(key==="COUNTER_SALE_MAX_QUANTITY")return only("count")&&Number.isInteger(body.count)&&body.count>=1&&body.count<=1000;
+ if(key==="COUNTER_SALE_EXPIRY_HOURS")return only("count")&&Number.isInteger(body.count)&&body.count>=1&&body.count<=720;
+ if(["COUNTER_SALE_SELLERS","COUNTER_SALE_MARKERS"].includes(key)||key.startsWith("SECOND_PERSON_JOBS_"))return only("codes")&&codes.length>=1&&codes.length<=64&&new Set(codes).size===codes.length&&codes.every(c=>/^JOB_[A-Z0-9_]{1,36}$/.test(c));
  // MedicineOpeningService.settingFits.
  if(key==="OPENING_STOCK_MAX_ROWS")return only("count")&&Number.isInteger(body.count)&&body.count>=1&&body.count<=20000;
  if(key==="OPENING_STOCK_MAX_KB")return only("count")&&Number.isInteger(body.count)&&body.count>=64&&body.count<=8192;
@@ -38,10 +42,13 @@ const pharmacyAccepts=({key,body,sourceCitation})=>{
  return ["PARTIAL_REASONS","NOT_SUPPLIED_REASONS","QUARANTINE_PLACES"].includes(key);
 };
 test("each pharmacy rule sends the one value its service takes, under a key the service knows",()=>{
- const java=read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java");
+ const dir="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",java=["ConfigService","CounterSaleService"].map(f=>read(dir+f+".java")).join("\n"),second=read(dir+"SecondPersonService.java");
  for(const [setting,rule] of Object.entries(m.PHARMACY_RULES)){
-  assert.ok(new RegExp("\\b"+rule.key+"\\b").test(java),rule.key);
-  const value=rule.kind==="places"?["SHELF-A.1"]:rule.standard,made=m.pharmacyProposal(rule,value,EVIDENCE);
+  // The five picks are the prefix and the name of the rule (SecondPersonService).
+  const step=rule.key.startsWith("SECOND_PERSON_JOBS_")?rule.key.slice(19):"";
+  if(step){assert.ok(second.includes('"SECOND_PERSON_JOBS_"')&&new RegExp("\\b"+step+"\\b").test(second),rule.key);assert.deepEqual(rule.standard,[]);assert.ok(rule.empty,"no pick is said in words: "+setting);assert.deepEqual(m.pharmacyProposal(rule,[],EVIDENCE),{bad:"value"});}
+  else assert.ok(new RegExp("\\b"+rule.key+"\\b").test(java),rule.key);
+  const value=rule.kind==="places"?["SHELF-A.1"]:step?["JOB_PHARMACIST"]:rule.standard,made=m.pharmacyProposal(rule,value,EVIDENCE);
   assert.ok(made.body&&pharmacyAccepts(made.body),setting);
   assert.deepEqual(m.ruleValue(rule,made.body.body),value,setting);
  }

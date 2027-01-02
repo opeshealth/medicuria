@@ -128,7 +128,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  }
  async function save(sign:boolean){
   if(busy||under.current)return;
-  if(!encounter){setBad("visit");setToast(t.eVisit);return;}
+  if(!encounter){setBad("visit");setToast(t.eVisit);document.getElementById("ndc-visit")?.focus();return;}
   if(kind==="transfer"){
    if(!extra1.trim()){setBad("x1");setToast(t.eDestination);document.getElementById("ndc-x1")?.focus();return;}
    if(!extra2.trim()){setBad("x2");setToast(t.eReason);document.getElementById("ndc-x2")?.focus();return;}
@@ -174,7 +174,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   <h3><PenLine aria-hidden="true"/>{t[kind]}</h3>
   {visits.phase==="failed"?<p role="alert">{t.loadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.noVisits}</p>:null}
   <div className={styles.field}><label htmlFor="ndc-visit">{t.visit}</label>
-   <select id="ndc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
+   <select id="ndc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} aria-describedby={bad==="visit"?"ndc-said":undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
     <option value="">{t.chooseVisit}</option>
     {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage?stateLabel(v.stage,L):"",v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
    </select></div>
@@ -182,17 +182,17 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
    <input id="ndc-title" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></div>
   {kind==="transfer"&&<>
    <div className={styles.field}><label htmlFor="ndc-x1">{t.destination} *</label>
-    <input id="ndc-x1" maxLength={200} value={extra1} aria-invalid={bad==="x1"||undefined} aria-required="true" onChange={e=>setExtra1(e.target.value)}/></div>
+    <input id="ndc-x1" maxLength={200} value={extra1} aria-invalid={bad==="x1"||undefined} aria-describedby={bad==="x1"?"ndc-said":undefined} aria-required="true" onChange={e=>setExtra1(e.target.value)}/></div>
    <div className={styles.field}><label htmlFor="ndc-x2">{t.reason} *</label>
-    <input id="ndc-x2" maxLength={500} value={extra2} aria-invalid={bad==="x2"||undefined} aria-required="true" onChange={e=>setExtra2(e.target.value)}/></div>
+    <input id="ndc-x2" maxLength={500} value={extra2} aria-invalid={bad==="x2"||undefined} aria-describedby={bad==="x2"?"ndc-said":undefined} aria-required="true" onChange={e=>setExtra2(e.target.value)}/></div>
   </>}
   {kind==="discharge"&&<div className={styles.field}><label htmlFor="ndc-x2">{t.followUp}</label>
    <input id="ndc-x2" maxLength={500} value={extra2} onChange={e=>setExtra2(e.target.value)}/></div>}
   <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ndc-body">{t.body} *</label>
-   <textarea id="ndc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
+   <textarea id="ndc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-describedby={bad==="body"?"ndc-said":undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote&&!toast?<p role="status">{signed?t.signedNote:t.savedDraft}</p>:null}
-  <p role="status" aria-live="polite">{toast}</p>
+  <p id="ndc-said" role="status" aria-live="polite">{toast}</p>
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.close:t.cancel}</button>
    {!savedNote&&<><button type="button" className="button-secondary" disabled={busy&&signing} aria-busy={(busy&&!signing)||undefined} onClick={()=>void save(false)}>{busy&&!signing?turning:<Check aria-hidden="true"/>}{busy&&!signing?t.saving:t.save}</button>

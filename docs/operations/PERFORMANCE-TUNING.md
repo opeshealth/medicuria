@@ -52,6 +52,10 @@ PostgreSQL and staff-signin keep Docker's 1024. No hard memory limits are set: a
 Also: the CA file is read once at start instead of synchronously on every proxied TLS request; hop-by-hop headers are stripped.
 Compression is left to Next.js (`compress` defaults to on, gzip).
 
+The web app itself (`apps/web/next.config.ts`) lets a browser keep `/fonts/*` and the pictures of the sign-in page for 30 days: a changed font or
+picture gets a new file name. The hospital's seal on the sign-in page comes from `/api/public/hospital-seal?v=<mark of the picture>`, kept for a year
+under that mark; a new seal has a new mark and shows within about a minute.
+
 ## Log verbosity and restarts
 
 No DEBUG logging is configured in the compose files; logs are capped at 5 × 20 MB per container (`x-logs`). Restart policy stays

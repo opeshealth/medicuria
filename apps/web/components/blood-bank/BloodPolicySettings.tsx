@@ -23,7 +23,7 @@ const text={
  en:{title:"Blood bank rules",intro:"A new or removed rule changes nothing until an authorised person approves it: another person, unless the hospital chose otherwise in the control panel. Enter values only from the hospital's reviewed transfusion policy.",
   kind:"Rule type",storageCode:"Storage location code",productCode:"Product code",testCode:"Screening test code",acceptedResultCode:"Accepted result code",
   recipientGroupCode:"Recipient group code",unitGroupCode:"Unit group code",crossmatchRequired:"Crossmatch required",crossmatchAcceptedResult:"Accepted crossmatch result",
-  emergency:"Units for an emergency release: add a compatibility rule with the recipient group code GROUP_NOT_KNOWN and no crossmatch, one rule for each product and unit group the hospital allows. Until then no unit can be released before the group is known.",
+  emergency:"Units for an emergency release: add a compatibility rule with “not known” as the recipient group and no crossmatch, one rule for each product and unit group the hospital allows. Until then no unit can be released before the group is known.",
   source:"Policy reference",from:"Valid from",until:"Valid until",propose:"Propose a rule",approve:"Approve",reject:"Reject",note:"Reason for rejecting",revoke:"Propose removal",
   live:"Rules in force",waiting:"Proposals",none:"Nothing yet.",ok:"Saved.",invalid:"Check the values: codes use letters, digits and . _ : / - ; dates in order; a policy reference.",
   needSource:"Enter the policy reference below before proposing a removal.",needNote:"Enter the reason for rejecting first.",
@@ -35,7 +35,7 @@ const text={
  fr:{title:"Règles de la banque de sang",intro:"Une règle ajoutée ou retirée ne change rien avant l’approbation d’une personne autorisée : une autre personne, sauf si l’hôpital en a décidé autrement dans le panneau de contrôle. Saisissez uniquement des valeurs de la politique transfusionnelle revue de l’hôpital.",
   kind:"Type de règle",storageCode:"Code du lieu de stockage",productCode:"Code du produit",testCode:"Code du test de dépistage",acceptedResultCode:"Code du résultat accepté",
   recipientGroupCode:"Code du groupe du receveur",unitGroupCode:"Code du groupe de l’unité",crossmatchRequired:"Épreuve de compatibilité requise",crossmatchAcceptedResult:"Résultat de compatibilité accepté",
-  emergency:"Poches pour une délivrance en urgence vitale : ajoutez une règle de compatibilité avec le code de groupe du receveur GROUP_NOT_KNOWN, sans épreuve de compatibilité, une règle pour chaque produit et groupe de poche que l’hôpital autorise. Avant cela, aucune poche ne peut être délivrée sans groupe connu.",
+  emergency:"Poches pour une délivrance en urgence vitale : ajoutez une règle de compatibilité avec « inconnu » comme groupe du receveur, sans épreuve de compatibilité, une règle pour chaque produit et groupe de poche que l’hôpital autorise. Avant cela, aucune poche ne peut être délivrée sans groupe connu.",
   source:"Référence de la politique",from:"Valide à partir du",until:"Valide jusqu’au",propose:"Proposer une règle",approve:"Approuver",reject:"Rejeter",note:"Motif du rejet",revoke:"Proposer le retrait",
   live:"Règles en vigueur",waiting:"Propositions",none:"Rien pour l’instant.",ok:"Enregistré.",invalid:"Vérifiez les valeurs : codes en lettres, chiffres et . _ : / - ; dates dans l’ordre ; une référence de politique.",
   needSource:"Saisissez la référence de la politique ci-dessous avant de proposer un retrait.",needNote:"Saisissez d’abord le motif du rejet.",
@@ -78,7 +78,9 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  };
  const propose=()=>{
   const body:Record<string,unknown>={};
-  for(const k of FIELDS[kind]){const v=(f[k]??"").trim();if(!CODE.test(v)){setFormError(t.invalid);return;}body[k]=v;}
+  for(const k of FIELDS[kind]){const typed=(f[k]??"").trim();
+   // The person writes the words; the service knows this one group by its code.
+   const v=k==="recipientGroupCode"&&/^(not known|inconnu)$/i.test(typed)?"GROUP_NOT_KNOWN":typed;if(!CODE.test(v)){setFormError(t.invalid);return;}body[k]=v;}
   if(kind==="COMPATIBILITY"){const cross=f.crossmatchRequired==="true";body.crossmatchRequired=cross;
    const ok=(f.crossmatchAcceptedResult??"").trim();if(cross&&!CODE.test(ok)){setFormError(t.invalid);return;}if(ok)body.crossmatchAcceptedResult=ok;}
   const from=iso(f.from??""),until=iso(f.until??""),source=(f.source??"").trim();
@@ -88,10 +90,11 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const revoke=async(r:Live)=>{
   const source=(f.source??"").trim();
   if(source.length<3){problem(t.needSource);return;}
-  if(!await ask({title:t.revoke,message:`${t.confirmRevoke} ${t.kinds[r.kind]} · ${r.label}`,confirmLabel:t.revoke,tone:"danger"}))return;
+  if(!await ask({title:t.revoke,message:`${t.confirmRevoke} ${t.kinds[r.kind]} · ${words(r.label)}`,confirmLabel:t.revoke,tone:"danger"}))return;
   void send("policy-proposals",{kind:r.kind,action:"REVOKE",targetPolicyId:r.policyId,body:{},sourceRef:source},true);
  };
- const describe=(p:Proposal)=>[t.kinds[p.kind],p.action==="ADD"?t.add:t.remove,...Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):String(v))].join(" · ");
+ const words=(v:unknown)=>String(v).replace("GROUP_NOT_KNOWN",lang==="fr"?"groupe inconnu":"group not known");
+ const describe=(p:Proposal)=>[t.kinds[p.kind],p.action==="ADD"?t.add:t.remove,...Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):words(v))].join(" · ");
  const decide=async(p:Proposal,approve:boolean)=>{
   if(!approve&&note.trim().length<3){problem(t.needNote);return;}
   if(!await ask({title:approve?t.approve:t.reject,message:`${approve?t.confirmApprove:t.confirmReject} ${describe(p)}`,confirmLabel:approve?t.approve:t.reject,tone:approve?"primary":"danger"}))return;
@@ -101,12 +104,12 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const input=(k:string)=><Field key={k} label={t[k as keyof typeof t] as string} lang={lang} required={k!=="crossmatchAcceptedResult"||f.crossmatchRequired==="true"}><input value={f[k]??""} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false}/></Field>;
  const retry=<button type="button" className={ui.secondary} onClick={()=>void load()}><RotateCw aria-hidden="true"/>{t.retry}</button>;
  const liveColumns:Column<Live>[]=[
-  {key:"rule",label:t.rule,render:r=>t.kinds[r.kind]},{key:"value",label:t.value,render:r=><strong>{r.label}</strong>},
+  {key:"rule",label:t.rule,render:r=>t.kinds[r.kind]},{key:"value",label:t.value,render:r=><strong>{words(r.label)}</strong>},
   {key:"from",label:t.from,render:r=>showTime(r.validFrom)},{key:"until",label:t.until,render:r=>showTime(r.validUntil)},
   ...(!mayPropose?[]:[{key:"action",label:t.action,render:(r:Live)=><button className={ui.danger} type="button" disabled={busy} onClick={()=>void revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button>}])];
  const proposalColumns:Column<Proposal>[]=[
   {key:"rule",label:t.rule,render:p=>t.kinds[p.kind]},{key:"change",label:t.change,render:p=>p.action==="ADD"?t.add:t.remove},
-  {key:"value",label:t.value,render:p=>Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):String(v)).join(" · ")||"—"},
+  {key:"value",label:t.value,render:p=>Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):words(v)).join(" · ")||"—"},
   {key:"source",label:t.source,render:p=>p.sourceRef},
   {key:"status",label:t.status,render:p=><Badge tone={p.status==="PROPOSED"?"warning":p.status==="APPROVED"?"good":undefined}>{t.states[p.status]??stateLabel(p.status,lang)}</Badge>},
   {key:"action",label:t.action,render:p=>p.status==="PROPOSED"&&!mayApprove?(lang==="fr"?"Attend une personne autorisée à approuver":"Waits for a person who may approve"):p.status==="PROPOSED"?<div className={ui.rowActions}>

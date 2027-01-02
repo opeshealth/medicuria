@@ -66,6 +66,23 @@ public final class HandoffProbe {
   String care=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,member,"svc-clinical")).split("\\.")[1]));
   System.out.println("CLINICAL "+care.contains("permissions")+" "+care.contains("\"exp\":"+soon));
   String filed=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"))),"svc-operations")).split("\\.")[1]));
+  // The jobs: only in the tokens of the pharmacy and the clinical service, from the same answer as the rights.
+  BiFunction<String,String,String> jobsIn=(whose,aud)->{try{String c=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,call("person",one,whose),aud)).split("\\.")[1]));
+   var x=java.util.regex.Pattern.compile("\"medicuria_jobs\":(\\[[^\\]]*\\])").matcher(c);return x.find()?x.group(1):"none";}catch(Exception e){return e.toString();}};
+  String wide=line.replace("svc-clinical=;","svc-clinical=;svc-pharmacy=pharmacy.read;");
+  rights.put(nurse,wide);StringBuilder jobs=new StringBuilder(jobsIn.apply(nurse,"svc-pharmacy")+" ");
+  rights.put(nurse,wide+"|");jobs.append(jobsIn.apply(nurse,"svc-pharmacy")).append(' ');
+  rights.put(nurse,wide+"|JOB_NURSE,JOB_PHARMACIST");
+  for(String aud:new String[]{"svc-pharmacy","svc-clinical","svc-operations"})jobs.append(jobsIn.apply(nurse,aud)).append(' ');
+  System.out.println("JOBS "+jobs.toString().strip());
+  StringBuilder wrong=new StringBuilder(),many=new StringBuilder("JOB_0");for(int i=1;i<=20;i++)many.append(",JOB_").append(i);
+  for(String bad:new String[]{"job_nurse","JOB_NURSE,","JOB_NURSE,JOB_NURSE","JOB\"X",many.toString(),"JOB_NURSE|more"}){rights.put(nurse,wide+"|"+bad);wrong.append(call("person",one,nurse)==null?"refused ":"ADMITTED ");}
+  System.out.println("BADJOBS "+wrong.toString().strip());rights.put(nurse,line);
+  var jobFile=java.nio.file.Files.createTempFile("jobs",".txt");
+  java.nio.file.Files.writeString(jobFile,"clinician|JOB_DOCTOR\nnobody|JOB_NURSE\nclinician|not a job\n");
+  Class<?>[] named={Map.class,java.nio.file.Path.class};Method heldJobs=persona.getDeclaredMethod("jobs");heldJobs.setAccessible(true);
+  var withFile=(Map<?,?>)call("withJobs",named,ps,jobFile);java.nio.file.Files.delete(jobFile);
+  System.out.println("JOBFILE "+withFile.size()+" "+heldJobs.invoke(withFile.get("clinician"))+" "+heldJobs.invoke(((Map<?,?>)call("withJobs",named,ps,jobFile)).get("clinician")));
   System.out.println("FILED "+filed.contains("\"medicuria_grant_revision\":1,"));
   // How long a token is good for: the rights in it end before the token itself, and the shorter time is told.
   Class<?>[] text={String.class};long at=java.time.Instant.now().getEpochSecond();
@@ -160,6 +177,12 @@ class StaffSigninHandoff(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_the_jobs_stand_only_in_the_tokens_of_the_pharmacy_and_the_clinical_service(self):
+        both = '["JOB_NURSE","JOB_PHARMACIST"]'
+        self.assertEqual(self.lines["JOBS"], f"none none {both} {both} none", "an older sign-in service names none, and the other services never see them")
+        self.assertEqual(self.lines["BADJOBS"], "refused refused refused refused refused refused")
+        self.assertEqual(self.lines["JOBFILE"], "1 [JOB_DOCTOR] []", "a demo job account names its job; without the file nobody does")
 
     def test_authorize_sends_the_person_to_the_sign_in_pages_with_an_opaque_key(self):
         loc = self.lines["LOCATION"]

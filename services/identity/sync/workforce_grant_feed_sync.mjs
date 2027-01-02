@@ -54,6 +54,13 @@ async function closeClinical(clinicalClient,fac,list,now){
  });
  return closed;
 }
+/** Who stands in for the hospital director now (director_stand_in_v1.sql), beside the jobs. None while that file is not installed. */
+async function standIns(feedClient,cell,fac,jobs){
+ const known=await feedClient.query("SELECT to_regprocedure('medicuria_identity.stand_in_holders(uuid,uuid)') IS NOT NULL AS known");
+ if(known.rows[0]?.known!==true)return [];
+ return (await feedClient.query("SELECT actor_id,profile_code,ends_at::text AS ends_at FROM medicuria_identity.stand_in_holders($1,$2)",[cell,fac])).rows
+  .filter(r=>!jobs.some(j=>j.actor_id===r.actor_id&&j.profile_code===r.profile_code));
+}
 /**
  * Who holds which job now (staff_assignments, approved and running) -> medicuria_operations.staff_job_holders, so that urgent alerts reach the
  * holders of the hospital's chosen jobs. Its own transactions: nothing here can undo or stop the grants. An installation where the two scripts
@@ -63,7 +70,8 @@ async function syncJobHolders(feedClient,writerClient,cell,fac){
  const rows=await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
   await guc(feedClient,"medicuria.cell",cell);
   await guc(feedClient,"medicuria.facility",fac);
-  return (await feedClient.query("SELECT actor_id,profile_code,max(ends_at)::text AS ends_at FROM medicuria_identity.staff_assignments WHERE cell_id=$1 AND facility_id=$2 AND status='ACTIVE' AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp() GROUP BY actor_id,profile_code",[cell,fac])).rows;
+  const jobs=(await feedClient.query("SELECT actor_id,profile_code,max(ends_at)::text AS ends_at FROM medicuria_identity.staff_assignments WHERE cell_id=$1 AND facility_id=$2 AND status='ACTIVE' AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp() GROUP BY actor_id,profile_code",[cell,fac])).rows;
+  return jobs.concat(await standIns(feedClient,cell,fac,jobs));
  });
  return inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
   await guc(writerClient,"medicuria.cell",cell);

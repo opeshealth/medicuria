@@ -17,7 +17,7 @@ test("M20 is three drawn pages covering the seven screens, with every step the s
  assert.ok(route.includes('<DrawnInsurance page={screenId==="M20-S07"?"insurers":["M20-S01","M20-S02","M20-S03"].includes(screenId)?"cover":"claims"}/>'),"every M20 screen opens its drawn page");
  // Every step the old pages had is on the drawn ones.
  for(const s of ["coverage-create","coverage-end/","eligibility-record","auth-create","auth-submit/","auth-decision/","auth-close/","claim-prepare","claim-validate/","claim-submit/","claim-cancel/","claim-revise/",
-  "adjudication/","adjudication-confirm/","settlement/","appeal/","appeal-decision/","payer-create","payer-status/","rule-add/","rule-retire/"])assert.ok(ui.includes('post("'+s)||ui.includes('"'+s),s);
+  "adjudication/","adjudication-confirm/","adjudication-refuse/","settlement/","appeal/","appeal-decision/","payer-create","payer-status/","rule-add/","rule-retire/"])assert.ok(ui.includes('post("'+s)||ui.includes('"'+s),s);
  // A claim that fails the check says what is wrong; it is never reported as saved.
  assert.match(ui,/if\(!wrong\.length\)\{done\(w\("Saved"\)\);return "";\}/);assert.ok(words.includes('"The claim did not pass the check:":"La demande'));
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
@@ -29,7 +29,7 @@ test("M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer 
  const {policy,upstreamRoute,validSegments,scopedQuery}=await import("../apps/web/lib/insurance/proxy-policy.ts");
  for(const r of ["payers","coverages","eligibility","authorizations","claims","eligibility/"+U,"authorization/"+U,"auth-history/"+U,"claim/"+U,"claim-history/"+U])assert.ok(policy("GET",r),r);
  for(const r of ["coverage-create","eligibility-record","auth-create","claim-prepare","auth-submit/"+U,"auth-decision/"+U,"auth-close/"+U+"/expire","auth-close/"+U+"/cancel",
-  "claim-validate/"+U,"claim-submit/"+U,"claim-revise/"+U,"claim-cancel/"+U,"adjudication/"+U,"adjudication-confirm/"+U,"appeal/"+U,"appeal-decision/"+U,"settlement/"+U])assert.ok(policy("POST",r),r);
+  "claim-validate/"+U,"claim-submit/"+U,"claim-revise/"+U,"claim-cancel/"+U,"adjudication/"+U,"adjudication-confirm/"+U,"adjudication-refuse/"+U,"appeal/"+U,"appeal-decision/"+U,"settlement/"+U])assert.ok(policy("POST",r),r);
  // payer settings (gaps-forms): create, rule add/retire and status go through the BFF; the service enforces m20:configure, m20:payer_activate and the second person
  for(const r of ["payer-create","rule-add/"+U,"rule-retire/"+U,"payer-status/"+U])assert.ok(policy("POST",r),r);
  assert.equal(upstreamRoute("payer-create"),"/api/v1/insurance/payers");
@@ -41,6 +41,7 @@ test("M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer 
  const b="/api/v1/insurance";
  assert.equal(upstreamRoute("claim-submit/"+U),b+"/claims/"+U+"/submit");
  assert.equal(upstreamRoute("adjudication-confirm/"+U),b+"/adjudications/"+U+"/confirm");
+ assert.equal(upstreamRoute("adjudication-refuse/"+U),b+"/adjudications/"+U+"/refuse");
  assert.equal(upstreamRoute("appeal-decision/"+U),b+"/appeals/"+U+"/decision");
  assert.equal(upstreamRoute("eligibility/"+U),b+"/coverages/"+U+"/eligibility");
  assert.equal(upstreamRoute("auth-close/"+U+"/expire"),b+"/authorizations/"+U+"/expire");
@@ -67,6 +68,23 @@ test("payer set-up is the drawn Insurers & rules page; rule bodies match the ser
  for(const bad of [{kind:"X",system:"L",code:"C"},{kind:"CODE",system:"bad sys",code:"C"},{kind:"CODE",system:"L",code:""}])assert.equal(payerRuleBody(bad),null);
 });
 
+test("a wrongly recorded insurer's answer can be refused, counts for nothing afterwards, and an ended cover asks for the service date",async()=>{
+ const ui=read(root+"components/billing-and-cashier/cx/Insurance.tsx"),{claimWord,insuranceRefusal,insuranceCodeLabel}=await import("../apps/web/lib/insurance/settings.ts");
+ assert.ok(ui.includes('recorded.length>0&&refuseAnswer'),"the button stands beside Confirm");
+ assert.ok(ui.includes('everyAnswer.filter(a=>a.status!=="REFUSED")'),"a refused answer is never the claim's answer");
+ assert.ok(ui.includes('cv.status==="ACTIVE"||cv.status==="ENDED"'));
+ for(const k of ["refuseTitle","refuseInfo","refuseWho","refusedBefore","insurerPart","recordedAmount"]){assert.ok(claimWord(k,"en"));assert.notEqual(claimWord(k,"fr"),claimWord(k,"en"),k);}
+ assert.match(insuranceRefusal("invalid_service_date","fr"),/date de la prestation/);assert.match(insuranceRefusal("coverage_not_active","en"),/service date/);
+ assert.equal(insuranceCodeLabel("REFUSED","fr"),"Refusée");
+});
+test("a journal file that billing cut at its limit is never saved as the whole journal",async()=>{
+ const {EXPORT_LINES,exportIsCut,exportCutText}=await import("../apps/web/lib/billing-and-cashier/ledger-export.ts");
+ const service=read("services/operations-core/src/main/java/org/medicuria/operations/billing/LedgerReportService.java"),books=read(root+"components/billing-and-cashier/cx/Books.tsx");
+ // Older and newer services: the limit is this one, or one line more to tell a cut list.
+ assert.match(service,new RegExp("LIMIT ("+EXPORT_LINES+"|"+(EXPORT_LINES+1)+")\\b"));
+ assert.ok(!exportIsCut(EXPORT_LINES-1));assert.ok(exportIsCut(EXPORT_LINES));assert.notEqual(exportCutText("fr"),exportCutText("en"));
+ const at=books.indexOf("exportIsCut(items.length)");assert.ok(at>0&&at<books.indexOf("ledger-export-\""),"checked before the file is made");
+});
 test("insurance evidence: the clerk chooses the file and its SHA-256 is computed on the server, never typed or made up", () => {
  const ui=read(root+"components/billing-and-cashier/cx/Insurance.tsx");
  const route=read(root+"app/api/insurance/evidence-digest/route.ts");

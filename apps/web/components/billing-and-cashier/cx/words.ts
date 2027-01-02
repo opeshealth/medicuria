@@ -24,6 +24,7 @@ export const FR:Record<string,string>={
  "Add a picture or a code":"Ajoutez une image ou un code",
  "Advance acknowledgment":"Accusé d'avance",
  "All":"Tout",
+ "Counter sale":"Vente au comptoir","Counter sales":"Ventes au comptoir","Counter sales not paid":"Ventes au comptoir non payées","Not part of what patients owe":"Hors de ce que doivent les patients",
  "Already paid":"Déjà payé",
  "Sent. Another person approves it under Approvals.":"Envoyé. Une autre personne l'approuve dans Approbations.",
  "Your drawer does not hold that much cash.":"Votre caisse ne contient pas autant d'espèces.",

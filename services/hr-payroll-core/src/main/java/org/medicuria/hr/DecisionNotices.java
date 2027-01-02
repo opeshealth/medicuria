@@ -91,18 +91,10 @@ final class DecisionNotices {
   write(db,a,cmd,(UUID)person,null,leave.en()+(lastDay==null?": cancelled":": ends on "+DAY.format(lastDay))+" / "+leave.fr()+(lastDay==null?" : annulé":" : se termine le "+DAY.format(lastDay)),
    "The days you did not take are yours again. Open the page to read the reason."+OR+"Les jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
  }
- /** Tells the person that they stand in for the director from one day to another, or that it has ended. Who was named is written in the director's list. */
- static void standIn(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to,boolean ended,UUID person){
-  if(ended)write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
+ /** Tells the person that an earlier record of this service was ended early. Whoever is named now gets the message of the sign-in service. */
+ static void standInEnded(Db db,Actor a,UUID cmd,UUID person){
+  write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
    "Requests that wait are decided by the director again."+OR+"Les demandes en attente sont de nouveau décidées par le directeur.","/workforce/my-profile");
-  else write(db,a,cmd,person,null,"You stand in for the director from "+DAY.format(from)+" to "+DAY.format(to)+" / Vous remplacez le directeur du "+DAY.format(from)+" au "+DAY.format(to),
-   "On these days the staff requests the director decides wait for you as well. Open the page to see them."+OR
-    +"Ces jours-là, les demandes de personnel que le directeur décide vous attendent aussi. Ouvrez la page pour les voir.",DecisionRules.WAITING_PAGE);
- }
- /** The director is told when the administrator named the stand-in. */
- static void standInNamed(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to){
-  write(db,a,cmd,null,Job.DIRECTOR,"Somebody was named to stand in for you from "+DAY.format(from)+" to "+DAY.format(to)+" / Une personne a été désignée pour vous remplacer du "+DAY.format(from)+" au "+DAY.format(to),
-   "The administrator named this person. Open the page to see who, and to end it."+OR+"L’administrateur a désigné cette personne. Ouvrez la page pour voir qui, et pour y mettre fin.","/workforce/analytics/director");
  }
  private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
   // the same command, receiver and matter always give the same id, which is also the command id at the notification service

@@ -118,6 +118,7 @@ public class PayRegisterService {
    db.jdbc.update("INSERT INTO medicuria_hr.pay_advances(id,cell_id,facility_id,staff_id,kind,total_amount,monthly_amount,first_month,reference,reason,base_amount,max_months,max_percent,status,requested_by,version) "+
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'REQUESTED',?,1)",id,a.cell(),a.facility(),r.staffId(),r.kind(),total,monthly,Date.valueOf(first),ref,reason,base,(int)maxMonths,(int)maxPct,a.id());
    db.audit(a,cmd,"PAYADVANCE",id,"REQUEST",null,"REQUESTED",1,m("staffId",r.staffId().toString(),"kind",r.kind()));
+   DecisionNotices.ask(db,a,cmd,ADVANCE_WAITS,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(201,advance(id));
  }
  /** Another person approves or refuses it; never the one who asked and never the person it is about. A refusal needs a reason. */
@@ -395,6 +396,7 @@ public class PayRegisterService {
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status=?,checked_by=?,checked_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
    db.audit(a,cmd,"SETTLEMENT",id,d.approve()?"CHECK":"SEND_BACK","ENTERED",to,d.expectedVersion()+1,m());
+   if(d.approve())DecisionNotices.ask(db,a,cmd,SETTLEMENT_WAITS,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(200,settlement(id));
   });
  }
@@ -461,6 +463,9 @@ public class PayRegisterService {
  }
 
  // ---------------------------------------------------------------- pay questions (V529)
+ /** The director is told, as for a payroll run: an advance and a checked settlement were only seen by whoever opened the payroll page. */
+ private static final DecisionNotices.Matter ADVANCE_WAITS=new DecisionNotices.Matter("Salary advance or deduction","Avance ou retenue sur salaire",true),
+  SETTLEMENT_WAITS=new DecisionNotices.Matter("Final settlement","Solde de tout compte",false);
  private static final String Q_COLS="q.id,q.staff_id,q.pay_month,q.question,q.status,q.asked_by,q.answer,q.answered_by,q.answered_at,q.version,q.created_at,s.staff_number,s.given_name,s.family_name";
  private static final String Q_FROM=" FROM medicuria_hr.pay_questions q JOIN medicuria_hr.staff s ON s.id=q.staff_id";
  /** Nobody checks, approves or stops a pay record about themselves (drawing 11: "Nobody approves their own request."), even when

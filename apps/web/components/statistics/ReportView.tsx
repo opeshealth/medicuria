@@ -13,7 +13,7 @@ import {reportLayout,signedIdentity} from "../../lib/statistics/report-forms.mjs
 import type {Failure,Result} from "../../lib/statistics/client";
 import type {FlatRow} from "../../lib/statistics/types";
 import {shortDigest} from "./download";
-import {RMA_TEMPLATE,recompute,reportContent,rmaDocument,templateFor} from "./documents";
+import {draftOf,recompute,reportContent,rmaDocument,templateFor} from "./documents";
 import type {Signature,StatDoc} from "./documents";
 import {FigureTable,NotCapturedList} from "./FigureTable";
 import {ReportDhis2} from "./ReportDhis2";
@@ -59,7 +59,7 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
  const templateId=typeof x?.templateId==="string"?x.templateId:"";
  const form=useLoad(s=>templateId?getTemplate(templateId,{signal:s}):none(),[templateId],false);
  const formPending=templateId!==""&&form.phase==="loading";
- const chosen=useMemo(()=>x&&!formPending?reportLayout(x,form.data?[form.data]:[],RMA_TEMPLATE):null,[x,form.data,formPending]);
+ const chosen=useMemo(()=>x&&!formPending?reportLayout(x,form.data?[form.data]:[],draftOf(x)):null,[x,form.data,formPending]);
  const assigned=chosen?.origin==="assigned"?chosen.layout:null;
  const formWords=chosen?.version?chosen.version.formName+" · "+chosen.version.revision:"";
  const rma=useMemo(()=>chosen?.layout&&rows.length>0?rmaDocument(rows,lang,chosen.layout):null,[chosen,rows,lang]);

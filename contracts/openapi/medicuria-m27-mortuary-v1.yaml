@@ -25,7 +25,7 @@ paths:
       tags: [Mortuary cases]
       operationId: listMortuaryCases
       summary: List facility-scoped mortuary records
-      description: Requires m27:read and a verified, unexpired independent workforce grant/shift.
+      description: Requires m27:read and a verified, unexpired independent workforce grant/shift. Cases still in the mortuary come first, then the released ones, each last changed first.
       x-medicuria-permission: m27:read
       parameters:
         - name: limit

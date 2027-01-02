@@ -1,6 +1,6 @@
 /**
- * What waits for a decision outside the approvals inbox: changes of settings, choices of a head of department, staff changes HR proposed, monthly
- * reports, entries of the director's account, erasure requests, evidence exports and recovery plans. The inbox service does not list them, so the
+ * What waits for a decision outside the approvals inbox: changes of settings, choices of a head of department, staff changes HR proposed, what staff
+ * ask about themselves, decisions of the stores, the opening stock, monthly reports, entries of the director's account, erasure requests, evidence exports and recovery plans. The inbox service does not list them, so the
  * home said "Nothing is waiting for your decision" while they waited. Each is one line with its number and "Open", which leads to the page where
  * it is decided. A read this job has no right for is left out, never shown as zero; a read that failed says so.
  */
@@ -20,7 +20,7 @@ const counted=(read:unknown):number|null|"failed"|undefined=>read==="denied"?und
 
 /** The kinds this person may decide, in the order of the pages. `where`: the Approvals page already draws the staff changes and the choices of a head. */
 export function alsoWaiting(w:Director,where:"home"|"approvals"):AlsoKind[]{
- const {tr,role,state,entries,heads,settingsWaiting,reportsReady,staffSteps,staffRemovals,erasures,evidenceExports,recoveries}=w;
+ const {tr,role,state,entries,heads,settingsWaiting,reportsReady,staffSteps,staffRemovals,selfRequests,storeQueue,openingStock,erasures,evidenceExports,recoveries}=w;
  const sees=(v:View)=>MENUS[role].includes(v),on=(module:string)=>isNavigableStatus(state.statuses[module]);
  const drawnBelow=where==="approvals"&&role==="director";
  /* Whoever recorded an entry cannot confirm it: it is not theirs to do. */
@@ -35,6 +35,12 @@ export function alsoWaiting(w:Director,where:"home"|"approvals"):AlsoKind[]{
    n:counted(staffSteps),view:"approvals",show:role==="director"&&on("M24")&&!drawnBelow},
   {id:"also-removals",title:tr("Staff records proposed for deletion","Fiches du personnel proposées à la suppression"),part:tr("the staff records to delete","les fiches à supprimer"),
    n:counted(staffRemovals),view:"approvals",show:role==="director"&&on("M24")&&!drawnBelow},
+  {id:"also-requests",title:tr("Requests staff made about themselves","Demandes du personnel pour lui-même"),part:tr("the requests of staff","les demandes du personnel"),
+   n:counted(selfRequests),view:"approvals",show:role==="director"&&on("M24")&&!drawnBelow},
+  {id:"also-stores",title:tr("Decisions of the stores","Décisions des magasins"),part:tr("the decisions of the stores","les décisions des magasins"),
+   n:counted(storeQueue),href:"/workforce/stores/approval-queue",show:role==="director"&&on("M22")},
+  {id:"also-opening",title:tr("Opening stock files to apply","Fichiers de stock d’ouverture à appliquer"),part:tr("the opening stock files","les fichiers de stock d’ouverture"),
+   n:counted(openingStock),href:"/workforce/stores/opening-stock",show:role==="director"&&on("M22")},
   {id:"also-monthly",title:tr("Monthly reports to approve","Rapports mensuels à approuver"),part:tr("the monthly reports","les rapports mensuels"),
    n:counted(reportsReady),view:"reports",show:sees("reports")&&on("M28")},
   {id:"also-account",title:tr("Account entries to confirm","Écritures du compte à confirmer"),part:tr("the entries of the account","les écritures du compte"),

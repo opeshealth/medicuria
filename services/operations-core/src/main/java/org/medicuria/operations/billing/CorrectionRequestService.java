@@ -111,7 +111,7 @@ public class CorrectionRequestService {
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.matches("REQUESTED|APPROVED|REJECTED"))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT q.request_id AS \"requestId\",q.kind,q.subject_id AS \"subjectId\",q.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",q.amount_minor AS \"amountMinor\",q.currency,"+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT q.request_id AS \"requestId\",q.kind,q.subject_id AS \"subjectId\",q.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.kindOf("q.patient_ref")+"q.amount_minor AS \"amountMinor\",q.currency,"+
    "q.reason,q.status,q.requested_by AS \"requestedBy\",q.requested_at AS \"requestedAt\",(q.requested_by=?) AS \"requestedByMe\",q.decided_by AS \"decidedBy\",q.decided_at AS \"decidedAt\",q.decision_note AS \"decisionNote\",q.version "+
    "FROM "+S+"m19_correction_requests q LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=q.cell_id AND l.facility_id=q.facility_id AND l.patient_ref=q.patient_ref "+
    "WHERE q.cell_id=? AND q.facility_id=? AND (?::text IS NULL OR q.status=?) ORDER BY q.requested_at DESC,q.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));

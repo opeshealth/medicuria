@@ -63,10 +63,8 @@ final class DecisionRules {
  }
 
  // ---------------------------------------------------------------- staff changes, and who stands in for the director (V1571)
- /** The decisions a stand-in can be named for in this service. */
- static final List<String> STAND_IN_DECISIONS=List.of("STAFF_CHANGES","LEAVE");
  private static Set<String> picked(String value){return new java.util.LinkedHashSet<>(Arrays.asList(value.split(",")));}
- /** The caller stands in for the director now. Asked at every decision, so the right ends with the period. */
+ /** The caller stands in for the director now: by the mark of their sign-in, or by an earlier record of this service that still runs (V1572). Asked at every decision, so the right ends with the period. */
  private static boolean standsIn(Db db,String decision){
   return Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT medicuria_hr.stands_in_for_director(?)",Boolean.class,decision));
  }
@@ -89,6 +87,7 @@ final class DecisionRules {
   for(String j:picked){Job job=Job.valueOf(j);DecisionNotices.ask(db,a,cmd,what,request,job==Job.HR||job==Job.DIRECTOR?link:WAITING_PAGE,EnumSet.of(job));}
   if(picked.contains("DIRECTOR"))askStandIns(db,a,cmd,what,"STAFF_CHANGES");
  }
+ /** The people of the earlier records. Whoever was named in the one step is told with the director: the notification service knows them (stand_in_holders). */
  private static void askStandIns(Db db,Actor a,UUID cmd,DecisionNotices.Matter what,String decision){
   for(var r:db.rows("SELECT user_ref FROM medicuria_hr.director_stand_ins WHERE ended_at IS NULL AND clock_timestamp()>=begins_at AND clock_timestamp()<ends_at AND ?=ANY(decisions)",decision))
    if(!a.id().equals(r.get("userRef")))DecisionNotices.askPerson(db,a,cmd,what,(UUID)r.get("userRef"),WAITING_PAGE);

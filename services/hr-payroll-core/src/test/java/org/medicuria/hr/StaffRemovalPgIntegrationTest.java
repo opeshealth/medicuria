@@ -241,37 +241,52 @@ class StaffRemovalPgIntegrationTest {
   refused("invalid_field",()->removal.proposals(manager,"REMOVED",0,50));
  }
  UUID colleague(UUID userRef){UUID s=mistake(userRef);admin.update("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",s);return s;}
- @Test void whoStandsInForTheDirectorDecidesInThePeriodOnly(){
+ /** A record as the service of V1571 wrote it, for the days from..to counted from today. */
+ UUID earlier(Actor boss,UUID file,UUID person,int from,int to,String decisions){
+  UUID id=UUID.randomUUID();
+  asRuntime(boss,"INSERT INTO medicuria_hr.director_stand_ins(id,cell_id,facility_id,staff_id,user_ref,starts_on,ends_on,begins_at,ends_at,decisions,reason,named_by) "+
+   "VALUES (?,?,?,?,?,CURRENT_DATE+?,CURRENT_DATE+?,(CURRENT_DATE+?)::timestamp AT TIME ZONE 'UTC',(CURRENT_DATE+?+1)::timestamp AT TIME ZONE 'UTC',?::text[],'Synthetic absence',?)",
+   id,cell,facility,file,person,from,to,from,to,decisions,boss.id());
+  return id;
+ }
+ @Test void whoeverTheSignInMarksAsStandInDecidesForTheDirector(){
+  secondPerson();
+  UUID person=UUID.randomUUID();
+  Actor plain=new Actor(person,cell,facility,Set.of(Perm.ROSTER_READ)),leave=new Actor(person,cell,facility,Set.of(Perm.ROSTER_READ,Perm.STAND_IN_LEAVE)),
+   named=new Actor(person,cell,facility,Set.of(Perm.ROSTER_READ,Perm.STAND_IN_STAFF_CHANGES));
+  UUID first=proposed(officer,mistake(null)),second=proposed(officer,mistake(null)),own=proposed(officer,mistake(person));
+  refused("permission_denied",()->removal.decide(leave,k(),first,new RemovalDecision(1,true,null)));
+  removal.decide(named,k(),first,new RemovalDecision(1,true,null));assertEquals("STAND_IN",decidedAs(first));
+  refused("decider_is_subject",()->removal.decide(named,k(),own,new RemovalDecision(1,true,null)));
+  refused("permission_denied",()->removal.decide(plain,k(),second,new RemovalDecision(1,true,null)));
+  assertThrows(DataAccessException.class,()->asRuntime(plain,DECIDE,person,second),"the database asks for the mark too");
+  // the hospital took the director out of the list: then nobody decides for the director either
+  approvers("HR");
+  refused("permission_denied",()->removal.decide(named,k(),second,new RemovalDecision(1,true,null)));
+  assertEquals(Set.of(),named.leaderJobs(),"standing in is no leader job: it names nobody and opens no setting");
+ }
+ @Test void anEarlierRecordKeepsWorkingInItsPeriodAndCanBeEnded(){
   secondPerson();
   StandInService standIns=new StandInService(db);
   Actor boss=a(Perm.STAFF_APPROVE,Perm.DEPARTMENT_HEAD_MANAGE,Perm.STAFF_READ),nurse=a(Perm.ROSTER_READ);
-  UUID file=colleague(nurse.id()),self=colleague(boss.id());
-  LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  UUID file=colleague(nurse.id());
   UUID first=proposed(officer,mistake(null)),second=proposed(officer,mistake(null)),own=proposed(officer,mistake(nurse.id()));
+  earlier(boss,file,nurse.id(),0,2,"{LEAVE}");earlier(boss,file,nurse.id(),5,6,"{STAFF_CHANGES}");
   refused("permission_denied",()->removal.decide(nurse,k(),first,new RemovalDecision(1,true,null)));
-  refused("permission_denied",()->standIns.name(manager,k(),new StandInService.StandInRequest(file,today,today,List.of("STAFF_CHANGES"),"Synthetic absence")));
-  refused("own_access_forbidden",()->standIns.name(boss,k(),new StandInService.StandInRequest(self,today,today,List.of("STAFF_CHANGES"),"Synthetic absence")));
-  refused("invalid_field",()->standIns.name(boss,k(),new StandInService.StandInRequest(file,today,today,List.of("PURCHASES"),"Synthetic absence")));
-  // leave only: staff changes stay closed
-  Map<String,Object> leave=map(standIns.name(boss,k(),new StandInService.StandInRequest(file,today,today.plusDays(2),List.of("LEAVE"),"Synthetic absence")).body());
-  assertEquals("ACTIVE",leave.get("state"));
-  refused("permission_denied",()->removal.decide(nurse,k(),first,new RemovalDecision(1,true,null)));
-  refused("duplicate_record",()->standIns.name(boss,k(),new StandInService.StandInRequest(file,today.plusDays(1),today.plusDays(4),List.of("STAFF_CHANGES","LEAVE"),"Synthetic absence")));
-  UUID both=id(standIns.name(boss,k(),new StandInService.StandInRequest(file,today,today.plusDays(2),List.of("STAFF_CHANGES"),"Synthetic absence")).body());
+  UUID both=earlier(boss,file,nurse.id(),0,2,"{STAFF_CHANGES}");
   removal.decide(nurse,k(),first,new RemovalDecision(1,true,null));assertEquals("STAND_IN",decidedAs(first));
   refused("decider_is_subject",()->removal.decide(nurse,k(),own,new RemovalDecision(1,true,null)));
+  refused("permission_denied",()->standIns.end(manager,k(),both,new StandInService.StandInEnd(1)));
   standIns.end(boss,k(),both,new StandInService.StandInEnd(1));
   refused("permission_denied",()->removal.decide(nurse,k(),second,new RemovalDecision(1,true,null)));
-  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STANDIN' AND action='NAME'",Integer.class));
-  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STANDIN' AND action='END'",Integer.class));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STANDIN' AND action='END' AND aggregate_id=?",Integer.class,both));
  }
  @Test void theDatabaseKeepsAStandInRowAndRefusesOnesOwn(){
-  StandInService standIns=new StandInService(db);
   Actor boss=a(Perm.STAFF_APPROVE,Perm.DEPARTMENT_HEAD_MANAGE,Perm.STAFF_READ);
-  UUID self=colleague(boss.id()),file=colleague(UUID.randomUUID());LocalDate today=LocalDate.now(ZoneOffset.UTC);
-  UUID row=id(standIns.name(boss,k(),new StandInService.StandInRequest(file,today,today,List.of("LEAVE"),"Synthetic absence")).body());
-  assertThrows(DataAccessException.class,()->asRuntime(boss,"INSERT INTO medicuria_hr.director_stand_ins(id,cell_id,facility_id,staff_id,user_ref,starts_on,ends_on,begins_at,ends_at,decisions,reason,named_by) "+
-   "VALUES (gen_random_uuid(),?,?,?,?,CURRENT_DATE,CURRENT_DATE,now(),now()+interval '1 day','{STAFF_CHANGES}','Synthetic own gain',?)",cell,facility,self,boss.id(),boss.id()));
+  UUID person=UUID.randomUUID(),self=colleague(boss.id()),file=colleague(person);
+  UUID row=earlier(boss,file,person,0,0,"{LEAVE}");
+  assertThrows(DataAccessException.class,()->earlier(boss,self,boss.id(),0,0,"{STAFF_CHANGES}"));
+  assertThrows(DataAccessException.class,()->earlier(boss,file,person,0,0,"{LEAVE}"),"one person for a decision on a day");
   assertThrows(DataAccessException.class,()->asRuntime(boss,"UPDATE medicuria_hr.director_stand_ins SET ends_on=ends_on+30,version=version+1 WHERE id=?",row));
   assertThrows(DataAccessException.class,()->asRuntime(boss,"DELETE FROM medicuria_hr.director_stand_ins WHERE id=?",row));
  }

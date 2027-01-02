@@ -374,7 +374,7 @@
   "/api/v1/clinical/adt/outcomes-confirmed/{days}": {
    "get": {
     "operationId": "listConfirmedOutcomes",
-    "summary": "Stays ended (confirmed outcomes) in the last 1-90 days, newest first, at most 100. Needs bed:read; facility scoped by RLS.",
+    "summary": "Stays ended in the last 1-90 days, newest first, at most 100: confirmed outcomes, and stays whose bed was freed for a discharge or a signed death without an outcome of their own (outcomeId is then the id of the bed stay). Needs bed:read; facility scoped by RLS.",
     "parameters": [
      {
       "name": "days",

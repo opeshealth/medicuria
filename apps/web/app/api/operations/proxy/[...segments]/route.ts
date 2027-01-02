@@ -610,6 +610,9 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to","offset"],val
 // ===== proxy slot governance begin =====
 // Director governance (contracts/openapi/medicuria-director-governance-v1.yaml, V610): complaints, follow-up actions, budgets. The service checks gov:* permissions.
 extraGet.push(/^governance\/(?:complaints|actions|budgets)$/);
+// The open ones on their own, so that a long list of finished ones never hides them.
+extraQuery.push({test:p=>p==="governance/actions"||p==="governance/complaints",keys:["state"],validate:(sp,url)=>{const v=sp.get("state");
+ if(v!==null){if(!/^(?:OPEN|DONE|ASSIGNED|ANSWERED|CLOSED)$/.test(v))return "invalid_state";url.searchParams.set("state",v);}return null;}});
 extraPost.push(new RegExp("^governance/(?:complaints|actions|budgets)$|^governance/complaints/"+uuid+"/(?:assign|answer|close)$|^governance/actions/"+uuid+"/done$"));
 // Approvals policy (two-signature limit, read-only). The approvals inbox has its own route (/api/operations/approvals-inbox) because it also carries the HR token.
 extraGet.push(/^governance\/approvals-policy$/);

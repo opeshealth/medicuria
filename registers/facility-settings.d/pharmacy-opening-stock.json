@@ -13,9 +13,9 @@
    "HEAD_PHARMACIST"
   ],
   "clinical": true,
-  "allowed": "One or more of the head pharmacist, a pharmacist who approves stock, the hospital director and the administrator",
-  "allowedFr": "Un ou plusieurs parmi le pharmacien responsable, un pharmacien qui approuve le stock, le directeur de l’hôpital et l’administrateur",
-  "basis": "Owner orders of 28 December 2026: stock is loaded from Excel, and the hospital picks among its leaders who may approve. The head pharmacist is the shipped pick: the person answerable for the medicines (good pharmacy practice, WHO TRS 961 Annex 8). The finance manager holds no right in the pharmacy and cannot be picked. Governed configuration kind DISPENSING, key OPENING_STOCK_APPROVERS; the database reads the pick itself and stamps it on the decided file (pharmacy V1583).",
+  "allowed": "HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR, or any job of the hospital's catalogue by its code, for example JOB_FINANCE_MANAGER",
+  "allowedFr": "HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR, ou tout poste du catalogue de l’hôpital par son code, par exemple JOB_FINANCE_MANAGER",
+  "basis": "Owner orders of 28 December 2026: stock is loaded from Excel, and the hospital picks among its leaders who may approve. The head pharmacist is the shipped pick: the person answerable for the medicines (good pharmacy practice, WHO TRS 961 Annex 8). Since 2 January 2027 any job of the catalogue can be picked; the person also needs one right in the pharmacy to get in. Governed configuration kind DISPENSING, key OPENING_STOCK_APPROVERS; the database reads the pick itself and stamps it on the decided file (pharmacy V1583).",
   "scope": "facility",
   "ownerService": "pharmacy-core",
   "readApi": "GET /api/v1/pharmacy/config/DISPENSING",

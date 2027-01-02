@@ -80,6 +80,17 @@ final class EmergencyIntakePgIntegrationTest {
   assertEquals(TriageCase.Stage.ARRIVED,c.stage());
  }
 
+ /** The list reception works from holds only records with a reason: a person nobody could name must be on it, with the reason's event, and a named one is not called unidentified. */
+ @Test void aPatientNobodyCouldNameIsOnTheListOfIdentitiesToComplete()throws Exception{
+  ready();fixtures();var me=who(tenantA,facA1,CAPS);UUID cmd=UUID.randomUUID();Instant now=Instant.now();
+  var nameless=service.intake(me,OPEN,cmd,unknown(),"AMBULANCE",now);service.intake(me,OPEN,cmd,unknown(),"AMBULANCE",now);
+  var named=service.intake(me,OPEN,UUID.randomUUID(),new RegistrationDraft("Synthetic Name",null,null,RegistrationDraft.BirthInformation.UNKNOWN,"fr",false),"AMBULANCE",now);
+  assertEquals(1L,count("SELECT count(*) FROM patient_provisional_reasons WHERE patient_id=? AND facility_id=? AND reason='UNIDENTIFIED' AND recorded_by=?",nameless.patientId(),facA1,me.actorId()));
+  assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE patient_id=? AND command_id=? AND event_kind='PROVISIONAL_REASON_RECORDED'",nameless.patientId(),cmd));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.provisional.reason_recorded'",nameless.patientId()));
+  assertEquals(0L,rows("patient_provisional_reasons",named.patientId()));
+ }
+
  @Test void replayAndConflictingReuseWriteNothingMore()throws Exception{
   ready();fixtures();var me=who(tenantA,facA1,CAPS);UUID cmd=UUID.randomUUID();
   var a=service.intake(me,OPEN,cmd,estimated(),"REFERRAL",Instant.now());
@@ -101,7 +112,7 @@ final class EmergencyIntakePgIntegrationTest {
   assertEquals(1,fresh);assertEquals(1,patients.size());
   UUID p=patients.iterator().next();
   assertEquals(1L,rows("patient_master_index",p));assertEquals(1L,rows("medicuria_triage_secure_cases_quarantine",p));
-  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=?",p));assertEquals(1L,rows("medicuria_triage_secure_outbox_quarantine",p));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.registered.provisional'",p));assertEquals(1L,rows("patient_provisional_reasons",p));assertEquals(1L,rows("medicuria_triage_secure_outbox_quarantine",p));
   var other=service.intake(me,OPEN,UUID.randomUUID(),unknown(),"WALK_IN",Instant.now());assertNotEquals(p,other.patientId());
  }
 

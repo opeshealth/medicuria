@@ -14,6 +14,8 @@ export const NAV_CONDITIONS=Object.freeze({
  // The person's job is one the hospital picked to pay supplier bills (M19 supplier_bill_payer): the cashier and the billing officer get Expenses.
  paysSupplierBills:Object.freeze({read:"/api/billing-and-cashier/proxy/expenses?limit=1",holds:body=>body?.canPayBills===true}),
  // The person's job is one the hospital picked to approve the opening stock file of the stores (M22 opening_stock_approvers).
+ // Counter sale: the service answers whether this person's job sells and the hospital has it switched on, both in one.
+ sellsAtCounter:Object.freeze({read:"/api/pharmacy/proxy/counter-sales",holds:body=>body?.maySell===true}),
  approvesOpeningStock:Object.freeze({read:"/api/operations/proxy/M22/stores/opening-stock?limit=1",holds:body=>body?.mayDecide===true}),
 });
 /** The condition names a drawn menu uses, each once, in a fixed order. */

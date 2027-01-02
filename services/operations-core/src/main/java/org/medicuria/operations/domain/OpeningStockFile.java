@@ -492,6 +492,9 @@ public final class OpeningStockFile {
    for(int c=0;c<line.size();c++){
     String v=line.get(c);
     if(v==null||v.isEmpty())continue;
+    // A figure of the example line is a real number, as Excel keeps what a person types there, not a number stored as text.
+    if(frozen==2&&!bold.contains(r)&&!textColumns.contains(c)&&v.matches("[0-9]{1,15}")){
+     b.append("<c r=\"").append(columnName(c)).append(r+1).append("\"><v>").append(v).append("</v></c>");continue;}
     int style=bold.contains(r)?1:textColumns.contains(c)?2:0;
     b.append("<c r=\"").append(columnName(c)).append(r+1).append("\" t=\"inlineStr\"").append(style==0?"":" s=\""+style+"\"")
      .append("><is><t xml:space=\"preserve\">").append(esc(v)).append("</t></is></c>");

@@ -310,6 +310,9 @@ final class ProcurementPgTest {
   shortDatedRule("RECEIVER_ALONE");
   shortDated(p,keeper,po.id(),item,"SD3",soon,null);
   assertEquals("RECEIVER_ALONE/-",stamp(item,"SD3"));
+  // A batch known without an expiry date does not swallow the date of a delivery: it is refused, never kept undated.
+  admin().update("INSERT INTO medicuria_operations.stock_lots(cell_id,facility_id,item_id,lot_code,recorded_by) VALUES(?,?,?,'ND1',?)",cell,facility,item,clerk);
+  denied("lot_metadata_immutable",()->shortDated(p,keeper,po.id(),item,"ND1",soon,null));
   assertEquals(3L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND item_id=? AND action LIKE 'SHORT_DATED_%'",Long.class,cell,po.id()));
  }
  private void shortDated(ProcurementService p,OperationWorkflow.Actor who,UUID order,UUID item,String lot,String expiry,UUID person){

@@ -119,6 +119,7 @@ export function sendRefusal(status,code){
  if(status===403||status===404)return "denied";
  if(code==="in_consultation")return "inConsultation";
  if(code==="already_consulted")return "alreadyConsulted";
+ if(code==="patient_deceased")return "deceased";
  if(code==="point_inactive"||status===422)return "pointClosed";
  return "refused";
 }

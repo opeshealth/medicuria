@@ -50,11 +50,15 @@ public final class Domain {
    /** Read and treat the blood exposure reports of colleagues, and no other occupational-health record (medical director). Counts only while the setting exposure_report_reader names that job. */
    EXPOSURE_TREAT="m24:exposure_treat",
    /** Read, change and approve the hospital's pay and staff settings, and nothing else: no pay, no staff file, no roster (hospital administrator). */
-   SETTINGS_MANAGE="m24:settings_manage";
+   SETTINGS_MANAGE="m24:settings_manage",
+   /** Stands in for the hospital director today, for staff changes or for leave. Given by the sign-in for exactly the days somebody was named for
+    *  (services/identity/db/director_stand_in_v1.sql). A mark and not a job right: it opens no list and no file by itself. */
+   STAND_IN_STAFF_CHANGES="m24:stand_in_staff_changes",STAND_IN_LEAVE="m24:stand_in_leave";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT,SETTINGS_MANAGE);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT,SETTINGS_MANAGE,
+   STAND_IN_STAFF_CHANGES,STAND_IN_LEAVE);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE);
  }
@@ -78,6 +82,13 @@ public final class Domain {
    if(approvesAsHr())out.add("HR");
    if(has(Perm.SETTINGS_MANAGE)&&!has(Perm.DEPARTMENT_HEAD_MANAGE)&&!has(Perm.STAFF_APPROVE))out.add("ADMINISTRATOR");
    if(has(Perm.EXPOSURE_TREAT))out.add("MEDICAL_DIRECTOR");
+   return out;
+  }
+  /** What this person decides for the director today, by the marks of the sign-in (V1572). */
+  public Set<String> standsInFor(){
+   Set<String> out=new java.util.LinkedHashSet<>();
+   if(has(Perm.STAND_IN_STAFF_CHANGES))out.add("STAFF_CHANGES");
+   if(has(Perm.STAND_IN_LEAVE))out.add("LEAVE");
    return out;
   }
   /** Changes and approves the hospital's pay and staff settings: Human Resources (the pay and work rules, the approval of staff files, or the first HR

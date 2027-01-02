@@ -492,6 +492,8 @@ class StaffAccountController {
   /**
    * The rights of one person now, from their approved running jobs, as one line in the form of the issuer's personas file plus the grant
    * revision and the end of the access. 404 no_access means refuse; so does any other answer than 200.
+   * With jobs=1 the line ends with one field more, the codes of those jobs (JOB_PHARMACIST,...). An issuer that does not ask gets the line as
+   * before, and so does everybody while staff_current_jobs_v1.sql is not installed.
    */
   @PostMapping("/internal/entitlements")
   ResponseEntity<String> entitlements(HttpServletRequest q) { return entitlements(Form.of(q)); }
@@ -500,7 +502,11 @@ class StaffAccountController {
     if (!identity.configured()) return answer(503, Map.of("error", "not_configured"));
     try {
       UUID person = f.ref("user_ref");
-      String line = identity.inTx(person, c -> one(c, "SELECT medicuria_identity.staff_entitlements(?,?)", cell.get(), person));
+      boolean jobs = "1".equals(f.text("jobs"));
+      String line = identity.inTx(person, c -> {
+        String rights = one(c, "SELECT medicuria_identity.staff_entitlements(?,?)", cell.get(), person);
+        return rights == null || !jobs ? rights : rights + currentJobs(c, UUID.fromString(rights.split("\\|", -1)[4]), person);
+      });
       if (line == null) return answer(404, Map.of("error", "no_access"));
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Content-Type", "text/plain;charset=UTF-8").body(line);
     } catch (Bad b) { return answer(b.status, Map.of("error", b.getMessage()));
@@ -508,5 +514,18 @@ class StaffAccountController {
       System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "entitlements unreadable (" + e.getSQLState() + ")");
       return answer(503, Map.of("error", "unavailable"));
     }
+  }
+
+  /** Most job codes a token names; the pharmacy and the clinical service refuse a longer list. */
+  static final int MOST_JOBS = 20;
+  /** "|JOB_A,JOB_B" from the approved jobs running now, or "" when the identity database cannot say. The rights never depend on it. */
+  private String currentJobs(java.sql.Connection c, UUID facility, UUID person) throws SQLException {
+    if (!"true".equals(one(c, "SELECT (to_regprocedure('medicuria_identity.staff_current_jobs(uuid,uuid,uuid)') IS NOT NULL)::text"))) return "";
+    one(c, "SELECT set_config('medicuria.facility',?,true)", facility.toString());
+    String codes = one(c, "SELECT array_to_string(medicuria_identity.staff_current_jobs(?,?,?),',')", cell.get(), facility, person);
+    if (codes == null) return "|";
+    if (codes.split(",").length <= MOST_JOBS) return "|" + codes;
+    System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "a person holds more than " + MOST_JOBS + " jobs; the token names none");
+    return "|";
   }
 }

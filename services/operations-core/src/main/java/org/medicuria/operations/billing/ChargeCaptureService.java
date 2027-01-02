@@ -152,13 +152,13 @@ public class ChargeCaptureService {
  private static UUID id(String s){return UUID.nameUUIDFromBytes(("m19-capture|"+s).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
  // ------------------------------------------------------------------ display names, for patients with billing items only
- /** Patients on an open account or an unpriced service whose copied name is missing or older than the hospital's refresh time. */
+ /** Patients (never the customer of a counter sale, V1900) on an open account or an unpriced service whose copied name is missing or older than the hospital's refresh time. */
  public List<UUID> patientsNeedingNames(UUID cell,UUID facility,int max){
   OperationWorkflow.Actor a=principal(cell,facility);
   return core.scoped(a,()->{
    // Governed M19 setting patient_name_refresh_minutes (default 15).
    long refresh=org.medicuria.operations.FacilitySettings.number(core.jdbc,cell,facility,"M19","patient_name_refresh_minutes");
-   return core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' "+
+   return core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' AND account_kind='PATIENT' "+
    "UNION SELECT patient_ref FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND status='UNPRICED') p "+
    "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=? AND l.facility_id=? AND l.patient_ref=p.patient_ref "+
    "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-make_interval(mins=>?) ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,(int)refresh,max);
@@ -215,7 +215,7 @@ public class ChargeCaptureService {
    List<Object> args=new ArrayList<>(Arrays.asList(a.cell(),a.facility(),a.cell(),a.facility(),collects,ready,a.cell(),a.facility(),collects,ConsultationFeeService.FEE_PRINCIPAL,a.cell(),a.facility(),account,account));
    Map<String,Object> n=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE ar.emergency) AS emergencies "+UNPAID_FROM,args.toArray());
    args.add(limit);args.add(offset);
-   List<Map<String,Object>> items=core.jdbc.queryForList("SELECT p.row_id AS \"rowId\",p.bill_state AS \"billState\",p.invoice_id AS \"invoiceId\",p.draft_id AS \"draftInvoiceId\",p.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+
+   List<Map<String,Object>> items=core.jdbc.queryForList("SELECT p.row_id AS \"rowId\",p.bill_state AS \"billState\",p.invoice_id AS \"invoiceId\",p.draft_id AS \"draftInvoiceId\",p.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.customer("a")+
     "p.invoice_number AS \"invoiceNumber\",p.currency,p.total AS \"totalMinor\",p.due AS \"patientDueMinor\",CASE WHEN p.bill_state='ISSUED' THEN p.since END AS \"issuedAt\",p.since AS \"createdAt\","+
     // all the patient still owes on this account (the drawn Balance), beside what this one bill still owes
     "sum(p.due) OVER(PARTITION BY p.account_id)::bigint AS \"accountDueMinor\","+
@@ -242,11 +242,11 @@ public class ChargeCaptureService {
   return page(a,q,offset,limit,"UNINVOICED_CHARGES",
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts a ON a.cell_id=c.cell_id AND a.facility_id=c.facility_id AND a.account_id=c.account_id "+NAME_JOIN.formatted("a")+
    "WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED') AND (?::text IS NULL OR strpos(lower(concat_ws(' ',l.display_name,c.description)),?)>0)",
-   "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
+   "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.customer("a")+"c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
    "ORDER BY c.created_at,c.charge_id");
  }
  /**
-  * What each OPEN account still owes, for the patient folios: charges not yet on an invoice ("unbilled") and the patient share still due on
+  * What each OPEN account of a patient still owes, for the patient folios (a counter sale is nobody's folio, V1900): charges not yet on an invoice ("unbilled") and the patient share still due on
   * ISSUED invoices ("billed due"). {@code unclearedOnly} keeps the accounts with something owed. M19 does not know admissions, wards or beds,
   * so no admission state is reported here.
   */
@@ -257,7 +257,7 @@ public class ChargeCaptureService {
     "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x "+c+"AND x.status IN('CALCULATED','POSTED')) AS wip,"+
     "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
    NAME_JOIN.formatted("a")+
-   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":"")+" AND (?::text IS NULL OR strpos(lower(l.display_name),?)>0)",
+   "WHERE a.cell_id=? AND a.facility_id=? AND a.account_kind='PATIENT' AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":"")+" AND (?::text IS NULL OR strpos(lower(l.display_name),?)>0)",
    "SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,a.created_at AS \"openedAt\","+
    "d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",(d.wip+d.due=0) AS cleared ",
    "ORDER BY (d.wip+d.due) DESC,a.created_at,a.account_id");

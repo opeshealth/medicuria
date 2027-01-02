@@ -35,7 +35,8 @@ public class InsuranceRegisterStore{
  private FacilityZones zones=FacilityZones.fixed("");
  @org.springframework.beans.factory.annotation.Autowired
  void installZone(@Value("${medicuria.insurance.facility-zone:}")String zone){zones(FacilityZones.from(System.getenv(),"MEDICURIA_INSURANCE_",zone,java.time.Clock.systemUTC()));}
- void zones(FacilityZones z){zones=z;}
+ /** The claim steps of the insurance store use the same zone. */
+ void zones(FacilityZones z){zones=z;if(store!=null)store.zones(z);}
  private java.time.LocalDate today(Actor a){return today(a,java.time.Instant.now());}
  java.time.LocalDate today(Actor a,java.time.Instant now){return java.time.LocalDate.ofInstant(now,zones.read(a.cell(),a.facility()).orElse(java.time.ZoneId.of("UTC")));}
  private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new Problem("not_found");return s;}

@@ -463,13 +463,13 @@ public final class StockOfficeService {
   return store.scoped(a, () -> {
    var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
-   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a, coldChanges(a));
+   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a);
    UUID id = UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_temperature_readings (reading_id,cell_id,facility_id,"
      + "unit_code,temperature_c,freezer,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?)",
      id, a.cell(), a.facility(), unit, r.temperatureCelsius(), r.freezer(), a.actor(), r.commandId());
    audit(a, "M22", null, "TEMPERATURE_RECORDED", r.commandId(), "temp|" + id);
-   return temperatureView(id, a, coldChanges(a));
+   return temperatureView(id, a);
   });
  }
  /** Every change of the cold chain limits in this hospital, oldest first. */
@@ -480,7 +480,7 @@ public final class StockOfficeService {
     a.cell(), a.facility());
  }
  /** The limit that was in force when a reading was taken, so that a later change neither hides an old alarm nor makes a new one. */
- private long coldLimit(OperationWorkflow.Actor a, List<Map<String, Object>> changes, String key, java.sql.Timestamp at) {
+ private long coldLimit(OperationWorkflow.Actor a, List<Map<String, Object>> changes, String key, java.sql.Timestamp at, Map<String, Long> inForce) {
   Long limit = null;
   for (var c : changes) {
    if (!key.equals(c.get("setting_key"))) continue;
@@ -491,17 +491,21 @@ public final class StockOfficeService {
     break;
    }
   }
-  return limit != null ? limit : FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", key);
+  return limit != null ? limit : inForce.computeIfAbsent(key, k -> FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", k));
  }
- private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a, List<Map<String, Object>> changes) {
-  Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(
-    "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
-    + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",recorded_at AS taken"
-    + " FROM medicuria_operations.stock_temperature_readings WHERE reading_id=?", id));
+ private static final String TEMPERATURE = "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
+   + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",recorded_at AS taken"
+   + " FROM medicuria_operations.stock_temperature_readings";
+ private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a) {
+  return temperatureView(jdbc.queryForMap(TEMPERATURE + " WHERE reading_id=?", id), a, coldChanges(a), new HashMap<>());
+ }
+ /** One reading with its result. inForce keeps the limits of today for the other readings of the same list. */
+ private Map<String, Object> temperatureView(Map<String, Object> read, OperationWorkflow.Actor a, List<Map<String, Object>> changes, Map<String, Long> inForce) {
+  Map<String, Object> row = new LinkedHashMap<>(read);
   var taken = (java.sql.Timestamp) row.remove("taken");
-  long min = coldLimit(a, changes, "cold_chain_min_celsius", taken);
-  long max = coldLimit(a, changes, "cold_chain_max_celsius", taken);
-  long frz = coldLimit(a, changes, "cold_chain_freezer_celsius", taken);
+  long min = coldLimit(a, changes, "cold_chain_min_celsius", taken, inForce);
+  long max = coldLimit(a, changes, "cold_chain_max_celsius", taken, inForce);
+  long frz = coldLimit(a, changes, "cold_chain_freezer_celsius", taken, inForce);
   BigDecimal t = new BigDecimal(String.valueOf(row.get("temperatureCelsius")));
   boolean ok = Boolean.TRUE.equals(row.get("freezer")) ? t.compareTo(BigDecimal.valueOf(frz)) <= 0
     : t.compareTo(BigDecimal.valueOf(min)) >= 0 && t.compareTo(BigDecimal.valueOf(max)) <= 0;
@@ -512,11 +516,12 @@ public final class StockOfficeService {
  public List<Map<String, Object>> temperatures(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> {
-   var ids = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
-     + " WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
+   // One read for the whole list, not one for each reading and three more for its limits.
+   var readings = jdbc.queryForList(TEMPERATURE + " WHERE cell_id=? AND facility_id=? ORDER BY stock_temperature_readings.recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
    List<Map<String, Object>> out = new ArrayList<>();
    var changes = coldChanges(a);
-   for (var r : ids) out.add(temperatureView((UUID) r.get("reading_id"), a, changes));
+   Map<String, Long> inForce = new HashMap<>();
+   for (var r : readings) out.add(temperatureView(r, a, changes, inForce));
    return out;
   });
  }

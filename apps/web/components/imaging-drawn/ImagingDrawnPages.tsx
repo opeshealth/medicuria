@@ -68,7 +68,7 @@ type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:
  /** The latest report version of the request, and whether the scan room may take the patient (V1170). */
  reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean;
  /** The safety questions asked at arrival: null when nobody asked them yet; the review list says it with a flag of its own. */
- arrivalScreening?:string|null;arrivalScreeningReview?:boolean;/** Only the doctor who asked may send a returned request again. */requestedByMe?:boolean;
+ arrivalScreening?:string|null;arrivalScreeningReview?:boolean;/** Why the doctor lets the scan go ahead although the patient is, or may be, pregnant. */screeningConfirmReason?:string|null;/** Only the doctor who asked may send a returned request again. */requestedByMe?:boolean;
  /** Billing's word whether the examination is paid, while it is still to do (V1249). */
  paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
 type VerifyRow={versionId:string;requestId:string;accessionNumber:string;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;patientId?:string};
@@ -80,6 +80,8 @@ type DoseRow={requestId:string;accessionNumber:string;patientId:string;procedure
 type RepeatRow={repeatId:string;requestId:string;reasonCode:string;rejectedCount:number;note?:string|null;recordedBy?:string|null;recordedName?:string|null;recordedAt?:string|null;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string};
 type BadgeRow={badgeId:string;wearerId:string;wearerName?:string|null;badgeCode:string;periodLabel:string;monthMsv?:string|null;yearMsv?:string|null;stateCode:string;recordedBy?:string|null;recordedAt?:string|null;sentBy?:string|null;sentAt?:string|null};
 type StockRow={itemId:string;name:string;kind:string;lot:string;expiryDate?:string|null;onHand:number;minimum:number};
+/** A lot is good to the end of its day. An expired lot with something left says so before anything else: it is written off, never given. */
+const lotExpired=(s:StockRow)=>!!s.expiryDate&&s.expiryDate.slice(0,10)<facilityToday()&&s.onHand>0;
 type MachineRow={machineId:string;code:string;name:string;room:string;modalityCode:string;model?:string|null;serialNumber?:string|null;aeTitle?:string|null;stateCode:string;nextServiceDate?:string|null;version?:number};
 type MaintRow={recordId:string;machineId:string;kind:string;title:string;stateCode:string;dueDate?:string|null;resultValue?:string|null;note?:string|null;reportedBy?:string|null;reportedAt?:string|null;updatedBy?:string|null;updatedAt?:string|null;version?:number;machineName?:string;machineCode?:string;machineRoom?:string;machineStateCode?:string};
 type AuditRow={seq:number;eventType:string;actorId?:string|null;actorName?:string|null;occurredAt?:string|null;requestId?:string|null;commandId?:string|null;accessionNumber?:string|null;patientId?:string|null};
@@ -135,7 +137,7 @@ export type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"
  kind?:string;crit?:Crit;/** The critical finding of the row: says when its report was sent back or replaced. */finding?:FindingLike;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;bookedAt?:string|null;images?:number|null;noShowCount?:number;
  releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
  /** Outcome of the safety questions at arrival; undefined when this list does not say. */
- arrival?:string|null;requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
+ arrival?:string|null;scan?:{modalityCode?:string;doctorReason?:string|null};requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
 /** What tells one row of a list from the next. */
 const rowOf=(o:Ord)=>o.row??o.id;
 const priOf=(p:string):Pri=>p==="STAT"?"Emergency":p==="ASAP"||p==="URGENT"?"Urgent":"Routine";
@@ -166,7 +168,7 @@ const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.pa
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,bookedAt:r.bookedStartsAt??null,images:r.numberOfImages??null,noShowCount:r.noShowCount??0,
  releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
  reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null,
- paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,requestedByMe:r.requestedByMe});
+ paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,scan:{modalityCode:r.modalityCode,doctorReason:r.screeningConfirmReason??null},requestedByMe:r.requestedByMe});
 /** The request as its own page reads it (GET requests/{id}), as the same row the lists use: the last report, the last safety questions and the open critical finding are taken from its own lists. */
 export function orderOfDetail(r:Record<string,unknown>):Ord{
  const list=(v:unknown)=>Array.isArray(v)?v as Record<string,unknown>[]:[];
@@ -328,7 +330,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="arrival-queue"&&!imagingWalkIn&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired))return <p>{lang==="fr"?"Cet hôpital fait les examens sur rendez-vous : programmez d’abord cet examen.":"This hospital scans by appointment: book this examination first."}</p>;
    if(page==="arrival-queue"&&o.st==="New")return <p>{lang==="fr"?"Un radiologue accepte d'abord cette demande ; le patient est ensuite enregistré ici.":"A radiologist accepts this order first; the patient is then checked in here."}</p>;
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
-   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} scan={o.scan} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"&&a.canAcknowledge!==false}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
    return null;
@@ -774,12 +776,14 @@ function ContrastPage(){
  if(gate!=="open")return <GateHead page="contrast-and-consumables" lang={lang} t={t} gate={gate} onRetry={()=>void load()}/>;
  const all=rows??[];const n=q.trim().toLowerCase();
  const low=(s:StockRow)=>s.onHand<=s.minimum;
- const by:SortBy<StockRow>=[[t.itemName,s=>s.name],[t.itemKind,s=>s.kind],[t.onHandLabel,s=>s.onHand],[t.minimumLabel,s=>s.minimum],[lang==="fr"?"Lot et expiration":"Lot and expiry",s=>s.expiryDate],[t.stateLabel,s=>low(s)?0:1]];
+ const expired=lotExpired;
+ const stockState=(s:StockRow)=>expired(s)?(lang==="fr"?"Périmé":"Expired"):low(s)?t.lowStock:"OK";
+ const by:SortBy<StockRow>=[[t.itemName,s=>s.name],[t.itemKind,s=>s.kind],[t.onHandLabel,s=>s.onHand],[t.minimumLabel,s=>s.minimum],[lang==="fr"?"Lot et expiration":"Lot and expiry",s=>s.expiryDate],[t.stateLabel,s=>expired(s)?0:low(s)?1:2]];
  const shown=sorted(all.filter(s=>(tab==="all"||s.kind===tab||(tab==="LOW"&&low(s)))&&(!n||[s.name,s.kind,s.lot].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(s=>s.itemId===sel)??shown[0];
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,lang==="fr"?"Lot et expiration":"Lot and expiry",t.stateLabel,t.action];
- const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),low(s)?t.lowStock:"OK"]}));
+ const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)]}));
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>
@@ -796,13 +800,14 @@ function ContrastPage(){
      :<Table caption={title} cols={cols} numeric={[2,3]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(s=>({key:s.itemId,cells:[
        <span key="i"><b>{s.name}</b><small className={css.sub}>{s.lot}</small></span>,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,s.onHand,s.minimum,
        <span key="e">{s.lot}{s.expiryDate&&<small className={css.sub}>{s.expiryDate}</small>}</span>,
-       <Pill key="s" tone={low(s)?"warn":"ok"}>{low(s)?t.lowStock:"OK"}</Pill>,
+       <Pill key="s" tone={expired(s)?"crit":low(s)?"warn":"ok"}>{stockState(s)}</Pill>,
        pickButton(t.recordMovement,Droplet,()=>choose(s.itemId),"m")]}))}/>}
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
    </div>
    <aside ref={side} className={cx(css.card,css.side)} aria-label={t.recordMovement}>{picked?<>
     <h2>{picked.name}</h2><p>{picked.lot}{picked.expiryDate?" · "+picked.expiryDate:""}</p>
     <dl className={css.kv}><div><dt>{t.onHandLabel}</dt><dd>{picked.onHand}</dd></div><div><dt>{t.minimumLabel}</dt><dd>{picked.minimum}</dd></div></dl>
+    {expired(picked)&&<p role="alert">{lang==="fr"?"Ce lot est périmé. Ne le donnez à aucun patient : enregistrez-le comme perdu.":"This lot has expired. Do not give it to a patient: record it as wasted."}</p>}
     <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
@@ -1129,11 +1134,11 @@ function Registers(){
       line:[(b.wearerName||staffName(staff,b.wearerId,lang)),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],search:[b.badgeCode,b.periodLabel].join(" ").toLowerCase()}))};}
    case 10:
    case 11:{const ss=(lists.stock??[]).filter(s=>(book===11||s.kind==="CONTRAST")&&(!n||[s.name,s.lot].join(" ").toLowerCase().includes(n)));
-    const low=(s:StockRow)=>s.onHand<=s.minimum;
+    const state=(s:StockRow)=>lotExpired(s)?(lang==="fr"?"Périmé":"Expired"):s.onHand<=s.minimum?t.lowStock:"OK";
     return {head:[t.itemName,t.lotLabel,t.expiryLabel,t.onHandLabel,t.minimumLabel,t.stateLabel],printHead:[t.itemName,t.lotLabel,t.expiryLabel,t.onHandLabel,t.minimumLabel,t.stateLabel],
      note:t.movementNote,
-     rows:ss.map(s=>({key:s.itemId,cells:[s.name,s.lot,s.expiryDate||"—",s.onHand,s.minimum,low(s)?t.lowStock:"OK"],
-      line:[s.name,s.lot,s.expiryDate||"—",String(s.onHand),String(s.minimum),low(s)?t.lowStock:"OK"],search:[s.name,s.lot].join(" ").toLowerCase()}))};}
+     rows:ss.map(s=>({key:s.itemId,cells:[s.name,s.lot,s.expiryDate||"—",s.onHand,s.minimum,state(s)],
+      line:[s.name,s.lot,s.expiryDate||"—",String(s.onHand),String(s.minimum),state(s)],search:[s.name,s.lot].join(" ").toLowerCase()}))};}
    case 12:{if(tariffs===undefined)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[]};
     if(tariffs.lines===null)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[],note:moneyFailure(tariffs.failure,lang,t)};
     return {head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],printHead:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,

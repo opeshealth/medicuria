@@ -32,7 +32,7 @@ import own from "./OpeningStock.module.css";
 
 type Row=Record<string,unknown>;
 type Check={fileName:string;fileSha256:string;currency:string;rowCount:number;errorLines:number;itemsToCreate:number;itemsToAddTo:number;batchCount:number;totalQuantity:number;
- totalValueMinor:number;unvaluedLines:number;secondPersonRequired:boolean;approverJobs:string[];alreadySent:Row|null;rows:Row[];rowsShown:number};
+ totalValueMinor:number;unvaluedLines:number;secondPersonRequired:boolean;approverJobs:string[];alreadySent:Row|null;rows:Row[];rowsShown:number;linesLoadedBefore?:number};
 type Listing={items:Row[];mayUpload:boolean;secondPersonRequired:boolean;approverJobs:string[]};
 type Picked={name:string;content:string;commandId:string};
 type Deciding={id:string;ref:string;accept:boolean;own:boolean;rows:number;value:string;commandId:string};
@@ -146,6 +146,7 @@ export function OpeningStockPage(){
    <p className={check.errorLines>0?css.crit:css.line} role="status">{check.errorLines>0?w.hasErrors(check.errorLines):w.clean}</p>
    <p className={css.line}>{w.summary({rows:check.rowCount,create:check.itemsToCreate,add:check.itemsToAddTo,batches:check.batchCount,quantity:check.totalQuantity,value:money(check.totalValueMinor,check.currency),unvalued:check.unvaluedLines})}</p>
    {check.alreadySent&&<p className={css.crit} role="alert">{w.already(s(check.alreadySent.state))}</p>}
+   {check.errorLines===0&&!check.alreadySent&&(check.linesLoadedBefore??0)>0&&<p className={css.crit} role="alert">{w.loadedBefore(check.linesLoadedBefore??0)}</p>}
    {check.errorLines===0&&!check.alreadySent&&<p className={css.line}>{check.secondPersonRequired?w.whoApplies(jobsText(check.approverJobs,lang)):w.oneMay}</p>}
    <div className={css.actions}>
     <button type="button" className={cx("button-primary",css.btn)} disabled={busy!==null||check.errorLines>0||check.alreadySent!==null} onClick={()=>void send()}>{check.secondPersonRequired?w.send:w.apply}</button>
@@ -196,7 +197,7 @@ export function OpeningStockPage(){
    <div className={css.cardHead}><h2>{w.linesOf} {open.ref}</h2></div>
    {open.rows===null?<StateMessage kind="loading" lang={lang} message={w.reading}/>:
     <Table caption={w.linesOf+" "+open.ref} cols={w.lineCols} numeric={[0,9,10,11]} rows={open.rows.map(r=>({key:s(r.line),cells:[
-     s(r.line),<Pill key="p" tone={s(r.action)==="CREATE_ITEM"?"info":"done"}>{pick(ACTIONS[s(r.action)]??["",""],lang)}</Pill>,s(r.code),
+     s(r.line),<Pill key="p" tone={r.loadedBefore===true?"warn":s(r.action)==="CREATE_ITEM"?"info":"done"}>{r.loadedBefore===true?w.loadedMark:pick(ACTIONS[s(r.action)]??["",""],lang)}</Pill>,s(r.code),
      <span key="n">{s(r.name)}{lang==="fr"&&s(r.nameFr)?<small className={own.sub}>{s(r.nameFr)}</small>:null}</span>,
      pick(CLASS_NAMES.get(s(r.category))??[s(r.category),s(r.category)],lang),s(r.unit),s(r.location),s(r.batch)||"—",r.expiryDate?day(s(r.expiryDate)):"—",
      n(r.quantity).toLocaleString(lang==="fr"?"fr-FR":"en-GB"),money(r.unitCostMinor,list.state==="ok"?list.value.items.find(i=>s(i.importId)===open.id)?.currency:null),

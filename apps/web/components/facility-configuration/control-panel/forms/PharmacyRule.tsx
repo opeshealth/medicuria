@@ -20,7 +20,7 @@ function saying(rule:Rule,value:unknown,locale:Locale):string{
  if(rule.kind==="count")return Number(value).toLocaleString(locale==="fr"?"fr-FR":"en-GB")+(rule.unit?" "+tr(...rule.unit):"");
  if(rule.kind==="choice")return name(String(value));
  const list=(value??[]) as string[];
- return list.length?list.map(name).join(", "):tr("None","Aucun");
+ return list.length?list.map(name).join(", "):rule.empty?tr(...rule.empty):tr("None","Aucun");
 }
 export function PharmacyRule({s,locale,onSaved}:FormProps){
  const {answer,load}=useRead<Stored[]>(LIST),rule=PHARMACY_RULES[s.key];

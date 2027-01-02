@@ -32,6 +32,7 @@ job_rights_second_person_v1.sql
 job_roles_added_rights_v1.sql
 break_glass_review_notice_v1.sql
 staff_line_names_v1.sql
+staff_current_jobs_v1.sql
 administration_settings_v1.sql
 grant_request_keeps_job_v1.sql
 job_roles_added_rights_v2.sql
@@ -39,8 +40,10 @@ job_roles_added_rights_v3.sql
 job_roles_added_rights_v4.sql
 job_roles_added_rights_v5.sql
 job_roles_added_rights_v6.sql
+job_roles_added_rights_v7.sql
 access_decisions_v1.sql
 module_switch_authority_v1.sql
 emergency_access_settings_v1.sql
 emergency_access_reviewers_v1.sql
+director_stand_in_v1.sql
 access_request_notice_v1.sql

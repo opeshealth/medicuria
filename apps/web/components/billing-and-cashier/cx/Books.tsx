@@ -13,6 +13,7 @@ import {ChevronLeft,ChevronRight} from "lucide-react";
 import {ArrowLeftRight,BookOpen,Building2,Calculator,CalendarClock,Download,Eye,FileCheck,FileText,Flag,Landmark,Lock,LockOpen,Plus,Printer,Send,Smartphone,Undo2,Wallet,Checks as CheckCheck,Banknote,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {api as insApi} from "../../../lib/insurance/client";
+import {exportCutText,exportIsCut} from "../../../lib/billing-and-cashier/ledger-export";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {facilityClock,facilityDayOf,facilityToday,showTime} from "../../../lib/facility-profile";
@@ -31,6 +32,7 @@ import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {useW} from "./words";
+import {patientRefOf} from "../../../lib/billing-and-cashier/counter-sale";
 import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 const NO_ACCOUNTS="No ledger account is set up yet. The finance manager adds the accounts in Billing setup, Ledger accounts.";
@@ -134,6 +136,7 @@ export function Ledger(){
  const exportCsv=async()=>{const r=await call<{items?:R[]}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
   if(!r.ok){toast.fail(refusal(w,r.code));return;}
   const items=listOf(r.data?.items);if(!items.length){toast.fail(w("Nothing to show."));return;}
+  if(exportIsCut(items.length)){toast.fail(exportCutText(lang));return;}
   const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
   const lines=[[w("Date"),w("Journal"),w("Line"),w("Account"),w("Debit"),w("Credit")].map(cell).join(","),...items.map(x=>[str(x.postedAt)?facilityDayOf(str(x.postedAt))+" "+facilityClock(str(x.postedAt)):"",wordOf(x),x.lineNo,x.accountCode,x.debitMinor,x.creditMinor].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="ledger-export-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);done(w("Saved")); };
@@ -194,13 +197,13 @@ export function Ledger(){
    {t:w("Normal side"),f:a=>w(/ASSET|EXPENSE/.test(str(a.accountType??a.account_type))?"Debit":"Credit")},{t:w("State"),f:a=><Badge s={stateWord(a.status)}/>}];
   body=<><Card><Actions items={[newAcc]} open={open} setOpen={setOpen} onDone={done}/></Card>
    <List label={w("Chart of accounts")} rows={accounts} cols={cols} per={30} rowKey={a=>str(a.code)} search={a=>str(a.code)+" "+str(a.name)} chips={["1","4","5","6","7"].map(k=>({key:"Class "+k,label:w("Class")+" "+k}))} chipOf={a=>["Class "+str(a.code).slice(0,1)]}/></>;}
- else if(tab==="Patients, insurers, suppliers"){const who=subKind==="INSURERS"?"Insurer":subKind==="SUPPLIERS"?"Supplier":"Patient";
+ else if(tab==="Patients, insurers, suppliers"){const who=subKind==="INSURERS"?"Insurer":subKind==="SUPPLIERS"?"Supplier":subKind==="COUNTER_SALES"?"Counter sale":"Patient";
   // The drawn five columns for the three kinds: debit = what was billed, credit = what was paid, settled or credited. A supplier's draft bills are not in the books.
   const rows=listOf(sub.data?.items).map(r=>subKind==="INSURERS"?{n:str(payers.find(p=>str(p.id)===str(r.payerRef))?.name)||"—",k:str(r.payerRef).length===36?str(r.payerRef).slice(0,8).toUpperCase():str(r.payerRef),d:numv(r.allocatedMinor),c:numv(r.settledMinor)}
    :subKind==="SUPPLIERS"?{n:str(r.vendorName),k:"—",d:numv(r.unpaidMinor)+numv(r.paidMinor),c:numv(r.paidMinor)}
-   :{n:str(r.patientName)||"—",k:shownPatientNumber(str(r.patientRef)),d:numv(r.invoicedMinor),c:patientCredit(r)});
+   :{n:str(r.patientName)||"—",k:subKind==="COUNTER_SALES"?"CS-"+str(r.patientRef).slice(0,8).toUpperCase():shownPatientNumber(patientRefOf(r)),d:numv(r.invoicedMinor),c:patientCredit(r)});
   const sum=(k:(r:typeof rows[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
-  body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
+  body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["COUNTER_SALES","Counter sales"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
    {sub.failure?<Note tone="urg">{w(readFailed(sub.failure))}</Note>
    :sub.loading&&sub.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :grid([who,"Reference","Debit","Credit","Balance"],[...rows.map(r=>[r.n,r.k,m(r.d),m(r.c),<b key="b">{signed(r.d-r.c)}</b>]),
@@ -392,7 +395,7 @@ export function Expenses(){
      {st(e)==="Paid"&&<Row><Btn label={w("Print voucher")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Card title={w("What patients and insurers owe, by age")}>{aging.failure?<Note tone="urg">{w(readFailed(aging.failure))}</Note>
    :<table className="list-rows cx-tb"><caption className="sr">{w("What patients and insurers owe, by age")}</caption><thead><tr>{[w("Who"),...agesOf(aging.data,lang==="fr"),""].map(h=><th key={h} scope="col">{h||<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-    <tbody>{([["Patients",owedByAge(aging.data,"patientSummary")],["Insurers",owedByAge(aging.data,"insurerSummary")]] as [string,number[]|null][]).map(([n,x])=><tr key={n}><td data-l={w("Who")}>{w(n)}</td>
+    <tbody>{([["Patients",owedByAge(aging.data,"patientSummary")],["Insurers",owedByAge(aging.data,"insurerSummary")],...(aging.data?.counterSaleSummary?[["Counter sales",owedByAge(aging.data,"counterSaleSummary")]]:[])] as [string,number[]|null][]).map(([n,x])=><tr key={n}><td data-l={w("Who")}>{w(n)}</td>
      {agesOf(aging.data,lang==="fr").map((h,k)=><td key={h} data-l={h}>{x?f.money(x[k],aging.data?.currency):"—"}</td>)}
      <td>{n==="Patients"?<Btn label={w("Collect")} icon={<Banknote aria-hidden="true"/>} onClick={()=>flow.go("reports")}/>:claimsOn&&<Btn label={w("Collect")} icon={<Send aria-hidden="true"/>} onClick={()=>window.location.assign(CLAIMS_PAGE)}/>}</td></tr>)}</tbody></table>}</Card>
   <Grid2 insight><Chart title={w("Bills by supplier")} sub={w("Amount")}><HBars rows={sumBy(rows,e=>str(e.vendorName),e=>numv(e.totalMinor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>

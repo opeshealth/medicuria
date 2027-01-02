@@ -1,0 +1,8 @@
+/* Counter sale: the few layouts the shared stock classes do not give. Colours, borders and sizes come from the shared tokens. */
+.sub{display:block;color:var(--muted);font-size:var(--type-helper);font-weight:400;}
+.items{display:flex;flex-direction:column;gap:var(--space-1);white-space:normal;}
+.quantity{inline-size:112px;min-inline-size:112px;}
+.total{margin:0;font-size:var(--type-card-title);font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums;}
+/* The page is made for a desk: on a narrow screen it says so. */
+.narrow{display:none;}
+@media (max-width:767px){.narrow{display:block;}}

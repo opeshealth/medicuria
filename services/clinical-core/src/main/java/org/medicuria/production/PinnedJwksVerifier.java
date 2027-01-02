@@ -17,14 +17,15 @@ import org.medicuria.security.*;
  * kid with a different key fails the whole refresh. An IdP key rotation therefore needs a configuration change, on purpose.
  *
  * <p>Token profile (RS256, typ at+jwt, exactly alg/typ/kid in the header; a flat claim object with a string {@code aud}): required
- * iss, aud, sub, tenant_id, facility_id, jti, iat, nbf, exp, auth_time, mfa; optional and ignored azp, sid, scope, client_id; optional medicuria_modules_off ({@link ModulesOff}). Anything else is refused.
+ * iss, aud, sub, tenant_id, facility_id, jti, iat, nbf, exp, auth_time, mfa; optional and ignored azp, sid, scope, client_id; optional medicuria_modules_off ({@link ModulesOff})
+ * and medicuria_jobs ({@link HeldJobs}). Anything else is refused.
  * Identifiers must be canonical lower-case UUIDs, mfa must be true and {@link OidcTemporalFence} applies with the configured login-age limit (MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS).
  * Tokens are bearer credentials reused across requests, so no jti replay fence applies here; revocation is the roster check on every admission.
  */
 public final class PinnedJwksVerifier implements TrustedSessionAdmission.IdentityVerifier {
  @FunctionalInterface public interface JwksFetcher { byte[] fetch(URI uri)throws IOException,InterruptedException; }
  private static final Set<String> REQUIRED=Set.of("iss","aud","sub","tenant_id","facility_id","jti","iat","nbf","exp","auth_time","mfa");
- private static final Set<String> OPTIONAL=Set.of("azp","sid","scope","client_id",ModulesOff.CLAIM);
+ private static final Set<String> OPTIONAL=Set.of("azp","sid","scope","client_id",ModulesOff.CLAIM,HeldJobs.CLAIM);
  private static final Duration VALIDITY=Duration.ofHours(6);
  private record Keys(OidcPinnedKeyset set,OidcKeyRotationFence rotation,Instant validUntil){}
 
@@ -83,14 +84,14 @@ public final class PinnedJwksVerifier implements TrustedSessionAdmission.Identit
    if(key.isEmpty())return Optional.empty();
    var payload=OidcSignedPayload.verify(bearer,headerBytes,header,key.get(),k.rotation(),now);
    if(payload.isEmpty())return Optional.empty();
-   Map<String,Object> c=org.medicuria.http.StrictJson.parse(payload.get(),16,ModulesOff.MAX_TEXT);
+   Map<String,Object> c=org.medicuria.http.StrictJson.parse(payload.get(),REQUIRED.size()+OPTIONAL.size(),ModulesOff.MAX_TEXT,Set.of(),HeldJobs.LISTS);
    if(!c.keySet().containsAll(REQUIRED))return Optional.empty();
    for(String name:c.keySet())if(!REQUIRED.contains(name)&&!OPTIONAL.contains(name))return Optional.empty();
    if(!issuer.equals(c.get("iss"))||!audience.equals(c.get("aud"))||!Boolean.TRUE.equals(c.get("mfa")))return Optional.empty();
    if(!(c.get("jti") instanceof String jti)||!jti.matches("[A-Za-z0-9_-]{12,128}"))return Optional.empty();
    Instant iat=instant(c.get("iat")),nbf=instant(c.get("nbf")),exp=instant(c.get("exp")),auth=instant(c.get("auth_time"));
    if(!OidcTemporalFence.current(iat,nbf,exp,auth,now,maxLoginAge)||now.isBefore(nbf))return Optional.empty();
-   return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false,ModulesOff.parse(c.get(ModulesOff.CLAIM))));
+   return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false,ModulesOff.parse(c.get(ModulesOff.CLAIM)),HeldJobs.parse(c.get(HeldJobs.CLAIM))));
   }catch(RuntimeException e){return Optional.empty();}
  }
 

@@ -40,7 +40,7 @@
 .searchClear:hover{color:var(--navy)}
 
 .toggleChip,.toggleChipActive{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:6px 12px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:normal;overflow-wrap:break-word;max-width:100%;text-align:start}
-.toggleChip{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.toggleChip{border:1px solid var(--control-border);background:var(--surface);color:var(--navy)}
 .toggleChip:hover{background:var(--surface-hover);border-color:var(--navy)}
 .toggleChipActive{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
 .toggleChip svg,.toggleChipActive svg{width:16px;height:16px;flex-shrink:0;fill:none}
@@ -55,13 +55,13 @@
 .chipPrimary:hover{background:var(--nav-hover)}
 .chipUrgent{border:1px solid var(--danger);background:var(--danger);color:var(--surface)}
 .chipUrgent:hover{filter:brightness(0.92)}
-.chipAction{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.chipAction{border:1px solid var(--control-border);background:var(--surface);color:var(--navy)}
 .chipAction:hover{background:var(--surface-hover);border-color:var(--navy)}
 .chipPrimary svg,.chipUrgent svg,.chipAction svg{width:15px;height:15px;flex-shrink:0;fill:none}
 .chipPrimary:focus-visible,.chipUrgent:focus-visible,.chipAction:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 .expandRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:10px}
-.expandBtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:normal}
+.expandBtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:normal}
 .expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -141,3 +141,10 @@
 .rxPage[data-office-dashboard="reception"]{padding-block-start:8px}
 /* A view of the drawing (Arrivals, Check-in points) is the whole page: the home's lists below it are not shown. */
 .rxPage:has(> :global(.dw-4) [data-reception-view]) > :not(:global(.dw-4)){display:none}
+/* In a row of a list every action is filled and 32px high, in one line (docs/spec/styling.md section 5). */
+@media screen and (min-width:768px){
+ :global(table:is(.list-rows,.list-look)) tbody td :is(.chipPrimary,.chipAction){min-height:var(--control-height-row);padding:0 var(--space-3);border-color:var(--action);background:var(--action);color:var(--on-action);white-space:nowrap}
+ :global(table:is(.list-rows,.list-look)) tbody td :is(.chipPrimary,.chipAction):hover{border-color:var(--action-hover);background:var(--action-hover)}
+ :global(table:is(.list-rows,.list-look)) tbody td :is(.chipPrimary,.chipAction):disabled{border-color:var(--border-strong);background:var(--action-disabled);color:var(--on-action-disabled)}
+ :global(table:is(.list-rows,.list-look)) tbody td :is(.chipPrimary,.chipAction) svg{width:var(--icon-button-row);height:var(--icon-button-row)}
+}

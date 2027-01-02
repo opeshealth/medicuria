@@ -32,6 +32,7 @@ import {getRequestUnits,listRequests,type StockRequestSummary} from "../../../li
 import {refusalText} from "../../../lib/stock-requests/labels";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,EmptyLine,ReadLine,StaleLine,fromLocal} from "../lab-drawn-bits";
+import {readJobs,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {LabHeadMore} from "./LabMore";
 import {pages as css,f} from "../lab-classes";
 
@@ -402,6 +403,42 @@ function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;o
  </div>;
 }
 
+/** Names of the jobs that usually validate, for a person who may not read the hospital's list of jobs. */
+const USUAL_JOBS:Record<string,readonly [string,string]>={JOB_LABORATORY_MANAGER:["Laboratory manager","Responsable du laboratoire"],JOB_LABORATORY_SCIENTIST:["Laboratory scientist","Technicien de laboratoire"],
+ JOB_BLOOD_BANK_SCIENTIST:["Blood bank scientist","Technicien de banque de sang"],JOB_MEDICAL_DIRECTOR:["Medical director","Directeur médical"]};
+const MOST_VALIDATOR_JOBS=40;
+/** The jobs that may validate and release (lab.validatorJobs, V1644), picked from the hospital's own jobs. None picked: the row above decides. */
+function ValidatorJobsRow({t,now,onSaved}:{t:LabPageText;onSaved:()=>void;now:LabSettingsNow}){
+ const {lang,post,busy,notSavedText}=useLab();const fr=lang==="fr";
+ const stored=(now as unknown as Row).validatorJobs,inForce=Array.isArray(stored)?stored as string[]:null;
+ const [open,setOpen]=useState(false),[jobs,setJobs]=useState<string[]>([]),[all,setAll]=useState<StaffJob[]|null>(null),[unread,setUnread]=useState(false),[reason,setReason]=useState(""),[err,setErr]=useState("");
+ const wanted=open||!!inForce?.length;
+ // The hospital's own list of jobs. Who may not read it still sees the picked jobs and the usual ones.
+ useEffect(()=>{if(!wanted)return;let on=true;void readJobs().then(r=>{if(!on)return;if(r.ok)setAll(r.data.jobs);setUnread(!r.ok);});return()=>{on=false;};},[wanted]);
+ if(!inForce)return null;
+ const name=(code:string)=>{const j=all?.find(x=>x.code===code);return j?(fr?j.name_fr:j.name_en):USUAL_JOBS[code]?.[fr?1:0]??code;};
+ const codes=[...new Set([...inForce,...Object.keys(USUAL_JOBS),...(all??[]).map(j=>j.code)])].sort((a,b)=>name(a).localeCompare(name(b),lang));
+ const save=async()=>{
+  const code=asCode(reason);
+  if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
+  if(jobs.length>MOST_VALIDATOR_JOBS){setErr(fr?`Choisissez ${MOST_VALIDATOR_JOBS} postes au plus.`:`Choose at most ${MOST_VALIDATOR_JOBS} jobs.`);return;}
+  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,validatorJobs:jobs,reasonCode:code,version:now.version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(notSavedText());
+ };
+ const title=fr?"Postes qui peuvent valider et publier les résultats":"Jobs that may validate and release results";
+ return <div><DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{inForce.length?inForce.map(name).join(", "):fr?"Aucun poste choisi : les droits de chacun et la ligne ci-dessus décident":"No job picked: each person's rights and the row above decide"}</small></>,
+   <span key="v" className={css.pill+(inForce.length?" "+css.ok:"")}>{inForce.length?(fr?`${inForce.length} choisi(s)`:`${inForce.length} picked`):fr?"Selon les droits":"By rights"}</span>,
+   <button key="c" type="button" className={css.chip} disabled={busy} aria-expanded={open} onClick={()=>{setOpen(!open);setJobs(inForce);setErr("");}}>{t.change}</button>]}/>
+  {open&&<div className={css.formBox} role="group" aria-label={title}>
+   <p className={css.hint}>{fr?"Seules les personnes qui occupent un poste coché valident, publient et rattachent les résultats des laboratoires extérieurs. La ligne ci-dessus ne s’applique alors plus. Un poste coché ne reçoit aucun autre droit. La qualification du valideur et la seconde personne restent exigées. Sans aucune coche, les droits décident de nouveau.":"Only people who hold a ticked job validate, release and attach outside results. The row above then no longer applies. A ticked job receives no other right. The validator's qualification and the second person are still required. With nothing ticked, the rights decide again."}</p>
+   {unread&&<p className={css.hint} role="status">{fr?"La liste des postes de l’hôpital n’a pas pu être lue : seuls les postes habituels et ceux déjà choisis sont montrés. L’administrateur voit la liste complète.":"The hospital's list of jobs could not be read: only the usual jobs and those already picked are shown. The administrator sees the whole list."}</p>}
+   {jobs.length>0&&(now as unknown as Row).validatorJobHoldersChecked===false&&<p className={css.hint} role="status">{fr?"Medicuria ne peut pas vérifier ici si quelqu’un occupe un poste coché. Vérifiez-le dans la liste du personnel avant d’enregistrer : si personne n’occupe un de ces postes, aucun résultat ne pourra être validé.":"Medicuria cannot check here whether somebody holds a ticked job. Check it in the staff list before you save: if nobody holds one of these jobs, no result can be validated."}</p>}
+   {codes.map(code=><label key={code} className={f.check}><input type="checkbox" checked={jobs.includes(code)} onChange={e=>{setErr("");setJobs(x=>e.target.checked?[...x,code]:x.filter(y=>y!==code));}}/>{name(code)}</label>)}
+   <div className={css.formGrid}><div><label htmlFor="set-validators-why">{t.setReason}</label><input id="set-validators-why" className={css.input} value={reason} autoComplete="off" onChange={e=>setReason(e.target.value)}/></div></div>
+   {err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={css.bar} style={{marginTop:12}}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.setSave}</button><button type="button" className={css.chip} onClick={()=>setOpen(false)}>{t.cancel}</button></div></div>}
+ </div>;
+}
+
 // ---------------- Laboratory settings ----------------
 /** Where the letterhead, the seal and the hospital name are set (hospital profile, M29); that page and its service decide who may change them. */
 const LETTERHEAD_ROUTE="/workforce/facility/facility-hierarchy";
@@ -531,6 +568,7 @@ export function Settings({t}:{t:LabPageText}){
   <DrawnRow c="1fr 150px 90px" children={[<><b>{approveTitle}</b><small>{lang==="fr"?"Analyses, valeurs normales et critiques, motifs, délai d’escalade":"Tests, normal and critical limits, reasons, escalation timer"}</small></>,secondPill("approve"),secondBtn("approve")]}/>
   {secondForm("approve",approveTitle)}
   {now&&<ReleaseRolesRow t={t} now={now} version={now.version} onSaved={()=>void load()}/>}
+  {now&&<ValidatorJobsRow t={t} now={now} onSaved={()=>void load()}/>}
   <p className={css.hint}>{t.setOnePersonNote}</p>
  </div>;
 }
@@ -567,12 +605,4 @@ export function StockRequests({t}:{t:LabPageText}){
   </div>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
   {!list?<EmptyLine kind={failed?"failed":"loading"} onRetry={failed&&storesOn?()=>{setFailed(false);setAsked(n=>n+1);}:undefined}>{!failed?lt.loading:storesOn?lt.listFailedTitle+". "+t.stockManageNote:lang==="fr"?"Le magasin n’est pas activé dans cet hôpital. L’administrateur peut l’activer.":"The hospital stores are not switched on in this hospital. The administrator can switch them on."}</EmptyLine>
-   :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
-    <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
-    <span key="w">{when(r.createdAt)}</span>,
-    <span key="l">{r.lineCount}</span>,
-    <span key="s" className={css.pill}>{plainCode(r.status,lang)}</span>,
-    <Link key="a" className={css.chip} href={"/workforce/stock-requests/"+r.requestNo}>{t.open}</Link>]}/>)}</div>
-   :<EmptyLine>{query||tab?lt.noMatch:t.noRows}</EmptyLine>}
- </div>;
-}
+   :shown.length?<d

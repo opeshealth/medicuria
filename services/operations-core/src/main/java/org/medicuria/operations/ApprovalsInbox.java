@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
  * The combined approvals inbox ("Waiting for you", contract medicuria-director-governance-v1.yaml, GET /approvals-inbox). Read-only.
  * Lists what waits for a decision the viewer may make: M21 requisitions (m21:approve: first signature or approval, two signatures above
  * the hospital limit; m21:second_signature sees only those that wait for the second one), M22 stock requests (m22:approve) and stock to destroy
- * (m22:disposal_approve or m22:adjust), reports that leave the hospital (gov:actions_manage), each module's own ApprovalsSource (M19 discounts and refunds) and HR leave and
+ * (m22:disposal_approve, or a job picked in stock_decision_approvers), reports that leave the hospital (gov:actions_manage), each module's own ApprovalsSource (M19 discounts and refunds) and HR leave and
  * payroll runs (hr-payroll-core, read with the viewer's own HR token). Never an item the viewer created, asked for or already signed.
  * A source that cannot be read is named in "unavailable", so the screen never shows "nothing waiting" when it does not know.
  */
@@ -32,7 +32,7 @@ public final class ApprovalsInbox {
    List<Map<String,Object>> own=new ArrayList<>();
    if(a.permissions().contains("m21:approve")||a.permissions().contains(ProcurementDecisions.SECOND_ONLY))own.addAll(requisitions(a));
    if(a.permissions().contains("m22:approve"))own.addAll(stockRequests(a));
-   if(a.permissions().contains("m22:disposal_approve")||a.permissions().contains("m22:adjust"))own.addAll(disposals(a));
+   if(a.permissions().contains("m22:disposal_approve")||StockApprovers.job(jdbc,a,StockApprovers.DECISION)!=null)own.addAll(disposals(a));   // the same rule as StockOfficeService.decideDisposal
    if(a.permissions().contains("gov:actions_manage"))own.addAll(reports(a));
    return own;
   }));

@@ -24,6 +24,8 @@ Receives walk-in and emergency patients, records the triage assessment and prior
 - Without an approved list of priorities, the priority stays in the triage note and does not reach the doctor's queue. The page says so, and the nurse tells the doctor.
 - The patient enters the doctor's queue: emergencies first, then by priority, then by waiting time. Call next, missed call and call again are recorded.
 - An emergency patient never waits for payment. Care opens at once, even without a name. The doctor on duty is alerted (`m03.emergency.arrivalAlert`).
+- A patient received without a name is at once on the list of provisional identities, as "Unidentified emergency patient", so that reception completes the record.
+- A patient marked as deceased gets no new arrival, ticket or place in the queue; the page says so and names where a wrong mark is corrected.
 - An emergency patient pays later: at the longest after 72 hours (`m03.emergency.paysLaterHours`), and pays first again 12 hours after the doctor finished (`m03.emergency.endsAfterFinishHours`).
 - If billing does not answer, the patient goes on and this is recorded (`m03.payment.whenBillingDoesNotAnswer`).
 - The emergency room has its own pages: ambulance pre-alerts, resuscitation, observation beds, shift handover and mass casualty.

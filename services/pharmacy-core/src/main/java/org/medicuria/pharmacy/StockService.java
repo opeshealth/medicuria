@@ -92,7 +92,7 @@ public class StockService {
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch){return releaseQuarantine(a,key,batch,null);}
  /** Puts a batch back into use. Never a recalled batch; by the person who quarantined it only where the hospital says one person is enough. */
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch,ReleaseQuarantine b){
-  a.require(Perm.STOCK_APPROVE);
+  people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,200,"invalid_text").strip();
   var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"batch.release",reason==null?batch:List.of(batch,reason),()->{
@@ -164,7 +164,7 @@ public class StockService {
 
  /** Another person approves or refuses (or the same one, where the hospital says one is enough); approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
  public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){
-  a.require(Perm.STOCK_APPROVE);
+  people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"movement.decide",List.of(id,b),()->{
    Map<String,Object> mv=db.one("SELECT movement_type,batch_id,location_code,quantity,status,proposed_by,return_outcome FROM "+S+"movement_requests WHERE movement_id=? FOR UPDATE",id);
@@ -242,7 +242,7 @@ public class StockService {
  }
  /** Another person approves or refuses a move between two places. The batch and the free stock are checked again at this moment. */
  public Reply decideTransfer(Actor a,UUID key,UUID id,Decide b){
-  a.require(Perm.STOCK_APPROVE);
+  people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
   var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"transfer.decide",List.of(id,b),()->{
@@ -268,10 +268,10 @@ public class StockService {
    return new Reply(200,m("transferId",id,"status",to));
   });
  }
- /** Every transfer waiting for a second person, then the 200 latest decided ones. */
+ /** Every transfer waiting for a second person, then the 200 latest decided ones. A person who reads by a picked job sees the waiting ones only. */
  public List<Map<String,Object>> transfers(Actor a){
-  a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id WHERE t.status='PROPOSED' OR t.transfer_id IN (SELECT x.transfer_id FROM "+S+"stock_transfers x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC"));
+  boolean all=people.readsAll(a,SecondPersonService.STOCK,Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT t.transfer_id,t.batch_id,b.batch_no,b.product_code,t.source_location_code,t.destination_location_code,t.quantity,t.reason,t.status,t.proposed_by,t.proposed_at,t.decided_by,t.decided_at,t.decision_note FROM "+S+"stock_transfers t JOIN "+S+"batches b ON b.cell_id=t.cell_id AND b.facility_id=t.facility_id AND b.batch_id=t.batch_id WHERE t.status='PROPOSED' OR ? AND t.transfer_id IN (SELECT x.transfer_id FROM "+S+"stock_transfers x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (t.status<>'PROPOSED'),t.proposed_at DESC",all));
  }
 
  /**
@@ -349,12 +349,13 @@ public class StockService {
    return out;
   });
  }
- /** Every dispense drawn from one batch, handed-over ones with who received it (batch trace and recall), and every dose taken from it on a ward. The whole list or a refusal, never a cut one: a patient left out would not be warned. */
+ /** Every dispense drawn from one batch, handed-over ones with who received it (batch trace and recall), every dose taken from it on a ward, and every sale without a prescription (no patient; the customer's name and phone when they were given). The whole list or a refusal, never a cut one: a patient left out would not be warned. */
  public List<Map<String,Object>> dispensesOfBatch(Actor a,UUID batch){
   a.require(Perm.READ);
   return db.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>(supplies(batch));
    out.addAll(db.whole("SELECT NULL::uuid AS dispense_id,w.order_ref,w.patient_ref,b.product_code,w.quantity,w.unit,'WARD_USE' AS status,w.taken_at AS reserved_at,b.batch_no,NULL::varchar AS recipient_ref,w.taken_by AS handed_over_by,NULL::uuid AS witness_id,w.taken_at AS handed_over_at,w.location_code FROM "+S+"ward_stock_uses w JOIN "+S+"batches b ON b.cell_id=w.cell_id AND b.facility_id=w.facility_id AND b.batch_id=w.batch_id WHERE w.batch_id=? ORDER BY w.taken_at DESC",batch));
+   out.addAll(db.whole("SELECT NULL::uuid AS dispense_id,NULL::uuid AS order_ref,NULL::uuid AS patient_ref,b.product_code,-l.on_hand_delta AS quantity,b.unit,'COUNTER_SALE' AS status,s.created_at AS reserved_at,b.batch_no,NULL::varchar AS recipient_ref,s.customer_name AS recipient_name,s.customer_phone AS recipient_phone,s.handed_over_by,NULL::uuid AS witness_id,s.handed_over_at,l.location_code,s.sale_id FROM "+S+"stock_ledger l JOIN "+S+"batches b ON b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.batch_id=l.batch_id JOIN "+S+"counter_sales s ON s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.sale_id=l.counter_sale_id WHERE l.batch_id=? AND l.entry_type='COUNTER_SALE' ORDER BY s.handed_over_at DESC",batch));
    return out;
   });
  }
@@ -369,9 +370,11 @@ public class StockService {
    "JOIN "+S+"audit_events e ON e.cell_id=r.cell_id AND e.facility_id=r.facility_id AND e.aggregate_type='MOVEMENT' AND e.aggregate_id=r.movement_id AND e.action='PROPOSED' AND e.details->>'type'='RETURN_TO_SUPPLIER' "+
    "JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));
  }
- /** Every movement waiting for a second person (an opening stock has one for each medicine, about 850), then the 200 latest decided ones. */
+ /** Every movement waiting for a second person (an opening stock has one for each medicine, about 850), then the 200 latest decided ones. By a picked job: the waiting ones only, without the patient. */
  public List<Map<String,Object>> movements(Actor a){
-  a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.return_condition,r.return_patient_ref,r.refund_asked,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC"));
+  boolean all=people.readsAll(a,SecondPersonService.STOCK,Perm.READ);
+  return db.scoped(a,()->{var rows=db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.return_condition,r.return_patient_ref,r.refund_asked,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR ? AND r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC",all);
+   if(!all)rows.forEach(r->r.put("returnPatientRef",null));
+   return rows;});
  }
 }

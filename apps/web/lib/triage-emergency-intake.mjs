@@ -100,7 +100,9 @@ export async function writeEmergencyIntake(request,options={}){
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"triage:emergency-intake",additionalCapabilities:known?["triage:intake"]:["triage:intake","patient:register"]});
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/triage/emergency-intake",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,acceptStatus:[200,201],passthroughStatuses:[400,422]});
+ const r=await safeFetch(scope.origin,"/api/v1/triage/emergency-intake",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,acceptStatus:[200,201],passthroughStatuses:[400,422],refusalCodes:["patient_deceased"]});
+ // A known patient marked as deceased gets no new arrival. Asking again changes nothing, so the reason goes to the screen.
+ if(r.code)return reject(r.status,r.code);
  if(r.status===400||r.status===422)return reject(r.status,"invalid_request");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"emergency_intake_unavailable");
  const b=r.body;

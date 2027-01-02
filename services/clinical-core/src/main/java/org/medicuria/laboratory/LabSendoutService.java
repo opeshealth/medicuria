@@ -143,18 +143,22 @@ public final class LabSendoutService {
  /** One step: checks the current status, appends the event, moves the status one version and writes outbox + audit. */
  private Result step(TrustedAccessContext a, UUID command, UUID sendoutId, String capability, String op, String kind, Set<String> from, String to,
                      String eventType, Object[] fields, String d, Instant now) {
-  String ref = k.guard(a, capability);
+  // Accepting or returning the outside answer is a validating step: the right, or a job the hospital picked (lab.validatorJobs).
+  boolean validating = "lab:verify".equals(capability);
+  String ref = validating ? LabSettingsService.guardValidator(k, a, capability) : k.guard(a, capability);
   return k.tx(c -> {
+   if (validating) LabSettingsService.requireValidator(c, a, capability);
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
    Object[] row = one(c, "SELECT status, version, order_id FROM lab_sendouts WHERE sendout_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class)}, sendoutId);
    if (row == null) throw new Refused("not_found");
    if (!from.contains((String) row[0])) throw new Refused("sendout_state");
    UUID id = UUID.randomUUID();
-   // Attaching an outside result to the record is a validation: lab.resultReleaseRoles applies to it as well (V1178).
-   boolean asSupervisor = "REVIEWED".equals(kind) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
-   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at,as_supervisor,report_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now, asSupervisor, fields.length > 7 ? fields[7] : null);
+   // Attaching an outside result to the record is a validation: lab.resultReleaseRoles and lab.validatorJobs apply to it as well (V1178, V1644).
+   var as = "REVIEWED".equals(kind) ? LabSettingsService.requireRelease(c, a)
+    : new LabSettingsService.Release(supervisor(a), validating ? LabSettingsService.pickedJob(a, LabSettingsService.validatorJobs(c)) : null);
+   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at,as_supervisor,report_document_id,validator_job) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now, as.supervisor(), fields.length > 7 ? fields[7] : null, as.job());
    exec(c, "UPDATE lab_sendouts SET status=?, version=version+1 WHERE sendout_id=?", to, sendoutId);
    k.outbox(c, a, "lab_sendout", sendoutId, (Integer) row[1] + 1L, eventType, command, Map.of("sendoutId", sendoutId.toString(), "eventId", id.toString()));
    // A reviewed outside result is part of the order (LabOrderService.orderDetail, outsideResults); the ordering doctor is told of it.

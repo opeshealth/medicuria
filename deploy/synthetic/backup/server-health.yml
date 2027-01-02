@@ -33,6 +33,7 @@ medicuria:
         - { name: audit-relay, url: "http://audit-relay:8490/health" }
         - { name: analytics-feed, url: "http://analytics-feed:8490/health" }
     backup:
+      server-status-dir: /mnt/backup-status  # how the server's own nightly backup ended (backup-nightly.sh); holds no backup and no key
       destinations:
         - { key: host-disk, kind: LOCAL_DISK, label: 'Server folder C:\MedicuriaBackups', path: /mnt/backup-host-disk }
         - { key: network-share, kind: NETWORK_SHARE, label: "Hospital network share", path: /mnt/backup-network-share }

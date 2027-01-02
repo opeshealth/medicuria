@@ -3404,7 +3404,7 @@
   "/api/v1/imaging/requests/{requestId}/arrival-screening": {
    "post": {
     "operationId": "recordArrivalScreening",
-    "summary": "Safety screening asked again when the patient arrives (V1187): answers, allergies (contrast, drugs, latex) and the staff member's outcome. CLEARED lets the scan go ahead; REVIEW sends the request to the screening review queue and the scan is refused until a reviewer clears it. A CLEARED outcome with an allergy marked needs allergyNote. Append-only; ledger event ARRIVAL_SCREENED and outbox imaging.arrival_screened in the same transaction. Requires imaging:acquire.",
+    "summary": "Safety screening asked again when the patient arrives (V1187): answers, allergies (contrast, drugs, latex) and the staff member's outcome. CLEARED lets the scan go ahead; REVIEW sends the request to the screening review queue and the scan is refused until a reviewer clears it. A CLEARED outcome with an allergy marked needs allergyNote; so does a possible pregnancy (422 screening_reason_required), except for an ultrasound or when the doctor wrote screeningConfirmReason with the request. Answers held for review or declined are cleared by the review only: 409 arrival_screening_not_cleared (V1690). Append-only; ledger event ARRIVAL_SCREENED and outbox imaging.arrival_screened in the same transaction. Requires imaging:acquire.",
     "security": [
      {
       "bearerAuth": []

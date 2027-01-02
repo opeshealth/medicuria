@@ -7287,7 +7287,7 @@ paths:
     get:
       operationId: myHrDecisions
       summary: The caller's own HR decisions
-      description: 'Leave, payroll runs, vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register
+      description: 'Leave, payroll runs, pay changes, advances, approved final settlements, grades, bank file formats, allowances, overtime rates, vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register
         of decisions. The pay of an offer is given only to a person who may read pay. Only the caller''s own decisions, read-only.
 
         '
@@ -7333,6 +7333,14 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - PAY_CHANGE
+                          - PAY_ADVANCE
+                          - FINAL_SETTLEMENT
+                          - PAY_GRADE
+                          - GRADE_ASSIGNMENT
+                          - BANK_LAYOUT
+                          - ALLOWANCE_TYPE
+                          - OVERTIME_RATE
                           - STAFF_START
                           - STAFF_SUSPENSION
                           - STAFF_RETURN
@@ -7543,6 +7551,9 @@ paths:
         STAFF_LEAVING with `POST /leavings/{id}/decision`) the leaders `staff_change_approvers` names (`decidePermission` is null for one who
         decides without `m24:staff_approve`), never for their own file; never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY`
         is the pay of the person who approved a run, held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`).
+        What payroll prepares between two runs is listed for `m24:payroll_approve`, as PAY_CHANGE (`/adjustments/{id}/decision`), PAY_ADVANCE (`/advances/{id}/decision`),
+        FINAL_SETTLEMENT once it is checked (`/final-settlements/{id}/decision`), PAY_GRADE, GRADE_ASSIGNMENT and BANK_LAYOUT (`/pay-grades`, `/grade-assignments`,
+        `/bank-layouts`, each `/{id}/decision`), and for `m24:rules_approve` as ALLOWANCE_TYPE and OVERTIME_RATE; never one about the caller's own pay.
         A caller who may decide none of these gets an empty list. Read-only. The notice "Waits for your decision" that the director receives links
         to `/workforce/hr/approval/{id}` with the `id` of the item in this list; a head or assistant proposal, which this list does not hold,
         links to `/workforce/hr/approval`.
@@ -7576,6 +7587,14 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - PAY_CHANGE
+                          - PAY_ADVANCE
+                          - FINAL_SETTLEMENT
+                          - PAY_GRADE
+                          - GRADE_ASSIGNMENT
+                          - BANK_LAYOUT
+                          - ALLOWANCE_TYPE
+                          - OVERTIME_RATE
                           - STAFF_START
                           - STAFF_SUSPENSION
                           - STAFF_RETURN

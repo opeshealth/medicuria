@@ -265,7 +265,7 @@ function FocusStep({fields}:{fields:boolean}){
 }
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
- const {lang,get,t}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
+ const {lang,get,t}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights(true);const mayOrder=useMayOrderLab();
  const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench),[sendPart,setSendPart]=useState(false);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
@@ -639,12 +639,14 @@ function MarkCritical({r}:{r:Row}){
 }
 /** Step 5: validate results, or send them back to the bench. Results the reader may not validate (mineToCheck) and analyser values nobody accepted yet
  * are left out. */
-/** Why this person may not validate or release under the hospital's own choices (lab.resultReleaseRoles, m08.manager.mayValidate); "" when they may or when it
+/** Why this person may not validate or release under the hospital's own choices (lab.validatorJobs, lab.resultReleaseRoles, m08.manager.mayValidate); "" when they may or when it
  * is not known. The service refuses it in any case: the button only stops offering what would be refused. */
 function useReleaseBar():string{
  const {lang}=useLab(),say=L(lang),[set,setSet]=useState<Row|null>(null);
  useEffect(()=>{let live=true;void readLabSettings().then(r=>{if(live)setSet(r);});return()=>{live=false;};},[]);
  if(!set)return "";
+ // Once the hospital picked jobs, they take the place of the choice between the supervisor and the technicians.
+ if(Array.isArray(set.validatorJobs)&&set.validatorJobs.length)return set.readerMayRelease===false?say("In this hospital only the jobs picked in the laboratory settings validate and release results. Your job is not one of them, or the hospital does not let the laboratory manager validate.","Dans cet hôpital, seuls les postes choisis dans les paramètres du laboratoire valident et libèrent les résultats. Votre poste n’en fait pas partie, ou l’hôpital n’autorise pas le responsable du laboratoire à valider."):"";
  if(set.resultReleaseRoles==="SUPERVISOR_ONLY"&&set.readerIsSupervisor===false)return say("In this hospital only the laboratory supervisor validates and releases results.","Dans cet hôpital, seul le superviseur du laboratoire valide et libère les résultats.");
  return set.readerMayRelease===false?say("This hospital does not allow the laboratory manager to validate or release results. Another qualified person does it.","Cet hôpital n’autorise pas le responsable du laboratoire à valider ou à libérer les résultats. Une autre personne qualifiée le fait."):"";
 }

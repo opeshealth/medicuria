@@ -69,3 +69,9 @@ Nothing here returns a patient name, phone, record number, patient id, encounter
 
 Deaths (`mortality.deaths` and what follows from it) are the confirmed outcomes of a stay, the deaths signed by a doctor and the deaths confirmed in the
 emergency department, one per person. `mortality.brought_in_dead` counts the people brought in dead; they are in no figure of deaths.
+
+The hospital mortality report (Print lists) is made from four of them, each adding up to `mortality.deaths` or to the part it names:
+`mortality.deaths_by_place_age_and_sex` (`ward` of the last bed, or `category=OTHER` for a death never in a bed, with `ageBand`, then also with `sex`),
+`mortality.deaths_by_time_since_admission` (admitted patients: `category`, and `ward` with `category`; the limits are the facility's early and late hours),
+`mortality.deaths_by_coded_cause` (`code`, and place with `code`; the underlying cause, failing that the cause it was due to, then the direct one) and
+`mortality.institutional_death_rate` (total and by `ward`).

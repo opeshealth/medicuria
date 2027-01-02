@@ -247,7 +247,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   <p role="status" data-assessment-state={st} className={styles.warning}><strong>{dict[lang][("state_"+st) as Key]}</strong><br/>{dict[lang][("stateText_"+st) as Key]}</p>
   <div className={styles.details}><dl>
    <div><dt>{t("listVersion")}</dt><dd>{summary.listVersion}</dd></div>
-   {summary.assessment&&<><div><dt>{t("basis")}</dt><dd>{label(lang,"basis",summary.assessment.basis)}{summary.assessment.reasonCode?" - "+summary.assessment.reasonCode:""}</dd></div>
+   {summary.assessment&&<><div><dt>{t("basis")}</dt><dd>{label(lang,"basis",summary.assessment.basis)}{summary.assessment.reasonCode?" - "+stateLabel(summary.assessment.reasonCode,lang):""}</dd></div>
     <div><dt>{t("reviewSource")}</dt><dd>{label(lang,"src",summary.assessment.sourceType)}{summary.assessment.sourceRef?" "+summary.assessment.sourceRef:""}</dd></div>
     <div><dt>{t("assessedBy")}</dt><dd>{who(summary.assessment.recordedBy)}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{showTime(summary.assessment.recordedAt)}</dd></div></>}
   </dl></div></section>;
@@ -355,7 +355,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   {screen==="M07-S04"&&versions.length>0&&<section className={styles.panel} aria-labelledby="al-hist"><h2 id="al-hist">{t("historyHeading")}</h2>
    <EntryTable who={who} items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("colVersion")}</th><th scope="col">{t("reason")}</th><th scope="col">{t("assessedBy")}</th><th scope="col">{t("assessedAt")}</th></tr></thead>
-    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{who(v.recordedBy)}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
+    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode?stateLabel(v.reasonCode,lang):"—"}</td><td>{who(v.recordedBy)}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
    {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button" className="button"><PenLine className="icon-md" aria-hidden="true"/>{t("requestCorrection")}</button>)}</div>}</section>}
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>

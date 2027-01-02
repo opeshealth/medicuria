@@ -130,7 +130,7 @@ public final class ImagingJdbc {
  }
  private static final Set<String> DESCRIBES_PROTOCOL=Set.of("title","source");
  private static final Pattern PREGNANCY=Pattern.compile("pregnan|grossesse|enceinte",Pattern.CASE_INSENSITIVE);
- private static final Set<String> SAID_NO=Set.of("NO","NON","N");
+ private static final Set<String> SAID_NO=Set.of("NO","NON","N"),/** At arrival "does not apply" is an answer of its own. */NOT_PREGNANT=Set.of("NO","NON","N","NOT APPLICABLE");
  public record ReportInput(String findings,String impression,String comparison,boolean criticalFinding,UUID criticalDefinitionId){}
 
  private static final Set<String> PROC_SYSTEMS=Set.of("LOINC","SNOMED-CT","RADLEX","LOCAL");
@@ -216,6 +216,8 @@ public final class ImagingJdbc {
    if(m.contains("payment before the scan"))return "payment_required";
    if(m.contains("vetting is required"))return "vetting_required";
    if(m.contains("arrival safety screening is not cleared"))return "arrival_screening_not_cleared";
+   if(m.contains("sent back to the doctor"))return "order_returned";
+   if(m.contains("may be pregnant"))return "screening_reason_required";
    if(m.contains("machine used is not named"))return "machine_required";
    if(m.contains("machine is out of service"))return "machine_out_of_service";
    if(m.contains("unacknowledged critical"))return "critical_unacknowledged";
@@ -294,6 +296,8 @@ public final class ImagingJdbc {
  private static void needAny(TrustedAccessContext a,String... capabilities){for(String cap:capabilities)if(a.capabilities().contains(cap))return;throw new ImagingRefusal("permission_denied");}
  private static void versionMatches(Req r,Integer expected){if(expected==null||expected!=r.version())throw new ImagingRefusal("stale_version");}
  private static void liveRequest(Req r){if(r.cancelled())throw new ImagingRefusal("request_cancelled");}
+ /** An order the radiologist sent back waits for the doctor who asked (resend), whether or not the hospital asks for vetting (V1690). */
+ private static void notReturned(Req r){if("RETURNED".equals(r.vettingState()))throw new ImagingRefusal("order_returned");}
  private void checkPatient(Connection c,UUID patient) throws SQLException {
   var r=one(c,"SELECT identity_status FROM patient_master_index WHERE patient_id=?",patient);
   if(r==null)throw new ImagingRefusal("not_found");
@@ -474,6 +478,15 @@ public final class ImagingJdbc {
    if(seen(c,a,command,"ARRIVAL_SCREENED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);versionMatches(r,expectedVersion);
    if(!Set.of("REQUESTED","SCHEDULED").contains(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   if("CLEARED".equals(in.outcome())){
+    // Answers held for the radiologist, or declined, are never cleared by asking again: only the review lets the scan go ahead. The V1690 trigger checks it again.
+    var held=one(c,"SELECT outcome FROM imaging_arrival_screenings WHERE request_id=? ORDER BY recorded_at DESC,screening_id DESC LIMIT 1",requestId);
+    if(held!=null&&Set.of("REVIEW","DECLINED").contains(str(held.get("outcome"))))throw new ImagingRefusal("arrival_screening_not_cleared");
+    // Pregnant, or perhaps: the note says why the scan may go ahead, unless the doctor who asked wrote it already. Ultrasound uses no radiation.
+    if((in.allergyNote()==null||in.allergyNote().isBlank())&&!"US".equals(r.modality())
+      &&in.answers().entrySet().stream().anyMatch(e->PREGNANCY.matcher(e.getKey()).find()&&!NOT_PREGNANT.contains(String.valueOf(e.getValue()).strip().toUpperCase(Locale.ROOT)))
+      &&one(c,"SELECT screening_confirm_reason FROM imaging_requests WHERE request_id=?",requestId).get("screeningConfirmReason")==null)throw new ImagingRefusal("screening_reason_required");
+   }
    exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,answers,allergy_contrast,allergy_drugs,allergy_latex,allergy_note,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,'ARRIVAL',?,?::jsonb,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,in.outcome(),ImagingJson.render(in.answers()),in.allergyContrast(),in.allergyDrugs(),in.allergyLatex(),
     in.allergyNote()==null||in.allergyNote().isBlank()?null:in.allergyNote().strip(),a.actorId(),now,ref);
@@ -512,7 +525,7 @@ public final class ImagingJdbc {
   return tx((c,ref)->{
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"BOOKED",requestId)!=null)return new Result(requestId,true);
-   liveRequest(r);versionMatches(r,expectedVersion);
+   liveRequest(r);notReturned(r);versionMatches(r,expectedVersion);
    if(!Set.of("REQUESTED","SCHEDULED").contains(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    if(!Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening()))throw new ImagingRefusal(r.screening().equals("REVIEW_DECLINED")?"screening_declined":"screening_pending");
    if(settingsCurrent(c).vettingRequired()&&!"VETTED".equals(r.vettingState()))throw new ImagingRefusal("vetting_required");
@@ -583,7 +596,7 @@ public final class ImagingJdbc {
   return tx((c,ref)->{
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"ACQUIRED",requestId)!=null)return new Result(requestId,true);
-   liveRequest(r);versionMatches(r,expectedVersion);
+   liveRequest(r);notReturned(r);versionMatches(r,expectedVersion);
    // Walk-in (order-flow setting, V498; on unless the hospital turned it off): a request whose screening is cleared is performed without an appointment.
    boolean walkIn="REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())&&org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn();
    if(walkIn&&settingsCurrent(c).vettingRequired()&&!"VETTED".equals(r.vettingState()))throw new ImagingRefusal("vetting_required");
@@ -1250,7 +1263,7 @@ public final class ImagingJdbc {
   return tx((c,ref)->{
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"ARRIVED",requestId)!=null)return new Result(requestId,true);
-   liveRequest(r);versionMatches(r,expectedVersion);
+   liveRequest(r);notReturned(r);versionMatches(r,expectedVersion);
    if(r.arrived())throw new ImagingRefusal("already_arrived");
     if(r.noShow())throw new ImagingRefusal("illegal_state");
    // Without a booking: the same two settings as the scan itself (acquire), so nobody is checked in, or pays, for a scan that is then refused.
@@ -1425,7 +1438,8 @@ public final class ImagingJdbc {
    if(exec(c,"UPDATE imaging_machines SET state_code=?,version=? WHERE machine_id=? AND version=?",state,((Number)mc.get("version")).intValue()+1,machineId,((Number)mc.get("version")).intValue())!=1)
     throw new ImagingRefusal("stale_version");
    if("OUT_OF_SERVICE".equals(state))machineFault(c,a,ref,command,machineId,String.valueOf(mc.get("code")),state);
-   audit(c,a,null,"m12.machine.state",command,ref);
+   // The reason the person gave stays with the change (the audit keeps codes in small letters).
+   SafetyAudit.record(c,a,null,"M12","m12.machine.state",command,ref,"OK",reasonCode.toLowerCase(Locale.ROOT));
    return new Result(machineId,false);
   });
  }
@@ -1604,7 +1618,7 @@ public final class ImagingJdbc {
    Set<String> seen=new LinkedHashSet<>();
    for(var r:resources){String key=str(r.get("resourceRef"));if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.getOrDefault(key,List.of())));}
    for(String key:byRoom.keySet())if(seen.add(key))rooms.add(m("resourceRef",key,"bookings",byRoom.get(key)));
-   var unbooked=rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND (lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') OR lifecycle_state='SCHEDULED' AND no_show_at IS NOT NULL) ORDER BY created_at,request_id LIMIT 200");
+   var unbooked=rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state<>'RETURNED' AND (lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') OR lifecycle_state='SCHEDULED' AND no_show_at IS NOT NULL) ORDER BY created_at,request_id LIMIT 200");
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("day",day.toString());out.put("zone",zone.getId());out.put("rooms",rooms);out.put("unbooked",unbooked);
    return out;
@@ -1649,12 +1663,12 @@ public final class ImagingJdbc {
    case "screening"->rows(c,"SELECT "+REQ_COLS+",(screening_state<>'PENDING_REVIEW') AS arrival_screening_review FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW'"
      +" OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')"
      +" ORDER BY created_at,request_id LIMIT 200");
-   case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
+   case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state<>'RETURNED' AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
    // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
    // V1170: readyToScan says whether the drawn scanning queue lists it: the patient was checked in, unless the hospital lists before the check-in.
    // Item 118: each row says how its arrival screening stands (null when none was recorded) so the queue shows Ready or Review.
-   case "acquisition"->readyToScan(settingsCurrent(c).rules().scanAfterArrival(),withStudyUid(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening FROM imaging_requests r WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
+   case "acquisition"->readyToScan(settingsCurrent(c).rules().scanAfterArrival(),withStudyUid(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening FROM imaging_requests r WHERE cancelled_at IS NULL AND no_show_at IS NULL AND vetting_state<>'RETURNED' AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
     org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn())));
    case "dose-log"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,a.acquisition_id,a.performed_by,a.performed_at,a.outcome,a.number_of_series,a.number_of_instances,"
      +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds,"
@@ -1719,7 +1733,7 @@ public final class ImagingJdbc {
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state='RETURNED') AS returned_orders,"
    // A patient held by the answers given at arrival waits for the same review.
    +" (SELECT count(*) FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW' OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')) AS screening,"
-   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS schedule,"
+   +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND vetting_state<>'RETURNED' AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED')) AS schedule,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' AND arrived_at IS NULL AND no_show_at IS NULL) AS awaiting_arrival,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND arrived_at IS NOT NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED')) AS arrived,"
    +" (SELECT count(*) FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='ACQUIRED') AS to_report,"

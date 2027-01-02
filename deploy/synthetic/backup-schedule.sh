@@ -19,6 +19,10 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
+# Started through the link of the running release, the schedule keeps the link: after the next release it runs that release's script, and a release
+# folder that is cleared away later does not take the nightly backup with it.
+CURRENT="${MEDICURIA_LIVE_ROOT:-/opt/medicuria}/current/deploy/synthetic"
+if [ "$(cd "$CURRENT" 2>/dev/null && pwd -P)" = "$HERE" ]; then HERE="$CURRENT"; fi
 MARK="# medicuria-nightly-backup"
 die() { echo "refused: $*" >&2; exit 2; }
 

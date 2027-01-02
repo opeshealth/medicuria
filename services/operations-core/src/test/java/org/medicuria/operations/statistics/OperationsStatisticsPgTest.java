@@ -28,6 +28,8 @@ import org.medicuria.operations.billing.BillingCore;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.billing.BillingService;
 import org.medicuria.operations.billing.CashierService;
+import org.medicuria.operations.billing.ChargeCaptureService;
+import org.medicuria.operations.billing.CounterSaleService;
 import org.medicuria.operations.billing.M19MoneyFigures;
 import org.medicuria.operations.billing.PaymentGateway;
 import org.medicuria.operations.domain.OperationWorkflow.Actor;
@@ -622,6 +624,20 @@ final class OperationsStatisticsPgTest {
   assertEquals("3.00",value(res,"finance.outstanding_patient_amount",xts));
   assertEquals("3.00",payer(res,"UNPAID"));assertEquals("2.00",payer(res,"CREDITED"));
   assertEquals("5.00",value(res,"finance.amount_by_payer_category",xts),"the parts add up to the amount invoiced");
+ }
+
+ @Test void anUnpaidCounterSaleIsNotWhatPatientsOwe(){
+  ready();
+  Billing f=new Billing();
+  issuedDaysAgo(invoiced(f)[1],45);
+  f.cfg("service-tariffs",m("sourceKind","DISPENSE","sourceCode","MED-1","chargeCode","REG"));
+  UUID sale=UUID.randomUUID();
+  var bill=new CounterSaleService(f.core,f.billing,new ChargeCaptureService(f.core,f.billing)).create(new Cmd(actor(fac,"m19:counter_sale"),sale),
+   m("saleId",sale.toString(),"lines",List.of(m("lineNo",1,"productCode","MED-1","description","Synthetic medicine","quantity",3))));
+  issuedDaysAgo(f.id(bill,"invoiceId"),45);
+  Map<String,Object> res=stats(true).report(statistician(fac),"finance",today,today,"UTC");
+  assertEquals("5.00",value(res,"finance.outstanding_patient_amount",Map.of("currency","XTS")),"the patient's invoice, without the 15.00 of the sale");
+  assertEquals(1,quality(res,"finance.invoices_unsettled_over_30d"));
  }
 
  @Test void theAgeOfADebtIsCountedInDaysOfTheHospital(){

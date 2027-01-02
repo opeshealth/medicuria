@@ -503,7 +503,10 @@ export function NurseMedicationRound(){
  /** Today: the time alone; another day: the date too. */
  const lastGiven=(v:string|null|undefined)=>v?(facilityDayOf(v)===facilityToday()?showTime(v,{part:"time"}):showTime(v)):dash;
  const siteName=(code:unknown)=>{const s=(pick.data?.administrationSites??[]).find(x=>x.code===code);return s?s[lang as Lang]:String(code??"");};
+ /** The entry of this dose was taken back: it proves neither that the medicine was given nor that it was not. */
+ const takenBack=(id:string)=>{const h=hist[id];return !!h&&h!=="failed"&&h.corrections.some(c=>c.kind==="ENTERED_IN_ERROR");};
  const stateOf=(id:string,overdue:boolean,status?:string,pharmacy?:boolean,givenLate?:boolean)=>{
+  if(takenBack(id))return pill("warn",<TriangleAlert aria-hidden="true"/>,t("kind_ENTERED_IN_ERROR"));
   if(givenLate)return pill("warn",<Check aria-hidden="true"/>,t("givenLate"));
   // Green is for a dose the patient received. A dose not given says which of the three it was.
   if(status&&status!=="ADMINISTERED"&&DONE.has(status))return pill("warn",<X aria-hidden="true"/>,t(status==="REFUSED"?"st_refused":status==="HELD"?"st_held":"notGiven"));
@@ -670,10 +673,11 @@ export function NurseMedicationRound(){
    return <>
     {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t(out==="ADMINISTERED"?"time":"timeNotGiven"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
      ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
+    {takenBack(d.doseId)&&<p className={css.note} role="note" data-m09-taken-back=""><TriangleAlert aria-hidden="true"/> {t("takenBack")}</p>}
     {missingWords(r,lang as Lang)&&<p className={css.note} role="note"><TriangleAlert aria-hidden="true"/> {missingWords(r,lang as Lang)}</p>}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
     {/* The pharmacy has not handed this medicine over: the dose came from the ward's stock, which goes down here. */}
-    {out==="ADMINISTERED"&&phOf(d)&&r.suppliedBy!=="FAMILY"&&d.orderId&&<WardStockUse doseId={d.doseId} orderId={d.orderId} lang={lang as Lang}/>}
+    {out==="ADMINISTERED"&&!takenBack(d.doseId)&&phOf(d)&&r.suppliedBy!=="FAMILY"&&d.orderId&&<WardStockUse doseId={d.doseId} orderId={d.orderId} lang={lang as Lang}/>}
     {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"} value={effPick[d.doseId]??""} onChange={e=>setEffPick(p=>({...p,[d.doseId]:e.target.value}))}><option value="">{t("choose")}</option><option value="HELPED">{t("effHelped")}</option><option value="NO_CHANGE">{t("effNoChange")}</option><option value="SIDE_EFFECT">{t("effSide")}</option></select>,effHint(d.doseId))}{btn(t("saveCheck"),()=>void saveEffect(d.doseId),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}

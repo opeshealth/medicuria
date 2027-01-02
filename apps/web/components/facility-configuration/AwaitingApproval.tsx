@@ -24,7 +24,8 @@ import {settingLabel,settingValue} from "../identity-and-access/admin-it/setting
 import {readAuthorities,useMayWork} from "../identity-and-access/admin-it/use-work";
 import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
-import {plain,post,settingName,useReads,when,type Read} from "./SettingsRegister";
+import {plain,settingName,useReads,when,type Read} from "./setting-reads";
+import {post} from "./send";
 import {AREA,fieldWord,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 

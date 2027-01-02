@@ -505,7 +505,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   }finally{setBusy(false);}
  }
 
- const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
+ const toastEl=<SavedNotice notice={notice} textId="nt-said" className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
  // <total-nurse-3> begin: the repeat triage card
  if(again)return <NurseTriageAgain patientId={again.patientId} caseId={again.caseId} labels={labels} waited={null}
   priority={signedRows.find(r=>r.caseId===again.caseId)?.priorityCode??null}
@@ -520,10 +520,10 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const demo=[ident?.sex?(female?t.female:t.male):"",identityAge(ident,L),patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
   const fld=(id:keyof Form,label:string,Icon:typeof Users,extra:Record<string,string>={})=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
-   <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
+   <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nt-said":undefined} {...extra}/></div>;
   const opt=(id:keyof Form,label:string,Icon:typeof Users,options:[string,string][],value:string=form[id])=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
-   <select className={s.in} id={"nt-"+id} value={value} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
+   <select className={s.in} id={"nt-"+id} value={value} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nt-said":undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
   const vital=(id:"t"|"sys"|"dia"|"hr"|"rr"|"o2"|"wt",label:string,Icon:typeof Users)=><VitalField key={id} prefix="nt" id={id} label={label} icon={Icon} lang={L} invalid={bad===id} value={form[id]}
    onValue={x=>{setForm(f=>({...f,[id]:x}));setSure(l=>l.filter(y=>y!==id));}} why={why[id]} onWhy={x=>setWhy(m=>{const {[id]:_,...rest}=m;return x===undefined?rest:{...rest,[id]:x};})} sure={sure.includes(id)} onSure={()=>setSure(l=>[...l,id])}/>;
   const typed:Reading[]=[["t","BODY_TEMPERATURE","°C"],["sys","BP_SYSTOLIC","mmHg"],["dia","BP_DIASTOLIC","mmHg"],["hr","HEART_RATE","/min"],["rr","RESPIRATORY_RATE","/min"],["o2",form.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR","%"]]

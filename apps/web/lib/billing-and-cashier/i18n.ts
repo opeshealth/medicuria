@@ -467,7 +467,7 @@ const fr: Record<keyof typeof en, string> = {
  "s07.flowNote": "Le caissier remet sa propre caisse pour comptage. Une autre personne ayant le droit d'approbation compte les espèces et la clôture.",
  "s07.you": "Vous",
  "s07.otherCashier": "Autre caissier",
- "s07.denomNotSet": "Les valeurs des billets et pièces pour le comptage ne sont pas définies pour cet hôpital. Saisissez le total compté, ou demandez à un administrateur de les définir dans les réglages de facturation.",
+ "s07.denomNotSet": "Les valeurs des billets et pièces pour le comptage ne sont pas définies pour cet hôpital. Saisissez le total compté, ou demandez à un administrateur de les définir dans les paramètres de facturation.",
  "status.SUBMITTED": "Remise pour comptage",
  "status.NOT_TAKEN": "Non encaissé",
  "ledger.trial": "Balance générale",

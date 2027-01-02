@@ -198,7 +198,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /* V1220: announcements, acting directors and the director's own account (operations-core governance; gov:read). */
  const outReports=useRead("/api/operations/proxy/governance/reports",view==="reports",listOf,tick);
  const anns=useRead("/api/operations/proxy/governance/announcements",view==="announce",listOf,tick);
- const dels=useRead("/api/operations/proxy/governance/delegations",view==="delegation"||role==="acting",listOf,tick);
+ const dels=useRead("/api/operations/proxy/governance/delegations",role==="acting",listOf,tick);
  /** As drawn (acting()): the acting director decides only while an ACTIVE delegation names this person. The service enforces it; this hides the
   *  "No delegation" banner when one is found. Unread (refused or not yet answered) keeps the banner: read only is the safe side. */
  const myDelegation=Array.isArray(dels)&&!!state.staffId&&dels.some(x=>x.state==="ACTIVE"&&String(x.delegateId)===state.staffId);

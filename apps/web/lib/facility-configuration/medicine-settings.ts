@@ -1,5 +1,6 @@
 /** What the settings page sends for the rules of the pharmacy, of giving medicines, of prescribing and of the image archive. Each of these services keeps
  * whole versions, so the values that are not changed are sent back as read. Pure: it is tested without a browser against what each service accepts. */
+import {JOB_WORDS} from "./job-words.ts";
 export type Pair=[en:string,fr:string];
 export type Row=Record<string,unknown>;
 /** The body of a change, or the name of the first field the service would refuse. */
@@ -20,9 +21,14 @@ export const evidenceFits=(text:string)=>EVIDENCE.test(evidenceOf(text));
 
 // ---- Pharmacy (kind DISPENSING) ----
 export type PharmacyRule={key:string;kind:"switch"|"number"|"days"|"count"|"choice"|"ticks"|"codes"|"places";standard:boolean|number|string|string[];words?:Record<string,Pair>;
+ /** A pick of jobs: at least one is ticked, and the service takes no "none". */pick?:true;/** What an empty standard means, in words. */empty?:Pair;
  /** For a count: the least and the most the service takes, and what is counted. */range?:[number,number];unit?:Pair;
  /** What a lower value means for the patient, said before it is sent. */weaker?:{when:(value:unknown)=>boolean;text:Pair}};
 const off=(v:unknown)=>v===false;
+/** One of the five steps of the pharmacy that have a second person: the jobs that person may hold. Nobody picked: whoever holds the right to approve. */
+const secondJobs=(step:string):PharmacyRule=>({key:"SECOND_PERSON_JOBS_"+step,kind:"ticks",pick:true,standard:[],words:JOB_WORDS,empty:["Everyone who holds the right to approve","Toute personne qui a le droit d’approuver"]});
+/** The opening stock pick keeps its four first names; the other jobs of the catalogue stand beside them. */
+const OTHER_JOBS=Object.fromEntries(Object.entries(JOB_WORDS).filter(([c])=>!["JOB_HEAD_PHARMACIST","JOB_PHARMACIST","JOB_HOSPITAL_DIRECTOR","JOB_IT_ADMINISTRATOR"].includes(c)));
 /** Each registered setting of the pharmacy, with the name its service keeps and the value that applies until a version is approved. */
 export const PHARMACY_RULES:Record<string,PharmacyRule>={
  "m13.counselling.requiredFor":{key:"COUNSELLING_REQUIRED_FOR",kind:"ticks",standard:["NEW_MEDICINE","CONTROLLED"],words:{NEW_MEDICINE:["A medicine the patient never had here","Un médicament jamais remis ici au patient"],CONTROLLED:["Every controlled medicine","Tout médicament contrôlé"]},
@@ -47,11 +53,26 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
  // StockService accepts the place named QUARANTINE until the hospital names its own; starting from it, a hospital that adds one shelf does not lose it.
  "m13.dispensing.quarantinePlaces":{key:"QUARANTINE_PLACES",kind:"places",standard:["QUARANTINE"]},
  // Opening stock of medicines from Excel (MedicineOpeningService): who may apply a file, its limits, and whether an expired batch is taken.
- "m13.openingStock.approvers":{key:"OPENING_STOCK_APPROVERS",kind:"ticks",standard:["HEAD_PHARMACIST"],words:{HEAD_PHARMACIST:["Head pharmacist","Pharmacien responsable"],PHARMACIST:["Pharmacist who approves stock","Pharmacien qui approuve le stock"],
-  HOSPITAL_DIRECTOR:["Hospital director","Directeur de l’hôpital"],ADMINISTRATOR:["Administrator","Administrateur"]}},
+ "m13.openingStock.approvers":{key:"OPENING_STOCK_APPROVERS",kind:"ticks",pick:true,standard:["HEAD_PHARMACIST"],words:{HEAD_PHARMACIST:["Head pharmacist","Pharmacien responsable"],PHARMACIST:["Pharmacist who approves stock","Pharmacien qui approuve le stock"],
+  HOSPITAL_DIRECTOR:["Hospital director","Directeur de l’hôpital"],ADMINISTRATOR:["Administrator","Administrateur"],...OTHER_JOBS}},
  "m13.openingStock.maxRows":{key:"OPENING_STOCK_MAX_ROWS",kind:"count",standard:5000,range:[1,20000],unit:["lines","lignes"]},
  "m13.openingStock.maxFileKb":{key:"OPENING_STOCK_MAX_KB",kind:"count",standard:2048,range:[64,8192],unit:["kilobytes","kilo-octets"]},
  "m13.openingStock.expiredAllowed":{key:"OPENING_STOCK_EXPIRED_ALLOWED",kind:"switch",standard:false,weaker:{when:v=>v===true,text:["Batches that have already expired will enter the pharmacy’s stock book. They still cannot be given to a patient.","Des lots déjà périmés entreront dans le stock de la pharmacie. Ils ne peuvent toujours pas être remis à un patient."]}},
+ // The jobs the second person of each step may hold (SecondPersonService).
+ "m13.secondPerson.stockJobs":secondJobs("STOCK"),
+ "m13.secondPerson.settingsJobs":secondJobs("SETTINGS"),
+ "m13.secondPerson.problemsJobs":secondJobs("PROBLEMS"),
+ "m13.secondPerson.supplierJobs":secondJobs("SUPPLIER"),
+ "m13.secondPerson.referenceJobs":secondJobs("REFERENCE"),
+ // Counter sale: a medicine sold without a prescription (CounterSaleService).
+ "m13.counterSale.on":{key:"COUNTER_SALE_ON",kind:"switch",standard:true},
+ "m13.counterSale.sellers":{key:"COUNTER_SALE_SELLERS",kind:"ticks",pick:true,standard:["JOB_HEAD_PHARMACIST","JOB_PHARMACIST","JOB_PHARMACY_TECHNICIAN"],words:JOB_WORDS},
+ "m13.counterSale.markers":{key:"COUNTER_SALE_MARKERS",kind:"ticks",pick:true,standard:["JOB_HEAD_PHARMACIST","JOB_PHARMACIST"],words:JOB_WORDS},
+ "m13.counterSale.markSecondPerson":{key:"COUNTER_SALE_MARK_SECOND_PERSON",kind:"switch",standard:false},
+ "m13.counterSale.payFirst":{key:"COUNTER_SALE_PAY_FIRST",kind:"switch",standard:true,weaker:{when:off,text:["A medicine could leave the pharmacy before its bill is paid, to a person the hospital may not know.","Un médicament pourrait sortir de la pharmacie avant le paiement de sa facture, remis à une personne que l’hôpital ne connaît peut-être pas."]}},
+ "m13.counterSale.nameRequired":{key:"COUNTER_SALE_NAME_REQUIRED",kind:"switch",standard:false},
+ "m13.counterSale.maxQuantity":{key:"COUNTER_SALE_MAX_QUANTITY",kind:"count",standard:10,range:[1,1000],unit:["units","unités"]},
+ "m13.counterSale.expiryHours":{key:"COUNTER_SALE_EXPIRY_HOURS",kind:"count",standard:24,range:[1,720],unit:["hours","heures"]},
 };
 /** The value a stored version carries, in the form the control shows. */
 export function ruleValue(rule:PharmacyRule,body:unknown):unknown{
@@ -71,8 +92,8 @@ export function pharmacyProposal(rule:PharmacyRule,value:unknown,source:string):
  else if(rule.kind==="days"){const n=String(value??"").trim();body=/^\d{1,3}$/.test(n)&&Number(n)>=1&&Number(n)<=730?{days:Number(n)}:null;}
  else if(rule.kind==="count"){const n=String(value??"").trim(),[least,most]=rule.range??[1,20000];body=/^\d{1,5}$/.test(n)&&Number(n)>=least&&Number(n)<=most?{count:Number(n)}:null;}
  else if(rule.kind==="choice")body=typeof value==="string"&&!!rule.words?.[value]?{codes:[value]}:null;
- // The leaders who apply an opening stock file: at least one is ticked, and there is no "none".
- else if(rule.kind==="ticks"&&rule.key==="OPENING_STOCK_APPROVERS"){const list=value as string[];body=list.length?{codes:list}:null;}
+ // A pick of jobs: at least one is ticked, and there is no "none".
+ else if(rule.kind==="ticks"&&rule.pick){const list=value as string[];body=list.length?{codes:list}:null;}
  else if(rule.kind==="ticks"){const list=value as string[];body={codes:list.length?list:["NONE"]};}
  else{
   const list=[...new Set(value as string[])];

@@ -11,6 +11,7 @@ import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCur
 import {Card,Chart,Empty,Hero,HomePage,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {CAT_FR,catOf,shareByCategory} from "../../../lib/billing-and-cashier/categories";
+import {isCounterSale,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
 import {receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 
 /** The drawn icon of each service chip (the drawing's Tabler icons, drawn with their Lucide counterparts). */
@@ -33,9 +34,9 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const byPatient=new Map<string,Waiting>();
  for(const r of unpaid){
   const key=str(r.patientRef)||str(r.accountId)||str(r.invoiceId);
-  const w=byPatient.get(key)??{key,name:str(r.patientName),sub:str(r.mrn)||str(r.invoiceNumber),cats:[],list:[],emergency:false};
+  const w=byPatient.get(key)??{key,name:saleCustomer(r,lang)||str(r.patientName),sub:str(r.mrn)||str(r.invoiceNumber),cats:[],list:[],emergency:false};
   const c=str(r.orderCategory);if(c&&!w.cats.includes(c))w.cats.push(c);
-  if(!w.name)w.name=str(r.patientName);
+  if(!w.name)w.name=saleCustomer(r,lang)||str(r.patientName);
   w.list.push(r);w.emergency=w.emergency||isEmergency(r);byPatient.set(key,w);
  }
  const waiting=[...byPatient.values()].sort((a,b)=>Number(b.emergency)-Number(a.emergency));
@@ -54,11 +55,11 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  /** The desk with this patient's bill already open for payment (owner, 24 Dec 2026: one press, never a second list). Without a bill: the desk itself. */
  const payOf=(b?:Row)=>{const inv=str(b?.invoiceId),acc=str(b?.accountId);return desk&&(inv||acc)?desk+(desk.includes("?")?"&":"?")+(inv?"invoice="+encodeURIComponent(inv):"account="+encodeURIComponent(acc)):desk;};
  const nextPay=payOf(waiting[0]?.list[0]);
- const nameOf=new Map(unpaid.map(r=>[str(r.invoiceId),str(r.patientName)]));
+ const nameOf=new Map(unpaid.map(r=>[str(r.invoiceId),saleCustomer(r,lang)||str(r.patientName)]));
  // Payments carry only their invoice: the invoice list gives its number and patient, so a receipt row never shows a bare dash (W4, 18 Dec).
  const invoiceOf=new Map((rows(src.invoices)??[]).map(i=>[str(i.invoiceId),i]));
  const recent=payments.filter(p=>p.status!=="REVERSED").slice(0,5);
- const refName=usePatientNames(recent.filter(p=>!nameOf.get(str(p.invoiceId))&&!str(p.patientName)).map(p=>str(invoiceOf.get(str(p.invoiceId))?.patientRef)));
+ const refName=usePatientNames(recent.filter(p=>!nameOf.get(str(p.invoiceId))&&!str(p.patientName)&&!isCounterSale(p)).map(p=>str(invoiceOf.get(str(p.invoiceId))?.patientRef)));
  const ph=(id:string)=>src[id]?.phase??"loading";
  const catName=(c:string)=>CATEGORY[c]?.[lang==="fr"?1:0]??words(c);
 
@@ -120,7 +121,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
     <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
     {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
      rows={recent.map(p=>{const [st,tone]=receiptStateOf(p,refunds,lang);const inv=invoiceOf.get(str(p.invoiceId));
-      const name=nameOf.get(str(p.invoiceId))||str(p.patientName)||(inv?refName(str(inv.patientRef)):"");return {key:str(p.paymentId),cells:[
+      const name=nameOf.get(str(p.invoiceId))||saleCustomer(p,lang)||str(p.patientName)||(inv?refName(str(inv.patientRef)):"");return {key:str(p.paymentId),cells:[
       <span key="r"><b>{receiptNo(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),isToday(p.createdAt,zone,now)?{part:"time"}:{}):""}</small></span>,
       name?<Person key="p" name={name} sub={str(p.mrn)||undefined}/>:<span key="p">—</span>,<span key="h">{how(p)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
    </Card>

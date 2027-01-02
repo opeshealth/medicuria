@@ -538,6 +538,7 @@ final class ImagingPgIntegrationTest {
   assertEquals(2L,s.count(told,machine.toString()));
   s.svc(checker).changeMachineState(checker,UUID.randomUUID(),machine,"OUT_OF_SERVICE","SYN_STOPPED",s.now);
   assertEquals(3L,s.count(told,machine.toString()));
+  assertEquals(1L,s.count("SELECT count(*) FROM safety_command_audit WHERE operation='m12.machine.state' AND detail_code='syn_stopped' AND tenant_id=?",s.tenant),"the reason of the person is kept");
  }
 
  /** V1249: an outpatient pays before the scan; the reason of a person, an urgent order and a silent billing let it go on, and each ground is kept. */

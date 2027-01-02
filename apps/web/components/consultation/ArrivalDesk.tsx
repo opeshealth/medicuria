@@ -7,6 +7,7 @@ import {Ban,Check,IdCard,RefreshCw,Ticket,UserPlus,X} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -60,7 +61,7 @@ const TEXT={
 } as const;
 type T=(typeof TEXT)["en"]|(typeof TEXT)["fr"];
 function refusal(t:T,r:{status:number;error:string}){
- return r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
+ return r.error==="patient_deceased"?serverMessage("patient_deceased",t===TEXT.fr?"fr":"en"):r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
 }
 
 /**

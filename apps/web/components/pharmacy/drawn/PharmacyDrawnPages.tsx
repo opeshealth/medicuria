@@ -23,6 +23,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {sameNames} from "../../../lib/registry/same-name";
 import {PatientPicker,usePatientIdentities} from "../../shared-pickers/pickers";
 import {LiveBox} from "../../shared-pickers/LiveBox";
+import {CounterSaleMark,useMayMark} from "./CounterSaleMark";
 import {SameNameNote} from "../../dashboards/kit";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {askClearNumber} from "../../../lib/clear-number";
@@ -540,7 +541,9 @@ function DrugInfoPage(){
  const {medicine}=useFocus();
  useOnce(!!medicine&&med.list.length>0,()=>show(medicine!));
  const classify=(id:string)=>drawer.open({title:say("Controlled medicine","Médicament contrôlé")+" · "+med(id),body:<ClassifyForm id={id} done={()=>{drawer.close();toast(secondPersonWords(two.settings,say("Classification proposed. Another person approves.","Classement proposé. Une autre personne approuve."),"said",lang));setTick(n=>n+1);}}/>});
- return <>{/* The list was read and holds nothing: a new hospital reads what is missing. */med.state==="ready"&&!med.entries.length&&<Note tone="warn" icon={Info}>{say("No medicine is approved in the hospital’s medicines list yet, so none can be classified, received or given. The list is submitted and approved under First-day clinical set-up.","Aucun médicament n’est encore approuvé dans la liste de l’hôpital : aucun ne peut être classé, reçu ou remis. La liste est soumise et approuvée dans Mise en service clinique.")}</Note>}<MedicineList med={med} tick={tick} classify={rights.classify?classify:undefined} open={go} dose={code=><DoseCell code={code}/>} caution={code=>{const c=med.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}/>
+ // Which medicines are sold without a prescription is said here, where the medicine is managed.
+ const mayMark=useMayMark(),mark=(id:string)=>drawer.open({title:say("Sold without a prescription","Vendu sans ordonnance")+" · "+med(id),body:<CounterSaleMark id={id} name={med(id)} done={m=>{drawer.close();toast(m);}}/>});
+ return <>{/* The list was read and holds nothing: a new hospital reads what is missing. */med.state==="ready"&&!med.entries.length&&<Note tone="warn" icon={Info}>{say("No medicine is approved in the hospital’s medicines list yet, so none can be classified, received or given. The list is submitted and approved under First-day clinical set-up.","Aucun médicament n’est encore approuvé dans la liste de l’hôpital : aucun ne peut être classé, reçu ou remis. La liste est soumise et approuvée dans Mise en service clinique.")}</Note>}<MedicineList med={med} tick={tick} classify={rights.classify?classify:undefined} mark={mayMark?mark:undefined} open={go} dose={code=><DoseCell code={code}/>} caution={code=>{const c=med.detailOf(code)?.restrictions.map(r=>caution(lang,r)).filter(Boolean).join(", ");return c?<span>{c}</span>:<span title={say(...NOT_YET)}>—</span>;}}/>
   <p className={css.g} style={{marginTop:10}}>{say("Doses and cautions come from the hospital's approved drug reference. A dash means that nothing is approved for that medicine yet.","Les doses et précautions viennent de la référence approuvée de l’hôpital. Un tiret indique que rien n’est encore approuvé pour ce médicament.")}</p>{rights.classify&&<Bar><FirstDayLink lang={lang}/></Bar>}{drawer.node}</>;
 }
 /**

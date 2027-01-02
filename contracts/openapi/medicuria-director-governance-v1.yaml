@@ -117,7 +117,7 @@ paths:
       responses: {'200': {$ref: '#/components/responses/List'}}
     post:
       operationId: nameActingDirector
-      summary: gov:actions_manage. Nobody names themselves (self_delegation_refused; the database checks it too). At most 366 days. One acting director at a time (delegation_overlaps, 409; also in the database, V1416) and not for days already over (period_in_past, 400). The person named is told, and told again when it is ended.
+      summary: gov:actions_manage and gov:director. For an acting director account (gov:acting) only; it reaches this service alone. Everybody else is named for every service in one step, medicuria-staff-signin-v1.yaml /internal/workforce/director-stand-ins. Nobody names themselves (self_delegation_refused; the database checks it too). At most 366 days. One acting director at a time (delegation_overlaps, 409; also in the database, V1416) and not for days already over (period_in_past, 400). The person named is told, and told again when it is ended.
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, delegateId, startsOn, endsOn], properties: {commandId: {type: string, format: uuid}, delegateId: {type: string, format: uuid}, startsOn: {type: string, format: date}, endsOn: {type: string, format: date}, reason: {type: string, maxLength: 500}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
   /delegations/{id}/end:

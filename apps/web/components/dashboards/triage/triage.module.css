@@ -62,7 +62,7 @@
 .waitValue[data-tone="urgent"]{color:var(--danger);font-weight:700}
 
 .expandRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px}
-.expandBtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
+.expandBtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:6px 12px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
 .expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -81,7 +81,7 @@
 .stageHeading{font-size:.8125rem;font-weight:600;color:var(--muted)}
 .stageList{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .stageBtn,.stageBtnActive,.stageClear{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height);padding:4px 10px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
-.stageBtn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
+.stageBtn{border:1px solid var(--control-border);background:var(--surface);color:var(--text)}
 .stageBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .stageBtn strong,.stageBtnActive strong{font-variant-numeric:tabular-nums}
 .stageBtnActive{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
@@ -98,7 +98,7 @@
 .chipPrimary:hover{background:var(--nav-hover)}
 .chipUrgent{border:1px solid var(--danger);background:var(--danger);color:var(--surface)}
 .chipUrgent:hover{filter:brightness(0.92)}
-.chipAction{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.chipAction{border:1px solid var(--control-border);background:var(--surface);color:var(--navy)}
 .chipAction:hover{background:var(--surface-hover);border-color:var(--navy)}
 .chipPrimary svg,.chipUrgent svg,.chipAction svg{width:15px;height:15px;flex-shrink:0;fill:none}
 .chipPrimary:focus-visible,.chipUrgent:focus-visible,.chipAction:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

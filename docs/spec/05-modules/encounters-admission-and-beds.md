@@ -26,6 +26,8 @@ Opens visits, admits patients, assigns and moves beds, transfers between wards a
 - Discharge has a plan, a decision and a leaving time. The bed of an unpaid inpatient is freed once the cashier is paid (`workflowRules.discharge.payment_before_bed_release`, on).
 - Whoever ends a stay sees the work that is still open (laboratory, imaging, nursing tasks, theatre, blood) and chooses for each line: cancel or keep. Leaving never waits for this.
 - At night the ward may let an unpaid patient leave, with a written reason (`discharge_night_release`, on). Billing sees the list.
+- The list of patients who left and the admission and discharge register hold every ended stay: a confirmed outcome, and a bed freed for a discharge or a signed death.
+- The ward's own page and the list of patients waiting for a bed are read again every 30 seconds.
 - A doctor signs a death. There is one signed death for each patient, and a death register.
 - Printed here: discharge summary, and the papers of the ward record.
 

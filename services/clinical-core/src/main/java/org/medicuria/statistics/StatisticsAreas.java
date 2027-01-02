@@ -120,6 +120,6 @@ public final class StatisticsAreas {
  /** The same areas with a facility's own counting rules. */
  public static List<StatArea> all(Settings s){
   Objects.requireNonNull(s,"settings");
-  return List.of(new OutpatientArea(s),new TriageArea(),new InpatientArea(s),new MortalityArea(),new MaternityArea(s),new LaboratoryArea(),new ImagingArea(),new ClinicalQualityArea());
+  return List.of(new OutpatientArea(s),new TriageArea(),new InpatientArea(s),new MortalityArea(s),new MaternityArea(s),new LaboratoryArea(),new ImagingArea(),new ClinicalQualityArea());
  }
 }

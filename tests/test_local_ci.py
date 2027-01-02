@@ -34,6 +34,14 @@ class Refusal(unittest.TestCase):
         self.assertTrue(ci.condition("github.event_name == 'pull_request'", False, ctx))
         self.assertFalse(ci.condition("github.event_name != 'pull_request'", False, ctx))
 
+    def test_a_step_that_follows_another_step(self):
+        follows = "${{ !cancelled() && steps.boot.outcome == 'success' }}"
+        self.assertTrue(ci.condition(follows, True, {"steps.boot.outcome": "success"}))  # an earlier failure does not skip it
+        self.assertFalse(ci.condition(follows, False, {"steps.boot.outcome": "failure"}))
+        self.assertFalse(ci.condition(follows, False, {"steps.boot.outcome": "skipped"}))
+        with self.assertRaises(ci.Unsupported):
+            ci.condition(follows, False, {})
+
     def test_unknown_features_are_refused(self):
         for attempt in (lambda: ci.condition("steps.x.outputs.y != 'true'", False, {}),
                         lambda: ci.condition("always() || x == 'y'", False, {}),

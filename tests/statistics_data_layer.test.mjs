@@ -557,3 +557,23 @@ test("a waiting time says its unit",()=>{
  const row={status:"OBSERVED",value:"21.5",unit:"MINUTES",dims:{}};
  assert.equal(table.displayValue(row,"en"),"21.5 min");assert.equal(table.displayValue(row,"fr"),"21,5 min");
 });
+
+// ---------- the draft layout reads figures that exist ----------
+test("every row of the monthly activity layout reads an indicator its service gives, or says by name that it is not captured",()=>{
+ const S="services/",src={clinical:["OutpatientArea","TriageArea","InpatientArea","MortalityArea","MaternityArea","LaboratoryArea","ImagingArea","ClinicalQualityArea"].map(n=>S+"clinical-core/src/main/java/org/medicuria/statistics/"+n+".java"),
+  other:[S+"operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",S+"pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",S+"programmes-core/src/main/java/org/medicuria/programmes/ProgrammeStatistics.java",
+   S+"referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",S+"scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatistics.java",S+"specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStatistics.java"]};
+ const java=[...src.clinical,...src.other].map(f=>readFileSync(new URL("../"+f,import.meta.url),"utf8")).join("\n");
+ // Keys are written whole, or after a prefix constant (P+"dispensing_events", A+"booked"); the waiting times are a name and its four endings.
+ const known=new Set([...java.matchAll(/"([a-z]+\.[a-z][a-z0-9_]*)"/g)].map(m=>m[1]));
+ for(const [,area,k] of java.matchAll(/\b([PA])\+"([a-z][a-z0-9_]*)"/g))known.add((area==="P"?"pharmacy.":"appointments.")+k);
+ if(known.has("triage.emergency_wait")&&/_median_minutes"/.test(java))known.add("triage.emergency_wait_median_minutes");
+ const lost=draft.sections.flatMap(s=>s.rows).filter(r=>r.source&&!known.has(r.source.indicator)).map(r=>r.id+" -> "+r.source.indicator);
+ assert.deepEqual(lost,[]);
+});
+test("a report prepared on the first draft is still drawn on it, and the new draft loses none of its rows",()=>{
+ const first=JSON.parse(read("lib/statistics/rma-template.draft-0.1.json")),ids=t=>t.sections.flatMap(s=>s.rows.map(r=>r.id));
+ assert.equal(rma.validateTemplate(first).ok,true);assert.equal(first.key,draft.key);assert.equal(first.version,"0.1");assert.notEqual(draft.version,first.version);
+ assert.deepEqual(ids(first).filter(x=>!ids(draft).includes(x)),[]);
+ assert.match(read("components/statistics/ReportView.tsx"),/reportLayout\(x,[^)]*draftOf\(x\)\)/);assert.match(read("components/statistics/documents.ts"),/version===draftFirst\.version\?draftFirst/);
+});

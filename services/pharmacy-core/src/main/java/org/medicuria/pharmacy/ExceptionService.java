@@ -53,7 +53,7 @@ public class ExceptionService {
 
  /** Applies the reconciled physical outcome. HANDED_OVER records what really happened; it can never produce a second handover or ledger entry. */
  public Reply resolve(Actor a,UUID key,UUID id){
-  a.require(Perm.EXCEPTION_RESOLVE);
+  people.mayDecide(a,SecondPersonService.PROBLEMS,Perm.EXCEPTION_RESOLVE);
   var ask=people.ask(a,SecondPersonService.PROBLEMS);
   Reply reply=db.command(a,key,"exception.resolve",id,()->{
    // The prescription first, as at the counter: its "supplied" mark may be written below.

@@ -120,7 +120,7 @@ public class LedgerReportService {
    official.put("compteDeResultat",SyscohadaStatements.incomeStatement(isLines,debitPeriod));
    out.put("syscohada",official);
    out.put("accounts",cur==null?List.of():core.jdbc.queryForList(
-    "SELECT a.account_id::text AS \"accountId\",a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\",a.currency,a.status,"+
+    "SELECT a.account_id::text AS \"accountId\",a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\",a.account_kind AS \"accountKind\",a.currency,a.status,"+
     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
     "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"paidMinor\","+
     "coalesce(sum(i.payer_allocated_minor+i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditedMinor\","+
@@ -130,7 +130,7 @@ public class LedgerReportService {
     "greatest(a.created_at,max(i.issued_at),max(i.settled_at))::text AS \"lastActivityAt\" "+
     "FROM "+S+"m19_accounts a LEFT JOIN "+S+"m19_invoices i ON i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id "+
     "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
-    "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? GROUP BY a.account_id,a.patient_ref,l.display_name,a.currency,a.status,a.created_at "+
+    "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? GROUP BY a.account_id,a.patient_ref,l.display_name,a.account_kind,a.currency,a.status,a.created_at "+
     "ORDER BY greatest(a.created_at,max(i.issued_at),max(i.settled_at)) DESC,a.account_id LIMIT 200",a.cell(),a.facility(),cur));
    return out;
   });
@@ -138,8 +138,10 @@ public class LedgerReportService {
 
  // ------------------------------------------------------------------ receivable aging
  private static final String AGING_CTE=
-  "WITH o AS (SELECT i.invoice_id,i.invoice_number,i.currency,i.issued_at,a.patient_ref,l.display_name,"+
-  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS pd,(i.payer_allocated_minor-i.payer_settled_minor) AS idue,"+
+  "WITH o AS (SELECT i.invoice_id,i.invoice_number,i.currency,i.issued_at,a.patient_ref,l.display_name,a.account_kind,"+
+  // A counter sale is owed by a customer, not by a patient (V1900): it has its own column and its own total.
+  "CASE WHEN a.account_kind='PATIENT' THEN i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor ELSE 0 END AS pd,"+
+  "CASE WHEN a.account_kind='PATIENT' THEN 0 ELSE i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor END AS sale,(i.payer_allocated_minor-i.payer_settled_minor) AS idue,"+
   "(?::date-(i.issued_at AT TIME ZONE z.id)::date) AS days "+
   "FROM "+S+"m19_invoices i CROSS JOIN (SELECT ?::text AS id) z JOIN "+S+"m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+
   "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
@@ -191,7 +193,7 @@ public class LedgerReportService {
    out.put("currency",cur);out.put("asOf",day.toString());out.put("ageLimits",limits);
    List<Integer> owing=FacilitySettingValues.numbers(core.jdbc,a.cell(),a.facility(),"M19","supplier_ageing_days");
    out.put("payableAgeLimits",owing);
-   if(cur==null){out.put("payableSummary",zero);out.put("payableRows",List.of());out.put("patientSummary",zero);out.put("insurerSummary",zero);out.put("receivableRows",List.of());out.put("truncated",false);return out;}
+   if(cur==null){out.put("payableSummary",zero);out.put("payableRows",List.of());out.put("patientSummary",zero);out.put("insurerSummary",zero);out.put("counterSaleSummary",zero);out.put("receivableRows",List.of());out.put("truncated",false);return out;}
    // Supplier payables (fault 3 side): approved-but-unpaid bills age by due date (bill date when no due date was recorded).
    // The as-of date is bound once per query: the age is computed in a lateral and reused by every bucket.
    String payAge="d.days";
@@ -211,13 +213,13 @@ public class LedgerReportService {
     "FROM "+payFrom+PAYABLE_WHERE+"ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
     day.toString(),sql(zone),a.cell(),a.facility(),cur));
    Object[] p={day.toString(),sql(zone),a.cell(),a.facility(),cur,day.toString()};
-   for(String[] side:new String[][]{{"patientSummary","pd"},{"insurerSummary","idue"}}){
+   for(String[] side:new String[][]{{"patientSummary","pd"},{"insurerSummary","idue"},{"counterSaleSummary","sale"}}){
     Map<String,Object> sum=new LinkedHashMap<>(core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums(side[1])+" FROM o",p));
     sum.put("byAge",byAge(limits,side[1],p));out.put(side[0],sum);
    }
    List<Map<String,Object>> rows=core.jdbc.queryForList(AGING_CTE+"SELECT invoice_id::text AS \"invoiceId\",invoice_number AS \"invoiceNumber\",patient_ref::text AS \"patientRef\","+
-    "display_name AS \"patientName\",currency,issued_at::text AS \"issuedAt\",days AS \"daysOutstanding\","+BUCKET+" AS bucket,"+bandOf(limits)+" AS \"ageBand\",pd AS \"patientDueMinor\",idue AS \"insurerDueMinor\","+
-    "(pd+idue) AS \"totalDueMinor\",'ISSUED' AS status FROM o ORDER BY issued_at,invoice_id LIMIT 501",p);
+    "display_name AS \"patientName\",account_kind AS \"accountKind\",currency,issued_at::text AS \"issuedAt\",days AS \"daysOutstanding\","+BUCKET+" AS bucket,"+bandOf(limits)+" AS \"ageBand\",pd AS \"patientDueMinor\",idue AS \"insurerDueMinor\",sale AS \"counterSaleDueMinor\","+
+    "(pd+idue+sale) AS \"totalDueMinor\",'ISSUED' AS status FROM o ORDER BY issued_at,invoice_id LIMIT 501",p);
    out.put("truncated",rows.size()>500);
    out.put("receivableRows",rows.size()>500?rows.subList(0,500):rows);
    return out;
@@ -270,7 +272,8 @@ public class LedgerReportService {
    // Accounts the billing service posts to itself must keep agreeing with bills and payments, so nobody writes on them by hand.
    if(sys!=null&&sys>0)throw BillingException.conflict("system_account_not_postable");
    UUID source=UUID.randomUUID();
-   UUID journal=core.post(a,"MANUAL_JOURNAL","MANUAL_JOURNAL",source,cur,null,lines);
+   // The entry stands in the books on its own day: an earlier day at 12:00 of the hospital, today at the moment it is written.
+   UUID journal=core.post(a,"MANUAL_JOURNAL","MANUAL_JOURNAL",source,cur,null,lines,valueDate.isBefore(today)?valueDate.atTime(12,0).atZone(zone).toInstant():null);
    long n=core.nextNumber(a,"MANUAL_JOURNAL");
    String entryNumber=code0+"-"+String.format("%06d",n);
    core.jdbc.update("INSERT INTO "+S+"m19_manual_journals(cell_id,facility_id,journal_id,entry_number,journal_code,reference,label,value_date,line_labels,posted_by) "+
@@ -696,19 +699,19 @@ public class LedgerReportService {
 
  // ------------------------------------------------------------------ sub-ledgers and export
  /**
-  * One sub-ledger of one currency: PATIENTS (invoiced, paid, credited by patient account), INSURERS (allocated, settled,
+  * One sub-ledger of one currency: PATIENTS (invoiced, paid, credited by patient account), COUNTER_SALES (the same by pharmacy counter sale, V1900), INSURERS (allocated, settled,
   * still owed by payer reference) or SUPPLIERS (approved-unpaid and paid by vendor). Figures are sums of stored rows only.
   */
  public Map<String,Object> subledger(OperationWorkflow.Actor a,String kind,String currency){
   a.require("m19:read");
-  if(kind==null||!List.of("PATIENTS","INSURERS","SUPPLIERS").contains(kind))throw BillingException.bad("invalid_kind");
+  if(kind==null||!List.of("PATIENTS","COUNTER_SALES","INSURERS","SUPPLIERS").contains(kind))throw BillingException.bad("invalid_kind");
   String asked=currencyParam(currency);
   return core.scoped(a,()->{
    String cur=reportCurrency(a,asked);
    Map<String,Object> out=new LinkedHashMap<>();out.put("kind",kind);out.put("currency",cur);
    if(cur==null){out.put("items",List.of());return out;}
    List<Map<String,Object>> rows=switch(kind){
-    case "PATIENTS"->core.jdbc.queryForList(
+    case "PATIENTS","COUNTER_SALES"->core.jdbc.queryForList(
      "SELECT a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\","+
      "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
      "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"paidMinor\","+
@@ -716,21 +719,21 @@ public class LedgerReportService {
      "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"balanceMinor\" "+
      "FROM "+S+"m19_accounts a LEFT JOIN "+S+"m19_invoices i ON i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id "+
      "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
-     "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? GROUP BY a.patient_ref,l.display_name ORDER BY \"balanceMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "WHERE a.cell_id=? AND a.facility_id=? AND a.currency=? AND a.account_kind=? GROUP BY a.patient_ref,l.display_name ORDER BY \"balanceMinor\" DESC,a.patient_ref LIMIT 501",a.cell(),a.facility(),cur,kind.equals("PATIENTS")?"PATIENT":CounterSaleService.KIND);
     case "INSURERS"->core.jdbc.queryForList(
      "SELECT al.payer_ref AS \"payerRef\","+
      "coalesce(sum(al.amount_minor) FILTER(WHERE al.status IN('ALLOCATED','SETTLED')),0) AS \"allocatedMinor\","+
      "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='SETTLED'),0) AS \"settledMinor\","+
      "coalesce(sum(al.amount_minor) FILTER(WHERE al.status='ALLOCATED'),0) AS \"outstandingMinor\",count(*) AS \"allocations\" "+
-     "FROM "+S+"m19_payer_allocations al WHERE al.cell_id=? AND al.facility_id=? AND al.currency=? GROUP BY al.payer_ref ORDER BY \"outstandingMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "FROM "+S+"m19_payer_allocations al WHERE al.cell_id=? AND al.facility_id=? AND al.currency=? GROUP BY al.payer_ref ORDER BY \"outstandingMinor\" DESC,al.payer_ref LIMIT 501",a.cell(),a.facility(),cur);
     default->core.jdbc.queryForList(
      "SELECT e.vendor_name AS \"vendorName\","+
      "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='APPROVED'),0) AS \"unpaidMinor\","+
      "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='PAID'),0) AS \"paidMinor\","+
      "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='DRAFT'),0) AS \"draftMinor\",count(*) FILTER(WHERE e.status<>'REFUSED') AS \"bills\" "+
-     "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.currency=? GROUP BY e.vendor_name ORDER BY \"unpaidMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
+     "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.currency=? GROUP BY e.vendor_name ORDER BY \"unpaidMinor\" DESC,e.vendor_name LIMIT 501",a.cell(),a.facility(),cur);
    };
-   out.put("items",rows);
+   cut(out,rows,500);
    return out;
   });
  }
@@ -762,7 +765,32 @@ public class LedgerReportService {
    return out;
   });
  }
- /** Flat journal-line export of one currency (the screen turns these real rows into CSV). */
+ /** The rows of a bounded read ({@code limit}+1 were asked for) and whether more exist, so that no list ends in silence. */
+ private static void cut(Map<String,Object> out,List<Map<String,Object>> rows,int limit){
+  out.put("truncated",rows.size()>limit);out.put("items",rows.size()>limit?rows.subList(0,limit):rows);
+ }
+ /**
+  * What the books still carry from before V1970, to read only: bills that were cancelled while a deposit stayed used on them (the deposit is taken off with
+  * DepositService.release), and entries written by hand that stand on another day than the one the person gave. Nothing here is changed.
+  */
+ public Map<String,Object> checks(OperationWorkflow.Actor a){
+  a.require("m19:read");ZoneId zone=zone(a);
+  return core.scoped(a,()->{
+   Map<String,Object> out=new LinkedHashMap<>(),bills=new LinkedHashMap<>(),entries=new LinkedHashMap<>();
+   cut(bills,core.jdbc.queryForList("SELECT x.application_id::text AS \"applicationId\",x.deposit_id::text AS \"depositId\",d.receipt_number AS \"depositReceiptNumber\",x.invoice_id::text AS \"invoiceId\",i.invoice_number AS \"invoiceNumber\","+
+    "ac.patient_ref::text AS \"patientRef\",x.amount_minor AS \"amountMinor\",x.currency,i.cancelled_at AS \"cancelledAt\" FROM "+S+"m19_invoices i "+
+    "JOIN "+S+"m19_deposit_applications x ON x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id "+
+    "JOIN "+S+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+    "JOIN "+S+"m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+    "WHERE i.cell_id=? AND i.facility_id=? AND i.status='CANCELLED' AND "+DepositService.LIVE+" ORDER BY i.cancelled_at DESC,x.application_id LIMIT 201",a.cell(),a.facility()),200);
+   cut(entries,core.jdbc.queryForList("SELECT m.journal_id::text AS \"journalId\",m.journal_code||'-'||lpad(m.entry_number::text,greatest(6,length(m.entry_number::text)),'0') AS \"entryNumber\",m.label,m.value_date::text AS \"valueDate\","+
+    "(j.posted_at AT TIME ZONE ?::text)::date::text AS \"bookDate\" FROM "+S+"m19_manual_journals m JOIN "+S+"m19_journals j ON j.cell_id=m.cell_id AND j.facility_id=m.facility_id AND j.journal_id=m.journal_id "+
+    "WHERE m.cell_id=? AND m.facility_id=? AND m.value_date<>(j.posted_at AT TIME ZONE ?::text)::date ORDER BY j.posted_at DESC,m.journal_id LIMIT 201",sql(zone),a.cell(),a.facility(),sql(zone)),200);
+   out.put("depositsOnCancelledBills",bills);out.put("entriesOnAnotherDay",entries);
+   return out;
+  });
+ }
+ /** Flat journal-line export of one currency (the screen turns these real rows into CSV). {@code truncated}: more lines exist than were given. */
  public Map<String,Object> exportJournals(OperationWorkflow.Actor a,String currency,String from,String to){
   a.require("m19:read");
   String asked=currencyParam(currency);
@@ -774,11 +802,11 @@ public class LedgerReportService {
    String cur=reportCurrency(a,asked);
    Map<String,Object> out=new LinkedHashMap<>();out.put("currency",cur);
    if(cur==null){out.put("items",List.of());return out;}
-   out.put("items",core.jdbc.queryForList(
+   cut(out,core.jdbc.queryForList(
     "SELECT j.journal_id::text AS \"journalId\",j.posted_at::text AS \"postedAt\",j.kind,l.line_no AS \"lineNo\",l.account_code AS \"accountCode\",l.debit_minor AS \"debitMinor\",l.credit_minor AS \"creditMinor\" "+
     "FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? AND (?::date IS NULL OR (j.posted_at AT TIME ZONE ?::text)::date>=?) AND (?::date IS NULL OR (j.posted_at AT TIME ZONE ?::text)::date<=?) "+
-    "ORDER BY j.posted_at,l.line_no LIMIT 5000",a.cell(),a.facility(),cur,f,sql(zone),f,t,sql(zone),t));
+    "ORDER BY j.posted_at,j.journal_id,l.line_no LIMIT 5001",a.cell(),a.facility(),cur,f,sql(zone),f,t,sql(zone),t),5000);
    return out;
   });
  }

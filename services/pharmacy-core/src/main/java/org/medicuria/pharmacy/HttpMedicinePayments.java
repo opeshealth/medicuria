@@ -25,6 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
 final class HttpMedicinePayments implements MedicinePayments {
  static final String BASE_URL_ENV="MEDICURIA_M13_M19_BASE_URL",AUDIENCE_ENV="MEDICURIA_M13_M19_AUDIENCE";
  private static final int MAX_BODY=256*1024;
+ /** How long a call to billing may take, also for the bill of a counter sale ({@link HttpCounterSaleBilling}). */
+ static final Duration CONNECT=Duration.ofSeconds(3),ANSWER=Duration.ofSeconds(4);
  private final URI base;private final HttpClient client;private final ServiceTokenExchange exchange;private final JsonMapper json;
  /** What the log said last about the payment question: one line each time the answer changes. */
  private final java.util.concurrent.atomic.AtomicReference<String> said=new java.util.concurrent.atomic.AtomicReference<>();
@@ -41,7 +43,7 @@ final class HttpMedicinePayments implements MedicinePayments {
   if(!(JwtDecoders.fromIssuerLocation(issuer) instanceof NimbusJwtDecoder decoder))throw new IllegalStateException("pharmacy_oidc_decoder_unavailable");
   decoder.setJwtValidator(Platform.Security.validator(issuer,c.audience()));
   try{
-   HttpClient client=HttpClient.newBuilder().sslContext(SSLContext.getDefault()).version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(3)).build();
+   HttpClient client=HttpClient.newBuilder().sslContext(SSLContext.getDefault()).version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(CONNECT).build();
    var payments=new HttpMedicinePayments(c.base(),client,ServiceTokenExchange.forPlatform(client,c.tokenEndpoint(),c.audience(),c.clientId(),c.clientSecret(),c.maxLoginAgeSeconds(),decoder,clock,json),json);
    Thread.ofVirtual().name("payment-question").start(payments::checkAtStart);
    return payments;
@@ -88,7 +90,7 @@ final class HttpMedicinePayments implements MedicinePayments {
    return new Answer(Map.of(),Set.of(),false);
   }
  }
- private HttpRequest.Builder question(String path){return HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(4));}
+ private HttpRequest.Builder question(String path){return HttpRequest.newBuilder(base.resolve(path)).timeout(ANSWER);}
  /** False when billing could not say who pays later. */
  private boolean ask(String token,List<UUID> refs,List<UUID> patients,Map<UUID,String> states,Set<UUID> later)throws IOException,InterruptedException{
   StringBuilder q=new StringBuilder(PATH);

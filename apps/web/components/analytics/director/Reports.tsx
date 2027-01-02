@@ -74,7 +74,7 @@ export function reportsPage(w:Director){
   [past?tr("Paid back to patients that day","Remboursé aux patients ce jour-là"):tr("Paid back to patients today","Remboursé aux patients ce jour"),Array.isArray(todaySum)&&todaySum.some(x=>x.paidBackMinor==null)?tr("Not recorded","Non enregistré"):summaryFigure(todaySum,"paidBackMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
   ...(past?[]:[
   [tr("Requests waiting","Demandes en attente"),inbox&&typeof inbox==="object"?String(inbox.items.length):notRead],
-  [tr("Incidents open","Incidents ouverts"),Array.isArray(incidents)?String(incidents.filter(i=>i.status!=="CLOSED").length):notRead],
+  [tr("Incidents open","Incidents ouverts"),Array.isArray(incidents)&&incidents.open!==null?String(incidents.open):notRead],
   [tr("Ward cupboards below their level","Armoires de service sous leur seuil"),lowStock===null?notRead:String(lowStock)],
   [tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),typeof stockShort.stores==="number"?String(stockShort.stores):notRead],
   [tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),typeof stockShort.medicines==="number"?String(stockShort.medicines):notRead]])]}/>

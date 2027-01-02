@@ -22,6 +22,16 @@ test("every question needs an answer, and an allergy cleared without a reason is
  assert.equal(arrivalAnswers({...filled,latex:"Yes",note:" Latex-free room "},3).allergyNote,"Latex-free room");
  assert.equal(arrivalAnswers({...filled,latex:"Yes",goAhead:"ASK"},3).outcome,"REVIEW");
 });
+test("a possible pregnancy is cleared with a reason, unless the doctor wrote it or the scan is an ultrasound",()=>{
+ const pregnant={...filled,pregnancy:"Yes"};
+ assert.equal(arrivalAnswers(pregnant,3,{modalityCode:"CT"}),null);
+ assert.equal(arrivalAnswers(pregnant,3),null);
+ assert.equal(arrivalAnswers({...pregnant,note:"Shielded, life at risk"},3,{modalityCode:"CT"}).outcome,"CLEARED");
+ assert.equal(arrivalAnswers({...pregnant,goAhead:"ASK"},3,{modalityCode:"CT"}).outcome,"REVIEW");
+ assert.equal(arrivalAnswers(pregnant,3,{modalityCode:"US"}).outcome,"CLEARED");
+ assert.equal(arrivalAnswers(pregnant,3,{modalityCode:"DX",doctorReason:"Trauma"}).outcome,"CLEARED");
+ assert.equal(arrivalAnswers({...filled,pregnancy:"Not applicable"},3,{modalityCode:"CT"}).outcome,"CLEARED");
+});
 test("the body is the one the phone sends, with the version read",()=>{
  assert.deepEqual(arrivalAnswers(filled,3),{expectedVersion:3,answers:{PREGNANCY:"No",IMPLANT_OR_METAL:"No",KIDNEY_FUNCTION_CHECKED:"Yes"},
   allergyContrast:false,allergyDrugs:false,allergyLatex:false,outcome:"CLEARED"});

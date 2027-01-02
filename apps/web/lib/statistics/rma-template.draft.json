@@ -1,6 +1,6 @@
 {
   "key": "rma-draft",
-  "version": "0.1",
+  "version": "0.2",
   "title": {"en": "Monthly activity report (RMA)", "fr": "Rapport mensuel d'activités (RMA)"},
   "official": false,
   "note": {
@@ -27,26 +27,31 @@
            {"id": "female", "label": {"en": "Female", "fr": "Féminin"}, "breakdown": {"sex": "female"}},
            {"id": "male", "label": {"en": "Male", "fr": "Masculin"}, "breakdown": {"sex": "male"}}
          ]},
-        {"id": "opd_new_patients", "label": {"en": "New patients seen", "fr": "Nouveaux patients reçus"},
-         "source": {"area": "outpatient", "indicator": "outpatient.new_patients"}},
+        {"id": "opd_new_patients", "label": {"en": "New visits", "fr": "Nouvelles visites"},
+         "source": {"area": "outpatient", "indicator": "outpatient.new_visits"}},
         {"id": "opd_under_five", "label": {"en": "Consultations of children under five", "fr": "Consultations des enfants de moins de cinq ans"},
-         "source": {"area": "outpatient", "indicator": "outpatient.consultations_under_five"}},
+         "source": {"area": "outpatient", "indicator": "outpatient.consultations_completed"},
+         "columns": [
+           {"id": "under_28d", "label": {"en": "0 to 28 days", "fr": "0 à 28 jours"}, "breakdown": {"ageBand": "0-28d"}},
+           {"id": "under_1y", "label": {"en": "29 days to 11 months", "fr": "29 jours à 11 mois"}, "breakdown": {"ageBand": "29d-11m"}},
+           {"id": "under_5y", "label": {"en": "1 to 4 years", "fr": "1 à 4 ans"}, "breakdown": {"ageBand": "1-4"}}
+         ]},
         {"id": "appointments_booked", "label": {"en": "Appointments booked", "fr": "Rendez-vous pris"},
          "source": {"area": "appointments", "indicator": "appointments.booked"}},
         {"id": "appointments_missed", "label": {"en": "Appointments missed", "fr": "Rendez-vous manqués"},
-         "source": {"area": "appointments", "indicator": "appointments.no_show"}}
+         "source": {"area": "appointments", "indicator": "appointments.missed"}}
       ]
     },
     {
       "id": "triage",
       "title": {"en": "Triage and emergency", "fr": "Triage et urgences"},
       "rows": [
-        {"id": "triage_assessments", "label": {"en": "Triage assessments", "fr": "Évaluations de triage"},
-         "source": {"area": "triage", "indicator": "triage.assessments"}},
-        {"id": "triage_emergency", "label": {"en": "Patients classified as emergency", "fr": "Patients classés en urgence"},
-         "source": {"area": "triage", "indicator": "triage.emergency_cases"}},
-        {"id": "triage_wait", "label": {"en": "Median wait from arrival to triage (minutes)", "fr": "Délai médian entre l'arrivée et le triage (minutes)"},
-         "source": {"area": "triage", "indicator": "triage.median_wait_minutes"}}
+        {"id": "triage_assessments", "label": {"en": "Triage assessments completed", "fr": "Évaluations de triage terminées"},
+         "source": {"area": "triage", "indicator": "triage.assessments_completed"}},
+        {"id": "triage_emergency", "label": {"en": "Emergency registrations", "fr": "Enregistrements aux urgences"},
+         "source": {"area": "triage", "indicator": "triage.emergency_registrations"}},
+        {"id": "triage_wait", "label": {"en": "Median wait of emergency visits, from the queue to the clinician (minutes)", "fr": "Délai médian des visites urgentes, de la mise en file au clinicien (minutes)"},
+         "source": {"area": "triage", "indicator": "triage.emergency_wait_median_minutes"}}
       ]
     },
     {
@@ -55,10 +60,16 @@
       "rows": [
         {"id": "inp_admissions", "label": {"en": "Admissions", "fr": "Admissions"},
          "source": {"area": "inpatient", "indicator": "inpatient.admissions"}},
-        {"id": "inp_discharges", "label": {"en": "Discharges", "fr": "Sorties"},
-         "source": {"area": "inpatient", "indicator": "inpatient.discharges"}},
+        {"id": "inp_discharges", "label": {"en": "Exits from hospital stay", "fr": "Sorties d'hospitalisation"},
+         "source": {"area": "inpatient", "indicator": "inpatient.exits"},
+         "columns": [
+           {"id": "total", "label": {"en": "Total", "fr": "Total"}, "breakdown": {}},
+           {"id": "discharged", "label": {"en": "Discharged", "fr": "Sortis"}, "breakdown": {"outcome": "DISCHARGED"}},
+           {"id": "against_advice", "label": {"en": "Left against advice", "fr": "Sortis contre avis médical"}, "breakdown": {"outcome": "LEFT_AGAINST_ADVICE"}},
+           {"id": "deceased", "label": {"en": "Died", "fr": "Décédés"}, "breakdown": {"outcome": "DECEASED"}}
+         ]},
         {"id": "inp_bed_days", "label": {"en": "Bed-days", "fr": "Journées d'hospitalisation"},
-         "source": {"area": "inpatient", "indicator": "inpatient.bed_days"}},
+         "source": {"area": "inpatient", "indicator": "inpatient.occupied_bed_days"}},
         {"id": "inp_occupancy", "label": {"en": "Bed occupancy rate", "fr": "Taux d'occupation des lits"},
          "source": {"area": "inpatient", "indicator": "inpatient.bed_occupancy_rate"}},
         {"id": "inp_average_stay", "label": {"en": "Average length of stay (days)", "fr": "Durée moyenne de séjour (jours)"},
@@ -77,11 +88,20 @@
            {"id": "male", "label": {"en": "Male", "fr": "Masculin"}, "breakdown": {"sex": "male"}}
          ]},
         {"id": "mort_under_five", "label": {"en": "Deaths of children under five", "fr": "Décès d'enfants de moins de cinq ans"},
-         "source": {"area": "mortality", "indicator": "mortality.deaths_under_five"}},
-        {"id": "mort_within_48h", "label": {"en": "Deaths within 48 hours of admission", "fr": "Décès dans les 48 heures suivant l'admission"},
-         "source": {"area": "mortality", "indicator": "mortality.deaths_within_48h"}},
-        {"id": "mort_notifiable", "label": {"en": "Cases of notifiable diseases", "fr": "Cas de maladies à déclaration obligatoire"},
-         "source": null}
+         "source": {"area": "mortality", "indicator": "mortality.deaths"},
+         "columns": [
+           {"id": "under_28d", "label": {"en": "0 to 28 days", "fr": "0 à 28 jours"}, "breakdown": {"ageBand": "0-28d"}},
+           {"id": "under_1y", "label": {"en": "29 days to 11 months", "fr": "29 jours à 11 mois"}, "breakdown": {"ageBand": "29d-11m"}},
+           {"id": "under_5y", "label": {"en": "1 to 4 years", "fr": "1 à 4 ans"}, "breakdown": {"ageBand": "1-4"}}
+         ]},
+        {"id": "mort_within_48h", "label": {"en": "Deaths of admitted patients within 48 hours of admission", "fr": "Décès de patients hospitalisés dans les 48 heures suivant l'admission"},
+         "source": {"area": "mortality", "indicator": "mortality.deaths_by_time_since_admission"},
+         "columns": [
+           {"id": "under_24h", "label": {"en": "Under 24 hours", "fr": "Moins de 24 heures"}, "breakdown": {"category": "UNDER_24H"}},
+           {"id": "to_48h", "label": {"en": "24 to 48 hours", "fr": "24 à 48 heures"}, "breakdown": {"category": "24H_TO_48H"}}
+         ]},
+        {"id": "mort_notifiable", "label": {"en": "Cases of notifiable diseases notified", "fr": "Cas de maladies à déclaration obligatoire notifiés"},
+         "source": {"area": "programmes", "indicator": "programmes.cases_notified"}}
       ]
     },
     {
@@ -89,19 +109,23 @@
       "title": {"en": "Maternity, newborn and child health", "fr": "Santé maternelle, néonatale et infantile"},
       "rows": [
         {"id": "mat_deliveries", "label": {"en": "Deliveries", "fr": "Accouchements"},
-         "source": {"area": "maternity", "indicator": "maternity.deliveries"}},
+         "source": {"area": "maternity", "indicator": "maternity.deliveries_by_mode"}},
         {"id": "mat_caesareans", "label": {"en": "Caesarean sections", "fr": "Césariennes"},
-         "source": {"area": "maternity", "indicator": "maternity.caesarean_sections"}},
+         "source": {"area": "maternity", "indicator": "maternity.deliveries_by_mode", "breakdown": {"category": "CAESAREAN"}}},
         {"id": "mat_live_births", "label": {"en": "Live births", "fr": "Naissances vivantes"},
-         "source": {"area": "maternity", "indicator": "maternity.live_births"}},
+         "source": {"area": "maternity", "indicator": "maternity.live_births_and_stillbirths", "breakdown": {"outcome": "LIVE_BIRTH"}}},
         {"id": "mat_stillbirths", "label": {"en": "Stillbirths", "fr": "Mort-nés"},
-         "source": {"area": "maternity", "indicator": "maternity.stillbirths"}},
+         "source": {"area": "maternity", "indicator": "maternity.live_births_and_stillbirths", "breakdown": {"outcome": "STILLBIRTH"}}},
         {"id": "mat_maternal_deaths", "label": {"en": "Maternal deaths", "fr": "Décès maternels"},
          "source": {"area": "maternity", "indicator": "maternity.maternal_deaths"}},
+        {"id": "mat_obstetric_deaths", "label": {"en": "Deaths of women with an obstetric diagnosis (not certified as maternal deaths)", "fr": "Décès de femmes ayant un diagnostic obstétrical (non certifiés comme décès maternels)"},
+         "source": {"area": "maternity", "indicator": "maternity.deaths_with_obstetric_diagnosis"}},
+        {"id": "mat_neonatal_deaths", "label": {"en": "Newborn deaths (0 to 28 days)", "fr": "Décès de nouveau-nés (0 à 28 jours)"},
+         "source": {"area": "maternity", "indicator": "maternity.neonatal_deaths"}},
         {"id": "mat_anc_first", "label": {"en": "First antenatal visits", "fr": "Premières consultations prénatales"},
-         "source": {"area": "specialty", "indicator": "specialty.antenatal_first_visits"}},
+         "source": {"area": "maternity", "indicator": "maternity.antenatal_contacts_by_number", "breakdown": {"category": "1"}}},
         {"id": "mat_child_growth", "label": {"en": "Children seen for growth monitoring", "fr": "Enfants reçus pour le suivi de la croissance"},
-         "source": {"area": "specialty", "indicator": "specialty.child_growth_visits"}}
+         "source": {"area": "maternity", "indicator": "maternity.child_growth_monitoring"}}
       ]
     },
     {
@@ -109,11 +133,11 @@
       "title": {"en": "Laboratory", "fr": "Laboratoire"},
       "rows": [
         {"id": "lab_requested", "label": {"en": "Tests requested", "fr": "Examens demandés"},
-         "source": {"area": "laboratory", "indicator": "laboratory.tests_requested"}},
+         "source": {"area": "laboratory", "indicator": "laboratory.tests_ordered"}},
         {"id": "lab_completed", "label": {"en": "Tests completed", "fr": "Examens réalisés"},
          "source": {"area": "laboratory", "indicator": "laboratory.tests_completed"}},
-        {"id": "lab_turnaround", "label": {"en": "Median turnaround time (hours)", "fr": "Délai médian de rendu des résultats (heures)"},
-         "source": {"area": "laboratory", "indicator": "laboratory.median_turnaround_hours"}}
+        {"id": "lab_turnaround", "label": {"en": "Median time from sample to verified result (hours)", "fr": "Délai médian entre le prélèvement et le résultat validé (heures)"},
+         "source": {"area": "laboratory", "indicator": "laboratory.turnaround_hours_median"}}
       ]
     },
     {
@@ -121,25 +145,29 @@
       "title": {"en": "Imaging and ultrasound", "fr": "Imagerie et échographie"},
       "rows": [
         {"id": "img_completed", "label": {"en": "Imaging examinations completed", "fr": "Examens d'imagerie réalisés"},
-         "source": {"area": "imaging", "indicator": "imaging.examinations_completed"}},
+         "source": {"area": "imaging", "indicator": "imaging.examinations_performed"}},
         {"id": "img_ultrasound", "label": {"en": "Ultrasound examinations", "fr": "Échographies"},
-         "source": {"area": "imaging", "indicator": "imaging.examinations_completed", "breakdown": {"modality": "US"}}},
+         "source": {"area": "imaging", "indicator": "imaging.examinations_performed", "breakdown": {"modality": "US"}}},
         {"id": "img_xray", "label": {"en": "X-ray examinations", "fr": "Radiographies"},
-         "source": {"area": "imaging", "indicator": "imaging.examinations_completed", "breakdown": {"modality": "XR"}}}
+         "source": {"area": "imaging", "indicator": "imaging.examinations_performed"},
+         "columns": [
+           {"id": "dx", "label": {"en": "Digital (DX)", "fr": "Numérique (DX)"}, "breakdown": {"modality": "DX"}},
+           {"id": "cr", "label": {"en": "Cassette (CR)", "fr": "Cassette (CR)"}, "breakdown": {"modality": "CR"}}
+         ]}
       ]
     },
     {
       "id": "pharmacy",
       "title": {"en": "Pharmacy and tracer medicines", "fr": "Pharmacie et médicaments traceurs"},
       "rows": [
-        {"id": "pha_prescriptions", "label": {"en": "Prescriptions dispensed", "fr": "Ordonnances servies"},
-         "source": {"area": "pharmacy", "indicator": "pharmacy.prescriptions_dispensed"}},
-        {"id": "pha_items", "label": {"en": "Items dispensed", "fr": "Articles délivrés"},
-         "source": {"area": "pharmacy", "indicator": "pharmacy.items_dispensed"}},
+        {"id": "pha_prescriptions", "label": {"en": "Prescription items fully dispensed", "fr": "Lignes d'ordonnance entièrement servies"},
+         "source": {"area": "pharmacy", "indicator": "pharmacy.prescriptions_fully_dispensed"}},
+        {"id": "pha_items", "label": {"en": "Medicines handed over (one per batch line)", "fr": "Médicaments remis (un par ligne de lot)"},
+         "source": {"area": "pharmacy", "indicator": "pharmacy.dispensing_events"}},
         {"id": "pha_tracer_stockout_days", "label": {"en": "Stock-out days of tracer medicines", "fr": "Jours de rupture de stock des médicaments traceurs"},
-         "source": {"area": "pharmacy", "indicator": "pharmacy.tracer_stockout_days"}},
-        {"id": "pha_tracer_available", "label": {"en": "Tracer medicines available at the end of the month", "fr": "Médicaments traceurs disponibles en fin de mois"},
-         "source": {"area": "pharmacy", "indicator": "pharmacy.tracer_available"}}
+         "source": {"area": "pharmacy", "indicator": "pharmacy.tracer_stock_days_out"}},
+        {"id": "pha_tracer_available", "label": {"en": "Tracer medicines available when the figures were read (%)", "fr": "Médicaments traceurs disponibles à la lecture des chiffres (%)"},
+         "source": {"area": "pharmacy", "indicator": "pharmacy.tracer_available_at_cutoff"}}
       ]
     },
     {
@@ -147,11 +175,13 @@
       "title": {"en": "Surgery, procedures and blood services", "fr": "Chirurgie, actes et services de transfusion sanguine"},
       "rows": [
         {"id": "sur_operations", "label": {"en": "Operations performed", "fr": "Interventions chirurgicales réalisées"},
-         "source": {"area": "surgery", "indicator": "surgery.operations_performed"}},
+         "source": {"area": "surgery", "indicator": "surgery.cases_completed"}},
         {"id": "sur_emergency", "label": {"en": "Emergency operations", "fr": "Interventions en urgence"},
-         "source": {"area": "surgery", "indicator": "surgery.operations_performed", "breakdown": {"priority": "EMERGENCY"}}},
+         "source": {"area": "surgery", "indicator": "surgery.cases_completed", "breakdown": {"priority": "EMERGENCY"}}},
         {"id": "blood_collected", "label": {"en": "Blood units collected", "fr": "Poches de sang collectées"},
          "source": {"area": "blood", "indicator": "blood.units_collected"}},
+        {"id": "blood_received", "label": {"en": "Blood units received", "fr": "Poches de sang reçues"},
+         "source": {"area": "blood", "indicator": "blood.units_received"}},
         {"id": "blood_transfused", "label": {"en": "Blood units transfused", "fr": "Poches de sang transfusées"},
          "source": {"area": "blood", "indicator": "blood.units_transfused"}}
       ]
@@ -161,23 +191,25 @@
       "title": {"en": "Referrals and counter-referrals", "fr": "Références et contre-références"},
       "rows": [
         {"id": "ref_received", "label": {"en": "Referrals received", "fr": "Références reçues"},
-         "source": {"area": "referrals", "indicator": "referrals.received"}},
+         "source": {"area": "referrals", "indicator": "referrals.incoming"}},
         {"id": "ref_sent", "label": {"en": "Referrals sent", "fr": "Références émises"},
          "source": {"area": "referrals", "indicator": "referrals.sent"}},
         {"id": "ref_counter_sent", "label": {"en": "Counter-referrals sent", "fr": "Contre-références émises"},
-         "source": {"area": "referrals", "indicator": "referrals.counter_referrals_sent"}}
+         "source": {"area": "referrals", "indicator": "referrals.counter_referral_content"}},
+        {"id": "ref_counter_received", "label": {"en": "Counter-referrals received (referrals closed with advice returned)", "fr": "Contre-références reçues (références clôturées avec un avis de retour)"},
+         "source": {"area": "referrals", "indicator": "referrals.closed_with_returned_advice"}}
       ]
     },
     {
       "id": "programmes",
       "title": {"en": "Public-health programmes", "fr": "Programmes de santé publique"},
       "rows": [
-        {"id": "prg_enrolments", "label": {"en": "New enrolments in programmes", "fr": "Nouvelles inscriptions aux programmes"},
-         "source": {"area": "programmes", "indicator": "programmes.enrolments"}},
+        {"id": "prg_enrolments", "label": {"en": "Cases of conditions followed by a programme", "fr": "Cas d'affections suivies par un programme"},
+         "source": {"area": "programmes", "indicator": "programmes.programme_cases"}},
         {"id": "prg_active", "label": {"en": "People in active follow-up", "fr": "Personnes en suivi actif"},
-         "source": {"area": "programmes", "indicator": "programmes.active_follow_up"}},
-        {"id": "prg_visits", "label": {"en": "Programme visits", "fr": "Visites de programme"},
-         "source": {"area": "programmes", "indicator": "programmes.visits"}},
+         "source": null},
+        {"id": "prg_visits", "label": {"en": "Programme interventions delivered", "fr": "Interventions de programme réalisées"},
+         "source": {"area": "programmes", "indicator": "programmes.interventions_delivered"}},
         {"id": "prg_outreach", "label": {"en": "Outreach sessions held", "fr": "Séances de stratégie avancée tenues"},
          "source": null}
       ]
@@ -187,11 +219,13 @@
       "title": {"en": "Management, finance and coverage", "fr": "Gestion, finances et couverture"},
       "rows": [
         {"id": "fin_billed", "label": {"en": "Amount billed (XAF)", "fr": "Montant facturé (XAF)"},
-         "source": {"area": "finance", "indicator": "finance.amount_billed", "breakdown": {"currency": "XAF"}}},
+         "source": {"area": "finance", "indicator": "finance.invoiced_amount", "breakdown": {"currency": "XAF"}}},
         {"id": "fin_collected", "label": {"en": "Amount collected (XAF)", "fr": "Montant encaissé (XAF)"},
-         "source": {"area": "finance", "indicator": "finance.amount_collected", "breakdown": {"currency": "XAF"}}},
+         "source": {"area": "finance", "indicator": "finance.collected_amount", "breakdown": {"currency": "XAF"}}},
         {"id": "fin_covered_visits", "label": {"en": "Visits covered by a payer", "fr": "Visites prises en charge par un tiers payant"},
-         "source": {"area": "finance", "indicator": "finance.covered_visits"}},
+         "source": null},
+        {"id": "fin_payers", "label": {"en": "Amount charged to payers (XAF)", "fr": "Montant mis à la charge des tiers payants (XAF)"},
+         "source": {"area": "finance", "indicator": "finance.payer_allocated_amount", "breakdown": {"currency": "XAF"}}},
         {"id": "fin_staff_in_post", "label": {"en": "Staff in post at the end of the month", "fr": "Personnel en poste en fin de mois"},
          "source": null}
       ]

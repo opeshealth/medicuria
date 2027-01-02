@@ -68,6 +68,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 | `lab.retireSecondPerson` | A second person approves the retirement of a test or limit | on | on a page |
 | `lab.samePersonMayReceive` | The person who collected a sample may receive it in the laboratory | `1` | on a page |
 | `lab.settingsVisibleTo` | Who sees the laboratory settings page | `SUPERVISOR_ONLY` | on a page |
+| `lab.validatorJobs` | Jobs that may validate and release results, picked from the hospital’s own jobs | none picked: by rights | on a page |
 | `lab.showControlRunTable` | Show the table of control runs | off | on a page |
 | `lab.showEquipmentAdministration` | Show Register analyzer, Maintenance done and Return to service | off | on a page |
 | `lab.showSampleTypesTab` | Show the Sample types tab of the test catalogue | off | on a page |
@@ -118,18 +119,9 @@ How settings work: [configuration](../04-configuration.md).
 - No analyser is connected; results are typed.
 - A control that passes on one level puts a machine back in use even when another level failed. Until this is repaired, repeat every failed level before using the machine.
 - Results typed without naming the analyser: the rule is written (`lab.manualEntryWhenQcFailed`, clinical V1643) and not yet checked. Nothing links a test to its analyser in the catalogue. Until that link exists, an analyser “runs” a test when a result of that test was entered on it or a message of that test came from it, and an analyser with no such history counts for every test. A test that a stopped analyser runs but that was never entered on it is therefore not held once the analyser has any history.
-- Who may validate is a choice between the laboratory’s two jobs, not a free list of jobs: `lab.resultReleaseRoles` (the manager and the technicians, or the manager only), `m08.manager.mayValidate` and `lab.ownResultValidationAllowed`. The validator is also a person with the verifier qualification.
+- The hospital can pick the jobs that validate and release (`lab.validatorJobs`, clinical V1644). Written 2 January 2027, not checked. With no job picked, `lab.resultReleaseRoles`, `m08.manager.mayValidate` and each person’s rights decide as before. With a list, a holder of a picked job validates, releases and attaches outside results, also without the validation right, if they may read the laboratory; they correct no value and accept no analyser value. The validator still needs the verifier qualification (or the hospital’s choice to work by job). The jobs come with the sign-in, so a newly given job counts from the next sign-in, and a sign-in service that does not name the jobs yet lets nobody validate once a list is set. A list whose jobs nobody with an active account holds is refused; where the clinical service has no connection to the identity database, the page warns instead. The demo’s own job accounts are no staff accounts and do not count as holders. When the last holder leaves later, nothing warns yet. The phone app still offers validation by right only.
 - With `lab.qcStopOnFail` off, an analyser reported unusable is refused again (written 2 January 2027, not checked).
 - The daily register reads at most the 500 newest validated requests and says so on the paper when that limit is reached. By day of reception it lists only requests that are fully validated.
 - The result type is not yet fixed for each line of a test in the catalogue: the person chooses number or text at entry.
 - The contract lists all operations but describes no answers.
-- Automatic tests on GitHub use fictional data; they are not hospital approval.
-
-## In the code
-
-| Item | Values |
-|---|---|
-| Module ID | M11 |
-| File stem | laboratory |
-| Installation values | `MEDICURIA_M11_ENABLED` and `MEDICURIA_M11_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | `medicuria-m11-laboratory-v1.json` |
+- Automatic tests on GitHub use fictional data; 

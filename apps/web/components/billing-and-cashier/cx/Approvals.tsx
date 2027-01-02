@@ -28,6 +28,7 @@ import {WrittenOff,useIns} from "./Insurance";
 import {api as insApi} from "../../../lib/insurance/client";
 import {insuranceRefusal} from "../../../lib/insurance/settings";
 import {useW} from "./words";
+import {patientRefOf,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
 import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** The corrections a hospital may want a second person for, by the service's kind. */
@@ -57,13 +58,13 @@ export function Approvals(){
   const tp=useGet<{total?:number}>("config/tariff-prices/page",{status:"DRAFT",limit:1},[tick]);const sv=useGet<{total?:number}>("config/service-tariffs/page",{status:"DRAFT",limit:1},[tick]);
   const [setupN,setSetupN]=useState<number|null>(null);const [setupAt,setSetupAt]=useState("");
   useEffect(()=>{let live=true;void (async()=>{const rs=await Promise.allSettled(SETUP_TABS.map(([k])=>k==="print-templates"?call<unknown>("GET","print/templates"):call<unknown>("GET","config/"+k+"/page",{query:{status:"DRAFT",limit:1}})));if(!live)return;let n=0,ok=0,at="";rs.forEach((r,k)=>{if(r.status!=="fulfilled"||!r.value.ok)return;ok++;const page=r.value.data as {total?:number}|R[];const some=Array.isArray(page)?page.filter(x=>str(x.status)==="DRAFT").length:numv(page.total);if(some&&!at)at=SETUP_TABS[k][0];n+=some;});setSetupAt(at);setSetupN(ok===SETUP_TABS.length?n:null);})();return()=>{live=false;};},[tick]);
- const names=usePatientNames([...listOf(a.data),...listOf(b.data),...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data),...listOf(corr.data)].filter(x=>!x.patientName).map(x=>str(x.patientRef)).concat(wo.rows.map(x=>str(x.patient_ref))));
- const named=(r:R)=>{const n=str(r.patientName)||(r.patientRef?names(r.patientRef):"");return n==="—"?"":n;};
+ const names=usePatientNames([...listOf(a.data),...listOf(b.data),...listOf(d.data),...listOf(cxReq.data),...listOf(covR.data),...listOf(corr.data)].filter(x=>!x.patientName).map(patientRefOf).concat(wo.rows.map(x=>str(x.patient_ref))));
+ const named=(r:R)=>{const n=saleCustomer(r,lang)||str(r.patientName)||(patientRefOf(r)?names(r.patientRef):"");return n==="—"?"":n;};
  const rows:Req[]=[...listOf(a.data).map(r=>({...r,patientName:named(r),kind:"Refund" as const,path:"refunds/"+str(r.refundId)})),...listOf(b.data).map(r=>({...r,patientName:named(r),refundId:r.refundId??r.depositRefundId,kind:"Deposit refund" as const,path:"deposit-refunds/"+str(r.refundId??r.depositRefundId)})),
-  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
-  ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
-  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:str(x.patientName)||(()=>{const n=names(x.patientRef);return n&&n!=="—"?n:"";})(),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
-  ...listOf(corr.data).filter(x=>!!CORRECTIONS[str(x.kind)]).map(x=>({...x,refundId:x.requestId,patientName:str(x.patientName)||(()=>{const n=x.patientRef?names(x.patientRef):"";return n&&n!=="—"?n:"";})(),kind:CORRECTIONS[str(x.kind)],path:"correction-requests/"+str(x.requestId)})),
+  ...listOf(d.data).map(x=>({...x,refundId:x.chargeId,amountMinor:x.discountRequestedMinor,reason:x.discountRequestBasis,patientName:named(x),status:"REQUESTED",kind:"Discount" as const,path:"charges/"+str(x.chargeId)+"/discount"})),
+  ...listOf(cxReq.data).map(x=>{const inv=invById.get(str(x.invoiceId));return {...x,refundId:x.requestId,amountMinor:inv?numv(inv.totalMinor):undefined,currency:inv?str(inv.currency):undefined,reason:x.reason,patientName:named(x),kind:"Cancellation" as const,path:"cancellation-requests/"+str(x.requestId)};}),
+  ...listOf(covR.data).map(x=>({...x,refundId:x.coverageId,amountMinor:x.limitMinor??undefined,reason:x.basisRef,patientName:named(x),kind:(str(x.kind)==="EXEMPTION"?"Exemption":"Credit") as Req["kind"],path:"coverages/"+str(x.coverageId)})),
+  ...listOf(corr.data).filter(x=>!!CORRECTIONS[str(x.kind)]).map(x=>({...x,refundId:x.requestId,patientName:named(x),kind:CORRECTIONS[str(x.kind)],path:"correction-requests/"+str(x.requestId)})),
   ...wo.rows.map(x=>({...x,refundId:x.claim_id,amountMinor:x.amount_minor,patientName:(()=>{const n=names(x.patient_ref);return n&&n!=="—"?n:"";})(),requestedBy:x.requested_by,requestedByMe:x.requested_by_me===true,ownDecisionAllowed:x.own_decision_allowed===true,decisionNote:x.decision_note,kind:"Write-off" as const,path:"claim-writeoff-decision/"+str(x.id)}))];
  // What waits for a decision stands first; the rest keeps its order.
  rows.sort((x,y)=>Number(str(y.status)==="REQUESTED")-Number(str(x.status)==="REQUESTED"));
@@ -136,14 +137,14 @@ export function Approvals(){
 
 /** Payments and deposits still waiting for a supervisor's check: each read marks each one verified or not (cash and gateway-confirmed payments are already verified by the service). Checking records the evidence reference; the service refuses the person who took the money. */
 function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const tenders=useTenders();
  const [open,setOpen]=useState<string|null>(null);
  // The service is asked for the unchecked payments only, oldest first: none is hidden behind newer cash receipts.
  const pays=useGet<R[]>("payments",{unchecked:"true"},[tick]);const deps=useGet<{items?:R[]}>("deposits",{limit:200},[tick]);
  const rows:R[]=[...listOf(pays.data).filter(p=>p.verified===false).map(p=>({...p,checkId:str(p.paymentId)})),
   // A deposit given back in full has nothing left to check.
   ...listOf(deps.data).filter(d=>d.verified===false&&numv(d.refundedMinor)<numv(d.amountMinor)).map(d=>({...d,checkId:str(d.depositId),deposit:true}))];
- const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)).filter(Boolean));
+ const names=usePatientNames(rows.filter(p=>!p.patientName).map(patientRefOf).filter(Boolean));
  return <Card title={w("Mobile money, card and bank payments to check")}>
   {!pays.failure&&deps.failure&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
   {pays.failure?<Note tone="urg">{w(readFailed(pays.failure))}</Note>
@@ -151,7 +152,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>
     <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Reference")}</th><th scope="col">{w("Amount")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
-    <tbody>{rows.map(p=><tr key={str(p.checkId)}><td data-l={w("Receipt")}>{receiptNo(p.receiptNumber,p.deposit===true)||"—"}{p.deposit===true&&<small>{w("Deposit")}</small>}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={str(p.patientName)||names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
+    <tbody>{rows.map(p=><tr key={str(p.checkId)}><td data-l={w("Receipt")}>{receiptNo(p.receiptNumber,p.deposit===true)||"—"}{p.deposit===true&&<small>{w("Deposit")}</small>}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={saleCustomer(p,lang)||str(p.patientName)||names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
      <td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td><td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td>
      <td><Actions items={checkPaymentActs(p,w,flow.can("m19:payment_verify"))} open={open} setOpen={setOpen} onDone={done}/></td></tr>)}</tbody></table>}
  </Card>;

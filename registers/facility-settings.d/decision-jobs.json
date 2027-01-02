@@ -1,0 +1,307 @@
+[
+ {
+  "key": "money_back_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide refunds, cancelled invoices, corrections and supplier bills",
+  "labelFr": "Postes qui décident des remboursements, annulations de factures, corrections et factures fournisseurs",
+  "helpEn": "Who agrees to or refuses money given back, a cancelled invoice, a correction and a supplier bill. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte ou refuse un remboursement, l’annulation d’une facture, une correction et une facture de fournisseur. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves refund cancel invoice correction supplier bill approver leader",
+  "findFr": "qui approuve remboursement annulation facture correction fournisseur approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:refund_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  }
+ },
+ {
+  "key": "discount_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide discounts",
+  "labelFr": "Postes qui décident des remises",
+  "helpEn": "Who agrees to or refuses a discount asked for on a bill. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte ou refuse une remise demandée sur une facture. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves discount approver leader",
+  "findFr": "qui approuve remise réduction approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:discount_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  }
+ },
+ {
+  "key": "credit_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide credit and exemptions",
+  "labelFr": "Postes qui décident des crédits et des exonérations",
+  "helpEn": "Who agrees that a patient pays later or does not pay, and who ends such an agreement. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte qu’un patient paie plus tard ou ne paie pas, et qui met fin à cet accord. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves credit exemption indigent pay later approver leader",
+  "findFr": "qui approuve crédit exonération indigent payer plus tard approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:coverage_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  }
+ },
+ {
+  "key": "transfer_check_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that check transfers and mobile payments",
+  "labelFr": "Postes qui contrôlent les virements et paiements mobiles",
+  "helpEn": "Who confirms that a payment that is not cash arrived, or says that it never did. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui confirme qu’un paiement autre qu’en espèces est arrivé, ou dit qu’il n’est jamais arrivé. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who verifies transfer mobile money check payment received",
+  "findFr": "qui vérifie virement mobile money contrôle paiement reçu",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:payment_verify told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER",
+   "JOB_BILLING_OFFICER",
+   "JOB_CASHIER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ],
+   "JOB_BILLING_OFFICER": [
+    "Billing officer",
+    "Agent de facturation"
+   ],
+   "JOB_CASHIER": [
+    "Cashier",
+    "Caissier"
+   ]
+  }
+ },
+ {
+  "key": "purchase_decision_jobs",
+  "module": "M21",
+  "labelEn": "Jobs that approve purchase requests",
+  "labelFr": "Postes qui approuvent les demandes d’achat",
+  "helpEn": "Who approves or refuses a purchase request, and gives the first of two signatures. Who holds only the second signature keeps it. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Purchasing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui approuve ou refuse une demande d’achat, et donne la première de deux signatures. Qui n’a que la seconde signature la garde. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir les achats. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves purchase requisition order approver leader",
+  "findFr": "qui approuve achat demande commande approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m21:approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_PROCUREMENT_OFFICER",
+   "JOB_STOREKEEPER",
+   "JOB_HEAD_PHARMACIST"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_PROCUREMENT_OFFICER": [
+    "Procurement officer",
+    "Agent des achats"
+   ],
+   "JOB_STOREKEEPER": [
+    "Storekeeper",
+    "Magasinier"
+   ],
+   "JOB_HEAD_PHARMACIST": [
+    "Head pharmacist",
+    "Pharmacien responsable"
+   ]
+  }
+ }
+]

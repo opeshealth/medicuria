@@ -466,7 +466,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
      {dx.state==="unavailable"&&<StateMessage kind="unavailable" message={x.dxUnavailable} action={<button type="button" className={actions.secondary} onClick={()=>{void loadDiagnoses();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.retry}</button>}/>}
      {dx.state==="ok"&&active.length===0&&<StateMessage kind="empty" message={x.dxNone}/>}
     </div>
-    {active.length>0&&<div className="syn-note-table"><table>
+    {active.length>0&&<div className="syn-note-table"><table className="list-look">
      <thead><tr><th scope="col">{x.dxCode}</th><th scope="col">{x.dxDisplay}</th><th scope="col">{x.dxCertainty}</th><th scope="col">{x.dxRole}</th></tr></thead>
      <tbody>{active.map(d=><tr key={d.diagnosisId}><td>{d.codeSystem} {d.code}</td><td>{d.display}</td><td>{stateLabel(d.certainty,lang)}</td><td>{stateLabel(d.role,lang)}</td></tr>)}</tbody>
     </table></div>}

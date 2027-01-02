@@ -194,10 +194,10 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
  const name=who?.name??(who?.loading?"…":t.notRecorded);
  const fld=(id:keyof Form,label:string,Icon:LucideIcon,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>
-  <input className={s.in} id={"nv-"+id} autoComplete="off" value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
+  <input className={s.in} id={"nv-"+id} autoComplete="off" value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nv-said":undefined} {...extra}/></div>;
  const opt=(id:keyof Form,label:string,Icon:LucideIcon,options:readonly (readonly [string,string])[])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>
-  <select className={s.in} id={"nv-"+id} value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
+  <select className={s.in} id={"nv-"+id} value={f[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nv-said":undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M06-S01" data-nurse-vitals-record="" data-patient-id={patientId}>
   <DrawnHead icon={HeartbeatIcon} title={t.title} sub={[name,where].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-vitals-banner="">
@@ -239,7 +239,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
     <button type="submit" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} data-nurse-vitals-save=""><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>
    </div>
   </form>}
-  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-vitals-toast":""}}/>
+  <SavedNotice notice={notice} textId="nv-said" className={s.toast} data={{"data-nurse-vitals-toast":""}}/>
  </Dw3Page>;
 }
 

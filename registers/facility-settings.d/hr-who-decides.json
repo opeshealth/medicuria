@@ -177,22 +177,25 @@
   "module": "M24",
   "labelEn": "Who stands in for the director",
   "labelFr": "Qui remplace le directeur",
-  "helpEn": "Name a person, the days, and what they decide for the director: staff changes, leave, or both. Nobody names themselves, and nobody decides their own matter.",
-  "helpFr": "Désignez une personne, les jours et ce qu’elle décide à la place du directeur : changements de personnel, congés, ou les deux. Personne ne se désigne soi-même ni ne décide de sa propre affaire.",
+  "helpEn": "Name a person, the days and the decisions once, for every service. Nobody names themselves, and nobody decides their own matter. Ending it ends it everywhere.",
+  "helpFr": "Désignez une personne, les jours et les décisions en une seule fois, pour tous les services. Personne ne se désigne soi-même ni ne décide de sa propre affaire. Y mettre fin vaut partout.",
   "findEn": "deputy replace director away absence acting delegation",
   "findFr": "intérim adjoint absence du directeur délégation remplaçant",
   "type": "list",
   "default": null,
   "scope": "facility",
-  "ownerService": "hr-payroll-core",
-  "readApi": "GET /api/v1/hr/director-stand-ins",
-  "writeApi": "POST /api/v1/hr/director-stand-ins",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins",
   "screenId": "M24-S03",
-  "permission": "m24:settings_manage",
+  "permission": "m33:settings_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Owner order of 28 December 2026. Covers the decisions of Human Resources; purchases, stock, prices and refunds follow the acting director of the operations service.",
-  "table": "medicuria_hr.director_stand_ins",
+  "basis": "Owner order of 28 December 2026. One naming reaches every service. Records made before in Human Resources and for the acting director account keep working until they end.",
+  "table": "medicuria_identity.director_stand_ins",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins"
+  },
   "state": "working"
  }
 ]

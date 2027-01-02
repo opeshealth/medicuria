@@ -34,6 +34,10 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 - Opening stock of medicines from Excel (owner, 28 December 2026; written 2 January 2027): the pharmacist downloads a workbook that already holds one line for each approved medicine of the hospital, types the batch, the expiry date, the quantity, the unit cost and the location of what is on the shelf, and uploads it. The check writes nothing and shows the lines with an error first. A medicine that is not on the approved list is an error line ("add it to the medicines list first"); a medicine is never created or removed from a file. Lines left empty are not loaded.
 - A file without an error is sent in and waits for a leader the hospital picked (`m13.openingStock.approvers`, head pharmacist as shipped). When it is applied, every line becomes a batch and an approved receipt (reason `OPENING_STOCK`) in the pharmacy's own stock register, asked by the person who sent the file and approved by the person who applied it, all in one transaction with one audit record. The same file is applied once.
 - The person who sent a file applies it alone only where the hospital lets one person approve stock changes (`m13.secondPerson.stock` off) and the file holds no controlled medicine. A file with a controlled medicine always needs the second person: its lines stand in the controlled register with both names.
+- Sale without a prescription (owner, 2 January 2027; written, not compiled or checked): a pharmacist marks a medicine as "sold without a prescription", with a reason. A controlled medicine can never be marked or sold this way. A person who is not a patient then buys it at the counter: the pharmacy writes the sale (name and phone optional), billing makes the bill, the cashier takes the money and the pharmacy hands the medicine over. Only then does the stock go down, from the batch that expires first.
+- A counter sale takes whole quantities only, from batches in date and not in quarantine, and counts what other open sales hold. It makes no reservation against prescriptions: a prescription goes first, and a sale that can no longer be filled is given back at the cashier. A sale nobody paid ends by itself after the hospital's delay, when somebody next opens the counter sales. It is cancelled with a reason before hand-over; a medicine already handed over is not taken back here.
+- A sale ends only after its bill is cancelled at billing. Where the hospital wants a second person for that cancellation, the sale stays open, holds its stock and can still be paid until the bill is cancelled; the next read then closes it. Billing is asked at every hand-over: nothing leaves the pharmacy on a cancelled bill or while billing does not answer.
+- If the answer of billing is lost, pressing again or reading the sale repairs it; the sale's own number keeps it to one bill.
 - If the reply to a release is lost, the medicine is not given twice: the case goes to reconciliation.
 
 ## Screens
@@ -48,6 +52,7 @@ Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands o
 | Stock & Expiry | `/workforce/pharmacy/medication-stock-and-expiry` |
 | Returns & Waste | `/workforce/pharmacy/medication-receipt-return-and-adjustment` |
 | Opening stock of medicines from Excel | `/workforce/pharmacy/opening-stock` |
+| Counter sale | `/workforce/pharmacy/counter-sales` |
 
 Other pages in the menus: Inventory, Request medicines from the store, Request other items from the store, Reports, Settings. The two store pages carry the same words in every pharmacy menu, on the page and in the drawing (2 January 2027; before, they were called Procurement and Stock requests).
 
@@ -81,12 +86,25 @@ Other pages in the menus: Inventory, Request medicines from the store, Request o
 | `m13.openingStock.maxRows` | Most filled lines in one opening stock file | `5000` | on a page |
 | `m13.openingStock.maxFileKb` | Largest opening stock file, in kilobytes | `2048` | on a page |
 | `m13.openingStock.expiredAllowed` | An opening stock file may hold expired batches | off | on a page |
+| `m13.secondPerson.stockJobs` | Jobs that may be the second person for stock changes | empty: whoever holds the approving right | on a page |
+| `m13.secondPerson.settingsJobs` | The same for rules and lists | empty | on a page |
+| `m13.secondPerson.problemsJobs` | The same for problems and open supplies | empty | on a page |
+| `m13.secondPerson.supplierJobs` | The same for claims to a supplier | empty | on a page |
+| `m13.secondPerson.referenceJobs` | The same for the facts of a medicine | empty | on a page |
+| `m13.counterSale.on` | The pharmacy sells medicines without a prescription | on | on a page |
+| `m13.counterSale.sellers` | Jobs that sell | head pharmacist, pharmacist, pharmacy technician | on a page |
+| `m13.counterSale.markers` | Jobs that mark medicines | head pharmacist, pharmacist | on a page |
+| `m13.counterSale.markSecondPerson` | A mark needs a second person | off | on a page |
+| `m13.counterSale.payFirst` | Payment before hand-over | on | on a page |
+| `m13.counterSale.maxQuantity` | Most of one medicine in a sale | `10` | on a page |
+| `m13.counterSale.nameRequired` | The customer's name is needed | off | on a page |
+| `m13.counterSale.expiryHours` | Hours before an unpaid sale ends | `24` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: pharmacy-core. Contract: 5 files, 105 operations.
+- Service: pharmacy-core. Contract: 6 files, 113 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (37, in the database of pharmacy-core, schema `medicuria_pharmacy`): every table.
 - Sends: own outbox, read by nobody yet.
@@ -110,15 +128,16 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- Opening stock of medicines from Excel, written 2 January 2027 (pharmacy V1583, `MedicineOpeningService`, page `/workforce/pharmacy/opening-stock`): its tests with a real database pass (2 January 2027), with a file of 5,000 lines; the page was not opened in a browser and the template was not opened in Excel (its structure was checked by a script). Known limits: the hospital must add `OPENING_STOCK` to its reasons for a receipt before the first file is sent in; the finance manager holds no right in the pharmacy and cannot be picked as approver; the unit cost is kept on the file's lines only, in the hospital's currency, because the pharmacy's stock register holds no cost; the unit of a medicine is typed by staff when the pharmacy has no batch of it yet (units are never guessed); staff names do not print on the list of an applied file, only the job.
+- Opening stock of medicines from Excel, written 2 January 2027 (pharmacy V1583, `MedicineOpeningService`, page `/workforce/pharmacy/opening-stock`): its tests with a real database pass (2 January 2027), with a file of 5,000 lines; the page was not opened in a browser and the template was not opened in Excel (its structure was checked by a script). Known limits: the unit cost is kept on the file's lines only, in the hospital's currency, because the pharmacy's stock register holds no cost; the unit of a medicine is typed by staff when the pharmacy has no batch of it yet (units are never guessed); staff names do not print on the list of an applied file, only the job.
 - 28 December 2026, written and not yet checked on the demo: ward orders supplied from department stock are left out of the queue (V1640 of clinical-core; the feed relay notes them as left out, `DEPARTMENT_STOCK_ORDER`). The step "Taken from the ward stock" of the nurse (pharmacy stock places, `ward_stock_uses`) stays for orders the pharmacy holds; it is not offered for an order the department supplies.
 - Controlled medicines of ward orders still come to the queue (clinical V1641), unless the hospital switches `workflowRules.medication.ward_controlled_from_department_stock` on.
 - Each medicine needs a control rule (controlled or not, largest quantity). Without one it stands in the queue but cannot be reserved. The first-day clinical set-up page lists the medicines without a rule.
 - The hospital's lists of preparation checks and recipient checks must be in force, or preparing and handing over are refused.
 - Paying first needs a price for each medicine. Without one the hand-over waits.
 - Written after the code audit of 28 December 2026 and not yet checked on the demo: “Dispense all” prints every label in one print job; a prescription held for payment is not offered as the next one; the medicine of a change is found by typing; the dispensing report of yesterday or another day (`GET reports/summary/day/{day}`, Java not compiled); the hand-overs file in the language of the page.
-- Who the second person may be is not a choice of jobs yet. Whether a second person is needed is a setting for stock, rules, problems, supplier claims, medicine facts (`m13.secondPerson.*`) and a change of medicine (`m13.dispensing.substitutionSecondPerson`); the second person is whoever holds the approving right of that step. The service knows a pharmacist from a technician by their rights only, and no head pharmacist job is known to it.
-- A sale without a prescription is not built. There is no mark “sold without a prescription” on a medicine, no walk-in customer and no sale record.
+- Written 2 January 2027, not compiled, not run and not seen in a browser: the jobs of the second person (`m13.secondPerson.*Jobs`, pharmacy V1585), any job of the catalogue as approver of an opening stock file, the built-in reason `OPENING_STOCK` for such a file (V1584, no list has to be changed), and the sale without a prescription (V1586, `CounterSaleService`). A picked job comes from the sign-in token (`medicuria_jobs`); without it the service derives the job from the person's rights, as before. A picked person still needs one right in the pharmacy to get a pharmacy session, and `pharmacy.read` to see the list of problems.
+- Counter sale, the pages (2 January 2027): written, not opened in a browser. A medicine is marked in Drug Information ("Without a prescription"); the sale is made, handed over, cancelled and its slip printed at `/workforce/pharmacy/counter-sales`. The list shows no mark per medicine, because the service answers 50 medicines at a time: the mark is read when the medicine is opened.
+- Counter sale, known limits: a return after hand-over is not built; a counter sale is not counted in the statistics line "consumption", only in the closing stock; each marked medicine needs a price in billing, or the sale is refused with the names of the medicines without one.
 - Automatic tests use invented data; they are not hospital approval.
 
 ## For developers
@@ -128,4 +147,4 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M13 |
 | File stem | pharmacy-dispensing |
 | Issue #71 gate | `MEDICURIA_M13_ENABLED` and `MEDICURIA_M13_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | `medicuria-m13-pharmacy-admin-requests-v1.yaml`, `medicuria-m13-pharmacy-medicine-reference-v1.yaml`, `medicuria-m13-pharmacy-order-deliveries-v1.yaml`, `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`, `medicuria-m13-pharmacy-v1.json` |
+| Contracts (`contracts/openapi/`) | `medicuria-m13-pharmacy-admin-requests-v1.yaml`, `medicuria-m13-pharmacy-counter-sales-v1.yaml`, `medicuria-m13-pharmacy-medicine-reference-v1.yaml`, `medicuria-m13-pharmacy-order-deliveries-v1.yaml`, `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`, `medicuria-m13-pharmacy-v1.json` |

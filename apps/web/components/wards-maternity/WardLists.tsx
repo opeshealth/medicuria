@@ -13,6 +13,7 @@ import {readBoards} from "../../lib/beds/read-boards";
 import {maternity,type Birth} from "../../lib/maternity/client";
 import {showTime} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -83,7 +84,8 @@ type BedRequest={encounterId:string;patientId:string;state:"AWAITING_APPROVAL"|"
 export function WaitingForBed(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en",w=(s:string)=>w14(l,s);
  const [rows,setRows]=useState<BedRequest[]|"off"|null>(null);
- useEffect(()=>{let live=true;void bff<{items:BedRequest[]}>("beds","GET","admission-requests").then(r=>{if(live)setRows(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});return()=>{live=false;};},[]);
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1));
+ useEffect(()=>{let live=true;void bff<{items:BedRequest[]}>("beds","GET","admission-requests").then(r=>{if(live)setRows(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});return()=>{live=false;};},[turn]);
  const list=Array.isArray(rows)?rows:[];const who=usePatientIdentities(list.map(x=>x.patientId));
  const note=(x:BedRequest)=>x.state!=="AWAITING_APPROVAL"?null:x.ownRequest?tr(l,["Another person must approve","Une autre personne doit approuver"]):tr(l,["To approve","À approuver"]);
  const cols:Bi[]=[["Patient","Patient"],["Ward asked","Service demandé"],["Reason","Motif"]];

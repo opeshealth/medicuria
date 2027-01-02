@@ -53,6 +53,10 @@ public class Platform {
  @Bean MedicinePayments medicinePayments(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
   return HttpMedicinePayments.select(System::getenv,clock,json,issuer);
  }
+ /** The bill of a sale without a prescription, made and read at billing. Not connected without MEDICURIA_M13_M19_BASE_URL: then nothing is sold at the counter. */
+ @Bean CounterSaleBilling counterSaleBilling(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
+  return HttpCounterSaleBilling.select(System::getenv,clock,json,issuer);
+ }
  /** Checks the second person's own confirmation at the hand-over. Without MEDICURIA_M13_WITNESS_PROOF_KEY_FILE a medicine that needs a witness is refused. */
  @Bean WitnessPin witnessPin(){return WitnessPin.select(System::getenv);}
  @Bean FilterRegistrationBean<PharmacyModuleGate.Filter> pharmacyGateFilter(PharmacyModuleGate gate){return gateRegistration(gate);}
@@ -98,7 +102,7 @@ public class Platform {
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
    String tenantClaim=jwt.getClaimAsString("tenant_id"); // the issuer's mapping of this cell to clinical-core's tenant; absent means this actor can never reach M08
-   return new Actor(id,cell,facility,distinct,tenantClaim==null?null:UUID.fromString(tenantClaim),jwt.getTokenValue());
+   return new Actor(id,cell,facility,distinct,tenantClaim==null?null:UUID.fromString(tenantClaim),jwt.getTokenValue(),Domain.Jobs.of(jwt.getClaims().get("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -155,7 +159,7 @@ public class Platform {
     case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied","allergy_status_unread","substitute_check_unavailable","witness_pin_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
-     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent","controlled_needs_two_people",
+     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent","controlled_needs_two_people","job_not_picked",
      "pharmacist_required","technician_dispensing_off","allergy_needs_pharmacist","witness_pin_refused","witness_not_confirmed"->HttpStatus.FORBIDDEN;
     case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","controlled_by_name","substitution_dose_required","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;

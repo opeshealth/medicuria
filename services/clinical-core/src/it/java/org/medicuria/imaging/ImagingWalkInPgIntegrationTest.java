@@ -72,4 +72,51 @@ final class ImagingWalkInPgIntegrationTest {
   s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_VETTING",s.now);
   s.svc(rg()).checkIn(rg(),UUID.randomUUID(),unvetted,1,here,s.now);
  }
+
+ /** V1690: an order sent back to the doctor is not booked, checked in, listed or scanned before the doctor answers, also where vetting is not asked for. */
+ @Test void anOrderSentBackToTheDoctorIsNotScannedUntilItIsAnswered()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.activate("SCREENING_PROTOCOL","CT");setting(2,true);
+  UUID p=s.patient(),req=create(p,"CLEARED");
+  assertTrue(listed(req));
+  var rv=s.who(s.reviewer,REVIEWER);
+  s.svc(rv).vet(rv,UUID.randomUUID(),req,new ImagingJdbc.VetInput("RETURN",null,null,null,"UNCLEAR_INDICATION"),s.now);
+  assertFalse(listed(req));
+  refused("order_returned",()->s.svc(rg()).checkIn(rg(),UUID.randomUUID(),req,2,new ImagingJdbc.CheckInInput(true,true,true,"NOT_NEEDED"),s.now));
+  refused("order_returned",()->s.svc(rg()).book(rg(),UUID.randomUUID(),req,s.scheduling.add(p,true),2,s.now));
+  refused("order_returned",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),req,acquisition("CT","1.2.3.8",s.now),2,s.now));
+  // The database holds the same line whatever the application does.
+  try(var c=admin()){
+   var e=assertThrows(java.sql.SQLException.class,()->s.exec(c,"UPDATE imaging_requests SET lifecycle_state='ACQUIRED',version=version+1 WHERE request_id=?",req));
+   assertTrue(e.getMessage().contains("sent back to the doctor"),e.getMessage());
+  }
+  s.svc(rq()).resend(rq(),UUID.randomUUID(),req,"Synthetic answer",s.now);
+  assertTrue(listed(req));
+  s.svc(rg()).acquire(rg(),UUID.randomUUID(),req,acquisition("CT","1.2.3.8",s.now),3,s.now);
+ }
+
+ /** V1690: answers held for the radiologist are cleared by the review only, and a pregnancy is cleared with its reason. */
+ @Test void heldSafetyAnswersAreClearedByTheReviewOnly()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.activate("SCREENING_PROTOCOL","CT");setting(2,true);
+  UUID p=s.patient(),req=create(p,"CLEARED");
+  refused("screening_reason_required",()->ask(req,1,"Yes",null,"CLEARED"));
+  ask(req,1,"Yes",null,"REVIEW");
+  refused("arrival_screening_not_cleared",()->ask(req,2,"No",null,"CLEARED"));
+  var rv=s.who(s.reviewer,REVIEWER);
+  s.svc(rv).reviewArrivalScreening(rv,UUID.randomUUID(),req,2,"DECLINED","SYN_REASON",s.now.plusSeconds(1));
+  refused("arrival_screening_not_cleared",()->ask(req,3,"No",null,"CLEARED"));
+  // The database refuses the same row whatever the application does.
+  try(var c=admin()){
+   var e=assertThrows(java.sql.SQLException.class,()->s.exec(c,"INSERT INTO imaging_arrival_screenings (tenant_id,facility_id,screening_id,command_id,request_id,kind,outcome,recorded_by,recorded_at,authorization_ref)"
+    +" VALUES (?,?,gen_random_uuid(),gen_random_uuid(),?,'ARRIVAL','CLEARED',gen_random_uuid(),now(),'SYN:AUTH:V1690')",s.tenant,s.fac,req));
+   assertTrue(e.getMessage().contains("only the review clears it"),e.getMessage());
+  }
+  // Another patient: a written reason clears it, and an answer "does not apply" needs none.
+  ask(create(p,"CLEARED"),1,"Yes","Synthetic reason","CLEARED");
+  ask(create(p,"CLEARED"),1,"Not applicable",null,"CLEARED");
+ }
+ private void ask(UUID request,int version,String pregnancy,String note,String outcome){
+  s.svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),request,version,new ImagingJdbc.ArrivalScreeningInput(Map.of("PREGNANCY",pregnancy),false,false,false,note,outcome),s.now);
+ }
 }

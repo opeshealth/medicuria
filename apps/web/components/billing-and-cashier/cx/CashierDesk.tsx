@@ -41,6 +41,7 @@ import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
+import {isCounterSale,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
 import {READS,refusalWords} from "./refusal-words";
 import {MoneySetup,ReadFailed,noWayToPay} from "./ReadFailed";
 import {useW} from "./words";
@@ -65,7 +66,7 @@ const namedBy=(r:Row,id:string)=>rowOf(r)===id||str(r.invoiceId)===id||str(r.dra
 const coverAsked=keptCommands();
 
 export function CashierDesk(){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits}=useBilling();const toast=useToast();const receipt=usePrint();
+ const w=useW();const f=useFmt();const flow=useBillingFlow();const {digits,lang}=useBilling();const toast=useToast();const receipt=usePrint();
  const [sel,setSel]=useState<string|null>(flow.carry.invoiceId??null);const [open,setOpen]=useState<string|null>(flow.carry.invoiceId?"pay":null);
  // Read once for the desk, not again for each patient: the payment form waits for it, so it never opens without its way to pay and its cash.
  const tenders=useTenders();
@@ -91,8 +92,9 @@ export function CashierDesk(){
  // A read still on its way is left to finish: starting again every 4 seconds stopped each slow answer, and the desk stayed on "Loading".
  useAutoRefresh(()=>{if(!unpaid.loading)unpaid.reload();},!open,4000);useAutoRefresh(shifts.reload,!open);
  useEffect(()=>onQueueChanged(()=>{unpaid.reload();shifts.reload();}),[unpaid.reload,shifts.reload]);
- const names=usePatientNames([...unpaid.items,...listOf(wanted.data)].filter(i=>!i.patientName).map(i=>str(i.patientRef)));
- const nameOf=(r:Row)=>str(r.patientName)||names(r.patientRef)||w("Patient");
+ const names=usePatientNames([...unpaid.items,...listOf(wanted.data)].filter(i=>!i.patientName&&!isCounterSale(i)).map(i=>str(i.patientRef)));
+ // The bill of a counter sale names its customer, or says "Counter sale": there is no patient behind it.
+ const nameOf=(r:Row)=>saleCustomer(r,lang)||str(r.patientName)||names(r.patientRef)||w("Patient");
  const myShift=listOf(shifts.data).find(s=>s.mine!==false&&str(s.status)==="OPEN");
  // Until the shifts were read, nobody knows: the page must not say "Closed" to a cashier whose shift is open.
  const shiftRead=shifts.data!==undefined;
@@ -112,7 +114,7 @@ export function CashierDesk(){
  const groups=useMemo(()=>billsByPatient(rows,rowOf).sort((a,b)=>Number(b.emergency)-Number(a.emergency)),[rows]);
  const many=(g:Group)=>g.bills.length>1;
  const catsOfGroup=(g:Group):[Cat,number][]=>{const by=new Map<Cat,number>();for(const r of g.bills)for(const [k,v] of catsOf(r))by.set(k,(by.get(k)??0)+v);return [...by];};
- const fromOf=(r:Row)=>str(r.sourceLabel)||str(r.orderSummary);
+ const fromOf=(r:Row)=>isCounterSale(r)?w("Counter sale"):str(r.sourceLabel)||str(r.orderSummary);
  /** A patient is chosen, by the row or by its "Take payment" button: the bills open with the payment form, and the row's alerts are seen. */
  const pick=(k:string|null)=>{setSel(k);setWant(null);setWhole(true);setOpen(k?"pay":null);if(k)for(const b of groups.find(g=>g.key===k)?.bills??[])flow.ackQueueAlerts(rowOf(b));};
  const cols:Col<Group>[]=[
@@ -154,7 +156,7 @@ export function CashierDesk(){
   {shiftOld&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("Your shift has been open since")} {f.day(myShift?.openedAt)} {f.time(myShift?.openedAt)}. {w("Its cash is counted since it opened, while \"Received today\" counts today only. Hand it over for the count on My shift, then open a new one for today.")}</Note>}
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
   <List label={w("Cashier desk")} rows={groups} total={allRead?groups.length:unpaid.total} cols={cols} rowKey={g=>g.key} rowUrgent={g=>g.emergency}
-   search={g=>g.bills.map(r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)).join(" ")}
+   search={g=>g.bills.map(r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.customerPhone)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)).join(" ")}
    chips={chips} chipOf={g=>[...catsOfGroup(g).map(c=>c[0]),...(g.emergency?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
    sel={group?group.key:sel} onSel={pick} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
    panel={g=>{
@@ -427,7 +429,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
    const hit=listOf(res.data).find(same),held=listOf(dep.data).find(same);
    done(hit?w("Already used on")+" "+(receiptNo(hit.receiptNumber)||str(hit.paymentId).slice(0,8)):held?w("Already used on")+" "+receiptNo(held.receiptNumber,true):w("Not used on any receipt"));return "keep";}}};
  return <>
-  <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
+  <Who n={name} sub={[isCounterSale(r)?w("Counter sale"):"",str(r.customerPhone),str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
   {r.insuranceChecked===true&&<Note tone="ok" icon={<ShieldCheck aria-hidden="true"/>}>{w("Insurance card checked at reception.")}</Note>}
   <Amount label={w("Balance to pay")}><span className={belowZero(due)}>{f.money(due,cur)}</span></Amount>
@@ -445,7 +447,8 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   {/* The cashier sees at once that the same patient owes something else, and goes on to it with one press. */}
   {others.map(x=><Fragment key={rowOf(x)}><Note tone="warn" icon={<Coins aria-hidden="true"/>}>{w("This patient has another bill:")} {f.money(x.patientDueMinor,x.currency)}{catsOf(x).length?" ("+catsOf(x).map(c=>w(c[0])).join(", ")+")":""}</Note>
    <Btn label={w("Open the other bill")} icon={<Banknote aria-hidden="true"/>} onClick={()=>openBill(x)}/></Fragment>)}
-  <Actions items={[pay,useDep,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
+  {/* A deposit, a discount and credit belong to a patient's account: the service refuses them on a counter sale. */}
+  <Actions items={isCounterSale(r)?[pay,verify]:[pay,useDep,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
   {pr.node}
  </>;
 }

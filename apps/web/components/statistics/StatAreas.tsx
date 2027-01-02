@@ -13,6 +13,7 @@ import {FigureTable,NotCapturedList} from "./FigureTable";
 import {PeriodPicker,chosenRange} from "./PeriodPicker";
 import type {PeriodChoice} from "./PeriodPicker";
 import {DocActions} from "./StatPrint";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {useAreaData} from "./useAreaData";
 import {Announce,Busy,Fail,Nothing,PageHead,Section,StatProvider,an,areaName,fmtTime,periodWords,screenHref,styles,useStat} from "./ui";
 
@@ -33,7 +34,7 @@ function Body(){
  const many=reporting.areas.length>1;
  const notSent=[...new Set(data.outstanding.map(o=>o.ward))];
  return <>
-  <PageHead title="title.areas" intro="intro.areas"><DocActions doc={doc}/></PageHead>
+  <PageHead title="title.areas" intro="intro.areas">{reporting.areas.includes("mortality")&&<PrintListLink list="hospital-mortality" label={["Mortality report","Rapport de mortalité"]}/>}<DocActions doc={doc}/></PageHead>
   <Announce>{!range?"":data.loading?t("state.loading"):rows.length===0?t("state.noFigures"):data.failed.length>0?t("state.someUnread",{n:data.failed.length}):t("state.figuresReady",{n:rows.length})}</Announce>
   <Section id="areas-choice" title={t("areas.choose")}>
    <div className={an.filters}>

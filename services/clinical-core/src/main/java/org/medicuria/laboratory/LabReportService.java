@@ -37,12 +37,13 @@ public final class LabReportService {
 
  /** First release (version 1): every verified value of the order. A test whose sample is still missing follows as version 2 (V1510). */
  public Result release(TrustedAccessContext a, UUID command, UUID orderId, Lineage m31, Instant now) {
-  String ref = k.guard(a, "lab:release");
+  String ref = LabSettingsService.guardValidator(k, a, "lab:release"); // the right, or a job the hospital picked (lab.validatorJobs)
   if (m31 == null) m31 = new Lineage(null, null, null);
   m31.check();
   Lineage link = m31;
   String d = digest("lab.report.release", orderId.toString(), String.valueOf(link.documentId()), String.valueOf(link.documentVersion()), String.valueOf(link.contentDigest()));
   return k.tx(c -> {
+   LabSettingsService.requireValidator(c, a, "lab:release");
    UUID done = k.replay(c, command, "lab.report.release", d);
    if (done != null) return new Result(done, true);
    LabOrderService.lockPanel(c, a, orderId);
@@ -54,9 +55,9 @@ public final class LabReportService {
    List<UUID> results = currentVerified(c, orderId);
    if (results.isEmpty()) throw new Refused("results_incomplete");
    UUID id = UUID.randomUUID();
-   boolean asSupervisor = LabSettingsService.requireReleaseRole(c, a); // lab.resultReleaseRoles (V1178)
-   exec(c, "INSERT INTO lab_reports (tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at,as_supervisor) VALUES (?,?,?,?,?,?,?,1,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, orderId, o[1], o[2], link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, asSupervisor);
+   var as = LabSettingsService.requireRelease(c, a); // lab.resultReleaseRoles (V1178), lab.validatorJobs (V1644)
+   exec(c, "INSERT INTO lab_reports (tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at,as_supervisor,validator_job) VALUES (?,?,?,?,?,?,?,1,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, orderId, o[1], o[2], link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, as.supervisor(), as.job());
    for (UUID rid : results) exec(c, "INSERT INTO lab_report_results (tenant_id,facility_id,report_id,result_id) VALUES (?,?,?,?)", a.tenantId(), a.facilityId(), id, rid);
    Map<String, String> told = new HashMap<>(Map.of("reportId", id.toString(), "orderId", orderId.toString(), "patientId", o[1].toString(), "recipientId", o[2].toString()));
    UUID sample = "VERIFIED".equals(o[0]) ? null : LabReadyNotices.toldSample(c, orderId);
@@ -72,13 +73,14 @@ public final class LabReportService {
   * the result first, which closes the replaced result AMENDED; a value corrected twice before the new report is released counts too), or a line left empty at the release must have a verified value since; the new version contains the order's current verified results. The original report row and its result links are untouched.
   */
  public Result amend(TrustedAccessContext a, UUID command, UUID reportId, String reasonCode, String note, Lineage m31, Instant now) {
-  String ref = k.guard(a, "lab:amend");
+  String ref = LabSettingsService.guardValidator(k, a, "lab:amend"); // a corrected report is a release: a picked job may send it, and correct no value
   if (reasonCode == null || !REASON.matcher(reasonCode).matches() || (note != null && (note.isBlank() || note.length() > 300))) throw new Refused("invalid_reason");
   if (m31 == null) m31 = new Lineage(null, null, null);
   m31.check();
   Lineage link = m31;
   String d = digest("lab.report.amend", reportId.toString(), reasonCode, String.valueOf(note), String.valueOf(link.documentId()), String.valueOf(link.documentVersion()), String.valueOf(link.contentDigest()));
   return k.tx(c -> {
+   LabSettingsService.requireValidator(c, a, "lab:amend");
    UUID done = k.replay(c, command, "lab.report.amend", d);
    if (done != null) return new Result(done, true);
    Object[] p = one(c, "SELECT order_id, patient_id, recipient_id, report_version FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getInt(4)}, reportId);
@@ -94,9 +96,9 @@ public final class LabReportService {
    List<UUID> results = currentVerified(c, (UUID) p[0]);
    UUID id = UUID.randomUUID();
    int version = ((Integer) p[3]) + 1;
-   boolean asSupervisor = LabSettingsService.requireReleaseRole(c, a); // a corrected report is a release too
-   exec(c, "INSERT INTO lab_reports (tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,amends_report_id,amendment_reason_code,amendment_note,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at,as_supervisor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, p[0], p[1], p[2], version, reportId, reasonCode, note == null ? null : note.strip(), link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, asSupervisor);
+   var as = LabSettingsService.requireRelease(c, a); // a corrected report is a release too
+   exec(c, "INSERT INTO lab_reports (tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,amends_report_id,amendment_reason_code,amendment_note,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at,as_supervisor,validator_job) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, p[0], p[1], p[2], version, reportId, reasonCode, note == null ? null : note.strip(), link.documentId(), link.documentVersion(), link.contentDigest(), a.actorId(), now, as.supervisor(), as.job());
    for (UUID rid : results) exec(c, "INSERT INTO lab_report_results (tenant_id,facility_id,report_id,result_id) VALUES (?,?,?,?)", a.tenantId(), a.facilityId(), id, rid);
    k.outbox(c, a, "lab_report", id, version, "lab.report.amended", command, Map.of("reportId", id.toString(), "amendsReportId", reportId.toString(), "orderId", p[0].toString(), "patientId", p[1].toString(), "recipientId", p[2].toString()));
    LabReadyNotices.corrected(c, k, a, (UUID) p[0], (UUID) p[1], (UUID) p[2], version, command);

@@ -202,7 +202,7 @@ export function NurseDoctorOrders(){
    <b id="no-why-title" className={c.b}>{why.row.order} · {pname(why.row.patientId)}</b>
    <div className={s.row}>
     <div className={s.field}><label className={s.label} htmlFor="no-rs"><CircleHelp aria-hidden="true"/>{t.whyNot}</label>
-     <select className={s.in} id="no-rs" value={why.reason} aria-invalid={bad==="rs"||undefined} onChange={e=>{setBad("");setWhy(w=>w&&{...w,reason:e.target.value});}}>
+     <select className={s.in} id="no-rs" value={why.reason} aria-invalid={bad==="rs"||undefined} aria-describedby={bad==="rs"?"no-said":undefined} onChange={e=>{setBad("");setWhy(w=>w&&{...w,reason:e.target.value});}}>
       <option value="">{t.chooseReason}</option>{WHY_NOT.map(w=><option key={w.code} value={w.code}>{w[L]}</option>)}</select></div>
     <div className={s.field}><label className={s.label} htmlFor="no-dt"><NotebookText aria-hidden="true"/>{t.details}</label>
      <input className={s.in} id="no-dt" autoComplete="off" maxLength={500} value={why.details} onChange={e=>setWhy(w=>w&&{...w,details:e.target.value})}/></div>
@@ -245,7 +245,7 @@ export function NurseDoctorOrders(){
    <ChartCard title={t.orders} sub={t.today}><Ring label={t.ordersWord} empty={t.none} rows={[[t.open,openRows.length],[t.done,rows.filter(r=>r.state==="done").length],[t.notDone,rows.filter(r=>r.state==="notDone").length]]}/></ChartCard>
    <ChartCard title={t.byDoctor}><Bars rows={byDoctor} empty={t.none}/></ChartCard>
   </ChartGrid>
-  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-orders-toast":""}}/>
+  <SavedNotice notice={notice} textId="no-said" className={s.toast} data={{"data-nurse-orders-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseDoctorOrders;

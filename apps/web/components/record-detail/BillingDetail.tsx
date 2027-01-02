@@ -13,10 +13,16 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {decimalsFor,decimalsFromCurrencyList} from "../../lib/billing-and-cashier/amount";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {isCounterSale,saleCustomer} from "../../lib/billing-and-cashier/counter-sale";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {recordPath} from "./detail-routes.mjs";
 import {Facts,RecordLink,RecordPage,RecordPatient,Related,readJson,rows,s,useDetailText,usePart,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
+/** Who bought at the counter, where the patient stands on any other bill. */
+function Customer({row}:{row:Row}){
+ const {lang}=useDetailText();
+ return <Facts facts={[{label:lang==="fr"?"Client":"Customer",value:saleCustomer(row,lang)},...(s(row.customerPhone)?[{label:lang==="fr"?"Téléphone":"Phone",value:s(row.customerPhone)}]:[])]}/>;
+}
 const TEXT={
  en:{invoice:"Invoice",payment:"Payment",number:"Invoice no.",currency:"Currency",subtotal:"Subtotal",tax:"Tax",total:"Total",paid:"Paid by the patient",payerAllocated:"Allocated to payers",
   payerSettled:"Settled by payers",due:"Due from the patient",dispute:"Open dispute",draftedBy:"Drafted by",issuedBy:"Issued by",issued:"Issued",settled:"Settled",
@@ -60,7 +66,8 @@ export function InvoiceDetail({invoiceId}:{invoiceId:string}){
  const lines=rows(i?.lines),allocations=rows(i?.allocations),payments=rows(i?.payments);
  return <RecordPage kind="invoice" wrap={Dw1} title={x.invoice} lead={i&&s(i.invoiceNumber)?x.number+" "+s(i.invoiceNumber):undefined} state={state} onRetry={()=>void reload()}>
   {i&&<>
-   <RecordPatient patientId={i.patientRef}/>
+   {/* A counter sale has a customer and no patient: its reference is the sale. */}
+   {isCounterSale(i)?<Customer row={i}/>:<RecordPatient patientId={i.patientRef}/>}
    <Facts facts={[
     {label:d.status,value:<Badge tone={i.status==="SETTLED"?"good":i.status==="CANCELLED"?undefined:"info"}>{stateLabel(i.status,lang)}</Badge>},
     {label:x.number,value:s(i.invoiceNumber)},
@@ -130,7 +137,7 @@ export function PaymentDetail({paymentId}:{paymentId:string}){
  const rc=receipt.kind==="ready"?receipt.data:null;
  return <RecordPage kind="payment" wrap={Dw1} title={x.payment} lead={p&&s(p.receiptNumber)?x.receipt+" "+s(p.receiptNumber):undefined} state={state} onRetry={()=>void reload()}>
   {p&&<>
-   {inv&&<RecordPatient patientId={inv.patientRef}/>}
+   {inv&&(isCounterSale(inv)?<Customer row={inv}/>:<RecordPatient patientId={inv.patientRef}/>)}
    <Facts facts={[
     {label:d.status,value:<Badge tone={badgeTone(p.status)}>{stateLabel(p.status,lang)}</Badge>},
     {label:x.amount,value:inv?money(p.amountMinor):s(p.amountMinor)},

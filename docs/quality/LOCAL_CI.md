@@ -10,7 +10,7 @@ python tools/local_ci.py
 
 | Command | What it does |
 | --- | --- |
-| `python tools/local_ci.py --list` | Show which jobs would run |
+| `python tools/local_ci.py --list` | Show which jobs would run. Starts nothing; needs the Python package `pyyaml` |
 | `python tools/local_ci.py --ref <branch or commit>` | Test another commit |
 | `python tools/local_ci.py --only m11-laboratory-gated-ci` | Run a named workflow. Repeatable; `*` works |
 | `python tools/local_ci.py --clean` | Free the disk space used by the cache |

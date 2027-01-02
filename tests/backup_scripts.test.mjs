@@ -2,7 +2,7 @@
 // further down uses a pretend one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, existsSync, chmodSync, utimesSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, existsSync, chmodSync, utimesSync, symlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, delimiter } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -141,10 +141,12 @@ function backupRun(box, env = {}) {
   for (const k of Object.keys(clean)) if (/^(MEDICURIA_|STUB_)/.test(k)) delete clean[k];
   const r = spawnSync('bash', [backup], { encoding: 'utf8', env: { ...clean, PATH: box.bin + delimiter + process.env.PATH, STUB_LOG: box.log,
     STUB_SECRETS: `${box.dir}/vol`, MEDICURIA_BACKUP_DIR: box.out, MEDICURIA_BACKUP_PASSPHRASE_FILE: box.pass, ...env } });
-  const files = readdirSync(box.out).sort();
+  const files = readdirSync(box.out).filter((f) => f !== 'status').sort();
   const calls = existsSync(box.log) ? readFileSync(box.log, 'utf8').split('\n').filter(Boolean) : [];
   return { status: r.status, err: r.stderr, files, calls, set: files.filter((f) => /^medicuria-\d{8}T\d{6}Z/.test(f)) };
 }
+// What the platform is told about the night: the status file as names and values.
+const told = (box, dir = box.out) => Object.fromEntries(readFileSync(`${dir}/status/medicuria-server.status`, 'utf8').split('\n').filter(Boolean).map((l) => l.split(/=(.*)/s).slice(0, 2)));
 // Opens one encrypted member with the passphrase, the way a person restoring by hand would (RECOVERY_INVENTORY.md gives this command).
 const open = (box, file, then = 'cat') => spawnSync('bash', ['-c',
   `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1" | ${then}`, 'open', file],
@@ -244,7 +246,7 @@ test('a finished set is copied to the second place with the settings of the hosp
   const r = backupRun(box, env);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(readdirSync(share).sort(), r.set);
-  assert.equal(readFileSync(`${box.out}/medicuria-server.status`, 'utf8'), 'outside-copy=OK\n');
+  assert.equal(told(box)['outside-copy'], 'OK');
   assert.equal(open(box, r.set.find((f) => f.endsWith('-settings.env.enc'))).stdout, 'MEDICURIA_SYNTHETIC_WEB_HOST=emr.hospital.test\n');
   const line = scheduleRun(box, [], env).out;
   assert.match(line, /MEDICURIA_BACKUP_NETWORK_DIR='[^']+\/share' MEDICURIA_HOSPITAL_ENV='[^']+\/hospital\.env' bash/);
@@ -258,7 +260,7 @@ test('a finished set is copied to the second place with the settings of the hosp
 });
 
 test('the administrator can be told that no copy left the server: a share that is not mounted, no second place, and the written choice', () => {
-  const box = backupBox(), share = `${box.dir}/share`, status = () => readFileSync(`${box.out}/medicuria-server.status`, 'utf8');
+  const box = backupBox(), share = `${box.dir}/share`, status = () => told(box)['outside-copy'];
   mkdirSync(share);
   // An old set of the server itself: it goes also when the second place fails, or weeks without the share would fill the disk.
   const old = `${box.out}/medicuria-20260101T000000Z.sha256`;
@@ -267,12 +269,42 @@ test('the administrator can be told that no copy left the server: a share that i
   assert.notEqual(same.status, 0);
   assert.match(same.err, /is no second place/);
   assert.deepEqual(readdirSync(share), [], 'nothing is copied into an empty mount point');
-  assert.equal(status(), 'outside-copy=FAILED\n');
+  assert.equal(status(), 'FAILED'); assert.equal(told(box)['last-result'], 'OK', 'the set itself is good; only its copy failed');
   assert.ok(!existsSync(old) && same.set.some((f) => f.endsWith('.sha256')));
   const none = backupRun(box);
-  assert.equal(none.status, 0, none.err); assert.equal(status(), 'outside-copy=NONE\n');
+  assert.equal(none.status, 0, none.err); assert.equal(status(), 'NONE');
   backupRun(box, { MEDICURIA_BACKUP_SECOND_PLACE: 'none' });
-  assert.equal(status(), 'outside-copy=NOT_WANTED\n');
+  assert.equal(status(), 'NOT_WANTED');
+});
+
+test('the status tells a failed night at once, keeps the last good one, and holds nothing else', () => {
+  const box = backupBox(), host = `${box.dir}/host`; mkdirSync(host);
+  const good = backupRun(box, { MEDICURIA_BACKUP_SECOND_PLACE: 'none' });
+  assert.equal(good.status, 0, good.err);
+  const set = good.set.find((f) => f.endsWith('.sha256')).replace('.sha256', ''), first = told(box);
+  assert.equal(first['last-result'], 'OK'); assert.equal(first['last-good-set'], set);
+  assert.match(first['last-good'], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  // The folder the platform was given may be another one than the folder of the backups: it is told there too.
+  const bad = backupRun(box, { STUB_SECRETS_MODE: 'fail', MEDICURIA_BACKUP_HOST_DIR: host });
+  assert.notEqual(bad.status, 0);
+  for (const dir of [box.out, host]) {
+    const now = told(box, dir);
+    assert.deepEqual([now['last-result'], now['last-good-set'], now['last-good'], now['outside-copy']], ['FAILED', set, first['last-good'], 'NOT_WANTED']);
+  }
+  assert.deepEqual(readdirSync(`${box.out}/status`), ['medicuria-server.status']);
+  // A night that stops before it begins is told as well: a passphrase file that went missing.
+  const early = backupBox();
+  assert.notEqual(backupRun(early, { MEDICURIA_BACKUP_PASSPHRASE_FILE: '' }).status, 0);
+  const t = told(early); assert.equal(t['last-result'], 'FAILED'); assert.ok(!('last-good' in t));
+});
+
+test('a disk with too little room stops the backup before anything is written', () => {
+  const box = backupBox();
+  const r = backupRun(box, { MEDICURIA_BACKUP_MIN_FREE_GB: '900000' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.err, /not enough free space/); assert.deepEqual(r.set, []); assert.deepEqual(r.calls, []);
+  assert.equal(told(box)['last-result'], 'FAILED');
+  assert.match(backupRun(box, { MEDICURIA_BACKUP_MIN_FREE_GB: 'x' }).err, /whole number of gigabytes/);
 });
 
 test('a second place added to the settings file later is used without a new schedule line', () => {
@@ -385,6 +417,14 @@ test('schedule: installing adds the line once, keeps every other job, and instal
   const removed = scheduleRun(box, ['--remove']);
   assert.equal(removed.status, 0);
   assert.deepEqual(removed.tab, ['0 3 * * * /usr/local/bin/something-else']);
+});
+
+test('schedule: started from the running release it names the "current" link, so the next release keeps the backup', { skip: process.platform === 'win32' }, () => {
+  const box = backupBox();
+  symlinkSync(root, `${box.dir}/current`);
+  const line = scheduleRun(box, [], { MEDICURIA_LIVE_ROOT: box.dir }).out;
+  assert.ok(line.includes(`bash '${box.dir}/current/deploy/synthetic/backup-nightly.sh'`), line);
+  assert.ok(scheduleRun(box, [], { MEDICURIA_LIVE_ROOT: `${box.dir}/nowhere` }).out.includes(`bash '${root}/deploy/synthetic/backup-nightly.sh'`));
 });
 
 test('schedule: refuses a missing folder, a missing passphrase file and a time that is not HH:MM', () => {

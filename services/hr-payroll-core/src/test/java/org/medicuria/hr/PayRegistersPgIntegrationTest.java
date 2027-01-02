@@ -128,6 +128,39 @@ class PayRegistersPgIntegrationTest {
   assertEquals("not_found",code(()->regs.getAdvance(elsewhere,id)));
  }
 
+ /** The list of the director ("Waiting for you"): an advance, a pay change, a checked settlement and a salary grade waited on the payroll page only. */
+ @Test void whatPayrollPreparesWaitsInTheListOfWhoeverDecidesItAndThenInTheRegister(){
+  Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
+  PendingDecisionsApi inbox=new PendingDecisionsApi(db,clock);PayrollService payroll=new PayrollService(db,new TimeService(db));PayRegisters grades=new PayRegisters(db);
+  UUID s=activeStaff("INB1","300000"),account=k();
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",account,s);
+  Actor self=a(account,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ,Perm.SELF_PROFILE),both=a(prep.id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
+  Map<String,Object> adv=body(ok(regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","100000","40000",LocalDate.parse("2026-12-01"),null,"school fees"))));
+  UUID period=id(body(ok(payroll.createPeriod(prep,k(),new PayrollService.PeriodRequest("SYNTH-EMP","CM","XAF",LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  Map<String,Object> change=body(ok(payroll.requestAdjustment(prep,k(),new PayrollService.AdjustmentRequest(period,s,"BONUS","15000","night cover",null))));
+  Map<String,Object> end=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"RESIGNATION",LocalDate.parse("2026-11-10"),"300000","10","0",null,"2",null,null))));
+  Map<String,Object> grade=body(ok(grades.proposeGrade(a(k(),Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ),k(),new PayRegisters.GradeRequest("A1","Grade A1","Échelon A1","150000","5000","new scale"))));
+  assertEquals(Set.of("PAY_ADVANCE","PAY_CHANGE","PAY_GRADE"),kinds(inbox.items(approver)),"a settlement nobody checked is not offered");
+  ok(regs.checkSettlement(approver,k(),id(end),new RegisterDecision(ver(end),true,null)));
+  assertFalse(kinds(inbox.items(approver)).contains("FINAL_SETTLEMENT"),"the checker does not approve");
+  var waiting=inbox.items(approver2);
+  assertEquals(Set.of("PAY_ADVANCE","PAY_CHANGE","FINAL_SETTLEMENT","PAY_GRADE"),kinds(waiting));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link LIKE '/workforce/hr/approval/%'",Long.class),"the director is told of the advance and of the checked settlement");
+  var first=waiting.stream().filter(x->"PAY_ADVANCE".equals(x.get("kind"))).findFirst().orElseThrow();
+  assertEquals(id(adv).toString(),first.get("id"));assertEquals("Advance or deduction: ADVANCE · GivenINB1 FamilyINB1",first.get("title"));
+  assertEquals(0,new java.math.BigDecimal("100000").compareTo(new java.math.BigDecimal(String.valueOf(first.get("amount")))));assertEquals("XAF",String.valueOf(first.get("currency")).strip());assertEquals("school fees",first.get("reason"));
+  // never what the caller asked for, never what concerns the caller, and nothing without the right
+  assertEquals(Set.of("PAY_GRADE"),kinds(inbox.items(both)));assertEquals(Set.of("PAY_GRADE"),kinds(inbox.items(self)));assertTrue(inbox.items(reader).isEmpty());
+  assertTrue(inbox.items(new Actor(approver2.id(),cell,UUID.randomUUID(),approver2.grants())).isEmpty(),"another facility sees nothing");
+  ok(regs.decideAdvance(approver2,k(),id(adv),new RegisterDecision(ver(adv),false,"not this month")));
+  ok(payroll.decideAdjustment(approver2,k(),id(change),new PayrollService.Decision(ver(change),true,null)));
+  ok(regs.approveSettlement(approver2,k(),id(end),new RegisterDecision(ver(end)+1,true,null)));
+  ok(grades.decideGrade(approver2,k(),id(grade),new PayRegisters.Decision(ver(grade),true,null)));
+  assertTrue(inbox.items(approver2).isEmpty(),"a decided request leaves the list");
+  Map<String,Object> said=new HashMap<>();for(var x:inbox.decided(approver2,Instant.now().minusSeconds(600),Instant.now().plusSeconds(600)))said.put((String)x.get("kind"),x.get("decision"));
+  assertEquals(Map.of("PAY_ADVANCE","REJECTED","PAY_CHANGE","APPROVED","FINAL_SETTLEMENT","APPROVED","PAY_GRADE","APPROVED"),said);
+ }
+ private static Set<String> kinds(List<Map<String,Object>> items){Set<String> out=new HashSet<>();for(var x:items)out.add((String)x.get("kind"));return out;}
  @Test void advanceCanBeRefusedWithAReasonOrStopped(){
   UUID s=activeStaff("ADV2","300000");
   LocalDate jun=LocalDate.parse("2026-06-01");

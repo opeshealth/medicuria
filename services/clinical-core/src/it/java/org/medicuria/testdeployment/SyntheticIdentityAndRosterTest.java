@@ -88,6 +88,14 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(adm.admit(good(",\"medicuria_modules_off\":\""+"lab: ".repeat(119)+"lab:\"",true,true,t(-5),t(295)),now).isPresent(),"a long list is still read");
   for(String bad:List.of("\"\"","\"LAB\"","\"lab:  bed:\"","true"))assertTrue(adm.admit(good(",\"medicuria_modules_off\":"+bad,true,true,t(-5),t(295)),now).isEmpty(),bad);
  }
+ @Test void theJobsOfThePersonStandOnTheContextAndGiveNoRight()throws Exception{
+  var plain=admission.admit(token(),now).orElseThrow();assertEquals(Set.of(),plain.jobs());
+  var named=admission.admit(good(",\"medicuria_jobs\":[\"JOB_NURSE\",\"JOB_LABORATORY_SCIENTIST\"]",true,true,t(-5),t(295)),now).orElseThrow();
+  assertEquals(Set.of("JOB_NURSE","JOB_LABORATORY_SCIENTIST"),named.jobs());assertEquals(plain.capabilities(),named.capabilities());
+  assertTrue(admission.admit(good(",\"medicuria_modules_off\":\"lab:\",\"medicuria_jobs\":[\"JOB_NURSE\"]",true,true,t(-5),t(295)),now).isPresent(),"beside the list of switched-off modules");
+  for(String bad:List.of("\"JOB_NURSE\"","[]","[\"job\"]","[\"JOB_NURSE\",\"JOB_NURSE\"]","[true]"))
+   assertTrue(admission.admit(good(",\"medicuria_jobs\":"+bad,true,true,t(-5),t(295)),now).isEmpty(),bad);
+ }
  @Test void aRotatedOutKeyIsRefusedAfterItsValidityWindow()throws Exception{
   var short_=new SyntheticTestIdentityVerifier(cfg,clock,now.plusSeconds(1));
   assertTrue(short_.verifyOpaqueBearer(token()).isPresent());

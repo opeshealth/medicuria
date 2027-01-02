@@ -4,6 +4,7 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.DecisionJobs;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,11 @@ public final class FacilitySettings {
   Map<String,List<SettingSpec>> m=new LinkedHashMap<>();
   // M19 statistics: read by OperationsStatisticsService. The payer mapping ships empty, so the figure stays "needs hospital definition" until set.
   m.put("M19",List.of(
+   // Who takes the large decisions: the hospital picks the jobs (DecisionJobs, V1940).
+   SettingSpec.text(DecisionJobs.MONEY_BACK,"Jobs that decide refunds, cancelled invoices, corrections and supplier bills","Postes qui décident des remboursements, annulations de factures, corrections et factures fournisseurs",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.DISCOUNT,"Jobs that decide discounts","Postes qui décident des remises",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.CREDIT,"Jobs that decide credit and exemptions","Postes qui décident des crédits et des exonérations",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.TRANSFER,"Jobs that check transfers and mobile payments","Postes qui contrôlent les virements et paiements mobiles",DecisionJobs.SHIPPED,170,DecisionJobs.TRANSFER_FORM),
    // Director "Main fees" (hospital settings, drawing 12-director): the price-list charge code shown on each drawn fee row. Ship empty: the row
    // says "Not set" until the hospital names its own code (letters, digits and _; a charge code's - . : are compared as _). The first code is used.
    SettingSpec.codes("director_fee_general_consultation","Price-list charge code shown as the general consultation fee","Code tarifaire affiché comme tarif de la consultation générale",40,Set.of()),
@@ -113,6 +119,15 @@ public final class FacilitySettings {
     "Postes pouvant porter les espèces à la banque et déplacer l'argent entre comptes (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","CASHIER,FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
    SettingSpec.text("month_lock_by","Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
     "Postes pouvant verrouiller un mois comptable et demander sa réouverture (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
+   // Pharmacy counter sales: customers who are not patients (billing.CounterSaleService). All but who may cancel are checked by the database too (V1900).
+   SettingSpec.number("counter_sales_accepted","The pharmacy may send counter sales, to customers who are not patients, to the cashier",
+    "La pharmacie peut envoyer à la caisse des ventes au comptoir, à des clients qui ne sont pas des patients",1,0,1),
+   SettingSpec.number("counter_sale_discounts_allowed","A discount may be given on a counter sale",
+    "Une remise peut être accordée sur une vente au comptoir",0,0,1),
+   SettingSpec.number("counter_sale_cancel_second_person","The cancellation of an unpaid counter sale is asked by one person and decided by another (if not, one person cancels it)",
+    "L'annulation d'une vente au comptoir impayée est demandée par une personne et décidée par une autre (sinon, une seule personne l'annule)",0,0,1),
+   SettingSpec.text("counter_sale_cancel_by","Who may cancel an unpaid counter sale bill (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
+    "Qui peut annuler la facture impayée d'une vente au comptoir (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","COUNTER_SALE",50,"(COUNTER_SALE|CASHIER|FINANCE_MANAGER|DIRECTOR)(,(COUNTER_SALE|CASHIER|FINANCE_MANAGER|DIRECTOR)){0,3}"),
    // Shipped 1. Both protect money, so each is itself changed by two people (TWO_PERSON_KEYS); the rule in force is stamped on the row and checked by the database (V1880).
    SettingSpec.number("supplier_bill_payer_separate","A supplier bill is paid by another person than those who recorded, signed or approved it (if not, the same person may)",
     "Une facture de fournisseur est payée par une autre personne que celles qui l'ont saisie, signée ou approuvée (sinon, la même personne peut le faire)",1,0,1),
@@ -306,6 +321,8 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Who takes the large decisions: the hospital picks the jobs (DecisionJobs, V1940).
+   SettingSpec.text(DecisionJobs.PURCHASE,"Jobs that approve purchase requests","Postes qui approuvent les demandes d’achat",DecisionJobs.SHIPPED,170,DecisionJobs.PURCHASE_FORM),
    // Who may raise a purchase requisition: the hospital picks the jobs (StockApprovers).
    SettingSpec.text("stock_requisition_jobs","Jobs that may raise a purchase requisition (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, separated by commas)",
     "Postes pouvant établir une demande d'achat (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, séparés par des virgules)",
@@ -425,6 +442,8 @@ public final class FacilitySettings {
     SettingSpec.number(OpeningStockService.MAX_KB,"Largest opening stock file, in kilobytes","Taille maximale d'un fichier de stock d'ouverture, en kilo-octets",2048,64,8192),
     SettingSpec.number(OpeningStockService.EXPIRED_ALLOWED,"An opening stock file may hold batches that have already expired (if not, such a line is refused)",
      "Un fichier de stock d'ouverture peut contenir des lots déjà périmés (sinon, une telle ligne est refusée)",0,0,1),
+    SettingSpec.number(OpeningStockService.SAME_LINE_ONCE,"An opening stock file may not load again an item, batch and location that an earlier file loaded (if not, the quantity is added)",
+     "Un fichier de stock d'ouverture ne peut pas charger de nouveau un article, un lot et un emplacement déjà chargés par un fichier précédent (sinon, la quantité s'ajoute)",1,0,1),
     SettingSpec.number(OpeningStockService.NEW_LOCATION,"An opening stock file may name a location the stores do not know yet (if not, such a line is refused)",
      "Un fichier de stock d'ouverture peut nommer un emplacement que le magasin ne connaît pas encore (sinon, une telle ligne est refusée)",0,0,1),
     SettingSpec.text(OpeningStockService.CURRENCY,"Currency of the unit costs in an opening stock file (three capital letters)",
@@ -980,7 +999,9 @@ public final class FacilitySettings {
   // Rules whose name does not say it, and the address where staff fetch the app they type their PIN into: any change of that address takes two people (V1666).
   "M21/supplier_payment_separate_people","M22/request_receipt_by_other_required","M29/staff_app_download",
   // An amount: a higher one, or 0, lets one person approve more, so every change waits (V1666).
-  "M21/two_signatures_above_minor");
+  "M21/two_signatures_above_minor",
+  // Who takes a decision (V1940).
+  "M19/money_back_decision_jobs","M19/discount_decision_jobs","M19/credit_decision_jobs","M19/transfer_check_jobs","M21/purchase_decision_jobs");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");
@@ -1098,6 +1119,7 @@ public final class FacilitySettings {
     long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
     if(version!=((Number)p.get("base_version")).longValue())throw new WorkflowViolation("stale_version");
     String encoded=(String)p.get("value");
+    DecisionJobs.refuseOwnGain(jdbc,a,module,key,now.isEmpty()?null:(String)now.getFirst().get("value"),encoded);
     if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
       a.cell(),a.facility(),module,key,encoded,a.actor());
     else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
@@ -1140,9 +1162,4 @@ public final class FacilitySettings {
      a.cell(),a.facility(),module,key,encoded,a.actor());
    else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
      "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",encoded,a.actor(),a.cell(),a.facility(),module,key);
-   jdbc.update("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
-    "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),module,key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.actor(),c.commandId());
-   return viewOf(a,module);
-  });
- }
-}
+   jdbc.update("INSERT INTO medicuria_operations.

@@ -13,6 +13,7 @@ const CODE_LABELS:Record<string,[string,string]>={
  SETTLED:["Settled","Réglée"],ELIGIBLE:["Eligible","Éligible"],NOT_ELIGIBLE:["Not eligible","Non éligible"],INCONCLUSIVE:["No clear answer","Sans réponse claire"],PAID:["Paid in full","Payée en totalité"],
  PARTIAL:["Paid in part","Payée en partie"],OVERTURNED:["Refusal reversed","Refus annulé"],UPHELD:["Refusal kept","Refus maintenu"],RECORDED:["Recorded, awaiting second person","Enregistrée, en attente d'une seconde personne"],
  CONFIRMED:["Confirmed","Confirmée"],ACTIVE:["In use","En service"],SUSPENDED:["Suspended","Suspendu"],
+ ENDED:["Ended","Terminée"],REFUSED:["Refused","Refusée"],
  AUTHORIZATION_REQUIRED:["Prior authorization is required","Une autorisation préalable est requise"],CODE_NOT_CONFIGURED:["Code not accepted by this payer","Code non accepté par ce payeur"]
 };
 export function insuranceCodeLabel(code:unknown,lang:"en"|"fr"):string{
@@ -45,7 +46,8 @@ const REFUSALS:Record<string,[string,string]>={
  code_not_configured:["A service code is not accepted by this payer. Add it in the control panel, under Payer rules, or correct the code.","Un code de service n'est pas accepté par ce payeur. Ajoutez-le dans le panneau de contrôle, sous Règles des payeurs, ou corrigez le code."],
  currency_not_configured:["The currency is not accepted by this payer. Add it in the control panel, under Payer rules.","La devise n'est pas acceptée par ce payeur. Ajoutez-la dans le panneau de contrôle, sous Règles des payeurs."],
  appeal_ground_not_configured:["This appeal ground is not accepted by this payer. Add it in the control panel, under Payer rules, or correct the code.","Ce motif de recours n'est pas accepté par ce payeur. Ajoutez-le dans le panneau de contrôle, sous Règles des payeurs, ou corrigez le code."],
- coverage_not_active:["This cover is not active.","Cette couverture n'est pas active."],
+ coverage_not_active:["This cover has ended. If the care was given while it ran, enter the service date.","Cette couverture est terminée. Si les soins ont été donnés pendant sa validité, indiquez la date de la prestation."],
+ invalid_service_date:["The service date must lie within the cover and cannot be after today.","La date de la prestation doit se situer pendant la couverture et ne peut pas être après aujourd'hui."],
  eligibility_expired:["The eligibility decision has expired. Record a new one.","La décision d'éligibilité a expiré. Enregistrez-en une nouvelle."],
  eligibility_not_confirmed:["Eligibility is not confirmed for this cover.","L'éligibilité n'est pas confirmée pour cette couverture."],
  outside_confirmed_coverage:["The dates are outside the period confirmed by the payer.","Les dates sont en dehors de la période confirmée par le payeur."],
@@ -64,6 +66,16 @@ const REFUSALS:Record<string,[string,string]>={
  invalid_adjudication_amount:["The approved amount does not fit this decision. Check it against the payer's answer.","Le montant approuvé ne correspond pas à cette décision. Vérifiez-le avec la réponse du payeur."],
  invalid_dates:["The dates are not valid. Check their order.","Les dates ne sont pas valables. Vérifiez leur ordre."]
 };
+/** Words of the claim steps, in both languages, kept beside the refusals they explain. */
+const CLAIM_WORDS={
+ refuseTitle:["Refuse the recorded answer","Refuser la réponse enregistrée"],
+ refuseInfo:["Use it when the answer was recorded wrongly. It is kept with your reason; the correct answer is then recorded.","À utiliser quand la réponse a été mal enregistrée. Elle est conservée avec votre motif ; la bonne réponse est ensuite enregistrée."],
+ refuseWho:["Refused by the person who confirms the insurer's answers or the one who records them.","Refusée par la personne qui confirme les réponses de l'assureur ou par celle qui les enregistre."],
+ refusedBefore:["The last recorded answer was refused:","La dernière réponse enregistrée a été refusée :"],
+ insurerPart:["Insurer's part of this claim:","Part de l'assureur pour cette demande :"],
+ recordedAmount:["Recorded answer","Réponse enregistrée"]
+} as const satisfies Record<string,readonly [string,string]>;
+export function claimWord(key:keyof typeof CLAIM_WORDS,lang:"en"|"fr"):string{return CLAIM_WORDS[key][lang==="fr"?1:0];}
 /** What staff read when the insurance service refuses a step. A code with no plain text gives the general sentence, never the code. */
 export function insuranceRefusal(code:string,lang:"en"|"fr"):string{
  const hit=REFUSALS[code];

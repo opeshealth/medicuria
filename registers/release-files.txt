@@ -406,6 +406,7 @@ services/clinical-core/db/migration/V1640__m08_ward_orders_from_department_stock
 services/clinical-core/db/migration/V1641__m08_ward_controlled_medicines_supply.sql
 services/clinical-core/db/migration/V1642__m10_handover_to_the_next_shift_of_the_ward.sql
 services/clinical-core/db/migration/V1643__m11_typed_result_after_a_failed_control.sql
+services/clinical-core/db/migration/V1644__m11_jobs_that_may_validate_results.sql
 services/clinical-core/db/migration/V172__m01_identity_proof_and_controlled_reversal.sql
 services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql
 services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql
@@ -796,6 +797,7 @@ services/clinical-core/db/undo/U1640__m08_ward_orders_from_department_stock.sql
 services/clinical-core/db/undo/U1641__m08_ward_controlled_medicines_supply.sql
 services/clinical-core/db/undo/U1642__m10_handover_to_the_next_shift_of_the_ward.sql
 services/clinical-core/db/undo/U1643__m11_typed_result_after_a_failed_control.sql
+services/clinical-core/db/undo/U1644__m11_jobs_that_may_validate_results.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -848,6 +850,7 @@ services/hr-payroll-core/db/migration/V1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/migration/V1569__m24_leaving_open_work.sql
 services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql
 services/hr-payroll-core/db/migration/V1571__m24_picked_leaders_and_stand_in.sql
+services/hr-payroll-core/db/migration/V1572__m24_stand_in_named_in_one_step.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -908,6 +911,7 @@ services/identity/db/break_glass_review_delay_v1.sql
 services/identity/db/break_glass_review_notice_v1.sql
 services/identity/db/break_glass_review_overview_v1.sql
 services/identity/db/break_glass_v1.sql
+services/identity/db/director_stand_in_v1.sql
 services/identity/db/emergency_access_reviewers_v1.sql
 services/identity/db/emergency_access_settings_v1.sql
 services/identity/db/grant_request_keeps_job_v1.sql
@@ -923,6 +927,7 @@ services/identity/db/job_roles_added_rights_v3.sql
 services/identity/db/job_roles_added_rights_v4.sql
 services/identity/db/job_roles_added_rights_v5.sql
 services/identity/db/job_roles_added_rights_v6.sql
+services/identity/db/job_roles_added_rights_v7.sql
 services/identity/db/job_roles_document_kinds_v1.sql
 services/identity/db/job_roles_document_store_v1.sql
 services/identity/db/job_roles_reception_tasks_v1.sql
@@ -942,6 +947,7 @@ services/identity/db/operations_workforce_grants_sync_authority_v1.sql
 services/identity/db/rights_ceiling_v1.sql
 services/identity/db/staff_account_approval_v1.sql
 services/identity/db/staff_administrator_authority_v1.sql
+services/identity/db/staff_current_jobs_v1.sql
 services/identity/db/staff_job_holders_feed_v1.sql
 services/identity/db/staff_leaving_v1.sql
 services/identity/db/staff_line_names_v1.sql

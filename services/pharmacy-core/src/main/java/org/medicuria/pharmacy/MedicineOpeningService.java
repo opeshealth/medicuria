@@ -34,15 +34,18 @@ public class MedicineOpeningService {
  public record OpeningDecision(String decision,String note){}
 
  /** Settings of kind DISPENSING: the leader jobs that may apply a file, the most filled lines and kilobytes of one file, and whether an expired batch is taken. */
- public static final String APPROVERS="OPENING_STOCK_APPROVERS",MAX_ROWS="OPENING_STOCK_MAX_ROWS",MAX_KB="OPENING_STOCK_MAX_KB",EXPIRED_ALLOWED="OPENING_STOCK_EXPIRED_ALLOWED";
+ public static final String APPROVERS="OPENING_STOCK_APPROVERS",MAX_ROWS="OPENING_STOCK_MAX_ROWS",MAX_KB="OPENING_STOCK_MAX_KB",EXPIRED_ALLOWED="OPENING_STOCK_EXPIRED_ALLOWED",
+  /** On as shipped: a batch and place an earlier applied file loaded is not loaded again. The same workbook saved again has other bytes, so the SHA-256 does not see it. */
+  SAME_LINE_ONCE="OPENING_STOCK_SAME_LINE_ONCE";
  /**
-  * The jobs a hospital can pick from, known by the rights a person holds in the pharmacy: the head pharmacist approves stock and reviews the
-  * pharmacy's rules; a pharmacist approves stock; the hospital director reads the pharmacy and reviews its rules; the administrator reviews its
-  * rules and handles its access requests. The finance manager holds no right in the pharmacy and cannot be picked here.
+  * The short codes of the first pick (V1583), still written and read. Without jobs in the token they are known by the rights a person holds in the
+  * pharmacy: the head pharmacist approves stock and reviews the pharmacy's rules; a pharmacist approves stock; the hospital director reads the pharmacy
+  * and reviews its rules; the administrator reviews its rules and handles its access requests. Besides them a hospital picks any job of its catalogue
+  * by its own code (JOB_...).
   */
  static final List<String> LEADER_JOBS=List.of("HEAD_PHARMACIST","PHARMACIST","HOSPITAL_DIRECTOR","ADMINISTRATOR");
  static final String UPLOADER="UPLOADER";
- /** The reason every line carries in the register. It must stand in the hospital's list of reasons for a receipt (MOVEMENT_REASONS/RECEIPT). */
+ /** The reason every line carries in the register. It is built in for the file (V1584): no hospital adds it to its own list, which stays for receipts entered by hand. */
  static final String REASON="OPENING_STOCK";
  private static final int ROWS_SHIPPED=5000,ROWS_MOST=20000,KB_SHIPPED=2048,KB_LEAST=64,KB_MOST=8192;
  /** The lines one answer of the check carries, the ones with an error first, and the lines of one page of a file sent in. */
@@ -51,7 +54,7 @@ public class MedicineOpeningService {
  /** Whether the value of one of the four settings is one the service can use; any other setting passes. */
  static boolean settingFits(String key,Map<String,Object> body){
   return switch(key){
-   case APPROVERS->body.get("codes") instanceof List<?> l&&!l.isEmpty()&&new HashSet<>(l).size()==l.size()&&LEADER_JOBS.containsAll(l);
+   case APPROVERS->body.get("codes") instanceof List<?> l&&!l.isEmpty()&&new HashSet<>(l).size()==l.size()&&l.stream().allMatch(j->LEADER_JOBS.contains(j)||Jobs.code(j));
    case MAX_ROWS->body.get("count") instanceof Integer n&&n>=1&&n<=ROWS_MOST;
    case MAX_KB->body.get("count") instanceof Integer n&&n>=KB_LEAST&&n<=KB_MOST;
    default->true;
@@ -67,9 +70,17 @@ public class MedicineOpeningService {
   if(!approves&&reviews&&!g.contains(Perm.READ)&&g.contains(Perm.ADMIN_REQUEST_HANDLE))out.add("ADMINISTRATOR");
   return out;
  }
- /** The picked job under which this person decides, or null. */
+ /** The code of the job catalogue for a short code. */
+ private static String catalogueCode(String job){
+  return switch(job){
+   case "HEAD_PHARMACIST"->Jobs.HEAD_PHARMACIST;case "PHARMACIST"->Jobs.PHARMACIST;case "HOSPITAL_DIRECTOR"->Jobs.HOSPITAL_DIRECTOR;case "ADMINISTRATOR"->Jobs.IT_ADMINISTRATOR;
+   default->job;
+  };
+ }
+ /** The picked job under which this person decides, as the hospital wrote it, or null. */
  private static String jobAs(Actor a,List<String> picked){
-  for(String job:jobsOf(a))if(picked.contains(job))return job;
+  Set<String> held=a.jobs()!=null?a.jobCodes():jobsOf(a).stream().map(MedicineOpeningService::catalogueCode).collect(java.util.stream.Collectors.toSet());
+  for(String job:picked)if(held.contains(catalogueCode(job)))return job;
   return null;
  }
 
@@ -84,23 +95,19 @@ public class MedicineOpeningService {
   return found.size()==1?db.map(found.getFirst().get("body")):Map.of();
  }
  private int count(String key,int shipped,int least,int most){return setting(key).get("count") instanceof Integer n&&n>=least&&n<=most?n:shipped;}
+ private boolean sameLineOnce(){return !Boolean.FALSE.equals(setting(SAME_LINE_ONCE).get("required"));}
  private boolean expiredAllowed(){return Boolean.TRUE.equals(setting(EXPIRED_ALLOWED).get("required"));}
  /** The pick as the database reads it (V1583 opening_stock_approver_jobs): the same words it stamps on a decided file. */
  private List<String> approverJobs(Actor a){
   String jobs=db.jdbc.queryForObject("SELECT "+S+"opening_stock_approver_jobs(?,?)",String.class,a.cell(),a.facility());
-  return jobs==null?List.of():Arrays.stream(jobs.split(",")).filter(LEADER_JOBS::contains).toList();
+  return jobs==null?List.of():List.of(jobs.split(","));
  }
  private boolean secondPerson(Actor a){
   return !Boolean.FALSE.equals(db.jdbc.queryForObject("SELECT "+S+"second_person_required(?,?,?)",Boolean.class,a.cell(),a.facility(),SecondPersonService.STOCK));
  }
- /** The list of receipt reasons in force, when it names the opening stock; null otherwise. */
- private UUID reasonConfig(){
-  var found=db.rows("SELECT config_id,body FROM "+S+"governed_config_versions WHERE kind='MOVEMENT_REASONS' AND config_key='RECEIPT' AND status='ACTIVE'");
-  return found.size()==1&&db.map(found.getFirst().get("body")).get("codes") instanceof List<?> l&&l.contains(REASON)?Db.uuid(found.getFirst().get("configId")):null;
- }
- private static void mayRead(Actor a){
+ private void mayRead(Actor a){
   Set<String> g=a.grants();
-  if(!g.contains(Perm.READ)&&!g.contains(Perm.STOCK_PROPOSE)&&!g.contains(Perm.STOCK_APPROVE)&&jobsOf(a).isEmpty())throw new Violation("permission_denied");
+  if(!g.contains(Perm.READ)&&!g.contains(Perm.STOCK_PROPOSE)&&!g.contains(Perm.STOCK_APPROVE)&&jobsOf(a).isEmpty()&&db.scoped(a,()->jobAs(a,approverJobs(a))==null))throw new Violation("permission_denied");
  }
  /** The approved medicines list, read before a transaction opens. Without it no line can be matched, and nothing is guessed. */
  private List<Entry> medicinesList(Actor a){
@@ -153,17 +160,18 @@ public class MedicineOpeningService {
 
  // ---------------------------------------------------------------- the check
  record Line(int line,String given,String product,String name,String batch,LocalDate expiry,String unit,String location,BigDecimal quantity,BigDecimal unitCost,
-  boolean controlled,String note,UUID batchId,boolean newBatch,List<String> errors){
+  boolean controlled,String note,UUID batchId,boolean newBatch,boolean loadedBefore,List<String> errors){
   Map<String,Object> view(){
    BigDecimal value=quantity!=null&&unitCost!=null?quantity.multiply(unitCost):null;
    return m("line",line,"code",given,"productCode",product,"name",name,"unit",unit,"batch",batch,"expiryDate",expiry==null?null:expiry.toString(),
     "quantity",quantity==null?null:quantity.toPlainString(),"unitCost",unitCost==null?null:unitCost.toPlainString(),"value",value==null?null:value.toPlainString(),
-    "location",location,"controlled",controlled,"action",newBatch?"NEW_BATCH":"ADD_TO_BATCH","errors",errors);
+    "location",location,"controlled",controlled,"action",newBatch?"NEW_BATCH":"ADD_TO_BATCH","loadedBefore",loadedBefore,"errors",errors);
   }
  }
- record Checked(String fileName,String sha,List<Line> lines,int notFilled,UUID reasonConfig,boolean secondPerson,List<String> approverJobs,Map<String,Object> already){
+ record Checked(String fileName,String sha,List<Line> lines,int notFilled,boolean secondPerson,List<String> approverJobs,Map<String,Object> already){
   int errorLines(){return (int)lines.stream().filter(l->!l.errors().isEmpty()).count();}
   int controlledLines(){return (int)lines.stream().filter(Line::controlled).count();}
+  int linesLoadedBefore(){return (int)lines.stream().filter(Line::loadedBefore).count();}
   int newBatches(){return (int)lines.stream().filter(Line::newBatch).map(Line::batchId).filter(Objects::nonNull).distinct().count();}
   BigDecimal totalQuantity(){return lines.stream().map(Line::quantity).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add);}
   int unvalued(){return (int)lines.stream().filter(l->l.unitCost()==null).count();}
@@ -196,6 +204,9 @@ public class MedicineOpeningService {
    controlledCodes.add((String)r.get("configKey"));
   Map<String,Map<String,Object>> held=new HashMap<>();
   for(var b:db.rows("SELECT batch_id,product_code,batch_no,expiry_date,unit,status FROM "+S+"batches"))held.put(b.get("productCode")+"\n"+b.get("batchNo"),b);
+  Set<String> loaded=new HashSet<>();boolean once=sameLineOnce();
+  for(var l:db.rows("SELECT DISTINCT l.batch_id,l.location_code FROM "+S+"opening_import_lines l JOIN "+S+"opening_imports i ON i.cell_id=l.cell_id AND i.facility_id=l.facility_id AND i.import_id=l.import_id WHERE i.state='APPLIED'"))
+   loaded.add(l.get("batchId")+"\n"+l.get("locationCode"));
   Map<String,MedicineCodes.Match> matches=new HashMap<>();
   Map<String,Line> firstOfBatch=new HashMap<>();
   Set<String> seen=new HashSet<>();
@@ -250,7 +261,7 @@ public class MedicineOpeningService {
    if(location.isEmpty())errors.add("location_missing");else if(!PLACE.matcher(location).matches())errors.add("location_invalid");
    String note=r.get("note").isEmpty()?null:r.get("note");
    if(note!=null&&note.length()>300)errors.add("note_too_long");
-   UUID batchId=null;boolean newBatch=true;String saved=product;
+   UUID batchId=null;boolean newBatch=true,loadedBefore=false;String saved=product;
    if(product!=null&&!batch.isEmpty()&&batch.length()<=60){
     // The same lot already saved under any code of this medicine is that batch: the line adds to it, and says the same date and unit.
     Map<String,Object> known=null;
@@ -260,6 +271,8 @@ public class MedicineOpeningService {
      if(expiry!=null&&!expiry.toString().equals(known.get("expiryDate")))errors.add("batch_exists_other_expiry");
      if(!unit.isEmpty()&&!unit.equals(known.get("unit")))errors.add("batch_exists_other_unit");
      if(!"ACTIVE".equals(known.get("status")))errors.add("batch_not_in_use");
+     loadedBefore=loaded.contains(batchId+"\n"+location);
+     if(loadedBefore&&once)errors.add("loaded_before");
     }else{
      Line first=firstOfBatch.get(product+"\n"+batch);
      if(first==null)batchId=UUID.randomUUID();
@@ -270,7 +283,7 @@ public class MedicineOpeningService {
     }
     if(!location.isEmpty()&&!seen.add(product+"\n"+batch+"\n"+location))errors.add("duplicate_line");
    }
-   Line line=new Line(r.line(),given,saved,name,batch,expiry,unit,location,quantity,cost,controlled,note,batchId,newBatch,List.copyOf(errors));
+   Line line=new Line(r.line(),given,saved,name,batch,expiry,unit,location,quantity,cost,controlled,note,batchId,newBatch,loadedBefore,List.copyOf(errors));
    if(product!=null&&newBatch&&batchId!=null)firstOfBatch.putIfAbsent(product+"\n"+batch,line);
    lines.add(line);
   }
@@ -278,17 +291,17 @@ public class MedicineOpeningService {
   var sent=db.rows("SELECT import_id,state,uploaded_by,uploaded_at FROM "+S+"opening_imports WHERE file_sha256=? AND state<>'REFUSED'",sha);
   Map<String,Object> already=sent.isEmpty()?null:m("importId",sent.getFirst().get("importId"),"reference",reference(Db.uuid(sent.getFirst().get("importId"))),
    "state",sent.getFirst().get("state"),"uploadedBy",sent.getFirst().get("uploadedBy"),"uploadedAt",sent.getFirst().get("uploadedAt"));
-  return new Checked(MedicineOpeningFile.cleanName(fileName),sha,lines,sheet.notFilled(),reasonConfig(),secondPerson(a),approverJobs(a),already);
+  return new Checked(MedicineOpeningFile.cleanName(fileName),sha,lines,sheet.notFilled(),secondPerson(a),approverJobs(a),already);
  }
  /** What the check says: the totals, then the lines, the ones with an error first. Nothing was written. */
  private static Map<String,Object> view(Checked c){
   List<Line> order=new ArrayList<>(c.lines());
   order.sort(Comparator.comparing((Line l)->l.errors().isEmpty()).thenComparingInt(Line::line));
   BigDecimal value=c.totalValue();
-  return m("fileName",c.fileName(),"fileSha256",c.sha(),"rowCount",c.lines().size(),"errorLines",c.errorLines(),"notFilled",c.notFilled(),
+  return m("fileName",c.fileName(),"fileSha256",c.sha(),"rowCount",c.lines().size(),"errorLines",c.errorLines(),"notFilled",c.notFilled(),"linesLoadedBefore",c.linesLoadedBefore(),
    "medicines",(int)c.lines().stream().map(Line::product).filter(Objects::nonNull).distinct().count(),"newBatches",c.newBatches(),
    "controlledLines",c.controlledLines(),"totalQuantity",c.totalQuantity().toPlainString(),"totalValue",value==null?null:value.toPlainString(),"unvaluedLines",c.unvalued(),
-   "secondPersonRequired",c.needsSecond(),"approverJobs",c.approverJobs(),"reasonConfigured",c.reasonConfig()!=null,"reasonCode",REASON,"alreadySent",c.already(),
+   "secondPersonRequired",c.needsSecond(),"approverJobs",c.approverJobs(),"reasonCode",REASON,"alreadySent",c.already(),
    "rows",order.stream().limit(SHOWN).map(Line::view).toList(),"rowsShown",Math.min(SHOWN,order.size()));
  }
  /** Checks a file and writes nothing. Needs pharmacy.stock.propose. */
@@ -336,7 +349,6 @@ public class MedicineOpeningService {
     return new Reply(200,out);
    }
    if(c.errorLines()>0)throw new Violation("opening_file_has_errors",List.of(String.valueOf(c.errorLines())));
-   if(c.reasonConfig()==null)throw new Violation("opening_reason_not_configured",List.of(REASON));
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"opening_imports(import_id,cell_id,facility_id,file_name,file_sha256,row_count,controlled_lines,new_batches,total_quantity,total_value,unvalued_lines,state,uploaded_by,command_id) "
     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,'WAITING',?,?)",id,a.cell(),a.facility(),c.fileName().isEmpty()?"file":c.fileName(),sha,c.lines().size(),c.controlledLines(),c.newBatches(),
@@ -396,13 +408,17 @@ public class MedicineOpeningService {
   * the hospital's rule allows it and the medicine is not controlled.
   */
  private void apply(Actor a,UUID key,UUID id,SecondPersonService.Ask ask,UUID sender,String as,String note,Map<String,Object> details){
-  UUID reason=reasonConfig();
-  if(reason==null)throw new Violation("opening_reason_not_configured",List.of(REASON));
   // Since the check: a batch of the file was registered by hand, or a batch it adds to was recalled or put in quarantine. Nothing is guessed.
   Integer changed=db.jdbc.queryForObject("SELECT count(*)::int FROM "+S+"opening_import_lines l WHERE l.import_id=? AND ("
    +"(l.new_batch AND EXISTS(SELECT 1 FROM "+S+"batches b WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.product_code=l.product_code AND b.batch_no=l.batch_no)) OR "
    +"(NOT l.new_batch AND NOT EXISTS(SELECT 1 FROM "+S+"batches b WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.batch_id=l.batch_id AND b.status='ACTIVE')))",Integer.class,id);
   if(changed!=null&&changed>0)throw new Violation("opening_stock_changed_since_check",List.of(String.valueOf(changed)));
+  // Another file may have loaded the same batch and place while this one waited (V1587 refuses it too).
+  if(sameLineOnce()){
+   Integer before=db.jdbc.queryForObject("SELECT count(*)::int FROM "+S+"opening_import_lines l WHERE l.import_id=? AND EXISTS(SELECT 1 FROM "+S+"opening_import_lines e JOIN "+S+"opening_imports i ON i.cell_id=e.cell_id AND i.facility_id=e.facility_id AND i.import_id=e.import_id "
+    +"WHERE e.cell_id=l.cell_id AND e.facility_id=l.facility_id AND e.batch_id=l.batch_id AND e.location_code=l.location_code AND e.import_id<>l.import_id AND i.state='APPLIED')",Integer.class,id);
+   if(before!=null&&before>0)throw new Violation("opening_stock_loaded_before",List.of(String.valueOf(before)));
+  }
   boolean alone=false;
   if(a.id().equals(sender)){
    Set<String> products=new TreeSet<>();
@@ -416,8 +432,8 @@ public class MedicineOpeningService {
    +"SELECT DISTINCT ON (l.batch_id) l.batch_id,l.cell_id,l.facility_id,l.product_code,l.batch_no,l.expiry_date,l.unit,? FROM "+S+"opening_import_lines l WHERE l.import_id=? AND l.new_batch ORDER BY l.batch_id,l.line_no",sender,id);
   counted("BATCHES");
   db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by) "
-   +"SELECT l.movement_id,l.cell_id,l.facility_id,'RECEIPT',l.batch_id,l.location_code,l.quantity,?||' line '||l.line_no,?,?,'PROPOSED',? FROM "+S+"opening_import_lines l WHERE l.import_id=?",
-   "OPENING "+ref,REASON,reason,sender,id);
+   +"SELECT l.movement_id,l.cell_id,l.facility_id,'RECEIPT',l.batch_id,l.location_code,l.quantity,?||' line '||l.line_no,?,NULL,'PROPOSED',? FROM "+S+"opening_import_lines l WHERE l.import_id=?",
+   "OPENING "+ref,REASON,sender,id);
   counted("MOVEMENTS");
   db.jdbc.update("UPDATE "+S+"movement_requests r SET status='APPROVED',decided_by=?,decided_at=?,decision_note=?,row_version=r.row_version+1 "
    +"FROM "+S+"opening_import_lines l WHERE l.import_id=? AND r.cell_id=l.cell_id AND r.facility_id=l.facility_id AND r.movement_id=l.movement_id",a.id(),at,"Opening stock "+ref,id);
@@ -440,8 +456,7 @@ public class MedicineOpeningService {
   return db.scoped(a,()->{
    boolean second=secondPerson(a);List<String> picked=approverJobs(a);
    List<Map<String,Object>> items=db.rows("SELECT "+COLUMNS+" FROM "+S+"opening_imports ORDER BY uploaded_at DESC LIMIT 100").stream().map(r->shown(a,r,second,picked)).toList();
-   return m("items",items,"mayUpload",a.grants().contains(Perm.STOCK_PROPOSE),"secondPersonRequired",second,"approverJobs",picked,"leaderJobs",LEADER_JOBS,
-    "reasonConfigured",reasonConfig()!=null,"reasonCode",REASON);
+   return m("items",items,"mayUpload",a.grants().contains(Perm.STOCK_PROPOSE),"secondPersonRequired",second,"approverJobs",picked,"leaderJobs",LEADER_JOBS,"reasonCode",REASON);
   });
  }
  public Map<String,Object> one(Actor a,UUID id){

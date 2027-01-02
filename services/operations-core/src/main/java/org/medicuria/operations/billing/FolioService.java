@@ -307,9 +307,9 @@ public class FolioService {
   "LEFT JOIN LATERAL (SELECT s.encounter_ref AS stay_encounter,s.discharge_signed_at,s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
   "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
   "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
-  "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'";
+  "WHERE a.cell_id=? AND a.facility_id=? AND a.account_kind='PATIENT' AND a.status='OPEN'";
  /**
-  * What each OPEN account owes: charges not yet invoiced ("unbilled"), the patient share still due on ISSUED invoices ("billed due"), a draft not issued yet ("drafted"), deposits held
+  * What each OPEN account of a patient owes (a counter sale is no patient's debt, V1900): charges not yet invoiced ("unbilled"), the patient share still due on ISSUED invoices ("billed due"), a draft not issued yet ("drafted"), deposits held
   * and the net payable, with the bed of an admitted patient. {@code kind}: ALL, UNCLEARED (something owed) or INPATIENTS (in a bed now). The summary
   * covers the whole list; money totals are given only when every account is in one currency (no conversion).
   */

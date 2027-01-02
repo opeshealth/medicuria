@@ -6,7 +6,7 @@
 
 .wardPick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
 .wardPick label{font-weight:600;color:var(--navy);font-size:.9375rem}
-.wardPick select{min-height:var(--control-height-bedside);max-width:100%;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
+.wardPick select{min-height:var(--control-height-bedside);max-width:100%;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--text)}
 .wardPick select:focus-visible,.rowLink:focus-visible,.censusCard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 /* Needs attention now: a quiet row of figures; a semantic alert surface only when a figure is above zero. */
@@ -90,7 +90,7 @@
 .news2Grid,.news2ChecksRow{border:0;min-width:0;margin:0;padding:0}
 .news2Grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;font-size:.8125rem}
 .news2Field{display:flex;flex-direction:column;gap:4px}
-.news2Field input,.news2Field select{min-height:var(--control-height-bedside);padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.news2Field input,.news2Field select{min-height:var(--control-height-bedside);padding:4px 8px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
 .news2ChecksRow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
 .news2Check{display:inline-flex;align-items:center;gap:8px;min-height:var(--control-height-bedside);font-size:.84rem;color:var(--navy);font-weight:500;cursor:pointer}
 .news2Check input{width:var(--icon-lg);height:var(--icon-lg);flex-shrink:0}
@@ -104,12 +104,12 @@
 
 /* Ward board search, status filters, view toggle, visual bed cards, and quick bedside links */
 .boardToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
-.boardSearch{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;max-width:340px;padding:0 10px;min-height:var(--control-height-bedside);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface)}
+.boardSearch{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0;max-width:340px;padding:0 10px;min-height:var(--control-height-bedside);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface)}
 .boardSearch:focus-within{outline:2px solid var(--focus);outline-offset:1px}
 .boardSearch svg{width:18px;height:18px;color:var(--muted);flex-shrink:0}
 .boardSearch input{border:0;background:transparent;font:inherit;font-size:var(--type-body);color:var(--text);width:100%;min-width:0;outline:none}
 .boardFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:6px 12px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
 .filterBtn:hover{background:var(--surface-hover)}
 .filterBtn[data-current-shift]{border-color:var(--link)}
 .filterBtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
@@ -120,7 +120,7 @@
 .viewBtn[aria-pressed="true"]{background:var(--navy);color:var(--surface)}
 
 .quickRowActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height-bedside);padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.quickChip{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-height-bedside);padding:5px 10px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
 .quickChip svg{width:15px;height:15px;flex-shrink:0}
 .quickChip:hover{background:var(--surface-hover);border-color:var(--navy)}
 .quickChipPrimary{background:var(--navy);border-color:var(--navy);color:var(--surface)}
@@ -179,7 +179,7 @@ button.bedPatient:hover{text-decoration:underline;background:var(--surface-hover
 .handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;white-space:pre-wrap}
 .handoverActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .panelFooterAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-items:center}
-.expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-bedside);padding:8px 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
 .expandBtn:hover{background:var(--surface-hover)}
 
 @media(forced-colors:active){

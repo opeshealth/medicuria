@@ -180,7 +180,9 @@ export type MovementKind=(typeof MOVEMENT_KINDS)[number];
 export type DepartmentStockMovement={movementId:string;itemKey:string;name:string;unit:string|null;kind:MovementKind;quantity:number;balanceAfter:number;
  reference:string|null;note:string|null;actorId:string;recordedAt:string;
  /** A line a dose wrote by itself (USED) or the correction of that dose (CORRECTED): the dose, the patient's hospital number, the ward, and what the book lacked. actorId is the nurse. */
- doseId?:string|null;patientLabel?:string|null;wardCode?:string|null;shortBy?:number};
+ doseId?:string|null;patientLabel?:string|null;wardCode?:string|null;shortBy?:number;
+ /** Answer to a return just written: whether it waits in the stores' list of returns. */
+ storesTold?:boolean};
 /** Lines of the book read at a time; a full page means earlier lines may follow. */
 export const BOOK_PAGE=100;
 const unitPath=(unitCode:string)=>{if(!/^[A-Z0-9_]{2,32}$/.test(unitCode))throw new OperationsError("invalid_reference",400);return "department-stock/"+unitCode;};

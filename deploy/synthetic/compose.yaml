@@ -501,6 +501,8 @@ services:
       - { type: volume, source: backup-archive, target: /var/lib/medicuria/backups }
       # IT-chosen backup copy destination on the host (server-health.yml). Network share and offsite are mounted here when the hospital has them.
       - { type: bind, source: "${MEDICURIA_BACKUP_HOST_DIR:-C:/MedicuriaBackups}", target: /mnt/backup-host-disk }
+      # What backup-nightly.sh says about last night, and nothing else: readable also when the backup folder itself is closed to this service.
+      - { type: bind, source: "${MEDICURIA_BACKUP_HOST_DIR:-C:/MedicuriaBackups}/status", target: /mnt/backup-status, read_only: true, bind: { create_host_path: true } }
       - { type: bind, source: ./backup, target: /etc/medicuria/backup, read_only: true }
       # Restores build each target schema from its own migrations, never from the archive.
       - { type: bind, source: ../../services, target: /services, read_only: true }

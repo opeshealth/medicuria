@@ -303,13 +303,14 @@ public final class LabResultService {
 
  /** Second step. decision VERIFIED or RETURNED (return needs a note and sends the result back for re-entry). */
  public Result verify(TrustedAccessContext a, UUID command, UUID resultId, String decision, String note, Instant now) {
-  String ref = k.guard(a, "lab:verify");
+  String ref = LabSettingsService.guardValidator(k, a, "lab:verify"); // the right, or a job the hospital picked (lab.validatorJobs)
   if (!"VERIFIED".equals(decision) && !"RETURNED".equals(decision)) throw new Refused("invalid_decision");
   if ((note != null && (note.isBlank() || note.length() > 300)) || ("RETURNED".equals(decision) && note == null)) throw new Refused("invalid_decision");
   String op = "lab.result." + decision.toLowerCase(Locale.ROOT);
   String d = digest(op, resultId.toString(), String.valueOf(note));
   Instant at = now.truncatedTo(ChronoUnit.MICROS);
   return k.tx(c -> {
+   LabSettingsService.requireValidator(c, a, "lab:verify");
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
    Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id, source, manual_qc_setting FROM lab_results WHERE result_id = ?",
@@ -330,11 +331,11 @@ public final class LabResultService {
     if (a.actorId().equals(accepter) && !mayOwn) throw new Refused("separation_of_duties");
     if (accepter == null && LabSettingsService.current(c).analyserSecondPerson()) throw new Refused("acceptance_required");
    }
-   // lab.resultReleaseRoles: a return for re-entry is not a validation, so only VERIFIED asks for the supervisor.
-   boolean asSupervisor = "VERIFIED".equals(decision) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
+   // lab.resultReleaseRoles and lab.validatorJobs: a return for re-entry is not a validation, so only VERIFIED asks for the supervisor or the picked job.
+   var as = "VERIFIED".equals(decision) ? LabSettingsService.requireRelease(c, a) : new LabSettingsService.Release(supervisor(a), LabSettingsService.pickedJob(a, LabSettingsService.validatorJobs(c)));
    // the database re-checks separation of duties and the LAB_RESULT_VERIFIER qualification in this insert; a concurrent second decision hits the unique key
-   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at,as_supervisor) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at, asSupervisor);
+   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at,as_supervisor,validator_job) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at, as.supervisor(), as.job());
    if ("VERIFIED".equals(decision)) {
     if (exec(c, "UPDATE lab_results SET status='VERIFIED', verified_by=?, verified_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), at, resultId) != 1) throw new Refused("result_state");
     if (r[5] != null && exec(c, "UPDATE lab_results SET status='AMENDED', closed_by=?, closed_at=? WHERE result_id=? AND status='VERIFIED'", a.actorId(), at, r[5]) != 1) throw new Refused("result_state");

@@ -556,7 +556,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
  /** Writes the document; with `sign` the doctor signs it in the same press. A signature that did not go through leaves the draft, and the next press goes on from there. */
  const save=async(sign:boolean)=>{
   if(busy)return;
-  if(!encounter){setBad("visit");setToast(t.chooseVisitDoc);return;}
+  if(!encounter){setBad("visit");setToast(t.chooseVisitDoc);document.getElementById("ddc-visit")?.focus();return;}
   if(kind==="sick"){
    if(!/^\d{1,3}$/.test(days.trim())||Number(days)<1){setBad("days");setToast(t.eDays);document.getElementById("ddc-days")?.focus();return;}
    if(!lastDay){setBad("from");setToast(t.eFrom);document.getElementById("ddc-from")?.focus();return;}
@@ -590,7 +590,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   <h3><FileBadge aria-hidden="true"/>{kind==="sick"?t.newSick:t.newReport}</h3>
   {visits.phase==="failed"?<p role="alert">{t.docLoadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.docNoVisits}</p>:null}
   <div className={styles.field}><label htmlFor="ddc-visit">{t.visitDoc}</label>
-   <select id="ddc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
+   <select id="ddc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} aria-describedby={bad==="visit"?"ddc-said":undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
     <option value="">{t.chooseVisitDoc}</option>
     {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage?stateLabel(v.stage,lang):"",v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
    </select></div>
@@ -598,18 +598,18 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    <input id="ddc-title" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></div>
   {kind==="sick"&&<>
    <div className={styles.field}><label htmlFor="ddc-days">{t.sickDays}</label>
-    <input id="ddc-days" inputMode="numeric" maxLength={3} value={days} aria-invalid={bad==="days"||undefined} aria-required="true" onChange={e=>setDays(e.target.value)}/></div>
+    <input id="ddc-days" inputMode="numeric" maxLength={3} value={days} aria-invalid={bad==="days"||undefined} aria-describedby={bad==="days"?"ddc-said":undefined} aria-required="true" onChange={e=>setDays(e.target.value)}/></div>
    <div className={styles.field}><label htmlFor="ddc-from">{t.sickFrom}</label>
-    <DateInput id="ddc-from" type="date" value={from} aria-invalid={bad==="from"||undefined} aria-required="true" onChange={e=>setFrom(e.target.value)}/>
+    <DateInput id="ddc-from" type="date" value={from} aria-invalid={bad==="from"||undefined} aria-describedby={bad==="from"?"ddc-said":undefined} aria-required="true" onChange={e=>setFrom(e.target.value)}/>
     {lastDay&&<span role="status">{t.sickTo+": "+showDate(lastDay,lang)}</span>}</div>
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
     <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
   <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
-   <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
+   <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-describedby={bad==="body"?"ddc-said":undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote&&signed?<p role="status">{t.signedDoc}</p>:savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}
-  <p role="status" aria-live="polite">{toast}</p>
+  <p id="ddc-said" role="status" aria-live="polite">{toast}</p>
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.closeDoc:t.cancelDoc}</button>
    {!savedNote&&<><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(false)}><Check aria-hidden="true"/>{t.saveDraftDoc}</button>

@@ -120,11 +120,11 @@ export function homePage(w:Director){
     // The tile opens the bed board, where each bed and its patient stand, for a job that may open it; else the activity figures as before.
     {go:isNavigableStatus(state.statuses.M04)?()=>openPage(screenPath("M04-S04")):goTo("activity")})]).map(k=>{
     const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null&&k.tone!=="off"?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
-   SAFETY:(gone("quality",incidents)?[]:[(Array.isArray(incidents)
+   SAFETY:(gone("quality",incidents)?[]:[(Array.isArray(incidents)&&incidents.open!==null
     ?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:Shield,...(n>0?{tone:"urg" as const}:{}),
-     go:goTo("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length
+     go:goTo("quality")}))(incidents.open
       +(emergency&&typeof emergency==="object"?emergency.pending:0))
-    :{label:tr("Open safety matters","Incidents ouverts"),icon:Shield,...noFigure(incidents),go:goTo("quality")}) as Kpi]),
+    :{label:tr("Open safety matters","Incidents ouverts"),icon:Shield,...noFigure(Array.isArray(incidents)?"unavailable":incidents),go:goTo("quality")}) as Kpi]),
   },homeTiles)}/>
   <div className="home2"><div>
    <Card title={tr("Waiting for your decision","Votre décision")} id="dr-wait" extra={<Btn icon={Eye} label={tr("View all","Tout voir")} onClick={()=>go("approvals")}/>}>

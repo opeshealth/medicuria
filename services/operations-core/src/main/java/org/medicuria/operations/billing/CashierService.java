@@ -111,9 +111,9 @@ public class CashierService {
   if(shifts.isEmpty())return out;
   for(Map<String,Object> r:core.jdbc.queryForList("SELECT s.shift_id,x.tender_code,sum(x.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_shifts s JOIN LATERAL ("+
     "SELECT p.tender_code,p.amount_minor FROM medicuria_operations.m19_payments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.status='CONFIRMED' AND p.currency=s.currency "+
-    "AND (p.shift_id=s.shift_id OR (p.shift_id IS NULL AND p.created_by=s.cashier_id AND p.created_at>=s.opened_at AND (s.submitted_at IS NULL OR p.created_at<s.submitted_at))) "+
+    "AND (p.shift_id=s.shift_id OR (p.shift_id IS NULL AND p.created_by=s.cashier_id AND p.created_at>=s.opened_at AND (s.submitted_at IS NULL OR p.created_at<s.submitted_at))) "+ARRIVED_PAYMENT+
     "UNION ALL SELECT d.tender_code,d.amount_minor FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.currency=s.currency "+
-    "AND (d.shift_id=s.shift_id OR (d.shift_id IS NULL AND d.received_by=s.cashier_id AND d.issued_at>=s.opened_at AND (s.submitted_at IS NULL OR d.issued_at<s.submitted_at)))) x ON true "+
+    "AND (d.shift_id=s.shift_id OR (d.shift_id IS NULL AND d.received_by=s.cashier_id AND d.issued_at>=s.opened_at AND (s.submitted_at IS NULL OR d.issued_at<s.submitted_at))) "+ARRIVED_DEPOSIT+") x ON true "+
     "WHERE s.cell_id=? AND s.facility_id=? AND s.shift_id=ANY(?::uuid[]) GROUP BY s.shift_id,x.tender_code ORDER BY s.shift_id,x.tender_code",
     a.cell(),a.facility(),shifts.toArray(String[]::new)))
    out.computeIfAbsent((UUID)r.get("shift_id"),k->new ArrayList<>()).add(r);
@@ -519,6 +519,10 @@ public class CashierService {
   "p.received_minor AS \"receivedMinor\",p.group_id AS \"groupId\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\","+
   "(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
   "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"patientRef\","+
+  "(SELECT ac.account_kind FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+  "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"accountKind\","+
+  "(SELECT ac.customer_name FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+  "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"customerName\","+
   // Money given back and paid out. A transfer that never arrived (NOT_RECEIVED) was never money of the hospital: the payment's own state says so.
   "(SELECT COALESCE(sum(g.amount_minor),0)::bigint FROM medicuria_operations.m19_refunds g WHERE g.cell_id=p.cell_id AND g.facility_id=p.facility_id AND g.payment_id=p.payment_id AND g.status='SETTLED' AND g.kind<>'NOT_RECEIVED') AS \"refundedMinor\" "+
   "FROM medicuria_operations.m19_payments p LEFT JOIN medicuria_operations.m19_payment_verifications v ON v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id ";
@@ -816,8 +820,9 @@ public class CashierService {
    Map<String,Object> p=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?",a,r.get("payment_id"));
    Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
    if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.notConfigured("gateway_refund_not_configured");
-   UUID shift="CASH".equals(t.get("kind"))?cashDrawer(a,r.get("currency")):null;
    long amt=((Number)r.get("amount_minor")).longValue();
+   // Cash leaves the person's own open drawer, never more than it holds.
+   UUID shift="CASH".equals(t.get("kind"))?CashDrawer.takeOut(core,a,r.get("currency"),amt):null;
    core.post(a,"REFUND","REFUND",refundId,r.get("currency").toString(),null,
     List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line((String)t.get("ledger_account_code"),0,amt)));
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='SETTLED',shift_id=?,settled_by=?,settled_at=clock_timestamp(),settlement_ref=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
@@ -838,6 +843,10 @@ public class CashierService {
    // Who asked and for which patient, as the other lists of requests say: the person who decides sees both, and their own request is marked.
    "(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","refund_needs_second_person")+"(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
    "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"patientRef\","+
+   "(SELECT ac.account_kind FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+  "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"accountKind\","+
+   "(SELECT ac.customer_name FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+  "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"customerName\","+
    "r.decided_by AS \"decidedBy\",r.decision_note AS \"decisionNote\",r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.with_credit_note AS \"correctBill\",r.kind,r.version FROM medicuria_operations.m19_refunds r "+
    "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }

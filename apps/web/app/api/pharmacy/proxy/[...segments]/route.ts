@@ -40,9 +40,10 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
- const search=scopedQuery(method,request.nextUrl.searchParams);
+ const search=scopedQuery(method,request.nextUrl.searchParams,route);
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(upstreamRoute(route),source);
+ endpoint.search=search.toString();
  // The session token is for the web client only, so pharmacy-core would refuse it. It is exchanged (RFC 8693) and never forwarded; an exchange failure refuses the call.
  const exchanged=await serviceBearer(access,"pharmacy");
  if(!exchanged.ok)return fail(exchanged.error,exchanged.status);

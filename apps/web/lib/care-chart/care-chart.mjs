@@ -83,7 +83,8 @@ export function medicationEntries(body,patient){
   if(!d||!UUID.test(d.doseId))continue;
   const rec=d.record&&typeof d.record==="object"?d.record:null;
   const title=str(d.medicationDisplay)||str(rec?.medicationDisplay)||str(d.medication?.code)||str(rec?.medicationCode);
-  const status=rec?MAR_OUTCOMES[rec.outcome]:null;
+  // An entry taken back is not a dose given: it keeps its line and says so.
+  const status=rec?(MAR_OUTCOMES[rec.outcome]&&rec.enteredInError===true?"taken_back":MAR_OUTCOMES[rec.outcome]):null;
   if(rec&&status&&time(rec.occurredAt)!==null){
    out.push({key:"med:"+d.doseId,kind:"medication",status,title,at:rec.occurredAt,timeKind:"done",
     amount:amountOf(rec.doseValue,rec.doseUnitCode),route:str(rec.routeCode),site:str(rec.siteCode),actor:UUID.test(rec.actorId??"")?rec.actorId:null,

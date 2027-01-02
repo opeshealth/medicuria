@@ -3587,7 +3587,20 @@
     "m13.openingStock.approvers",
     "m13.openingStock.maxRows",
     "m13.openingStock.maxFileKb",
-    "m13.openingStock.expiredAllowed"
+    "m13.openingStock.expiredAllowed",
+    "m13.secondPerson.stockJobs",
+    "m13.secondPerson.settingsJobs",
+    "m13.secondPerson.problemsJobs",
+    "m13.secondPerson.supplierJobs",
+    "m13.secondPerson.referenceJobs",
+    "m13.counterSale.on",
+    "m13.counterSale.sellers",
+    "m13.counterSale.markers",
+    "m13.counterSale.markSecondPerson",
+    "m13.counterSale.payFirst",
+    "m13.counterSale.nameRequired",
+    "m13.counterSale.maxQuantity",
+    "m13.counterSale.expiryHours"
    ],
    "file": "apps/web/components/pharmacy/PharmacySettings.tsx",
    "text": "config/"
@@ -3688,7 +3701,11 @@
   },
   {
    "settings": [
-    "m24.directorStandIns"
+    "m24.directorStandIns",
+    "m33.directorStandIn.namers",
+    "m33.directorStandIn.maxDays",
+    "m33.directorStandIn.decisions",
+    "m33.directorStandIn.secondPerson"
    ],
    "file": "apps/web/components/hr/StandIns.tsx",
    "text": "director-stand-ins"

@@ -15,7 +15,9 @@ export type Col={label:Bi;align?:"right"|"center";/** Share of the width, e.g. "
 export type Section={title?:string;rows:Cell[][]};
 export type Sheet={cols:Col[];sections:Section[];/** The box above the table: what the list covers, totals. Label and value, in the asked language. */facts?:[string,string][];
  /** What the colours mean. */legend?:{tone:Tone;text:string}[];/** Sentences under the table: what was left out and why. */notes?:string[];
- /** A sheet to write on by hand: taller lines, a box round every cell. */blank?:boolean};
+ /** A sheet to write on by hand: taller lines, a box round every cell. */blank?:boolean;
+ /** A report of figures: the number of lines is not written beside a group, where it would read as one of its figures. */plainGroups?:boolean;
+ /** Columns added to every line of the Excel file only: what the paper says once in its box (the period, the department). */inFile?:[Bi,string][]};
 export type Option={value:string;label:string};
 export type Param={key:string;label:Bi;/** "month" = YYYY-MM, "date" = YYYY-MM-DD, both start at today in the hospital's time zone. */kind:"choice"|"month"|"date";
  /** For "choice": the first one is taken first. */options?:(c:{lang:Lang;signal?:AbortSignal})=>Promise<Option[]>|Option[]};

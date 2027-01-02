@@ -35,7 +35,7 @@ final class DirectorMessagesPgTest {
   },new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),()->0.5),new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),1000,1000,1000,(a,b,c)->{throw new AssertionError("no outside address is looked up");});
  private final DirectorGovernance gov=new DirectorGovernance(store,jdbc,json,m37,m37,"Africa/Douala");
  private OperationWorkflow.Actor as(UUID who,String...p){return new OperationWorkflow.Actor(who,cell,fac,Set.of(p));}
- private OperationWorkflow.Actor dir(){return as(director,"gov:read","gov:actions_manage","gov:budget_manage","m21:approve","m22:disposal_approve","m37:inbox");}
+ private OperationWorkflow.Actor dir(){return as(director,"gov:director","gov:read","gov:actions_manage","gov:budget_manage","m21:approve","m22:disposal_approve","m37:inbox");}
  private static Map<String,Object> m(Object...kv){Map<String,Object> x=new HashMap<>();for(int i=0;i<kv.length;i+=2)x.put((String)kv[i],kv[i+1]);return x;}
  private static void denied(String code,Runnable r){assertEquals(code,assertThrows(WorkflowViolation.class,r::run).getMessage());}
  private JdbcTemplate admin(){
@@ -144,8 +144,8 @@ final class DirectorMessagesPgTest {
   assertEquals(2,titles(second).size(),"named and ended");
   assertNotNull(gov.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",nurse.toString(),"startsOn",today(0),"endsOn",today(9))).get("id"),"an ended one no longer counts");
  }
- /** Naming gives no rights. The administrators are asked to give the job for the dates, on the page of that person, and to end it when it ends early. */
- @Test void theAdministratorsAreAskedToGiveAndToEndTheJob(){
+ /** The administrators are told of the earlier naming and of its early end, on the page of that person. */
+ @Test void theAdministratorsAreToldOfTheEarlierNaming(){
   ready();UUID it=UUID.randomUUID();staff(it,"JOB_IT_ADMINISTRATOR");staff(second,"JOB_DOCTOR");
   UUID cmd=UUID.randomUUID();var named=m("commandId",cmd,"delegateId",second.toString(),"startsOn",today(0),"endsOn",today(3));
   UUID id=UUID.fromString((String)gov.delegate(dir(),named).get("id"));gov.delegate(dir(),named);
@@ -154,10 +154,19 @@ final class DirectorMessagesPgTest {
   var inbox=m37.inbox(as(it,"m37:inbox"),null,null,50);
   assertEquals(1,inbox.size(),"once, also after a retry");
   assertEquals("/workforce/access/workforce-accounts?record="+second,inbox.getFirst().get("deep_link"));
-  assertTrue(String.valueOf(inbox.getFirst().get("title")).startsWith("Give the director's job until "));
+  assertTrue(String.valueOf(inbox.getFirst().get("title")).startsWith("An acting director is named until "));
   gov.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",1));
   m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
   assertEquals(2,m37.inbox(as(it,"m37:inbox"),null,null,50).size());
+ }
+ /** A message to the hospital director also reaches whoever stands in, once, and nobody else. */
+ @Test void whoStandsInReceivesWhatIsForTheDirector(){
+  ready();UUID standIn=UUID.randomUUID(),other=UUID.randomUUID();
+  staff(director,"JOB_HOSPITAL_DIRECTOR");staff(standIn,"JOB_STAND_IN_DIRECTOR");staff(other,"JOB_DOCTOR");
+  m37.tellManagement(as(second,"m37:inbox"),"GOV",UUID.randomUUID(),"Synthetic request","Synthetic");
+  m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
+  assertEquals(1,m37.inbox(as(standIn,"m37:inbox"),null,null,50).size());
+  assertEquals(0,m37.inbox(as(other,"m37:inbox"),null,null,50).size());
  }
  @Test void theAccountIsReadByItsOwnRightAndAddedUpPerCurrency(){
   ready();

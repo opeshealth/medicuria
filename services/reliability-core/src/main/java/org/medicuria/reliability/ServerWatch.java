@@ -16,7 +16,7 @@ import org.medicuria.reliability.domain.Domain.Perm;
 
 /**
  * Tells the administrator before the server stops, without anybody looking at the Health screen: a service that no longer answers, a disk that
- * fills up, database connections that run out, a certificate near its end, and a backup that is late. One notice per subject and day, through
+ * fills up, database connections that run out, a certificate near its end, a backup that is late, failed or cannot be seen, and a copy that is not made. One notice per subject and day, through
  * the same channel as a failed backup (BackupAlerts). It only reads; it restarts and deletes nothing. A figure that cannot be read gives no
  * notice. The limits are facility settings.
  */
@@ -56,9 +56,14 @@ public class ServerWatch {
    found.addAll(certificate(certificate,now,FacilitySettings.number(settings,"certificate_warn_days")));
    found.addAll(connections(watcher,FacilitySettings.number(settings,"saturation_warn_pct")));
    if(FacilitySettings.number(settings,"backup_auto_enabled")==1)found.addAll(lateBackups(watcher,now,FacilitySettings.number(settings,"backup_full_interval_hours"),FacilitySettings.number(settings,"backup_late_after_hours")));
-   found.addAll(nightly(newestNightlySet(),now,FacilitySettings.number(settings,"nightly_backup_max_age_hours")));
+   found.addAll(copies(watcher));
    Map<String,String> server=serverStatus();
-   if(FacilitySettings.number(settings,"nightly_backup_max_age_hours")!=0)found.addAll(outsideCopy(server.get("outside-copy")));
+   long maxAge=FacilitySettings.number(settings,"nightly_backup_max_age_hours");
+   if(maxAge!=0&&destinations.looksForNightly()){
+    found.addAll(nightly(newestNightlySet(),now,maxAge));
+    found.addAll(lastNight(server.get("last-result")));
+    found.addAll(outsideCopy(server.get("outside-copy")));
+   }
    found.addAll(publicCertificate(server.get("public-certificate-ends"),now,FacilitySettings.number(settings,"certificate_warn_days")));
    sent+=tell(s.facility(),found,LocalDate.ofInstant(now,ZoneOffset.UTC));
   }
@@ -133,14 +138,42 @@ public class ServerWatch {
   return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: none for more than "+(intervalHours+graceHours)+" hours / Sauvegardes automatiques en retard : aucune depuis plus de "+(intervalHours+graceHours)+" heures"));
  }
 
- /** Time of the newest nightly set; EPOCH when there is none, null when the folder cannot be read. */
+ /** The places the hospital switched on for copies of the automatic backups: one that is not there, or that refuses a backup, was told to nobody. */
+ List<Finding> copies(Actor a){
+  List<Finding> out=new ArrayList<>();
+  for(var r:db.scoped(a,()->db.rows("SELECT c.destination_key,EXISTS(SELECT 1 FROM medicuria_reliability.backup_copies f JOIN medicuria_reliability.backups b ON b.id=f.backup_id "+
+    "WHERE f.destination_key=c.destination_key AND f.outcome='FAILED' AND b.status<>'VERIFICATION_FAILED' AND b.retention_until>now() AND NOT EXISTS(SELECT 1 FROM medicuria_reliability.backup_copies g WHERE g.backup_id=f.backup_id AND g.destination_key=f.destination_key "+
+    "AND g.outcome IN ('COPIED','PRESENT'))) AS failed FROM medicuria_reliability.backup_destination_choices c WHERE c.enabled ORDER BY c.destination_key"))){
+   String key=(String)r.get("destinationKey");
+   var place=destinations.destinations.stream().filter(d->d.key().equals(key)).findFirst().orElse(null);
+   out.addAll(copyPlace(key,place==null?"":place.kind(),place!=null&&BackupDestinations.connected(place),Boolean.TRUE.equals(r.get("failed"))));
+  }
+  return out;
+ }
+ static List<Finding> copyPlace(String key,String kind,boolean connected,boolean failed){
+  if(connected&&!failed)return List.of();
+  String[] where=switch(kind){case "LOCAL_DISK"->new String[]{"on the server disk","sur le disque du serveur"};case "NETWORK_SHARE"->new String[]{"on the hospital network","sur le réseau de l'hôpital"};
+   case "OFFSITE"->new String[]{"outside the hospital","hors de l'hôpital"};default->new String[]{"chosen for copies","choisi pour les copies"};};
+  return List.of(new Finding("copy-"+key,connected
+   ?"A backup was not copied to the place "+where[0]+"; is it full? / Une sauvegarde n'a pas été copiée vers l'emplacement "+where[1]+" ; est-il plein ?"
+   :"No backup is copied to the place "+where[0]+": not connected / Aucune copie vers l'emplacement "+where[1]+" : non connecté"));
+ }
+
+ /** Time of the newest nightly set; EPOCH when there is none, null when it cannot be seen. */
  Instant newestNightlySet(){var set=destinations.newestNightlySet();return set==null?null:set.at();}
- /** A finding when there is no new nightly backup within the allowed hours. Zero hours switches this off. */
+ /** A finding when there is no new nightly backup within the allowed hours, or when it cannot be seen: then a failed one would stay unknown. Zero hours switches this off. */
  static List<Finding> nightly(Instant newest,Instant now,long maxAgeHours){
-  if(maxAgeHours==0||newest==null||newest.isAfter(now.minus(Duration.ofHours(maxAgeHours))))return List.of();
+  if(maxAgeHours==0)return List.of();
+  if(newest==null)return List.of(new Finding("nightly-unseen","The platform cannot see the nightly backup of the server; a failure would stay unknown / La plateforme ne voit pas la sauvegarde de nuit du serveur ; un échec resterait inconnu"));
+  if(newest.isAfter(now.minus(Duration.ofHours(maxAgeHours))))return List.of();
   return List.of(new Finding("nightly-set",newest.equals(Instant.EPOCH)
    ?"No nightly backup was found on the server / Aucune sauvegarde de nuit trouvée sur le serveur"
    :"No new nightly backup for more than "+maxAgeHours+" hours / Aucune nouvelle sauvegarde de nuit depuis plus de "+maxAgeHours+" heures"));
+ }
+
+ /** The last run of the nightly backup failed: told the same morning, not only when the newest good set is too old. */
+ static List<Finding> lastNight(String result){
+  return "FAILED".equals(result)?List.of(new Finding("nightly-failed","The last nightly backup of the server failed; see the backup log / La dernière sauvegarde de nuit du serveur a échoué ; voir le journal des sauvegardes")):List.of();
  }
 
  Map<String,String> serverStatus(){return destinations.serverStatus();}

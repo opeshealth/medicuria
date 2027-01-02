@@ -62,3 +62,8 @@ def test_every_insert_has_as_many_values_as_columns():
                 if len(cols)!=len(vals): wrong.append(f'{f.relative_to(ROOT).as_posix()}:{t.count(chr(10),0,m.start())+1}: {len(cols)} columns, {len(vals)} values ({kind})')
     assert n>900,f"only {n} inserts were found: the reader no longer understands the code"
     assert not wrong,"\n".join(wrong)
+
+
+if __name__ == "__main__":
+    test_every_insert_has_as_many_values_as_columns()
+    print("PASS every INSERT has as many values as columns")

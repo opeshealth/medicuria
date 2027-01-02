@@ -192,7 +192,9 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const r=await bff("beds","POST","death-confirmations",{idempotencyKey:cmd,body:{commandId:cmd,patientId:p,encounterId:e,identityConfirmed:true,examined:true,noSignsOfLife:true,
     causeDirect:(v.cause??"").replace(/\s+/g," ").trim().slice(0,500),manner:(v.manner??"").toUpperCase(),familyTold:v.family==="1",witnessName:(v.witness??"").replace(/\s+/g," ").trim().slice(0,160),sentToMortuary:v.mortuary==="1",belongingsListed:false}});
    if(!r.ok)return r.status===403?tr(l,["Only a doctor certifies a death. Use Report a death to the doctor.","Seul un médecin constate un décès. Utilisez Signaler un décès au médecin."]):unsaved(r);
-   return propose("DECEASED",x=>(x.time??"")+" · "+(x.cause??""))(v);};
+   // The death is signed from here on: a stay whose outcome is refused must not read as a death that was not saved.
+   const why=await propose("DECEASED",x=>(x.time??"")+" · "+(x.cause??""))(v);
+   return why===null?null:tr(l,["The death is signed. How the stay ended was not recorded: ","Le décès est signé. L’issue du séjour n’a pas été enregistrée : "])+why;};
   if(k==="dcok")return async v=>{
    // The follow-up written in the plan is read before the stay ends, then left for the reception, which books it.
    const [o,dp]=await Promise.all([bff<{outcome?:string;status?:string}>("beds","GET","outcome/"+e),bff<{plan?:{followUp?:string;awaitedResults?:string}|null}>("beds","GET","discharge-plan/"+e)]);
@@ -549,6 +551,8 @@ const LEFT_LABEL:Record<string,[string,string]>={ABSCONDED:["Left without tellin
  *  adt/outcomes-confirmed/{days} (bed:read). A setting that cannot be read falls back to the install default. */
 function useLeft(on:boolean):StayRead{
  const [rows,setRows]=useState<StayRead>(null);
+ // Read again on the common beat: a stay that was just authorised moves from the first card to this one. A lost answer keeps the rows.
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(k=>k+1),on&&rows!==null);
  useEffect(()=>{
   if(!on)return;let live=true;
   void bff<{leftListDays?:number}>("beds","GET","ward-list-settings").then(s=>{
@@ -556,11 +560,11 @@ function useLeft(on:boolean):StayRead{
   if(!live)return;
   return bff<{items:{patientId:string;encounterId:string;outcome:string;confirmedAt:string}[]}>("beds","GET","outcomes-confirmed/"+d).then(r=>{
    if(!live)return;
-   if(!r.ok){setRows(r.status===401||r.status===403?"denied":"unavailable");return;}
+   if(!r.ok){const why=r.status===401||r.status===403?"denied":"unavailable";setRows(old=>why==="unavailable"&&Array.isArray(old)?old:why);return;}
    setRows(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId))?r.data.items.map(x=>({patientId:x.patientId,encounterId:x.encounterId,label:LEFT_LABEL[x.outcome]??[x.outcome,x.outcome],at:x.confirmedAt??null})):"unavailable");
   });});
   return()=>{live=false;};
- },[on]);
+ },[on,turn]);
  return rows;
 }
 const OUTCOME_LABEL:Record<string,[string,string]>={ABSCONDED:["Left without telling anyone, to confirm","Parti sans prévenir, à confirmer"],TRANSFERRED_OUT:["Sent to another hospital, to confirm","Transféré vers un autre hôpital, à confirmer"],DISCHARGED:["Discharge to authorise","Sortie à autoriser"],LEFT_AGAINST_ADVICE:["Left against advice, to confirm","Sortie contre avis, à confirmer"],DECEASED:["Death, to confirm","Décès, à confirmer"],ADMISSION_CANCELLED:["Admission cancelled, to confirm","Admission annulée, à confirmer"]};
@@ -853,9 +857,9 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     const rows=vitalRows(found,facilityZone());
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="meds"){
-    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean}|null}[]}>("GET","mar/"+p);
+    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean;enteredInError?:boolean}|null}[]}>("GET","mar/"+p);
     if(!r.ok){return fail(r.status);}
-    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):word(l,DOSE_WORD,d.status),""]);
+    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?.enteredInError?tr(l,["Recorded in error","Enregistrée par erreur"]):d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):word(l,DOSE_WORD,d.status),""]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="move"){
     // Longitudinal ADT summary: the requested destination ward (named from the occupancy read) and whether the receiving side accepted.

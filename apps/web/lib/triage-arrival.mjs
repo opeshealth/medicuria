@@ -23,7 +23,8 @@ export async function writeArrival(request,options={}){
  const scope=await admission(request,{...options,capability:"triage:intake"});
  if(scope.error)return scope.error;
  const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+cmd.patientId+"/cases/"+cmd.caseId+"/intake",scope.staff.bearer,scope.fetcher,
-  {method:"POST",body:{commandId:cmd.commandId,expectedRevision:0},maxBytes:1024,acceptStatus:[200,201],passthroughStatuses:[409,422]});
+  {method:"POST",body:{commandId:cmd.commandId,expectedRevision:0},maxBytes:1024,acceptStatus:[200,201],passthroughStatuses:[409,422],refusalCodes:["patient_deceased"]});
+ if(r.code)return reject(r.status,r.code);
  if(r.status===409||r.status===422)return reject(r.status,"arrival_refused");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"arrival_unavailable");
  return ok({caseId:cmd.caseId,replay:r.body.replay===true});

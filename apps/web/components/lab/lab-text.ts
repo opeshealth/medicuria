@@ -83,7 +83,7 @@ analyzer:"Analyser (optional)",noAnalyzer:"No analyser (manual result)",analyzer
  readbackHint:"Scan the label with the barcode scanner, or type the number printed on it. The laboratory service checks it against this specimen.",
  containerHint:"Name the container you actually used, as written on it.",
  receiver:"Clinician who received the result",needReceiver:"Choose the clinician who received the result.",receiverUnavailable:"The staff list could not be read, so the person reached cannot be named. Record the attempt with another outcome, or try again.",loadingStaff:"Loading the staff list…",
- errors:{payment_required:"Waiting for payment: send the patient to the cashier.",payment_price_missing:"Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.",
+ errors:{validator_job_required:"Your job is not one of the jobs this hospital lets validate and release laboratory results. They are picked in the laboratory settings.",validator_jobs_without_holder:"Nobody in the hospital holds any of the ticked jobs now, so nobody could validate a result. Give somebody one of these jobs first, or tick a job that somebody holds.",self_grant_refused:"This change would let you validate results yourself. Another person must make it.",payment_required:"Waiting for payment: send the patient to the cashier.",payment_price_missing:"Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.",
   // Refusals met on an ordinary day: said in words, never as a support code.
   invalid_observed_time:"The measuring time cannot be in the future. Correct “Measured at” and send again.",
   separation_of_duties:"You did the step before this one, so another person must do this one. Nothing was saved.",
@@ -198,7 +198,7 @@ analyzer:"Analyseur (facultatif)",noAnalyzer:"Aucun analyseur (résultat manuel)
  readbackHint:"Scannez l’étiquette avec le lecteur de code-barres, ou saisissez le numéro imprimé. Le service du laboratoire le compare à cet échantillon.",
  containerHint:"Indiquez le contenant réellement utilisé, tel qu’il est inscrit dessus.",
  receiver:"Clinicien ayant reçu le résultat",needReceiver:"Choisissez le clinicien qui a reçu le résultat.",receiverUnavailable:"La liste du personnel n’a pas pu être lue : la personne jointe ne peut pas être nommée. Enregistrez la tentative avec un autre résultat, ou réessayez.",loadingStaff:"Chargement de la liste du personnel…",
- errors:{payment_required:"En attente du paiement : envoyez le patient à la caisse.",payment_price_missing:"En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse.",
+ errors:{validator_job_required:"Votre poste ne fait pas partie des postes que cet hôpital autorise à valider et à libérer les résultats de laboratoire. Ils se choisissent dans les paramètres du laboratoire.",validator_jobs_without_holder:"Personne dans l’hôpital n’occupe actuellement un des postes cochés : personne ne pourrait valider un résultat. Attribuez d’abord un de ces postes, ou cochez un poste occupé.",self_grant_refused:"Ce changement vous permettrait de valider vous-même des résultats. Une autre personne doit le faire.",payment_required:"En attente du paiement : envoyez le patient à la caisse.",payment_price_missing:"En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse.",
   // Refusals met on an ordinary day: said in words, never as a support code.
   invalid_observed_time:"L’heure de la mesure ne peut pas être dans le futur. Corrigez « Mesuré à » et renvoyez.",
   separation_of_duties:"Vous avez fait l’étape précédente : une autre personne doit faire celle-ci. Rien n’a été enregistré.",
@@ -252,7 +252,4 @@ export function plainCode(code:string,lang:Lang="en"):string{
  if(!/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)&&!/^[A-Z]{7,}$/.test(code))return code;
  return stateLabel(code,lang);
 }
-/** Staff type a reason in words; the record keeps the same words as a code. */
-export const asCode=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
-export const labStatus=(t:LabText,lang:Lang,code:unknown)=>typeof code==="string"&&t.statuses[code]||stateLabel(code,lang);
-export const labFlag=(t:LabText,lang:Lang,code:unknown)=>typeof code==="string"&&t.flags[code]||stateLabel(code,lang);
+/** Staff type a reason in words; the record keeps the same 

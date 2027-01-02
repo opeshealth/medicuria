@@ -257,7 +257,7 @@ function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
 
 /** Samples sent to outside laboratories, and the list of those laboratories. */
 export function SentOutTests(){
- const may=useLabRights();
+ const may=useLabRights(true);
  const {lang,post,busy,confirm,t:lt,notSavedText}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";

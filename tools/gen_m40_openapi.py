@@ -110,8 +110,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         desc += (" `status` is WAITING, RUNNING, DONE (with `backupId`) or FAILED (with `failure`, and `reasonEn` and `reasonFr` in words). "
                  "A run cut off by a restart of the service is FAILED with `failure` interrupted.")
     if op == "destinationList":
-        desc += (" `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (its folder cannot be read), `set` and `at` of the newest one, "
-                 "and `outsideCopy` OK, FAILED, NONE, NOT_WANTED or null when nothing was written down.")
+        desc += (" `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (neither its status nor its folder can be read), `set` and `at` of the newest one, "
+                 "`outsideCopy` OK, FAILED, NONE or NOT_WANTED, `lastResult` OK or FAILED and `lastAttemptAt` of the last run. Each of the last three is null when nothing was written down.")
     if op == "destinationChoose":
         desc += " `reason` (5 to 300 characters) is kept in the audit record and is compulsory when a place is switched off (422 reason_required without it)."
     if op == "recoveryAbort":

@@ -2,6 +2,7 @@
  "about": "Sub-headings of the settings of a module on the settings page. A setting stands under the first topic whose words are found in its key; one without a topic stands last, under Other rules. tools/build_facility_settings.py writes the topic into each setting.",
  "topics": {
   "M19": [
+   {"en": "Counter sales", "fr": "Ventes au comptoir", "match": "^counter_sale"},
    {"en": "Who may pay, bank and lock the month", "fr": "Qui peut payer, verser en banque et verrouiller le mois", "match": "^(supplier_bill_payer|supplier_bill_payer_separate|cash_banking_by|month_lock_by|month_lock_second_person)$"},
    {"en": "Second person for money decisions", "fr": "Seconde personne pour les décisions d’argent", "match": "^(refund|invoice_cancellation|transfer_check|credit_exemption|dispute|supplier_bill)_needs_second_person$"},
    {"en": "Currencies, prices and discounts", "fr": "Devises, prix et remises", "match": "^currenc|tariff|charge-codes|tax-rates|tender|^price|_price$|discount|director_fee|cash_denominations"},
@@ -68,7 +69,7 @@
    {"en": "Critical results", "fr": "Résultats critiques", "match": "critical|CRITICAL|ESCALATION"},
    {"en": "Samples and orders", "fr": "Échantillons et demandes", "match": "REJECTION|labAutoAccept|payment_before|samePersonMayReceive|Turnaround|paperRequest"},
    {"en": "Tests and reference values", "fr": "Analyses et valeurs de référence", "match": "REFERENCE|TEST$|retire|emptyResult"},
-   {"en": "Validation and quality control", "fr": "Validation et contrôle de qualité", "match": "Release|Validat|qcStop|QcFailed|analyser|managerMay|outsideLab"},
+   {"en": "Validation and quality control", "fr": "Validation et contrôle de qualité", "match": "Release|Validat|validatorJobs|qcStop|QcFailed|analyser|managerMay|outsideLab"},
    {"en": "What the laboratory pages show", "fr": "Ce que montrent les pages du laboratoire", "match": "show|settingsVisible|stockRequests|reagent"}
   ],
   "M15": [
@@ -95,6 +96,7 @@
    {"en": "Sign-in and screen lock", "fr": "Connexion et verrouillage", "match": "signin|screenLock|session"},
    {"en": "Recovery codes", "fr": "Codes de récupération", "match": "recovery"},
    {"en": "Emergency access", "fr": "Accès d’urgence", "match": "mergency"},
+   {"en": "Who stands in for the director", "fr": "Qui remplace le directeur", "match": "directorStandIn"},
    {"en": "Accounts, jobs and rights", "fr": "Comptes, postes et droits", "match": "staff|role|authority|accessReview|settings_second|adminSettings"}
   ],
   "M04": [
@@ -114,6 +116,7 @@
    {"en": "Templates and keeping of documents", "fr": "Modèles et conservation des documents", "match": "template|retention|usual|Titles|print|document_store|admin_"}
   ],
   "M13": [
+   {"en": "Counter sale", "fr": "Vente au comptoir", "match": "counterSale"},
    {"en": "Opening stock from Excel", "fr": "Stock d’ouverture depuis Excel", "match": "openingStock"},
    {"en": "Who does two steps alone", "fr": "Qui fait deux étapes seul", "match": "secondPerson|handover"},
    {"en": "Stock, expiry and returns", "fr": "Stock, péremption et retours", "match": "m13\\.stock|quarantinePlaces|returnDefault"},

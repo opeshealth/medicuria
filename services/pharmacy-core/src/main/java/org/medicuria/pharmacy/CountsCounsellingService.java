@@ -101,7 +101,7 @@ public class CountsCounsellingService {
  }
 
  public List<Map<String,Object>> counts(Actor a){
-  a.require(Perm.READ);
+  people.readsAll(a,SecondPersonService.STOCK,Perm.READ);
   return db.scoped(a,()->{
    List<Map<String,Object>> out=db.rows("SELECT c.count_id,c.product_code,c.scope_label,c.status,c.started_by,c.started_at,c.submitted_by,c.submitted_at,c.decided_by,c.decided_at,"+
     "(SELECT count(*) FROM "+S+"stock_count_lines l WHERE l.cell_id=c.cell_id AND l.facility_id=c.facility_id AND l.count_id=c.count_id) AS line_count,"+
@@ -112,7 +112,7 @@ public class CountsCounsellingService {
  }
 
  public Map<String,Object> count(Actor a,UUID id){
-  a.require(Perm.READ);
+  people.readsAll(a,SecondPersonService.STOCK,Perm.READ);
   return db.scoped(a,()->{
    Map<String,Object> head=db.one("SELECT count_id,product_code,scope_label,status,started_by,started_at,submitted_by,submitted_at,decided_by,decided_at,decision_note FROM "+S+"stock_counts WHERE count_id=?",id);
    boolean counting="COUNTING".equals(head.get("status"));
@@ -195,7 +195,7 @@ public class CountsCounsellingService {
  }
 
  public Reply decideCount(Actor a,UUID key,UUID id,DecideCount b){
-  a.require(Perm.STOCK_APPROVE);
+  people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
   var ask=people.ask(a,SecondPersonService.STOCK);
   return db.command(a,key,"count.decide",List.of(id,b),()->{

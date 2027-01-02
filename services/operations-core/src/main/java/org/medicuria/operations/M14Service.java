@@ -144,6 +144,12 @@ public final class M14Service {
   return !now.isEmpty()?now:jdbc.queryForList("SELECT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND ?=ANY(permissions) AND valid_until>clock_timestamp()",
    UUID.class,a.cell(),a.facility(),right);
  }
+ /** The same for several rights, each on its own: an emergency at night reaches all anaesthetists when none is on shift, although a theatre nurse is. */
+ List<UUID> onShiftOrAll(Actor a,String... rights){
+  List<UUID> people=new ArrayList<>();
+  for(String right:rights)people.addAll(onShiftOrAll(a,right));
+  return people;
+ }
  /** The people of one case: its surgeon, the named team and who confirmed it ready. On shift or not, they must learn of a recall. */
  List<UUID> caseTeam(Actor a,UUID caseId){
   return jdbc.queryForList("SELECT surgeon_id FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND case_id=? "+
@@ -289,7 +295,9 @@ public final class M14Service {
    audit(a,b.get("commandId"),id,null,"CASE_PROPOSED",null,"PROPOSED",1L,req);
    // Drawn: "New booking" to the theatre nurse and the anaesthetist; the surgeon is told too when somebody else booked.
    boolean emergency="EMERGENCY".equals(pri);
-   tell(a,caseTeamAnd(a,id,"m14:intraop","m14:anaesthesia"),emergency?"EMERGENCY theatre booking / Programmation en URGENCE":"New theatre booking / Nouvelle programmation au bloc",
+   List<UUID> people=caseTeamAnd(a,id,"m14:intraop","m14:anaesthesia");
+   if(emergency)people.addAll(onShiftOrAll(a,"m14:intraop","m14:anaesthesia"));
+   tell(a,people,emergency?"EMERGENCY theatre booking / Programmation en URGENCE":"New theatre booking / Nouvelle programmation au bloc",
     "Open the theatre schedule and give it a room and a time. / Ouvrez le programme opératoire et donnez une salle et une heure.");
    return Map.of("caseId",id.toString(),"state","PROPOSED","version",1L);
   });

@@ -5,6 +5,7 @@
  */
 import type {Bi,Lang} from "../stores/opening-stock/opening-stock-words";
 import {FILE_ERRORS as STORE_FILE_ERRORS,pick} from "../stores/opening-stock/opening-stock-words";
+import {JOB_WORDS} from "../../lib/facility-configuration/job-words";
 
 export const MEDICINES_LIST_PAGE="/workforce/clinical-content/formulary-editor";
 /** What is wrong with one line of the file. */
@@ -77,7 +78,6 @@ export const WORDS={
   firstShown:(shown:number,all:number)=>"The first "+number(shown,"en")+" of "+number(all,"en")+" lines are shown, those with an error first. The totals cover the whole file.",
   already:(state:string)=>state==="APPLIED"?"This same file was already applied. It cannot be applied twice.":"This same file was already sent in and waits for approval.",
   addFirst:"A medicine that is not on the approved list is never created from a file.",openList:"Open the medicines list",
-  noReason:"Before a file can be sent in, the pharmacy’s list of reasons for a receipt must name OPENING_STOCK (pharmacy settings, reasons for stock movements).",
   apply:"Apply to the pharmacy’s stock",send:"Send for approval",cancel:"Cancel",
   whoApplies:(jobs:string)=>"Another person applies it: "+jobs+".",controlledSecond:"The file holds a controlled medicine: a second person always applies it, and is written in the controlled medicines register with you.",
   oneMay:"It is applied as soon as you confirm.",
@@ -106,7 +106,6 @@ export const WORDS={
   firstShown:(shown:number,all:number)=>"Les "+number(shown,"fr")+" premières lignes sur "+number(all,"fr")+" sont affichées, celles en erreur d’abord. Les totaux couvrent tout le fichier.",
   already:(state:string)=>state==="APPLIED"?"Ce même fichier a déjà été appliqué. Il ne peut pas l’être deux fois.":"Ce même fichier a déjà été envoyé et attend son approbation.",
   addFirst:"Un médicament absent de la liste approuvée n’est jamais créé à partir d’un fichier.",openList:"Ouvrir la liste des médicaments",
-  noReason:"Avant l’envoi d’un fichier, la liste des motifs de réception de la pharmacie doit contenir OPENING_STOCK (réglages de la pharmacie, motifs des mouvements de stock).",
   apply:"Appliquer au stock de la pharmacie",send:"Envoyer pour approbation",cancel:"Annuler",
   whoApplies:(jobs:string)=>"Une autre personne l’applique : "+jobs+".",controlledSecond:"Le fichier contient un médicament contrôlé : une seconde personne l’applique toujours, et elle est inscrite avec vous au registre des médicaments contrôlés.",
   oneMay:"Il est appliqué dès que vous confirmez.",
@@ -131,7 +130,7 @@ export function fileError(code:string,l:Lang):string{const b=FILE_ERRORS[code];r
 export function lineErrors(codes:unknown,l:Lang):string[]{return Array.isArray(codes)?codes.map(c=>{const b=LINE_ERRORS[String(c)];return b?pick(b,l):String(c);}):[];}
 /** "the head pharmacist or the hospital director". */
 export function jobsText(jobs:unknown,l:Lang):string{
- const names=(Array.isArray(jobs)?jobs:[]).map(j=>JOBS[String(j)]).filter(Boolean).map(b=>pick(b,l));
+ const names=(Array.isArray(jobs)?jobs:[]).map(j=>JOBS[String(j)]??JOB_WORDS[String(j)]).filter(Boolean).map(b=>pick(b,l));
  if(names.length<2)return names[0]??"";
  return names.slice(0,-1).join(", ")+(l==="fr"?" ou ":" or ")+names[names.length-1];
 }

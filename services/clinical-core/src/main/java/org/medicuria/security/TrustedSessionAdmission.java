@@ -8,12 +8,15 @@ import java.time.Instant;import java.util.*;
  */
 public final class TrustedSessionAdmission {
  public record VerifiedIdentity(String issuer,String audience,UUID actor,UUID tenant,UUID facility,
-                                Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked,ModulesOff modulesOff) {
+                                Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked,ModulesOff modulesOff,Set<String> jobs) {
+  public VerifiedIdentity(String issuer,String audience,UUID actor,UUID tenant,UUID facility,Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked,ModulesOff modulesOff){
+   this(issuer,audience,actor,tenant,facility,issuedAt,expiresAt,mfa,revoked,modulesOff,Set.of());
+  }
   public VerifiedIdentity(String issuer,String audience,UUID actor,UUID tenant,UUID facility,Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked){
    this(issuer,audience,actor,tenant,facility,issuedAt,expiresAt,mfa,revoked,ModulesOff.NONE);
   }
   public VerifiedIdentity {
-   Objects.requireNonNull(modulesOff);
+   Objects.requireNonNull(modulesOff);jobs=Set.copyOf(jobs);
    Objects.requireNonNull(issuer);Objects.requireNonNull(audience);Objects.requireNonNull(actor);
    Objects.requireNonNull(tenant);Objects.requireNonNull(facility);
    Objects.requireNonNull(issuedAt);Objects.requireNonNull(expiresAt);
@@ -59,7 +62,7 @@ public final class TrustedSessionAdmission {
    if(!(epochFence==privileges&&privileges instanceof FencedPrivilegeSource)&&!epochFence.current(c,serverNow))return Optional.empty();
    var grants=privileges.forVerifiedIdentity(c);
    if(grants==null||grants.isEmpty()||!grants.get().facilityActive()||!grants.get().shiftActive())return Optional.empty();
-   return Optional.of(new TrustedAccessContext(c.tenant(),c.facility(),c.actor(),c.modulesOff().left(grants.get().capabilities()),grants.get().patientIds()));
+   return Optional.of(new TrustedAccessContext(c.tenant(),c.facility(),c.actor(),c.modulesOff().left(grants.get().capabilities()),grants.get().patientIds(),c.jobs()));
   } catch(AdmissionUnavailable e){throw e;}
     // An inner fault says nothing about the session, so it is never turned into "not signed in".
     catch(RuntimeException e){throw new AdmissionUnavailable("admission",e);}

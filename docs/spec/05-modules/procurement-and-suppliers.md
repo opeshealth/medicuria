@@ -20,6 +20,7 @@ Handles purchase requests, approvals, orders, receipt and matching, and keeps th
 
 - A request comes from a department or from a low stock level. Quotations are compared.
 - Another person approves. The hospital can let the person who asked approve too (`requisition_approval_needs_second_person`, on), and let one person give both signatures (`two_signatures_need_second_person`, on). Two signatures above an amount is a setting (`two_signatures_above_minor`, off). It counts for supplier bills too.
+- The hospital picks the jobs that approve purchase requests (`purchase_decision_jobs`, `BY_RIGHT`: whoever holds the right, as before). The service and PostgreSQL (V1940) read it. Written, not checked.
 - The order goes to the supplier on paper. Goods are received, checked and matched with the order and the invoice.
 - The person who receives or matches confirms the papers. The records office can do it instead (`delivery_proof_by_records_office`, off).
 - A supplier is paid only after order, delivery and invoice match (`supplier_payment_needs_match`, on), and not by the person who asked for or received the goods (`supplier_payment_separate_people`, on).

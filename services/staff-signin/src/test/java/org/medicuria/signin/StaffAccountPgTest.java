@@ -306,6 +306,26 @@ class StaffAccountPgTest {
     assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, old, CredentialStore.Method.PASSWORD, "an older password".toCharArray(), true, now.plus(Duration.ofDays(400))).outcome());
   }
 
+  /** jobs=1 (staff_current_jobs_v1.sql): the approved jobs running now, one field more; without the question the line is as it was. */
+  @Test void theIssuerLearnsTheJobsOnlyWhenItAsks() throws Exception {
+    String[] n = nurse("job", "JOB_NURSE");
+    java.util.function.Supplier<String[]> asked = () -> ok(api.entitlements(new StaffAccountController.Form("Bearer issuer", Map.of("user_ref", List.of(n[1]), "jobs", List.of("1"))))).getBody().split("\\|", -1);
+    assertEquals(9, ok(entitlements(n[1])).getBody().split("\\|", -1).length, "an issuer that does not ask reads the line it knows");
+    assertEquals(10, asked.get().length); assertEquals("JOB_NURSE", asked.get()[9]);
+    String copy = "INSERT INTO medicuria_identity.staff_assignments(assignment_id,cell_id,facility_id,actor_id,profile_code,department,ward,department_head,starts_at,ends_at,requested_by,decided_by,decided_at,status) "
+        + "SELECT gen_random_uuid(),cell_id,facility_id,actor_id,?,department,ward,false,now()+?::interval,now()+?::interval,requested_by,decided_by,decided_at,'ACTIVE' FROM medicuria_identity.staff_assignments WHERE actor_id=? AND profile_code='JOB_NURSE'";
+    owner(copy, "JOB_CASHIER", "1 day", "2 days", UUID.fromString(n[1]));
+    assertEquals("JOB_NURSE", asked.get()[9], "a job that starts tomorrow is not held today");
+    owner(copy, "JOB_IT", "-1 day", "1 hour", UUID.fromString(n[1]));
+    assertEquals("JOB_IT,JOB_NURSE", asked.get()[9], "a job given for some days counts while it runs");
+    owner("UPDATE medicuria_identity.job_access SET active=false WHERE cell_id=? AND facility_id=? AND profile_code='JOB_IT'", cell, fac);
+    assertEquals("JOB_NURSE", asked.get()[9], "a job switched off is not held");
+    assertEquals("false", owner("SELECT has_function_privilege('public','medicuria_identity.staff_current_jobs(uuid,uuid,uuid)','EXECUTE')::text"));
+    owner("ALTER FUNCTION medicuria_identity.staff_current_jobs(uuid,uuid,uuid) RENAME TO staff_current_jobs_away");
+    try { assertEquals(9, asked.get().length, "an identity database without the function: the rights as before"); }
+    finally { owner("ALTER FUNCTION medicuria_identity.staff_current_jobs_away(uuid,uuid,uuid) RENAME TO staff_current_jobs"); }
+  }
+
   @Test void anotherJobIsGivenByTwoPeopleAndTakenAwayAtOnce() throws Exception {
     String[] n = nurse("job", "JOB_NURSE:head");
     assertTrue(ok(entitlements(n[1])).getBody().contains("m22:approve"), "department head");
@@ -741,5 +761,34 @@ class StaffAccountPgTest {
     var m = new HashMap<>(Map.of("actor_ref", who.toString(), "facility_id", fac.toString(), "command_id", UUID.randomUUID().toString(), "reason", "Décision de l'hôpital"));
     for (int i = 0; i < values.length; i += 2) m.put(values[i], values[i + 1]);
     return m;
+  }
+
+  /** director_stand_in_v1.sql over the pages: one naming, a repeat is the same record, and an early end closes the sign-ins first. */
+  @Test void aStandInForTheDirectorIsNamedOnceAndEndedWithTheirSignIns() throws Exception {
+    String[] n = nurse();
+    var fails = new java.util.concurrent.atomic.AtomicBoolean();
+    var standIns = new DirectorStandInController(() -> cell, lifecycle, new DirectorStandInController.SignIns() {
+      public String zone() { return "Africa/Douala"; }
+      public void end(UUID person, String why) { if (fails.get()) throw new IllegalStateException("synthetic"); ended.add(person); }
+    });
+    String today = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala")).toString();
+    String[] naming = {"person_id", n[1], "starts_on", today, "ends_on", today, "decision", "LEAVE", "decision", "PURCHASES", "reason", "Synthetic absence"};
+    UUID cmd = UUID.randomUUID();
+    var first = standIns.name(form(maker, cmd, naming));
+    assertEquals(201, first.getStatusCode().value(), first.getBody());
+    assertEquals(field(first, "id"), field(standIns.name(form(maker, cmd, naming)), "id"));
+    refusal(409, "stand_in_overlap", standIns.name(form(maker, UUID.randomUUID(), naming)));
+    refusal(422, "stand_in_period", standIns.name(form(maker, UUID.randomUUID(), "person_id", n[1], "starts_on", "soon", "ends_on", today, "decision", "STOCK", "reason", "Synthetic absence")));
+    refusal(403, "authority_denied", standIns.name(form(UUID.fromString(n[1]), UUID.randomUUID(), naming)));
+    assertEquals("ACTIVE", field(ok(standIns.page(form(maker, UUID.randomUUID()))), "state"));
+    UUID id = UUID.fromString(field(first, "id"));
+    // the sign-ins could not be ended: nothing was ended, and the same press repairs it
+    fails.set(true); UUID stop = UUID.randomUUID();
+    assertTrue(standIns.end(form(maker, stop, "version", "1"), id).getStatusCode().value() >= 500);
+    assertEquals("ACTIVE", field(ok(standIns.page(form(maker, UUID.randomUUID()))), "state"));
+    fails.set(false); ended.clear();
+    assertEquals("ENDED", field(ok(standIns.end(form(maker, stop, "version", "1"), id)), "state"));
+    assertEquals(List.of(UUID.fromString(n[1])), ended);
+    assertEquals(1, Integer.parseInt(owner("SELECT count(*) FROM medicuria_identity.director_stand_ins WHERE cell_id=?", cell)));
   }
 }

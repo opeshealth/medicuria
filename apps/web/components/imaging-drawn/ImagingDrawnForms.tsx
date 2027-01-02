@@ -29,7 +29,7 @@ import {formatMinor as amountWords} from "../../lib/billing-and-cashier/format";
 import {currencyNameNow,takeBillingSettings} from "../../lib/currency-words";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
-import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
+import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers,type ScanFacts} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import {EXAM_TYPES,modalityWord,type ImagingText} from "./imaging-drawn-text";
 import {MoreDetails} from "../lab/MoreDetails";
@@ -153,7 +153,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
  </form>;
 }
 /** The safety questions, asked again when the patient is here. "Ask the radiologist" holds the patient: nobody scans before the answer. */
-export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,onDone}:{requestId:string;patientId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
+export function SafetyQuestionsForm({requestId,patientId,scan,expectedVersion,lang,t,onDone}:{requestId:string;patientId:string;/** The kind of scan, and why the doctor let it go ahead. */scan?:ScanFacts;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const known=usePatientAllergyStatus(patientId,lang),[medicines,setMedicines]=useState("");
  const post=useImagingPost(),[a,setA]=useState<SafetyAnswers>(NO_ANSWERS),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const fr=lang==="fr",no=["No",fr?"Non":"No"],yes=["Yes",fr?"Oui":"Yes"];
@@ -167,8 +167,8 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   ["goAhead",fr?"L’examen peut-il se faire ?":"Can the examination go ahead?",[["YES",fr?"Oui":"Yes"],["ASK",fr?"Demander au radiologue":"Ask the radiologist"]]]];
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
-  const body=arrivalAnswers(a,expectedVersion);
-  if(!body){setNotice({kind:"err",text:fr?"Répondez à chaque question. En cas d’allergie, écrivez pourquoi c’est sans danger ou demandez au radiologue.":"Answer every question. With an allergy, write why it is safe or ask the radiologist."});return;}
+  const body=arrivalAnswers(a,expectedVersion,scan);
+  if(!body){setNotice({kind:"err",text:fr?"Répondez à chaque question. En cas d’allergie ou de grossesse possible, écrivez pourquoi l’examen peut se faire ou demandez au radiologue.":"Answer every question. With an allergy or a possible pregnancy, write why the examination may go ahead or ask the radiologist."});return;}
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/arrival-screening",body);
   setBusy(false);
@@ -185,7 +185,7 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   {questions.map(([k,label,options])=><Field key={k} label={label}><select className={fcss.input} value={a[k]} onChange={e=>setA({...a,[k]:e.target.value})} required>
    <option value="">{fr?"Choisir":"Choose"}</option>{options.map(([v,w])=><option key={v} value={v}>{w}</option>)}</select></Field>)}
   {a.drugs==="Yes"&&<Field label={fr?"À quel médicament ?":"Which medicine?"} hint={fr?"Séparez plusieurs noms par une virgule. Ils vont dans le dossier d’allergies.":"Separate several names with a comma. They go to the allergy record."}><input className={fcss.input} value={medicines} maxLength={300} onChange={e=>setMedicines(e.target.value)}/></Field>}
-  <Field label={fr?"Note (en cas d’allergie, pourquoi c’est sans danger)":"Note (with an allergy, why it is safe)"}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
+  <Field label={fr?"Note (en cas d’allergie ou de grossesse possible, pourquoi l’examen peut se faire)":"Note (with an allergy or a possible pregnancy, why the examination may go ahead)"} hint={scan?.doctorReason?(fr?"Motif écrit par le médecin : ":"Reason written by the doctor: ")+scan.doctorReason:undefined}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{fr?"Enregistrer les réponses":"Save the answers"}</button>
  </form>;

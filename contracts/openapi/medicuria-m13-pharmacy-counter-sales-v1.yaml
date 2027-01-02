@@ -1,0 +1,268 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy counter sales
+  version: 1.0.0
+  description: >
+    Sale of a medicine without a prescription to a person who is not a patient. The pharmacy writes the sale and hands over; billing (M19) makes the bill
+    and the cashier takes the money. Amounts are billing's own, passed on in this answer and never stored here; billing.reached false means that billing
+    did not answer now. Who sells and who marks are picks of jobs (DISPENSING / COUNTER_SALE_SELLERS, COUNTER_SALE_MARKERS). To make the bill the
+    person also needs the billing right m19:counter_sale. Never a controlled medicine.
+paths:
+  /api/v1/pharmacy/counter-sales:
+    get:
+      operationId: listCounterSales
+      description: The sales, newest first, 25 on a page. With pharmacy.read or a selling or marking job. Opening the list also ends a few sales that were not paid in time.
+      parameters:
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/State'}}
+        - {name: day, in: query, description: Day of the sale in the hospital's time zone, schema: {type: string, format: date}}
+        - {name: q, in: query, description: 'Customer, phone, reference, bill number or medicine', schema: {type: string, maxLength: 80}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100000, default: 1}}
+      responses:
+        '200': {description: One page of sales, content: {application/json: {schema: {$ref: '#/components/schemas/SaleList'}}}}
+        '403': {description: permission_denied}
+        '422': {description: malformed_request}
+    post:
+      operationId: createCounterSale
+      description: >
+        Writes the sale and has billing make its bill. The same key again returns the same sale and repairs a bill whose answer was lost; it never makes a second one.
+        When billing refuses, the sale is cancelled at once and holds no stock.
+      parameters:
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                customerName: {type: [string, 'null'], minLength: 2, maxLength: 120}
+                customerPhone: {type: [string, 'null'], minLength: 3, maxLength: 40}
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [productCode, quantity]
+                    properties:
+                      productCode: {type: string, pattern: '^[A-Z0-9_.-]{1,80}$'}
+                      quantity: {type: string, description: A whole number}
+                      unit: {type: [string, 'null'], description: Needed only when the medicine is kept in more than one unit}
+      responses:
+        '201': {description: The sale, content: {application/json: {schema: {$ref: '#/components/schemas/Sale'}}}}
+        '403': {description: 'permission_denied, counter_sale_billing_not_allowed'}
+        '409': {description: 'counter_sales_off, counter_sale_controlled, counter_sale_not_marked, counter_sale_stock_missing (details: medicine, what is free), medicine_code_ambiguous, idempotency_collision'}
+        '422': {description: 'counter_sale_price_missing (details: the medicines without a price), counter_sale_too_many (details: medicine, most), counter_sale_name_required, counter_sale_unit_required (details: units), counter_sale_medicine_twice, medicine_not_on_list, quantity_not_whole, invalid_quantity, invalid_text, malformed_request, idempotency_key_required'}
+        '503': {description: 'counter_sale_billing_unavailable (no connection to billing is configured), medicines_list_unavailable, module_not_authorized'}
+  /api/v1/pharmacy/counter-sales/{saleId}:
+    get:
+      operationId: readCounterSale
+      description: One sale with its bill as it stands now, and everything the slip prints.
+      parameters:
+        - {$ref: '#/components/parameters/SaleId'}
+      responses:
+        '200': {description: The sale, content: {application/json: {schema: {$ref: '#/components/schemas/Sale'}}}}
+        '403': {description: permission_denied}
+        '404': {description: not_found}
+  /api/v1/pharmacy/counter-sales/{saleId}/hand-over:
+    post:
+      operationId: handOverCounterSale
+      description: Hands the whole sale over and takes it out of the stock, first expiry first, in one transaction. Billing is asked each time; without its answer nothing is handed over. No body.
+      parameters:
+        - {$ref: '#/components/parameters/SaleId'}
+        - {$ref: '#/components/parameters/Key'}
+      responses:
+        '200': {description: The sale handed over, content: {application/json: {schema: {$ref: '#/components/schemas/Sale'}}}}
+        '403': {description: 'permission_denied, counter_sale_billing_not_allowed'}
+        '404': {description: not_found}
+        '409': {description: 'counter_sale_not_paid, counter_sale_expired, counter_sale_closed, counter_sale_already_handed_over, counter_sale_stock_missing, counter_sale_controlled'}
+        '503': {description: 'counter_sale_billing_unavailable, medicines_list_unavailable'}
+  /api/v1/pharmacy/counter-sales/{saleId}/cancel:
+    post:
+      operationId: cancelCounterSale
+      description: Cancels a sale that was not handed over, with its bill. Once money was taken the cashier gives it back first; the sale then closes by itself.
+      parameters:
+        - {$ref: '#/components/parameters/SaleId'}
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 5, maxLength: 240}}}}}
+      responses:
+        '200': {description: The cancelled sale, content: {application/json: {schema: {$ref: '#/components/schemas/Sale'}}}}
+        '403': {description: 'permission_denied, counter_sale_billing_not_allowed'}
+        '404': {description: not_found}
+        '409': {description: 'counter_sale_paid, counter_sale_closed, counter_sale_already_handed_over, counter_sale_cancel_needs_second_person (billing wants two people; the sale stays open until its bill is cancelled there)'}
+        '422': {description: invalid_text}
+        '503': {description: counter_sale_billing_unavailable}
+  /api/v1/pharmacy/counter-sales/medicines:
+    get:
+      operationId: listCounterSaleMedicines
+      description: The marked medicines with free stock. With all=true, every approved medicine with its mark, for the person who marks. At most 50 items.
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 80}}
+        - {name: all, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Medicines, content: {application/json: {schema: {$ref: '#/components/schemas/MedicineList'}}}}
+        '403': {description: permission_denied}
+        '503': {description: medicines_list_unavailable}
+  /api/v1/pharmacy/counter-sales/medicines/{productCode}/mark:
+    post:
+      operationId: markCounterSaleMedicine
+      description: Marks a medicine as sold without a prescription, or takes the mark off. Audited.
+      parameters:
+        - {name: productCode, in: path, required: true, schema: {type: string, pattern: '^[A-Z0-9_.-]{1,80}$'}}
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [sold, reason], properties: {sold: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 300}}}}}
+      responses:
+        '201': {description: In force, content: {application/json: {schema: {$ref: '#/components/schemas/Mark'}}}}
+        '202': {description: Waits for a second person, content: {application/json: {schema: {$ref: '#/components/schemas/Mark'}}}}
+        '403': {description: permission_denied}
+        '409': {description: 'counter_sale_controlled, counter_sale_mark_unchanged, proposal_already_waiting, medicine_code_ambiguous'}
+        '422': {description: 'medicine_not_on_list, invalid_text, malformed_request'}
+        '503': {description: medicines_list_unavailable}
+  /api/v1/pharmacy/counter-sales/marks/{markId}/decision:
+    post:
+      operationId: decideCounterSaleMark
+      description: Another person in a marking job agrees with a waiting mark or refuses it with a note. The person who asked may only take it back.
+      parameters:
+        - {name: markId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [approve], properties: {approve: {type: boolean}, note: {type: [string, 'null'], minLength: 3, maxLength: 300}}}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {$ref: '#/components/schemas/Mark'}}}}
+        '403': {description: 'permission_denied, approver_must_be_independent'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition, counter_sale_controlled'}
+        '422': {description: reason_required}
+components:
+  parameters:
+    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+    SaleId: {name: saleId, in: path, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    State: {type: string, enum: [WAITING_PAYMENT, PAID_READY, HANDED_OVER, CANCELLED, EXPIRED]}
+    Sale:
+      type: object
+      required: [saleId, reference, state, createdAt, createdBy, soldAs, expiresAt, paymentRequired, lines, billing, mayHandOver, mayCancel]
+      properties:
+        saleId: {type: string, format: uuid}
+        reference: {type: string, example: CS-1A2B3C4D}
+        state: {$ref: '#/components/schemas/State'}
+        customerName: {type: [string, 'null']}
+        customerPhone: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: string, format: uuid}
+        soldAs: {type: string, description: Job under which it was sold}
+        expiresAt: {type: string, format: date-time}
+        paymentRequired: {type: boolean}
+        paidAt: {type: [string, 'null'], format: date-time}
+        handedOverAt: {type: [string, 'null'], format: date-time}
+        handedOverBy: {type: [string, 'null'], format: uuid}
+        handedOverAs: {type: [string, 'null']}
+        endedAt: {type: [string, 'null'], format: date-time}
+        endedBy: {type: [string, 'null'], format: uuid}
+        cancelReason: {type: [string, 'null']}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              lineNo: {type: integer}
+              productCode: {type: string}
+              name: {type: string}
+              quantity: {type: string}
+              unit: {type: string}
+              unitPriceMinor: {type: [integer, 'null']}
+              totalMinor: {type: [integer, 'null']}
+        billing:
+          type: object
+          properties:
+            reached: {type: boolean}
+            state: {type: [string, 'null'], enum: [NOT_PAID, PART_PAID, PAID, CANCELLED, null]}
+            invoiceId: {type: [string, 'null']}
+            invoiceNumber: {type: [string, 'null'], description: Billing's number as text}
+            currency: {type: [string, 'null']}
+            totalMinor: {type: [integer, 'null']}
+            refusal: {type: [string, 'null']}
+            refusalProducts: {type: array, items: {type: string}}
+        batches:
+          type: array
+          description: Only in the answer for one sale. What was taken from the stock.
+          items:
+            type: object
+            properties:
+              lineNo: {type: integer}
+              batchNo: {type: string}
+              expiryDate: {type: string, format: date}
+              locationCode: {type: string}
+              quantity: {type: string}
+        mayHandOver: {type: boolean}
+        mayCancel: {type: boolean}
+    SaleList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Sale'}}
+        page: {type: integer}
+        pageSize: {type: integer}
+        total: {type: integer}
+        totals:
+          type: object
+          description: Of all sales found, not of this page. byState ignores the state that was asked for.
+          properties:
+            sales: {type: integer}
+            quantity: {type: string}
+            byState: {type: object, additionalProperties: {type: integer}}
+        'on': {type: boolean}
+        maySell: {type: boolean}
+        mayMark: {type: boolean}
+        settings:
+          type: object
+          properties:
+            paymentFirst: {type: boolean}
+            nameRequired: {type: boolean}
+            maxQuantity: {type: integer}
+            expiryHours: {type: integer}
+    MedicineList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productCode: {type: string, description: What a sale or a mark sends}
+              code: {type: string, description: Product code of the medicines list}
+              name: {type: string}
+              nameFr: {type: [string, 'null']}
+              unit: {type: [string, 'null']}
+              available: {type: string}
+              maxQuantity: {type: integer}
+              sold: {type: boolean}
+              controlled: {type: boolean, description: Never sold without a prescription}
+              waiting:
+                type: [object, 'null']
+                properties:
+                  markId: {type: string, format: uuid}
+                  reason: {type: string}
+                  askedBy: {type: string, format: uuid}
+                  askedAt: {type: string, format: date-time}
+                  own: {type: boolean}
+        total: {type: integer}
+        'on': {type: boolean}
+        mayMark: {type: boolean}
+        secondPersonForMark: {type: boolean}
+    Mark:
+      type: object
+      properties:
+        markId: {type: string, format: uuid}
+        productCode: {type: string}
+        sold: {type: boolean}
+        state: {type: string, enum: [WAITING, IN_FORCE, REFUSED]}
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+security:
+  - bearerAuth: []

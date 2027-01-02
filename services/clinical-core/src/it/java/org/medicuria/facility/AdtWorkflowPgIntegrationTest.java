@@ -417,6 +417,9 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals(0,new java.math.BigDecimal("4.00").compareTo((java.math.BigDecimal)los.get("medianHours")));
   assertEquals(0,new java.math.BigDecimal("2.00").compareTo((java.math.BigDecimal)los.get("minHours")));
   assertEquals(0,new java.math.BigDecimal("6.00").compareTo((java.math.BigDecimal)los.get("maxHours")));
+  // Both stays ended without a confirmed outcome: the ward's list of who left shows them, the patient still in a bed is not on it.
+  @SuppressWarnings("unchecked") var left=(List<Map<String,Object>>)s.confirmedOutcomes(mgr,now,2).get("items");
+  assertEquals(List.of(e1+" DISCHARGED",e2+" DECEASED"),left.stream().map(m->m.get("encounterId")+" "+m.get("outcome")).toList());
   // A bed given in error is no admission, as in the hospital statistics; it is still counted as released in error.
   UUID p4=patient(mgr);cleaned(mgr,w.b2());
   var wrong=beds.assign(mgr,UUID.randomUUID(),w.b2(),UUID.randomUUID(),p4,t0.plus(12,ChronoUnit.HOURS));

@@ -71,7 +71,8 @@ class Parity(unittest.TestCase):
         self.assertEqual(SPEC["x-gated-build"]["authorizationRef"], "MEDICURIA_M11_AUTHORIZATION_REF")
 
     def test_capabilities_in_the_contract_are_exactly_the_ones_the_services_demand(self):
-        used = set(re.findall(r'guard\(a, "(lab:[a-z_]+)"\)', ALL_JAVA))
+        # guardValidator: the same right, or a job the hospital picked (lab.validatorJobs, V1644).
+        used = set(re.findall(r'guard(?:Validator\(k, |\()a, "(lab:[a-z_]+)"\)', ALL_JAVA))
         # The hospital order-flow settings (V498) are served by this handler under their own, non-laboratory capability.
         if "guard(x.a(), org.medicuria.orderflow.OrderFlowSettings.CHANGE)" in ALL_JAVA:
             used.add("clinical:order_flow_settings")

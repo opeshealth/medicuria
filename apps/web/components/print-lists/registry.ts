@@ -9,6 +9,7 @@ import {PEOPLE} from "./lists/people";
 import {WARDS} from "./lists/wards";
 import {ADMINISTRATION} from "./lists/administration";
 import {ACTIVITY} from "./lists/activity";
+import {STATISTICS} from "./lists/statistics";
 import {DOWNTIME} from "./lists/downtime";
-export const GROUPS:PrintGroup[]=[PHARMACY,STORES,LABORATORY,IMAGING,BILLING,PEOPLE,WARDS,ADMINISTRATION,ACTIVITY,DOWNTIME];
+export const GROUPS:PrintGroup[]=[PHARMACY,STORES,LABORATORY,IMAGING,BILLING,PEOPLE,WARDS,ADMINISTRATION,STATISTICS,ACTIVITY,DOWNTIME];
 export function findList(id:string):PrintList|undefined{for(const g of GROUPS){const l=g.lists.find(x=>x.id===id);if(l)return l;}return undefined;}

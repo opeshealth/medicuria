@@ -900,9 +900,9 @@ export function ConsultationDrawers({
          <option value="UNKNOWN">{fr?"Inconnu":"Unknown"}</option>
          <option value="REFERRED_TO_REVIEWER">{fr?"Adressé pour revue":"Referred for review"}</option>
         </select>
-        <small>{fr?"Tout résultat autre que « Autorisé » envoie la demande en revue de sécurité.":"Any result other than Cleared sends the request to safety review."}</small></label>
+        <small>{fr?"Tout résultat autre que « Autorisé » envoie la demande en revue de sécurité.":"Any result other than Cleared sends the request to safety review."}</small>{tried&&!scrOutcome&&<small role="alert">{fr?"Réponse requise.":"Answer required."}</small>}</label>
        {needsPregnancyReason(questions,scrAnswers,scrOutcome)&&<label>{fr?"Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte":"Why the examination may go ahead although the patient is or may be pregnant"} <span aria-hidden="true">*</span>
-        <input type="text" required aria-required="true" aria-invalid={tried&&scrWhy.trim().length<3||undefined} maxLength={500} value={scrWhy} onChange={e=>setScrWhy(e.target.value)}/></label>}
+        <input type="text" required aria-required="true" aria-invalid={tried&&scrWhy.trim().length<3||undefined} maxLength={500} value={scrWhy} onChange={e=>setScrWhy(e.target.value)}/>{tried&&scrWhy.trim().length<3&&<small role="alert">{fr?"Réponse requise.":"Answer required."}</small>}</label>}
       </fieldset>;
      })()}
      <label>{fr?"Question clinique au radiologue":"Clinical question for radiologist"} <span aria-hidden="true">*</span><textarea rows={2} required aria-required="true" value={imgQuestion} onChange={e=>setImgQuestion(e.target.value)} placeholder={fr?"Ex: Recherche foyer infectieux basal droit…":"e.g. Rule out right lower lobe consolidation or pleural effusion…"}/></label>

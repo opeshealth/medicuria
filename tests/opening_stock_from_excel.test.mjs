@@ -136,7 +136,17 @@ test("the page says every answer in English and French, and holds no rule of its
  assert.match(lists,/id:"opening-stock-import"[^\n]*carries:\["importId"\]/);assert.match(sheets,/OPENING_BALANCE:\["Opening stock","Stock d’ouverture"\]/);
 });
 
+test("the same list saved again is told, and refused by service and PostgreSQL unless the hospital allows it (V1950)",()=>{
+ const once=read("services/operations-core/db/migration/V1950__m22_opening_stock_same_line_once.sql"),old=sql.slice(sql.indexOf("CREATE FUNCTION medicuria_operations.stock_opening_movement_evidence()"));
+ assert.match(once,/hospital_setting\(NEW\.cell_id,NEW\.facility_id,'M22','opening_stock_same_line_once',1\)=1/);assert.match(once,/m\.opening_import_id<>NEW\.opening_import_id/);
+ for(const kept of old.slice(0,old.indexOf("END $f$;")).split("\n").slice(1))assert.ok(once.includes(kept),"V1950 keeps the rule of V1870: "+kept);
+ assert.match(service,/SAME_LINE_ONCE = "opening_stock_same_line_once"/);assert.match(service,/if \(once\) e\.add\("already_loaded"\)/);assert.match(service,/out\.put\("linesLoadedBefore"/);
+ const [s]=JSON.parse(read("registers/facility-settings.d/opening-stock-once.json"));
+ assert.equal(s.key,"opening_stock_same_line_once");assert.equal(s.default,1);assert.ok(s.labelFr&&s.helpFr);
+ assert.match(page,/w\.loadedBefore\(check\.linesLoadedBefore\?\?0\)/);assert.match(page,/r\.loadedBefore===true\?w\.loadedMark/);
+});
+
 test("the module page says what is written and what is not yet proven",()=>{
  const doc=read("docs/spec/05-modules/stores.md");
  assert.match(doc,/Opening stock from Excel/);assert.match(doc,/V1870/);assert.match(doc,/opening_stock_approvers/);
-});
+});

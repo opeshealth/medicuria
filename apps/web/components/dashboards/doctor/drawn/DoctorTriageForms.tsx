@@ -21,6 +21,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {Check,ClipboardPlus,Save} from "lucide-react";
+import {serverMessage} from "../../../../lib/clinical/server-message";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {buildObservations} from "../../../../lib/triage-vitals.mjs";
@@ -125,7 +126,8 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     if(intent.current.key!==who)intent.current={key:who,caseId:uuidV4(),commandId:uuidV4(),patientId:who,revision:0};
     const r=await fetch("/api/clinical/triage/intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
      body:JSON.stringify({patientId:who,caseId:intent.current.caseId,commandId:intent.current.commandId})});
-    let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
+    let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown;code?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
+    if(v?.code==="patient_deceased"){setError(serverMessage("patient_deceased",lang));return;}
     if(r.status!==200||!v||typeof v.patientId!=="string"||typeof v.caseId!=="string"){setError(r.status===401||r.status===403||r.status===404?t.intakeDenied:t.intakeFailed);return;}
     patientId=v.patientId;caseId=v.caseId;revision=typeof v.revision==="number"?v.revision:0;replay=v.replay===true;
    }else{
@@ -138,11 +140,14 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
     if(r.status!==200||!v||typeof v.patientId!=="string"||typeof v.caseId!=="string"||typeof v.revision!=="number"){setError(r.status===401||r.status===403||r.status===404?t.intakeDenied:t.intakeFailed);return;}
     patientId=v.patientId;caseId=v.caseId;revision=v.revision;replay=v.replay===true;
-    intent.current={key,caseId,commandId:uuidV4(),patientId,revision};
    }
    setDone(replay?t.alreadyRegistered:t.registered);
+   // Recorded: the form is emptied, because a second press would register the same person as another patient.
+   intent.current=null;setRef("");
    if(text&&revision>0){
     const result=await runSteps({patientId,caseId,revision},"M03-S02",[{action:"ARRIVAL_REASON",extra:{text}}],ledger,postFor);
+    // Words that were not saved stay in the boxes, so nobody has to remember them for the triage assessment.
+    if(result.kind==="done"){setComplaint("");setDanger("");}
     setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+(result.kind==="unreachable"?t.complaintLost:t.complaintFailed));
    }
   }catch{setError(t.intakeFailed);}

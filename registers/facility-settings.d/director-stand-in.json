@@ -1,0 +1,262 @@
+[
+ {
+  "key": "m33.directorStandIn.namers",
+  "module": "M33",
+  "labelEn": "Who may name a stand-in for the director",
+  "labelFr": "Qui peut désigner le remplaçant du directeur",
+  "helpEn": "Tick one or more leaders. Any of them can name a person, and end it. Nobody names themselves.",
+  "helpFr": "Cochez un ou plusieurs responsables. Chacun peut désigner une personne et y mettre fin. Personne ne se désigne soi-même.",
+  "findEn": "deputy replace director away absence acting who may name",
+  "findFr": "intérim remplaçant du directeur absence qui désigne",
+  "type": "list",
+  "default": [
+   "DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "tick": [
+   "DIRECTOR",
+   "ADMINISTRATOR",
+   "HR",
+   "MEDICAL_DIRECTOR"
+  ],
+  "optionLabels": {
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ],
+   "HR": [
+    "Human Resources",
+    "Ressources humaines"
+   ],
+   "MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ]
+  },
+  "allowed": "One or more of the hospital director, the administrator, Human Resources and the medical director",
+  "allowedFr": "Un ou plusieurs parmi le directeur de l’hôpital, l’administrateur, les ressources humaines et le directeur médical",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Owner order of 28 December 2026: the director, or the administrator when the hospital says so, names once for every service. Both are shipped, so that a director who falls ill can be replaced. Only the director and the administrator change this, and nobody gives it to themselves.",
+  "table": "medicuria_identity.director_stand_in_settings.namers",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.namers"
+  }
+ },
+ {
+  "key": "m33.directorStandIn.maxDays",
+  "module": "M33",
+  "labelEn": "Longest period of a stand-in for the director, in days",
+  "labelFr": "Durée maximale du remplacement du directeur, en jours",
+  "helpEn": "A naming is never longer than this. For a longer absence, name the person again.",
+  "helpFr": "Une désignation ne dépasse jamais cette durée. Pour une absence plus longue, désignez à nouveau la personne.",
+  "findEn": "deputy acting director longest period days",
+  "findFr": "intérim directeur durée maximale jours",
+  "type": "integer",
+  "default": 366,
+  "min": 1,
+  "max": 366,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "366 days, as the acting director had before (operations V1220): one year of absence in one naming. The value of the day is stamped on each record and the database checks it.",
+  "table": "medicuria_identity.director_stand_in_settings.max_days",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.max_days"
+  }
+ },
+ {
+  "key": "m33.directorStandIn.decisions",
+  "module": "M33",
+  "labelEn": "Decisions that may be handed over to a stand-in",
+  "labelFr": "Décisions qui peuvent être confiées au remplaçant",
+  "helpEn": "Tick what a stand-in may decide. Whoever names picks from this list. Nobody ever receives more than the director’s job holds.",
+  "helpFr": "Cochez ce qu’un remplaçant peut décider. La personne qui désigne choisit dans cette liste. Personne ne reçoit plus que ce que détient le poste de directeur.",
+  "findEn": "deputy acting director decisions staff leave purchases stock refunds budgets medicines insurance",
+  "findFr": "intérim directeur décisions personnel congés achats stocks remboursements budgets médicaments assurance",
+  "type": "list",
+  "default": [
+   "STAFF_CHANGES",
+   "LEAVE",
+   "RECRUITMENT",
+   "PAYROLL",
+   "PURCHASES",
+   "STOCK",
+   "PRICES_REFUNDS",
+   "BUDGETS",
+   "COMPLAINTS",
+   "INCIDENTS",
+   "MEDICINES",
+   "CLINICAL_RULES",
+   "INSURANCE",
+   "PROGRAMMES",
+   "REPORTS",
+   "HOSPITAL_RULES",
+   "EMERGENCY",
+   "EMERGENCY_ACCESS",
+   "SYSTEMS"
+  ],
+  "tick": [
+   "STAFF_CHANGES",
+   "LEAVE",
+   "RECRUITMENT",
+   "PAYROLL",
+   "PURCHASES",
+   "STOCK",
+   "PRICES_REFUNDS",
+   "BUDGETS",
+   "COMPLAINTS",
+   "INCIDENTS",
+   "MEDICINES",
+   "CLINICAL_RULES",
+   "INSURANCE",
+   "PROGRAMMES",
+   "REPORTS",
+   "HOSPITAL_RULES",
+   "EMERGENCY",
+   "EMERGENCY_ACCESS",
+   "SYSTEMS"
+  ],
+  "optionLabels": {
+   "STAFF_CHANGES": [
+    "Staff changes",
+    "Changements de personnel"
+   ],
+   "LEAVE": [
+    "Leave",
+    "Congés"
+   ],
+   "RECRUITMENT": [
+    "Recruitment and requests of staff",
+    "Recrutement et demandes du personnel"
+   ],
+   "PAYROLL": [
+    "Payroll",
+    "Paie"
+   ],
+   "PURCHASES": [
+    "Purchases",
+    "Achats"
+   ],
+   "STOCK": [
+    "Stock to destroy",
+    "Stocks à détruire"
+   ],
+   "PRICES_REFUNDS": [
+    "Prices, refunds and discounts",
+    "Prix, remboursements et remises"
+   ],
+   "BUDGETS": [
+    "Budgets and the director's account",
+    "Budgets et compte du directeur"
+   ],
+   "COMPLAINTS": [
+    "Complaints and actions",
+    "Plaintes et actions"
+   ],
+   "INCIDENTS": [
+    "Incidents",
+    "Incidents"
+   ],
+   "MEDICINES": [
+    "Pharmacy requests and medicine rules",
+    "Demandes de la pharmacie et règles des médicaments"
+   ],
+   "CLINICAL_RULES": [
+    "Care, laboratory and imaging rules",
+    "Règles de soins, de laboratoire et d'imagerie"
+   ],
+   "INSURANCE": [
+    "Insurers",
+    "Assureurs"
+   ],
+   "PROGRAMMES": [
+    "Health programmes",
+    "Programmes de santé"
+   ],
+   "REPORTS": [
+    "Reports and statistics",
+    "Rapports et statistiques"
+   ],
+   "HOSPITAL_RULES": [
+    "Changes of the hospital's settings that wait",
+    "Changements des réglages de l'hôpital en attente"
+   ],
+   "EMERGENCY": [
+    "Declaring an emergency",
+    "Déclaration d'une urgence"
+   ],
+   "EMERGENCY_ACCESS": [
+    "Review of emergency access",
+    "Examen des accès d'urgence"
+   ],
+   "SYSTEMS": [
+    "Connections, releases and backups",
+    "Connexions, mises à jour et sauvegardes"
+   ]
+  },
+  "allowed": "One or more decisions of the list",
+  "allowedFr": "Une ou plusieurs décisions de la liste",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Every decision is shipped, so that the hospital never stands still while its director is away. Managing accounts and access, changing settings and naming a stand-in are never handed over.",
+  "table": "medicuria_identity.director_stand_in_settings.decisions",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.decisions"
+  }
+ },
+ {
+  "key": "m33.directorStandIn.secondPerson",
+  "module": "M33",
+  "labelEn": "A second person confirms each stand-in for the director",
+  "labelFr": "Une seconde personne confirme chaque remplaçant du directeur",
+  "helpEn": "On: a naming starts only when another person who may name has confirmed it. Off: it holds at once.",
+  "helpFr": "Activé : une désignation ne commence que lorsqu’une autre personne habilitée l’a confirmée. Désactivé : elle vaut aussitôt.",
+  "findEn": "deputy acting director confirm two people",
+  "findFr": "intérim directeur confirmation deux personnes",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Off: the shortest way, as both earlier ways worked. Whoever named and whoever is named never confirm. What the record was made under is stamped on it.",
+  "table": "medicuria_identity.director_stand_in_settings.second_person",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.second_person"
+  }
+ }
+]

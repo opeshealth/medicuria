@@ -179,30 +179,6 @@
    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
   },
   {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
-   "kind": "duration",
-   "text": "plusYears(1)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "A period typed by mistake (a wrong year) is refused; the database keeps the same bound. The hospital chooses the days themselves."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
-   "kind": "duration",
-   "text": "plusDays(1)",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "The midnight after the last day: the last day is included."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StandInService.java",
-   "kind": "second_person",
-   "text": "throw new Violation(\"own_access_forbidden\"",
-   "count": 1,
-   "category": "never_setting",
-   "reason": "Nobody names themselves as the person who stands in for the director (AGENTS.md section 5)."
-  },
-  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(4)",
@@ -1217,6 +1193,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/db/migration/V1900__m19_counter_sale.sql",
+   "kind": "second_person",
+   "text": "q.decided_by<>q.requested_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether two people are needed is the M19 setting counter_sale_cancel_second_person, read just above from the stamp sale_cancel_alone. Where they are, nobody decides their own request (AGENTS.md section 5)."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java",
+   "kind": "second_person",
+   "text": "throw new Refused(\"self_grant_refused\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "AGENTS.md section 5: nobody grants access to themselves. A person who may not validate cannot pick a job of their own for lab.validatorJobs; the database refuses the same (V1644)."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabProgrammeRelay.java",

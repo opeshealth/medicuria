@@ -323,6 +323,63 @@ class InsurancePgIntegrationTest{
   assertEquals("answer_recorder_other_job",code(()->store.closeAuthorization(manager,key(),second,3,"expire")));
   assertEquals("not_yet_expired",code(()->store.closeAuthorization(officer,key(),second,3,"expire")));
  }
+ private UUID shared(int patientPercent){return coverage(activePayer(true,new InsuranceStore.PayerTerms(null,null,null,java.math.BigDecimal.valueOf(patientPercent),null,null)));}
+ private UUID recorded(UUID claim,String outcome,long approved,UUID by){
+  return id(store.recordAdjudication(who(by),key(),claim,3,outcome,approved,"PAID".equals(outcome)?List.of():List.of(Map.of("code","SCAN")),"REMIT-1",SHA));
+ }
+ /** An answer typed wrongly no longer blocks its claim: it is refused with a reason and kept, and the correct one takes its place (V1320). */
+ @Test void aWronglyRecordedAnswerIsRefusedAndTheCorrectOneIsRecorded(){
+  UUID enc=UUID.randomUUID(),cov=coverage(activePayer(true)),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  UUID wrong=recorded(claim,"PARTIAL",500,CLERK);
+  Actor otherRecorder=new Actor(PEER,CELL,FAC,Set.of("m20:read","m20:adjudicate")),reader=new Actor(PEER,CELL,FAC,Set.of("m20:read"));
+  assertEquals("permission_denied",code(()->store.refuseAdjudication(reader,key(),wrong,claim,3,"Wrong amount")));
+  assertEquals("permission_denied",code(()->store.refuseAdjudication(otherRecorder,key(),wrong,claim,3,"Wrong amount")));
+  assertEquals("reason_required",code(()->store.refuseAdjudication(who(CHECKER),key(),wrong,claim,3," ")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.adjudications SET status='REFUSED',refused_by=?,refused_at=clock_timestamp() WHERE id=?",CHECKER,wrong),"a refusal without a reason");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.adjudications SET status='REFUSED',refused_by=?,refused_at=clock_timestamp(),refusal_reason='x',approved_minor=5000 WHERE id=?",CHECKER,wrong),"the answer itself stays as written");
+  UUID once=key();
+  assertEquals("REFUSED",body(store.refuseAdjudication(who(CHECKER),once,wrong,claim,3,"Wrong amount")).get("status"));
+  assertEquals("REFUSED",body(store.refuseAdjudication(who(CHECKER),once,wrong,claim,3,"Wrong amount")).get("status"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='adjudication.refuse'",Integer.class,wrong));
+  assertEquals("invalid_transition",code(()->store.confirmAdjudication(who(CHECKER),key(),wrong,claim,3)));
+  assertEquals("SUBMITTED",store.claim(who(CLERK),claim).get("status"));
+  // The person who recorded an answer takes their own mistake back without the right to confirm.
+  UUID second=recorded(claim,"PARTIAL",600,PEER);
+  store.refuseAdjudication(otherRecorder,key(),second,claim,3,"Typed twice");
+  store.confirmAdjudication(who(CHECKER),key(),recorded(claim,"PARTIAL",5000,CLERK),claim,3);
+  assertEquals(5000L,((Number)store.claim(who(CLERK),claim).get("approved_minor")).longValue());
+  assertEquals(3,((List<?>)store.claim(who(CLERK),claim).get("adjudications")).size(),"nothing is deleted");
+ }
+ /** The patient pays 20 %: the insurer that pays its 16,000 of 20,000 has paid in full, and only that amount is settled. */
+ @Test void theInsurersWholePartIsPaidInFull(){
+  UUID enc=UUID.randomUUID(),cov=shared(20),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  assertEquals("invalid_adjudication_amount",code(()->recorded(claim,"PAID",15000,CLERK)));
+  store.confirmAdjudication(who(CHECKER),key(),recorded(claim,"PAID",16000,CLERK),claim,3);
+  assertEquals("SETTLED",body(store.settleClaim(who(CLERK),key(),claim,4,"PAY-1",16000L)).get("status"));
+  // The same after an appeal: the refusal is reversed when the insurer's whole part is granted.
+  UUID enc2=UUID.randomUUID(),refused=submittedClaim(cov,enc2,approvedAuth(eligible(cov),enc2)),adj=recorded(refused,"DENIED",0,CLERK);
+  store.confirmAdjudication(who(CHECKER),key(),adj,refused,3);
+  UUID appeal=id(store.submitAppeal(who(CLERK),key(),refused,4,adj,"MEDICAL_NECESSITY",List.of(new Evidence("LETTER-1",SHA))));
+  store.recordAppealDecision(who(PEER),key(),appeal,refused,5,"OVERTURNED",16000L,"DEC-1",SHA);
+  assertEquals(16000L,((Number)store.claim(who(CLERK),refused).get("approved_minor")).longValue());
+ }
+ /** Care of December claimed in January: the agreement and the cover are judged on the day of the care. */
+ @Test void aClaimMadeAfterTheAgreementAndTheCoverEndedIsJudgedOnTheDayOfTheCare(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID(),au=approvedAuth(eligible(cov),enc);LocalDate served=LocalDate.now().minusDays(3);
+  store.endCoverage(who(CLERK),key(),cov,1,LocalDate.now().minusDays(2));
+  InsuranceStore later=new InsuranceStore(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),
+   Clock.offset(Clock.systemUTC(),Duration.ofDays(20)),"medicuria_insurance_runtime",ledger,gateway);
+  later.closeAuthorization(who(PEER),key(),au,3,"expire");
+  List<Evidence> ev=List.of(new Evidence("EV-1",SHA));
+  assertEquals("coverage_not_active",code(()->later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev)));
+  assertEquals("invalid_service_date",code(()->later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev,LocalDate.now().minusDays(1))),"after the cover ended");
+  UUID claim=id(later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev,served));
+  assertEquals("PASS",body(later.validateClaim(who(CHECKER),key(),claim,1)).get("outcome"));
+  // Without a date of service the agreement must still hold today.
+  UUID cov2=coverage(activePayer(true)),enc2=UUID.randomUUID(),au2=approvedAuth(eligible(cov2),enc2);
+  UUID undated=id(later.prepareClaim(who(CLERK),key(),enc2,cov2,List.of(au2),ev));
+  assertEquals("FAIL",body(later.validateClaim(who(CHECKER),key(),undated,1)).get("outcome"));
+ }
  private UUID sentAuth(UUID elig){
   UUID au=id(store.createAuthorization(who(CLERK),key(),elig,UUID.randomUUID(),LocalDate.now(),LocalDate.now().plusDays(1),List.of(new ServiceLine("LOCAL","SCAN",1,100)),"C",SHA,null));
   store.submitAuthorization(who(CLERK),key(),au,1);

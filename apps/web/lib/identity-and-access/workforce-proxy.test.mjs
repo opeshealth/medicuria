@@ -23,6 +23,26 @@ test("only the drawn workforce steps reach staff-signin", () => {
   assert.equal(target("PUT", ["roles"]), null);
 });
 
+test("who stands in for the director: the known steps and their fields, nothing else", () => {
+  const base = "/internal/workforce/director-stand-ins", naming = {commandId: id, personId: id, startsOn: "2027-02-01", endsOn: "2027-02-05", decisions: ["LEAVE", "PURCHASES"], reason: "Synthetic absence"};
+  assert.equal(target("GET", ["director-stand-ins"]), base);
+  assert.equal(target("POST", ["director-stand-ins"]), base);
+  assert.equal(target("POST", ["director-stand-ins", "settings"]), base + "/settings");
+  for (const step of ["decision", "end"]) assert.equal(target("POST", ["director-stand-ins", id, step]), `${base}/${id}/${step}`);
+  assert.equal(target("GET", ["director-stand-ins", id]), null);
+  assert.equal(target("POST", ["director-stand-ins", id, "delete"]), null);
+  const made = formBody(base, naming, me).form;
+  assert.deepEqual([made.get("actor_ref"), made.get("person_id"), made.get("starts_on"), made.get("ends_on"), made.getAll("decision"), made.get("reason")], [me.adminId, id, "2027-02-01", "2027-02-05", ["LEAVE", "PURCHASES"], "Synthetic absence"]);
+  assert.deepEqual(formBody(base, {...naming, reason: ""}, me), {error: "reason_required"});
+  for (const wrong of [{decisions: []}, {decisions: "LEAVE"}, {startsOn: "1 February"}, {personId: "x"}]) assert.deepEqual(formBody(base, {...naming, ...wrong}, me), {error: "invalid_request"});
+  assert.deepEqual(formBody(base, {...naming, facility_id: id}, me), {error: "forbidden_field"});
+  assert.equal(formBody(`${base}/${id}/end`, {commandId: id, version: 1}, me).form.get("version"), "1");
+  assert.deepEqual(formBody(`${base}/${id}/end`, {commandId: id}, me), {error: "invalid_request"});
+  assert.equal(formBody(`${base}/${id}/decision`, {commandId: id, approve: false, note: "Somebody else"}, me).form.get("note"), "Somebody else");
+  const rules = formBody(`${base}/settings`, {commandId: id, version: 0, namers: ["DIRECTOR"], maxDays: 30, decisions: ["LEAVE"], secondPerson: true, reason: "Synthetic rule"}, me).form;
+  assert.deepEqual([rules.get("version"), rules.getAll("namer"), rules.get("max_days"), rules.get("second_person")], ["0", ["DIRECTOR"], "30", "true"]);
+});
+
 test("every staff administration call carries the signed identity of the person, on reads and on commands", () => {
   const route = readFileSync(new URL("../../app/api/identity-and-access/workforce/[...segments]/route.ts", import.meta.url), "utf8");
   assert.match(route, /const STAFF_TOKEN="X-Medicuria-Staff-Token"/);

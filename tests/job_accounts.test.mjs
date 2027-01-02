@@ -2,7 +2,7 @@
 // gives a job exactly what its members hold together.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +100,12 @@ test("a job account holds what its members hold together, is a new person, and a
   assert.equal(grantOf(p.jobstore[2]), undefined, "no clinical grant where no member has one");
   const ops = readFileSync(join(dir, "seed/ops_grants.txt"), "utf8").trim().split("\n").sort();
   assert.deepEqual(ops, [`${p.jobstore[2]}|m22:create,m22:count`, `${p.jobstore2[2]}|m22:create,m22:count,m22:approve`].sort());
+  // Which job an account stands for, for the issuer's claim medicuria_jobs: from job-access.catalog beside the list; the reviewers stand for none.
+  assert.equal(existsSync(join(dir, "issuer/persona_jobs.txt")), false, "no job-access.catalog, no file");
+  writeFileSync(join(dir, "job-access.catalog"), "# comment|X\njobstore|JOB_STOREKEEPER|OPERATIONS|S|S|0|\njobdoc|JOB_DOCTOR|CLINICAL|D|D|0|\n");
+  run();
+  assert.deepEqual(readFileSync(join(dir, "issuer/persona_jobs.txt"), "utf8").trim().split("\n").sort(),
+    ["jobdoc2|JOB_DOCTOR", "jobdoc|JOB_DOCTOR", "jobstore2|JOB_STOREKEEPER", "jobstore|JOB_STOREKEEPER"]);
   const before = [readFileSync(join(dir, "issuer/personas.txt"), "utf8"), roster, readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")];
   run();
   assert.deepEqual([readFileSync(join(dir, "issuer/personas.txt"), "utf8"), readFileSync(join(dir, "clinical-core/roster.txt"), "utf8"), readFileSync(join(dir, "seed/ops_grants.txt"), "utf8")], before);

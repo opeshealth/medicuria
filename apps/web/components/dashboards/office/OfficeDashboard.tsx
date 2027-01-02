@@ -485,8 +485,8 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
    span={12}
    action={foliosHref?<PanelAction open href={foliosHref}>{fr?"Ouvrir tous les folios":"Open all inpatient folios"}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}
   >
-   {notice&&<p role="status" style={{padding:"0.5rem 0.75rem",marginBlockEnd:"0.75rem",borderRadius:"6px",background:notice.tone==="ok"?"rgba(16,185,129,0.12)":"rgba(245,158,11,0.15)",fontWeight:500}}>{notice.text}</p>}
-   {doc?.documentId&&<div data-office-print-preview style={{border:"1px solid var(--border-subtle, #cbd5e1)",borderRadius:"8px",padding:"0.75rem",marginBlockEnd:"1rem",background:"var(--surface-1, #f8fafc)"}}>
+   {notice&&<p role="status" style={{padding:"0.5rem 0.75rem",marginBlockEnd:"0.75rem",borderRadius:"6px",background:notice.tone==="ok"?"var(--success-bg)":"var(--warning-bg)",color:notice.tone==="ok"?"var(--success)":"var(--warning)",fontWeight:500}}>{notice.text}</p>}
+   {doc?.documentId&&<div data-office-print-preview style={{border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"0.75rem",marginBlockEnd:"1rem",background:"var(--surface-subtle)"}}>
     <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBlockEnd:"0.5rem"}}>
      <div>
       <strong>{docTitle}</strong>
@@ -585,7 +585,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
            ):wip>0?(
             <button
              type="button"
-             className={styles.chipUrgent}
+             className={styles.chipPrimary}
              disabled={busyKey!==null}
              onClick={()=>void runInterimBill(r)}
             >

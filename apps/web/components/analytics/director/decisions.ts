@@ -8,14 +8,15 @@ type Item=Record<string,unknown>;
 /** Posts and offers of employment have no refusal in the drawing, and the pay of an approver is reversed on the payroll page: no Refuse button. */
 export const refusable=(x:Item):boolean=>x.refusable!==false&&!["POSTS","OFFER","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES"].includes(String(x.kind));
 /** Whether the owning service keeps the words of an approval. Where it does not, the form does not ask for any. */
-export const keepsNote=(x:Item):boolean=>x.stage!=="FIRST_SIGNATURE"&&!["EXPENSE","PRICE_CHANGE","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES"].includes(String(x.kind));
+export const keepsNote=(x:Item):boolean=>x.stage!=="FIRST_SIGNATURE"&&!["EXPENSE","PRICE_CHANGE","PAYROLL_HELD_PAY","DOCUMENT_TEMPLATES","PAY_CHANGE"].includes(String(x.kind));
 
 /**
- * The kinds whose approval lets money leave the hospital: a refund to a patient, the payroll and the pay of an approver, a supplier's bill.
+ * The kinds whose approval lets money leave the hospital: a refund to a patient, the payroll and the pay of an approver, a salary advance, the last pay of a
+ * person who leaves, a supplier's bill.
  * Their approval is asked once in front before it is sent; every other kind stays one press. A write-off has no kind yet: when billing adds
  * one, its name is added here.
  */
-const MOVES_MONEY=new Set(["PAYMENT_REFUND","DEPOSIT_REFUND","PAYROLL_RUN","PAYROLL_HELD_PAY","EXPENSE","WRITE_OFF"]);
+const MOVES_MONEY=new Set(["PAYMENT_REFUND","DEPOSIT_REFUND","PAYROLL_RUN","PAYROLL_HELD_PAY","PAY_ADVANCE","FINAL_SETTLEMENT","EXPENSE","WRITE_OFF"]);
 export const movesMoney=(x:Item):boolean=>MOVES_MONEY.has(String(x.kind));
 
 type StockRead={lines?:{lineNo:number;quantityRequested:number}[];version?:number};
@@ -84,6 +85,16 @@ async function send(sent:Sent,approve:boolean,note:string,key:string,notPaidHere
    return proxyPost("/api/hr/proxy/runs/"+id+"/decision",{expectedVersion:ver,approve,note:n||null,...(notPaidHere?{notPaidHere:true}:{})},key);
   // The pay of the person who approved the run (V1546): another approver approves it.
   case "M24:PAYROLL_HELD_PAY":return approve?proxyPost("/api/hr/proxy/runs/"+id+"/held-pay/approval",{expectedVersion:ver},key):"not_decidable_here";
+  // What payroll prepares between two runs. A settlement that is refused goes back to payroll to be corrected.
+  case "M24:PAY_CHANGE":return proxyPost("/api/hr/proxy/adjustments/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  case "M24:PAY_ADVANCE":return proxyPost("/api/hr/proxy/advances/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  case "M24:FINAL_SETTLEMENT":return proxyPost("/api/hr/proxy/final-settlements/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  case "M24:PAY_GRADE":return proxyPost("/api/hr/proxy/pay-grades/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  case "M24:GRADE_ASSIGNMENT":return proxyPost("/api/hr/proxy/grade-assignments/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  case "M24:BANK_LAYOUT":return proxyPost("/api/hr/proxy/bank-layouts/"+id+"/decision",{expectedVersion:ver,approve,note:n||null},key);
+  // The pay lists take the word of the decision, as the money requests do.
+  case "M24:ALLOWANCE_TYPE":return proxyPost("/api/hr/proxy/allowance-types/"+id+"/decision",money,key);
+  case "M24:OVERTIME_RATE":return proxyPost("/api/hr/proxy/overtime-rates/"+id+"/decision",money,key);
   case "M24:VACANCY":case "M24:WORKFORCE_PLAN":case "M24:POSTS":case "M24:OFFER":
    if(!approve&&!refusable(x))return "not_decidable_here";
    return proxyPost("/api/hr/proxy/staff-records/"+id+"/steps",{expectedVersion:ver,action:approve?"approve":"reject",...(n?{note:n}:{})},key);

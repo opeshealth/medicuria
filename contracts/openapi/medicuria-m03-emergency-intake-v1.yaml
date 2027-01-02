@@ -46,7 +46,7 @@ paths:
         '404': {description: 'Known-patient form only: no patient-scoped triage:intake access evidence for that patient'}
         '405': {description: Method not allowed}
         '406': {description: Not acceptable}
-        '409': {description: commandId reused with a different request}
+        '409': {description: "commandId reused with a different request (command_id_reused), a known patient marked as deceased (patient_deceased), or the case changed meanwhile (state_conflict)"}
         '413': {description: Body too large}
         '415': {description: Unsupported media type}
         '503': {description: Service unavailable; fail closed}

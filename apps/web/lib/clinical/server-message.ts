@@ -4,11 +4,12 @@
  * Only codes whose meaning is the same on every screen are listed. A code that is not listed keeps a safe general sentence
  * and stays visible at the end so support can trace it; its clinical meaning is never guessed.
  */
+import {operationsRefusal} from "../operations/refusals.mjs";
 type Lang="en"|"fr";
 type Pair={en:string;fr:string};
 const p=(en:string,fr:string):Pair=>({en,fr});
 
-const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré.");
+const NOT_UNDERSTOOD=p("Something in the form is missing or not accepted. Check what you typed and try again. Nothing was saved.","Une information manque ou n’est pas acceptée. Vérifiez votre saisie et réessayez. Rien n’a été enregistré.");
 const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
 const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
 /** A service that did not answer. The name of a whole service with _unavailable is what the web server says when it gets no answer from it. */
@@ -20,11 +21,121 @@ export const answerLostText=(lang:string):string=>ANSWER_LOST[lang==="fr"?"fr":"
 /** A page's own sentence for a failed save, for example "Not completed: …". When the answer was lost it would be untrue, so the honest words replace all of it. */
 export const unlessLost=(code:unknown,lang:string,notDone:string):string=>typeof code==="string"&&IS_LOST.test(code)?answerLostText(lang):notDone;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
-const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
+const NOT_SET_UP=p("This service is not set up yet in this hospital. Ask the administrator to finish the setup.","Ce service n’est pas encore configuré dans cet hôpital. Demandez à l’administrateur de terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
 const SESSION=p("The session check failed. Reload the page and try again.","Le contrôle de session a échoué. Rechargez la page et réessayez.");
 
+const OTHER_PERSON=p("You did the step before this one, so another person must do this one. Nothing was saved.","Vous avez fait l’étape précédente : une autre personne doit faire celle-ci. Rien n’a été enregistré.");
+const WRONG_STEP=p("This has already moved to another step, so this action is no longer possible. Reload the page to see where it stands. Nothing was saved.","Cet élément est déjà passé à une autre étape : cette action n’est plus possible. Rechargez la page pour voir où il en est. Rien n’a été enregistré.");
+const DONE=p("This is already done. Reload the page to see it.","C’est déjà fait. Rechargez la page pour le voir.");
+const REASON=p("Write or choose the reason, then try again. Nothing was saved.","Écrivez ou choisissez le motif, puis réessayez. Rien n’a été enregistré.");
+const SENT_TWICE=p("This was already sent with other details. Reload the page and check what is saved before trying again.","Cet envoi a déjà été fait avec d’autres informations. Rechargez la page et vérifiez ce qui est enregistré avant de réessayer.");
+const SIGN_IN=p("Your access has to be checked again. Reload the page, or sign in again.","Votre accès doit être vérifié de nouveau. Rechargez la page ou reconnectez-vous.");
+
 const KNOWN:Record<string,Pair>={
+ // What the clinical, appointment and referral services refuse on an ordinary day (tests/refusals_say_what_to_do.test.mjs).
+ maker_checker_violation:OTHER_PERSON,maker_checker:OTHER_PERSON,maker_checker_same_person:OTHER_PERSON,separation_of_duties:OTHER_PERSON,self_review_refused:OTHER_PERSON,
+ self_receipt_refused:OTHER_PERSON,self_close_refused:OTHER_PERSON,self_record_refused:OTHER_PERSON,self_scan_refused:OTHER_PERSON,self_approval:OTHER_PERSON,
+ self_approval_refused:OTHER_PERSON,independent_verification_required:OTHER_PERSON,independent_check_required:OTHER_PERSON,witness_same_as_actor:OTHER_PERSON,
+ illegal_state:WRONG_STEP,invalid_transition:WRONG_STEP,invalid_state:WRONG_STEP,task_state:WRONG_STEP,order_state:WRONG_STEP,
+ result_state:WRONG_STEP,specimen_state:WRONG_STEP,plan_state:WRONG_STEP,policy_not_pending:WRONG_STEP,policy_not_proposed:WRONG_STEP,
+ policy_not_draft:WRONG_STEP,policy_not_active:WRONG_STEP,config_not_proposed:WRONG_STEP,config_not_active:WRONG_STEP,config_not_draft:WRONG_STEP,
+ plan_not_draft:WRONG_STEP,plan_not_active:WRONG_STEP,revision_not_pending:WRONG_STEP,not_provisional:WRONG_STEP,quarantine_resolved:WRONG_STEP,
+ quarantine_not_released:WRONG_STEP,proposal_open:WRONG_STEP,proposal_pending:WRONG_STEP,no_longer_open:WRONG_STEP,appointment_closed:WRONG_STEP,
+ referral_terminal:WRONG_STEP,specimen_closed:WRONG_STEP,diagnosis_closed:WRONG_STEP,order_not_active:WRONG_STEP,formulary_entry_not_active:WRONG_STEP,
+ ticket_already_decided:WRONG_STEP,notification_closed:WRONG_STEP,alert_closed:WRONG_STEP,request_cancelled:WRONG_STEP,not_review_required:WRONG_STEP,
+ already_decided:DONE,already_recorded:DONE,already_released:DONE,already_revoked:DONE,already_withdrawn:DONE,
+ already_accepted:DONE,already_arrived:DONE,already_ended:DONE,already_notified:DONE,already_acknowledged:DONE,
+ already_answered:DONE,already_linked:DONE,already_listed:DONE,already_planned:DONE,already_started:DONE,
+ already_reentered:DONE,already_consulted:DONE,already_sent_again:DONE,already_told_another_way:DONE,dose_already_recorded:DONE,
+ scan_already_recorded:DONE,report_already_decided:DONE,report_already_exists:DONE,dispense_already_ticketed:DONE,action_already_recorded:DONE,
+ reason_required:REASON,invalid_reason:REASON,invalid_reason_code:REASON,reason_not_allowed:REASON,review_note_required:REASON,
+ gap_reason_required:REASON,invalid_override:REASON,interaction_override_required:REASON,
+ command_id_reused:SENT_TWICE,idempotency_collision:SENT_TWICE,
+ grant_expired:SIGN_IN,identity_proof_expired:SIGN_IN,identity_proof_replayed:SIGN_IN,invalid_identity_proof:SIGN_IN,identity_proof_not_for_you:SIGN_IN,
+ patient_merged:p("This patient record was joined to another one. Open the record in use and continue there. Nothing was saved.","Ce dossier a été fusionné avec un autre. Ouvrez le dossier en usage et continuez-y. Rien n’a été enregistré."),
+ patient_not_found:p("No patient matches. Check the name or the number, then search again.","Aucun patient ne correspond. Vérifiez le nom ou le numéro, puis recherchez de nouveau."),
+ invalid_lookup:p("Type at least two letters of the name, or the whole number.","Saisissez au moins deux lettres du nom, ou le numéro complet."),
+ implausible_birth_date:p("This date of birth is not possible. Check the day, the month and the year.","Cette date de naissance n’est pas possible. Vérifiez le jour, le mois et l’année."),
+ verified_requires_correction:p("The identity of this patient is already verified. Use “Correct the identity” and write why.","L’identité de ce patient est déjà vérifiée. Utilisez la correction d’identité et écrivez pourquoi."),
+ registration_refused:p("The patient was not registered: your job does not allow it, or the details were refused. Check them, or ask reception.","Le patient n’a pas été enregistré : votre poste ne le permet pas, ou les informations ont été refusées. Vérifiez-les ou adressez-vous à l’accueil."),
+ encounter_unverified:p("The visit of this patient could not be checked. Reload the page and try again. Nothing was saved.","La visite de ce patient n’a pas pu être vérifiée. Rechargez la page et réessayez. Rien n’a été enregistré."),
+ encounter_patient_mismatch:p("STOP. This visit belongs to another patient. Open the patient again from the list. Nothing was saved.","STOP. Cette visite appartient à un autre patient. Rouvrez le patient depuis la liste. Rien n’a été enregistré."),
+ admission_not_requested:p("No admission is asked for this patient. The doctor asks for it first with “Admit a patient”.","Aucune hospitalisation n’est demandée pour ce patient. Le médecin la demande d’abord avec « Admettre un patient »."),
+ patient_not_in_bed:p("This patient is not in a bed now. Reload the list.","Ce patient n’occupe pas de lit en ce moment. Rechargez la liste."),
+ bed_occupied:p("Another patient is in this bed. Choose a free bed.","Un autre patient occupe ce lit. Choisissez un lit libre."),
+ ward_closed:p("This ward is closed. Choose another ward.","Ce service est fermé. Choisissez un autre service."),
+ differential_must_be_suspected:p("A possible other diagnosis is always “Suspected”. Choose Suspected, or record it as a diagnosis of its own.","Un diagnostic différentiel est toujours « Suspecté ». Choisissez Suspecté, ou notez-le comme un diagnostic à part."),
+ invalid_differential:p("The main diagnosis of this line is no longer active. Reload the diagnoses and choose again.","Le diagnostic principal de cette ligne n’est plus actif. Rechargez les diagnostics et choisissez de nouveau."),
+ prescriber_required:p("Only a prescriber changes the resuscitation status. Ask the doctor. Nothing was saved.","Seul un prescripteur modifie la décision de réanimation. Demandez au médecin. Rien n’a été enregistré."),
+ action_required:p("This result is critical: choose what you do for the patient, then sign.","Ce résultat est critique : choisissez ce que vous faites pour le patient, puis signez."),
+ unknown_action:p("This choice is no longer on the hospital’s list. Reload the page and choose again.","Ce choix ne figure plus sur la liste de l’hôpital. Rechargez la page et choisissez de nouveau."),
+ plan_empty:p("This care plan has no goal and no care yet. Write at least one, then send it.","Ce plan de soins n’a encore ni objectif ni soin. Écrivez-en au moins un, puis envoyez-le."),
+ revision_pending:p("A new version of this care plan already waits for a decision. Decide it first.","Une nouvelle version de ce plan de soins attend déjà une décision. Décidez-la d’abord."),
+ open_tasks_exist:p("This care plan still has tasks to do. Finish or cancel them first.","Ce plan de soins a encore des tâches à faire. Terminez-les ou annulez-les d’abord."),
+ verification_not_required:p("This task needs no second check. Reload the list.","Cette tâche n’a pas besoin d’un second contrôle. Rechargez la liste."),
+ invalid_task_reference:p("One of the tasks belongs to another patient. Reload the handover and choose the tasks again.","Une des tâches appartient à un autre patient. Rechargez la transmission et choisissez de nouveau les tâches."),
+ not_designated_receiver:p("This handover is addressed to another colleague. Only that person, or a colleague the hospital allows, receives it.","Cette transmission est adressée à un autre collègue. Seule cette personne, ou un collègue autorisé par l’hôpital, la reçoit."),
+ not_sender:p("Only the person who wrote this handover can do this.","Seule la personne qui a écrit cette transmission peut le faire."),
+ not_assignee:p("This task is given to another colleague. Ask them, or the head of the ward.","Cette tâche est confiée à un autre collègue. Adressez-vous à cette personne ou au responsable du service."),
+ filter_required:p("Choose a ward or a person first.","Choisissez d’abord un service ou une personne."),
+ invalid_recorded_at:p("The time cannot be in the future or before the patient’s arrival. Correct it. Nothing was saved.","L’heure ne peut pas être dans le futur ni avant l’arrivée du patient. Corrigez-la. Rien n’a été enregistré."),
+ invalid_occurred_at:p("The time of the event cannot be in the future. Correct it. Nothing was saved.","L’heure de l’événement ne peut pas être dans le futur. Corrigez-la. Rien n’a été enregistré."),
+ invalid_measure:p("This measurement is not possible. Check the number and the unit. Nothing was saved.","Cette mesure n’est pas possible. Vérifiez le nombre et l’unité. Rien n’a été enregistré."),
+ invalid_dose_value:p("Write the dose as a number greater than zero. Nothing was saved.","Écrivez la dose sous forme d’un nombre supérieur à zéro. Rien n’a été enregistré."),
+ dose_not_administered:p("This dose was not given, so no effect can be noted.","Cette dose n’a pas été donnée : aucun effet ne peut être noté."),
+ dose_not_replaceable:p("This dose cannot be moved to another time any more. Reload the medication list.","Cette dose ne peut plus être déplacée à une autre heure. Rechargez la liste des médicaments."),
+ new_time_not_allowed:p("This new time is not allowed for this dose. Choose a later time, before the next dose.","Cette nouvelle heure n’est pas permise pour cette dose. Choisissez une heure plus tardive, avant la dose suivante."),
+ not_given_unconfirmed:p("First confirm that the dose was not given. Nothing was saved.","Confirmez d’abord que la dose n’a pas été donnée. Rien n’a été enregistré."),
+ no_round_times:p("The times of the medication rounds are not set yet. Ask the head nurse or the administrator.","Les heures des tournées de médicaments ne sont pas encore réglées. Adressez-vous au major ou à l’administrateur."),
+ order_not_as_needed:p("This medicine has fixed times. Record the dose on its time.","Ce médicament a des heures fixes. Notez la dose à son heure."),
+ interaction_screening_not_acknowledged:p("Read the interaction check and tick that you have read it. Nothing was signed.","Lisez le contrôle des interactions et cochez que vous l’avez lu. Rien n’a été signé."),
+ interaction_contraindicated:p("An interaction on the hospital’s list stops this medicine. Choose another medicine. Nothing was signed.","Une interaction de la liste de l’hôpital interdit ce médicament. Choisissez un autre médicament. Rien n’a été signé."),
+ formulary_unavailable:p("The hospital’s list of medicines cannot be read, so the medicine was not checked. Try again in a moment.","La liste des médicaments de l’hôpital ne peut pas être lue : le médicament n’a pas été contrôlé. Réessayez dans un instant."),
+ reconciliation_open:p("The list of the patient’s own medicines is still being checked. Finish it first.","La liste des médicaments habituels du patient est encore en cours de vérification. Terminez-la d’abord."),
+ unresolved_lines:p("Decide every medicine on the list first: continue, change or stop.","Décidez d’abord de chaque médicament de la liste : continuer, modifier ou arrêter."),
+ no_authorized_decision:p("The pharmacist has not released this medicine yet. Wait for the release.","Le pharmacien n’a pas encore libéré ce médicament. Attendez la libération."),
+ quantity_exceeds_ticket:p("This is more than the quantity released. Correct the quantity.","C’est plus que la quantité libérée. Corrigez la quantité."),
+ release_quantity_exceeded:p("This is more than the quantity prescribed. Correct the quantity.","C’est plus que la quantité prescrite. Corrigez la quantité."),
+ ticket_binding_mismatch:p("STOP. This release is for another patient or another prescription. Nothing was given out.","STOP. Cette libération concerne un autre patient ou une autre ordonnance. Rien n’a été délivré."),
+ no_open_stop:p("This medicine is not on hold any more. Reload the list.","Ce médicament n’est plus suspendu. Rechargez la liste."),
+ condition_not_acceptable:p("The sample cannot be used as it is. Refuse it with a reason, and ask for a new one.","L’échantillon n’est pas utilisable en l’état. Refusez-le avec un motif et demandez-en un nouveau."),
+ test_not_configured:p("This test is not in use in the hospital’s laboratory yet. Ask the laboratory. Nothing was requested.","Cet examen n’est pas encore en service au laboratoire de l’hôpital. Adressez-vous au laboratoire. Rien n’a été demandé."),
+ configuration_empty:p("The laboratory has no test in use yet. The laboratory manager adds them in the laboratory settings.","Le laboratoire n’a encore aucun examen en service. Le responsable du laboratoire les ajoute dans les paramètres du laboratoire."),
+ panel_definition_required:p("Write which tests belong to this group first.","Indiquez d’abord les examens de ce groupe."),
+ no_verified_amendment:p("No validated correction exists for this report. Correct the result and have it validated first.","Aucune correction validée n’existe pour ce compte rendu. Corrigez le résultat et faites-le d’abord valider."),
+ retirement_proposal_required:p("This hospital asks for a second person here. Send a request to withdraw it; another person approves.","Cet hôpital demande une seconde personne ici. Envoyez une demande de retrait ; une autre personne l’approuve."),
+ supervisor_required:p("Only the head of the laboratory can do this.","Seul le responsable du laboratoire peut le faire."),
+ validator_job_required:p("Your job is not one of those this hospital lets validate laboratory results.","Votre poste ne fait pas partie de ceux que cet hôpital autorise à valider les résultats de laboratoire."),
+ invalid_match:p("Scan or type the sample number, and write how you checked it (3 letters or more).","Scannez ou saisissez le numéro de l’échantillon, et écrivez comment vous l’avez vérifié (3 lettres ou plus)."),
+ invalid_receipt:p("Scan or type the number on the label of the tube.","Scannez ou saisissez le numéro écrit sur l’étiquette du tube."),
+ machine_out_of_service:p("This machine is out of service. Choose another one. Nothing was saved.","Cet appareil est hors service. Choisissez-en un autre. Rien n’a été enregistré."),
+ contrast_answer_required:p("Say whether contrast was given. Nothing was saved.","Indiquez si un produit de contraste a été injecté. Rien n’a été enregistré."),
+ study_not_acquired:p("The images are not taken yet, so there is nothing to report.","Les images ne sont pas encore faites : il n’y a rien à interpréter."),
+ viewer_session_refused:p("The images could not be opened. Open them again from the patient’s examination.","Les images n’ont pas pu être ouvertes. Rouvrez-les depuis l’examen du patient."),
+ seal_unavailable:p("The values cannot be kept safely now, so nothing was saved. Tell the administrator.","Les valeurs ne peuvent pas être conservées en sécurité pour le moment : rien n’a été enregistré. Prévenez l’administrateur."),
+ triage_busy:p("Triage is very busy. Wait a few seconds and try again.","Le triage est très sollicité. Attendez quelques secondes et réessayez."),
+ day_step_not_in_plan:p("This step is no longer in the day plan. Reload the page.","Cette étape ne figure plus dans le programme de la journée. Rechargez la page."),
+ restricted_source:p("The records behind this figure are protected and are not shown here.","Les dossiers derrière ce chiffre sont protégés et ne s’affichent pas ici."),
+ encounter_requires_arrival:p("Mark the patient as arrived first, then open the visit.","Notez d’abord l’arrivée du patient, puis ouvrez la visite."),
+ slot_not_open:p("This time is no longer free. Choose another time.","Cet horaire n’est plus libre. Choisissez un autre horaire."),
+ slot_in_use:p("A patient is booked at this time. Move the appointment first.","Un patient a rendez-vous à cet horaire. Déplacez d’abord le rendez-vous."),
+ invalid_visit_minutes:p("Check the length of a visit: it must fit in the working hours.","Vérifiez la durée d’une consultation : elle doit tenir dans les heures de travail."),
+ resource_not_active:p("This room, clinic or person takes no appointments now. Choose another.","Cette salle, cette consultation ou cette personne ne prend pas de rendez-vous en ce moment. Choisissez-en une autre."),
+ reminder_channel_unavailable:p("Reminders are not sent from here yet. Call the patient.","Les rappels ne partent pas encore d’ici. Appelez le patient."),
+ proxy_consent_unavailable:p("The permission of the family member could not be checked. Nothing was saved.","L’autorisation du proche n’a pas pu être vérifiée. Rien n’a été enregistré."),
+ roster_feed_unavailable:p("The staff roster cannot be read now. Try again in a moment.","Le planning du personnel ne peut pas être lu pour le moment. Réessayez dans un instant."),
+ grant_denied:p("Your job does not allow this action. Ask your head of department.","Votre poste ne permet pas cette action. Adressez-vous à votre chef de service."),
+ capacity_required:p("Say which bed or place you have for the patient.","Indiquez le lit ou la place disponible pour le patient."),
+ transport_required:p("Choose how the patient travels.","Choisissez le moyen de transport du patient."),
+ returned_advice_required:p("Add the advice letter of the receiving hospital first.","Joignez d’abord la lettre d’avis de l’hôpital receveur."),
+ invalid_response_deadline:p("The time limit for the answer must be later than now.","Le délai de réponse doit être dans le futur."),
+ message_required:p("Write the message first.","Écrivez d’abord le message."),
+ validator_jobs_without_holder:p("Nobody in the hospital holds any of the ticked jobs now, so nobody could validate a result. Give somebody one of these jobs first, or tick a job that somebody holds.","Personne dans l’hôpital n’occupe actuellement un des postes cochés : personne ne pourrait valider un résultat. Attribuez d’abord un de ces postes, ou cochez un poste occupé."),
+ self_grant_refused:p("Nobody gives a right to themselves. Another person must do this step.","Personne ne s’accorde un droit à soi-même. Une autre personne doit faire cette étape."),
+ partial_reason_required:p("Write why only a part of the medicine is given.","Écrivez pourquoi une partie seulement du médicament est remise."),
+ rule_evaluator_unconfigured:p("The automatic safety checks are not ready in this hospital yet, so nothing was signed. Tell the pharmacist or the administrator.","Les contrôles automatiques de sécurité ne sont pas encore prêts dans cet hôpital : rien n’a été signé. Prévenez le pharmacien ou l’administrateur."),
+ safety_inputs_incomplete:p("The allergies, weight or other facts needed for the safety check are missing. Record them first.","Les allergies, le poids ou d’autres informations nécessaires au contrôle de sécurité manquent. Notez-les d’abord."),
  batch_and_expiry_required:p("Write the batch number and the expiry of the pack.","Écrivez le numéro de lot et la péremption de la boîte."),
  site_required:p("Choose where on the body the medicine was given.","Choisissez l’endroit du corps où le médicament a été donné."),
  admission_not_approved:p("The admission of this patient is not accepted yet. Ask for it with “Admit a patient”. Once the ward has accepted it, the bed can be given. Nothing was saved.","L’hospitalisation de ce patient n’est pas encore acceptée. Demandez-la avec « Admettre un patient ». Une fois acceptée par le service, le lit peut être attribué. Rien n’a été enregistré."),
@@ -91,6 +202,7 @@ const KNOWN:Record<string,Pair>={
  custody_receiver_required:p("Write the name of the carrier.","Écrivez le nom du porteur."),
  custody_receiver_not_on_shift:p("No one on shift who may carry blood matches this name.","Personne en service et autorisé à porter le sang ne correspond à ce nom."),
  custody_receiver_ambiguous:p("Several people on shift match this name. Write the full name.","Plusieurs personnes en service correspondent à ce nom. Écrivez le nom complet."),
+ job_not_picked:p("Your job is not picked for this step. An administrator picks the jobs in the control panel.","Votre poste n’est pas choisi pour cette étape. Un administrateur choisit les postes dans le panneau de contrôle."),
  custody_receiver_must_be_independent:p("Another person than the one who issued the bag must do this.","Une autre personne que celle qui a délivré la poche doit le faire."),
  ward_receipt_already_recorded:p("This bag has already been received on the ward.","Cette poche a déjà été réceptionnée dans le service."),
  pharmacist_required:p("A pharmacist must do this step. Nothing was saved.","Un pharmacien doit faire cette étape. Rien n’a été enregistré."),
@@ -133,12 +245,14 @@ const KNOWN:Record<string,Pair>={
  payload_too_large:p("The content is too large to be sent.","Le contenu est trop volumineux pour être envoyé."),
  response_too_large:p("The answer was too large to display.","La réponse était trop volumineuse pour être affichée."),
  invalid_response:NO_ANSWER,
- not_found:p("Record not found, or outside your scope.","Dossier introuvable ou hors de votre périmètre."),
+ connection_settings_unavailable:NOT_REACHED,roster_feed_invalid:NOT_REACHED,m32_provider_unavailable:NOT_REACHED,override_governance_unavailable:ROLE,payload_invalid:NOT_UNDERSTOOD,input_not_registered:NOT_SET_UP,command_outcome_unavailable:ANSWER_LOST,
+ unavailable:NOT_REACHED,database_unavailable:NOT_REACHED,roster_unavailable:NOT_REACHED,scheduling_unavailable:NOT_REACHED,visit_unavailable:NOT_REACHED,worklist_unavailable:NOT_REACHED,
+ not_found:p("This record was not found, or your job does not open it. Check the number, or reload the list.","Ce dossier est introuvable, ou votre poste ne permet pas de l’ouvrir. Vérifiez le numéro ou rechargez la liste."),
  forbidden:ROLE,permission_denied:ROLE,service_access_denied:ROLE,
  identity_denied:p("Your session is missing or has expired. Sign in with your hospital account.","Votre session est absente ou a expiré. Connectez-vous avec votre compte hospitalier."),
  csrf_denied:SESSION,origin_denied:SESSION,missing_origin:SESSION,invalid_origin:SESSION,
  workforce_shift_inactive:p("No active shift for this workspace. Check your shift with the person who manages your roster.","Aucune période de travail active pour cet espace. Vérifiez votre planning auprès de votre responsable."),
- module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
+ module_not_authorized:p("This part of Medicuria is switched off in this hospital. Ask the administrator.","Cette partie de Medicuria est désactivée dans cet hôpital. Adressez-vous à l’administrateur."),
  cell_not_integrated:NOT_SET_UP,
  own_access_denied:p("Nobody decides an access for themselves. Another person must do this step.","Personne ne décide d’un accès pour soi-même. Une autre personne doit faire cette étape."),
  own_access_statement_required:p("You are doing both steps. First tick that this access is not for yourself.","Vous faites les deux étapes. Cochez d’abord que cet accès n’est pas pour vous."),
@@ -168,7 +282,7 @@ const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
 /** True when this code has its own plain sentence (not the general one). */
 export function isKnownServerCode(code:unknown):boolean{
  if(typeof code!=="string")return false;
- return Object.hasOwn(KNOWN,code)||IS_LOST.test(code)||/(_not_configured|_not_deployed|_protocol_error)$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
+ return Object.hasOwn(KNOWN,code)||operationsRefusal(code,"en")!==null||IS_LOST.test(code)||/(_not_configured|_not_deployed|_unconfigured|_protocol_error)$|^invalid_[a-z0-9_]+$/.test(code)||OUTAGE.test(code)||/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(code);
 }
 
 /** One plain sentence for a server refusal code, in the language of the screen. */
@@ -177,7 +291,12 @@ export function serverMessage(code:unknown,lang:string):string{
  const c=typeof code==="string"?code.trim():"";
  if(c&&Object.hasOwn(KNOWN,c))return KNOWN[c][l];
  if(IS_LOST.test(c))return ANSWER_LOST[l];
- if(/(_not_configured|_not_deployed)$/.test(c))return NOT_SET_UP[l];
+ // The stores, purchases, equipment and message services have their own list; any page that gets one of their codes says the same words.
+ const operations=operationsRefusal(c,l);
+ if(operations)return operations;
+ if(/(_not_configured|_not_deployed|_unconfigured)$/.test(c))return NOT_SET_UP[l];
+ // Every service names a detail it does not accept "invalid_" and the detail: the person checks the form.
+ if(/^invalid_[a-z0-9_]+$/.test(c))return NOT_UNDERSTOOD[l];
  // Audit SY-14: any version or revision conflict says to reload and check, never a bare refusal.
  if(/^(stale_|.*_(conflict|stale|version_mismatch|revision_mismatch)$)/.test(c))return CHANGED[l];
  if(/_protocol_error$/.test(c))return NO_ANSWER[l];
@@ -313,9 +432,4 @@ const OBSERVATION_STEPS:Record<string,Pair>={
  "observation.reject":p("Reject","Rejeter"),
  "observation.invalidate":p("Invalidate","Invalider"),
 };
-/** The plain name of an observation step. A step that is not listed is shown as its own words. */
-export function observationStep(operation:unknown,lang:string):string{
- if(typeof operation!=="string"||!operation)return "—";
- if(Object.hasOwn(OBSERVATION_STEPS,operation))return OBSERVATION_STEPS[operation][lang==="fr"?"fr":"en"];
- return stateLabel(operation.replace(/^observation\./,""),lang);
-}
+/** The plain name

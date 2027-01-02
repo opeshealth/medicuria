@@ -358,7 +358,8 @@ public final class ProcurementService {
   var lotRow=jdbc.queryForList("SELECT expiry_date::text AS exp FROM medicuria_operations.stock_lots "
    +"WHERE item_id=? AND lot_code=?",stockItemId,l.lot());
   String storedExpiry=lotRow.isEmpty()?null:lotRow.getFirst().get("exp")==null?null:String.valueOf(lotRow.getFirst().get("exp"));
-  if(expiry!=null&&storedExpiry!=null&&!expiry.toString().equals(storedExpiry))
+  // Also when the batch is known without a date (loaded so, or an earlier delivery): keeping it undated would silence every expiry check.
+  if(expiry!=null&&!expiry.toString().equals(storedExpiry))
    throw new WorkflowViolation("lot_metadata_immutable");
   jdbc.update("INSERT INTO medicuria_operations.stock_balances (cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "
    +"VALUES (?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",

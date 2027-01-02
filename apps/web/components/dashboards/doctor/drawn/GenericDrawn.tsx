@@ -42,7 +42,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
   </header>
   {actions}
   <div className={cx.tabs+" "+cx.screens} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
-   className={cx.tab} onClick={()=>onSub(i)}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>
+   className={cx.tab} onClick={()=>onSub(i)} onKeyDown={e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const n=(i+(e.key==="ArrowRight"?1:-1)+screens.length)%screens.length;onSub(n);(e.currentTarget.parentElement?.children[n] as HTMLElement|undefined)?.focus();}}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>
   <div role="tabpanel" aria-label={fr?v.fr:v.en}>
    {!v.form&&!v.list&&children}
    {v.form&&<form className={cx.card} onSubmit={e=>e.preventDefault()}>

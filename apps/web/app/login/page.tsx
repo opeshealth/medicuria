@@ -18,6 +18,7 @@ import {LoginAnatomy,LoginStatus} from "./LoginAnatomy";
 import styles from "./login.module.css";
 import {Seal,WhiteSeal} from "../../components/brand/Brand";
 import {readPublicIdentity} from "../../lib/patient-portal/read-public-identity";
+import {sealAddress} from "../../lib/patient-portal/seal-address";
 import {StaffSignInForm} from "./StaffSignInForm";
 import {Dw2} from "../../components/drawn/Dw2";
 import "../../styles/gate.css";
@@ -59,7 +60,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   }catch{/* Show retry control when issuer is unreachable. */}
  };
  const [{identity:hospital,display}]=await Promise.all([readPublicIdentity(2000),check()]);
- const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · ");
+ const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · "),seal=sealAddress(hospital);
  const roleGroups=!demo?[]:signInDepartments({reviewersOnly:demoReviewersOnly(process.env),secondPerson:params.switch==="1"});
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
@@ -70,7 +71,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     <LoginStatus online={available} onlineText={t.serverOnline} offlineText={t.serverOffline}/>
     <div className="gbrand">
      <div className="gx-top" data-login-seal-banner>
-      <Seal className="gseal" size={168} id="login-official-seal" hospitalName={hospital.hospitalName} city={hospital.city} sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
+      <Seal className="gseal" size={168} id="login-official-seal" hospitalName={hospital.hospitalName} city={hospital.city} sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64} address={seal}/>
      </div>
      <div>
       <h1 id="login-h" data-login-hospital>{hospital.hospitalName??"Medicuria"}</h1>
@@ -84,7 +85,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     </div>
 
     <div className="gform">
-     <WhiteSeal className="gx-white-seal" sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64}/>
+     <WhiteSeal className="gx-white-seal" sealMediaType={hospital.sealMediaType} sealBase64={hospital.sealBase64} address={seal}/>
      <h2>{t.heading}</h2>
      <p className="gsub">{t.intro}</p>
      {!available?(

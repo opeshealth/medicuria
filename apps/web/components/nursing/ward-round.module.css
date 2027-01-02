@@ -43,7 +43,7 @@
 .worry{white-space:normal;margin-left:8px}
 
 /* button.sm (min-height 48px as drawn on this screen), .p primary */
-.sm{min-height:48px;height:33px;font:inherit;font-size:13.5px;border-radius:5px;padding:0 16px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none}
+.sm{min-height:48px;height:33px;font:inherit;font-size:13.5px;border-radius:5px;padding:0 16px;border:1px solid var(--control-border);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none}
 .sm svg{width:13.5px;height:13.5px;flex:none;margin:0}
 .p{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .p:hover{background-color:var(--navy-hover-drawn)}
@@ -89,8 +89,8 @@
    as it computes in the drawing: no cell padding, 40px head, 56px rows), "Print round sheet" (.cx-row.end) and the two .cx-grid2 bar charts.
    The search control is the platform's 44px control height (the drawing's 38px is not a control height the app allows). */
 .bar{display:flex;gap:12px;align-items:center;padding:4px 0 8px}
-.search.search{box-sizing:border-box;border:1px solid var(--border-strong);border-radius:var(--radius-control);flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;font-size:13px;font-weight:700}
-.search:focus-within{outline:2px solid var(--navy)}
+.search.search{box-sizing:border-box;border:1px solid var(--control-border);border-radius:var(--radius-control);flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;font-size:13px;font-weight:700}
+.search:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .search svg{width:15px;height:15px;flex:none}
 .search input{border:0;outline:0;min-height:var(--control-height);width:100%;font:inherit;font-size:14px;font-weight:400;background:none;color:var(--text)}
 .count{margin-left:auto;font-size:13px;color:var(--text)}

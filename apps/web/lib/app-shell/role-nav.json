@@ -5110,6 +5110,14 @@
        ]
       },
       {
+       "en": "Counter sale",
+       "fr": "Vente au comptoir",
+       "icon": "ShoppingBasket",
+       "href": "/workforce/pharmacy/counter-sales",
+       "area": "M13",
+       "when": "sellsAtCounter"
+      },
+      {
        "en": "Patient Medications",
        "fr": "Médicaments du patient",
        "icon": "User",
@@ -5245,6 +5253,14 @@
         "M13-S02",
         "M13-S05"
        ]
+      },
+      {
+       "en": "Counter sale",
+       "fr": "Vente au comptoir",
+       "icon": "ShoppingBasket",
+       "href": "/workforce/pharmacy/counter-sales",
+       "area": "M13",
+       "when": "sellsAtCounter"
       },
       {
        "en": "Patient Medications",
@@ -6404,6 +6420,14 @@
         "M13-S02",
         "M13-S05"
        ]
+      },
+      {
+       "en": "Counter sale",
+       "fr": "Vente au comptoir",
+       "icon": "ShoppingBasket",
+       "href": "/workforce/pharmacy/counter-sales",
+       "area": "M13",
+       "when": "sellsAtCounter"
       },
       {
        "en": "Patient Medications",
@@ -15456,6 +15480,14 @@
         "M13-S01"
        ],
        "count": "pharmacyQueue"
+      },
+      {
+       "en": "Counter sale",
+       "fr": "Vente au comptoir",
+       "icon": "ShoppingBasket",
+       "href": "/workforce/pharmacy/counter-sales",
+       "area": "M13",
+       "when": "sellsAtCounter"
       },
       {
        "en": "Stock & Expiry",

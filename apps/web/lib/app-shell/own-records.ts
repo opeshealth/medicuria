@@ -32,7 +32,7 @@ export const RECORD_WORDS:Record<RecordKind,{search:Words;heading:Words;none:Wor
   signin:{en:"Your sign-in has ended. Sign in again.",fr:"Votre session est terminée. Reconnectez-vous."}}};
 const KINDS:Record<string,Words>={REQUISITION:{en:"Purchase",fr:"Achat"},STOCK_REQUEST:{en:"Stock request",fr:"Demande de stock"},DISCOUNT:{en:"Discount",fr:"Remise"},
  DEPOSIT_REFUND:{en:"Deposit refund",fr:"Remboursement d’acompte"},LEAVE:{en:"Leave",fr:"Congé"},PAYROLL_RUN:{en:"Payroll",fr:"Paie"},STAFF_START:{en:"Start of work",fr:"Prise de service"},STAFF_SUSPENSION:{en:"Suspension",fr:"Suspension"},STAFF_RETURN:{en:"Return from suspension",fr:"Retour de suspension"},STAFF_TRANSFER:{en:"Transfer",fr:"Mutation"},STAFF_LEAVING:{en:"End of employment",fr:"Fin d’emploi"},STAFF_REHIRE:{en:"Rehire",fr:"Réembauche"},
-
+ PAY_CHANGE:{en:"Pay change",fr:"Changement de paie"},PAY_ADVANCE:{en:"Advance or deduction",fr:"Avance ou retenue"},FINAL_SETTLEMENT:{en:"Final settlement",fr:"Solde de tout compte"},PAY_GRADE:{en:"Salary grade",fr:"Échelon de salaire"},GRADE_ASSIGNMENT:{en:"Grade of a person",fr:"Échelon d’une personne"},BANK_LAYOUT:{en:"Bank file format",fr:"Format du fichier bancaire"},ALLOWANCE_TYPE:{en:"Allowance",fr:"Indemnité"},OVERTIME_RATE:{en:"Overtime rate",fr:"Taux d’heures supplémentaires"},
  PAYROLL_HELD_PAY:{en:"Pay of an approver",fr:"Paie d’un approbateur"},STOCK_DISPOSAL:{en:"Stock disposal",fr:"Destruction de stock"},OUTGOING_REPORT:{en:"Report to send",fr:"Rapport à envoyer"}};
 const SOURCES:Record<RecordKind,{url:string;list:string}>={approvals:{url:"/api/operations/approvals-inbox",list:"items"},accounts:{url:"/api/identity-and-access/workforce/staff-accounts",list:"accounts"}};
 

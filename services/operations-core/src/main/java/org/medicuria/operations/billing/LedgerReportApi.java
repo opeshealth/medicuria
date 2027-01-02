@@ -78,6 +78,8 @@ public final class LedgerReportApi {
    @RequestParam(required=false) String to,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="100") int limit,@AuthenticationPrincipal Jwt jwt){
   return ledger.accountMovements(actor(jwt),code,currency,from,to,offset,limit);
  }
+ /** What the books still carry that a person should look at; nothing is changed. */
+ @GetMapping("/ledger/checks") public Map<String,Object> checks(@AuthenticationPrincipal Jwt jwt){return ledger.checks(actor(jwt));}
  @GetMapping("/ledger/export") public Map<String,Object> exportJournals(@RequestParam(required=false) String currency,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
   return ledger.exportJournals(actor(jwt),currency,from,to);
  }

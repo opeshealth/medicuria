@@ -647,13 +647,13 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
      const id="w_"+f.id,l=label(kind+"_"+f.id),bad=!!errors[f.id];
      if(f.type==="check")return <div key={f.id} className={styles.field}><label className={styles.tick}><input type="checkbox" id={id} checked={values[f.id]===true} onChange={e=>set(f.id,e.target.checked)}/>{l}</label></div>;
      const value=String(values[f.id]??"");
-     const control=f.type==="select"?<select id={id} className={styles.in} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}>{f.initial===undefined&&<option value="">{t.choose}</option>}{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
-      :f.type==="area"?<textarea id={id} className={cx(styles.in,styles.area)} value={value} maxLength={f.maxLength} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>
-      :<input id={id} className={styles.in} autoComplete="off" inputMode={f.type==="number"?"decimal":undefined} maxLength={f.maxLength} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>;
+     const control=f.type==="select"?<select id={id} className={styles.in} value={value} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}>{f.initial===undefined&&<option value="">{t.choose}</option>}{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
+      :f.type==="area"?<textarea id={id} className={cx(styles.in,styles.area)} value={value} maxLength={f.maxLength} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>
+      :<input id={id} className={styles.in} autoComplete="off" inputMode={f.type==="number"?"decimal":undefined} maxLength={f.maxLength} value={value} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>;
      return <div key={f.id} className={f.type==="area"?styles.fieldWide:styles.field}><label htmlFor={id} className={styles.label}><Pencil aria-hidden="true"/>{l}{f.required?" *":""}</label>{control}</div>;
     })}
    </div>
-   {formMsg&&<small className={cx(styles.small,styles.msg)} role="alert">{formMsg}</small>}
+   {formMsg&&<small id="w_said" className={cx(styles.small,styles.msg)} role="alert">{formMsg}</small>}
    <div className={styles.formEnd}>
     <button type="button" className={styles.sm} onClick={()=>{setKind(null);setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;}} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
     <button type="submit" className={cx(styles.sm,stillDue.some(x=>x!==kind)&&styles.p)} disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>

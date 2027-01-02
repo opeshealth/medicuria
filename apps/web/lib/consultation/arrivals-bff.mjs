@@ -15,7 +15,9 @@ const BASE="/api/v1/triage/consultation-arrivals";
 const DESK_QUEUE="/api/v1/triage/reception-queue";
 const REFUSALS=["command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","already_arrived","invalid_request","constraint_violation","answer_required","self_check_in_not_configured",
  // V1157: an appointment marked Arrived becoming an arrival.
- "point_required","appointment_not_arrived","appointment_not_today"];
+ "point_required","appointment_not_arrived","appointment_not_today",
+ // A patient marked as deceased gets no ticket.
+ "patient_deceased"];
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
 

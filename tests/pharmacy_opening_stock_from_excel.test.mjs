@@ -31,7 +31,7 @@ test("PostgreSQL keeps the file once, the second person and the picked leader, a
 test("the service uses the pharmacy's own lawful stock path, never creates a medicine, and sends controlled lines into the register with two people",()=>{
  // Batch, then a receipt proposed by the sender and approved by the decider, then the ledger line: the path of every other receipt.
  for(const table of ["batches","movement_requests","stock_ledger"])assert.ok(service.includes('INSERT INTO "+S+"'+table),"apply writes "+table);
- assert.match(service,/'RECEIPT'/);assert.match(service,/REASON="OPENING_STOCK"/);assert.match(service,/opening_reason_not_configured/);
+ assert.match(service,/'RECEIPT'/);assert.match(service,/REASON="OPENING_STOCK"/);assert.doesNotMatch(service,/opening_reason_not_configured/,"the reason is built in (V1584): no hospital adds it first");
  assert.doesNotMatch(service,/INSERT INTO[^;]*(formulary|medicine_reference|product_control)/i,"a medicine is never created from a file");
  assert.doesNotMatch(service+api,/DELETE FROM/,"and nothing is deleted");
  assert.match(service,/errors\.add\("medicine_not_on_list"\)/);

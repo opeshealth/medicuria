@@ -24,16 +24,17 @@ export function Logo({height=32,reversed=false,descriptor=false,className}:{heig
 /**
  * The seal of a document or screen. A hospital that uploaded its own seal gets that image; otherwise the default Medicuria seal is drawn with the
  * hospital name and city of the M29 profile. Decorative: it certifies nothing, so it carries no alternative text.
+ * address: where the uploaded seal is served (lib/patient-portal/seal-address.ts); the picture is then not written into the page.
  */
-export function Seal({hospitalName,city,sealMediaType,sealBase64,size=96,color=BRAND.blue,id="seal",className,style}:
- {hospitalName?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;size?:number;color?:string;id?:string;className?:string;style?:React.CSSProperties}){
+export function Seal({hospitalName,city,sealMediaType,sealBase64,address,size=96,color=BRAND.blue,id="seal",className,style}:
+ {hospitalName?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;address?:string|null;size?:number;color?:string;id?:string;className?:string;style?:React.CSSProperties}){
  const own=uploadedSealUrl(sealMediaType,sealBase64);
- return <img className={className} src={own??uri(sealSvg({hospitalName:hospitalName??"",city:city??"",id,color}))} alt="" width={size} height={size}
+ return <img className={className} src={(own&&address)??own??uri(sealSvg({hospitalName:hospitalName??"",city:city??"",id,color}))} alt="" width={size} height={size}
   style={{objectFit:"contain",...style}} data-seal={own?"uploaded":"default"}/>;
 }
 
 /** The hospital's own seal in white, for dark panels. Nothing is drawn when the hospital has no seal or its picture has a solid background. */
-export function WhiteSeal({sealMediaType,sealBase64,size=72,className}:{sealMediaType?:string|null;sealBase64?:string|null;size?:number;className?:string}){
+export function WhiteSeal({sealMediaType,sealBase64,address,size=72,className}:{sealMediaType?:string|null;sealBase64?:string|null;address?:string|null;size?:number;className?:string}){
  const own=uploadedSealUrl(sealMediaType,sealBase64);
- return own&&transparentPng(sealBase64)?<img className={className} src={own} alt="" width={size} height={size} style={{objectFit:"contain",filter:"brightness(0) invert(1)"}} data-seal="white"/>:null;
+ return own&&transparentPng(sealBase64)?<img className={className} src={address??own} alt="" width={size} height={size} style={{objectFit:"contain",filter:"brightness(0) invert(1)"}} data-seal="white"/>:null;
 }

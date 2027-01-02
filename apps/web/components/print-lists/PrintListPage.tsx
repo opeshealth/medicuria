@@ -64,8 +64,8 @@ export function PrintListPage({id}:{id:string}){
  const {problem}=read,whole=read.sheet,sheet=whole&&narrowed(whole,groupsHave(whole,part)?part:"",find,t.only),groups=[...new Set((whole?.sections??[]).filter(x=>x.title&&x.rows.length).map(x=>x.title!))];
  const chosen=(def.params??[]).map(p=>options[p.key]?.find(o=>o.value===picked[p.key])?.label??picked[p.key]).filter(Boolean).join(" · ");
  const save=()=>{if(!sheet)return;const many=sheet.sections.some(s=>s.title);
-  const rows=sheet.sections.flatMap(s=>s.rows.map(r=>[...(many?[s.title??""]:[]),...sheet.cols.map((_,k)=>{const x=cellText(r[k]);return x==="–"?"":x;})]));
-  const url=URL.createObjectURL(new Blob([csvOf([...(many?[lang==="fr"?"Groupe":"Group"]:[]),...sheet.cols.map(c=>c.label[i])],rows,separatorFor(lang))],{type:"text/csv;charset=utf-8"}));
+  const rows=sheet.sections.flatMap(s=>s.rows.map(r=>[...(many?[s.title??""]:[]),...sheet.cols.map((_,k)=>{const x=cellText(r[k]);return x==="–"?"":x;}),...(sheet.inFile??[]).map(([,v])=>v)]));
+  const url=URL.createObjectURL(new Blob([csvOf([...(many?[lang==="fr"?"Groupe":"Group"]:[]),...sheet.cols.map(c=>c.label[i]),...(sheet.inFile??[]).map(([k])=>k[i])],rows,separatorFor(lang))],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=def.id+"-"+facilityToday()+".csv";a.click();URL.revokeObjectURL(url);};
  // The reference is of the moment it is printed: each paper has its own.
  const print=()=>{if(!sheet)return;const at=new Date();printDocument(listPaper({sheet,title,id:def.id,reference:referenceOf(def.ref,at),date:showTime(at.toISOString(),{zone:true}),lang,landscape:def.landscape,signs:def.signs}),lang,{onExport:countRows(sheet)?save:undefined});};

@@ -346,26 +346,26 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   <header className={cx.head}><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn><span className={cx.headTile} aria-hidden="true"><Ic icon={OctagonAlert}/></span>
    <div className={cx.headText}><h1>{t.formTitle}</h1></div><span className={cx.headActs}><Btn icon={Save} busy={busy} why={draft.phase==="ready"?null:t.noDraft} onClick={()=>void keep()}>{t.draft}</Btn></span></header>
   <p className={cx.note}>{t.intro}</p>
-  {part(1,t.p1,<Field id="inf-kind" label={t.kind}><select id="inf-kind" className={cx.in} value={kind} onChange={e=>setKind(e.target.value)} aria-invalid={bad==="kind"||undefined} aria-required="true">
+  {part(1,t.p1,<Field id="inf-kind" label={t.kind}><select id="inf-kind" className={cx.in} value={kind} onChange={e=>setKind(e.target.value)} aria-invalid={bad==="kind"||undefined} aria-describedby={bad==="kind"?"inf-said":undefined} aria-required="true">
    <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></Field>,
    )}
   {kind==="MISSED_OR_DELAYED_CARE"&&<Field id="inf-missed" label={t.missedTask}><input id="inf-missed" className={cx.in} maxLength={300} value={missedTask} onChange={e=>setMissedTask(e.target.value)}/></Field>}
   {part(2,t.p2,<div className={cx.grid2}>
-   <Field id="inf-when" label={t.when}><DateInput id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-required="true"/></Field>
-   <Field id="inf-place" label={t.place}><input id="inf-place" className={cx.in} maxLength={120} value={place} onChange={e=>setPlace(e.target.value)} aria-invalid={bad==="place"||undefined} aria-required="true"/></Field></div>)}
+   <Field id="inf-when" label={t.when}><DateInput id="inf-when" type="datetime-local" className={cx.in} value={when} onChange={e=>setWhen(e.target.value)} aria-invalid={bad==="when"||undefined} aria-describedby={bad==="when"?"inf-said":undefined} aria-required="true"/></Field>
+   <Field id="inf-place" label={t.place}><input id="inf-place" className={cx.in} maxLength={120} value={place} onChange={e=>setPlace(e.target.value)} aria-invalid={bad==="place"||undefined} aria-describedby={bad==="place"?"inf-said":undefined} aria-required="true"/></Field></div>)}
   {part(3,t.p3,<><PatientPicker id="inf-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setVisit("");}}/>
    {patient&&<EncounterPicker id="inf-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={setVisit}/>}<Field id="inf-person" label={t.person}><input id="inf-person" className={cx.in} maxLength={160} placeholder={t.personPh} value={person} onChange={e=>setPerson(e.target.value)}/></Field></>)}
-  {part(4,t.p4,<><Field id="inf-what" label={t.whatHappened}><textarea id="inf-what" className={cx.in} maxLength={1000} value={what} onChange={e=>setWhat(e.target.value)} aria-invalid={bad==="what"||undefined} aria-required="true"/></Field>
+  {part(4,t.p4,<><Field id="inf-what" label={t.whatHappened}><textarea id="inf-what" className={cx.in} maxLength={1000} value={what} onChange={e=>setWhat(e.target.value)} aria-invalid={bad==="what"||undefined} aria-describedby={bad==="what"?"inf-said":undefined} aria-required="true"/></Field>
    <b className={cx.n}><Ic icon={ListOrdered}/> {t.order}</b>
    {events.map((ev,i)=><div key={i} className={cx.grid2}><input type="time" className={cx.in} aria-label={t.timeW} value={ev.t} onChange={e=>setEvents(a=>a.map((x,j)=>j===i?{...x,t:e.target.value}:x))}/>
     <input className={cx.in} maxLength={200} aria-label={t.thenW} placeholder={t.thenW} value={ev.w} onChange={e=>setEvents(a=>a.map((x,j)=>j===i?{...x,w:e.target.value}:x))}/></div>)}
    <Btn icon={Plus} onClick={()=>setEvents(a=>a.length<20?[...a,{t:"",w:""}]:a)}>{t.addLine}</Btn></>)}
-  {part(5,t.p5,<><fieldset id="inf-harm" tabIndex={-1} className={cx.grid2} aria-invalid={bad==="harm"||undefined} aria-required="true"><legend>{t.harmLabel}</legend>
+  {part(5,t.p5,<><fieldset id="inf-harm" tabIndex={-1} className={cx.grid2} aria-invalid={bad==="harm"||undefined} aria-describedby={bad==="harm"?"inf-said":undefined} aria-required="true"><legend>{t.harmLabel}</legend>
    {INCIDENT_SEVERITIES.map(c=><label key={c.code} className={cx.in}><input type="radio" name="inf-harm" value={c.code} checked={harm===c.code} onChange={()=>setHarm(c.code)}/>{" "}
     <span><b>{lang==="fr"?c.fr:c.en}{(c.code==="SEVERE"||c.code==="DEATH")&&<> <Ic icon={TriangleAlert}/></>}</b><br/><small>{t.harmDesc[c.code]}</small></span></label>)}</fieldset>
    <div className={cx.gap10}/><Field id="inf-injury" label={t.injury}><textarea id="inf-injury" className={cx.in} maxLength={500} value={injury} onChange={e=>setInjury(e.target.value)}/></Field>
    <Field id="inf-vitals" label={t.vitals}><input id="inf-vitals" className={cx.in} maxLength={500} value={vitals} onChange={e=>setVitals(e.target.value)}/></Field></>)}
-  {part(6,t.p6,<><Field id="inf-did" label={t.did}><textarea id="inf-did" className={cx.in} maxLength={1000} value={did} onChange={e=>setDid(e.target.value)} aria-invalid={bad==="did"||undefined} aria-required="true"/></Field>
+  {part(6,t.p6,<><Field id="inf-did" label={t.did}><textarea id="inf-did" className={cx.in} maxLength={1000} value={did} onChange={e=>setDid(e.target.value)} aria-invalid={bad==="did"||undefined} aria-describedby={bad==="did"?"inf-said":undefined} aria-required="true"/></Field>
    <div className={cx.grid2}><Field id="inf-seen" label={t.seenBy}><input id="inf-seen" className={cx.in} maxLength={200} value={seenBy} onChange={e=>setSeenBy(e.target.value)}/></Field>
     <Field id="inf-witness" label={t.witness}><input id="inf-witness" className={cx.in} maxLength={200} value={witness} onChange={e=>setWitness(e.target.value)}/></Field></div>
    <fieldset className={cx.grid2}><legend>{t.told}</legend>{t.tolds.map((f,i)=><label key={i}><input type="checkbox" checked={told.includes(i)} onChange={e=>setTold(a=>e.target.checked?[...a,i]:a.filter(x=>x!==i))}/> {f}</label>)}</fieldset></>)}
@@ -374,8 +374,8 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
    <div className={cx.gap10}/><Field id="inf-prev" label={t.prevent}><textarea id="inf-prev" className={cx.in} maxLength={500} value={prevent} onChange={e=>setPrevent(e.target.value)}/></Field></>)}
   {part(8,t.p8,<><Field id="inf-files" label={t.photos}><input id="inf-files" type="file" multiple accept="image/*,application/pdf" className={cx.in} disabled={busy} aria-describedby="inf-files-why" onChange={e=>setFiles(Array.from(e.target.files??[]).slice(0,10))} data-document-store="incident"/></Field><small id="inf-files-why">{t.noStore}</small>
    <div className={cx.gap10}/><label><input id="inf-hide" type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/> {t.hideName}</label>
-   <div className={cx.gap10}/><label><input id="inf-facts" type="checkbox" checked={facts} onChange={e=>setFacts(e.target.checked)} aria-invalid={bad==="facts"||undefined} aria-required="true"/> {t.facts}</label></>)}
-  {msg&&<p role={bad?"alert":"status"} className={cx.note}>{msg}</p>}
+   <div className={cx.gap10}/><label><input id="inf-facts" type="checkbox" checked={facts} onChange={e=>setFacts(e.target.checked)} aria-invalid={bad==="facts"||undefined} aria-describedby={bad==="facts"?"inf-said":undefined} aria-required="true"/> {t.facts}</label></>)}
+  {msg&&<p id="inf-said" role={bad?"alert":"status"} className={cx.note}>{msg}</p>}
   <Acts><Btn icon={X} onClick={onBack}>{t.back}</Btn><Btn icon={Save} busy={busy} why={draft.phase==="ready"?null:t.noDraft} onClick={()=>void keep()}>{t.draft}</Btn><Btn primary icon={busy?undefined:Check} busy={busy} onClick={()=>void send()}>{busy?t.sending:t.send}</Btn></Acts>
   <div className={cx.end}/>
  </>;

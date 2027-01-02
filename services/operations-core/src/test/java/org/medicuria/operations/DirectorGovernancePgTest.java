@@ -20,7 +20,7 @@ final class DirectorGovernancePgTest {
  private DirectorGovernance service(){var j=new JdbcTemplate(ds);var m=JsonMapper.builder().build();
   return new DirectorGovernance(new OperationsStore(j,m,new DataSourceTransactionManager(ds),"medicuria_operations_runtime"),j,m);}
  private OperationWorkflow.Actor as(UUID who,UUID facility,String...p){return new OperationWorkflow.Actor(who,cell,facility,Set.of(p));}
- private OperationWorkflow.Actor dir(){return as(director,fac,"gov:read","gov:complaints_manage","gov:actions_manage","gov:budget_manage");}
+ private OperationWorkflow.Actor dir(){return as(director,fac,"gov:director","gov:read","gov:complaints_manage","gov:actions_manage","gov:budget_manage");}
  private static void denied(String code,Runnable r){assertEquals(code,assertThrows(WorkflowViolation.class,r::run).getMessage());}
  private static Map<String,Object> m(Object...kv){Map<String,Object> x=new HashMap<>();for(int i=0;i<kv.length;i+=2)x.put((String)kv[i],kv[i+1]);return x;}
  /** A day counted from today: an action or a delegation for days already over is refused. */
@@ -84,6 +84,8 @@ final class DirectorGovernancePgTest {
  }
  @Test void nobodyNamesThemselvesActingDirector(){
   ready();var s=service();
+  // who stands in for the director holds the right for actions, and names nobody
+  denied("capability_denied",()->s.delegate(as(director,fac,"gov:read","gov:actions_manage"),m("commandId",UUID.randomUUID(),"delegateId",manager.toString(),"startsOn",inDays(8),"endsOn",inDays(17))));
   denied("self_delegation_refused",()->s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",director.toString(),"startsOn",inDays(8),"endsOn",inDays(17))));
   var d=s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",manager.toString(),"startsOn",inDays(8),"endsOn",inDays(17)));
   UUID id=UUID.fromString((String)d.get("id"));

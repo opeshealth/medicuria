@@ -221,7 +221,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   }finally{setBusy(false);}
  }
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
-  return <label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
+  return <label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"ho-said":undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
  const wardName=(wards.rows??[]).find(x=>x.wardId===ward)?.name??"";
  const wardWhy=!isId(ward)?wards.failed?t.wardsDown:wards.rows&&!wards.rows.length?t.noWards:t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
@@ -237,12 +237,12 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
      <div><label className={s.label} htmlFor="hosh"><Clock aria-hidden="true"/>{t.shift}</label>
       <select className={s.in} id="hosh" value={shift} onChange={e=>setShift(Number(e.target.value))}>{t.shifts.map((x,i)=><option key={x} value={i}>{x}</option>)}</select></div>
      <div><label className={s.label} htmlFor="howa"><Bed aria-hidden="true"/>{t.ward}</label>
-      <select className={s.in} id="howa" value={ward} aria-invalid={bad==="howa"||undefined} disabled={wards.failed&&!ward} aria-describedby={wards.failed?"howa-why":undefined} onChange={e=>{setWard(e.target.value);sent.current.clear();try{window.localStorage.setItem(WARD_KEY,e.target.value);}catch{/* no storage */}}}>
+      <select className={s.in} id="howa" value={ward} aria-invalid={bad==="howa"||undefined} disabled={wards.failed&&!ward} aria-describedby={bad==="howa"?"ho-said":wards.failed?"howa-why":undefined} onChange={e=>{setWard(e.target.value);sent.current.clear();try{window.localStorage.setItem(WARD_KEY,e.target.value);}catch{/* no storage */}}}>
        <option value="">{t.choose}</option>{(wards.rows??[]).map(w=><option key={w.wardId} value={w.wardId}>{w.name||w.wardId.slice(0,8)}</option>)}
        {ward&&!(wards.rows??[]).some(w=>w.wardId===ward)?<option value={ward}>{ward.slice(0,8)}</option>:null}</select>
       {wards.failed?<span id="howa-why" className={c.sr}>{t.wardsDown}</span>:null}</div>
      <div><label className={s.label} htmlFor="hoto"><Pencil aria-hidden="true"/>{t.to}</label>
-      <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
+      <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} aria-describedby={bad==="hoto"?"ho-said":staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
        <option value={NEXT_SHIFT} data-handover-next-shift="">{wardName?t.nextShift.replace("{w}",wardName):t.nextShiftNoWard}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
       {staff.phase==="failed"?<span id="hoto-why" className={c.quiet} role="status">{t.staffDown}</span>:null}</div>
     </div>
@@ -256,7 +256,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
       <span className={c.hoWho}><b><UserRound aria-hidden="true" className={s.thIcon}/>{name(pid)}</b><small>{sub||"—"}</small></span>
       <span className={c.grow}/>
       <label className={c.hoInclude}><input type="checkbox" checked={n.include} onChange={e=>setNote(i,"include",e.target.checked)}/>{t.include}</label>
-      <select id={"hol-"+pid} aria-invalid={bad==="hol-"+pid||undefined} required className={s.in+" "+c.hoLevel} aria-label={t.condition.replace("{n}",name(pid))} value={n.lv} onChange={e=>setNote(i,"lv",e.target.value)}><option value="">{t.chooseLevel}</option>{LEVELS.map(l=><option key={l} value={l}>{t.levels[l]}</option>)}</select>
+      <select id={"hol-"+pid} aria-invalid={bad==="hol-"+pid||undefined} aria-describedby={bad==="hol-"+pid?"ho-said":undefined} required className={s.in+" "+c.hoLevel} aria-label={t.condition.replace("{n}",name(pid))} value={n.lv} onChange={e=>setNote(i,"lv",e.target.value)}><option value="">{t.chooseLevel}</option>{LEVELS.map(l=><option key={l} value={l}>{t.levels[l]}</option>)}</select>
      </div>
      {read[pid]&&<small className={c.hoNote} role="status" data-handover-filled="">{t.filled}{read[pid].length?" "+t.unread+read[pid].join(", ")+".":""}</small>}
      <div className={c.hoSbar}>
@@ -270,7 +270,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
     <button type="button" className={"button-secondary "+s.btn} onClick={cancel} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
    </div>
   </form>
-  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-handover-toast":""}}/>
+  <SavedNotice notice={notice} textId="ho-said" className={s.toast} data={{"data-nurse-handover-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseWriteHandover;

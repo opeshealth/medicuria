@@ -151,7 +151,8 @@ final class MortuaryStorePgIntegrationTest {
  }
  @Test void completeM27ReleaseRequiresCustodyTwoApproversAndIndependentHandover(){
   pgOnly();
-  var s=store();var c=receive(s,UUID.randomUUID());
+  var s=store();receive(s,UUID.randomUUID());   // another person, received before and not touched again
+  var c=receive(s,UUID.randomUUID());
   final UUID id=c.caseId(),subject=c.decedentRef();
   c=identify(s,c);
   assertEquals("IDENTIFIED",c.state());
@@ -197,6 +198,7 @@ final class MortuaryStorePgIntegrationTest {
    "VALUES(?,?,?,?,?,?,?)",UUID.randomUUID(),CELL,FAC,completedCase,
    "RETROACTIVE-HOLD-DENIED","COURT_REVIEW",AUTHORITY));
   assertNotNull(c.releasedAt());
+  assertNull(s.list(who(OFFICER,"m27:read"),1).getFirst().releasedAt(),"a person still in the mortuary stands before the one just released");
   assertNull(c.currentStorage());
   assertEquals(4,rows("mortuary_custody_events",id));
   assertEquals(2,rows("mortuary_release_reviews",id));

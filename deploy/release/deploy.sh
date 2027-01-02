@@ -513,8 +513,10 @@ if [ "$LOCAL" = 1 ]; then
 fi
 echo "images: $(( ${#IMAGES[@]} - ${#missing[@]} )) of ${#IMAGES[@]} $([ "$LOCAL" = 1 ] && echo "on this machine, made from this release" || echo published)${missing[*]:+; missing: ${missing[*]}}"
 [ -d "$BACKUP_DIR" ] || die "backup dir $BACKUP_DIR does not exist (created at install, never by this script)"
-if [ "$TARGET" = live ] && [ "$(stat -c %u "$MEDICURIA_BACKUP_HOST_DIR" 2>/dev/null)" != 10001 ]; then
-  echo "WARNING: $MEDICURIA_BACKUP_HOST_DIR does not belong to user 10001: the backup screen may not read it, so a failed backup may not be reported"; fi
+if [ "$TARGET" = live ]; then
+  nightly=$(sed -n 's/^last-result=//p' "$MEDICURIA_BACKUP_HOST_DIR/status/medicuria-server.status" 2>/dev/null || true)
+  case "$nightly" in OK) ;; FAILED) echo "WARNING: the last nightly backup of this server FAILED; see medicuria-backup.log in the backup folder" ;;
+    *) echo "WARNING: no nightly backup of this server has reported yet: it is not scheduled (deploy/synthetic/backup-schedule.sh) or did not run since this release" ;; esac; fi
 free_kb() { df -Pk "$1" | awk 'NR==2{print $4}'; }
 need=${MEDICURIA_DEPLOY_MIN_FREE_GB:-10}
 [ "$(free_kb "$BACKUP_DIR")" -ge $((need*1024*1024)) ] || die "less than ${need} GB free at $BACKUP_DIR"
@@ -549,6 +551,13 @@ if [ "$DRY" = 1 ]; then
 fi
 prev_stack=""
 if [ "$REHEARSE" = 0 ]; then   # up to the end of step 3
+# Two releases at once would migrate and swap through each other. The lock ends with this process, whatever way it ends.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$BACKUP_DIR/.release-$TARGET.lock" && flock -n 9 || die "another release is running on this machine; nothing was changed"
+fi
+# The one folder the platform reads about the nightly backup (backup-nightly.sh writes it). Made here so that it belongs to the user of these scripts.
+if [ -d "$MEDICURIA_BACKUP_HOST_DIR" ]; then
+  { mkdir -p "$MEDICURIA_BACKUP_HOST_DIR/status" && chmod 755 "$MEDICURIA_BACKUP_HOST_DIR/status"; } 2>/dev/null || echo "WARNING: $MEDICURIA_BACKUP_HOST_DIR/status could not be prepared"; fi
 # Previous state, for rollback: the image each running service uses now.
 # After an attempt that changed something and did not finish, this is the state before THAT attempt, with the services it kept: what runs now is a mix.
 FIRST=$(ls -1t "$BACKUP_DIR"/release-previous-*.env 2>/dev/null | head -n1 || true)

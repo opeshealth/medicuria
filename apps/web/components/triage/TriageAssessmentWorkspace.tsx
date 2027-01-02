@@ -658,20 +658,20 @@ export function TriageAssessmentWorkspace(){
         <summary><Ban aria-hidden="true"/>{t.declHeading}</summary>
         <div className={styles.grid}>
          <div className={styles.field}><label htmlFor="m03-s03-decl-what">{t.declWhat}</label>
-          <select id="m03-s03-decl-what" value={d?.code??""} onChange={e=>setD({code:e.target.value})} aria-invalid={d?.missing&&!d.code?true:undefined}>
+          <select id="m03-s03-decl-what" value={d?.code??""} onChange={e=>setD({code:e.target.value})} aria-invalid={d?.missing&&!d.code?true:undefined} aria-describedby={d?.missing&&!d.code?"m03-s03-decl-err":undefined}>
            <option value="">{t.declChoose}</option>
            {VITAL_FIELDS.filter(f=>f.key!=="oxygenFlow").map(f=><option key={f.code} value={f.code}>{labels[f.key]??f.code}</option>)}
            <option value="AVPU">{t.avpu}</option></select></div>
          <div className={styles.field}><label htmlFor="m03-s03-decl-why">{t.declWhy}</label>
-          <select id="m03-s03-decl-why" value={d?.why??""} onChange={e=>setD({why:e.target.value})} aria-invalid={d?.missing&&!d.why?true:undefined}>
+          <select id="m03-s03-decl-why" value={d?.why??""} onChange={e=>setD({why:e.target.value})} aria-invalid={d?.missing&&!d.why?true:undefined} aria-describedby={d?.missing&&!d.why?"m03-s03-decl-err":undefined}>
            <option value="">{t.declChoose}</option>
            {(["declRefused","declEquipment","declUnable","declNotIndicated"] as const).map(k=><option key={k} value={k}>{t[k]}</option>)}
            <option value="other">{t.declOtherReason}</option></select></div>
          {d?.why==="other"&&<div className={styles.field}><label htmlFor="m03-s03-decl-other">{t.declOtherText}</label>
-          <input id="m03-s03-decl-other" type="text" maxLength={500} value={d.other} onChange={e=>setD({why:"other",other:e.target.value})} aria-invalid={d.missing&&!d.other.trim()?true:undefined}/></div>}
+          <input id="m03-s03-decl-other" type="text" maxLength={500} value={d.other} onChange={e=>setD({why:"other",other:e.target.value})} aria-invalid={d.missing&&!d.other.trim()?true:undefined} aria-describedby={d.missing&&!d.other.trim()?"m03-s03-decl-err":undefined}/></div>}
         </div>
         <div className={styles.actions}><button type="button" className={styles.secondary} disabled={!!busy} aria-busy={busy==="decline"||undefined} onClick={()=>void recordDeclined()}><Ban aria-hidden="true"/>{t.declRecord}</button></div>
-        {d?.missing&&<p className={styles.error} role="alert">{t.declMissing}</p>}
+        {d?.missing&&<p id="m03-s03-decl-err" className={styles.error} role="alert">{t.declMissing}</p>}
         {d?.state==="done"&&<p className={styles.hint} role="status">{t.declDone}</p>}
         {d?.state==="failed"&&<p className={styles.error} role="alert">{t.declFailed}</p>}
         {d?.state==="lost"&&<p className={styles.error} role="alert">{t.lost}</p>}

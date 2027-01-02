@@ -578,7 +578,7 @@ public final class StockControlService {
   Integer minutesOut=req.minutesOut();
   if(minutesOut!=null&&(minutesOut<0||minutesOut>100000))throw new WorkflowViolation("invalid_stock_custody");
   return store.scoped(actor,()->{
-   var mv=jdbc.queryForList("SELECT movement,item_id,reference_code FROM medicuria_operations.stock_movements WHERE movement_id=?",movementId);
+   var mv=jdbc.queryForList("SELECT movement,item_id,reference_code,quantity FROM medicuria_operations.stock_movements WHERE movement_id=?",movementId);
    if(mv.size()!=1)throw new WorkflowViolation("not_found");
    String kind=String.valueOf(mv.getFirst().get("movement"));
    if(!"ISSUE".equals(kind)&&!"RETURN".equals(kind))throw new WorkflowViolation("custody_movement_denied");
@@ -607,6 +607,8 @@ public final class StockControlService {
     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),actor.cell(),actor.facility(),movementId,item,kind,mv.getFirst().get("reference_code"),unit,cond,note,
     actor.actor(),req.commandId(),hash,costCentre,coolBox,minutesOut);
+   // What came back is no longer in the book of the department.
+   if("RETURN".equals(kind))DepartmentStockService.returnedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
    audit(actor,item,"STOCK_CUSTODY_RECORDED",req.commandId(),"custody|"+hash);
    return custodyView(movementId);
   });

@@ -17829,6 +17829,273 @@
   ]
  },
  {
+  "key": "lab.validatorJobs",
+  "module": "M11",
+  "labelEn": "Jobs that may validate and release laboratory results",
+  "labelFr": "Postes qui peuvent valider et libérer les résultats de laboratoire",
+  "findEn": "who may validate verify release result jobs validator biologist",
+  "findFr": "qui peut valider vérifier libérer publier résultat postes valideur biologiste",
+  "type": "list",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner order: every decision is a setting, and the validator is picked among the hospital's own jobs. ISO 15189:2022, clause 6.2 (the laboratory names who is authorised to review, release and report results). The default picks no job: the rights, lab.resultReleaseRoles and m08.manager.mayValidate decide as before. With a list, a holder of a picked job validates, releases and attaches outside results, also without lab:verify or lab:release, and receives no other right; lab.resultReleaseRoles no longer applies. The LAB_RESULT_VERIFIER qualification, the second person, the acceptance of an analyser value and m08.manager.mayValidate stay. The jobs of a person come from the sign-in (token claim medicuria_jobs). The list in force and the job used are stamped on each validation, report and reviewed outside result, and the database compares them (clinical V1644). Nobody who may not validate can pick a job that lets them.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Tick the jobs whose holders may validate and release. With nothing ticked, each person's rights decide. A ticked job receives no other right, and the validator's qualification and the second person are still required. A change reaches a person at once; a newly given job counts from their next sign-in.",
+  "helpFr": "Cochez les postes dont les titulaires peuvent valider et libérer. Sans aucune coche, les droits de chacun décident. Un poste coché ne reçoit aucun autre droit ; la qualification du valideur et la seconde personne restent exigées. Un changement s’applique aussitôt ; un poste nouvellement attribué compte dès la prochaine connexion de la personne.",
+  "allowed": "0 to 40 jobs of the hospital; none = by rights",
+  "allowedFr": "0 à 40 postes de l’hôpital ; aucun = selon les droits",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "validatorJobs",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "validatorJobs",
+      "labelEn": "Jobs that may validate and release",
+      "labelFr": "Postes qui peuvent valider et libérer",
+      "tick": [
+       "JOB_ANAESTHETIST",
+       "JOB_BILLING_OFFICER",
+       "JOB_BIOMEDICAL_TECHNICIAN",
+       "JOB_BLOOD_BANK_SCIENTIST",
+       "JOB_CASHIER",
+       "JOB_DIETITIAN",
+       "JOB_DOCTOR",
+       "JOB_DRIVER",
+       "JOB_FINANCE_MANAGER",
+       "JOB_GATE_ATTENDANT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_HR_OFFICER",
+       "JOB_INSURANCE_OFFICER",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_KITCHEN_STAFF",
+       "JOB_LABORATORY_MANAGER",
+       "JOB_LABORATORY_SCIENTIST",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_RECORDS_OFFICER",
+       "JOB_MORTUARY_ATTENDANT",
+       "JOB_NURSE",
+       "JOB_PAYROLL_OFFICER",
+       "JOB_PHARMACIST",
+       "JOB_PHARMACY_TECHNICIAN",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_PROCUREMENT_OFFICER",
+       "JOB_RADIOGRAPHER",
+       "JOB_RADIOLOGIST",
+       "JOB_RECEPTIONIST",
+       "JOB_SPECIALIST_DOCTOR",
+       "JOB_STATISTICIAN",
+       "JOB_STOREKEEPER",
+       "JOB_SURGEON",
+       "JOB_THEATRE_NURSE",
+       "JOB_TRANSPORT_OFFICER",
+       "JOB_TRIAGE_NURSE",
+       "JOB_WARD_MANAGER"
+      ],
+      "tickOpen": true,
+      "optionLabels": {
+       "JOB_ANAESTHETIST": [
+        "Anaesthetist",
+        "Anesthésiste"
+       ],
+       "JOB_BILLING_OFFICER": [
+        "Billing officer",
+        "Agent de facturation"
+       ],
+       "JOB_BIOMEDICAL_TECHNICIAN": [
+        "Biomedical and facilities technician",
+        "Technicien biomédical et maintenance"
+       ],
+       "JOB_BLOOD_BANK_SCIENTIST": [
+        "Blood bank scientist",
+        "Technicien de banque de sang"
+       ],
+       "JOB_CASHIER": [
+        "Cashier",
+        "Caissier"
+       ],
+       "JOB_DIETITIAN": [
+        "Dietitian",
+        "Diététicien"
+       ],
+       "JOB_DOCTOR": [
+        "Doctor",
+        "Médecin"
+       ],
+       "JOB_DRIVER": [
+        "Driver / ambulance crew",
+        "Chauffeur / équipage d'ambulance"
+       ],
+       "JOB_FINANCE_MANAGER": [
+        "Finance manager",
+        "Responsable financier"
+       ],
+       "JOB_GATE_ATTENDANT": [
+        "Gate attendant",
+        "Agent d'accueil à l'entrée"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l'hôpital"
+       ],
+       "JOB_HR_OFFICER": [
+        "HR officer",
+        "Agent des ressources humaines"
+       ],
+       "JOB_INSURANCE_OFFICER": [
+        "Insurance officer",
+        "Agent des assurances"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_KITCHEN_STAFF": [
+        "Kitchen staff",
+        "Personnel de cuisine"
+       ],
+       "JOB_LABORATORY_MANAGER": [
+        "Laboratory manager",
+        "Responsable du laboratoire"
+       ],
+       "JOB_LABORATORY_SCIENTIST": [
+        "Laboratory scientist",
+        "Technicien de laboratoire"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_RECORDS_OFFICER": [
+        "Medical records officer",
+        "Agent des dossiers médicaux"
+       ],
+       "JOB_MORTUARY_ATTENDANT": [
+        "Mortuary attendant",
+        "Agent de la morgue"
+       ],
+       "JOB_NURSE": [
+        "Nurse",
+        "Infirmier"
+       ],
+       "JOB_PAYROLL_OFFICER": [
+        "Payroll officer",
+        "Agent de paie"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ],
+       "JOB_PHARMACY_TECHNICIAN": [
+        "Pharmacy technician",
+        "Préparateur en pharmacie"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d'audit"
+       ],
+       "JOB_PROCUREMENT_OFFICER": [
+        "Procurement officer",
+        "Agent des achats"
+       ],
+       "JOB_RADIOGRAPHER": [
+        "Radiographer",
+        "Manipulateur en radiologie"
+       ],
+       "JOB_RADIOLOGIST": [
+        "Radiologist",
+        "Radiologue"
+       ],
+       "JOB_RECEPTIONIST": [
+        "Receptionist",
+        "Réceptionniste"
+       ],
+       "JOB_SPECIALIST_DOCTOR": [
+        "Specialist doctor",
+        "Médecin spécialiste"
+       ],
+       "JOB_STATISTICIAN": [
+        "Statistician",
+        "Statisticien"
+       ],
+       "JOB_STOREKEEPER": [
+        "Storekeeper",
+        "Magasinier"
+       ],
+       "JOB_SURGEON": [
+        "Surgeon",
+        "Chirurgien"
+       ],
+       "JOB_THEATRE_NURSE": [
+        "Theatre nurse",
+        "Infirmier de bloc"
+       ],
+       "JOB_TRANSPORT_OFFICER": [
+        "Transport officer",
+        "Responsable du transport"
+       ],
+       "JOB_TRIAGE_NURSE": [
+        "Triage nurse",
+        "Infirmier de triage"
+       ],
+       "JOB_WARD_MANAGER": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "type": "list",
+      "max": 40,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Validation and quality control",
+   "Validation et contrôle de qualité",
+   3
+  ]
+ },
+ {
   "key": "orderFlow.labAutoAccept",
   "module": "M11",
   "labelEn": "Laboratory orders accepted automatically",
@@ -20870,7 +21137,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -20903,7 +21170,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -20935,7 +21202,290 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
+  ]
+ },
+ {
+  "key": "m13.counterSale.on",
+  "module": "M13",
+  "labelEn": "The pharmacy sells medicines without a prescription",
+  "labelFr": "La pharmacie vend des médicaments sans ordonnance",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "On: a person who is not a patient here can buy a medicine that is marked “sold without a prescription”. Off: no new sale can be made; sales already made are still paid, handed over or cancelled.",
+  "helpFr": "Activé : une personne qui n’est pas patiente ici peut acheter un médicament marqué « vendu sans ordonnance ». Désactivé : aucune nouvelle vente n’est possible ; les ventes déjà faites sont encore payées, remises ou annulées.",
+  "type": "BOOLEAN",
+  "default": true,
+  "clinical": true,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. Governed configuration kind DISPENSING, key COUNTER_SALE_ON; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.sellers",
+  "module": "M13",
+  "labelEn": "Jobs that sell medicines without a prescription",
+  "labelFr": "Postes qui vendent des médicaments sans ordonnance",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "A person in one of these jobs makes a sale, hands it over and cancels it. The same person also needs the right to send a counter sale to the cashier.",
+  "helpFr": "Une personne occupant un de ces postes fait une vente, la remet et l’annule. Elle a aussi besoin du droit d’envoyer une vente au comptoir à la caisse.",
+  "type": "LIST",
+  "default": [
+   "JOB_HEAD_PHARMACIST",
+   "JOB_PHARMACIST",
+   "JOB_PHARMACY_TECHNICIAN"
+  ],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. The shipped pick is the staff who hand medicines over today. Governed configuration kind DISPENSING, key COUNTER_SALE_SELLERS; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.markers",
+  "module": "M13",
+  "labelEn": "Jobs that say which medicines are sold without a prescription",
+  "labelFr": "Postes qui disent quels médicaments sont vendus sans ordonnance",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "A person in one of these jobs puts the mark on a medicine or takes it off, with a reason. A controlled medicine can never be marked.",
+  "helpFr": "Une personne occupant un de ces postes met la marque sur un médicament ou l’enlève, avec un motif. Un médicament contrôlé ne peut jamais être marqué.",
+  "type": "LIST",
+  "default": [
+   "JOB_HEAD_PHARMACIST",
+   "JOB_PHARMACIST"
+  ],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. The shipped pick is the pharmacists: which medicine needs no prescription is a pharmacist's judgement (good pharmacy practice, WHO TRS 961 Annex 8). Governed configuration kind DISPENSING, key COUNTER_SALE_MARKERS; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.markSecondPerson",
+  "module": "M13",
+  "labelEn": "A second person agrees before a medicine is sold without a prescription",
+  "labelFr": "Une deuxième personne accepte avant qu’un médicament soit vendu sans ordonnance",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "On: the mark waits until another person in a marking job agrees. Taking the mark off is always immediate.",
+  "helpFr": "Activé : la marque attend l’accord d’une autre personne occupant un poste qui marque. Enlever la marque est toujours immédiat.",
+  "type": "BOOLEAN",
+  "default": false,
+  "clinical": true,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. Off as shipped, the shortest path: the mark carries its reason, person and job, and a controlled medicine is refused whatever this says. Governed configuration kind DISPENSING, key COUNTER_SALE_MARK_SECOND_PERSON; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.payFirst",
+  "module": "M13",
+  "labelEn": "A counter sale is paid before the medicine is handed over",
+  "labelFr": "Une vente au comptoir est payée avant la remise du médicament",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "On: the medicine is handed over only when the cashier has taken the whole amount. Off: it can be handed over as soon as the bill exists.",
+  "helpFr": "Activé : le médicament n’est remis que lorsque la caisse a encaissé la totalité. Désactivé : il peut être remis dès que la facture existe.",
+  "type": "BOOLEAN",
+  "default": true,
+  "clinical": false,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. The customer is not a patient and has no account, so the payment comes first as shipped, like an outpatient's medicines. Governed configuration kind DISPENSING, key COUNTER_SALE_PAY_FIRST; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.maxQuantity",
+  "module": "M13",
+  "labelEn": "Most of one medicine in a counter sale",
+  "labelFr": "Quantité maximale d’un médicament dans une vente au comptoir",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "Counted in the unit the pharmacy keeps the medicine in (pack, tablet, bottle). A larger quantity is refused.",
+  "helpFr": "Compté dans l’unité de stock du médicament (boîte, comprimé, flacon). Une quantité plus grande est refusée.",
+  "type": "INTEGER",
+  "default": 10,
+  "clinical": true,
+  "allowed": "1 to 1000",
+  "allowedFr": "1 à 1000",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. A small number limits misuse and keeps stock for prescriptions. Governed configuration kind DISPENSING, key COUNTER_SALE_MAX_QUANTITY; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "unitEn": "units",
+  "unitFr": "unités",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.nameRequired",
+  "module": "M13",
+  "labelEn": "A counter sale needs the customer's name",
+  "labelFr": "Une vente au comptoir exige le nom du client",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "On: no sale without a name. Off: the name and the phone are optional.",
+  "helpFr": "Activé : pas de vente sans nom. Désactivé : le nom et le téléphone sont facultatifs.",
+  "type": "BOOLEAN",
+  "default": false,
+  "clinical": false,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. Off as shipped: personal data that is not needed is not asked. Governed configuration kind DISPENSING, key COUNTER_SALE_NAME_REQUIRED; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "m13.counterSale.expiryHours",
+  "module": "M13",
+  "labelEn": "Hours before an unpaid counter sale ends",
+  "labelFr": "Heures avant la fin d’une vente au comptoir non payée",
+  "findEn": "counter sale over the counter without prescription walk-in customer otc",
+  "findFr": "vente au comptoir sans ordonnance client de passage médicament conseil",
+  "helpEn": "After this time a sale nobody paid is ended, its bill is cancelled and the medicine is free again. A sale that is partly paid stays open.",
+  "helpFr": "Après ce délai, une vente que personne n’a payée prend fin, sa facture est annulée et le médicament est de nouveau disponible. Une vente payée en partie reste ouverte.",
+  "type": "INTEGER",
+  "default": 24,
+  "clinical": false,
+  "allowed": "1 to 720 hours",
+  "allowedFr": "1 à 720 heures",
+  "basis": "Owner order of 2 January 2027: a medicine can be sold at the pharmacy counter without a prescription, and every decision about it is a setting. One day: the customer pays the same day. A change applies to sales made afterwards. Governed configuration kind DISPENSING, key COUNTER_SALE_EXPIRY_HOURS; the database reads it itself and stamps it on the row (pharmacy V1586).",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "unitEn": "hours",
+  "unitFr": "heures",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Counter sale",
+   "Vente au comptoir",
+   0
   ]
  },
  {
@@ -20952,9 +21502,9 @@
    "HEAD_PHARMACIST"
   ],
   "clinical": true,
-  "allowed": "One or more of the head pharmacist, a pharmacist who approves stock, the hospital director and the administrator",
-  "allowedFr": "Un ou plusieurs parmi le pharmacien responsable, un pharmacien qui approuve le stock, le directeur de l’hôpital et l’administrateur",
-  "basis": "Owner orders of 28 December 2026: stock is loaded from Excel, and the hospital picks among its leaders who may approve. The head pharmacist is the shipped pick: the person answerable for the medicines (good pharmacy practice, WHO TRS 961 Annex 8). The finance manager holds no right in the pharmacy and cannot be picked. Governed configuration kind DISPENSING, key OPENING_STOCK_APPROVERS; the database reads the pick itself and stamps it on the decided file (pharmacy V1583).",
+  "allowed": "HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR, or any job of the hospital's catalogue by its code, for example JOB_FINANCE_MANAGER",
+  "allowedFr": "HEAD_PHARMACIST, PHARMACIST, HOSPITAL_DIRECTOR, ADMINISTRATOR, ou tout poste du catalogue de l’hôpital par son code, par exemple JOB_FINANCE_MANAGER",
+  "basis": "Owner orders of 28 December 2026: stock is loaded from Excel, and the hospital picks among its leaders who may approve. The head pharmacist is the shipped pick: the person answerable for the medicines (good pharmacy practice, WHO TRS 961 Annex 8). Since 2 January 2027 any job of the catalogue can be picked; the person also needs one right in the pharmacy to get in. Governed configuration kind DISPENSING, key OPENING_STOCK_APPROVERS; the database reads the pick itself and stamps it on the decided file (pharmacy V1583).",
   "scope": "facility",
   "ownerService": "pharmacy-core",
   "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
@@ -20971,7 +21521,7 @@
   "topic": [
    "Opening stock from Excel",
    "Stock d’ouverture depuis Excel",
-   0
+   1
   ]
  },
  {
@@ -21005,7 +21555,7 @@
   "topic": [
    "Opening stock from Excel",
    "Stock d’ouverture depuis Excel",
-   0
+   1
   ]
  },
  {
@@ -21039,7 +21589,7 @@
   "topic": [
    "Opening stock from Excel",
    "Stock d’ouverture depuis Excel",
-   0
+   1
   ]
  },
  {
@@ -21071,7 +21621,7 @@
   "topic": [
    "Opening stock from Excel",
    "Stock d’ouverture depuis Excel",
-   0
+   1
   ]
  },
  {
@@ -21103,7 +21653,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21140,7 +21690,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21174,7 +21724,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21208,7 +21758,177 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
+  ]
+ },
+ {
+  "key": "m13.secondPerson.stockJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may be the second person for stock changes",
+  "labelFr": "Postes pouvant être la deuxième personne pour les changements de stock",
+  "findEn": "second person approver jobs pharmacy who approves",
+  "findFr": "deuxième personne approbateur postes pharmacie qui approuve",
+  "helpEn": "Receipts, returns, corrections, moves, counts and a batch out of quarantine. Only a person in a picked job decides what somebody else began. Nobody decides their own request, and a controlled medicine always has two people. Empty: whoever holds the approving right.",
+  "helpFr": "Réceptions, retours, corrections, déplacements, inventaires et sortie d’un lot de quarantaine. Seule une personne occupant un poste choisi décide de ce qu’une autre a commencé. Personne ne décide de sa propre demande, et un médicament contrôlé a toujours deux personnes. Vide : toute personne ayant le droit d’approuver.",
+  "type": "LIST",
+  "default": [],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: the hospital picks the jobs of the second person, free among its jobs. Empty as shipped: whoever holds the approving right of the step, exactly as before. Governed configuration kind DISPENSING, key SECOND_PERSON_JOBS_STOCK; the database reads the pick and stamps it on the decided row (pharmacy V1585). An opening stock file has its own pick, m13.openingStock.approvers.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   2
+  ]
+ },
+ {
+  "key": "m13.secondPerson.settingsJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may be the second person for pharmacy rules and lists",
+  "labelFr": "Postes pouvant être la deuxième personne pour les règles et listes de la pharmacie",
+  "findEn": "second person approver jobs pharmacy who approves",
+  "findFr": "deuxième personne approbateur postes pharmacie qui approuve",
+  "helpEn": "Rules and lists of reasons of the pharmacy. Only a person in a picked job decides what somebody else began. Nobody decides their own request, and a controlled medicine always has two people. Empty: whoever holds the approving right.",
+  "helpFr": "Règles et listes de motifs de la pharmacie. Seule une personne occupant un poste choisi décide de ce qu’une autre a commencé. Personne ne décide de sa propre demande, et un médicament contrôlé a toujours deux personnes. Vide : toute personne ayant le droit d’approuver.",
+  "type": "LIST",
+  "default": [],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: the hospital picks the jobs of the second person, free among its jobs. Empty as shipped: whoever holds the approving right of the step, exactly as before. Governed configuration kind DISPENSING, key SECOND_PERSON_JOBS_SETTINGS; the database reads the pick and stamps it on the decided row (pharmacy V1585). The picks of this page themselves are decided by the right to review rules, so that a pick of a job nobody holds can be put right.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   2
+  ]
+ },
+ {
+  "key": "m13.secondPerson.problemsJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may be the second person for problems and open supplies",
+  "labelFr": "Postes pouvant être la deuxième personne pour les problèmes et les remises ouvertes",
+  "findEn": "second person approver jobs pharmacy who approves",
+  "findFr": "deuxième personne approbateur postes pharmacie qui approuve",
+  "helpEn": "The outcome of a problem and the closing of a supply whose reply was lost. Only a person in a picked job decides what somebody else began. Nobody decides their own request, and a controlled medicine always has two people. Empty: whoever holds the approving right.",
+  "helpFr": "L’issue d’un problème et la clôture d’une remise dont la réponse s’est perdue. Seule une personne occupant un poste choisi décide de ce qu’une autre a commencé. Personne ne décide de sa propre demande, et un médicament contrôlé a toujours deux personnes. Vide : toute personne ayant le droit d’approuver.",
+  "type": "LIST",
+  "default": [],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: the hospital picks the jobs of the second person, free among its jobs. Empty as shipped: whoever holds the approving right of the step, exactly as before. Governed configuration kind DISPENSING, key SECOND_PERSON_JOBS_PROBLEMS; the database reads the pick and stamps it on the decided row (pharmacy V1585). The list of problems shows patients, so a picked person also needs the right to read the pharmacy.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   2
+  ]
+ },
+ {
+  "key": "m13.secondPerson.supplierJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may be the second person for claims to a supplier",
+  "labelFr": "Postes pouvant être la deuxième personne pour les réclamations aux fournisseurs",
+  "findEn": "second person approver jobs pharmacy who approves",
+  "findFr": "deuxième personne approbateur postes pharmacie qui approuve",
+  "helpEn": "A claim to a supplier before it is sent. Only a person in a picked job decides what somebody else began. Nobody decides their own request, and a controlled medicine always has two people. Empty: whoever holds the approving right.",
+  "helpFr": "Une réclamation à un fournisseur avant son envoi. Seule une personne occupant un poste choisi décide de ce qu’une autre a commencé. Personne ne décide de sa propre demande, et un médicament contrôlé a toujours deux personnes. Vide : toute personne ayant le droit d’approuver.",
+  "type": "LIST",
+  "default": [],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: the hospital picks the jobs of the second person, free among its jobs. Empty as shipped: whoever holds the approving right of the step, exactly as before. Governed configuration kind DISPENSING, key SECOND_PERSON_JOBS_SUPPLIER; the database reads the pick and stamps it on the decided row (pharmacy V1585). The supplier's answer, written by procurement, is a record and is not limited by this pick.",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   2
+  ]
+ },
+ {
+  "key": "m13.secondPerson.referenceJobs",
+  "module": "M13",
+  "labelEn": "Jobs that may be the second person for the facts of a medicine",
+  "labelFr": "Postes pouvant être la deuxième personne pour les données d’un médicament",
+  "findEn": "second person approver jobs pharmacy who approves",
+  "findFr": "deuxième personne approbateur postes pharmacie qui approuve",
+  "helpEn": "Facts, interactions and substitutes of a medicine. Only a person in a picked job decides what somebody else began. Nobody decides their own request, and a controlled medicine always has two people. Empty: whoever holds the approving right.",
+  "helpFr": "Données, interactions et substituts d’un médicament. Seule une personne occupant un poste choisi décide de ce qu’une autre a commencé. Personne ne décide de sa propre demande, et un médicament contrôlé a toujours deux personnes. Vide : toute personne ayant le droit d’approuver.",
+  "type": "LIST",
+  "default": [],
+  "clinical": true,
+  "allowed": "One or more jobs of the hospital's job catalogue, by their code",
+  "allowedFr": "Un ou plusieurs postes du catalogue des postes de l’hôpital, par leur code",
+  "basis": "Owner order of 2 January 2027: the hospital picks the jobs of the second person, free among its jobs. Empty as shipped: whoever holds the approving right of the step, exactly as before. Governed configuration kind DISPENSING, key SECOND_PERSON_JOBS_REFERENCE; the database reads the pick and stamps it on the decided row (pharmacy V1585). ",
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  },
+  "topic": [
+   "Who does two steps alone",
+   "Qui fait deux étapes seul",
+   2
   ]
  },
  {
@@ -21267,7 +21987,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21326,7 +22046,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21385,7 +22105,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21442,7 +22162,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21501,7 +22221,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21534,7 +22254,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21642,7 +22362,7 @@
   "topic": [
    "Who does two steps alone",
    "Qui fait deux étapes seul",
-   1
+   2
   ]
  },
  {
@@ -21674,7 +22394,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21706,7 +22426,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21744,7 +22464,7 @@
   "topic": [
    "Dispensing and counselling",
    "Délivrance et conseil",
-   3
+   4
   ]
  },
  {
@@ -21776,7 +22496,7 @@
   "topic": [
    "Stock, expiry and returns",
    "Stock, péremption et retours",
-   2
+   3
   ]
  },
  {
@@ -21810,7 +22530,7 @@
   "topic": [
    "Stock, expiry and returns",
    "Stock, péremption et retours",
-   2
+   3
   ]
  },
  {
@@ -25416,7 +26136,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25448,7 +26168,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25478,7 +26198,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25510,7 +26230,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25542,7 +26262,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25572,7 +26292,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -25602,7 +26322,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -25755,7 +26475,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -25791,7 +26511,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -25840,7 +26560,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -25887,7 +26607,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25944,7 +26664,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -25982,7 +26702,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -26020,7 +26740,191 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
+  ]
+ },
+ {
+  "key": "counter_sales_accepted",
+  "module": "M19",
+  "labelEn": "The cashier receives the counter sales of the pharmacy",
+  "labelFr": "La caisse reçoit les ventes au comptoir de la pharmacie",
+  "helpEn": "1: the pharmacy can sell medicines to a customer who is not a patient, and the bill waits at the cashier like any other. 0: billing refuses new counter sales; bills already made are still paid, cancelled and refunded.",
+  "helpFr": "1 : la pharmacie peut vendre des médicaments à un client qui n’est pas un patient, et la facture attend à la caisse comme toute autre. 0 : la facturation refuse les nouvelles ventes au comptoir ; les factures déjà faites peuvent encore être payées, annulées et remboursées.",
+  "findEn": "counter sale pharmacy customer walk in not a patient",
+  "findFr": "vente au comptoir pharmacie client passage non patient",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Hospital pharmacies in Cameroon sell over the counter, so it ships on. Read by billing.CounterSaleService and checked by PostgreSQL when the account of the sale is made (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sales_accepted.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "counter_sales_accepted"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Counter sales",
+   "Ventes au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "counter_sale_discounts_allowed",
+  "module": "M19",
+  "labelEn": "A discount may be given on a counter sale",
+  "labelFr": "Une remise peut être accordée sur une vente au comptoir",
+  "helpEn": "0: a counter sale is paid at the listed price. A credit note is accepted only for money given back, money that never arrived, or the cancellation of the sale. 1: the people who may give a discount or a credit note may also do so on a counter sale, with the same approvals.",
+  "helpFr": "0 : une vente au comptoir se paie au prix affiché. Un avoir n’est accepté que pour l’argent rendu, l’argent jamais arrivé ou l’annulation de la vente. 1 : les personnes qui peuvent accorder une remise ou un avoir peuvent aussi le faire sur une vente au comptoir, avec les mêmes approbations.",
+  "findEn": "discount counter sale credit note price reduction",
+  "findFr": "remise vente au comptoir avoir réduction prix",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Retail practice: the listed price is the price, and a reduction given at the counter is the usual way money disappears, so it ships off. Checked by PostgreSQL on m19_charges and m19_credit_notes (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_discounts_allowed.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "counter_sale_discounts_allowed"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Counter sales",
+   "Ventes au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "counter_sale_cancel_second_person",
+  "module": "M19",
+  "labelEn": "Cancelling an unpaid counter sale takes two people",
+  "labelFr": "L’annulation d’une vente au comptoir impayée demande deux personnes",
+  "helpEn": "0: one person of the picked jobs cancels the unpaid bill at once. 1: that person asks for the cancellation with a reason, and another person who decides refunds and cancellations approves or refuses it; the person who asked never decides. The sale stays open until then.",
+  "helpFr": "0 : une seule personne des postes choisis annule tout de suite la facture impayée. 1 : cette personne demande l’annulation avec un motif, et une autre personne qui décide des remboursements et des annulations l’approuve ou la refuse ; la personne qui a demandé ne décide jamais. La vente reste ouverte jusque-là.",
+  "findEn": "cancel counter sale second person two people approval request",
+  "findFr": "annuler vente au comptoir seconde personne deux personnes approbation demande",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Shortest real path: nobody has paid and no medicine has left, so it ships off. The settings of the other invoices (invoice_cancellation_needs_request, charge_reversal_needs_second_person) do not apply to an unpaid counter sale; this one does. Read by billing.CounterSaleService; PostgreSQL stamps the rule on the cancelled bill and checks it (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_cancel_second_person.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "counter_sale_cancel_second_person"
+   },
+   "screen": "module"
+  },
+  "topic": [
+   "Counter sales",
+   "Ventes au comptoir",
+   0
+  ]
+ },
+ {
+  "key": "counter_sale_cancel_by",
+  "module": "M19",
+  "labelEn": "Jobs that may cancel the unpaid bill of a counter sale",
+  "labelFr": "Postes pouvant annuler la facture impayée d’une vente au comptoir",
+  "helpEn": "Who cancels the bill of a counter sale before it is paid. Tick one or more: whoever sells at the pharmacy counter, the cashier (whoever holds a drawer), the finance manager, the hospital director. Once money was taken, nobody cancels: the money is given back by a refund first. Whether a second person decides is the setting beside this one; then these jobs ask.",
+  "helpFr": "Qui annule la facture d’une vente au comptoir avant son paiement. Cochez un ou plusieurs postes : toute personne qui vend au comptoir de la pharmacie, le caissier (toute personne qui tient une caisse), le responsable financier, le directeur de l’hôpital. Une fois l’argent reçu, personne n’annule : l’argent est d’abord rendu par un remboursement. Le paramètre voisin dit si une seconde personne décide ; ces postes font alors la demande.",
+  "findEn": "cancel counter sale unpaid bill who pharmacy",
+  "findFr": "annuler vente au comptoir facture impayée qui pharmacie",
+  "type": "TEXT",
+  "default": "COUNTER_SALE",
+  "min": 7,
+  "max": 50,
+  "allowed": "One or more of whoever sells at the counter, the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi toute personne qui vend au comptoir, le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked in the control panel, never an on/off switch. The person who wrote the sale corrects it while nobody has paid. A job is told by the right only that job holds, read from the verified grant (m19:counter_sale for the counter). Read by billing.MoneyHands; the database cannot tell a job.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_cancel_by.value",
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "counter_sale_cancel_by"
+   },
+   "screen": "module"
+  },
+  "tick": [
+   "COUNTER_SALE",
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "COUNTER_SALE": [
+    "Whoever sells at the pharmacy counter",
+    "Toute personne qui vend au comptoir de la pharmacie"
+   ],
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  },
+  "topic": [
+   "Counter sales",
+   "Ventes au comptoir",
+   0
   ]
  },
  {
@@ -26051,7 +26955,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -26091,7 +26995,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -26128,7 +27032,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -26195,7 +27099,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -26262,7 +27166,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -26300,7 +27204,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -26338,7 +27242,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26378,7 +27282,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26416,7 +27320,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26454,7 +27358,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26493,7 +27397,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26532,7 +27436,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -26572,8 +27476,287 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
+ },
+ {
+  "key": "money_back_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide refunds, cancelled invoices, corrections and supplier bills",
+  "labelFr": "Postes qui décident des remboursements, annulations de factures, corrections et factures fournisseurs",
+  "helpEn": "Who agrees to or refuses money given back, a cancelled invoice, a correction and a supplier bill. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte ou refuse un remboursement, l’annulation d’une facture, une correction et une facture de fournisseur. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves refund cancel invoice correction supplier bill approver leader",
+  "findFr": "qui approuve remboursement annulation facture correction fournisseur approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:refund_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  },
+  "web": {
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "money_back_decision_jobs"
+   },
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=money_back_decision_jobs.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "discount_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide discounts",
+  "labelFr": "Postes qui décident des remises",
+  "helpEn": "Who agrees to or refuses a discount asked for on a bill. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte ou refuse une remise demandée sur une facture. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves discount approver leader",
+  "findFr": "qui approuve remise réduction approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:discount_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  },
+  "web": {
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "discount_decision_jobs"
+   },
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=discount_decision_jobs.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Currencies, prices and discounts",
+   "Devises, prix et remises",
+   3
+  ]
+ },
+ {
+  "key": "credit_decision_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that decide credit and exemptions",
+  "labelFr": "Postes qui décident des crédits et des exonérations",
+  "helpEn": "Who agrees that a patient pays later or does not pay, and who ends such an agreement. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui accepte qu’un patient paie plus tard ou ne paie pas, et qui met fin à cet accord. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves credit exemption indigent pay later approver leader",
+  "findFr": "qui approuve crédit exonération indigent payer plus tard approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:coverage_approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ]
+  },
+  "web": {
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "credit_decision_jobs"
+   },
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=credit_decision_jobs.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "transfer_check_jobs",
+  "module": "M19",
+  "labelEn": "Jobs that check transfers and mobile payments",
+  "labelFr": "Postes qui contrôlent les virements et paiements mobiles",
+  "helpEn": "Who confirms that a payment that is not cash arrived, or says that it never did. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Billing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui confirme qu’un paiement autre qu’en espèces est arrivé, ou dit qu’il n’est jamais arrivé. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir la facturation. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who verifies transfer mobile money check payment received",
+  "findFr": "qui vérifie virement mobile money contrôle paiement reçu",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m19:payment_verify told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_INSURANCE_OFFICER",
+   "JOB_BILLING_OFFICER",
+   "JOB_CASHIER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_INSURANCE_OFFICER": [
+    "Insurance officer",
+    "Agent des assurances"
+   ],
+   "JOB_BILLING_OFFICER": [
+    "Billing officer",
+    "Agent de facturation"
+   ],
+   "JOB_CASHIER": [
+    "Cashier",
+    "Caissier"
+   ]
+  },
+  "web": {
+   "module": {
+    "base": "/api/billing-and-cashier/proxy/settings",
+    "key": "transfer_check_jobs"
+   },
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=transfer_check_jobs.value",
+   "screen": "module"
+  }
  },
  {
   "key": "account_close_requires_deposits_settled",
@@ -26610,7 +27793,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -26667,7 +27850,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -26749,7 +27932,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   9
+   10
   ]
  },
  {
@@ -26787,7 +27970,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -26825,7 +28008,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   9
+   10
   ]
  },
  {
@@ -26865,7 +28048,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -26903,7 +28086,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -26941,7 +28124,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -26979,7 +28162,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27207,7 +28390,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27246,7 +28429,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27284,7 +28467,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27322,7 +28505,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27360,7 +28543,7 @@
   "topic": [
    "Discharge and bed days",
    "Sortie et journées d’hospitalisation",
-   3
+   4
   ]
  },
  {
@@ -27398,7 +28581,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27460,7 +28643,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27495,7 +28678,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -27533,7 +28716,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27571,7 +28754,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27609,7 +28792,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27665,7 +28848,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -27721,7 +28904,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -27777,7 +28960,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -27815,7 +28998,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -27853,7 +29036,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -27891,7 +29074,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -27929,7 +29112,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -27967,7 +29150,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -28005,7 +29188,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   7
+   8
   ]
  },
  {
@@ -28044,7 +29227,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -28082,7 +29265,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -28120,7 +29303,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -28158,7 +29341,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -28196,7 +29379,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -28234,7 +29417,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   7
+   8
   ]
  },
  {
@@ -28449,7 +29632,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -28667,7 +29850,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -28706,7 +29889,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -28744,7 +29927,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -28782,7 +29965,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   9
+   10
   ]
  },
  {
@@ -28820,7 +30003,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -28858,7 +30041,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -28896,7 +30079,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -28934,7 +30117,7 @@
   "topic": [
    "Finance manager and director",
    "Responsable financier et direction",
-   9
+   10
   ]
  },
  {
@@ -28974,7 +30157,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -29014,7 +30197,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -29052,7 +30235,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -29090,7 +30273,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -29128,7 +30311,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -29166,7 +30349,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   7
+   8
   ]
  },
  {
@@ -29205,7 +30388,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -29243,7 +30426,7 @@
   "topic": [
    "Cashier and shifts",
    "Caisse et tours de caisse",
-   5
+   6
   ]
  },
  {
@@ -29281,7 +30464,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -29319,7 +30502,7 @@
   "topic": [
    "Insurance",
    "Assurance",
-   7
+   8
   ]
  },
  {
@@ -29357,7 +30540,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -29395,7 +30578,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -29433,7 +30616,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -29471,7 +30654,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -29530,7 +30713,7 @@
   "topic": [
    "Who may pay, bank and lock the month",
    "Qui peut payer, verser en banque et verrouiller le mois",
-   0
+   1
   ]
  },
  {
@@ -29589,7 +30772,7 @@
   "topic": [
    "Who may pay, bank and lock the month",
    "Qui peut payer, verser en banque et verrouiller le mois",
-   0
+   1
   ]
  },
  {
@@ -29648,7 +30831,7 @@
   "topic": [
    "Who may pay, bank and lock the month",
    "Qui peut payer, verser en banque et verrouiller le mois",
-   0
+   1
   ]
  },
  {
@@ -29689,7 +30872,7 @@
   "topic": [
    "Who may pay, bank and lock the month",
    "Qui peut payer, verser en banque et verrouiller le mois",
-   0
+   1
   ]
  },
  {
@@ -29730,7 +30913,7 @@
   "topic": [
    "Who may pay, bank and lock the month",
    "Qui peut payer, verser en banque et verrouiller le mois",
-   0
+   1
   ]
  },
  {
@@ -29771,7 +30954,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -29812,7 +30995,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -29853,7 +31036,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -29894,7 +31077,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -29935,7 +31118,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -29976,7 +31159,7 @@
   "topic": [
    "Second person for money decisions",
    "Seconde personne pour les décisions d’argent",
-   1
+   2
   ]
  },
  {
@@ -30026,7 +31209,7 @@
   "topic": [
    "Accounts and supplier bills",
    "Comptabilité et factures des fournisseurs",
-   8
+   9
   ]
  },
  {
@@ -30126,7 +31309,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30218,7 +31401,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30310,7 +31493,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30402,7 +31585,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30492,7 +31675,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30522,7 +31705,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30552,7 +31735,7 @@
   "topic": [
    "Payment before care",
    "Paiement avant les soins",
-   4
+   5
   ]
  },
  {
@@ -30590,7 +31773,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -30628,7 +31811,7 @@
   "topic": [
    "Currencies, prices and discounts",
    "Devises, prix et remises",
-   2
+   3
   ]
  },
  {
@@ -30666,7 +31849,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -30704,7 +31887,7 @@
   "topic": [
    "Charges and invoices",
    "Actes et factures",
-   6
+   7
   ]
  },
  {
@@ -31390,6 +32573,82 @@
    "Règles d’achat et listes de codes",
    4
   ]
+ },
+ {
+  "key": "purchase_decision_jobs",
+  "module": "M21",
+  "labelEn": "Jobs that approve purchase requests",
+  "labelFr": "Postes qui approuvent les demandes d’achat",
+  "helpEn": "Who approves or refuses a purchase request, and gives the first of two signatures. Who holds only the second signature keeps it. Keep the first answer to leave it with the people who decide today; take it away to leave it with the picked jobs only (the director’s stand-in then decides only if the first answer stays). A picked job must already open Purchasing. The rule about two people stays as it is, and nobody can give a decision to themselves.",
+  "helpFr": "Qui approuve ou refuse une demande d’achat, et donne la première de deux signatures. Qui n’a que la seconde signature la garde. Gardez la première réponse pour laisser la décision aux personnes qui l’ont aujourd’hui ; retirez-la pour la laisser aux seuls postes choisis (le remplaçant du directeur ne décide alors que si la première réponse reste). Un poste choisi doit déjà ouvrir les achats. La règle des deux personnes reste la même, et nul ne peut se donner une décision à soi-même.",
+  "findEn": "who approves purchase requisition order approver leader",
+  "findFr": "qui approuve achat demande commande approbateur responsable",
+  "type": "TEXT",
+  "default": "BY_RIGHT",
+  "min": 8,
+  "max": 170,
+  "allowed": "One or more of the answers shown",
+  "allowedFr": "Une ou plusieurs des réponses proposées",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "approval": "two-person",
+  "basis": "Standing order of the owner, 28 December 2026 and 2 January 2027: who decides is a pick of jobs in the control panel. Until now only the right m21:approve told who may, so the pick ships as BY_RIGHT and nothing changes until the hospital picks. Applied at every request where a person is admitted (api.DecisionJobs); PostgreSQL reads the same setting when the decision is written (V1940). Jobs come from the staff accounts (staff_job_holders).",
+  "table": "medicuria_operations.facility_settings",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_FINANCE_MANAGER",
+   "JOB_PROCUREMENT_OFFICER",
+   "JOB_STOREKEEPER",
+   "JOB_HEAD_PHARMACIST"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Whoever holds the right in Roles and permissions",
+    "Toute personne qui a ce droit dans Rôles et permissions"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "JOB_PROCUREMENT_OFFICER": [
+    "Procurement officer",
+    "Agent des achats"
+   ],
+   "JOB_STOREKEEPER": [
+    "Storekeeper",
+    "Magasinier"
+   ],
+   "JOB_HEAD_PHARMACIST": [
+    "Head pharmacist",
+    "Pharmacien responsable"
+   ]
+  },
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M21/facility-settings",
+    "key": "purchase_decision_jobs"
+   },
+   "read": "/api/operations/proxy/M21/facility-settings",
+   "valuePath": "settings.key=purchase_decision_jobs.value",
+   "screen": "module"
+  }
  },
  {
   "key": "supplier_payment_needs_match",
@@ -32525,6 +33784,41 @@
    "Requests from departments",
    "Demandes des services",
    0
+  ]
+ },
+ {
+  "key": "opening_stock_same_line_once",
+  "labelEn": "An opening stock file may not load again an item, batch and location that an earlier file loaded (1 = refused, 0 = the quantity is added)",
+  "labelFr": "Un fichier de stock d’ouverture ne peut pas charger de nouveau un article, un lot et un emplacement déjà chargés par un fichier précédent (1 = refusé, 0 = la quantité s’ajoute)",
+  "helpEn": "On: such a line is refused, so the same list saved again cannot count the stock twice; correct a figure by a count or an adjustment. Off: the quantity is added, and the page says how many lines were loaded before.",
+  "helpFr": "Activé : une telle ligne est refusée, la même liste enregistrée de nouveau ne peut donc pas compter le stock deux fois ; corrigez un chiffre par un comptage ou un ajustement. Désactivé : la quantité s’ajoute, et la page indique combien de lignes ont déjà été chargées.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "basis": "A file is known by its bytes (SHA-256, operations V1870); the same workbook saved again has other bytes. Shipped 0, which keeps what the service did before. Read by OpeningStockService and by the trigger stock_opening_movement_evidence (operations V1950).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "opening_stock_same_line_once"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=opening_stock_same_line_once.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
   ]
  },
  {
@@ -37123,27 +38417,27 @@
   "module": "M24",
   "labelEn": "Who stands in for the director",
   "labelFr": "Qui remplace le directeur",
-  "helpEn": "Name a person, the days, and what they decide for the director: staff changes, leave, or both. Nobody names themselves, and nobody decides their own matter.",
-  "helpFr": "Désignez une personne, les jours et ce qu’elle décide à la place du directeur : changements de personnel, congés, ou les deux. Personne ne se désigne soi-même ni ne décide de sa propre affaire.",
+  "helpEn": "Name a person, the days and the decisions once, for every service. Nobody names themselves, and nobody decides their own matter. Ending it ends it everywhere.",
+  "helpFr": "Désignez une personne, les jours et les décisions en une seule fois, pour tous les services. Personne ne se désigne soi-même ni ne décide de sa propre affaire. Y mettre fin vaut partout.",
   "findEn": "deputy replace director away absence acting delegation",
   "findFr": "intérim adjoint absence du directeur délégation remplaçant",
   "type": "list",
   "default": null,
   "scope": "facility",
-  "ownerService": "hr-payroll-core",
-  "readApi": "GET /api/v1/hr/director-stand-ins",
-  "writeApi": "POST /api/v1/hr/director-stand-ins",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins",
   "screenId": "M24-S03",
-  "permission": "m24:settings_manage",
+  "permission": "m33:settings_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "Owner order of 28 December 2026. Covers the decisions of Human Resources; purchases, stock, prices and refunds follow the acting director of the operations service.",
-  "table": "medicuria_hr.director_stand_ins",
-  "state": "working",
+  "basis": "Owner order of 28 December 2026. One naming reaches every service. Records made before in Human Resources and for the acting director account keep working until they end.",
+  "table": "medicuria_identity.director_stand_ins",
   "web": {
-   "screen": "page",
-   "read": "/api/hr/proxy/director-stand-ins"
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "screen": "page"
   },
+  "state": "working",
   "topic": [
    "The director",
    "Le directeur",
@@ -46613,7 +47907,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -46679,7 +47973,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -46739,7 +48033,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -46794,6 +48088,290 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
+   4
+  ]
+ },
+ {
+  "key": "m33.directorStandIn.namers",
+  "module": "M33",
+  "labelEn": "Who may name a stand-in for the director",
+  "labelFr": "Qui peut désigner le remplaçant du directeur",
+  "helpEn": "Tick one or more leaders. Any of them can name a person, and end it. Nobody names themselves.",
+  "helpFr": "Cochez un ou plusieurs responsables. Chacun peut désigner une personne et y mettre fin. Personne ne se désigne soi-même.",
+  "findEn": "deputy replace director away absence acting who may name",
+  "findFr": "intérim remplaçant du directeur absence qui désigne",
+  "type": "list",
+  "default": [
+   "DIRECTOR",
+   "ADMINISTRATOR"
+  ],
+  "tick": [
+   "DIRECTOR",
+   "ADMINISTRATOR",
+   "HR",
+   "MEDICAL_DIRECTOR"
+  ],
+  "optionLabels": {
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "ADMINISTRATOR": [
+    "Administrator",
+    "Administrateur"
+   ],
+   "HR": [
+    "Human Resources",
+    "Ressources humaines"
+   ],
+   "MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ]
+  },
+  "allowed": "One or more of the hospital director, the administrator, Human Resources and the medical director",
+  "allowedFr": "Un ou plusieurs parmi le directeur de l’hôpital, l’administrateur, les ressources humaines et le directeur médical",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Owner order of 28 December 2026: the director, or the administrator when the hospital says so, names once for every service. Both are shipped, so that a director who falls ill can be replaced. Only the director and the administrator change this, and nobody gives it to themselves.",
+  "table": "medicuria_identity.director_stand_in_settings.namers",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.namers",
+   "screen": "page"
+  },
+  "topic": [
+   "Who stands in for the director",
+   "Qui remplace le directeur",
+   3
+  ]
+ },
+ {
+  "key": "m33.directorStandIn.maxDays",
+  "module": "M33",
+  "labelEn": "Longest period of a stand-in for the director, in days",
+  "labelFr": "Durée maximale du remplacement du directeur, en jours",
+  "helpEn": "A naming is never longer than this. For a longer absence, name the person again.",
+  "helpFr": "Une désignation ne dépasse jamais cette durée. Pour une absence plus longue, désignez à nouveau la personne.",
+  "findEn": "deputy acting director longest period days",
+  "findFr": "intérim directeur durée maximale jours",
+  "type": "integer",
+  "default": 366,
+  "min": 1,
+  "max": 366,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "366 days, as the acting director had before (operations V1220): one year of absence in one naming. The value of the day is stamped on each record and the database checks it.",
+  "table": "medicuria_identity.director_stand_in_settings.max_days",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.max_days",
+   "screen": "page"
+  },
+  "topic": [
+   "Who stands in for the director",
+   "Qui remplace le directeur",
+   3
+  ]
+ },
+ {
+  "key": "m33.directorStandIn.decisions",
+  "module": "M33",
+  "labelEn": "Decisions that may be handed over to a stand-in",
+  "labelFr": "Décisions qui peuvent être confiées au remplaçant",
+  "helpEn": "Tick what a stand-in may decide. Whoever names picks from this list. Nobody ever receives more than the director’s job holds.",
+  "helpFr": "Cochez ce qu’un remplaçant peut décider. La personne qui désigne choisit dans cette liste. Personne ne reçoit plus que ce que détient le poste de directeur.",
+  "findEn": "deputy acting director decisions staff leave purchases stock refunds budgets medicines insurance",
+  "findFr": "intérim directeur décisions personnel congés achats stocks remboursements budgets médicaments assurance",
+  "type": "list",
+  "default": [
+   "STAFF_CHANGES",
+   "LEAVE",
+   "RECRUITMENT",
+   "PAYROLL",
+   "PURCHASES",
+   "STOCK",
+   "PRICES_REFUNDS",
+   "BUDGETS",
+   "COMPLAINTS",
+   "INCIDENTS",
+   "MEDICINES",
+   "CLINICAL_RULES",
+   "INSURANCE",
+   "PROGRAMMES",
+   "REPORTS",
+   "HOSPITAL_RULES",
+   "EMERGENCY",
+   "EMERGENCY_ACCESS",
+   "SYSTEMS"
+  ],
+  "tick": [
+   "STAFF_CHANGES",
+   "LEAVE",
+   "RECRUITMENT",
+   "PAYROLL",
+   "PURCHASES",
+   "STOCK",
+   "PRICES_REFUNDS",
+   "BUDGETS",
+   "COMPLAINTS",
+   "INCIDENTS",
+   "MEDICINES",
+   "CLINICAL_RULES",
+   "INSURANCE",
+   "PROGRAMMES",
+   "REPORTS",
+   "HOSPITAL_RULES",
+   "EMERGENCY",
+   "EMERGENCY_ACCESS",
+   "SYSTEMS"
+  ],
+  "optionLabels": {
+   "STAFF_CHANGES": [
+    "Staff changes",
+    "Changements de personnel"
+   ],
+   "LEAVE": [
+    "Leave",
+    "Congés"
+   ],
+   "RECRUITMENT": [
+    "Recruitment and requests of staff",
+    "Recrutement et demandes du personnel"
+   ],
+   "PAYROLL": [
+    "Payroll",
+    "Paie"
+   ],
+   "PURCHASES": [
+    "Purchases",
+    "Achats"
+   ],
+   "STOCK": [
+    "Stock to destroy",
+    "Stocks à détruire"
+   ],
+   "PRICES_REFUNDS": [
+    "Prices, refunds and discounts",
+    "Prix, remboursements et remises"
+   ],
+   "BUDGETS": [
+    "Budgets and the director's account",
+    "Budgets et compte du directeur"
+   ],
+   "COMPLAINTS": [
+    "Complaints and actions",
+    "Plaintes et actions"
+   ],
+   "INCIDENTS": [
+    "Incidents",
+    "Incidents"
+   ],
+   "MEDICINES": [
+    "Pharmacy requests and medicine rules",
+    "Demandes de la pharmacie et règles des médicaments"
+   ],
+   "CLINICAL_RULES": [
+    "Care, laboratory and imaging rules",
+    "Règles de soins, de laboratoire et d'imagerie"
+   ],
+   "INSURANCE": [
+    "Insurers",
+    "Assureurs"
+   ],
+   "PROGRAMMES": [
+    "Health programmes",
+    "Programmes de santé"
+   ],
+   "REPORTS": [
+    "Reports and statistics",
+    "Rapports et statistiques"
+   ],
+   "HOSPITAL_RULES": [
+    "Changes of the hospital's settings that wait",
+    "Changements des réglages de l'hôpital en attente"
+   ],
+   "EMERGENCY": [
+    "Declaring an emergency",
+    "Déclaration d'une urgence"
+   ],
+   "EMERGENCY_ACCESS": [
+    "Review of emergency access",
+    "Examen des accès d'urgence"
+   ],
+   "SYSTEMS": [
+    "Connections, releases and backups",
+    "Connexions, mises à jour et sauvegardes"
+   ]
+  },
+  "allowed": "One or more decisions of the list",
+  "allowedFr": "Une ou plusieurs décisions de la liste",
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Every decision is shipped, so that the hospital never stands still while its director is away. Managing accounts and access, changing settings and naming a stand-in are never handed over.",
+  "table": "medicuria_identity.director_stand_in_settings.decisions",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.decisions",
+   "screen": "page"
+  },
+  "topic": [
+   "Who stands in for the director",
+   "Qui remplace le directeur",
+   3
+  ]
+ },
+ {
+  "key": "m33.directorStandIn.secondPerson",
+  "module": "M33",
+  "labelEn": "A second person confirms each stand-in for the director",
+  "labelFr": "Une seconde personne confirme chaque remplaçant du directeur",
+  "helpEn": "On: a naming starts only when another person who may name has confirmed it. Off: it holds at once.",
+  "helpFr": "Activé : une désignation ne commence que lorsqu’une autre personne habilitée l’a confirmée. Désactivé : elle vaut aussitôt.",
+  "findEn": "deputy acting director confirm two people",
+  "findFr": "intérim directeur confirmation deux personnes",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/director-stand-ins",
+  "writeApi": "POST /internal/workforce/director-stand-ins/settings",
+  "screenId": "M33-S06",
+  "permission": "m33:settings_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "state": "working",
+  "basis": "Off: the shortest way, as both earlier ways worked. Whoever named and whoever is named never confirm. What the record was made under is stamped on it.",
+  "table": "medicuria_identity.director_stand_in_settings.second_person",
+  "web": {
+   "read": "/api/identity-and-access/workforce/director-stand-ins",
+   "valuePath": "settings.second_person",
+   "screen": "page"
+  },
+  "topic": [
+   "Who stands in for the director",
+   "Qui remplace le directeur",
    3
   ]
  },
@@ -47260,7 +48838,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -47698,7 +49276,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -47756,7 +49334,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -47832,7 +49410,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -47910,7 +49488,7 @@
   "topic": [
    "Accounts, jobs and rights",
    "Comptes, postes et droits",
-   3
+   4
   ]
  },
  {
@@ -50089,6 +51667,37 @@
    "Backups",
    "Sauvegardes",
    0
+  ]
+ },
+ {
+  "key": "m40.server.nightFreeSpaceGb",
+  "module": "M40",
+  "labelEn": "Free space the nightly backup must leave on its disk (GB, 0 = not checked)",
+  "labelFr": "Espace libre que la sauvegarde de nuit doit laisser sur son disque (Go, 0 = non contrôlé)",
+  "helpEn": "The nightly backup does not start when it would leave less room than this. A full disk would stop the database, and with it the whole hospital.",
+  "helpFr": "La sauvegarde de nuit ne démarre pas si elle devait laisser moins de place que cela. Un disque plein arrêterait la base de données, et donc tout l’hôpital.",
+  "type": "integer",
+  "default": 2,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "The backup often lies on the disk of the database. The size of the newest set and a fifth more is counted as well. A night that is refused is reported like any failed backup.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_BACKUP_MIN_FREE_GB, read each night. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l’installation par MEDICURIA_BACKUP_MIN_FREE_GB, lu chaque nuit. Pas d’écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
   ]
  },
  {

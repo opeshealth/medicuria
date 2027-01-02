@@ -65,6 +65,10 @@ Other pages in the menus: Module competency, Access requests.
 | `m33.adminSettings.defaultLanguage` | Default language | `fr` |
 | `m33.adminSettings.emergencyAccessMinutes` | How long an emergency access lasts (minutes) | `30` |
 | `m33.adminSettings.timeZone` | Hospital time zone | `Africa/Douala` |
+| `m33.directorStandIn.decisions` | Decisions that may be handed over to a stand-in | every decision of the list |
+| `m33.directorStandIn.maxDays` | Longest period of a stand-in for the director, in days | `366` |
+| `m33.directorStandIn.namers` | Who may name a stand-in for the director | `DIRECTOR,ADMINISTRATOR` |
+| `m33.directorStandIn.secondPerson` | A second person confirms each stand-in for the director | off |
 | `m33.emergencyAccess.directorReviews` | The hospital director reviews emergency accesses | on |
 | `m33.emergencyAccess.pinRecheck` | Ask for the PIN again before emergency access | on |
 | `m33.emergencyAccess.requestJobs` | Jobs that may ask for emergency access | `JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHE...` |

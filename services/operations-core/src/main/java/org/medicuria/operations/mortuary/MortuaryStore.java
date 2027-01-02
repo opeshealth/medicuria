@@ -507,12 +507,12 @@ public final class MortuaryStore {
    return caseView(actor,caseId);
   });
  }
- /** Cases, last changed first, at most 100. Needs m27:read. */
+ /** Cases, at most 100: those still in the mortuary first, so a person who stays long never falls off the list, then the released ones; last changed first. Needs m27:read. */
  public List<CaseView> list(OperationWorkflow.Actor actor,int limit){
   actor.require("m27:read");
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");
   return scoped(actor,()->jdbc.query("SELECT * FROM medicuria_operations.mortuary_cases "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY updated_at DESC,case_id LIMIT ?",
+   "WHERE cell_id=? AND facility_id=? ORDER BY (released_at IS NOT NULL),updated_at DESC,case_id LIMIT ?",
    (rs,i)->view(rs),actor.cell(),actor.facility(),limit));
  }
  public CaseView one(OperationWorkflow.Actor actor,UUID caseId){

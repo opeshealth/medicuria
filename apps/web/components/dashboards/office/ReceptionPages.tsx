@@ -289,7 +289,7 @@ function RecordCharts({t,canRegistry,canOhn:ohnModule}:{t:T;canRegistry:boolean;
 }
 function refusal(t:T,r:{status:number;error:string}){
  // A lost answer may well be saved: never "Not recorded".
- return LOST_CODE.test(r.error)?t.lost:r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
+ return LOST_CODE.test(r.error)?t.lost:r.error==="patient_deceased"?serverMessage("patient_deceased",t===P.fr?"fr":"en"):r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
   :r.error==="appointment_not_today"||r.error==="appointment_not_arrived"?t.arriveNotToday
   :r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
 }
@@ -1552,7 +1552,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!r.ok){
    setSel(id);
    if(r.error==="point_required"){setAtPoint("");setAskPoint(id);}
-   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"||LOST_CODE.test(r.error)?refusal(t,r):t.arriveKept);
+   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"||r.error==="patient_deceased"||LOST_CODE.test(r.error)?refusal(t,r):t.arriveKept);
    await cur.read();return;
   }
   delete keys.current[key];setAskPoint(null);markSaved();

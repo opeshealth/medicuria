@@ -698,6 +698,77 @@
       }
      }
     }
+   },
+   "CounterSaleBill": {
+    "type": "object",
+    "required": [
+     "saleId",
+     "state",
+     "invoiceId",
+     "invoiceNumber",
+     "currency",
+     "totalMinor",
+     "cancellationAsked",
+     "lines"
+    ],
+    "properties": {
+     "saleId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "NOT_PAID",
+       "PART_PAID",
+       "PAID",
+       "CANCELLED"
+      ],
+      "description": "CANCELLED also when all the money was given back and taken off the bill. A bank or mobile transfer nobody checked is NOT_PAID while the hospital asks for that check (M19 services_accept_unverified_transfer is 0). PART_PAID also while an approved refund waits to be paid out."
+     },
+     "invoiceId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "invoiceNumber": {
+      "type": "integer"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "totalMinor": {
+      "type": "integer",
+      "description": "With tax."
+     },
+     "cancellationAsked": {
+      "type": "boolean",
+      "description": "A cancellation request waits for another person's decision (M19 counter_sale_cancel_second_person)."
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "lineNo",
+        "unitPriceMinor",
+        "totalMinor"
+       ],
+       "properties": {
+        "lineNo": {
+         "type": "integer"
+        },
+        "unitPriceMinor": {
+         "type": "integer",
+         "description": "Before tax."
+        },
+        "totalMinor": {
+         "type": "integer",
+         "description": "With tax."
+        }
+       }
+      }
+     }
+    }
    }
   }
  },
@@ -852,7 +923,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
    }
   },
   "/api/v1/operations/M19/billing/accounts/{id}": {
@@ -905,7 +977,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
    }
   },
   "/api/v1/operations/M19/billing/accounts/{id}/clearance": {
@@ -4228,13 +4301,14 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
    }
   },
   "/api/v1/operations/M19/billing/invoices/{id}": {
    "get": {
     "operationId": "BillingApi_get_invoices_id",
-    "description": "One invoice with its lines, payer shares and payments. draftedByMe: the caller drafted it; ownDecisionAllowed: the hospital lets the drafter issue it (M19 invoice_issue_needs_second_person = 0).",
+    "description": "One invoice with its lines, payer shares and payments. draftedByMe: the caller drafted it; ownDecisionAllowed: the hospital lets the drafter issue it (M19 invoice_issue_needs_second_person = 0). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null.",
     "tags": [
      "BillingApi"
     ],
@@ -5815,7 +5889,7 @@
     }
    },
    "get": {
-    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts. patientName is the billing office's own label of the patient, or null; the names shown are recorded. refundedMinor is what was given back and paid out for that payment (a transfer that never arrived is not counted).",
+    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts. patientName is the billing office's own label of the patient, or null; the names shown are recorded. refundedMinor is what was given back and paid out for that payment (a transfer that never arrived is not counted). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName is the name the customer gave, or null.",
     "operationId": "BillingApi_get_payments",
     "tags": [
      "BillingApi"
@@ -7794,7 +7868,7 @@
   "/api/v1/operations/M19/billing/refunds": {
    "get": {
     "operationId": "BillingApi_get_refunds",
-    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0).",
+    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 refund_needs_second_person is 0). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName is the name the customer gave, or null.",
     "tags": [
      "BillingApi"
     ],
@@ -8321,7 +8395,7 @@
     "x-browser-reachable": true,
     "x-java-service-method": "print.verify",
     "x-required-permission": "m19:read",
-    "description": "Checks a printed document. doc is the receipt, invoice or deposit number on the paper (12, RC-12, INV-12, DEP-12) or the stored copy id; sig is the printed verification code. Answers status FOUND, VALID, MISMATCH or NOT_FOUND with documentId, documentNumber, docCode, copyNo, duplicate, patientRef, patientName, amountMinor, currency, minorDigits, recordState and alternatives [{docCode, documentNumber, lookup}]. Without doc: recent, the stored copies newest first, in parts of limit (default 20, at most 100) from offset, with recentTotal (all stored copies of the facility) and recentOffset (where this part starts); read only.",
+    "description": "Checks a printed document. doc is the receipt, invoice or deposit number on the paper (12, RC-12, INV-12, DEP-12) or the stored copy id; sig is the printed verification code. Answers status FOUND, VALID, MISMATCH or NOT_FOUND with documentId, documentNumber, docCode, copyNo, duplicate, patientRef, patientName, amountMinor, currency, minorDigits, recordState and alternatives [{docCode, documentNumber, lookup}]. Without doc: recent, the stored copies newest first, in parts of limit (default 20, at most 100) from offset, with recentTotal (all stored copies of the facility) and recentOffset (where this part starts); read only. The paper of a pharmacy counter sale answers accountKind COUNTER_SALE and customerName, and no patientRef.",
     "parameters": [
      {
       "name": "doc",
@@ -8475,7 +8549,8 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "parameters": []
+    "parameters": [],
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
    }
   },
   "/api/v1/operations/M19/billing/worklists/patient-debt": {
@@ -8519,7 +8594,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency: totalDraftedMinor (draft bills), totalOutstandingMinor (unbilled charges, issued bills and draft bills, before deposits: the sum of outstandingDebtMinor) and totalNetOutstandingMinor (after deposits). owingCount is the number of folios that owe something. The row of an admitted patient also carries dischargeState and dischargeCleared (the answer the ward gets from clearance/encounters), dischargeSignedAt (when the ward signed a discharge that is not finished) and stayEncounterRef."
+    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency: totalDraftedMinor (draft bills), totalOutstandingMinor (unbilled charges, issued bills and draft bills, before deposits: the sum of outstandingDebtMinor) and totalNetOutstandingMinor (after deposits). owingCount is the number of folios that owe something. The row of an admitted patient also carries dischargeState and dischargeCleared (the answer the ward gets from clearance/encounters), dischargeSignedAt (when the ward signed a discharge that is not finished) and stayEncounterRef. Pharmacy counter sales are never in this list."
    }
   },
   "/api/v1/operations/M19/billing/worklists/uninvoiced": {
@@ -8594,12 +8669,13 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
    }
   },
   "/api/v1/operations/M19/billing/worklists/unpaid": {
    "get": {
-    "description": "Everyone with a balance, one row per bill: emergencies first, then the oldest. {total, emergencyTotal, offset, items}. billState ISSUED is an issued invoice; TO_ISSUE is what an account owes that no issued invoice carries yet (its posted charges and its draft): invoiceId is null, draftInvoiceId names the draft if there is one, and POST /accounts/{id}/payable-invoice turns it into an issued invoice. rowId identifies the row (the invoice, or the account of a TO_ISSUE row). Query account keeps one account. With the setting cashier_collects_posted_charges at 0 only consultation fee drafts are TO_ISSUE. Each item: patientDueMinor (this bill), accountDueMinor (all rows of the account), createdAt, issuedAt (issued bills only), insuranceChecked (reception checked an insurance card), emergency, visitKind (INPATIENT, EMERGENCY, OUTPATIENT or null when M19 does not know), wardCode, wardName, bedCode, sourceLabel (the ward of an admitted patient, else null), categories [{category, amountMinor}] and orderCategory (the largest one). Categories: CONSULTATION, LAB_TEST, IMAGING, MEDICATION, PROCEDURE, WARD, THEATRE, MATERNITY, OTHER. The reading of patient names is recorded as a disclosure.",
+    "description": "Everyone with a balance, one row per bill: emergencies first, then the oldest. {total, emergencyTotal, offset, items}. billState ISSUED is an issued invoice; TO_ISSUE is what an account owes that no issued invoice carries yet (its posted charges and its draft): invoiceId is null, draftInvoiceId names the draft if there is one, and POST /accounts/{id}/payable-invoice turns it into an issued invoice. rowId identifies the row (the invoice, or the account of a TO_ISSUE row). Query account keeps one account. With the setting cashier_collects_posted_charges at 0 only consultation fee drafts are TO_ISSUE. Each item: patientDueMinor (this bill), accountDueMinor (all rows of the account), createdAt, issuedAt (issued bills only), insuranceChecked (reception checked an insurance card), emergency, visitKind (INPATIENT, EMERGENCY, OUTPATIENT or null when M19 does not know), wardCode, wardName, bedCode, sourceLabel (the ward of an admitted patient, else null), categories [{category, amountMinor}] and orderCategory (the largest one). Categories: CONSULTATION, LAB_TEST, IMAGING, MEDICATION, PROCEDURE, WARD, THEATRE, MATERNITY, OTHER. The reading of patient names is recorded as a disclosure. accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null.",
     "operationId": "BillingApi_get_worklists_unpaid",
     "tags": [
      "BillingApi"
@@ -9939,7 +10015,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "ledger.statements",
-    "description": "Income statement and VAT of the period; balance sheet and treasury as they stood on the to day. Without from and to: everything posted. accounts: per patient account invoicedMinor, paidMinor, creditedMinor (payerAllocatedMinor, the insurers' part, plus creditNotesMinor) and balanceMinor; invoiced less paid less credited is the balance.",
+    "description": "Income statement and VAT of the period; balance sheet and treasury as they stood on the to day. Without from and to: everything posted. accounts: per patient account invoicedMinor, paidMinor, creditedMinor (payerAllocatedMinor, the insurers' part, plus creditNotesMinor) and balanceMinor; invoiced less paid less credited is the balance. accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale (accounts).",
     "parameters": [
      {
       "name": "currency",
@@ -10037,7 +10113,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "What patients and insurers owe on issued invoices, by days since issue. ageLimits are the hospital's own bands (M19 statistics_ageing_days, shipped 30, 60, 90); byAge of patientSummary and insurerSummary holds one amount per band, the last one open, and ageBand of a row is its band counted from 0. The fields d0_30, d31_60, d61_90 and d90p stay fixed for earlier readers. Supplier bills (payableSummary) keep the fixed bands. Supplier bills: payableAgeLimits are the hospital's own ages after the due date (M19 supplier_ageing_days, shipped 30, 60); payableSummary.byAge holds one amount per band (not due, then each band, the last one open) and ageBand the band of each payable row; the older fields d0_30 to d90p stay.",
+    "description": "What patients and insurers owe on issued invoices, by days since issue. ageLimits are the hospital's own bands (M19 statistics_ageing_days, shipped 30, 60, 90); byAge of patientSummary and insurerSummary holds one amount per band, the last one open, and ageBand of a row is its band counted from 0. The fields d0_30, d31_60, d61_90 and d90p stay fixed for earlier readers. Supplier bills (payableSummary) keep the fixed bands. Supplier bills: payableAgeLimits are the hospital's own ages after the due date (M19 supplier_ageing_days, shipped 30, 60); payableSummary.byAge holds one amount per band (not due, then each band, the last one open) and ageBand the band of each payable row; the older fields d0_30 to d90p stay. A pharmacy counter sale is not a patient's debt: counterSaleSummary holds what those customers owe, in the form of patientSummary, and a row carries accountKind and counterSaleDueMinor beside patientDueMinor and insurerDueMinor.",
     "x-required-permission": "m19:read"
    }
   },
@@ -10958,7 +11034,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "billing.requestCancellation",
-    "x-required-permission": "m19:cancel_invoice",
     "parameters": [
      {
       "name": "id",
@@ -11016,13 +11091,21 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:cancel_invoice",
+     "m19:cash_bank_read",
+     "m19:cashier",
+     "m19:counter_sale",
+     "m19:finance_manager"
+    ],
+    "description": "Asks for the cancellation of an invoice; another person decides. Needs m19:cancel_invoice. The bill of a pharmacy counter sale may also be asked for by the jobs picked in the M19 setting counter_sale_cancel_by; the other permissions open nothing else."
    }
   },
   "/api/v1/operations/M19/billing/worklists/cancellation-requests": {
    "get": {
     "operationId": "BillingApi_get_worklists_cancellation_requests",
-    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 invoice_cancellation_needs_second_person is 0).",
+    "description": "OwnDecisionAllowed: the hospital lets the person of the first step decide too (M19 invoice_cancellation_needs_second_person is 0). accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null.",
     "tags": [
      "BillingApi"
     ],
@@ -11196,7 +11279,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale."
    }
   },
   "/api/v1/operations/M19/billing/worklists/insurer-shares": {
@@ -13429,7 +13513,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "description": "kind: PATIENTS, COUNTER_SALES (pharmacy counter sales, the same fields), INSURERS or SUPPLIERS."
    }
   },
   "/api/v1/operations/M19/billing/ledger/movements/{code}": {
@@ -15290,6 +15375,371 @@
      },
      "409": {
       "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/counter-sales": {
+   "post": {
+    "operationId": "CounterSaleApi_post_counter_sales",
+    "description": "Bills a pharmacy counter sale to a customer who is not a patient: one account of the kind COUNTER_SALE, its charges and an issued invoice, in one transaction. Prices come from the medicine price list of the prescriptions (DISPENSE), never from the caller. The same request again answers the same bill as it stands now. Called by the pharmacy service.",
+    "tags": [
+     "CounterSaleApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CounterSaleApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions, request body and answer",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.create",
+    "x-required-permission": "m19:counter_sale",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The saleId itself."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "saleId",
+         "lines"
+        ],
+        "properties": {
+         "saleId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The sale of the pharmacy. It is never a patient."
+         },
+         "customerName": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 200
+         },
+         "customerPhone": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 40
+         },
+         "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "lineNo",
+            "productCode",
+            "description",
+            "quantity"
+           ],
+           "properties": {
+            "lineNo": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 100000
+            },
+            "productCode": {
+             "type": "string",
+             "maxLength": 80
+            },
+            "description": {
+             "type": "string",
+             "maxLength": 200
+            },
+            "quantity": {
+             "type": [
+              "integer",
+              "number",
+              "string"
+             ],
+             "description": "Whole units, 1 to 100000; 10.0000 reads 10."
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The bill of the sale as it stands now.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CounterSaleBill"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "counter_sales_off (M19 counter_sales_accepted is 0), idempotency_collision (the sale was billed with another content), counter_sale_id_in_use (the id already names a patient), counter_sale_mixed_currency."
+     },
+     "422": {
+      "description": "counter_sale_price_missing, with productCodes: the codes that have no price in force. quantity_not_whole. Or a missing billing set-up, for example posting_account_not_configured."
+     }
+    }
+   },
+   "get": {
+    "operationId": "CounterSaleApi_get_counter_sales",
+    "description": "The bills of up to 100 counter sales as they stand now, for the list of the pharmacy. One query whatever their number. A sale this hospital does not know is left out. 400 invalid_ids: none, more than 100, or one that is not an id.",
+    "tags": [
+     "CounterSaleApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CounterSaleApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions, request body and answer",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.readMany",
+    "x-required-permission": "m19:counter_sale",
+    "parameters": [
+     {
+      "name": "ids",
+      "in": "query",
+      "required": true,
+      "description": "1 to 100 sale ids, separated by commas.",
+      "schema": {
+       "type": "string",
+       "minLength": 36
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The bills, in the order asked for.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "$ref": "#/components/schemas/CounterSaleBill"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/counter-sales/{saleId}": {
+   "get": {
+    "operationId": "CounterSaleApi_get_counter_sales_saleId",
+    "description": "The bill of a counter sale as it stands now.",
+    "tags": [
+     "CounterSaleApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CounterSaleApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions, request body and answer",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.read",
+    "x-required-permission": "m19:counter_sale",
+    "parameters": [
+     {
+      "name": "saleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The bill of the sale as it stands now.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CounterSaleBill"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/counter-sales/{saleId}/cancel": {
+   "post": {
+    "operationId": "CounterSaleApi_post_counter_sales_saleId_cancel",
+    "description": "Cancels the bill of a counter sale nobody paid, and answers it as CANCELLED; a repeat answers the same. The jobs that may are the M19 setting counter_sale_cancel_by. A caller that sends no key gets one made of the sale.",
+    "tags": [
+     "CounterSaleApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "CounterSaleApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions, request body and answer",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.cancel",
+    "x-required-permission-any": [
+     "m19:cash_bank_read",
+     "m19:cashier",
+     "m19:counter_sale",
+     "m19:finance_manager"
+    ],
+    "parameters": [
+     {
+      "name": "saleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reason"
+        ],
+        "properties": {
+         "reason": {
+          "type": "string",
+          "maxLength": 240
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The bill of the sale as it stands now.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CounterSaleBill"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant, missing permission, or not_picked:counter_sale_cancel_by."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "counter_sale_paid: money was taken and not given back, or a payment is under way. That is a refund. counter_sale_cancel_needs_second_person: the hospital wants two people (M19 counter_sale_cancel_second_person is 1); ask with POST /invoices/{id}/cancellation-requests, then another person decides."
      },
      "422": {
       "description": "Workflow rule or missing facility configuration."

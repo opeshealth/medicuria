@@ -27,8 +27,13 @@
 # set. A copy that cannot be made or does not match its checksums fails the night; the set itself stays. A place on a disk of the backup folder
 # or of the system is refused (often a share that is no longer mounted); MEDICURIA_BACKUP_SAME_DISK=1 allows it for a rehearsal.
 # The installation settings (MEDICURIA_HOSPITAL_ENV) are read as well; a value given to this command wins.
-#   medicuria-server.status                   what only the server can see, for the notices of reliability-core (ServerWatch): whether the set left
-#                                             this server, and when the certificate of the public address ends. No names, no addresses.
+#   status/medicuria-server.status            what only the server can see, for the backup page and the notices of reliability-core (ServerWatch):
+#                                             how the last run ended, the newest complete set, whether it left this server, and when the
+#                                             certificate of the public address ends. No names, no addresses, no keys. Written on a failed night
+#                                             too. The folder "status" holds nothing else and everybody may read it, so that the backup folder
+#                                             itself can stay closed (mode 700): the platform is given that one folder only.
+# It stops before writing anything when the disk would be left with less than MEDICURIA_BACKUP_MIN_FREE_GB (default 2; 0 = not checked): the
+# database often lies on the same disk, and a full one stops the hospital.
 # Schedule it with backup-schedule.sh. What a set holds and how to restore it: deploy/recovery/RECOVERY_INVENTORY.md.
 set -uo pipefail
 
@@ -44,7 +49,7 @@ SUM_RE='^medicuria-[0-9]{8}T[0-9]{6}Z\.sha256$'
 LOG=""
 . "$HERE/hospital-settings.sh"
 medicuria_load_settings
-KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"; PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
+KEEP_DAYS="${MEDICURIA_BACKUP_KEEP_DAYS:-14}"; RESERVE_GB="${MEDICURIA_BACKUP_MIN_FREE_GB:-2}"; PROJECT="${MEDICURIA_COMPOSE_PROJECT:-medicuria-synthetic}"
 
 log() {
   local line="$(date -u +%Y-%m-%dT%H:%M:%SZ) medicuria-backup $*"
@@ -66,6 +71,32 @@ case "$OUT_LC" in "$REPO_LC"*) fail "MEDICURIA_BACKUP_DIR is inside the git work
 case "$KEEP_DAYS" in ''|*[!0-9]*) fail "MEDICURIA_BACKUP_KEEP_DAYS must be a whole number of days" ;; esac
 [ "$KEEP_DAYS" -ge 1 ] || fail "MEDICURIA_BACKUP_KEEP_DAYS must be at least 1"
 LOG="$OUT/medicuria-backup.log"
+
+# --- what the platform is told, whatever way this run ends ---
+set_ok=0; outside=""
+newest_set() { ls -1 -- "$OUT" | grep -E "$SUM_RE" | LC_ALL=C sort | tail -n 1; }
+# One status file for each folder the platform may look in: the backup folder, and the folder it was given when that is another one.
+write_status() {
+  local root dir kept newest at="" end wrong=0
+  kept="$outside"; [ -n "$kept" ] || kept="$(sed -n 's/^outside-copy=//p' "$OUT/status/medicuria-server.status" 2>/dev/null | head -n 1)"
+  newest="$(newest_set)"; [ -z "$newest" ] || at="$(date -u -r "$OUT/$newest" +%Y-%m-%dT%H:%M:%SZ)"
+  end="$(medicuria_public_certificate_end)"
+  for root in "$OUT" "${MEDICURIA_BACKUP_HOST_DIR:-}"; do
+    root="${root//\\//}"; [ -n "$root" ] && [ -d "$root" ] || continue
+    dir="$root/status"
+    { mkdir -p -- "$dir" && chmod 755 "$dir" 2>/dev/null; [ -w "$dir" ]; } \
+      && { echo "last-attempt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; if [ "$set_ok" = 1 ]; then echo "last-result=OK"; else echo "last-result=FAILED"; fi
+           [ -z "$at" ] || { echo "last-good=$at"; echo "last-good-set=${newest%.sha256}"; }
+           [ -z "$kept" ] || echo "outside-copy=$kept"; [ -z "$end" ] || echo "public-certificate-ends=$end"; } >"$dir/medicuria-server.status.new" \
+      && chmod 644 "$dir/medicuria-server.status.new" && mv -f -- "$dir/medicuria-server.status.new" "$dir/medicuria-server.status" \
+      || { log "FAIL: cannot write $dir/medicuria-server.status; the platform cannot see this backup. Does the folder belong to the user of this script?"; wrong=1; }
+  done
+  return "$wrong"
+}
+finish() { local code="$1"; trap - EXIT; write_status || code=1; exit "$code"; }
+trap 'finish $?' EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+case "$RESERVE_GB" in ''|*[!0-9]*) fail "MEDICURIA_BACKUP_MIN_FREE_GB must be a whole number of gigabytes" ;; esac
 log "start stamp=$STAMP out=$OUT keep_days=$KEEP_DAYS"
 
 # --- passphrase: required, so an unencrypted set is never written; never kept beside the backups ---
@@ -92,6 +123,17 @@ for tool in openssl gzip tar sha256sum; do command -v "$tool" >/dev/null 2>&1 ||
 # openssl process only, never on a command line. Restoring by hand uses the same command (RECOVERY_INVENTORY.md).
 seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
 unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
+
+# --- room for this set: as much as the newest one took and a fifth more, and the reserve stays free ---
+if [ "$RESERVE_GB" -gt 0 ]; then
+  free_kb="$(df -k --output=avail "$OUT" 2>/dev/null | tail -n 1 | tr -d ' ')"; newest="$(newest_set)"; last_kb=0
+  [ -z "$newest" ] || last_kb="$(du -ck -- "$OUT/${newest%.sha256}"-* 2>/dev/null | tail -n 1 | cut -f 1)"
+  need_kb=$(( ${last_kb:-0} * 12 / 10 + RESERVE_GB * 1024 * 1024 ))
+  case "$free_kb" in
+    ''|*[!0-9]*) log "note: the free space of $OUT could not be read" ;;
+    *) [ "$free_kb" -ge "$need_kb" ] || fail "not enough free space in $OUT: $((free_kb/1024)) MB free, $((need_kb/1024)) MB needed. Nothing was written. Free space or use another disk" ;;
+  esac
+fi
 
 # --- compose access ---
 FILES=(-f "$HERE/compose.yaml")
@@ -246,16 +288,17 @@ fi
 
 # --- checksums: written only for a complete set, then checked against the files on disk ---
 if [ "$rc" -eq 0 ]; then
-  (cd "$OUT" && sha256sum -- "${made[@]}") >"$MANIFEST.part" && mv -f -- "$MANIFEST.part" "$MANIFEST" \
-    || { rm -f -- "$MANIFEST.part"; log "FAIL: manifest"; rc=1; }
+  (cd "$OUT" && sha256sum -- "${made[@]}") >"$MANIFEST.part" || { rm -f -- "$MANIFEST.part"; log "FAIL: manifest"; rc=1; }
 fi
+# The list gets its name only after this check: a set with one counts as good, here, on the backup page and for a restore.
 if [ "$rc" -eq 0 ]; then
-  (cd "$OUT" && sha256sum --strict -c -- "$(basename -- "$MANIFEST")" >/dev/null 2>&1) || { log "FAIL: the files on disk do not match their checksums"; rc=1; }
+  (cd "$OUT" && sha256sum --strict -c -- "$(basename -- "$MANIFEST.part")" >/dev/null 2>&1) && mv -f -- "$MANIFEST.part" "$MANIFEST" \
+    || { rm -f -- "$MANIFEST.part"; log "FAIL: the files on disk do not match their checksums"; rc=1; }
 fi
 if [ "$rc" -eq 0 ]; then log "verified: $n of $want databases, roles, secrets ($secret_files files)$doc_note"; fi
 
 # --- the second places: the same files, checked there against the same checksums ---
-PLACES=("$OUT"); set_ok=0; outside=""
+PLACES=("$OUT")
 disk_of() { stat -c %d -- "$1" 2>/dev/null; }
 if [ "$rc" -eq 0 ]; then
   set_ok=1
@@ -274,10 +317,6 @@ if [ "$rc" -eq 0 ]; then
   done
   # Starting without a second place is a choice the hospital writes down (install-hospital.sh); only then nobody is reminded of it.
   if [ -z "$outside" ]; then if [ "${MEDICURIA_BACKUP_SECOND_PLACE:-}" = none ]; then outside=NOT_WANTED; else outside=NONE; fi; fi
-  public_end="$(medicuria_public_certificate_end)"
-  status="$OUT/medicuria-server.status"
-  { echo "outside-copy=$outside"; [ -z "$public_end" ] || echo "public-certificate-ends=$public_end"; } >"$status.new" \
-    && chmod 644 "$status.new" && mv -f -- "$status.new" "$status" || { log "FAIL: cannot write $status"; rc=1; }
 fi
 
 # --- retention: only this script's own files, only after a complete set, and in a second place only after a complete copy. A second place that

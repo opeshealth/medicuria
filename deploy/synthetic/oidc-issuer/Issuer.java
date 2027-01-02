@@ -37,8 +37,14 @@ import javax.net.ssl.SSLContext;
  */
 public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
-  /** revision and until: the workforce grant behind the rights. A persona of the file has the fixed revision 1 and no end. */
-  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until) {
+  /**
+   * revision and until: the workforce grant behind the rights. A persona of the file has the fixed revision 1 and no end.
+   * jobs: the codes of the approved jobs running now (JOB_PHARMACIST), from the same answer as the rights; empty when the person has none.
+   */
+  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until, List<String> jobs) {
+    Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until) {
+      this(key, label, sub, tenant, facility, cell, entitlements, revision, until, List.of());
+    }
     Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {
       this(key, label, sub, tenant, facility, cell, entitlements, 1, Long.MAX_VALUE);
     }
@@ -167,6 +173,20 @@ public final class Issuer {
     }
     return out;
   }
+  /**
+   * persona_jobs.txt beside the personas file (init/job-accounts.sh): key|JOB_CODE, for the accounts that stand for one job. Without the file, or for a
+   * line that is not in this form, the account names no job; nobody is kept from signing in for it.
+   */
+  private static Map<String, Persona> withJobs(Map<String, Persona> people, Path file) throws IOException {
+    if (!Files.exists(file)) return people;
+    Map<String, Persona> out = new LinkedHashMap<>(people);
+    for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+      String[] f = line.split("\\|", -1);
+      Persona p = f.length == 2 && JOB.matcher(f[1]).matches() ? out.get(f[0]) : null;
+      if (p != null) out.put(f[0], new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, p.entitlements, p.revision, p.until, List.of(f[1])));
+    }
+    return out;
+  }
   private static Map<String, List<String>> entitlements(String text) throws IOException {
     Map<String, List<String>> ent = new LinkedHashMap<>();
     for (String pair : text.split(";")) {
@@ -181,6 +201,9 @@ public final class Issuer {
   private static java.util.function.UnaryOperator<String> staffRights = Issuer::entitlementsOverBackChannel;
   private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
   private static final java.util.regex.Pattern PERMISSION = java.util.regex.Pattern.compile("[a-z][a-z0-9_.:-]{1,95}");
+  /** A job code and the most a token names: the form the pharmacy and the clinical service accept. */
+  private static final java.util.regex.Pattern JOB = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{2,47}");
+  private static final int MOST_JOBS = 20;
 
   /** The person with this subject: from the personas file, unchanged; otherwise a staff member with an approved job running now; otherwise null (no access). */
   private static Persona person(String sub) {
@@ -189,8 +212,8 @@ public final class Issuer {
     return staffMember(sub);
   }
   /**
-   * menu|name|subject|tenant|facility|cell|audience=permission,...;...|grant revision|end in epoch seconds, from the approved jobs in the identity
-   * database. Nothing is kept: every sign-in and every token asks again, so a suspension or an ended job stops the next token. An answer that is
+   * menu|name|subject|tenant|facility|cell|audience=permission,...;...|grant revision|end in epoch seconds[|JOB_CODE,...], from the approved jobs in the
+   * identity database. The last field comes only from a sign-in service that knows the question jobs=1; an older one leaves it out. Nothing is kept: every sign-in and every token asks again, so a suspension or an ended job stops the next token. An answer that is
    * missing, for somebody else, malformed or already over means no access; no right is ever filled in here.
    */
   private static Persona staffMember(String sub) {
@@ -199,13 +222,16 @@ public final class Issuer {
       String line = staffRights.apply(sub);
       if (line == null) return null;
       String[] f = line.strip().split("\\|", -1);
-      if (f.length != 9 || !f[2].equals(sub) || f[0].isBlank() || f[1].isBlank()) return null;
+      if (f.length != 9 && f.length != 10 || !f[2].equals(sub) || f[0].isBlank() || f[1].isBlank()) return null;
       for (int i = 3; i <= 5; i++) if (!ID.matcher(f[i]).matches()) return null;
       Map<String, List<String>> rights = entitlements(f[6]);
       for (List<String> held : rights.values()) for (String p : held) if (!PERMISSION.matcher(p).matches()) return null;
       long revision = Long.parseLong(f[7]), until = Long.parseLong(f[8]);
       if (revision < 1 || until <= Instant.now().getEpochSecond()) return null;
-      return new Persona(f[0], f[1], sub, f[3], f[4], f[5], rights, revision, until);
+      List<String> jobs = f.length == 9 || f[9].isEmpty() ? List.of() : List.of(f[9].split(",", -1));
+      if (jobs.size() > MOST_JOBS || new java.util.HashSet<>(jobs).size() != jobs.size()) return null;
+      for (String job : jobs) if (!JOB.matcher(job).matches()) return null;
+      return new Persona(f[0], f[1], sub, f[3], f[4], f[5], rights, revision, until, jobs);
     } catch (Exception e) {
       System.err.println("staff rights unreadable: " + e.getClass().getSimpleName());
       return null;
@@ -217,7 +243,7 @@ public final class Issuer {
     try {
       var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/entitlements"))
           .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
-          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("user_ref=" + sub)).build();
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("user_ref=" + sub + "&jobs=1")).build();
       var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       return res.statusCode() == 200 ? res.body() : null;
     } catch (Exception e) {
@@ -319,7 +345,7 @@ public final class Issuer {
     if (aud.equals(clinicalAudience)) return clinical(p, aud, signedIn, now.rules(aud));
     Map<String, List<String>> held = new LinkedHashMap<>(p.entitlements);
     held.put(aud, now.left(aud, p.entitlements.get(aud)));
-    return mint(new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, held, p.revision, p.until), aud, signedIn);
+    return mint(new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, held, p.revision, p.until, p.jobs), aud, signedIn);
   }
   /** For a caller that named a version: the version of the list the token was made with. When it is older, the caller must not keep the token long. */
   private static String madeWith(long asked, ModulesOff now) { return asked < 0 ? "" : ",\"modules_version\":" + Math.max(0, now.version); }
@@ -346,22 +372,30 @@ public final class Issuer {
   private static String firstSession(Persona p, String client, String role, String how) throws Exception {
     return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE, how);
   }
+  /**
+   * ,"medicuria_jobs":["JOB_PHARMACIST"] for the two services that read it, the pharmacy and the clinical service; otherwise nothing, and nothing for a
+   * person without a job. The request never says a job.
+   */
+  private static String jobsClaim(String aud, List<String> jobs) {
+    if (jobs.isEmpty() || !aud.equals(clinicalAudience) && !aud.endsWith("-pharmacy")) return "";
+    return ",\"medicuria_jobs\":[" + jobs.stream().map(Issuer::q).collect(java.util.stream.Collectors.joining(",")) + "]";
+  }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE, Instant.now().getEpochSecond()); }
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE, Instant.now().getEpochSecond(), List.of()); }
   /** tenant, when given, is the issuer's mapping of this cell to clinical-core's tenant; M13 needs it to exchange the token for M08. */
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant, long revision, long until, long signedIn) throws Exception {
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant, long revision, long until, long signedIn, List<String> jobs) throws Exception {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility) + (tenant == null ? "" : ",\"tenant_id\":" + q(tenant))
-        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + Math.min(now + 600, until) + ",\"medicuria_grant_revision\":" + revision + ",\"jti\":" + q(jti())
+        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "]" + jobsClaim(aud, jobs) + ",\"medicuria_grant_expires\":" + Math.min(now + 600, until) + ",\"medicuria_grant_revision\":" + revision + ",\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, until) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file or the person's approved jobs, never from the request. */
   private static String mint(Persona p, String aud) throws Exception { return mint(p, aud, Instant.now().getEpochSecond()); }
   /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
   private static String mint(Persona p, String aud, long signedIn) throws Exception {
-    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
+    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn, p.jobs);
     return clinical(p, aud, signedIn, null);
   }
   /**
@@ -371,7 +405,7 @@ public final class Issuer {
   private static String clinical(Persona p, String aud, long signedIn, String modulesOff) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false" + (modulesOff == null ? "" : ",\"medicuria_modules_off\":" + q(modulesOff)) + ",\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false" + (modulesOff == null ? "" : ",\"medicuria_modules_off\":" + q(modulesOff)) + jobsClaim(aud, p.jobs) + ",\"synthetic\":true}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -901,7 +935,7 @@ public final class Issuer {
     serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
-    personas = loadPersonas(dir + "personas.txt");
+    personas = withJobs(loadPersonas(dir + "personas.txt"), Path.of(dir + "persona_jobs.txt"));
     if (Files.exists(Path.of(dir + "staff_signin_url"))) {
       staffSigninUrl = read(dir + "staff_signin_url");
       staffSigninInternalUrl = read(dir + "staff_signin_internal_url");

@@ -1,0 +1,28 @@
+[
+ {
+  "key": "m40.server.nightFreeSpaceGb",
+  "module": "M40",
+  "labelEn": "Free space the nightly backup must leave on its disk (GB, 0 = not checked)",
+  "labelFr": "Espace libre que la sauvegarde de nuit doit laisser sur son disque (Go, 0 = non contrôlé)",
+  "helpEn": "The nightly backup does not start when it would leave less room than this. A full disk would stop the database, and with it the whole hospital.",
+  "helpFr": "La sauvegarde de nuit ne démarre pas si elle devait laisser moins de place que cela. Un disque plein arrêterait la base de données, et donc tout l’hôpital.",
+  "type": "integer",
+  "default": 2,
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "The backup often lies on the disk of the database. The size of the newest set and a fifth more is counted as well. A night that is refused is reported like any failed backup.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_BACKUP_MIN_FREE_GB, read each night. No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l’installation par MEDICURIA_BACKUP_MIN_FREE_GB, lu chaque nuit. Pas d’écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
+ }
+]

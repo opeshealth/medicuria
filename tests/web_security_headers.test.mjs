@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {join,resolve} from "node:path";
-import {stripTypeScriptTypes} from "node:module";
+import {createRequire,stripTypeScriptTypes} from "node:module";
 import {SYNTHETIC_ISSUER} from "../apps/web/lib/demo-login.mjs";
 import {closeFormAction} from "../deploy/synthetic/e2e/edge-routes.mjs";
 
@@ -18,9 +18,17 @@ const DEMO={NODE_ENV:"production",MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC
 
 test("every route carries the built headers",async()=>{
  const rules=await nextConfig.headers();
- assert.equal(rules.length,1);
  assert.equal(rules[0].source,"/:path*");
  assert.ok(rules[0].headers.some(h=>h.key==="Content-Security-Policy"));
+});
+test("the font and the sign-in pictures are kept by the browser; no page and no answer is",async()=>{
+ const kept=(await nextConfig.headers()).slice(1);
+ assert.deepEqual(kept.map(r=>r.source),["/fonts/:path*","/login/:figure(figure-[a-z]+\\.webp)"],"nothing else may be kept");
+ for(const rule of kept)assert.deepEqual(rule.headers,[{key:"Cache-Control",value:"public, max-age=2592000"}]);
+ const {getPathMatch}=createRequire(import.meta.url)("../node_modules/next/dist/shared/lib/router/utils/path-match.js");
+ const matches=path=>kept.some(r=>getPathMatch(r.source,{strict:true})(path));
+ for(const path of ["/fonts/inter/InterVariable.woff2","/login/figure-adult.webp","/login/figure-girl.webp"])assert.ok(matches(path),path);
+ for(const path of ["/login","/login/other","/workforce","/api/public/hospital-identity"])assert.ok(!matches(path),path);
 });
 test("the builder is pure: same environment, same headers, and it reads only its argument",()=>{
  assert.deepEqual(buildSecurityHeaders(DEMO),buildSecurityHeaders({...DEMO}));

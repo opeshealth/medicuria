@@ -337,7 +337,8 @@ wardnurse|hr||m24:roster_read
 wardmanager|hr||m24:roster_read,m24:leave_read,m24:attendance_review
 # Pharmacy technician: sees stores stock, requests stock and raises requisitions; approvals stay with the stores and procurement approvers.
 # m19:medicine_price_read (here and on pharmacist): selling prices of medicines only, for the medicine list; no other billing read.
-pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox,m19:medicine_price_read
+# m19:counter_sale (here and on pharmacist, whose job the head pharmacist holds too): opens the bill of a sale at the pharmacy counter; no other billing act.
+pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox,m19:medicine_price_read,m19:counter_sale
 # Pharmacy technicians dispense at the counter (22 December 2026: in this hospital technicians and assistants dispense, two people are pharmacists).
 # Pharmacy setting TECHNICIAN_MAY_DISPENSE (shipped yes) switches it off. The service knows a technician by the missing pharmacy.exception.resolve and
 # keeps for the pharmacist: an allergy on record, the release of a controlled medicine, another person's hold, the review approval and counselling.
@@ -424,7 +425,7 @@ insuranceclerk|clinical|care|patient:read,patient:search,incident:report,inciden
 gateattendant|operations||m37:inbox
 # Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
 labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
-pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request,m19:medicine_price_read
+pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request,m19:medicine_price_read,m19:counter_sale
 # The pharmacist read allergies as "not known": the right was only on the pharmacy service, and the clinical service answers for a patient in scope
 # (care) only (22 December 2026).
 pharmacist|clinical|care|m22:request,allergy:read,incident:report,incident:read

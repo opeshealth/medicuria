@@ -101,8 +101,8 @@ function RequestDialog({request:r,lang,who,blocked,onClose,onDone,onStale}:{requ
   <dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
   {blocked&&<p className="note" role="note">{blocked}</p>}
   {r.status==="SENT"&&!blocked&&<form className="cx-form" noValidate onSubmit={e=>void send(e)}>
-   <label><span>{say("What was done","Ce qui a été fait")} *</span><textarea rows={3} maxLength={1000} value={note} aria-required aria-invalid={error?true:undefined} onChange={e=>{setNote(e.target.value);setError("");}}/></label>
-   <p role="alert" className={css.formError}>{error}</p>
+   <label><span>{say("What was done","Ce qui a été fait")} *</span><textarea rows={3} maxLength={1000} value={note} aria-required aria-invalid={error?true:undefined} aria-describedby={error?"pharmacy-request-said":undefined} onChange={e=>{setNote(e.target.value);setError("");}}/></label>
+   <p id="pharmacy-request-said" role="alert" className={css.formError}>{error}</p>
    <Btn primary type="submit" label={busy?t.sending:say("Send the answer and close","Envoyer la réponse et clore")} icon="check" disabled={busy}/>
   </form>}
  </Dialog>;

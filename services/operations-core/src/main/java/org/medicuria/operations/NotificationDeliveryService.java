@@ -568,11 +568,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   var r=jdbc.queryForList("SELECT array_to_string(urgent_alert_jobs,',') FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
   return r.isEmpty()?DEFAULT_ALERT_JOBS:List.of(r.getFirst().split(","));
  }
- /** Everybody who holds the job now and can open the inbox, on duty or not. */
+ /** The address of whoever stands in for the hospital director today, copied with the job holders. It is no job and gives no right (services/identity/db/director_stand_in_v1.sql). */
+ static final String STAND_IN="JOB_STAND_IN_DIRECTOR";
+ /** Everybody who holds the job now and can open the inbox, on duty or not. What is for the hospital director also reaches whoever stands in. */
  private List<UUID> holders(OperationWorkflow.Actor a,String job){
   return jdbc.queryForList("SELECT DISTINCT h.actor_id FROM medicuria_operations.staff_job_holders h JOIN medicuria_operations.workforce_grants g ON g.cell_id=h.cell_id "+
-   "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code=? AND h.active AND h.ends_at>clock_timestamp() "+
-   "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job);
+   "AND g.facility_id=h.facility_id AND g.actor_id=h.actor_id WHERE h.cell_id=? AND h.facility_id=? AND h.profile_code IN(?,?) AND h.active AND h.ends_at>clock_timestamp() "+
+   "AND g.active AND g.valid_until>clock_timestamp() AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] ORDER BY h.actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),job,"JOB_HOSPITAL_DIRECTOR".equals(job)?STAND_IN:job);
  }
  private List<UUID> holdersOf(OperationWorkflow.Actor a,List<String> jobs){
   var out=new LinkedHashSet<UUID>();

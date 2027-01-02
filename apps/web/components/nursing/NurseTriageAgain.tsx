@@ -21,6 +21,7 @@ import {KidIcon,MessageIcon,NotesIcon,SadIcon,ScaleIcon,WalkIcon} from "../ui/dr
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {waitText} from "../../lib/wait-text";
 import {uuidV4} from "../../lib/uuid";
@@ -204,6 +205,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   const point=points.find(x=>x.pointId===pointId),place=point?(L==="fr"?point.nameFr:point.nameEn):"—";
   const r=await sendToPoint({patientId,pointId,source:"TRIAGE",triageCaseId:caseId},(text:string)=>fetch("/api/clinical/triage/consultation/queue",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(REPLY_WAIT_MS)}));
+  if(r.kind==="refused"&&r.reason==="deceased")return serverMessage("patient_deceased",L);
   const words=r.kind==="queued"||r.kind==="moved"?a.moved:r.kind==="already"?a.stayed:r.kind==="inConsultation"||(r.kind==="refused"&&r.reason==="inConsultation")?a.withDoctor
    :r.kind==="heldPayment"||r.kind==="heldVitals"||r.kind==="heldTriage"||r.kind==="held"?a.movedHeld:a.notMoved;
   return words.replace("{p}",place);

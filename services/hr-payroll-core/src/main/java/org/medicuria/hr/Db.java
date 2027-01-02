@@ -83,8 +83,8 @@ public class Db {
    String files=actor.grants().contains("m24:staff_private_read")&&!actor.humanResources()?"on":"off";
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
     "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf','off',true),set_config('medicuria.hr_exposure_job',?,true),set_config('medicuria.hr_private_files',?,true),"+
-    "set_config('medicuria.hr_leader_jobs',?,true),set_config('medicuria.hr_leave_side',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),exposureJob(actor),files,
-    String.join(",",actor.leaderJobs()),leaveSide(actor));
+    "set_config('medicuria.hr_leader_jobs',?,true),set_config('medicuria.hr_leave_side',?,true),set_config('medicuria.hr_stand_in',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),exposureJob(actor),files,
+    String.join(",",actor.leaderJobs()),leaveSide(actor),String.join(",",actor.standsInFor()));
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    // Confidential files stay hidden until the scope above is set: the hospital's own setting is only readable inside it. Asked in the

@@ -30,7 +30,7 @@ type Settings={settings:{key:string;value:unknown}[]};
 export type Row={id:string;databaseRef:string;sizeBytes:number;status:string;finishedAt:string;expired:boolean};
 type Place={key:string;kind:"LOCAL_DISK"|"NETWORK_SHARE"|"OFFSITE";label:string;connected:boolean;enabled:boolean;sameDiskAsArchive:boolean;backupsHeld:number;lastCopy:{outcome:string;copiedAt:string}|null;freeBytes:number|null};
 type Places={archive:{connected:boolean;backupsHeld:number;lastBackupAt:string|null;freeBytes:number|null};destinations:Place[];nightly?:Nightly};
-type Nightly={state:"FOUND"|"NONE"|"UNKNOWN";at:string|null;outsideCopy:"OK"|"FAILED"|"NONE"|"NOT_WANTED"|null};
+type Nightly={state:"FOUND"|"NONE"|"UNKNOWN";at:string|null;outsideCopy:"OK"|"FAILED"|"NONE"|"NOT_WANTED"|null;lastResult?:"OK"|"FAILED"|null;lastAttemptAt?:string|null};
 type Answer={ok:true}|Failure;
 
 /** The registered settings that belong to backups, in the order they are read. The rest of the server's settings are in the section Server. */
@@ -208,16 +208,18 @@ export function Backups({locale}:PanelProps){
   if(values.failure||schedule.failure)return tr("Whether the platform watches for it could not be read.","Impossible de lire si la plateforme la surveille.");
   if(!values.data||!s||!v)return tr("Reading…","Lecture…");
   const hours=value("nightly_backup_max_age_hours")??0;
-  if(value("server_watch_enabled")!==1||hours===0||!s.keyRef||v.nightly?.state==="UNKNOWN")return tr("Nobody is told if it stops.","Personne n’est prévenu si elle s’arrête.");
-  return tr(`A notice is sent when no new one has arrived for ${hours} hours.`,`Un avis est envoyé si aucune nouvelle n’est arrivée depuis ${hours} heures.`);
+  if(value("server_watch_enabled")!==1||hours===0||!s.keyRef)return tr("Nobody is told if it stops.","Personne n’est prévenu si elle s’arrête.");
+  if(v.nightly?.state==="UNKNOWN")return tr("A notice is sent each day until the platform can see it.","Un avis est envoyé chaque jour tant que la plateforme ne peut pas la voir.");
+  return tr(`A notice is sent when one fails, and when no new one has arrived for ${hours} hours.`,`Un avis est envoyé si l’une échoue, et si aucune nouvelle n’est arrivée depuis ${hours} heures.`);
  };
- /** The newest nightly backup the platform can see, too old or not, and whether a copy left the server. Unknown stays unknown. */
+ /** Whether the last nightly run failed, the newest one the platform can see, too old or not, and whether a copy left the server. Unknown stays unknown. */
  const nightly=(n?:Nightly)=>{
   if(!n||n.state==="UNKNOWN")return <Pill tone="off" icon={TriangleAlert}>{tr("Not known: the platform cannot read its folder","Inconnu : la plateforme ne peut pas lire son dossier")}</Pill>;
-  if(n.state==="NONE"||!n.at)return <Pill tone="warn" icon={TriangleAlert}>{tr("None found on this server","Aucune trouvée sur ce serveur")}</Pill>;
+  const failed=n.lastResult==="FAILED"&&<Pill tone="bad" icon={CircleX}>{tr("The last one failed","La dernière a échoué")+(n.lastAttemptAt?": "+showTime(n.lastAttemptAt):"")}</Pill>;
+  if(n.state==="NONE"||!n.at)return <span className={own.pills}>{failed}<Pill tone="warn" icon={TriangleAlert}>{tr("None found on this server","Aucune trouvée sur ce serveur")}</Pill></span>;
   const hours=value("nightly_backup_max_age_hours")||30,late=Date.now()-Date.parse(n.at)>hours*3600000;
   const copy=n.outsideCopy;
-  return <span className={own.pills}><Pill tone={late?"bad":"ok"} icon={late?TriangleAlert:CircleCheck}>{(late?tr("Late. Last one: ","En retard. Dernière : "):tr("Last one: ","Dernière : "))+showTime(n.at)}</Pill>
+  return <span className={own.pills}>{failed}<Pill tone={late?"bad":"ok"} icon={late?TriangleAlert:CircleCheck}>{(late?tr("Late. Last good one: ","En retard. Dernière réussie : "):tr("Last good one: ","Dernière réussie : "))+showTime(n.at)}</Pill>
    <Pill tone={copy==="OK"?"ok":copy==="FAILED"?"bad":copy==="NONE"?"warn":"off"} icon={HardDrive}>{copy==="OK"?tr("Copied outside this server","Copiée hors de ce serveur"):copy==="FAILED"?tr("The copy outside this server failed","La copie hors de ce serveur a échoué"):copy==="NONE"?tr("No copy leaves this server","Aucune copie ne quitte ce serveur"):copy==="NOT_WANTED"?tr("No outside copy, by choice","Pas de copie extérieure, par choix"):tr("Outside copy: not known","Copie extérieure : inconnue")}</Pill></span>;
  };
  const kindWord=(k:Place["kind"])=>k==="LOCAL_DISK"?tr("Disk of this server","Disque de ce serveur"):k==="NETWORK_SHARE"?tr("Folder on the hospital network","Dossier du réseau de l’hôpital"):tr("Outside the hospital","Hors de l’hôpital");

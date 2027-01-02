@@ -77,13 +77,15 @@ def svc_key(ctl, name):
         return "storesJournal"
     if ctl == "ServicePaymentsApi" and name == "service":
         return "servicePayments"
+    if ctl == "CounterSaleApi" and name == "service":
+        return "counterSales"
     return "ledgerReports" if ctl == "LedgerReportApi" and name == "ledger" else name
 
 
 class M19BillingContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads((OPENAPI / "medicuria-operations-m19-billing-v1.json").read_text(encoding="utf-8"))
-        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi", "CorrectionRequestApi", "ServicePaymentsApi")}
+        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi", "CorrectionRequestApi", "ServicePaymentsApi", "CounterSaleApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
             "config": "BillingConfigService.java", "prices": "PriceListService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
             "clearance": "PaymentClearance.java", "dischargeClearance": "DischargeClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
@@ -91,7 +93,7 @@ class M19BillingContractTest(unittest.TestCase):
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
             "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java",
             "feeSetup": "ConsultationFeeSetup.java", "requests": "CorrectionRequestService.java", "cancelledServices": "CancelledServices.java",
-            "servicePayments": "ServicePayments.java", "gaps": "BillingGaps.java", "shares": "AgreedShare.java"}.items()}
+            "servicePayments": "ServicePayments.java", "gaps": "BillingGaps.java", "shares": "AgreedShare.java", "counterSales": "CounterSaleService.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
 
     def java(self):

@@ -9,7 +9,7 @@ export function ageLabels(limits:number[],french:boolean,first=0):string[]{
 /** The ages of an answer of ledger/aging. A service that does not send the hospital's own bands yet has the first ones: 30, 60 and 90 days. */
 export function agesOf(answer:Row|null|undefined,french:boolean):string[]{const own=limitsOf(answer?.ageLimits);return ageLabels(own.length?own:[30,60,90],french);}
 /** What is owed in each of those ages, in the same order; null while the answer has no such part. */
-export function owedByAge(answer:Row|null|undefined,part:"patientSummary"|"insurerSummary"):number[]|null{
+export function owedByAge(answer:Row|null|undefined,part:"patientSummary"|"insurerSummary"|"counterSaleSummary"):number[]|null{
  const sum=answer?.[part] as Row|undefined;if(!sum)return null;
  const own=limitsOf(answer?.ageLimits);
  return (own.length&&Array.isArray(sum.byAge)?sum.byAge:[sum.d0_30,sum.d31_60,sum.d61_90,sum.d90p]).map(n=>Number(n??0));

@@ -8011,7 +8011,7 @@
     },
     "/api/v1/operations/M22/stores/opening-stock/check": {
       "post": {
-        "description": "Dry run. Reads a filled template (.xlsx, or .csv saved from Excel) and checks every line; writes nothing. Answers fileSha256, rowCount, errorLines, itemsToCreate, itemsToAddTo, batchCount, totalQuantity, totalValueMinor, unvaluedLines, currency, secondPersonRequired, approverJobs, alreadySent (the record of the same file when it waits or was applied) and rows (at most 1,000, lines with an error first): {line, action CREATE_ITEM|ADD_STOCK, code, name, category, unit, location, batch, expiryDate, quantity, unitCostMinor, valueMinor, errors[]}. 422 for a file that is not a workbook or a CSV, holds macros, cannot be read, lacks a required heading, is empty or has more lines than the M22 setting opening_stock_max_rows (default 5000). Medicines are refused (medicine_belongs_to_pharmacy): M22 holds general stores only.",
+        "description": "Dry run. Reads a filled template (.xlsx, or .csv saved from Excel) and checks every line; writes nothing. Answers fileSha256, rowCount, errorLines, itemsToCreate, itemsToAddTo, batchCount, totalQuantity, totalValueMinor, unvaluedLines, currency, secondPersonRequired, approverJobs, alreadySent (the record of the same file when it waits or was applied) and rows (at most 1,000, lines with an error first): {line, action CREATE_ITEM|ADD_STOCK, code, name, category, unit, location, batch, expiryDate, quantity, unitCostMinor, valueMinor, errors[]}. 422 for a file that is not a workbook or a CSV, holds macros, cannot be read, lacks a required heading, is empty or has more lines than the M22 setting opening_stock_max_rows (default 5000). Medicines are refused (medicine_belongs_to_pharmacy): M22 holds general stores only. linesLoadedBefore counts the lines whose item, batch and location an earlier file loaded; with the M22 setting opening_stock_same_line_once (shipped 1) each has the error already_loaded.",
         "operationId": "OpeningStockApi_post_check",
         "tags": [
           "OpeningStockApi"
@@ -8286,7 +8286,7 @@
     },
     "/api/v1/operations/M22/stores/opening-stock/{importId}/lines": {
       "get": {
-        "description": "The lines of one opening stock file, in the order of the file, page by page.",
+        "description": "The lines of one opening stock file, in the order of the file, page by page. loadedBefore: another file loaded the same item, batch and location.",
         "operationId": "OpeningStockApi_get_import_lines",
         "tags": [
           "OpeningStockApi"
@@ -8584,5 +8584,3 @@
         "description": "Edit item: corrects the name and the category of an item; the code never changes and the stock is not touched. Refused with stale_version when the item changed since expectedVersion was read (itemVersion of items-overview), with item_name_exists when another item has the new name and confirmSimilarName is not true, and for a category the stores do not keep. The audit record ITEM_IDENTITY_CHANGED is written in the same transaction. The same values again answer the item as it stands."
       }
     }
-  }
-}

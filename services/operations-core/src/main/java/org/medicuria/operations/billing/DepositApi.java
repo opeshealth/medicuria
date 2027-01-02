@@ -27,6 +27,12 @@ public final class DepositApi {
  @PostMapping("/deposits/{id}/applications") public Map<String,Object> apply(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.apply(cmd(jwt,k),id(id),body);
  }
+ @GetMapping("/deposits/{id}/applications") public List<Map<String,Object>> uses(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){
+  return deposits.uses(actor(jwt),id(id));
+ }
+ @PostMapping("/deposit-applications/{id}/release") public Map<String,Object> release(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return deposits.release(cmd(jwt,k),id(id),body);
+ }
  @PostMapping("/deposits/{id}/verification") public Map<String,Object> verify(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.verify(cmd(jwt,k),id(id),body);
  }

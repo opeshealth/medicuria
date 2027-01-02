@@ -95,6 +95,7 @@ final class StaffNoticeSender {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();
     if ("REACTIVATE".equals(n.request()) || "CHANGE_JOB".equals(n.request()) || "ACCESS".equals(n.request())) return change(n, fr, by);
+    if ("STAND_IN".equals(n.request())) return standIn(n, fr, by);
     String jobs = Objects.requireNonNullElse(fr ? n.jobsFr() : n.jobsEn(), "");
     String where = n.department() == null ? "" : (fr ? "\nService : " : "\nDepartment: ") + n.department();
     if ("REQUEST".equals(n.kind())) {
@@ -121,6 +122,24 @@ final class StaffNoticeSender {
         + (n.reason() == null ? "" : (fr ? "\nMotif : " : "\nReason: ") + n.reason())
         + (yes && !job ? fr ? "\nRemettez maintenant le mot de passe à usage unique." : "\nNow hand over the one-time password." : "");
     return new Text(title, body, link);
+  }
+  /** Standing in for the hospital director (director_stand_in_v1.sql): asked for, named, refused or ended. The days stand in the department, the decisions in the jobs. */
+  private static Text standIn(Notice n, boolean fr, String by) {
+    boolean own = n.outcome() != null && !n.outcome().endsWith("_OTHER");
+    String what = n.outcome() == null ? "" : n.outcome().replace("_OTHER", ""), who = n.person() == null ? (fr ? "un membre du personnel" : "a member of staff") : n.person();
+    String link = own ? "/workforce/my-profile" : "/workforce/analytics/director";
+    String more = n.count() > 1 ? "" : (fr ? "\nDu - au : " : "\nFrom - to: ") + Objects.requireNonNullElse(n.department(), "") + (fr ? "\nDécisions : " : "\nDecisions: ") + Objects.requireNonNullElse(fr ? n.jobsFr() : n.jobsEn(), "")
+        + (n.reason() == null ? "" : (fr ? "\nMotif : " : "\nReason: ") + n.reason());
+    return switch (what) {
+      case "ASKED" -> new Text(fr ? "Remplacement du directeur à confirmer : " + who : "Stand-in for the director to confirm: " + who,
+          (fr ? by + " demande votre confirmation." : by + " asks for your confirmation.") + more, link);
+      case "REFUSED" -> new Text(fr ? "Remplacement du directeur refusé : " + who : "Stand-in for the director refused: " + who, (fr ? by + " a refusé." : by + " refused.") + more, link);
+      case "ENDED" -> new Text(own ? fr ? "Vous ne remplacez plus le directeur" : "You no longer stand in for the director" : fr ? "Remplacement du directeur terminé : " + who : "Standing in for the director ended: " + who,
+          (fr ? by + " y a mis fin. Le directeur décide de nouveau." : by + " ended it. The director decides again.") + more, link);
+      default -> new Text(own ? fr ? "Vous remplacez le directeur" : "You stand in for the director" : fr ? who + " remplace le directeur" : who + " stands in for the director",
+          (own ? fr ? "Ces jours-là, vous décidez à la place du directeur. Si une page n’apparaît pas encore, déconnectez-vous puis reconnectez-vous."
+              : "On these days you decide for the director. If a page is not there yet, sign out and sign in again." : fr ? by + " l’a désigné(e)." : by + " named this person.") + more, link);
+    };
   }
   /** A suspended account to open again, a change of job or department (access_decisions_v1.sql), or more access for some days: asked for, then answered. */
   private static Text change(Notice n, boolean fr, String by) {

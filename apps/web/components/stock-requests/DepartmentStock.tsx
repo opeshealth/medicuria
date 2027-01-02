@@ -104,7 +104,7 @@ export function DepartmentStock(){
   if(!open||amount===null||!ready)return;
   const words=note.trim()||null,article=open;
   const line=await run(["book",unit,article.itemKey,kind,amount,words??""].join("|"),id=>recordDepartmentStock(unit,{itemKey:article.itemKey,kind,quantity:amount,note:words,commandId:id}));
-  if(line){setOpen(null);setDone(w.saved(article.name,line.balanceAfter,article.unit));load();}
+  if(line){setOpen(null);setDone(w.saved(article.name,line.balanceAfter,article.unit)+(line.storesTold===undefined?"":" "+(line.storesTold?w.storesTold:w.storesNotTold)));load();}
  }
  const p=PAPER[lang];const [printing,setPrinting]=useState(false);
  /** The list on paper: every article the department holds (not only those shown), with its unit, what is held, the reorder level and the low mark. */

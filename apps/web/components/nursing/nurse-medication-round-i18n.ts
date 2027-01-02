@@ -42,7 +42,7 @@ const en={
  effect:"Effect after 30 minutes",effectOff:"No effect check recorded yet for this dose.",effLast:"Last check: {e} at {t} by {n}",effSaved:"Effect check saved",saveCheck:"Save check",
  effHelped:"Helped",effNoChange:"No change",effSide:"Side effect — tell the doctor",
  addNote:"Add a correction note",noteField:"Correction or note (the record itself is never changed)",addNoteBtn:"Add note",
- kind:"What is corrected",kind_ENTERED_IN_ERROR:"Recorded in error",kind_AMEND:"Change the time",corrReason:"Reason",corrWitness:"Witness of the correction",corrNone:"No witness has confirmed this correction from their list yet.",
+ kind:"What is corrected",kind_ENTERED_IN_ERROR:"Recorded in error",takenBack:"This entry was recorded in error, so it does not show whether the dose was given. This dose does not come back on the round. If the patient still needs it, ask the doctor to enter a new time for it.",kind_AMEND:"Change the time",corrReason:"Reason",corrWitness:"Witness of the correction",corrNone:"No witness has confirmed this correction from their list yet.",
  corrections:"Corrections",
  // witness queue (kept: the witness from their own list)
  wq:"Doses waiting for your witness",wqChecked:"Checked by",wqValid:"Valid until",wqWitness:"Witness",wqConfirm:"You watched this dose being prepared and checked. Confirm as the witness?",
@@ -103,7 +103,7 @@ const fr:Record<K,string>={
  effect:"Effet après 30 minutes",effectOff:"Aucun contrôle de l’effet enregistré pour cette dose.",effLast:"Dernier contrôle : {e} à {t} par {n}",effSaved:"Contrôle de l’effet enregistré",saveCheck:"Enregistrer le contrôle",
  effHelped:"A aidé",effNoChange:"Pas de changement",effSide:"Effet indésirable — prévenir le médecin",
  addNote:"Ajouter une note de correction",noteField:"Correction ou note (l’enregistrement lui-même n’est jamais modifié)",addNoteBtn:"Ajouter la note",
- kind:"Ce qui est corrigé",kind_ENTERED_IN_ERROR:"Enregistré par erreur",kind_AMEND:"Changer l’heure",corrReason:"Motif",corrWitness:"Témoin de la correction",corrNone:"Aucun témoin n’a encore confirmé cette correction depuis sa liste.",
+ kind:"Ce qui est corrigé",kind_ENTERED_IN_ERROR:"Enregistré par erreur",takenBack:"Cette saisie a été enregistrée par erreur : elle ne montre pas si la dose a été donnée. Cette dose ne revient pas dans la tournée. Si le patient en a encore besoin, demandez au médecin de saisir une nouvelle heure.",kind_AMEND:"Changer l’heure",corrReason:"Motif",corrWitness:"Témoin de la correction",corrNone:"Aucun témoin n’a encore confirmé cette correction depuis sa liste.",
  corrections:"Corrections",
  wq:"Doses en attente de votre témoignage",wqChecked:"Vérifié par",wqValid:"Valable jusqu’à",wqWitness:"Témoigner",wqConfirm:"Vous avez vu cette dose préparée et vérifiée. Confirmer comme témoin ?",
  tConfirmId:"Confirmez d’abord l’identité du patient",tAllergyFirst:"Enregistrez d’abord les allergies",tAmount:"Saisissez la quantité donnée",tTime:"Saisissez l’heure d’administration",tLate:"Indiquez pourquoi elle est en retard",

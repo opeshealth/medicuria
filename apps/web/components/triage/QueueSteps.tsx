@@ -5,7 +5,7 @@ import {ArrowRightLeft,CircleAlert,CornerUpLeft,UserCheck} from "lucide-react";
 import {DetailPanel} from "../ui/DetailPanel";
 import {StateMessage} from "../dashboards/kit";
 import {csrfHeader,newIntentKey} from "../../lib/clinical-bff";
-import {answerLostText} from "../../lib/clinical/server-message";
+import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
 import {QUEUE_API,QUEUE_SEND_TIMEOUT_MS} from "../../lib/consultation/queue-client";
 
 /**
@@ -66,7 +66,7 @@ export function QueueStepPanel({step,patientName,currentPoint,busy,lang,onClose,
 
 /** "Patient is back": the same doctor's queue again. Pressed twice, or after a lost reply, the patient still waits once. */
 export function PatientBackButton({patientId,name,lang,onDone}:{patientId:string;name:string;lang:Lang;onDone?:()=>void}){
- const t=TEXT[lang],[state,setState]=useState<""|"busy"|"backDone"|"backWith"|"backLate"|"backClosed"|"backDenied"|"backFailed"|"backLost">("");
+ const t=TEXT[lang],[state,setState]=useState<""|"busy"|"backDone"|"backWith"|"backLate"|"backClosed"|"backDenied"|"backFailed"|"backLost"|"backDeceased">("");
  const command=useRef("");
  async function press(){
   if(state==="busy")return;
@@ -78,11 +78,11 @@ export function PatientBackButton({patientId,name,lang,onDone}:{patientId:string
    if(r.ok){command.current="";setState("backDone");onDone?.();return;}
    const code=r.status===409?((await r.json().catch(()=>null)) as {code?:string}|null)?.code:undefined;
    if(r.status<500)command.current="";
-   setState(code==="in_consultation"?"backWith":code==="state_conflict"?"backLate":code==="point_inactive"?"backClosed":r.status===403||r.status===404?"backDenied":r.status>=500?"backLost":"backFailed");
+   setState(code==="patient_deceased"?"backDeceased":code==="in_consultation"?"backWith":code==="state_conflict"?"backLate":code==="point_inactive"?"backClosed":r.status===403||r.status===404?"backDenied":r.status>=500?"backLost":"backFailed");
    // No answer: the patient may be back in the queue already, so it is not called "not recorded"; the next press has the same id.
   }catch{setState("backLost");}
   finally{clearTimeout(timer);}
  }
  return <>{state!=="backDone"&&<button type="button" className="button-secondary" data-patient-back="" aria-busy={state==="busy"||undefined} aria-label={t.backFor.replace("{name}",name)} onClick={()=>void press()}><CornerUpLeft aria-hidden="true"/>{t.back}</button>}
-  <span role="status">{state==="busy"?t.sending:state==="backLost"?answerLostText(lang):state?t[state]:""}</span></>;
+  <span role="status">{state==="busy"?t.sending:state==="backLost"?answerLostText(lang):state==="backDeceased"?serverMessage("patient_deceased",lang):state?t[state]:""}</span></>;
 }

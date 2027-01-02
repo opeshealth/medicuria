@@ -2,6 +2,7 @@
 import {buildRma} from "../../lib/statistics/rma.mjs";
 import {noteFields,templateIdentity,usableLayout} from "../../lib/statistics/report-forms.mjs";
 import draft from "../../lib/statistics/rma-template.draft.json";
+import draftFirst from "../../lib/statistics/rma-template.draft-0.1.json";
 import type {FlatRow,RmaDocument,RmaTemplate,StatIndicator,StatResponse} from "../../lib/statistics/types";
 import type {OutputSubject} from "./download";
 import {digest,flatRows} from "../../lib/statistics/table.mjs";
@@ -14,6 +15,11 @@ import type {StatArea} from "../../lib/statistics/types";
 
 /** The configurable RMA template in use. It is a draft: the hospital's assigned official form has not been supplied. */
 export const RMA_TEMPLATE=draft as unknown as RmaTemplate;
+/** The draft layout a stored report was prepared with: a report signed on version 0.1 is still drawn on it, as it was signed. */
+export function draftOf(report:{templateVersion?:string|null;content?:{template?:{version?:string}}|null}|null|undefined):RmaTemplate{
+ const version=report?.templateVersion||report?.content?.template?.version;
+ return version===draftFirst.version?draftFirst as unknown as RmaTemplate:RMA_TEMPLATE;
+}
 /** The template recorded with a report that has no form of its own: the flat table of figures. */
 export const FLAT_TEMPLATE=Object.freeze({key:"statistics-flat",version:"1"});
 

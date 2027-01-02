@@ -34,10 +34,14 @@ test("nobody gains the approval by their own hand, and nobody names themselves a
  assert.match(rules,/s==STAFF_CHANGES&&[\s\S]{0,140}own_access_forbidden/);
  assert.match(sql,/TRIGGER picked_leaders BEFORE INSERT OR UPDATE ON medicuria_hr\.facility_settings/);
  assert.match(sql,/CHECK\(user_ref<>named_by\)/);
- assert.match(read(JAVA+"StandInService.java"),/a\.id\(\)\.equals\(person\)\)throw new Violation\("own_access_forbidden"\)/);
+ // naming is one step at the sign-in service, which refuses oneself in the database; this service records no new one
+ assert.match(read("services/identity/db/director_stand_in_v1.sql"),/CHECK\(actor_id<>named_by\)/);
+ assert.doesNotMatch(read(JAVA+"StandInService.java"),/INSERT INTO/);
 });
 test("a stand-in is offered only for what this service enforces",()=>{
- assert.match(rules,/STAND_IN_DECISIONS=List\.of\("STAFF_CHANGES","LEAVE"\)/);
+ const given=read("services/hr-payroll-core/db/migration/V1572__m24_stand_in_named_in_one_step.sql"),actor=read(JAVA+"domain/Domain.java");
+ for(const [mark,code] of [["STAND_IN_STAFF_CHANGES","STAFF_CHANGES"],["STAND_IN_LEAVE","LEAVE"]])assert.ok(actor.includes('has(Perm.'+mark+'))out.add("'+code+'")'),code);
+ assert.match(given,/session_holds\('medicuria\.hr_stand_in',p_decision\)/);assert.match(read(JAVA+"Db.java"),/medicuria\.hr_stand_in[\s\S]*standsInFor\(\)/);
  assert.match(sql,/decisions <@ ARRAY\['STAFF_CHANGES','LEAVE'\]/);
  assert.match(read("contracts/openapi/medicuria-m24-stand-in-v1.yaml"),/Decision: \{type: string, enum: \[STAFF_CHANGES, LEAVE\]\}/);
 });

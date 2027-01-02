@@ -42,7 +42,7 @@ Read by `deploy/synthetic/compose.yaml` (single server) and `deploy/synthetic/ha
 | `MEDICURIA_PG_RANDOM_PAGE_COST` | `1.1` | SSD storage; use `4` on spinning disks |
 | `MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY` | `200` | SSD storage; use `2` on spinning disks |
 | `MEDICURIA_PG_WAL_BUFFERS` | `16MB` | WAL buffer |
-| `MEDICURIA_PG_LOG_MIN_DURATION_MS` | `500` | Statements slower than this are logged; `-1` turns it off |
+| `MEDICURIA_PG_LOG_MIN_DURATION_MS` | `500` | Statements slower than this are logged; `-1` turns it off. A database server set up by the hospital also needs `log_parameter_max_length = 0`, `log_parameter_max_length_on_error = 0` and `log_error_verbosity = terse`, or its log holds patient data |
 | `MEDICURIA_PG_SHM_SIZE` | `1536m` | Container shared memory; keep above shared buffers |
 
 Relay idle polling: `idlePollMaxSeconds` in the audit relay config (default 60) and the M13 feed relay config (default 20). Both poll every 5 seconds while work moves.

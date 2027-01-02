@@ -47,12 +47,12 @@ function ArchiveForm({asked,active,read,locale,io}:{asked:string;active?:Stored;
    <FormSection legend={tr("Scanner worklist","Liste de travail des scanners")} columns={2}>{ARCHIVE_FIELDS.slice(5).map(box)}<datalist id="m12-zones">{zones.map(z=><option key={z} value={z}/>)}</datalist></FormSection>
    <fieldset className="form-section"><legend>{tr(...NAMES.worklistStationAeTitles)}</legend>
     <ul className={formStyles.lines}>{stations.map((r,i)=><li key={i} className={formStyles.line}>
-     <label>{tr("Room or station","Salle ou poste")}<input value={r.station} maxLength={80} autoComplete="off" aria-invalid={bad==="stations"||undefined} onChange={e=>set(i,{station:e.target.value})}/></label>
-     <label>{tr("Name on the scanner (16 characters)","Nom sur le scanner (16 caractères)")}<input value={r.title} maxLength={16} autoComplete="off" aria-invalid={bad==="stations"||undefined} onChange={e=>set(i,{title:e.target.value})}/></label>
+     <label>{tr("Room or station","Salle ou poste")}<input value={r.station} maxLength={80} autoComplete="off" aria-invalid={bad==="stations"||undefined} aria-describedby={bad==="stations"?"image-archive-said":undefined} onChange={e=>set(i,{station:e.target.value})}/></label>
+     <label>{tr("Name on the scanner (16 characters)","Nom sur le scanner (16 caractères)")}<input value={r.title} maxLength={16} autoComplete="off" aria-invalid={bad==="stations"||undefined} aria-describedby={bad==="stations"?"image-archive-said":undefined} onChange={e=>set(i,{title:e.target.value})}/></label>
      <button type="button" className="button-secondary" aria-label={tr("Remove","Retirer")+": "+(r.station||String(i+1))} onClick={()=>setStations(stations.filter((_,at)=>at!==i))}><Trash2 aria-hidden="true"/>{tr("Remove","Retirer")}</button></li>)}</ul>
     <div className={formStyles.buttons}><button type="button" className="button-secondary" onClick={()=>setStations([...stations,{station:"",title:""}])}><Plus aria-hidden="true"/>{tr("Add a scanner","Ajouter un scanner")}</button></div>
    </fieldset>
-   <FormError message={error||null}/>
+   <div id="image-archive-said"><FormError message={error||null}/></div>
    <FormActions primary={tr("Send for approval","Envoyer pour approbation")} icon={<Send aria-hidden="true"/>} busy={busy}/>
   </form>
   <Outcome done={done} error=""/>
