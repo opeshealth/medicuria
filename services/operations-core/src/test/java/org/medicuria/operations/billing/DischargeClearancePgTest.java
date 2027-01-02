@@ -72,7 +72,7 @@ final class DischargeClearancePgTest {
  /** Standing in for the director gives the release only with that decision, and only while the hospital lets its director release. The row says it was a stand-in. */
  @Test void aStandInReleasesOnlyWithThatDecisionAndOnlyWhereTheDirectorMay(){
   ready();var s=new Stay().billed();var f=s.f;
-  var prices=f.actor("m19:read","m19:refund_approve"),release=f.actor("m19:read");
+  var prices=f.actor("m19:read","m19:refund_approve");var release=f.actor("m19:read");
   s.holds(prices,"JOB_STAND_IN_PRICES_REFUNDS");s.holds(release,"JOB_STAND_IN_RELEASE_UNPAID");
   assertEquals(Boolean.FALSE,s.discharges.waiting(prices).get("mayRelease"));
   code("discharge_release_not_allowed",()->s.discharges.release(f.c(prices),s.encounter,s.body("cannot pay")));

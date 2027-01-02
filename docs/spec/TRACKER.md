@@ -62,7 +62,7 @@ Written by `python tools/tracker.py write` from `registers/tracker.d/` and the c
 | Feature | Who | Level | Accepted when | Left |
 |---|---|---|---|---|
 | See the allergies of a patient | Doctor, nurse, pharmacist | BUILT | Staff see at once the allergies of a patient, or that nobody asked yet. |  |
-| Record an allergy or no known allergy | Nurse, doctor | PARTIAL | Staff record an allergy, its reaction and its gravity during the visit. | An allergy written in free words may not be recognised when a medicine is prescribed |
+| Record an allergy or no known allergy | Nurse, doctor | PARTIAL | Staff record an allergy, its reaction and its gravity during the visit. | An allergy written in free words is matched by name only where the spelling is close; otherwise the prescriber reads "not checked automatically" beside it. This is written but not yet seen on the demo; the database and service tests have not run |
 | Go through the allergies with the patient | Nurse, doctor | BUILT | Staff confirm the list with the patient and it shows who did it and when. |  |
 | Read the history of an allergy | Doctor, nurse | BUILT | Staff read every change to an allergy with its author. |  |
 | Correct or withdraw an allergy | Doctor | BUILT | A wrong allergy is withdrawn with a reason and stays in the history. |  |
@@ -367,10 +367,10 @@ Written by `python tools/tracker.py write` from `registers/tracker.d/` and the c
 | Admit a patient | Doctor, ward nurse | PARTIAL | A doctor asks for an admission and the ward gives the patient a bed. | An admission reason longer than 500 characters is cut without a word in the stay (WardDialogs.tsx, InpatientRecord.tsx) |
 | See and manage the beds | Ward nurse | BUILT | The ward sees free, taken, reserved and dirty beds and changes their state. |  |
 | Run the day of a ward | Ward manager, nurse | BUILT | The ward sees its patients, orders, tasks, handover and registers on its own pages. |  |
-| Keep the record of an inpatient | Ward nurse, doctor | PARTIAL | Staff open an inpatient and read and write the whole stay on one page. | A round note written from this page is kept with the six bedside checks as not done, although nobody was asked |
+| Keep the record of an inpatient | Ward nurse, doctor | PARTIAL | Staff open an inpatient and read and write the whole stay on one page. | The round note with its checks kept as not asked (V1701) is written but not yet seen on the demo; the database and service tests have not run |
 | Do the ward round | Nurse, doctor | BUILT | A nurse goes from patient to patient and saves signs and checks for each. |  |
 | Move a patient to another ward or hospital | Doctor, ward nurse | BUILT | A patient is moved with a handover and the receiving ward accepts. |  |
-| Discharge a patient | Doctor, ward nurse, cashier | PARTIAL | The discharge is planned, authorised and paid, and the bed becomes free. | The medicines proposed for the discharge plan are cut at 1,800 characters without a word (DoctorAdtForms.tsx) |
+| Discharge a patient | Doctor, ward nurse, cashier | PARTIAL | The discharge is planned, authorised and paid, and the bed becomes free. | The discharge plan with all its medicines, refused when too long (V1700), is written but not yet seen on the demo; the database and service tests have not run |
 | Follow a pregnancy, a labour and a birth | Midwife | PARTIAL | The midwife records antenatal visits, labour and the newborn. | The growth of a child is not compared with reference curves; A fetal monitor cannot be connected: values are typed |
 | Record a death | Doctor, ward nurse | BUILT | A doctor records a death and the stay ends with it. |  |
 | Set up wards and beds | Administrator | BUILT | An administrator creates wards, rooms and beds without a programmer. |  |
@@ -476,7 +476,7 @@ Written by `python tools/tracker.py write` from `registers/tracker.d/` and the c
 | Do the ward round with its readings | Nurse | BUILT | A whole round is recorded and a worrying reading reaches the doctor |  |
 | Hand the ward over to the next shift | Nurse | PARTIAL | The colleague of the next shift accepts and sees open tasks and doses; the giver cannot accept their own | The handover made on the ward round still has to name one nurse; it cannot be given to the next shift; On the phone a handover goes to one named nurse only |
 | Report an incident and have it closed | Any staff and ward manager | BUILT | One person reports, another closes, and the reporter is refused when they try to close it |  |
-| Follow a pregnancy | Midwife | PARTIAL | A pregnancy is opened and a visit is kept with its readings and the next date | A low haemoglobin or protein in the urine is kept but gives no warning |
+| Follow a pregnancy | Midwife | PARTIAL | A pregnancy is opened and a visit is kept with its readings and the next date | The prompt for a low haemoglobin or protein in the urine (V1702) is written but not yet seen on the demo; the database and service tests have not run. The maternity lead has not yet compared the limits with their sources |
 | Admit in labour and follow it to the birth | Midwife | BUILT | A woman in labour gets a free bed, a reading outside the limits reaches the doctor, and the birth is recorded |  |
 | Call theatre for a caesarean | Midwife | BUILT | The call appears in theatre at once, and the ward sees when theatre moves or cancels it |  |
 | Keep the record of a newborn, vaccines and growth | Midwife or nurse | PARTIAL | The baby has its own record and wristband, and a vaccine is kept with its batch | Weight, height and head size are drawn without the reference curves for the age; No vaccine is offered as due before the hospital has entered its calendar |

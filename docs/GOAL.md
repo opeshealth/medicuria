@@ -47,12 +47,13 @@ Days of work for the program, from 2 January 2027. Each step starts when the one
 |---|---|---|---|
 | 1 | Tracker, rules and check in force; old documents corrected | 2 January | `python tools/tracker.py verify` passes and every page belongs to a feature |
 | 2 | The repairs already written are checked and go to the demo, then to live | 4 January | The nine desks were walked by hand, one patient from the door to the receipt |
-| 3 | The hospital's records of the former system on live | 5 January | Counts and sums agree with the former system, and the report says what was not imported and why |
-| 4 | Watching: errors, slowness, server down; load of a full day tried on the demo | 5 January | A made-up fault reached the person who must know, and the figures are written down |
-| 5 | The bad day: power cut, a server lost, going back a version, backup restored on another machine | 6 January | Each was done once, and the record of the day was still complete |
-| 6 | One person of each place does the work of section 6 on the demo | The hospital's day | Every line of section 6 has its tick |
-| 7 | **Day one** | The owner names it | Section 6 on the real system |
-| 8 | The next places, in the order of section 4 | One full day each | Their features are ACCEPTED |
+| 3 | **Hospital mode**: the installation declares itself as what it is, a hospital with real patients, authorised by the hospital with name of the job and day | Date follows when its size is known (2 January) | It starts without any test declaration, and refuses demo sign-in and test accounts |
+| 4 | The hospital's records of the former system on live, after step 3 | 5 January, moves with step 3 | Counts and sums agree with the former system, and the report says what was not imported and why |
+| 5 | Watching: errors, slowness, server down; load of a full day tried on the demo | 5 January | A made-up fault reached the person who must know, and the figures are written down |
+| 6 | The bad day: power cut, a server lost, going back a version, backup restored on another machine | 6 January | Each was done once, and the record of the day was still complete |
+| 7 | One person of each place does the work of section 6 on the demo | The hospital's day | Every line of section 6 has its tick |
+| 8 | **Day one** | The owner names it | Section 6 on the real system |
+| 9 | The next places, in the order of section 4 | One full day each | Their features are ACCEPTED |
 
 ## 6. Done by staff, on the real system
 

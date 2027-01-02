@@ -214,7 +214,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - Service: operations-core. Contracts: 3 files.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (62, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
+- Tables (65, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
 - Sends: own outbox with a relay (RelayService); no receiver is shipped.
 - Receives: clinical and pharmacy work to charge, read by ChargeCaptureWorker; specialty sessions from M17; insurer shares from M20.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
