@@ -154,7 +154,7 @@ final class OpeningStockPgTest {
   String waiting = (String) s.send(sender, file(savedAgain)).get("importId");
   assertTrue(s.lines(financeManager(), waiting, 50, 0).stream().allMatch(l -> Boolean.TRUE.equals(l.get("loadedBefore"))), "the leader sees it before applying");
 
-  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb WHERE cell_id=? AND facility_id=? AND module_id='M22' AND setting_key='opening_stock_same_line_once'", cell, facility);
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND module_id='M22' AND setting_key='opening_stock_same_line_once'", cell, facility);
   assertEquals("opening_stock_no_longer_valid", refusal(() -> s.decide(financeManager(), waiting, yes())));
   var refused = s.check(sender, new OpeningStockService.FileRequest("opening-stock.csv", base64(savedAgain)));
   assertEquals(3L, ((Number) refused.get("errorLines")).longValue());

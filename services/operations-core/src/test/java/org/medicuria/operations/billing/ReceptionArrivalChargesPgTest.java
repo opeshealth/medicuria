@@ -293,7 +293,7 @@ final class ReceptionArrivalChargesPgTest {
   try{
    admin.execute("CREATE SCHEMA "+schema);
    admin.execute("CREATE TABLE "+schema+".consultation_points(tenant_id uuid,facility_id uuid,point_id uuid,code text)");
-   admin.execute("CREATE TABLE "+schema+".consultation_arrivals(tenant_id uuid,facility_id uuid,arrival_id uuid,patient_id uuid,point_id uuid,state text,visit_type text,recorded_at timestamptz)");
+   admin.execute("CREATE TABLE "+schema+".consultation_arrivals(tenant_id uuid,facility_id uuid,arrival_id uuid,patient_id uuid,point_id uuid,state text,visit_type text,recorded_at timestamptz,updated_by uuid)");
    admin.execute("CREATE TABLE "+schema+".consultation_queue_entries(tenant_id uuid,facility_id uuid,entry_id uuid,patient_id uuid,point_id uuid,triage_case_id uuid,state text,queued_at timestamptz,started_at timestamptz)");
    admin.execute("CREATE TABLE "+schema+".medicuria_triage_secure_outbox_quarantine(tenant_id uuid,facility_id uuid,patient_id uuid,case_id uuid,event_type text,created_at timestamptz)");
    admin.update("INSERT INTO "+schema+".consultation_points VALUES(?,?,?,'CARDIO'),(?,?,?,'CLINIC')",tenant,f.fac,cardio,tenant,f.fac,clinic);

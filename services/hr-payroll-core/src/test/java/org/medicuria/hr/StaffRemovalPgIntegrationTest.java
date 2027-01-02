@@ -294,7 +294,7 @@ class StaffRemovalPgIntegrationTest {
  // ---- the database holds the same rules against the runtime role ----
 
  void asRuntime(Actor who,String sql,Object...args){
-  db.scoped(who,()->{db.jdbc.queryForObject("SELECT set_config('medicuria.hr_removed','on',true)",String.class);db.jdbc.update(sql,args);return null;});
+  db.scoped(who,()->{db.jdbc.queryForObject("SELECT set_config('medicuria.hr_removed','on',true)",String.class);return db.jdbc.update(sql,args);});
  }
  @Test void theDatabaseRefusesARemovalWithRecordedWorkAndOfTheOwnRecord(){
   UUID s=mistake(null),own=mistake(officer.id());

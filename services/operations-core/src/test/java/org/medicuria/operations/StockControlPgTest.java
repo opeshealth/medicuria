@@ -477,7 +477,7 @@ final class StockControlPgTest {
   var s=new StockControlService(st,jdbc);var requests=new StockRequestService(st,jdbc);var book=new DepartmentStockService(st,jdbc,requests);
   requests.assignMember(actor(checker,"m22:configure"),"NURSING_WARD",new StockRequestService.MemberRequest(maker,"HEAD",UUID.randomUUID()));
   var w=actor(maker,"m22:request","m22:reserve","m22:issue","m22:return","m22:read");
-  st.scoped(w,()->{DepartmentStockService.receivedItem(jdbc,w,"NURSING_WARD",other,"Synthetic item","box",10,"REQ-0001");return null;});
+  st.scoped(w,()->{DepartmentStockService.receivedItem(jdbc,w,"NURSING_WARD",other,"Synthetic item","box",10,"REQ-0001");return true;});
   st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
   st.moveStock(w,item,new OperationsStore.StockMovementRequest("ISSUE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
   s.recordCustody(w,admin().queryForObject("SELECT movement_id FROM medicuria_operations.stock_movements WHERE item_id=? AND movement='ISSUE'",UUID.class,item),ward(null));

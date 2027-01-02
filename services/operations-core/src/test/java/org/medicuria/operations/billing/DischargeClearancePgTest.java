@@ -79,7 +79,7 @@ final class DischargeClearancePgTest {
   String jobs="INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','discharge_release_jobs',?::jsonb,?)";
   host.admin().update(jobs,f.cell,f.fac,"[{\"code\":\"JOB_FINANCE_MANAGER\",\"en\":\"Finance manager\",\"fr\":\"Responsable financier\"}]",UUID.randomUUID());
   code("discharge_release_not_allowed",()->s.discharges.release(f.c(release),s.encounter,s.body("cannot pay")));
-  host.admin().update("DELETE FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key='discharge_release_jobs'",f.cell,f.fac);
+  host.admin().update("UPDATE medicuria_operations.facility_settings SET value='[{\"code\":\"JOB_HOSPITAL_DIRECTOR\",\"en\":\"Hospital director\",\"fr\":\"Directeur\"}]'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='discharge_release_jobs'",f.cell,f.fac);
   assertEquals("RELEASED",s.discharges.release(f.c(release),s.encounter,s.body("family without means")).get("state"));
   assertEquals("JOB_STAND_IN_RELEASE_UNPAID",host.admin().queryForObject("SELECT released_job FROM medicuria_operations.m19_discharge_releases WHERE facility_id=?",String.class,f.fac));
  }

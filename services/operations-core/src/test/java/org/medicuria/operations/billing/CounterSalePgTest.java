@@ -137,7 +137,7 @@ final class CounterSalePgTest {
   code("maker_checker_violation",()->f.billing.decideCancellation(f.c(both),request,f.m("decision","APPROVE")));
   f.billing.decideCancellation(f.c(f.supervisor),request,f.m("decision","APPROVE"));
   assertEquals("CANCELLED",s.state(sale));assertEquals("CANCELLED",s.cancel(s.seller,sale).get("state"));assertEquals(false,s.sales.read(s.seller,sale).get("cancellationAsked"));
-  assertEquals(0,((List<?>)s.capture.unpaid(f.cashierA,0,50).get("items")).size());
+  assertTrue(((List<?>)s.capture.unpaid(f.cashierA,0,50).get("items")).stream().noneMatch(x->inv.toString().equals(String.valueOf(((Map<?,?>)x).get("invoiceId")))),"the cancelled sale no longer waits for payment");
   // Money that came and was given back: the decision takes the rest off the bill.
   f.openShift(f.cashierA,0);UUID back=UUID.randomUUID();s.sell(back,null);
   s.refund(f.id(f.pay(f.cashierA,s.invoice(back),"CASH",3700,"two-people","receivedMinor",3700),"paymentId"),3700,false);

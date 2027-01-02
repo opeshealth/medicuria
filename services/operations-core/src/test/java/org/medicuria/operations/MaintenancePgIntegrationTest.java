@@ -653,7 +653,7 @@ final class MaintenancePgIntegrationTest {
   assertEquals("2,-2",admin().queryForObject("SELECT string_agg(quantity::text,',' ORDER BY quantity DESC) FROM medicuria_operations.department_stock_movements WHERE facility_id=?",String.class,FAC));
   // The maintenance department already holds the next one: it leaves its book, and nothing is asked.
   var jdbc=new JdbcTemplate(runtimeDs);var own=new OperationsStore(jdbc,json,new DataSourceTransactionManager(runtimeDs),"medicuria_operations_runtime");
-  own.scoped(maker(),()->{DepartmentStockService.issuedItem(jdbc,maker(),"MAINTENANCE",filter,2,"VOUCHER-1");return null;});
+  own.scoped(maker(),()->{DepartmentStockService.issuedItem(jdbc,maker(),"MAINTENANCE",filter,2,"VOUCHER-1");return true;});
   var second=assignedWork(s,offlineAsset(s,"HIGH"));
   assertEquals("FROM_DEPARTMENT",m.addPartUsage(maker(),second.id(),new MaintenanceService.PartUsageRequest("AIR-FILTER-9",null,new java.math.BigDecimal("2"),"piece",null,UUID.randomUUID())).get("stores"));
   assertEquals(0L,admin().queryForObject("SELECT quantity FROM medicuria_operations.department_stock_balances WHERE facility_id=? AND unit_code='MAINTENANCE'",Long.class,FAC));

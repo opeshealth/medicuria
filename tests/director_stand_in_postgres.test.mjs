@@ -50,6 +50,7 @@ let it,director,nurse,clerk;
 
 test("a hospital with a director, an administrator and two others",async()=>{
  await run(null,`INSERT INTO ${P}m33_authorities VALUES($1,$2,$3,true,false,false,false,false,true,now()+interval '1 year'),($1,$2,$4,false,true,false,false,false,true,now()+interval '1 year')`,[cell,fac,first,second]);
+ await run(null,`INSERT INTO ${P}admin_authorities(cell_id,facility_id,admin_id,can_request,can_approve,can_revoke,active,valid_until) VALUES($1,$2,$3,true,false,false,true,now()+interval '1 year'),($1,$2,$4,false,true,true,true,now()+interval '1 year')`,[cell,fac,first,second]);
  await call(null,"install_job_access",cell,fac,tenant,JSON.stringify([
   job("JOB_IT_ADMINISTRATOR","m33:account_onboard,m33:read"),job("JOB_NURSE","m22:read"),job("JOB_NURSE","patient:read",CLINICAL),job("JOB_CLERK","m22:read"),
   job("JOB_HOSPITAL_DIRECTOR","gov:read,gov:director,m21:read,m21:approve,m22:read,m22:disposal_approve,m33:settings_manage,identity:emergency_access_overview"),

@@ -2371,6 +2371,9 @@ class HrPgIntegrationTest {
   Actor both=a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ);
   Map<String,Object> old=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift[0],s2,"synthetic reason"))));
   setting("roster_second_person_required",0);
+  // switching a second person off takes two people: the change waits for another one
+  UUID waiting=admin.queryForObject("SELECT proposal_id FROM medicuria_hr.facility_setting_proposals WHERE setting_key='roster_second_person_required' AND status='PROPOSED'",UUID.class);
+  ok(new FacilitySettings(db).decide(a(k(),Perm.RULES_MANAGE),k(),"roster_second_person_required",new FacilitySettings.Decision(waiting,"APPROVE",null)));
   assertEquals("decider_must_be_independent",code(()->time.decideSwap(both,k(),id(old),new TimeService.Decision(ver(old),true,null))),"a request that waits keeps its rule");
   Map<String,Object> next=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift[1],s2,"synthetic reason"))));
   assertEquals("APPROVED",body(ok(time.decideSwap(both,k(),id(next),new TimeService.Decision(ver(next),true,null)))).get("status"));

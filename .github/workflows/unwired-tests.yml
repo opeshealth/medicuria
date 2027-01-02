@@ -397,6 +397,10 @@ jobs:
             tests/verified_report_paper.test.mjs \
             tests/equipment_whole_file.test.mjs \
             tests/office_reports.test.mjs \
+            tests/finance_handoffs_reach_a_screen.test.mjs \
+            tests/front_desk_money_and_doubles.test.mjs \
+            tests/mortuary_police_clearance.test.mjs \
+            tests/nothing_in_silence.test.mjs \
             tests/one_print_engine.test.mjs \
             tests/print_papers_of_the_offices.test.mjs \
             tests/print_page_reading.test.mjs \
@@ -624,6 +628,7 @@ jobs:
           set -e
           for f in             appointment_migration_gate_test.py \
             test_credit_headers.py \
+            test_legacy_import.py \
             test_module_map.py \
             test_facility_settings_tools.py \
             test_m29_facility_profile_openapi_parity.py \

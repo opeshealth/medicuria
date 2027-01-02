@@ -217,9 +217,9 @@ final class ProcurementPgTest {
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE item_id=?",Long.class,order.id()));
   denied("receipt_ref_conflict",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref,
    List.of(new ProcurementService.ReceiptLineInput(1,6,6,"GOOD")),UUID.randomUUID())));
-  // the 4 remaining units may still be received; a 5th would be over-receipt in total
+  // 10 ordered, 4 accepted: the 2 refused pieces may be replaced (V1953), so 6 may still arrive and a 7th is more than was ordered
   denied("over_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-2",
-   List.of(new ProcurementService.ReceiptLineInput(1,5,5,"GOOD")),UUID.randomUUID())));
+   List.of(new ProcurementService.ReceiptLineInput(1,7,7,"GOOD")),UUID.randomUUID())));
   // another facility sees nothing (RLS) and cannot record
   var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:receive","m21:read"));
   denied("not_found",()->p.read(foreign,order.id()));

@@ -48,7 +48,7 @@ final class MoneySafetyPgTest {
   code("deposit_use_already_released",()->d.deposits.release(f.c(f.cashierA),use,f.m("reason","Wrong bill")));
   assertEquals(0L,d.applied(dep));assertEquals(0L,n(f.invoice(inv).get("paidMinor")));assertEquals(-3000L,d.net("A_DEP"),"the whole deposit is held again");
   f.billing.cancelInvoice(f.c(f.issuer),inv,f.m("reason","Test"));
-  assertEquals(0L,d.net("A_AR"),"nothing is left on the patient's account");assertTrue(d.cancelledHolding().isEmpty());
+  assertEquals(2200L,d.net("A_AR"),"the deposit is off the bill, and the service itself is still owed");assertTrue(d.cancelledHolding().isEmpty());
   // The freed money pays another bill.
   // The service of the cancelled bill is posted again and goes on the next one.
   UUID other=f.id(f.billing.draftInvoice(f.c(f.clerk),acct),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),other,f.m());d.use(dep,other,2200);assertEquals("SETTLED",f.invoice(other).get("status"));

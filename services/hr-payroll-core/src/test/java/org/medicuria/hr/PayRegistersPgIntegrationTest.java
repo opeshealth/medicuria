@@ -145,13 +145,13 @@ class PayRegistersPgIntegrationTest {
   assertFalse(kinds(inbox.items(approver)).contains("FINAL_SETTLEMENT"),"the checker does not approve");
   var waiting=inbox.items(approver2);
   assertEquals(Set.of("PAY_ADVANCE","PAY_CHANGE","FINAL_SETTLEMENT","PAY_GRADE"),kinds(waiting));
-  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link LIKE '/workforce/hr/approval/%'",Long.class),"the director is told of the advance and of the checked settlement");
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link LIKE '/workforce/hr/approval/%' AND title ~ 'Salary advance|Final settlement'",Long.class),"the director is told of the advance and of the checked settlement");
   // what payroll prepares in numbers is one message a day for each kind: a second pay change tells nobody again
   ok(payroll.requestAdjustment(prep,k(),new PayrollService.AdjustmentRequest(period,s,"BONUS","5000","second bonus",null)));
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link='/workforce/hr/approval'",Long.class),"one for the pay changes, one for the grades");
   ok(payroll.decideAdjustment(approver2,k(),UUID.fromString(inbox.items(approver2).stream().filter(x->"PAY_CHANGE".equals(x.get("kind"))&&"second bonus".equals(x.get("reason"))).findFirst().orElseThrow().get("id").toString()),new PayrollService.Decision(1L,false,"one is enough")));
   // whoever stands in for the director for the payroll is told with them, and nobody who stands in for something else
-  assertEquals(List.of("PAYROLL"),admin.queryForList("SELECT DISTINCT decision FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR'",String.class));
+  assertEquals(List.of("PAYROLL"),admin.queryForList("SELECT DISTINCT decision FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR' AND title !~ 'Start of work'",String.class));
   assertEquals("JOB_STAND_IN_PAYROLL",DecisionNoticeWorker.address("JOB_HOSPITAL_DIRECTOR","PAYROLL"));
   assertEquals("JOB_HOSPITAL_DIRECTOR",DecisionNoticeWorker.address("JOB_HOSPITAL_DIRECTOR",null));assertEquals("JOB_HR_OFFICER",DecisionNoticeWorker.address("JOB_HR_OFFICER",null));
   var first=waiting.stream().filter(x->"PAY_ADVANCE".equals(x.get("kind"))).findFirst().orElseThrow();
