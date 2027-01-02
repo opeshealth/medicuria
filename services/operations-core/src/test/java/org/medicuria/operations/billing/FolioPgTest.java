@@ -197,5 +197,7 @@ final class FolioPgTest {
   assertEquals(rows.stream().mapToLong(x->((Number)x.get("outstandingDebtMinor")).longValue()).sum(),((Number)s.get("totalOutstandingMinor")).longValue());
   assertEquals(3700L,((Number)s.get("totalOutstandingMinor")).longValue());assertEquals(500L,((Number)s.get("totalDraftedMinor")).longValue());
   assertEquals(3L,((Number)s.get("owingCount")).longValue(),"an account that owes nothing is not counted");
+  var past=w.folios.patientDebt(w.reader,"ALL",5000,50);assertEquals(List.of(),past.get("items"));
+  assertEquals(all.get("total"),past.get("total"),"past the end the count and the summary stay");assertEquals(s,past.get("summary"));
  }
 }

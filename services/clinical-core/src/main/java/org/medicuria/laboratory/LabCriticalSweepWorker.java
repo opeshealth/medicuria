@@ -25,6 +25,9 @@ public final class LabCriticalSweepWorker {
  private final Function<TrustedAccessContext, LabKernel.Result> sweep;
  /** Set when the loop starts; a single round run by a test has none. */
  private volatile Duration period;
+ private volatile java.util.function.Consumer<TrustedAccessContext> also;
+ /** Something more in each round that ran for a facility, after the sweep. Its failure is a warning and never stops the sweep. Call it before {@link #start}. */
+ public LabCriticalSweepWorker alsoEachRound(java.util.function.Consumer<TrustedAccessContext> work) { this.also = Objects.requireNonNull(work); return this; }
 
  LabCriticalSweepWorker(UUID tenant, UUID actor, List<UUID> facilities, Function<TrustedAccessContext, LabKernel.Result> sweep) {
   if (facilities.isEmpty() || facilities.size() > 64 || new HashSet<>(facilities).size() != facilities.size()) throw new IllegalArgumentException("facilities");
@@ -80,10 +83,16 @@ public final class LabCriticalSweepWorker {
   int ran = 0;
   for (TrustedAccessContext a : identities) {
    // A module that is switched off (Issue #71 gate) answers null: nothing to do, nothing to report.
-   try { if (sweep.apply(a) != null) { ran++; BackgroundTimers.done(BackgroundTimers.LAB, a.facilityId()); } else waiting(a); }
+   try { if (sweep.apply(a) != null) { ran++; BackgroundTimers.done(BackgroundTimers.LAB, a.facilityId()); more(a); } else waiting(a); }
    catch (RuntimeException e) { LOG.log(System.Logger.Level.WARNING, "M11 critical-result sweep failed for one facility; it is tried again on the next round"); }
   }
   return ran;
+ }
+ private void more(TrustedAccessContext a) {
+  var work = also;
+  if (work == null) return;
+  try { work.accept(a); }
+  catch (RuntimeException e) { LOG.log(System.Logger.Level.WARNING, "M11 picked jobs not copied for one facility (" + e.getClass().getSimpleName() + "); they are copied again on the next round"); }
  }
 
  /** Accepted range of the configured interval, in seconds: a value outside it is refused (a warning), never clamped or replaced. */

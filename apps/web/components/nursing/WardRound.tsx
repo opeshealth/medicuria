@@ -35,6 +35,7 @@ import {triageNews,type NewsResponse} from "../../lib/triage-news.mjs";
 import {staffName} from "../notes/use-staff-names";
 import {useWardStaff} from "./use-ward-staff";
 import {nursingCall} from "../../lib/nursing/client";
+import {alertsReached} from "../../lib/nursing/alert-reached.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -49,7 +50,7 @@ import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
  ADDABLE,addWardCheck,bedInHand,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,madeToday,observationEntries,ordersOf,overdue,
- readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,withoutHeld,worryOf,WARD_ROUND_TEXT,
+ readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,unusualFields,validateCheck,withoutHeld,worryOf,WARD_ROUND_TEXT,
  type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type StayEntry,type Values,type Worry,
 } from "./ward-round.mjs";
 import {readAllergies} from "../../lib/dashboards/read-allergies";
@@ -344,6 +345,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  /** A status that must be read, not only heard by a screen reader: what waits for a second person, a round that was not noted. */
  const [toSee,setToSee]=useState("");
  const [worry,setWorry]=useState<Shown|null>(null);
+ const worryNow=useRef(worry);worryNow.current=worry;
  const [unread,setUnread]=useState(false);
  const [told,setTold]=useState<Told>("idle");
  const [saved,setSaved]=useState<Saved[]>([]);
@@ -357,6 +359,8 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  /** The sign-in under which the open check was begun. */
  const begunUnder=useRef<string|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
+ /** The unusual values the person was asked about, by field: pressing Save again with the same value says it is right. */
+ const askedAbout=useRef<Record<string,string>>({});
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
  /** One id for the round of one saved set of vital signs. */
@@ -405,7 +409,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[plan,chart]);
  useEffect(()=>{if(kind)formRef.current?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[kind]);
- const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
+ const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;askedAbout.current={};};
  const set=(id:string,v:string|boolean)=>{setValues(p=>({...p,[id]:v}));setErrors(e=>{const n={...e};delete n[id];return n;});};
  const summary=(k:CheckId,v:Values)=>{
   if(k==="glucose")v={...v,value:String(inChartUnits(k,v,glucoseUnit).value)+" mmol/L"};
@@ -497,6 +501,12 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
   if(!kind||!check||busy||check.record==="notes")return;
   const v=validateCheck(kind,inChartUnits(kind,values,glucoseUnit));
   if(!v.ok){setErrors(v.errors);setFormMsg(firstError(v.errors));return;}
+  const odd=unusualFields(kind,values).filter(id=>askedAbout.current[id]!==String(values[id]));
+  if(odd.length){
+   for(const id of odd)askedAbout.current[id]=String(values[id]);
+   setErrors(Object.fromEntries(odd.map(id=>[id,"unusual"])));setFormMsg(odd.map(id=>fill(t.unusual,{f:label(kind+"_"+id)})).join(" "));return;
+  }
+  setErrors({});
   setBusy(true);setFormMsg(null);setStatus("");
   try{
    // On a shared computer: what one person typed is never recorded in the name of the person who signed in after them.
@@ -531,15 +541,17 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  const tell=async()=>{
   if(!worry||told==="busy")return;
   const pending=worry.alerts?.notEscalated??[];
-  if(!pending.length&&worry.alerts?.critical.length){setTold("done");return;}
+  const critical=worry.alerts?.critical??[];
+  // The answer takes a while: it is never shown beside another check or another patient.
+  const same=()=>mounted.current&&worryNow.current===worry;
   setTold("busy");
-  if(!pending.length){
+  if(!critical.length){
    // A wound, a drip line, a fall or another entry, and a reading without a hospital alert: the nurse's own report goes to the doctor.
    const report=concern.current;
    if(!report){setTold("failed");return;}
    const key="report|"+JSON.stringify(report);
    const sent=await tellTheDoctor(escalateKeys.current[key]??=uuidV4(),report);
-   if(mounted.current)setTold(sent==="delivered"?"reported":sent);
+   if(same())setTold(sent==="delivered"?"reported":sent);
    return;
   }
   let outcome:Told="done";
@@ -553,7 +565,16 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
     if(!r.ok){outcome=r.status>=500?"unsure":"failed";break;}
    }catch{outcome="unsure";break;}
   }
-  if(mounted.current)setTold(outcome);
+  if(outcome==="done"){
+   // The service took the press. "Sent" is said only once the message is in an inbox.
+   const ids=critical.map(a=>a.alertId),seen=[...new Set(critical.map(a=>a.observationId??""))];
+   const r=await alertsReached(ids,async()=>{
+    const reads=await Promise.all(seen.map(o=>read("/api/clinical/observation-governance/alerts?observationId="+encodeURIComponent(o)).catch(()=>null)));
+    return reads.every(x=>Array.isArray(x?.items))?reads.flatMap(x=>x.items):null;
+   });
+   outcome=r.outcome==="reached"?"done":r.outcome==="kept"?"kept":"unsure";
+  }
+  if(same())setTold(outcome);
  };
 
  const H=heading;
@@ -615,7 +636,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
    <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:allergyGapWords(allergy.why,lang)}</div>
    {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
     <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="reported"||told==="kept"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
-    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:told==="unsure"?DOCTOR_REPORT_TEXT[lang].unsure:""}</small></>}
+    <small id="ward-round-tell" role="status" className={styles.small}>{told==="busy"?DOCTOR_REPORT_TEXT[lang].waiting:told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:told==="unsure"?DOCTOR_REPORT_TEXT[lang].unsure:""}</small></>}
    {unread&&<small className={styles.small} role="status">{t.alertUnread}</small>}
    <b className={styles.question} id="ward-round-checking">{t.checking}</b>
    <div className={styles.hint}>{!plan?t.loading:ready?(ready.admissionReason?fill(t.planFor,{r:ready.admissionReason}):t.planForStay):t["plan_"+plan.phase]??t.plan_unavailable}</div>
@@ -647,13 +668,13 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
      const id="w_"+f.id,l=label(kind+"_"+f.id),bad=!!errors[f.id];
      if(f.type==="check")return <div key={f.id} className={styles.field}><label className={styles.tick}><input type="checkbox" id={id} checked={values[f.id]===true} onChange={e=>set(f.id,e.target.checked)}/>{l}</label></div>;
      const value=String(values[f.id]??"");
-     const control=f.type==="select"?<select id={id} className={styles.in} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}>{f.initial===undefined&&<option value="">{t.choose}</option>}{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
-      :f.type==="area"?<textarea id={id} className={cx(styles.in,styles.area)} value={value} maxLength={f.maxLength} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>
-      :<input id={id} className={styles.in} autoComplete="off" inputMode={f.type==="number"?"decimal":undefined} maxLength={f.maxLength} value={value} aria-invalid={bad||undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>;
+     const control=f.type==="select"?<select id={id} className={styles.in} value={value} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}>{f.initial===undefined&&<option value="">{t.choose}</option>}{f.options!.map(o=><option key={o} value={o}>{label("opt_"+o)}</option>)}</select>
+      :f.type==="area"?<textarea id={id} className={cx(styles.in,styles.area)} value={value} maxLength={f.maxLength} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>
+      :<input id={id} className={styles.in} autoComplete="off" inputMode={f.type==="number"?"decimal":undefined} maxLength={f.maxLength} value={value} aria-invalid={bad||undefined} aria-describedby={bad&&formMsg?"w_said":undefined} aria-required={f.required||undefined} onChange={e=>set(f.id,e.target.value)}/>;
      return <div key={f.id} className={f.type==="area"?styles.fieldWide:styles.field}><label htmlFor={id} className={styles.label}><Pencil aria-hidden="true"/>{l}{f.required?" *":""}</label>{control}</div>;
     })}
    </div>
-   {formMsg&&<small className={cx(styles.small,styles.msg)} role="alert">{formMsg}</small>}
+   {formMsg&&<small id="w_said" className={cx(styles.small,styles.msg)} role="alert">{formMsg}</small>}
    <div className={styles.formEnd}>
     <button type="button" className={styles.sm} onClick={()=>{setKind(null);setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;}} disabled={busy}><X aria-hidden="true"/>{t.cancel}</button>
     <button type="submit" className={cx(styles.sm,stillDue.some(x=>x!==kind)&&styles.p)} disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>

@@ -1,0 +1,142 @@
+{
+  "title": "Terminology and clinical content",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "clinical-content-codes",
+      "name": "Load lists of codes and find a diagnosis",
+      "who": "Records office or IT administrator",
+      "accept": "The doctor finds a diagnosis by its French and its English name",
+      "pages": [
+        "/workforce/clinical-content/terminology-browser",
+        "/workforce/content",
+        "/workforce/content/terminology"
+      ],
+      "files": [
+        "apps/web/components/content/Terminology.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/TerminologyService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/LocalTermPgTest.java",
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java",
+        "tests/m30_content_frontend.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-medicines",
+      "name": "Load the medicine list and approve medicines",
+      "who": "Pharmacist",
+      "accept": "Wrong lines are named, a second person approves, the author is refused, and the doctor finds the medicine",
+      "pages": [
+        "/workforce/clinical-content/formulary-editor",
+        "/workforce/content/formulary"
+      ],
+      "files": [
+        "apps/web/components/content/Formulary.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/FormularyService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java",
+        "tests/m30_content_frontend.test.mjs",
+        "tests/padre_pio_medicines.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-tests-and-scans",
+      "name": "Load the lists of laboratory tests, scans and operations",
+      "who": "Head of the department",
+      "accept": "The department picks what it offers and the doctor can ask for it",
+      "pages": [],
+      "files": [
+        "apps/web/components/content/LabList.tsx",
+        "apps/web/components/content/ImagingList.tsx",
+        "apps/web/components/content/OperationsList.tsx",
+        "apps/web/components/content/OfferedOperationsPicker.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/TerminologyService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-stock-items",
+      "name": "Load the list of stock items",
+      "who": "Storekeeper or pharmacist",
+      "accept": "The items load with the medicines recognised, and doubtful ones are asked",
+      "pages": [],
+      "files": [
+        "apps/web/components/content/StockList.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/StockListService.java",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/StockMatcher.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/StockListPgIntegrationTest.java",
+        "services/clinical-content-core/src/test/java/org/medicuria/content/StockMatcherTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-write-rules",
+      "name": "Write and test the prescribing rules",
+      "who": "Pharmacist",
+      "accept": "A rule package is written and its tests pass before it can be sent for approval",
+      "pages": [
+        "/workforce/content-admin",
+        "/workforce/clinical-content/clinical-rule-package-workbench",
+        "/workforce/content/packages"
+      ],
+      "files": [
+        "apps/web/components/content/Packages.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/PackageService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java",
+        "services/clinical-content-core/src/test/java/org/medicuria/content/DomainRulesTest.java",
+        "tests/m30_content_frontend.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-approve-rules",
+      "name": "Approve the prescribing rules",
+      "who": "Medical director or head pharmacist",
+      "accept": "Only the jobs the hospital chose can approve, and the author is refused",
+      "pages": [
+        "/workforce/clinical-content/content-validation-and-approval",
+        "/workforce/content/approvals"
+      ],
+      "files": [
+        "apps/web/components/content/Approvals.tsx",
+        "apps/web/components/content/Governance.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/PackageService.java",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/GovernanceService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/GovernancePgIntegrationTest.java",
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "clinical-content-switch-on",
+      "name": "Switch on a version of the rules, or go back to the last one",
+      "who": "Medical director",
+      "accept": "A new version is used at the next prescription, and the old one can be brought back",
+      "pages": [
+        "/workforce/clinical-content/content-activation-and-rollback",
+        "/workforce/content/activation"
+      ],
+      "files": [
+        "apps/web/components/content/Activation.tsx",
+        "services/clinical-content-core/src/main/java/org/medicuria/content/ActivationService.java"
+      ],
+      "tests": [
+        "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

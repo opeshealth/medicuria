@@ -6,6 +6,7 @@
  */
 import {useCallback,useRef,useState} from "react";
 import {PhoneInput} from "../ui/PhoneInput";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {Building2,Check,Pencil,Plus,X} from "lucide-react";
 import {api,uuid} from "../../lib/referrals/client";
 import {hospitalBody,hospitalName,parseHospitals,type Hospital,type HospitalForm} from "../../lib/referrals/hospitals.mjs";
@@ -63,9 +64,9 @@ export function HospitalField({id,label,lang,value,onChange,known=[],error:shown
  const add=()=>{const body=hospitalBody(form);if(!body){setError(t.check);return;}void save("hospital-add",body);};
  return <div className="field">
   {list.length>0&&<><label htmlFor={id}>{label}</label>
-   <select id={id} value={value} aria-invalid={shownError?true:undefined} onChange={e=>{const h=list.find(x=>x.id===e.target.value);onChange(h?.id??"",h?hospitalName(h):"");}}>
+   <select id={id} value={value} aria-invalid={shownError?true:undefined} aria-describedby={shownError?id+"-said":undefined} onChange={e=>{const h=list.find(x=>x.id===e.target.value);onChange(h?.id??"",h?hospitalName(h):"");}}>
     <option value="">{t.choose}</option>{list.map(h=><option key={h.id} value={h.id}>{hospitalName(h)+(h.phone?" · "+h.phone:"")}</option>)}</select></>}
-  {shownError&&<span className="field-error" role="alert">{shownError}</span>}
+  {shownError&&<span id={id+"-said"} className="field-error" role="alert">{shownError}</span>}
   {!write&&read.phase!=="reading"&&<button type="button" className="button-secondary" onClick={()=>setAdding(true)}><Plus aria-hidden="true"/>{t.other}</button>}
   {write&&<fieldset disabled={busy}><legend>{list.length>0?t.other:label}</legend>
    {read.phase!=="ready"&&<p className="field-hint" role="status">{t.unread}</p>}
@@ -95,7 +96,7 @@ export function ReceivingHospitals({lang}:{lang:Lang}){
    {open!=="new"&&<><label><input type="checkbox" checked={onMed} onChange={e=>setOnMed(e.target.checked)}/> {t.on}</label><p className="field-hint">{t.onHint}</p></>}
    {error&&<p className="field-error" role="alert">{error}</p>}
    <div className="form-actions"><button type="button" className="button-primary" onClick={send}><Check aria-hidden="true"/>{t.save}</button><button type="button" className="button-secondary" onClick={()=>setOpen(null)}><X aria-hidden="true"/>{t.cancel}</button></div>
-  </fieldset>:<div className="button-row"><button type="button" className="button-secondary" onClick={()=>start("new")}><Plus aria-hidden="true"/>{t.other}</button></div>}
+  </fieldset>:<div className="button-row"><button type="button" className="button-secondary" onClick={()=>start("new")}><Plus aria-hidden="true"/>{t.other}</button><PrintShownButton lang={lang} title={t.title} scope="section"/></div>}
   {read.phase==="ready"&&(read.data!.length===0?<p className="note">{t.none}</p>:<div className="list-rows-wrap"><table className="list-rows">
    <thead><tr><th scope="col">{t.hospital}</th><th scope="col">{t.town}</th><th scope="col">{t.phone}</th><th scope="col">{t.shown}</th><th scope="col">{t.action}</th></tr></thead>
    <tbody>{read.data!.map(h=><tr key={h.id}><td data-primary="" data-label={t.hospital}>{h.name}</td><td data-label={t.town}>{h.town||"—"}</td><td data-label={t.phone} className="tabular">{h.phone||"—"}</td>

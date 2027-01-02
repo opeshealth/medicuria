@@ -98,7 +98,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
                  "`host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`). "
                  "Answers 200 while the database is down too, with `database.reachable` false and null counts in `errors`. Each entry of `services` holds `lastUpAt`, "
                  "the last good answer seen since this service started, null when none was seen. `automaticRestart` (boolean) is there only when the installation gives "
-                 "the restart rule of the containers.")
+                 "the restart rule of the containers. `failures` is there only when the watch on the server (error-watch.sh) is installed. It holds "
+                 "`checkedAt`, `running`, `count` in 24 hours and `kinds` (service, version, type, place, count, firstAt, lastAt); never a message of a "
+                 "failure.")
     if op == "backupSchedule":
         desc += (" `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand can use the same one; "
                  "it is null when automatic backups are not set up. `runs` holds the newest run started by hand of each database, as in GET /backup-runs/{id}.")
@@ -110,8 +112,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         desc += (" `status` is WAITING, RUNNING, DONE (with `backupId`) or FAILED (with `failure`, and `reasonEn` and `reasonFr` in words). "
                  "A run cut off by a restart of the service is FAILED with `failure` interrupted.")
     if op == "destinationList":
-        desc += (" `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (its folder cannot be read), `set` and `at` of the newest one, "
-                 "and `outsideCopy` OK, FAILED, NONE, NOT_WANTED or null when nothing was written down.")
+        desc += (" `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (neither its status nor its folder can be read), `set` and `at` of the newest one, "
+                 "`outsideCopy` OK, FAILED, NONE or NOT_WANTED, `lastResult` OK or FAILED and `lastAttemptAt` of the last run. Each of the last three is null when nothing was written down.")
     if op == "destinationChoose":
         desc += " `reason` (5 to 300 characters) is kept in the audit record and is compulsory when a place is switched off (422 reason_required without it)."
     if op == "recoveryAbort":
@@ -127,6 +129,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
                                        "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"$ref": "#/components/responses/Invalid"}})
     else:
         operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/Invalid"}})
+    if op == "settingsChange":
+        operation["responses"]["202"] = {"description": "Asked; switching a *_needs_second_person setting off waits until another person sends the same change"}
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:

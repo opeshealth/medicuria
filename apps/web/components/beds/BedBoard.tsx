@@ -2,6 +2,7 @@
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {BedMark} from "../ui/BedMark";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
@@ -104,6 +105,8 @@ type Bed={
  meta?:Partial<BedMeta>|null;
  /** Revision of the bed's markers on the server (0 = none yet); sent back so a concurrent change is refused, not overwritten. */
  metaRevision?:number;
+ /** Free, not clean yet, and the ward setting asks for a clean bed: nobody can be placed in it. */
+ waitsForCleaning?:boolean;
  lastRoundAt?:string|null;
  lastRoundBy?:string|null;
  nextRoundDueAt?:string|null;
@@ -264,8 +267,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   if(r.ok){
    const savedMeta=r.data.meta??next;const metaRevision=r.data.metaRevision;
    setEvsMeta(m=>({...m,[b.bedId]:savedMeta}));
-   setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:savedMeta,metaRevision}:x));
-   setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision}:cur);
+   setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:savedMeta,metaRevision,waitsForCleaning:x.waitsForCleaning&&savedMeta.evs!=="CLEAN"}:x));
+   setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision,waitsForCleaning:cur.waitsForCleaning&&savedMeta.evs!=="CLEAN"}:cur);
    setNotice(t.success);
   }else{
    setNotice(refusedMessage(t.denied,r.error,lang));
@@ -594,6 +597,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  };
  /** Free, in-service beds; the ones ready for anybody (clean, no isolation, no cohort) come first. */
  const readyBed=(b:Bed)=>{const m=metaOf(b);return bedKind(b)==="free"&&m.evs==="CLEAN"&&m.iso==="NONE"&&m.cohort==="ANY";};
+ const dirtyWhy=bed&&!bed.assignmentId&&bed.waitsForCleaning?(lang==="fr"?"Ce lit n’est pas encore nettoyé : marquez-le propre, ou choisissez un autre lit. Il peut déjà être réservé.":"This bed is not cleaned yet: mark it clean, or choose another bed. It can already be reserved."):"";
  const freeOf=(list:Bed[])=>{const open=list.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId);return [...open.filter(readyBed),...open.filter(b=>!readyBed(b))];};
  const bedChoice=(b:Bed)=>t.bed+" "+b.bed+(b.room?" ("+b.room+")":"")+(b.reservation?" · "+heldText(b):"")+safetyNotesFor(b);
  // "Give a bed": the bed held for this admission, else the first ready bed, is chosen already; every other free bed is one choice away.
@@ -782,6 +786,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <button type="button" className="button-secondary b" data-open-release-bed="" aria-haspopup="dialog" onClick={()=>openBedForm("release")}><LogOut aria-hidden="true"/><span>{t.releaseBed}</span></button>
      {/* Drawn "Add a bed": goes to the bed form of the ward administration below, for those who may use it. */}
      {mayAddBed&&<button type="button" className="button-secondary b" onClick={()=>{const code=document.getElementById("wa-code");code?.scrollIntoView({block:"center"});code?.focus();}}><Plus aria-hidden="true"/><span>{lang==="fr"?"Ajouter un lit":"Add a bed"}</span></button>}</>}
+    {state==="ready"&&<><PrintListLink list="beds" className="button-secondary b" label={["Print bed list","Imprimer la liste des lits"]}/><PrintListLink list="ward-census" className="button-secondary b" label={["Print ward patients","Imprimer les patients du service"]}/></>}
     {/* Asking for an admission is the doctor's or nurse's step; the ward manager gives the bed. */}
     {mayAskStay&&<WardFormButton k="admission" l={lang==="fr"?"fr":"en"}/>}
     <OutsideShell><label className="fsel" htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
@@ -868,7 +873,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     onRoundRecorded={()=>loadBeds(activeWard.wardId)}
    /></div>}
   {screen==="M04-S04"&&state==="ready"&&activeWard&&bedView!=="rounds"&&<div data-inpatients-drawn="">
-   <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>b.bed).join(" · "):t.noFreeBeds}</p></div>
+   <div className={drawnStyles.section} data-free-beds=""><b><BedMark/>{t.beds}</b><p>{beds.some(b=>bedKind(b)==="free")?t.freeBeds+": "+beds.filter(b=>bedKind(b)==="free").map(b=>{const words=cleaningWords(b).replace(" · ","");return b.bed+(words?" ("+words+")":"");}).join(" · "):t.noFreeBeds}</p></div>
    {mayNurse&&<WardCarePlans lang={lang} beds={beds} nameOf={id=>patientLabel(who[id],lang)}/>}
    {/* The sheet for the nurses who take over: every bed with a patient and its warning score, seen before it is printed. */}
    <PrintRow><PrintListButton l={lang} title={["Handover sheet","Feuille de relève"]} cols={[["Bed","Lit"],["Patient","Patient"],["Warning score","Score d’alerte"]]}
@@ -891,10 +896,10 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
       <option value="">{freeOf(beds).length?t.chooseBed:t.noFreeBeds}</option>{freeOf(beds).map(b=><option key={b.bedId} value={b.bedId}>{bedChoice(b)}</option>)}</select></Field>
      <Field label={lang==="fr"?"Isolement du patient":"Isolation for the patient"} lang={lang}><select id="bb-as-iso" value={isoNeed} onChange={e=>setIsoNeed(e.target.value as BedMeta["iso"])}>{(Object.keys(ISO_LABEL) as BedMeta["iso"][]).map(k=><option key={k} value={k}>{ISO_LABEL[k][lang]}</option>)}</select></Field>
     </FormSection>
-    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(assignWhy||dirtyWhy)} aria-describedby={assignWhy||dirtyWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
      <button className={act.secondary} type="button" disabled={busy||Boolean(assignWhy)} aria-describedby="bb-reserve-hint" onClick={()=>void admitNote(bed).then(note=>sureIfNoted(t.reserve,bed,note)).then(ok=>{if(ok)void reserve();})}><BedSingle aria-hidden="true"/>{t.reserve}</button></div>
     <p id="bb-reserve-hint" className={bb.roundsSub}>{t.reserveHint}</p>
-    {assignWhy&&<small id="bb-assign-why">{assignWhy}</small>}
+    {(assignWhy||dirtyWhy)&&<small id="bb-assign-why">{assignWhy||dirtyWhy}</small>}
     {heldElsewhere&&<div className="cx-row"><button className={act.secondary} type="button" disabled={busy} onClick={()=>void releaseHeld()}><Bookmark aria-hidden="true"/>{t.releaseHeld}</button></div>}
     {elsewhere&&elsewhere===f.encounter.toLowerCase()&&<div className="cx-row"><button className={act.secondary} type="button" disabled={busy} onClick={()=>void releaseElsewhere()}><Bookmark aria-hidden="true"/>{t.releaseOther}</button></div>}
    </form>
@@ -923,7 +928,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     <FormSection legend={t.transfer} columns={2}>
      {wards.length>1&&<Field label={t.moveWard} lang={lang} required><select id="bb-mv-ward" value={move.ward} onChange={e=>void moveTo(e.target.value)}>{wards.map(w=><option key={w.wardId} value={w.wardId}>{wardTitle(resolveWardInfo(w,lang).wardNumber,w.ward,w.name)+" · "+w.free+" "+t.free.toLowerCase()}</option>)}</select></Field>}
      <Field label={t.moveBed} lang={lang} required><select id="bb-mv-bed" value={move.bedId} disabled={!move.beds} onChange={e=>{const bedId=e.target.value;setMove(m=>({...m,bedId}));}}>
-      <option value="">{!move.beds?t.loading:freeOf(move.beds).length?t.chooseBed:t.moveNone}</option>{freeOf(move.beds??[]).map(b=><option key={b.bedId} value={b.bedId}>{bedChoice(b)}</option>)}</select></Field>
+      <option value="">{!move.beds?t.loading:freeOf(move.beds).length?t.chooseBed:t.moveNone}</option>{freeOf(move.beds??[]).map(b=><option key={b.bedId} value={b.bedId} disabled={b.waitsForCleaning===true}>{bedChoice(b)}</option>)}</select></Field>
      <Field label={t.transferReason} lang={lang} required><select id="bb-mv-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}>{(["BED_CHANGE","TRANSFERRED"] as const).map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     </FormSection>
     <div className="cx-row"><button className="button" type="submit" disabled={busy||!move.bedId} aria-describedby={move.bedId?undefined:"bb-mv-why"}><ArrowRightLeft aria-hidden="true"/>{t.selectForTransfer}</button></div>
@@ -943,11 +948,11 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     <FormSection legend={t.transfer} columns={2}>
      {stayPickers("tc")}
      <Field label={t.moveBed} lang={lang} required><select id="tc-bed" value={free&&bed?bed.bedId:""} onChange={e=>{const b=beds.find(x=>x.bedId===e.target.value);if(b){picked.current=b.bedId;setBed(b);}}}>
-      <option value="">{freeOf(beds).length?t.chooseBed:t.noFreeBeds}</option>{freeOf(beds).map(b=><option key={b.bedId} value={b.bedId}>{bedChoice(b)}</option>)}</select></Field>
+      <option value="">{freeOf(beds).length?t.chooseBed:t.noFreeBeds}</option>{freeOf(beds).map(b=><option key={b.bedId} value={b.bedId} disabled={b.waitsForCleaning===true}>{bedChoice(b)}</option>)}</select></Field>
      <Field label={t.transferReason} lang={lang} required><select id="tc-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}>{(["BED_CHANGE","TRANSFERRED"] as const).map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     </FormSection>
-    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(transferWhy)} aria-describedby={transferWhy?"tc-why":undefined}><ArrowRightLeft aria-hidden="true"/>{t.transfer}</button><button className={act.secondary+" button"} type="button" disabled={busy||!uuid.test(f.encounter)} onClick={()=>void lookup()}><Search aria-hidden="true"/>{t.lookup}</button></div>
-    {transferWhy&&<small id="tc-why">{transferWhy}</small>}
+    <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(transferWhy||dirtyWhy)} aria-describedby={transferWhy||dirtyWhy?"tc-why":undefined}><ArrowRightLeft aria-hidden="true"/>{t.transfer}</button><button className={act.secondary+" button"} type="button" disabled={busy||!uuid.test(f.encounter)} onClick={()=>void lookup()}><Search aria-hidden="true"/>{t.lookup}</button></div>
+    {(transferWhy||dirtyWhy)&&<small id="tc-why">{transferWhy||dirtyWhy}</small>}
    </form>
   </div>}
 

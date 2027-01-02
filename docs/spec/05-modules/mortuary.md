@@ -22,11 +22,14 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 - The ward's signed death opens the case.
 - The attendant receives the body, confirms identity and gives a place. If the sex was not recorded, the attendant may enter it from the examination.
 - The intake keeps the date and the time the body came, and the date, time and cause of death as the death paper gives them. These three are optional: a body can arrive before its paper. A death is never after the day the body came.
+- The register shows the bodies still here first, so that one is never pushed off the list by those already released. It is read again every 30 seconds, but never while something is typed.
 - Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
 - Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
 - A release is asked for, its documents are checked, then it is authorised by another person than who asked or checked (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
+- Every release step asks that the death paper and the identity papers of the reception and of the identification are still valid that day. This check stays. When one has expired or was taken back, the page says so and says what to do: ask the office that issued it, record the paper again under Authority evidence, and let another person issue it.
+- The legal release and the release authorization are also asked for again at the authorization and at the handover. An expired one can be issued again by two people while the body is here, only as a repeat of the first: same case, person, step, case version, reference and recipient.
 - When nobody else may authorise a release, the hospital director does (`release_by_director`, on). The release says so.
-- The family or the undertaker signs at handover. A body reported to the police must not leave without the police or court clearance: the person who authorises checks the paper.
+- The family or the undertaker signs at handover. A body reported to the police, or whose written cause of death is unknown or violent, leaves only with the police or court clearance written on the release (`police_clearance_before_release`, on). This is asked at the request, the authorisation and the handover. A clearance that comes later is written on a new release. Switching this off takes a reason and a second person.
 - The storage fee is a setting (`daily_storage_fee`). The release shows the days and the amount owed.
 - Printed here: the record of each intake, move, release and handover, and the registers. The older custody and release record prints as a sample only.
 
@@ -46,7 +49,7 @@ Other pages in the menus: Reports.
 
 ## Settings
 
-8 settings, from the settings register.
+9 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -54,6 +57,7 @@ Other pages in the menus: Reports.
 | `custody_move_second_person` | A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it) | `0` | on a page |
 | `daily_storage_fee` | Daily storage fee (hospital currency), stamped on a release | `5000` | on a page |
 | `body_release_needs_second_person` | The release of a body is authorised by another person than the one who asked for it or checked the documents (1 = yes, 0 = no) | `1` | on a page |
+| `police_clearance_before_release` | A body of a police case leaves only with the police or court clearance written on its release (1 = yes, 0 = no) | `1` | on a page |
 | `release_by_director` | When no head doctor may authorise the release of a body, the hospital director does (1 = yes, 0 = no) | `1` | on a page |
 | `identity_max_age_seconds` | Seconds an identity check stays valid for a release step | `15` | on a page |
 | `m27.evidence.issuers` | Authorities accepted as issuers of mortuary death, identity, custody and release evidence | `[]` | on a page |
@@ -92,8 +96,9 @@ How settings work: [configuration](../04-configuration.md).
 - **The daily storage fee does not reach the bill by itself.** The cashier must add it, and the release does not check that it is paid. The receipt number is optional.
 - **A body recorded in the staff phone app goes into the older case file, not into the register of the web pages.** The web pages show it to read only. Use the web pages for the whole path.
 - A body received on the web pages from outside the hospital is not charged by itself.
-- The program does not yet stop the release of a police case that has no clearance written on it. The person who authorises must check the paper.
+- The stop for a police case without a clearance (V1995) is written and not yet checked with a real database or on the demo. The program knows a police case by the police notice, or by words in the written cause of death (English and French). When no cause is written and nobody pressed "Police notified", the body is not stopped: the person who authorises must still look. The older case file (phone app) has no police field.
 - Whether the death certificate uses the general template rules of M31 or its own is still an open decision.
+- Written on 2 January 2027 and not yet checked on the demo: the order of the register, its refresh, the words for an expired paper, and issuing the identification, the legal release and the release authorization again after the case has moved on (before, such a body could never leave).
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## In the code

@@ -127,6 +127,14 @@ public final class ConsultationEligibilityTest {
   // Reception wrote "emergency, pays later", but this hospital switched that rule off: the patient passes the cashier, and goes on once paid.
   var later=ConsultationEligibility.heldUnlessDeferred(new TriagePaymentClearance.Answer("PAY_LATER",true,"deferral:1"));
   ok(!later.cleared()&&ConsultationArrivals.owedAtReception(later)&&ConsultationArrivals.owedAtTriage(later),"pay later with the rule off: held at both desks");
+  // The arrival could not be read: an urgent patient is not held, and nothing is called paid.
+  var unread=ConsultationEligibility.whenUnreadable(owed,true);
+  ok(unread.cleared()&&"TO_BE_PAID".equals(unread.state())&&!ConsultationArrivals.owedAtTriage(unread),"arrival unreadable, emergencies may pay later: goes on, marked to be paid");
+  ok("TO_BE_PAID".equals(ConsultationEligibility.whenUnreadable(null,true).state())&&"TO_BE_PAID".equals(ConsultationEligibility.whenUnreadable(none,true).state()),"no answer and no account: the same");
+  ok(ConsultationEligibility.whenUnreadable(paid,true)==paid&&ConsultationEligibility.whenUnreadable(paid,false)==paid,"paid stays paid");
+  ok(ConsultationEligibility.whenUnreadable(owed,false)==owed,"nobody pays later here: billing's answer stands");
+  ok("UNAVAILABLE".equals(ConsultationEligibility.whenUnreadable(none,false).state())&&!ConsultationArrivals.owedAtTriage(ConsultationEligibility.whenUnreadable(none,false)),"no account for the case is not \"owed\" when the arrival was not read");
+  ok("UNPAID".equals(ConsultationEligibility.whenUnreadable(new TriagePaymentClearance.Answer("PAY_LATER",true,"deferral:1"),false).state()),"the rule is off: the cashier first, as before");
   ok(ConsultationEligibility.heldUnlessDeferred(paid)==paid&&ConsultationEligibility.heldUnlessDeferred(null)==null,"every other answer is billing's own");
  }
  static TriageCase withVitals(TriageCase c,boolean signed){

@@ -3,6 +3,61 @@
  "forms": [
   {
    "settings": {
+    "claim_over_agreement": "settings.key=claim_over_agreement.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_over_agreement"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "A claim above what the insurer agreed to",
+      "labelFr": "Une demande au-dessus de ce que l’assureur a accordé",
+      "type": "select",
+      "currentPath": "settings.key=claim_over_agreement.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "WARN",
+       "REFUSE",
+       "OFF"
+      ],
+      "optionLabels": {
+       "WARN": [
+        "Warn the person",
+        "Avertir la personne"
+       ],
+       "REFUSE": [
+        "Refuse the claim",
+        "Refuser la demande"
+       ],
+       "OFF": [
+        "Do not compare",
+        "Ne pas comparer"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m31.nativeProvider": "settings.nativeProvider",
     "m31.externalProvider": "settings.externalProvider",
     "m31.keyDaysMax": "settings.keyDaysMax"
@@ -723,6 +778,7 @@
     "m12.workflow.scanAfterArrival": "scanAfterArrival",
     "m12.workflow.arrivalQuestionsRequired": "arrivalQuestionsRequired",
     "m12.acquisition.machineRequired": "machineRequired",
+    "m12.workflow.mriImplantNoteRequired": "mriImplantNoteRequired",
     "m12.display.dateLocale": "dateLocale",
     "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes",
     "m12.workflow.unreportedLookBackDays": "unreportedLookBackDays",
@@ -775,6 +831,12 @@
       "name": "machineRequired",
       "labelEn": "The machine used must be named when a scan is recorded",
       "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+      "type": "boolean"
+     },
+     {
+      "name": "mriImplantNoteRequired",
+      "labelEn": "An implant or metal is cleared for an MRI only with a note that says why",
+      "labelFr": "Un implant ou du métal n’est accepté pour une IRM qu’avec une note qui dit pourquoi",
       "type": "boolean"
      },
      {
@@ -2469,7 +2531,7 @@
       "currentPath": "values.lock",
       "required": true,
       "min": 1,
-      "max": 120,
+      "max": 600,
       "asText": true
      },
      {
@@ -3053,6 +3115,224 @@
   },
   {
    "settings": {
+    "m38.secondJobs": "jobs"
+   },
+   "read": "/api/offline/proxy/second-jobs",
+   "write": {
+    "path": "/api/offline/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for offline work",
+      "labelFr": "Postes qui peuvent être la seconde personne pour le travail hors ligne",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "programmes.secondJobs": "jobs"
+   },
+   "read": "/api/programmes/proxy/second-jobs",
+   "write": {
+    "path": "/api/programmes/proxy/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for what leaves the hospital",
+      "labelFr": "Postes qui peuvent être la seconde personne pour ce qui sort de l’hôpital",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_STATISTICIAN"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ],
+       "JOB_STATISTICIAN": [
+        "Statistician",
+        "Statisticien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m30.secondJobs": "jobs"
+   },
+   "read": "/api/content/proxy/governance/second-jobs",
+   "write": {
+    "path": "/api/content/proxy/governance/second-jobs",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that may be the second person for medicines and codes",
+      "labelFr": "Postes qui peuvent être la seconde personne pour les médicaments et les codes",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PHARMACIST"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
+    "m34.audit.reviewJobs": "jobs"
+   },
+   "read": "/api/audit/proxy/review-settings",
+   "write": {
+    "path": "/api/audit/proxy/review-settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that review exports, holds and retention of the audit record",
+      "labelFr": "Postes qui examinent les exports, les gels et la conservation du journal d’audit",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.emergencyAccess.directorReviews": "values.drv"
    },
    "read": "/api/identity-and-access/workforce/settings",
@@ -3587,7 +3867,24 @@
     "m13.openingStock.approvers",
     "m13.openingStock.maxRows",
     "m13.openingStock.maxFileKb",
-    "m13.openingStock.expiredAllowed"
+    "m13.openingStock.expiredAllowed",
+    "m13.openingStock.sameLineOnce",
+    "m13.secondPerson.stockJobs",
+    "m13.secondPerson.settingsJobs",
+    "m13.secondPerson.problemsJobs",
+    "m13.secondPerson.supplierJobs",
+    "m13.secondPerson.referenceJobs",
+    "m13.counterSale.on",
+    "m13.counterSale.sellers",
+    "m13.counterSale.markers",
+    "m13.counterSale.markSecondPerson",
+    "m13.counterSale.payFirst",
+    "m13.counterSale.nameRequired",
+    "m13.counterSale.maxQuantity",
+    "m13.counterSale.expiryHours",
+    "m13.counterSale.returnsOn",
+    "m13.counterSale.returnDays",
+    "m13.counterSale.returnJobs"
    ],
    "file": "apps/web/components/pharmacy/PharmacySettings.tsx",
    "text": "config/"
@@ -3688,7 +3985,11 @@
   },
   {
    "settings": [
-    "m24.directorStandIns"
+    "m24.directorStandIns",
+    "m33.directorStandIn.namers",
+    "m33.directorStandIn.maxDays",
+    "m33.directorStandIn.decisions",
+    "m33.directorStandIn.secondPerson"
    ],
    "file": "apps/web/components/hr/StandIns.tsx",
    "text": "director-stand-ins"
@@ -3837,6 +4138,18 @@
   "m40.server.memoryLimits": {
    "en": "Set at installation; the server's administrator changes it: MEDICURIA_MEMORY_LIMITS, when the services are started.",
    "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_MEMORY_LIMITS, au démarrage des services."
+  },
+  "m33.signin.factors": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. It counts once the installation works with real patients, after a restart.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HOSPITAL_SIGN_IN_FACTORS. Il compte dès que l’installation travaille avec de vrais patients, après un redémarrage."
+  },
+  "m40.server.errorReceiver": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_ERROR_RECEIVER_DSN, read by the failure watch of the server.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_ERROR_RECEIVER_DSN, lu par la surveillance des pannes du serveur."
+  },
+  "m40.server.nightFreeSpaceGb": {
+   "en": "Set at installation; the server's administrator changes it: MEDICURIA_BACKUP_MIN_FREE_GB. It applies the next night.",
+   "fr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_BACKUP_MIN_FREE_GB. Il s’applique la nuit suivante."
   }
  },
  "safetyWhenOn": [
@@ -3866,6 +4179,7 @@
   "theatre_medicine_allergy_tick",
   "cssd_daily_test_required",
   "cssd_release_needs_second_person",
+  "cssd_failed_biological_test_stops_steriliser",
   "workflowRules.registration.unmerge_second_person",
   "workflowRules.registration.codes_second_person",
   "workflowRules.imaging.archive_second_person",
@@ -3890,6 +4204,7 @@
   "m33.emergencyAccess.pinRecheck",
   "workflowRules.registration.merge_second_person",
   "workflowRules.registration.identity_second_person",
+  "workflowRules.triage.standard_levels_until_confirmed",
   "workflowRules.triage.priority_policy_second_person",
   "workflowRules.triage.first_look_before_call",
   "workflowRules.triage.triage_before_consultation",
@@ -3900,6 +4215,7 @@
   "workflowRules.observation.verification_second_person",
   "workflowRules.observation.alert_second_person",
   "workflowRules.observation.policy_second_person",
+  "workflowRules.observation.standard_limit_second_person",
   "workflowRules.allergy.reconciliation_second_person",
   "workflowRules.medication.reconciliation_second_person",
   "workflowRules.medication.high_alert_second_check",
@@ -3951,6 +4267,10 @@
   "consent_steps_need_second_person",
   "message_texts_need_second_person",
   "suppression_policy_needs_second_person",
+  "disclosure_review_needs_second_person",
+  "partner_needs_second_person",
+  "restore_needs_second_person",
+  "programmes.sharing_second_person_required",
   "cooked_meal_release_people",
   "diet_order_people"
  ]

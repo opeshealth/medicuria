@@ -21,11 +21,13 @@ Opens visits, admits patients, assigns and moves beds, transfers between wards a
 ## How the work goes
 
 - The doctor asks for admission. By default no second person approves it (`workflowRules.encounter.admission_second_person`). When the step is on, nobody approves their own request.
-- The patient is placed in a free, clean bed in one step. A failed reservation is never shown as a bed.
+- The patient is placed in a free, clean bed in one step. A failed reservation is never shown as a bed. While the ward asks for a clean bed before reuse, a free bed still to clean is shown in the lists with these words and cannot be chosen; it can be reserved.
 - Transfers and moves keep their history. By default a person who may both ask for and accept a transfer needs nobody else; otherwise the receiving ward accepts (`workflowRules.encounter.transfer_second_person`).
 - Discharge has a plan, a decision and a leaving time. The bed of an unpaid inpatient is freed once the cashier is paid (`workflowRules.discharge.payment_before_bed_release`, on).
 - Whoever ends a stay sees the work that is still open (laboratory, imaging, nursing tasks, theatre, blood) and chooses for each line: cancel or keep. Leaving never waits for this.
 - At night the ward may let an unpaid patient leave, with a written reason (`discharge_night_release`, on). Billing sees the list.
+- The list of patients who left and the admission and discharge register hold every ended stay: a confirmed outcome, and a bed freed for a discharge or a signed death.
+- The ward's own page and the list of patients waiting for a bed are read again every 30 seconds.
 - A doctor signs a death. There is one signed death for each patient, and a death register.
 - Printed here: discharge summary, and the papers of the ward record.
 
@@ -96,7 +98,8 @@ The ward also keeps its own task rules: when a kind of task is late, who is told
 
 - The hospital enters its wards and beds.
 - Rounds are marked late only once the ward settings are approved.
-- The reason sent with a discharge keeps the first 500 characters of the summary, and the page does not say so. The discharge plan keeps the text.
+- The reason sent with a discharge holds 400 characters; a longer summary ends there with […]. The whole text is in the note of the visit, or in the discharge plan when sent from the phone.
+- Written on 2 January 2027, not yet checked on the demo: the medicines of the ward's discharge plan may hold 4,000 characters (V1700); a round note keeps the six bedside checks as "Not asked" (V1701). Rounds recorded before keep what was stored.
 - No complete stay has been done by the hospital's own staff.
 - Launch test repairs of 28 December 2026, written and not yet checked on the demo: the follow-up date the doctor signs reaches the ward's discharge plan; names on ward pages are also read from the staff names every member of staff may read; the Discharges row buttons no longer wrap; the tile "Discharges to authorise" opens the Discharges list.
 

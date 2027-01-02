@@ -66,6 +66,6 @@ final class StayOpenWorkHttpHandler {
     ClinicalResponse.send(x,200,ContentJson.canonical(work.decide(a,uuid(b.get("commandId")),patient,encounter,choices,now)),rid);
    }catch(DoctorDeskRefused e){problem(x,status(e.code()),e.code(),rid);}
    catch(IllegalArgumentException|NullPointerException e){problem(x,400,"invalid_request",rid);}
-  }catch(RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 }

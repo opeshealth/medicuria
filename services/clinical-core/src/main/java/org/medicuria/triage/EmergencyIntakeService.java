@@ -139,6 +139,8 @@ public final class EmergencyIntakeService {
     }
     requireWay(c,arrivalMode);
     ProvisionalPatientWriter.write(c,actor,registration,now);
+    // Nobody could name this person: reception finds them in the list of provisional identities.
+    if(draft.legalName()==null||draft.legalName().isBlank())ProvisionalPatientWriter.unidentified(c,actor,commandId,patientId,now);
     try(var ins=c.prepareStatement("INSERT INTO m03_emergency_intakes (tenant_id,facility_id,command_id,patient_id,case_id,arrival_mode,request_fingerprint,registered_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)")){
      ins.setObject(1,actor.tenantId());ins.setObject(2,actor.facilityId());ins.setObject(3,commandId);ins.setObject(4,patientId);ins.setObject(5,caseId);
      ins.setString(6,arrivalMode);ins.setBytes(7,fp);ins.setObject(8,actor.actorId());ins.setTimestamp(9,Timestamp.from(now));ins.setQueryTimeout(5);

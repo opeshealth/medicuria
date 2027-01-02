@@ -1,0 +1,19 @@
+{
+ "about": "High-risk vital signs of a published triage tool, offered as critical limits and in force only once a person sent them and another one approved them. A value is critical below lower or above upper, the number itself not. Ages are months of life, the first included, the last not; none: every age, where both sheets give the same number.",
+ "sources": [
+  {"id": "ADULT", "sourceRef": "Standard value: Interagency Integrated Triage Tool, age 12 and over (WHO, ICRC, MSF), 2023", "title": "World Health Organization, International Committee of the Red Cross, Médecins Sans Frontières: Interagency Integrated Triage Tool, age 12 and over (file of December 2023)", "year": "2023", "url": "https://cdn.who.int/media/docs/default-source/integrated-health-services-(ihs)/csy/iitt/iitt_adult.pdf"},
+  {"id": "CHILD", "sourceRef": "Standard value: Interagency Integrated Triage Tool, under 12 years (WHO, ICRC, MSF), 2023", "title": "World Health Organization, International Committee of the Red Cross, Médecins Sans Frontières: Interagency Integrated Triage Tool, under 12 years (file of December 2023)", "year": "2023", "url": "https://cdn.who.int/media/docs/default-source/integrated-health-services-(ihs)/csy/iitt/iitt_pediatric.pdf"}
+ ],
+ "limits": [
+  {"code": "HEART_RATE", "unit": "/min", "lower": "60", "upper": "130", "ageFromMonths": 144, "ageToMonths": 1800, "source": "ADULT"},
+  {"code": "RESPIRATORY_RATE", "unit": "/min", "lower": "10", "upper": "30", "ageFromMonths": 144, "ageToMonths": 1800, "source": "ADULT"},
+  {"code": "HEART_RATE", "unit": "/min", "lower": "90", "upper": "180", "ageFromMonths": 0, "ageToMonths": 12, "source": "CHILD"},
+  {"code": "HEART_RATE", "unit": "/min", "lower": "80", "upper": "160", "ageFromMonths": 12, "ageToMonths": 60, "source": "CHILD"},
+  {"code": "HEART_RATE", "unit": "/min", "lower": "70", "upper": "140", "ageFromMonths": 60, "ageToMonths": 144, "source": "CHILD"},
+  {"code": "RESPIRATORY_RATE", "unit": "/min", "lower": "25", "upper": "50", "ageFromMonths": 0, "ageToMonths": 12, "source": "CHILD"},
+  {"code": "RESPIRATORY_RATE", "unit": "/min", "lower": "20", "upper": "40", "ageFromMonths": 12, "ageToMonths": 60, "source": "CHILD"},
+  {"code": "RESPIRATORY_RATE", "unit": "/min", "lower": "10", "upper": "30", "ageFromMonths": 60, "ageToMonths": 144, "source": "CHILD"},
+  {"code": "BODY_TEMPERATURE", "unit": "°C", "lower": "36", "upper": "39", "ageFromMonths": null, "ageToMonths": null, "source": "ADULT"},
+  {"code": "SPO2", "unit": "%", "lower": "92", "upper": null, "ageFromMonths": null, "ageToMonths": null, "source": "ADULT"}
+ ]
+}

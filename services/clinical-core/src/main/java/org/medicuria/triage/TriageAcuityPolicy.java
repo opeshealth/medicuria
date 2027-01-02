@@ -6,9 +6,12 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * An ACTIVE, reviewed acuity policy for one facility: the closed set of priority labels a clinician may assign, with an optional reassessment
- * interval per label. Nothing in this class encodes a triage scale, label or interval; every value comes from the maker-checker governed store.
+ * interval per label. Nothing in this class encodes a triage scale, label or interval; every value comes from the maker-checker governed store, or from
+ * {@link StandardAcuity} while the hospital has confirmed no list: {@code standard} is then true, and every answer that shows a priority says so.
  */
-public record TriageAcuityPolicy(UUID policyId,int version,List<Label> labels) {
+public record TriageAcuityPolicy(UUID policyId,int version,List<Label> labels,boolean standard) {
+ /** A list the hospital confirmed. */
+ public TriageAcuityPolicy(UUID policyId,int version,List<Label> labels){this(policyId,version,labels,false);}
  public record Label(String code,int rank,String labelEn,String labelFr,Integer reassessAfterSeconds) {}
  public TriageAcuityPolicy {
   if(policyId==null||version<1||labels==null||labels.isEmpty())throw new IllegalArgumentException("acuity policy needs labels");

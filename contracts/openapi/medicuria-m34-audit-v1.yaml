@@ -187,6 +187,21 @@ components:
         departmentMaxAgeHours: {type: integer, minimum: 1, maximum: 720}
         expectedVersion: {type: integer, minimum: 0}
         reason: {type: string, minLength: 5, maxLength: 300}
+    ReviewSettings:
+      type: object
+      additionalProperties: false
+      required: [jobs, version]
+      properties:
+        jobs: {type: string, maxLength: 200}
+        version: {type: integer, minimum: 0}
+    ReviewSettingsChange:
+      type: object
+      additionalProperties: false
+      required: [jobs, expectedVersion, reason]
+      properties:
+        jobs: {type: string, maxLength: 200, description: 'BY_RIGHT, or job codes separated by commas'}
+        expectedVersion: {type: integer, minimum: 0}
+        reason: {type: string, minLength: 5, maxLength: 300}
     SourceHealth:
       type: object
       additionalProperties: false
@@ -471,6 +486,40 @@ paths:
         '200':
           description: The value now in force.
           content: {application/json: {schema: {$ref: '#/components/schemas/ActivitySettings'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/review-settings:
+    get:
+      operationId: readReviewSettings
+      summary: Which jobs review exports, holds and retention
+      description: BY_RIGHT is everybody who holds the right; a list of jobs narrows that (m34.audit.reviewJobs). The person who asked never decides.
+      x-permission: m34:activity_all
+      responses:
+        '200':
+          description: The value in force.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReviewSettings'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: changeReviewSettings
+      summary: Change which jobs review exports, holds and retention
+      description: In force for new requests and written in the audit log. A person who would gain the review by the change is refused. A repeat with the same key changes nothing. Staff sign-in is asked whether anybody holds one of the picked jobs - 422 picked_jobs_without_holder when nobody does, 503 job_holders_unavailable when it cannot be read; nothing is saved then. BY_RIGHT always passes.
+      x-permission: m34:activity_all
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReviewSettingsChange'}}}
+      responses:
+        '200':
+          description: The value now in force.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReviewSettings'}}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

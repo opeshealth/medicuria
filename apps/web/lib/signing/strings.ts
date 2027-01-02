@@ -9,7 +9,7 @@ export const SIGNATURE_REASONS=["SIGNED_IN_ERROR","WRONG_CONTENT","WRONG_PERSON"
 export const STRINGS:Record<Locale,Record<string,string>>={
  en:{
   keys:"Signing keys",keysIntro:"A signing key lets you sign inside Medicuria. Another person must activate it. Without an active key and a current privilege, signing is refused.",
-  notConfigured:"Internal signatures are not configured on this deployment. Use independently issued signature evidence.",
+  notConfigured:"Electronic signatures are not set up in this hospital yet. Use independently issued signature evidence.",
   requestKey:"Request my signing key",noKeys:"No signing key is recorded.",signer:"Signer",mine:"You",status:"Status",validUntil:"Valid until",requested:"Requested",action:"Action",
   activate:"Activate",reject:"Reject",days:"Days of validity (1 to 365)",revoke:"Revoke",reasonLabel:"Reason",choose:"Choose a reason",confirmRevoke:"Revoke permanently",
   REQUESTED:"Waiting for activation",ACTIVE:"Active",REJECTED:"Rejected",REVOKED:"Revoked",EXPIRED:"Expired",
@@ -38,7 +38,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   proposedBy:"Proposed by",otherApproves:"Another person must approve this proposal.",approveSettings:"Approve this version",nobody:"nobody",allowed:"yes",notAllowed:"no",reopenMinutes:"Minutes in which a recorded print can be shown again (1 to 60)",settingsSaved:"The settings are saved and apply now.",
   invalid_signing_settings:"a setting is outside its limits, or countersignatures are required without the internal provider or a privilege.",signer_key_validity_too_long:"the validity is longer than the settings allow.",
   signature_provider_disabled:"the settings of this facility do not allow this kind of signature.",
-  native_signing_not_configured:"internal signatures are not configured on this deployment.",attestation_not_configured:"internal signatures are not configured on this deployment.",native_signing_unavailable:"your signing key could not be opened. Ask for a new one.",
+  native_signing_not_configured:"electronic signatures are not set up in this hospital yet.",attestation_not_configured:"electronic signatures are not set up in this hospital yet.",native_signing_unavailable:"your signing key could not be opened. Ask for a new one.",
   signing_clock_fault:"the clocks of the hospital servers differ. Signing is stopped until this is corrected.",clock_fault:"the clocks of the hospital servers differ. Signing is stopped until this is corrected.",
   signing_attestation_invalid:"your privilege could not be confirmed. Try again.",signing_privilege_missing:"you hold no current privilege that allows this signature.",no_current_privilege:"you hold no current clinical privilege.",
   signer_credential_missing:"you have no active signing key.",signer_credential_exists:"you already have a key or a request.",signer_credential_decided:"this key was already decided or revoked.",
@@ -50,7 +50,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   csrf_denied:"sign in again.",invalid_request:"a value is missing or invalid.",invalid_signing_request:"a value is missing or invalid."},
  fr:{
   keys:"Clés de signature",keysIntro:"Une clé de signature permet de signer dans Medicuria. Une autre personne doit l'activer. Sans clé active ni privilège en cours, la signature est refusée.",
-  notConfigured:"Les signatures internes ne sont pas configurées sur ce déploiement. Utilisez une preuve de signature émise de façon indépendante.",
+  notConfigured:"Les signatures électroniques ne sont pas encore configurées dans cet hôpital. Utilisez une preuve de signature émise de façon indépendante.",
   requestKey:"Demander ma clé de signature",noKeys:"Aucune clé de signature n'est enregistrée.",signer:"Signataire",mine:"Vous",status:"Statut",validUntil:"Valable jusqu'au",requested:"Demandée le",action:"Action",
   activate:"Activer",reject:"Rejeter",days:"Jours de validité (1 à 365)",revoke:"Révoquer",reasonLabel:"Motif",choose:"Choisissez un motif",confirmRevoke:"Révoquer définitivement",
   REQUESTED:"En attente d'activation",ACTIVE:"Active",REJECTED:"Rejeté",REVOKED:"Révoqué",EXPIRED:"Expiré",
@@ -79,7 +79,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   proposedBy:"Proposé par",otherApproves:"Une autre personne doit approuver cette proposition.",approveSettings:"Approuver cette version",nobody:"personne",allowed:"oui",notAllowed:"non",reopenMinutes:"Minutes pendant lesquelles une impression enregistrée peut être réaffichée (1 à 60)",settingsSaved:"Les réglages sont enregistrés et s'appliquent maintenant.",
   invalid_signing_settings:"un réglage dépasse ses limites, ou des contre-signatures sont exigées sans signature interne ou sans privilège.",signer_key_validity_too_long:"la validité dépasse celle que permettent les réglages.",
   signature_provider_disabled:"les réglages de cet établissement n'autorisent pas ce type de signature.",
-  native_signing_not_configured:"les signatures internes ne sont pas configurées sur ce déploiement.",attestation_not_configured:"les signatures internes ne sont pas configurées sur ce déploiement.",native_signing_unavailable:"votre clé de signature n'a pas pu être ouverte. Demandez-en une nouvelle.",
+  native_signing_not_configured:"les signatures électroniques ne sont pas encore configurées dans cet hôpital.",attestation_not_configured:"les signatures électroniques ne sont pas encore configurées dans cet hôpital.",native_signing_unavailable:"votre clé de signature n'a pas pu être ouverte. Demandez-en une nouvelle.",
   signing_clock_fault:"les horloges des serveurs de l'hôpital diffèrent. La signature est arrêtée jusqu'à la correction.",clock_fault:"les horloges des serveurs de l'hôpital diffèrent. La signature est arrêtée jusqu'à la correction.",
   signing_attestation_invalid:"votre privilège n'a pas pu être confirmé. Réessayez.",signing_privilege_missing:"vous n'avez aucun privilège en cours qui permette cette signature.",no_current_privilege:"vous n'avez aucun privilège clinique en cours.",
   signer_credential_missing:"vous n'avez pas de clé de signature active.",signer_credential_exists:"vous avez déjà une clé ou une demande.",signer_credential_decided:"cette clé a déjà été traitée ou révoquée.",

@@ -86,6 +86,7 @@ ReceptionArrivalChargesPgTest
 StockLifecyclePgTest
 PriceListPgTest
 ArchivePgTest
+FormerPaymentPgTest
 CancelledServicesPgTest
 PrescriptionChargesPgTest
 ServicePaymentsPgTest
@@ -106,3 +107,9 @@ SwitchOffSecondPersonPgTest
 PaymentOverBillsPgTest
 DepartmentStockPgTest
 OpeningStockPgTest
+MoneyAtTheSameTimePgTest
+MoneySafetyPgTest
+FolioPgTest
+CounterSalePgTest
+DecisionJobsPgTest
+MedicineSupplyRelayPgTest

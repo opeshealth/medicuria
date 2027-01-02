@@ -79,6 +79,13 @@ printf '%s\n' "$jobs" | while IFS='|' read -r key sub; do
   grep -v "^$key|" "$PERSONAS" > "$PERSONAS.tmp"; cat "$PERSONAS.tmp" > "$PERSONAS"; rm -f "$PERSONAS.tmp"
   echo "job account retired: $key"
 done
+# Which job each job account stands for (job-access.catalog beside the list of job accounts): key|JOB_CODE, read by the issuer for the claim
+# medicuria_jobs. The head and the colleague hold the same job. The reviewers and the accounts outside a job are not in it.
+if [ -f "$(dirname "$CAT")/job-access.catalog" ]; then
+  awk -F'|' 'NR==FNR{if($0!~/^#/&&$2!="")code[$1]=$2;next}{k=$1;if(!(k in code))sub(/2$/,"",k);if(k in code)print $1"|"code[k]}' \
+    "$(dirname "$CAT")/job-access.catalog" "$PERSONAS" > "$OUT/issuer/persona_jobs.txt"
+  chmod 644 "$OUT/issuer/persona_jobs.txt"
+fi
 # One grant is one account. The clinical service refuses a longer list when it starts (SyntheticRoster.parse); tests/job_accounts.test.mjs keeps the two equal.
 CLINICAL_GRANTS_MAX=400
 [ "$(grep -c '^grant\.[0-9]*\.actor=' "$ROSTER")" -le "$CLINICAL_GRANTS_MAX" ] || { echo "job accounts: the clinical roster holds more than $CLINICAL_GRANTS_MAX grants" >&2; exit 1; }

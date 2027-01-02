@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.api.DecisionJobs;
 import org.medicuria.operations.api.DirectorDays;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
@@ -72,7 +73,8 @@ public final class BillingAdmission {
    if(!(Boolean)g[2]||(Long)g[0]!=revision.longValue()||!current.containsAll(candidate.permissions()))throw new WorkflowViolation("workforce_grant_not_current");
    Instant now=Instant.now();
    if(now.isBefore((Instant)g[3])||!now.isBefore((Instant)g[4])||!now.isBefore((Instant)g[5]))throw new WorkflowViolation("workforce_shift_inactive");
-   return today==null?candidate:DirectorDays.today(today,candidate,current,jdbc);
+   // The decisions about money then follow the jobs the hospital picked (M19 money_back_decision_jobs and the three beside it).
+   return DecisionJobs.apply(today==null?candidate:DirectorDays.today(today,candidate,current,jdbc),jdbc);
   }));
  }
 }

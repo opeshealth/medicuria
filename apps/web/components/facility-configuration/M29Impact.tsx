@@ -15,6 +15,7 @@ import {Badge,ConfirmDialog,Panel,StateMessage,TabList,TabPanel} from "../dashbo
 import {stateWord} from "../reliability/state-words";
 import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
 import {AREA,fieldWord,fill,isId,type Locale} from "./text";
+import {OPEN_RECORD} from "../identity-and-access/admin-it/OlderForms";
 import {DetailPanel} from "../ui/DetailPanel";
 import styles from "./facility-configuration.module.css";
 
@@ -63,6 +64,15 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
  const queue=items.filter(i=>REVIEWABLE.has(i.status));
  const inTab=(key:Tab)=>queue.filter(i=>TABS[key].includes(i.status));
  const chosen=queue.find(i=>i.id===selected);
+ // The drawn register asks for one change: its tab is shown and it opens in front of the list.
+ useEffect(()=>{
+  const open=(e:Event)=>{
+   const item=items.find(i=>i.id===(e as CustomEvent<string>).detail),of=item&&(Object.keys(TABS) as Tab[]).find(k=>TABS[k].includes(item.status));
+   if(!item||!of)return;
+   e.preventDefault();setTab(of);setNotice(null);setSelected(item.id);
+  };
+  window.addEventListener(OPEN_RECORD,open);return ()=>window.removeEventListener(OPEN_RECORD,open);
+ },[items]);
  const title=(i:Item)=>String(i.fields.title||stateWord(locale,i.recordType));
  const decide=async()=>{
   if(!impact||!pending)return;

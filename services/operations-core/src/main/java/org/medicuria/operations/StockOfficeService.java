@@ -337,7 +337,7 @@ public final class StockOfficeService {
     page.sql("sku,title,lot,fromBin,toBin,referenceCode", "SELECT t.transfer_id::text AS \"transferId\"," + recordNo("t", "transfer_id") + "COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
     + "t.from_bin AS \"fromBin\",t.to_bin AS \"toBin\",t.quantity,t.reference_code AS \"referenceCode\","
     + "t.state,t.dispatched_by::text AS \"dispatchedBy\",t.dispatched_at::text AS \"dispatchedAt\","
-    + "t.received_by::text AS \"receivedBy\",t.received_at::text AS \"receivedAt\","
+    + "t.received_by::text AS \"receivedBy\",t.received_at::text AS \"receivedAt\",t.received_quantity AS \"receivedQuantity\",t.receive_note AS \"receiveNote\","
     + "t.transferred_at::text AS \"transferredAt\" FROM medicuria_operations.stock_transfers t"
     + " JOIN medicuria_operations.items i ON i.cell_id=t.cell_id AND i.facility_id=t.facility_id AND i.id=t.item_id"
     + " WHERE t.cell_id=? AND t.facility_id=? ORDER BY t.transferred_at DESC,t.transfer_id"), page.args(a.cell(), a.facility())));
@@ -463,13 +463,13 @@ public final class StockOfficeService {
   return store.scoped(a, () -> {
    var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
-   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a, coldChanges(a));
+   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a);
    UUID id = UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_temperature_readings (reading_id,cell_id,facility_id,"
      + "unit_code,temperature_c,freezer,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?)",
      id, a.cell(), a.facility(), unit, r.temperatureCelsius(), r.freezer(), a.actor(), r.commandId());
    audit(a, "M22", null, "TEMPERATURE_RECORDED", r.commandId(), "temp|" + id);
-   return temperatureView(id, a, coldChanges(a));
+   return temperatureView(id, a);
   });
  }
  /** Every change of the cold chain limits in this hospital, oldest first. */
@@ -480,7 +480,7 @@ public final class StockOfficeService {
     a.cell(), a.facility());
  }
  /** The limit that was in force when a reading was taken, so that a later change neither hides an old alarm nor makes a new one. */
- private long coldLimit(OperationWorkflow.Actor a, List<Map<String, Object>> changes, String key, java.sql.Timestamp at) {
+ private long coldLimit(OperationWorkflow.Actor a, List<Map<String, Object>> changes, String key, java.sql.Timestamp at, Map<String, Long> inForce) {
   Long limit = null;
   for (var c : changes) {
    if (!key.equals(c.get("setting_key"))) continue;
@@ -491,17 +491,21 @@ public final class StockOfficeService {
     break;
    }
   }
-  return limit != null ? limit : FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", key);
+  return limit != null ? limit : inForce.computeIfAbsent(key, k -> FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", k));
  }
- private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a, List<Map<String, Object>> changes) {
-  Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(
-    "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
-    + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",recorded_at AS taken"
-    + " FROM medicuria_operations.stock_temperature_readings WHERE reading_id=?", id));
+ private static final String TEMPERATURE = "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
+   + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",recorded_at AS taken"
+   + " FROM medicuria_operations.stock_temperature_readings";
+ private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a) {
+  return temperatureView(jdbc.queryForMap(TEMPERATURE + " WHERE reading_id=?", id), a, coldChanges(a), new HashMap<>());
+ }
+ /** One reading with its result. inForce keeps the limits of today for the other readings of the same list. */
+ private Map<String, Object> temperatureView(Map<String, Object> read, OperationWorkflow.Actor a, List<Map<String, Object>> changes, Map<String, Long> inForce) {
+  Map<String, Object> row = new LinkedHashMap<>(read);
   var taken = (java.sql.Timestamp) row.remove("taken");
-  long min = coldLimit(a, changes, "cold_chain_min_celsius", taken);
-  long max = coldLimit(a, changes, "cold_chain_max_celsius", taken);
-  long frz = coldLimit(a, changes, "cold_chain_freezer_celsius", taken);
+  long min = coldLimit(a, changes, "cold_chain_min_celsius", taken, inForce);
+  long max = coldLimit(a, changes, "cold_chain_max_celsius", taken, inForce);
+  long frz = coldLimit(a, changes, "cold_chain_freezer_celsius", taken, inForce);
   BigDecimal t = new BigDecimal(String.valueOf(row.get("temperatureCelsius")));
   boolean ok = Boolean.TRUE.equals(row.get("freezer")) ? t.compareTo(BigDecimal.valueOf(frz)) <= 0
     : t.compareTo(BigDecimal.valueOf(min)) >= 0 && t.compareTo(BigDecimal.valueOf(max)) <= 0;
@@ -512,11 +516,12 @@ public final class StockOfficeService {
  public List<Map<String, Object>> temperatures(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> {
-   var ids = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
-     + " WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
+   // One read for the whole list, not one for each reading and three more for its limits.
+   var readings = jdbc.queryForList(TEMPERATURE + " WHERE cell_id=? AND facility_id=? ORDER BY stock_temperature_readings.recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
    List<Map<String, Object>> out = new ArrayList<>();
    var changes = coldChanges(a);
-   for (var r : ids) out.add(temperatureView((UUID) r.get("reading_id"), a, changes));
+   Map<String, Long> inForce = new HashMap<>();
+   for (var r : readings) out.add(temperatureView(r, a, changes, inForce));
    return out;
   });
  }
@@ -1631,7 +1636,7 @@ public final class StockOfficeService {
   String note=r.decisionNote()==null||r.decisionNote().isBlank()?null:r.decisionNote().strip();
   if(note!=null&&note.length()>500)throw new WorkflowViolation("invalid_intake_decision");
   return store.scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT stock_item_id,lot_code,bin_code,quantity,state,received_by,release_command_id,receipt_id,line_no "
+   var rows=jdbc.queryForList("SELECT stock_item_id,lot_code,bin_code,quantity,state,received_by,release_command_id,receipt_id,line_no,cost_counted "
     +"FROM medicuria_operations.stock_intake_holds WHERE hold_id=? FOR UPDATE",holdId);
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    var h=rows.getFirst();
@@ -1647,11 +1652,23 @@ public final class StockOfficeService {
    if(confirms)ShortDatedDelivery.release(ShortDatedDelivery.CONFIRMS,(UUID)line.getFirst().get("short_dated_approved_by"),a.actor());
    UUID item=(UUID)h.get("stock_item_id");String lot=(String)h.get("lot_code"),bin=(String)h.get("bin_code");
    long qty=num(h.get("quantity"));
+   AverageCost.lock(jdbc,a.cell(),a.facility(),item); // before the balance, as a delivery does
    var bal=jdbc.queryForList("SELECT on_hand,held,version FROM medicuria_operations.stock_balances "
     +"WHERE item_id=? AND lot_code=? AND bin_code=? FOR UPDATE",item,lot,bin);
    if(bal.size()!=1)throw new WorkflowViolation("stock_balance_not_found");
    long held=num(bal.getFirst().get("held"));
    if(held<qty)throw new WorkflowViolation("held_quantity_mismatch");
+   // The average cost counts accepted goods only (V1954): a release brings these in, a refusal takes out what an older delivery had already counted.
+   boolean counted=Boolean.TRUE.equals(h.get("cost_counted"));
+   if(release!=counted){
+    var paid=jdbc.queryForMap("SELECT r.quantity_accepted::numeric*l.unit_price_minor AS worth,trim(o.currency) AS currency FROM medicuria_operations.procurement_receipt_lines r "
+     +"JOIN medicuria_operations.procurement_lines l ON l.cell_id=r.cell_id AND l.facility_id=r.facility_id AND l.item_id=r.item_id AND l.line_no=r.line_no "
+     +"LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id "
+     +"WHERE r.cell_id=? AND r.facility_id=? AND r.receipt_id=? AND r.line_no=?",a.cell(),a.facility(),h.get("receipt_id"),h.get("line_no"));
+    java.math.BigDecimal worth=(java.math.BigDecimal)paid.get("worth");
+    if(release)AverageCost.add(jdbc,a.cell(),a.facility(),item,qty,worth,(String)paid.get("currency"));
+    else AverageCost.takeOut(jdbc,a.cell(),a.facility(),item,qty,worth);
+   }
    if(release){
     if(jdbc.update("UPDATE medicuria_operations.stock_balances SET held=held-?,version=version+1 "
      +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",qty,item,lot,bin,num(bal.getFirst().get("version")))!=1)
@@ -1668,8 +1685,8 @@ public final class StockOfficeService {
      UUID.nameUUIDFromBytes((r.commandId()+":REJECT").getBytes(StandardCharsets.UTF_8)),"INTAKE-REJECT-"+holdId,"DECREASE");
    }
    jdbc.update("UPDATE medicuria_operations.stock_intake_holds SET state=?,released_by=?,released_at=clock_timestamp(),"
-    +"decision_note=?,release_command_id=? WHERE hold_id=?",
-    release?"RELEASED":"REJECTED",a.actor(),note,r.commandId(),holdId);
+    +"decision_note=?,release_command_id=?,cost_counted=? WHERE hold_id=?",
+    release?"RELEASED":"REJECTED",a.actor(),note,r.commandId(),release,holdId);
    audit(a,"M22",item,release?"INTAKE_RELEASED":"INTAKE_REJECTED",r.commandId(),"intake|"+holdId+"|"+release);
    if(alone)SecondPerson.audit(jdbc,a,"M22",item,"INTAKE_DECIDED_WITHOUT_SECOND_PERSON",r.commandId(),"intake|"+holdId+"|"+release);
    if(confirms)audit(a,"M22",item,"SHORT_DATED_CONFIRMED",r.commandId(),"short-dated|"+holdId);
@@ -1971,6 +1988,11 @@ public final class StockOfficeService {
    out.put("stockValueMinor",val.get("total")==null?null:num(val.get("total")));
    out.put("stockValueCurrency",num(val.get("currencies"))==1?val.get("currency"):null);
    out.put("stockValueUncostedItems",num(val.get("uncosted")));
+   // Goods on their way between two places are in neither, and still the hospital's: shown beside the value on hand, never lost from sight.
+   var moving=jdbc.queryForMap("SELECT count(*) AS n,round(sum(b.quantity*"+StockOfficeReadsService.COST+") FILTER(WHERE c.currency IS NOT NULL)) AS total FROM medicuria_operations.stock_transfers b"
+    +StockOfficeReadsService.LOT_COST_JOINS+" WHERE b.cell_id=? AND b.facility_id=? AND b.state='IN_TRANSIT'",a.cell(),a.facility());
+   out.put("inTransitTransfers",num(moving.get("n")));
+   out.put("stockValueInTransitMinor",moving.get("total")==null?null:num(moving.get("total")));
    out.put("stockValueByCategory",jdbc.queryForList("WITH s AS("+onHand+") SELECT category,round(sum(worth)) AS \"valueMinor\" FROM s"
     +" WHERE worth IS NOT NULL GROUP BY category ORDER BY 2 DESC,1",a.cell(),a.facility()));
    return out;
@@ -2111,6 +2133,9 @@ public final class StockOfficeService {
      "SELECT d.disposal_id::text AS \"disposalId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,d.lot_code AS lot,"
      +"d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.certificate_ref AS \"certificateRef\","
      +"d.requested_by::text AS \"requestedBy\",d.approved_by::text AS \"approvedBy\",d.completed_by::text AS \"completedBy\","
+     // The witness named on the record of the destruction (stock_office_forms, V900).
+     +"(SELECT f.witness_id::text FROM medicuria_operations.stock_office_forms f WHERE f.cell_id=d.cell_id AND f.facility_id=d.facility_id "
+     +"AND f.form_kind='DESTRUCTION' AND f.subject_id=d.disposal_id ORDER BY f.recorded_at DESC LIMIT 1) AS \"witnessId\","
      +"d.created_at::text AS \"createdAt\" FROM medicuria_operations.stock_disposals d "
      +"JOIN medicuria_operations.items i ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id "
      +"WHERE d.cell_id=? AND d.facility_id=? AND (d.disposal_id::text=? OR d.certificate_ref=?) ORDER BY d.created_at",

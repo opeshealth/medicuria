@@ -43,7 +43,7 @@ class FleetPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_fleet_runtime') THEN CREATE ROLE medicuria_fleet_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_fleet CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql","V003__cell_fence_orders.sql","V004__fence_report_exact_cell.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql","V003__cell_fence_orders.sql","V004__fence_report_exact_cell.sql","V006__m39_second_person_of_installations_is_a_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_fleet_runtime");
@@ -100,6 +100,27 @@ class FleetPgIntegrationTest {
   assertEquals(2L,count("SELECT count(*) FROM medicuria_fleet.provisioning_requests"));
   FleetService.ProvisionRequest bad=new FleetService.ProvisionRequest("req-bad","bad-one","X","eu-west","STANDARD",20,List.of("a-b"),"SHARED_SCHEMA","IN_REGION_ONLY",Map.of("u","1"));
   assertEquals("invalid_provisioning",code(()->fleet.requestTenant(ops,k(),bad)));            // shared storage is not an option
+ }
+ /** V006: one person does both steps only after two people switched the rule off; the stamp never comes from the writer. */
+ @Test void onePersonDecidesOnlyAfterTwoPeopleSwitchedTheRuleOff(){
+  FacilitySettings fs=new FacilitySettings(db);
+  Actor it=new Actor(ops.id(),plane,unit,Set.of(Perm.TENANT_REQUEST,Perm.TENANT_APPROVE,Perm.RELEASE_MANAGE,Perm.CONFIG_MANAGE),Set.of()),director=actor(plane,unit,Set.of(),Perm.CONFIG_APPROVE);
+  Map<String,Object> p=body(ok(fleet.requestTenant(it,k(),prov("alone"))));
+  assertEquals("approver_must_be_independent",code(()->fleet.decideProvisioning(it,k(),id(p),new FleetService.Decision(ver(p),true,null))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_fleet.provisioning_requests SET status='APPROVED',approved_by=requested_by,single_person_allowed=true,version=version+1 WHERE id=?",id(p)));
+  String key="installation_request_needs_second_person";var off=new FacilitySettings.Change(0,0L,"One technician on site");
+  assertEquals("permission_denied",code(()->fs.change(approver,k(),key,off)));
+  assertEquals(202,fs.change(it,k(),key,off).status());
+  assertEquals("second_person_required",code(()->fs.change(it,k(),key,off)));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_fleet.facility_settings"));
+  assertEquals(200,fs.change(director,k(),key,off).status());
+  ok(fleet.decideProvisioning(it,k(),id(p),new FleetService.Decision(ver(p),true,null)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.provisioning_requests WHERE id=? AND single_person_allowed",id(p)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.audit_events WHERE action='APPROVE_WITHOUT_SECOND_PERSON'"));
+  // Switching on takes one person; the history keeps both changes and is permanent.
+  assertEquals(200,fs.change(it,k(),key,new FacilitySettings.Change(1,1L,"A second technician started")).status());
+  assertEquals(2,((List<?>)new SettingHistory(db).list(it,null,null,null,0,50).get("items")).size());
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_fleet.facility_setting_history"));
  }
  @Test void executorFailureCreatesNothingAndRollbackIsRefusedOnceActive(){
   Map<String,Object> p=body(ok(fleet.requestTenant(ops,k(),prov("acme"))));

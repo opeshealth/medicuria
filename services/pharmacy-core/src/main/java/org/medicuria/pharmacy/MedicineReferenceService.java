@@ -101,7 +101,7 @@ public class MedicineReferenceService {
 
  /** Everything waiting for a second person, for the reviewer's list. */
  public Map<String,Object> pending(Actor a){
-  a.require(Perm.READ);
+  people.readsAll(a,SecondPersonService.REFERENCE,Perm.READ);
   return db.scoped(a,()->m(
    "references",db.whole("SELECT reference_id,product_code,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at"),
    "relations",db.whole("SELECT relation_id,kind,product_code,other_code,severity,action,advice,source,proposed_by,proposed_at FROM "+S+"medicine_relations WHERE status='PROPOSED' ORDER BY proposed_at")));
@@ -131,7 +131,7 @@ public class MedicineReferenceService {
 
  /** Another person (or the same one, where the hospital says one is enough) approves or refuses the facts of a medicine. Approval replaces the version in force. A refusal needs a reason. */
  public Reply decideReference(Actor a,UUID key,UUID id,Decide b){
-  a.require(Perm.CONFIG_REVIEW);
+  people.mayDecide(a,SecondPersonService.REFERENCE,Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
   if(!b.approve()&&note==null)throw new Violation("reason_required");
   var ask=people.ask(a,SecondPersonService.REFERENCE);
@@ -169,7 +169,7 @@ public class MedicineReferenceService {
 
  /** Another person (or the same one, where the hospital says one is enough) approves or refuses a relation between two medicines. A refusal needs a reason. */
  public Reply decideRelation(Actor a,UUID key,UUID id,Decide b){
-  a.require(Perm.CONFIG_REVIEW);
+  people.mayDecide(a,SecondPersonService.REFERENCE,Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
   if(!b.approve()&&note==null)throw new Violation("reason_required");
   var ask=people.ask(a,SecondPersonService.REFERENCE);

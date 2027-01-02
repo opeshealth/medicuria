@@ -82,14 +82,17 @@ const discharge: FormWire = {
   ],
   submitLabel: 'Sign the discharge|Signer la sortie',
   async submit({ values, row, key, ctx }) {
-    const { patientId, encounterId } = ids(row), plan = values[2].trim().slice(0, 4000);
+    const { patientId, encounterId } = ids(row), plan = values[2].trim();
+    // Nothing is cut in silence: the plan keeps 4096 characters. The ward's line keeps 400; a longer one ends with […] and its whole text is in the plan.
+    if (plan.length > 4096) refuse(ctx, `The summary is ${plan.length - 4096} characters too long. Shorten it. Nothing was saved.|Le résumé compte ${plan.length - 4096} caractères de trop. Raccourcissez-le. Rien n’a été enregistré.`);
+    const line = (values[0] === 'Transfer' ? join(values[1], plan) : plan).replace(/\s+/g, ' ');
     await told(ctx, () => takeCharge(patientId, encounterId, ctx.userId));
-    await onVisit(ctx, patientId, encounterId, (visit) => [
+    await onVisit(ctx, patientId, encounterId, (visit) => str(visit.stage) !== 'ACTIVE' && line.length > 400 ? refuse(ctx, 'The discharge was already planned: write at most 400 characters here, and the rest in a note of the visit. Nothing was saved.|La sortie était déjà préparée : écrivez ici 400 caractères au plus, et le reste dans une note de la visite. Rien n’a été enregistré.') : [
       ...(str(visit.stage) === 'ACTIVE' ? [['encounter.submit_discharge_plan', { plan }] as [string, Record<string, string>]] : []),
       ...(str(visit.stage) !== 'DISCHARGED' ? [['encounter.authorize_discharge', { authority: say('Treating doctor|Médecin traitant', ctx) }] as [string, Record<string, string>]] : []),
     ], key);
     const one = stepKey(key, 10), two = stepKey(key, 11);
-    const reason = (values[0] === 'Transfer' ? join(values[1], plan) : plan).replace(/\s+/g, ' ').slice(0, 400).padEnd(3, '.');
+    const reason = (line.length > 400 ? `${line.slice(0, 396)} […]` : line).padEnd(3, '.');
     const o = await told(ctx, () => mx.command<Raw>('clinical', 'POST', `clinical/adt/encounters/${seg(encounterId)}/outcome`, { commandId: one, patientId, outcome: LEAVES[values[0]], reason, ...(values[0] === 'Transfer' ? { destination: values[1].trim() } : {}) }, one));
     try { await mx.command('clinical', 'POST', `clinical/adt/outcomes/${seg(str(o.outcomeId))}/confirm`, { commandId: two }, two); } catch (e) {
       if (!(e instanceof ApiError) || (e.status !== 403 && !NOT_YET_FREE.has(codeOf(e)))) throw e;

@@ -124,6 +124,8 @@ public final class ClinicalCaseCore {
         <T> T transaction(Scope scope, Function<Tx,T> action);
         interface Tx {
             State loadLocked();
+            /** The same picture, checked the same way, for a transaction that only reads: readers do not wait for each other, a writer waits for them. Nothing can be saved after it. */
+            default State loadShared(){return loadLocked();}
             /** Save aggregate, linked audit, outbox and idempotency receipt in the SAME database transaction. */
             void saveAtomically(State next,Event event,Receipt receipt);
             /** The connection of this transaction, for a check that must hold until commit; null when the store has none. */

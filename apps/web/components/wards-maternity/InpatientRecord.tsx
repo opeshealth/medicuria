@@ -27,11 +27,16 @@ import {StoredDocuments} from "../document-store/StoredDocuments";
 import {GOES_STRAIGHT,MAIN_ACTIONS,PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tabOfForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
 import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft,type VitalSetResult} from "../../lib/observations/vital-set.mjs";
+import {impossible} from "../../lib/triage-vitals.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
+import {DISCHARGE_PLAN_MAX,tooLong} from "../../lib/clinical/kept-text.mjs";
+import {NOT_ASKED} from "../../lib/nursing/round-checks.mjs";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {nursingCall} from "../../lib/nursing/client";
+import {ASK_AFTER_MS,alertsReached,type SentAlert} from "../../lib/nursing/alert-reached.mjs";
+import {DOCTOR_REPORT_TEXT} from "../nursing/nurse-doctor-report";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -150,13 +155,16 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // V822 plan lines first (fixed command id per open form), then the outcome proposal that another person confirms.
   if(k==="dcplan")return async v=>{
    // The revision read at the first press stays with the command: read again after a lost answer it is a newer one, and the service then refuses the same id.
+   // Nothing is cut: the form refuses an answer longer than its "keep", and the plan made of several answers is measured here before anything is sent.
+   const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n"),over=tooLong(l,tr(l,["Summary of stay and follow-up","Résumé et suivi"]),plan,DISCHARGE_PLAN_MAX);
+   if(over)return over;
    const t=tryOf(v);
    if(t.revision===undefined){
     const cur=await bff<{revision?:number}>("beds","GET","discharge-plan/"+e);
     if(!cur.ok||typeof cur.data?.revision!=="number")return refused(cur.status);
     t.revision=cur.data.revision;}
    const d=await bff("beds","POST","discharge-plan/"+e,{idempotencyKey:t.base,body:{commandId:t.base,expectedRevision:t.revision,plannedDate:/^\d{4}-\d{2}-\d{2}$/.test(v.when??"")?v.when:null,
-    goingTo:(v.type??"").slice(0,120),medicines:(v.meds??"").trim().slice(0,2000),followUp:(v.followup??"").trim().slice(0,1000),awaitedResults:(v.pending??"").trim().slice(0,1000)}});
+    goingTo:v.type??"",medicines:(v.meds??"").trim(),followUp:(v.followup??"").trim(),awaitedResults:(v.pending??"").trim()}});
    if(!d.ok){if(!mayBeSaved({status:d.status,code:d.error}))t.revision=undefined;return unsaved(d);}
    // The visit keeps the plan and the doctor's authority (encounter.discharge.authorize, checked by the server); only then may the outcome be
    //  proposed, which puts the patient under "To authorise" for another person. Each step is skipped when a first try already did it.
@@ -166,7 +174,6 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    // The visit was read just now, so 404 here is the service's quiet refusal of somebody who may not send the plan, not a patient who left.
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
-    const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(t.base,900));
     if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);
     rev=r.revision;stage="DISCHARGE_PLANNED";}
@@ -192,7 +199,9 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const r=await bff("beds","POST","death-confirmations",{idempotencyKey:cmd,body:{commandId:cmd,patientId:p,encounterId:e,identityConfirmed:true,examined:true,noSignsOfLife:true,
     causeDirect:(v.cause??"").replace(/\s+/g," ").trim().slice(0,500),manner:(v.manner??"").toUpperCase(),familyTold:v.family==="1",witnessName:(v.witness??"").replace(/\s+/g," ").trim().slice(0,160),sentToMortuary:v.mortuary==="1",belongingsListed:false}});
    if(!r.ok)return r.status===403?tr(l,["Only a doctor certifies a death. Use Report a death to the doctor.","Seul un médecin constate un décès. Utilisez Signaler un décès au médecin."]):unsaved(r);
-   return propose("DECEASED",x=>(x.time??"")+" · "+(x.cause??""))(v);};
+   // The death is signed from here on: a stay whose outcome is refused must not read as a death that was not saved.
+   const why=await propose("DECEASED",x=>(x.time??"")+" · "+(x.cause??""))(v);
+   return why===null?null:tr(l,["The death is signed. How the stay ended was not recorded: ","Le décès est signé. L’issue du séjour n’a pas été enregistrée : "])+why;};
   if(k==="dcok")return async v=>{
    // The follow-up written in the plan is read before the stay ends, then left for the reception, which books it.
    const [o,dp]=await Promise.all([bff<{outcome?:string;status?:string}>("beds","GET","outcome/"+e),bff<{plan?:{followUp?:string;awaitedResults?:string}|null}>("beds","GET","discharge-plan/"+e)]);
@@ -282,6 +291,10 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(Date.parse(at)>Date.now()+60_000)return tr(l,["The time of the measurement is in the future. Check the date and the time.","L’heure de la mesure est dans le futur. Vérifiez la date et l’heure."]);
    const readings:[string,string,string][]=[["BODY_TEMPERATURE",String(v.temp).replace(",","."),"°C"],["BP_SYSTOLIC",bp[1],"mmHg"],["BP_DIASTOLIC",bp[2],"mmHg"],["HEART_RATE",String(v.hr),"/min"],["RESPIRATORY_RATE",String(v.rr),"/min"],
     [v.air==="On oxygen"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",String(v.spo2).replace(",","."),"%"]];
+   // The one rule of every vital-sign form: a value no living person can have is never sent.
+   const wrong=([["temperature",readings[0][1],["Temperature","Température"]],["systolic",bp[1],["Blood pressure","Tension artérielle"]],["diastolic",bp[2],["Blood pressure","Tension artérielle"]],
+    ["heartRate",readings[3][1],["Pulse","Pouls"]],["respRate",readings[4][1],["Breathing rate","Fréquence respiratoire"]],["spo2",readings[5][1],["SpO2","SpO2"]]] as [string,string,[string,string]][]).find(([key,value])=>impossible(key,value));
+   if(wrong)return tr(l,wrong[2])+" "+wrong[1]+tr(l,[": no living person can have this value. Correct it."," : aucune personne vivante ne peut avoir cette valeur. Corrigez-la."]);
    if(v.air!=="On oxygen"&&v.air!=="In room air")return tr(l,["Say if SpO2 was measured in room air or on oxygen.","Indiquez si la SpO2 a été mesurée à l’air ambiant ou sous oxygène."]);
    const base="/api/clinical/longitudinal/"+p+"/"+e;
    const t=tryOf(v);
@@ -345,13 +358,27 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const open=(Array.isArray(items)?items:[]).filter(x=>x.patientId?.toLowerCase()===p&&!x.resolved&&!x.escalatedAt).sort((a,b)=>String(b.raisedAt??"").localeCompare(String(a.raisedAt??"")))[0];
    t.alert=open?{id:open.alertId,version:open.version}:null;}
    const answered=(r:Response|null)=>{if(r?.ok)return done();const status=r?.status??0;if(!mayBeSaved({status,code:""}))t.alert=undefined;return unsaved({status});};
+   // Taken by the service is not arrived: the form closes only once the message is in an inbox. Pressing again asks again and sends nothing twice.
+   const told=(outcome:"reached"|"kept"|"unread")=>outcome==="reached"?done():DOCTOR_REPORT_TEXT[l][outcome==="kept"?"kept":"unsure"];
    if(t.alert){
+    const sent=t.alert.id;
     const r=await fetch("/api/clinical/observation-governance/alerts/"+encodeURIComponent(t.alert.id)+"/escalate",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:t.base,version:t.alert.version})}).catch(()=>null);
+    if(r?.ok)return told((await alertsReached([sent],async()=>await readOpenAlerts() as SentAlert[]|null)).outcome);
     return answered(r);
    }
    const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":t.base,...csrfHeader()},
-    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"HIGH",locale:l,commandId:t.base})}).catch(()=>null);
+    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"CRITICAL",locale:l,commandId:t.base})}).catch(()=>null);
+   if(r?.ok){
+    let seen=false;
+    for(let n=0;n<=ASK_AFTER_MS.length;n++){
+     if(n)await new Promise(go=>setTimeout(go,ASK_AFTER_MS[n-1]));
+     const x=await fetch("/api/operations/proxy/connectors/M37/reached/"+t.base,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
+     if(x?.status!==200)continue;
+     seen=true;if((await x.json().catch(()=>null) as {reached?:unknown}|null)?.reached===true)return told("reached");
+    }
+    return told(seen?"kept":"unread");
+   }
    return answered(r);};
   // Longitudinal ADT transfer, second step: the receiving person accepts a requested transfer (encounter.accept_transfer; the service
   //  refuses anyone without encounter.transfer.accept, and the person who requested it where the hospital asks for a second person).
@@ -381,13 +408,13 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     :moved.status===403?still("your role may not move patients on this ward.","votre rôle ne permet pas de déplacer des patients dans ce service."):still("the bed service refused the move.","le service des lits a refusé le déplacement.");
    const closed=await postEncounterCommand(p,e,"adt-commands","encounter.record_accepted_transfer",{},rev,uuidV5ish(cmd,904));
    return closed.ok?done():(setN(x=>x+1),tr(l,["The patient has been moved, but the transfer could not be closed. Press Accept again.","Le patient a été déplacé, mais le transfert n’a pas pu être clôturé. Appuyez de nouveau sur Accepter."]));};
-  // M04 ward round (same call as the ward round screen): the drawn form holds the note only, so the six bedside checks go as not done and
-  //  the server's rule (a check not done needs a note of 5+ characters) is met by the note itself. One command id per open form.
+  // M04 ward round (same call as the ward round screen): the drawn form holds the note only, so the six bedside checks go as not asked and
+  //  the server's rule (a check not done or not asked needs a note of 5+ characters) is met by the note itself. One command id per open form.
   if(k==="note")return async v=>{
    const txt=(v.n??"").trim();if(txt.length<5)return tr(l,["Write at least 5 characters.","Écrivez au moins 5 caractères."]);
    if(!stay||stay==="none")return tr(l,["This patient holds no bed, so the round cannot be recorded here.","Ce patient n’occupe aucun lit ; la visite ne peut pas être notée ici."]);
    const r=await bff("beds","POST","rounds/"+stay.wardId.toLowerCase(),{idempotencyKey:cmd,body:{commandId:cmd,bedId:stay.bed.bedId,encounterId:e,roundType:"MULTIDISCIPLINARY",
-    checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
+    ...NOT_ASKED,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
    return r.ok?done():r.error==="bed_occupant_changed"?serverMessage(r.error,l):unsaved(r);};
   // M10 care-plan review: "Goal met" completes a published plan (GOALS_MET); "Continue" or "Change the plan" adds the note as an action, as a
   //  draft change or as a proposed revision that another person approves on the care-plan screen (the service enforces it).
@@ -455,7 +482,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // Free beds of every ward in one list; when they cannot be read, the ward and the typed bed number stay as before. While they are read only
   //  the note is shown: the form stays the same form when they arrive, so what is typed first is kept.
   if(form==="transfer"&&freeBeds===null){s.fields=s.fields.filter(f=>f.name==="note");s.intro=tr(l,["The free beds are being read…","Lecture des lits libres…"]);}
-  else if(form==="transfer"&&Array.isArray(freeBeds)&&freeBeds.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,options:freeBeds},...s.fields.filter(f=>f.name==="note")];
+  else if(form==="transfer"&&freeBeds&&freeBeds!=="failed"&&freeBeds.options.length)s.fields=[{name:"to",label:tr(l,["To ward and bed","Vers le service et le lit"]),type:"select",required:true,...freeBeds},...s.fields.filter(f=>f.name==="note")];
   else if(form==="transfer")s.fields=s.fields.map(f=>f.name==="ward"?{...f,options:(wards??[]).map(w=>[w.wardId,w.name] as [string,string])}:f);
   if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string]),value:read.plans?.length===1?read.plans[0].planId:undefined},...s.fields];
   // What is decided is read in the form itself: the plan to authorise or send back, the transfer to accept.
@@ -549,6 +576,8 @@ const LEFT_LABEL:Record<string,[string,string]>={ABSCONDED:["Left without tellin
  *  adt/outcomes-confirmed/{days} (bed:read). A setting that cannot be read falls back to the install default. */
 function useLeft(on:boolean):StayRead{
  const [rows,setRows]=useState<StayRead>(null);
+ // Read again on the common beat: a stay that was just authorised moves from the first card to this one. A lost answer keeps the rows.
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(k=>k+1),on&&rows!==null);
  useEffect(()=>{
   if(!on)return;let live=true;
   void bff<{leftListDays?:number}>("beds","GET","ward-list-settings").then(s=>{
@@ -556,11 +585,11 @@ function useLeft(on:boolean):StayRead{
   if(!live)return;
   return bff<{items:{patientId:string;encounterId:string;outcome:string;confirmedAt:string}[]}>("beds","GET","outcomes-confirmed/"+d).then(r=>{
    if(!live)return;
-   if(!r.ok){setRows(r.status===401||r.status===403?"denied":"unavailable");return;}
+   if(!r.ok){const why=r.status===401||r.status===403?"denied":"unavailable";setRows(old=>why==="unavailable"&&Array.isArray(old)?old:why);return;}
    setRows(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId))?r.data.items.map(x=>({patientId:x.patientId,encounterId:x.encounterId,label:LEFT_LABEL[x.outcome]??[x.outcome,x.outcome],at:x.confirmedAt??null})):"unavailable");
   });});
   return()=>{live=false;};
- },[on]);
+ },[on,turn]);
  return rows;
 }
 const OUTCOME_LABEL:Record<string,[string,string]>={ABSCONDED:["Left without telling anyone, to confirm","Parti sans prévenir, à confirmer"],TRANSFERRED_OUT:["Sent to another hospital, to confirm","Transféré vers un autre hôpital, à confirmer"],DISCHARGED:["Discharge to authorise","Sortie à autoriser"],LEFT_AGAINST_ADVICE:["Left against advice, to confirm","Sortie contre avis, à confirmer"],DECEASED:["Death, to confirm","Décès, à confirmer"],ADMISSION_CANCELLED:["Admission cancelled, to confirm","Admission annulée, à confirmer"]};
@@ -735,8 +764,9 @@ function useWardChoices(open:boolean):{wardId:string;name:string}[]|null{
 }
 
 /** Every free bed of every ward the person may read, as "ward · bed", for the transfer form; null until read, "failed" when they could not be read. */
-function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[string,string][]|"failed"|null{
- const [v,setV]=useState<[string,string][]|"failed"|null>(null);
+function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):{options:[string,string][];off:string[]}|"failed"|null{
+ const lang=useShellLanguage()[0]==="fr"?"fr":"en";
+ const [v,setV]=useState<{options:[string,string][];off:string[]}|"failed"|null>(null);
  useEffect(()=>{
   setV(null);
   if(!open||!wards)return;
@@ -746,10 +776,13 @@ function useFreeBeds(open:boolean,wards:{wardId:string;name:string}[]|null):[str
    // A ward that could not be read is not passed over in silence: the form then keeps the ward and the typed bed number.
    if(!live)return;
    if(boards.length<wards.length||boards.some(b=>!b)){setV("failed");return;}
-   setV(wards.flatMap((w,i)=>boards[i]!.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId).map(b=>[w.wardId+"|"+b.bed,w.name+" · "+b.bed] as [string,string])));
+   // A bed still to be cleaned is listed, so the ward sees that it is free, and cannot be chosen: the transfer would be refused when it is accepted.
+   const free=wards.flatMap((w,i)=>boards[i]!.filter(b=>b.status==="IN_SERVICE"&&!b.assignmentId).map(b=>({key:w.wardId+"|"+b.bed,name:w.name+" · "+b.bed,dirty:b.waitsForCleaning===true})));
+   free.sort((a,b)=>Number(a.dirty)-Number(b.dirty));
+   setV({options:free.map(x=>[x.key,x.name+(x.dirty?" · "+tr(lang,["not cleaned yet","pas encore nettoyé"]):"")] as [string,string]),off:free.filter(x=>x.dirty).map(x=>x.key)});
   });
   return()=>{live=false;};
- },[open,wards]);
+ },[open,wards,lang]);
  return v;
 }
 
@@ -853,9 +886,9 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     const rows=vitalRows(found,facilityZone());
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="meds"){
-    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean}|null}[]}>("GET","mar/"+p);
+    const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean;enteredInError?:boolean}|null}[]}>("GET","mar/"+p);
     if(!r.ok){return fail(r.status);}
-    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):word(l,DOSE_WORD,d.status),""]);
+    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?.enteredInError?tr(l,["Recorded in error","Enregistrée par erreur"]):d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):word(l,DOSE_WORD,d.status),""]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="move"){
     // Longitudinal ADT summary: the requested destination ward (named from the occupancy read) and whether the receiving side accepted.

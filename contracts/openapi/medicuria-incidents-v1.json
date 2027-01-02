@@ -351,7 +351,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{scope, incidents:[{incidentId, number (integer, unique in the hospital, shown as IN-<number>), category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, ownCloseAllowed (whether the reporter may close the report too: rule incident.close_second_person off), hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention, version, assigneeId, assignedToMe, assignmentNote, closingNote, closedAt, closedById}]}"
+            "description": "{scope, openTotal (scope=unit only: how many reports of the facility are not closed, counted over all of them and not over the returned list), incidents:[{incidentId, number (integer, unique in the hospital, shown as IN-<number>), category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, ownCloseAllowed (whether the reporter may close the report too: rule incident.close_second_person off), hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention, version, assigneeId, assignedToMe, assignmentNote, closingNote, closedAt, closedById}]}"
           },
           "400": {
             "description": "Malformed request or invalid scope/limit"

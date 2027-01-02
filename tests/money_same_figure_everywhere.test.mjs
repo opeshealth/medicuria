@@ -23,7 +23,7 @@ function load(relative){
 }
 /** A piece of a page that is not exported, run as it stands with the names it needs. */
 const piece=(src,start,end,give,out)=>{const a=src.indexOf(start),b=src.indexOf(end,a);assert.ok(a>=0&&b>a,start);return new Function(...Object.keys(give),js(src.slice(a,b))+";return {"+out+"};")(...Object.values(give));};
-const {everyRow}=load("lib/billing-and-cashier/every-row.ts"),{debtOf}=load("lib/billing-and-cashier/debt.ts"),{refundFigures}=load("lib/billing-and-cashier/given-back.ts"),{shareByCategory}=load("lib/billing-and-cashier/categories.ts");
+const {everyRow}=load("lib/billing-and-cashier/every-row.ts"),{debtOf}=load("lib/billing-and-cashier/debt.ts"),{refundTotalsOf}=load("lib/billing-and-cashier/given-back.ts"),{shareByCategory}=load("lib/billing-and-cashier/categories.ts");
 const facts=load("lib/payment-state.ts"),words=load("lib/currency-words.ts");
 const accounts=n=>Array.from({length:n},(_,i)=>({accountId:"a"+i,currency:"XAF",outstandingDebtMinor:10}));
 const paged=(all,fail)=>async({offset,limit})=>offset===fail?{ok:false,status:503}:{ok:true,data:{total:all.length,currency:"XAF",items:all.slice(offset,offset+limit)}};
@@ -45,10 +45,11 @@ test("owed is the whole debt of the accounts that owe, in the reports and on bot
  for(const f of ["components/billing-and-cashier/cx/Reports.tsx","components/dashboards/cashier/FinanceManagerHome.tsx","components/dashboards/cashier/BillingOfficerHome.tsx"])assert.match(read(f),/debtOf\(/,f);
 });
 test("paid back, waiting and refused stand apart, and money that never came is not money given back",()=>{
- const r=(status,amountMinor,more)=>({status,amountMinor,currency:"XAF",reason:"Wrong bill: x",...more});
- const f=refundFigures([r("SETTLED",100),r("SETTLED",30,{reason:"Left"}),r("SETTLED",500,{kind:"NOT_RECEIVED"}),r("REQUESTED",20),r("REJECTED",7),r("APPROVED",9),r("SETTLED",1,{currency:"EUR"})],"XAF");
- assert.deepEqual([f.paidBack,f.waiting,f.refused],[130,20,7]);assert.deepEqual(f.byReason,[["Wrong bill",100],["Left",30]]);
- assert.match(read("components/billing-and-cashier/cx/Reports.tsx"),/useGet<R\[\]>\("deposit-refunds"\)/);
+ // The service adds them up (2 January 2027): every refund of the period, of payments and of deposits; the page only reads the sums.
+ const days={from:"2026-12-01",to:"2026-12-31"},[f,eur]=refundTotalsOf({...days,currencies:[{currency:"XAF",asked:5,paidBackMinor:130,waitingMinor:20,refusedMinor:7,byReason:[{reason:"Wrong bill",amountMinor:100},{reason:"Left",amountMinor:30}]},{currency:"EUR",paidBackMinor:1}]},days);
+ assert.deepEqual([f.paidBack,f.waiting,f.refused,eur.paidBack],[130,20,7,1]);assert.deepEqual(f.byReason,[["Wrong bill",100],["Left",30]]);
+ const java=readFileSync(new URL("../services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java",import.meta.url),"utf8"),sum=java.slice(java.indexOf("refundTotals("),java.indexOf("refundTotals(")+4000);
+ assert.match(sum,/r\.kind IS DISTINCT FROM 'NOT_RECEIVED'/);assert.match(sum,/m19_refunds[\s\S]*UNION ALL[\s\S]*m19_deposit_refunds/);
 });
 test("the patients' ledger shows what a credit note took off the bill",()=>{
  const {patientCredit}=piece(read("components/billing-and-cashier/cx/Books.tsx"),"const patientCredit=","/** What a journal",{numv:v=>Number(v??0)},"patientCredit");

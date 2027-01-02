@@ -99,7 +99,7 @@ test("what a value may be is said in both languages without codes, patterns or f
 });
 test("codes of departments, wards, services and prices are picked from the hospital's own lists, and one that left the list stays",()=>{
  const from=Object.fromEntries([...mine.map(s=>[s.key,s]),...fields.map(([s,f])=>[s.key,f])].filter(([,x])=>x.columnsFrom).map(([k,x])=>[k,x]));
- assert.deepEqual(Object.keys(from).sort(),["cnps_component_codes","director_fee_delivery","director_fee_general_consultation","director_fee_specialist_consultation","m03.reception.appointmentPoints","m12.config.SCHEDULING_RESOURCE","medicine_request_units","reception_stock_unit","staff_id_department_letters","stat_paper_register_wards","tax_component_codes"]);
+ assert.deepEqual(Object.keys(from).sort(),["cnps_component_codes","director_fee_delivery","director_fee_general_consultation","director_fee_specialist_consultation","m03.reception.appointmentPoints","m12.config.SCHEDULING_RESOURCE","medicine_request_units","medicine_stock_units","reception_stock_unit","staff_id_department_letters","stat_paper_register_wards","tax_component_codes","work_order_part_unit"]);
  for(const [k,x] of Object.entries(from)){assert.ok((!x.columnsEn||x.columnsFrom.length<=x.columnsEn.length)&&x.columnsFrom.length<=3,k);
   for(const c of x.columnsFrom.filter(Boolean))assert.ok(c.path.startsWith("/api/")&&c.value,k);
   if(x.rows)assert.equal(listControl(x,"text",v=>v).rows.from,x.columnsFrom,k);}

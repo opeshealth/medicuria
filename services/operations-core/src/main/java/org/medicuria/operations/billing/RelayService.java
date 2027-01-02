@@ -126,8 +126,8 @@ public class RelayService {
  /** The last 200 deliveries, optionally of one state. Needs m19:read. */
  public List<Map<String,Object>> deliveries(OperationWorkflow.Actor a,String state){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT delivery_id AS \"deliveryId\",event_id AS \"eventId\",consumer_id AS \"consumerId\",state,attempts,requeue_count AS \"requeueCount\",fence,next_attempt_at AS \"nextAttemptAt\","+
-   "last_error AS \"lastError\",delivered_at AS \"deliveredAt\",dead_at AS \"deadAt\" FROM medicuria_operations.m19_relay_deliveries WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT (SELECT o.event_type FROM medicuria_operations.m19_outbox o WHERE o.event_id=d.event_id) AS \"eventType\",delivery_id AS \"deliveryId\",event_id AS \"eventId\",consumer_id AS \"consumerId\",state,attempts,requeue_count AS \"requeueCount\",fence,next_attempt_at AS \"nextAttemptAt\","+
+   "last_error AS \"lastError\",delivered_at AS \"deliveredAt\",dead_at AS \"deadAt\" FROM medicuria_operations.m19_relay_deliveries d WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) "+
    "ORDER BY created_at DESC,delivery_id LIMIT 200",a.cell(),a.facility(),state,state));
  }
  /** The last 200 deliveries given up, with the reason. Needs m19:read. */

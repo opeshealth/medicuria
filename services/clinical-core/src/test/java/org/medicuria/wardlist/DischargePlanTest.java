@@ -18,7 +18,8 @@ public final class DischargePlanTest {
   ok("permission_denied".equals(refused(()->DischargePlan.checkRecord(reader,p))),"reader cannot record");
   ok(refused(()->DischargePlan.checkRecord(nurse,p))==null,"nurse records");
   ok("invalid_input".equals(refused(()->DischargePlan.checkRecord(nurse,new DischargePlan.Plan(UUID.randomUUID(),0,null,"x".repeat(121),"","","")))),"going-to bound");
-  ok("invalid_input".equals(refused(()->DischargePlan.checkRecord(nurse,new DischargePlan.Plan(UUID.randomUUID(),0,null,"","x".repeat(2001),"","")))),"medicines bound");
+  ok("invalid_input".equals(refused(()->DischargePlan.checkRecord(nurse,new DischargePlan.Plan(UUID.randomUUID(),0,null,"","x".repeat(4001),"","")))),"medicines bound");
+  ok(refused(()->DischargePlan.checkRecord(nurse,new DischargePlan.Plan(UUID.randomUUID(),0,null,"","x".repeat(4000),"","")))==null,"a long list of medicines is kept whole");
   ok("invalid_input".equals(refused(()->DischargePlan.checkRecord(nurse,new DischargePlan.Plan(null,0,null,"","","","")))),"command id required");
   String e=UUID.randomUUID().toString();
   ok(DischargePlanHttpHandler.handles("/api/v1/clinical/adt/encounters/"+e+"/discharge-plan"),"route");
@@ -29,7 +30,8 @@ public final class DischargePlanTest {
   ok("invalid_input".equals(refused(()->WardRegisterCounts.checkRead(reader,91))),"91 days refused");
   ok("permission_denied".equals(refused(()->WardRegisterCounts.checkRead(nurse,30))),"counts need bed:read");
   String sql=Files.readString(find("services/clinical-core/db/migration/V822__m04_discharge_plan_lines.sql"));
-  ok(sql.contains("<= "+DischargePlan.MAX_GOING_TO)&&sql.contains("<= "+DischargePlan.MAX_MEDICINES)&&sql.contains("<= "+DischargePlan.MAX_FOLLOW_UP),"V822 bounds equal Java");
+  ok(sql.contains("<= "+DischargePlan.MAX_GOING_TO)&&sql.contains("<= "+DischargePlan.MAX_FOLLOW_UP),"V822 bounds equal Java");
+  ok(Files.readString(find("services/clinical-core/db/migration/V1700__m04_discharge_medicines_kept_whole.sql")).contains("length(medicines) <= "+DischargePlan.MAX_MEDICINES),"V1700 bound equals Java");
   ok(sql.contains("FORCE ROW LEVEL SECURITY")&&sql.contains("append-only"),"V822 RLS and append-only");
   System.out.println("DischargePlanTest "+n+" checks passed");
  }

@@ -1,0 +1,262 @@
+[
+ {
+  "key": "lab.validatorJobs",
+  "module": "M11",
+  "labelEn": "Jobs that may validate and release laboratory results",
+  "labelFr": "Postes qui peuvent valider et libérer les résultats de laboratoire",
+  "findEn": "who may validate verify release result jobs validator biologist",
+  "findFr": "qui peut valider vérifier libérer publier résultat postes valideur biologiste",
+  "type": "list",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner order: every decision is a setting, and the validator is picked among the hospital's own jobs. ISO 15189:2022, clause 6.2 (the laboratory names who is authorised to review, release and report results). The default picks no job: the rights, lab.resultReleaseRoles and m08.manager.mayValidate decide as before. With a list, a holder of a picked job validates, releases and attaches outside results, also without lab:verify or lab:release, and receives no other right; lab.resultReleaseRoles no longer applies. The LAB_RESULT_VERIFIER qualification, the second person, the acceptance of an analyser value and m08.manager.mayValidate stay. The jobs of a person come from the sign-in (token claim medicuria_jobs). The list in force and the job used are stamped on each validation, report and reviewed outside result, and the database compares them (clinical V1644). Nobody who may not validate can pick a job that lets them.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Tick the jobs whose holders may validate and release. With nothing ticked, each person's rights decide. A ticked job receives no other right, and the validator's qualification and the second person are still required. A change reaches a person at once; a newly given job counts from their next sign-in. Jobs that nobody in the hospital holds are refused.",
+  "helpFr": "Cochez les postes dont les titulaires peuvent valider et libérer. Sans aucune coche, les droits de chacun décident. Un poste coché ne reçoit aucun autre droit ; la qualification du valideur et la seconde personne restent exigées. Un changement s’applique aussitôt ; un poste nouvellement attribué compte dès la prochaine connexion de la personne. Des postes que personne n’occupe sont refusés.",
+  "allowed": "0 to 40 jobs of the hospital; none = by rights",
+  "allowedFr": "0 à 40 postes de l’hôpital ; aucun = selon les droits",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "validatorJobs",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "validatorJobs",
+      "labelEn": "Jobs that may validate and release",
+      "labelFr": "Postes qui peuvent valider et libérer",
+      "tick": [
+       "JOB_ANAESTHETIST",
+       "JOB_BILLING_OFFICER",
+       "JOB_BIOMEDICAL_TECHNICIAN",
+       "JOB_BLOOD_BANK_SCIENTIST",
+       "JOB_CASHIER",
+       "JOB_DIETITIAN",
+       "JOB_DOCTOR",
+       "JOB_DRIVER",
+       "JOB_FINANCE_MANAGER",
+       "JOB_GATE_ATTENDANT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_HR_OFFICER",
+       "JOB_INSURANCE_OFFICER",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_KITCHEN_STAFF",
+       "JOB_LABORATORY_MANAGER",
+       "JOB_LABORATORY_SCIENTIST",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_RECORDS_OFFICER",
+       "JOB_MORTUARY_ATTENDANT",
+       "JOB_NURSE",
+       "JOB_PAYROLL_OFFICER",
+       "JOB_PHARMACIST",
+       "JOB_PHARMACY_TECHNICIAN",
+       "JOB_PRIVACY_AUDIT_OFFICER",
+       "JOB_PROCUREMENT_OFFICER",
+       "JOB_RADIOGRAPHER",
+       "JOB_RADIOLOGIST",
+       "JOB_RECEPTIONIST",
+       "JOB_SPECIALIST_DOCTOR",
+       "JOB_STATISTICIAN",
+       "JOB_STOREKEEPER",
+       "JOB_SURGEON",
+       "JOB_THEATRE_NURSE",
+       "JOB_TRANSPORT_OFFICER",
+       "JOB_TRIAGE_NURSE",
+       "JOB_WARD_MANAGER"
+      ],
+      "tickOpen": true,
+      "optionLabels": {
+       "JOB_ANAESTHETIST": [
+        "Anaesthetist",
+        "Anesthésiste"
+       ],
+       "JOB_BILLING_OFFICER": [
+        "Billing officer",
+        "Agent de facturation"
+       ],
+       "JOB_BIOMEDICAL_TECHNICIAN": [
+        "Biomedical and facilities technician",
+        "Technicien biomédical et maintenance"
+       ],
+       "JOB_BLOOD_BANK_SCIENTIST": [
+        "Blood bank scientist",
+        "Technicien de banque de sang"
+       ],
+       "JOB_CASHIER": [
+        "Cashier",
+        "Caissier"
+       ],
+       "JOB_DIETITIAN": [
+        "Dietitian",
+        "Diététicien"
+       ],
+       "JOB_DOCTOR": [
+        "Doctor",
+        "Médecin"
+       ],
+       "JOB_DRIVER": [
+        "Driver / ambulance crew",
+        "Chauffeur / équipage d'ambulance"
+       ],
+       "JOB_FINANCE_MANAGER": [
+        "Finance manager",
+        "Responsable financier"
+       ],
+       "JOB_GATE_ATTENDANT": [
+        "Gate attendant",
+        "Agent d'accueil à l'entrée"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l'hôpital"
+       ],
+       "JOB_HR_OFFICER": [
+        "HR officer",
+        "Agent des ressources humaines"
+       ],
+       "JOB_INSURANCE_OFFICER": [
+        "Insurance officer",
+        "Agent des assurances"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_KITCHEN_STAFF": [
+        "Kitchen staff",
+        "Personnel de cuisine"
+       ],
+       "JOB_LABORATORY_MANAGER": [
+        "Laboratory manager",
+        "Responsable du laboratoire"
+       ],
+       "JOB_LABORATORY_SCIENTIST": [
+        "Laboratory scientist",
+        "Technicien de laboratoire"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_RECORDS_OFFICER": [
+        "Medical records officer",
+        "Agent des dossiers médicaux"
+       ],
+       "JOB_MORTUARY_ATTENDANT": [
+        "Mortuary attendant",
+        "Agent de la morgue"
+       ],
+       "JOB_NURSE": [
+        "Nurse",
+        "Infirmier"
+       ],
+       "JOB_PAYROLL_OFFICER": [
+        "Payroll officer",
+        "Agent de paie"
+       ],
+       "JOB_PHARMACIST": [
+        "Pharmacist",
+        "Pharmacien"
+       ],
+       "JOB_PHARMACY_TECHNICIAN": [
+        "Pharmacy technician",
+        "Préparateur en pharmacie"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d'audit"
+       ],
+       "JOB_PROCUREMENT_OFFICER": [
+        "Procurement officer",
+        "Agent des achats"
+       ],
+       "JOB_RADIOGRAPHER": [
+        "Radiographer",
+        "Manipulateur en radiologie"
+       ],
+       "JOB_RADIOLOGIST": [
+        "Radiologist",
+        "Radiologue"
+       ],
+       "JOB_RECEPTIONIST": [
+        "Receptionist",
+        "Réceptionniste"
+       ],
+       "JOB_SPECIALIST_DOCTOR": [
+        "Specialist doctor",
+        "Médecin spécialiste"
+       ],
+       "JOB_STATISTICIAN": [
+        "Statistician",
+        "Statisticien"
+       ],
+       "JOB_STOREKEEPER": [
+        "Storekeeper",
+        "Magasinier"
+       ],
+       "JOB_SURGEON": [
+        "Surgeon",
+        "Chirurgien"
+       ],
+       "JOB_THEATRE_NURSE": [
+        "Theatre nurse",
+        "Infirmier de bloc"
+       ],
+       "JOB_TRANSPORT_OFFICER": [
+        "Transport officer",
+        "Responsable du transport"
+       ],
+       "JOB_TRIAGE_NURSE": [
+        "Triage nurse",
+        "Infirmier de triage"
+       ],
+       "JOB_WARD_MANAGER": [
+        "Ward manager",
+        "Responsable de service"
+       ]
+      },
+      "type": "list",
+      "max": 40,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ }
+]

@@ -2,7 +2,9 @@
  * The usual range of a vital sign for the patient's age, for the "outside the normal range" line of the triage cards. Nothing here is a critical limit
  * and nothing stops a signature by itself.
  *  - 13 years and over: the adult range of the approved drawing; 2 to 12 years: its child range.
- *  - Under 2 years the drawing has no range for blood pressure and pulse, so none is claimed: the card says so, and the hospital can enter its own.
+ *  - Under 2 years the drawing has no range for pulse and blood pressure. The pulse follows the reference card of the WHO Emergency Unit Form (100 to 160 in
+ *    the first year, 90 to 150 from 1 to 3 years). For blood pressure that card gives only a lowest value, so no range is claimed: the triage card says so.
+ *  - All of these are standard values, to be confirmed by the medical director (setting vitalRanges). Sources: the module page of triage.
  *  - Breathing under 5 years: the fast-breathing cut-offs of the WHO IMCI chart booklet (60 a minute under 2 months, 50 from 2 to 11 months, 40 from
  *    12 months to 5 years). Temperature and oxygen saturation keep the drawing's range at every age.
  *  - A range the hospital entered (setting vitalRanges, "SIGN:fromMonths:toMonths:low:high") comes before all of these.
@@ -14,6 +16,7 @@ import {hospitalDay} from "../facility-format.ts";
 const CHILD_FROM=24,ADULT_FROM=156;
 const ADULT={TEMP:[36,37.9],BPS:[100,139],BPD:[60,89],HR:[60,100],RR:[12,20],SPO2:[95,100]};
 const CHILD={TEMP:[36,37.9],BPS:[90,120],BPD:[55,80],HR:[70,120],RR:[18,30],SPO2:[95,100]};
+const INFANT_HR=[100,160],TODDLER_HR=[90,150];
 const SIGN={t:"TEMP",sys:"BPS",dia:"BPD",hr:"HR",rr:"RR",o2:"SPO2"};
 /** Age in whole months at the hospital's date: from the birth date, else from the age in years; null when neither is recorded. */
 export function ageInMonths(who,now=new Date()){
@@ -48,6 +51,7 @@ export function usualRange(id,months,lines=[]){
  if(set)return set;
  if(m>=ADULT_FROM)return ADULT[sign];
  if(sign==="RR"&&m<60)return [m>=CHILD_FROM?CHILD.RR[0]:0,m<2?59:m<12?49:39];
+ if(sign==="HR"&&m<CHILD_FROM)return m<12?INFANT_HR:TODDLER_HR;
  if(m>=CHILD_FROM||sign==="TEMP"||sign==="SPO2")return CHILD[sign];
  return null;
 }

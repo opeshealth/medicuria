@@ -33,16 +33,16 @@ const text={
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",
   firstShown:(n:number)=>"Only the first "+n+" patients of the hospital are shown. Search to find another patient.",firstOnly:(n:number)=>"Only the first "+n+" patients of the hospital are shown, and this list cannot reach the others. Ask the reception to help.",selected:"Selected",
-  encPick:"Select a patient first.",encEmpty:"No open visit for this patient, or the patient is not in your care. A doctor opens the visit first, in the consultation.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
+  encPick:"Select a patient first.",encEmpty:"No open visit for this patient, or the patient is not in your care. A doctor opens the visit first, in the consultation.",encDenied:"Your job does not open the list of visits, or this is not one of your patients.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
-  caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
+  caseEmpty:"None of your patients is in triage now.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
  fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients",fromList:"Ou choisissez dans la liste",limited:"Trop de recherches en peu de temps. Patientez une minute puis réessayez.",short:"Saisissez au moins 2 lettres du nom, un numéro de téléphone ou un numéro de dossier.",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",searching:"Recherche en cours…",found:(n:number)=>n<2?n+" patient dans la liste":n+" patients dans la liste",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",
   firstShown:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés. Faites une recherche pour trouver un autre patient.",firstOnly:(n:number)=>"Seuls les "+n+" premiers patients de l’hôpital sont affichés, et cette liste ne donne pas accès aux autres. Demandez l’aide de la réception.",selected:"Sélection",
-  encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation ouverte pour ce patient, ou patient hors de vos soins. Un médecin ouvre d’abord la consultation.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
+  encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation ouverte pour ce patient, ou patient hors de vos soins. Un médecin ouvre d’abord la consultation.",encDenied:"Votre poste n’ouvre pas la liste des visites, ou ce n’est pas un de vos patients.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
   wardDenied:"Votre rôle ne permet pas de lister les services.",wardFail:"Liste des services indisponible.",wardEmpty:"Aucun service dans votre établissement.",free:"libres",
-  caseEmpty:"Aucun dossier de triage visible dans votre périmètre de soins.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
+  caseEmpty:"Aucun de vos patients n’est au triage en ce moment.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
 } as const;
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
@@ -406,11 +406,11 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
   {note&&<p className={css.note} role="status">{t[note]}</p>}</div>;
 }
 
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;/** Free, and nobody can be placed in it before it is clean. */waitsForCleaning?:boolean};
 /** Free, in-service beds of the chosen ward (bed board route). */
 export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:string;value:string;onChange:(bedId:string)=>void;lang?:PickerLocale}){
  const [result,setResult]=useState<{ward:string;rows:BedRow[];note:string;ready:boolean}>({ward:"",rows:[],note:"",ready:false});
- const copy=lang==="fr"?{label:"Lit",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",selected:"Selected",pick:"Select a ward first.",empty:"No free bed in this ward.",fail:"Bed list unavailable."};
+ const copy=lang==="fr"?{label:"Lit",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",dirty:" · pas encore nettoyé",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",selected:"Selected",pick:"Select a ward first.",empty:"No free bed in this ward.",dirty:" · not cleaned yet",fail:"Bed list unavailable."};
  useEffect(()=>{
   let live=true;
   setResult({ward,rows:[],note:ward?"":copy.pick,ready:false});
@@ -434,7 +434,7 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
  const current=result.ward===ward;
  const rows=current?result.rows:[];
  const note=current?result.note:(ward?"":copy.pick);
- return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}><span><BedMark/>{copy.label}</span><select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed+(bed.waitsForCleaning?copy.dirty:"")}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};

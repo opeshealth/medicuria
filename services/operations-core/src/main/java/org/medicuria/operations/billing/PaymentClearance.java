@@ -17,8 +17,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public class PaymentClearance {
  private static final Set<String> CLEARED=Set.of("PAID","INSURED","CREDIT","EXEMPT");
  private static final String T="medicuria_operations.";
- /** Cash taken in an open drawer, a gateway-confirmed payment and an independently verified transfer are confirmed funds. */
- private static final String VERIFIED="(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM "+T+"m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id))";
+ /** Payment row {@code p} and its tender {@code t}: cash taken in an open drawer, a gateway-confirmed payment and an independently verified transfer are confirmed funds. */
+ static final String VERIFIED="(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM "+T+"m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id))";
  private static final String COVERAGE_SQL="SELECT coverage_id AS \"coverageId\",account_id AS \"accountId\",kind,limit_minor AS \"limitMinor\",basis_ref AS \"basisRef\",valid_until AS \"validUntil\",status,requested_by AS \"requestedBy\","+
   "requested_at AS \"requestedAt\",decided_by AS \"decidedBy\",decided_at AS \"decidedAt\",decision_note AS \"decisionNote\",revoke_reason AS \"revokeReason\",version FROM "+T+"m19_coverages ";
  private final BillingCore core;
@@ -62,7 +62,7 @@ public class PaymentClearance {
    "WHERE p.cell_id=a.cell_id AND p.facility_id=a.facility_id AND i.account_id=a.account_id AND p.status<>'FAILED') q) f "+
    "CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amount_minor) FILTER(WHERE q.ok),0) AS applied,COALESCE(sum(q.amount_minor) FILTER(WHERE NOT q.ok),0) AS applied_unverified FROM (SELECT x.amount_minor,"+DepositService.VERIFIED+" AS ok "+
    "FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
-   "WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) q) g "+
+   "WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND "+DepositService.LIVE+") q) g "+
    "LEFT JOIN "+T+"m19_coverages k ON k.cell_id=a.cell_id AND k.facility_id=a.facility_id AND k.account_id=a.account_id AND k.status='APPROVED' AND k.valid_until>clock_timestamp() "+
    "WHERE a.cell_id=? AND a.facility_id=? AND a.account_id=?",a.cell(),a.facility(),account);
   }catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
@@ -86,7 +86,7 @@ public class PaymentClearance {
    "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
    "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+") "+
    "AND NOT EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
-   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
+   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND "+DepositService.LIVE+" AND NOT "+DepositService.VERIFIED+") "+
    "FROM "+T+"m19_invoices i CROSS JOIN LATERAL (SELECT COALESCE(sum(q.amt),0) AS insured FROM (SELECT max(l.amount_minor) AS amt FROM "+T+"m19_payer_allocations l "+
    "WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id AND l.invoice_id=i.invoice_id AND (l.status='SETTLED' OR (l.status='ALLOCATED' AND l.claim_ref IS NOT NULL)) "+
    "GROUP BY COALESCE(l.claim_ref,l.allocation_id::text)) q) s WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
@@ -131,15 +131,16 @@ public class PaymentClearance {
   return open!=null&&open==0;
  }
 
- /** Whether a transfer, a mobile payment or an advance on this bill still waits for its check. Used when services wait for that check. Call inside the scoped transaction. */
+ /** Whether a transfer, a mobile payment or an advance on the bill {@code i} still waits for its check. */
+ static final String UNCHECKED_MONEY="(EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
+  "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+" "+
+  // A payment taken off the bill (not received, or given back) no longer waits for a check.
+  "AND p.amount_minor>COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status='SETTLED'),0)) "+
+  "OR EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+  "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND "+DepositService.LIVE+" AND NOT "+DepositService.VERIFIED+"))";
+ /** {@link #UNCHECKED_MONEY} of one bill. Used when services wait for that check. Call inside the scoped transaction. */
  boolean uncheckedMoney(OperationWorkflow.Actor a,UUID invoice){
-  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
-   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+" "+
-   // A payment taken off the bill (not received, or given back) no longer waits for a check.
-   "AND p.amount_minor>COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status='SETTLED'),0)) "+
-   "OR EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
-   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
-   "FROM "+T+"m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT "+UNCHECKED_MONEY+" FROM "+T+"m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
  }
 
  // ------------------------------------------------------------------ reads

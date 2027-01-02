@@ -80,4 +80,6 @@ test("the server's own nightly backup is shown as it is known, and unknown stays
  for(const word of ["UNKNOWN","NONE","FOUND"])assert.ok(java.includes(`"${word}"`)&&page.includes(`"${word}"`),word);
  for(const word of ["OK","FAILED","NONE","NOT_WANTED"])assert.ok(page.includes(`copy==="${word}"`),word);
  assert.match(page,/Not known: the platform cannot read its folder/);assert.match(page,/Outside copy: not known/);
+ // A failed night is shown at once, also while an earlier good one is still recent, and a backup nobody can see is not called unwatched.
+ assert.ok(java.includes('"lastResult"')&&page.includes('n.lastResult==="FAILED"'));assert.match(page,/La dernière a échoué/);assert.match(page,/A notice is sent each day until the platform can see it/);
 });

@@ -2,11 +2,11 @@
  * Words, tiles, lists and buttons shown by more than one page of the director. What only one page uses is in that page's file.
  */
 import {exportCsv} from "../../hr/people/lists";
-import {CalendarRange,Check,Clock,Download,Eye,MessageCircleQuestion,Search,SquareArrowOutUpRight,X,type LucideIcon} from "lucide-react";
+import {CalendarRange,Check,Clock,Download,Eye,MessageCircleQuestion,Printer,Search,SquareArrowOutUpRight,X,type LucideIcon} from "lucide-react";
 import type {ReactNode} from "react";
 import Link from "next/link";
 import {StateMessage} from "../../dashboards/kit";
-import {Btn,NotConnected,Pill,type Kpi} from "../../dashboards/dw/dw";
+import {Btn,DocTable,NotConnected,Pill,type Kpi} from "../../dashboards/dw/dw";
 import {PageMore,type MoreItem} from "../../dashboards/doctor/PageMore";
 import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
 import {whatOf} from "../../../lib/audit/activity";
@@ -16,6 +16,7 @@ import {INCIDENT_SEVERITIES,incidentNo} from "../../../lib/nursing/incidents";
 import {departmentName} from "../../../lib/service-names";
 import {knownLeave,leaveWords} from "../../../lib/hr/leave-words";
 import {showMoney} from "../../../lib/hr/client";
+import {enumLabel} from "../../../lib/hr/i18n";
 import {showTime} from "../../../lib/facility-profile";
 import {displayValue,noteWords,statusLabel} from "../../../lib/statistics/table.mjs";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
@@ -27,7 +28,7 @@ import type {DirectorData} from "./data";
 
 /** The words, lists, tiles and buttons that more than one page shows. */
 export function directorPieces(w:DirectorData){
- const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents}=w;
+ const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents,doc,setDlg}=w;
  const amt=(v:unknown,cur:unknown)=>moneyOf(v,cur,L==="fr"?"fr":"en");
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature")
   :st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
@@ -41,16 +42,24 @@ export function directorPieces(w:DirectorData){
   POSTS:["Posts","Postes"],OFFER:["Offer of employment","Proposition d’embauche"],HEADCOUNT:["Headcount","Effectif"],
   STAFF_START:["Start of work","Prise de service"],STAFF_SUSPENSION:["Suspension","Suspension"],STAFF_RETURN:["Return from suspension","Retour de suspension"],STAFF_TRANSFER:["Transfer","Mutation"],STAFF_LEAVING:["End of employment","Fin d’emploi"],STAFF_REHIRE:["Rehire","Réembauche"],
   DEPOSIT_REFUND:["Deposit refund","Remboursement d’acompte"],LEAVE:["Leave","Congé"],PAYROLL_RUN:["Payroll","Paie"],
-  PAYROLL_HELD_PAY:["Pay of an approver","Paie d’un approbateur"]};
+  PAYROLL_HELD_PAY:["Pay of an approver","Paie d’un approbateur"],PAY_CHANGE:["Pay change","Changement de paie"],
+  PAY_ADVANCE:["Advance or deduction","Avance ou retenue"],FINAL_SETTLEMENT:["Final settlement","Solde de tout compte"],PAY_GRADE:["Salary grade","Échelon de salaire"],
+  GRADE_ASSIGNMENT:["Grade of a person","Échelon d’une personne"],BANK_LAYOUT:["Bank file format","Format du fichier bancaire"],
+  ALLOWANCE_TYPE:["Allowance","Indemnité"],OVERTIME_RATE:["Overtime rate","Taux d’heures supplémentaires"]};
+ const ADVANCES:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],
+  UNION_DUES:["Union dues","Cotisation syndicale"],LOAN:["Loan","Prêt"]};
+ /** HR names a pay change or an advance by its code, before the person: "BONUS · Name". */
+ const paySubject=(kind:unknown,rest:string)=>rest.replace(/^([A-Z_]+) · /,(whole,code:string)=>{
+  const word=kind==="PAY_CHANGE"?enumLabel(L,"adj",code):kind==="PAY_ADVANCE"&&ADVANCES[code]?tr(ADVANCES[code][0],ADVANCES[code][1]):"";return word?word+" · ":whole;});
  const kindWord=(x:DRow)=>{const w=KINDS[String(x.kind??"")];return w?tr(w[0],w[1]):x.kind?whatOf(String(x.kind),L):"";};
  /** The services put an English word before the subject; the kind of request is the same word in both languages. */
- const PREFIX=/^(?:Discount|Deposit refund|Payment refund|Invoice cancellation|Correction|Supplier bill|Credit|Fee exemption|Price|Start of work|Suspension|Return from suspension|Transfer|End of employment|Rehire): (.*)$/s;
+ const PREFIX=/^(?:Discount|Deposit refund|Payment refund|Invoice cancellation|Correction|Supplier bill|Credit|Fee exemption|Price|Start of work|Suspension|Return from suspension|Transfer|End of employment|Rehire|Pay change|Advance or deduction|Final settlement|Salary grade|Grade of a person|Bank file format|Allowance|Overtime rate): (.*)$/s;
  /** A purchase is stored as "Requisition: <item>": the first word is the service's and is said in the reader's language, the item stays as written. */
  const buyTitle=(v:unknown)=>String(v??"").replace(/^Requisition: /,()=>tr("Requisition: ","Demande d’achat : "));
  const apTitle=(x:DRow)=>{
   const text=String(x.title??x.summary??""),stock=/^Stock request (\S+) \((.+)\)$/.exec(text),pay=/^Payroll run (\S+)$/.exec(text),held=/^Held pay (\S+)$/.exec(text);
   const named=PREFIX.exec(text),leave=/^([A-Z_]+) (\d{4}-\d\d-\d\d) – (\d{4}-\d\d-\d\d)$/.exec(text);
-  if(named)return kindWord(x)+tr(": "," : ")+(String(x.kind).startsWith("STAFF_")?named[1].replace(/\d{4}-\d\d-\d\d$/,d=>dmy(d)):named[1]);
+  if(named)return kindWord(x)+tr(": "," : ")+(String(x.kind).startsWith("STAFF_")||x.kind==="FINAL_SETTLEMENT"?named[1].replace(/\d{4}-\d\d-\d\d$/,d=>dmy(d)):paySubject(x.kind,named[1]));
   if(leave)return (knownLeave(leave[1])?"":tr("Leave ","Congé "))+leaveWords(leave[1],L)+" · "+dmy(leave[2])+" – "+dmy(leave[3]);
   return stock?tr("Stock request ","Demande de stock ")+stock[1]+" · "+(departmentName(stock[2],L)??stock[2])
    :pay?tr("Payroll ","Paie ")+pay[1]:held?tr("Pay of an approver, payroll ","Paie d’un approbateur, paie ")+held[1]:buyTitle(text)||kindWord(x);};
@@ -80,6 +89,9 @@ export function directorPieces(w:DirectorData){
   onClick:()=>setShowPeriod(s=>!s)};
  const exportList=(name:string,head:string[],rows:string[][])=><Btn icon={Download} label={tr("Export","Exporter")} disabled={!rows.length}
   onClick={()=>exportCsv(name,[head,...rows])}/>;
+ /** "Print list": the lines of one list as they are shown, through the one print preview. An open side panel closes first, so that the preview is not under it. */
+ const printList=(title:string,head:string[],rows:ReactNode[][],covers?:string,label=tr("Print list","Imprimer la liste"))=><Btn icon={Printer} label={label} disabled={!rows.length}
+  onClick={()=>{setDlg(null);doc(title,<DocTable head={head} rows={rows}/>,covers);}}/>;
  /* The drawn list bar ("Search this list", "Sort: As listed / By name", count) over rows already read; one state per list. */
  const listBar=(id:string,shown:number,total:number)=><div className="cx-bar fil">
   <label className="cx-search"><Search aria-hidden="true"/>
@@ -150,7 +162,7 @@ export function directorPieces(w:DirectorData){
  const one=key&&Array.isArray(incidents)?incidents.find(i=>i.incidentId===key):null;
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
  return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,buyTitle,
-  askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
+  askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,printList,listBar,sv,areaState,kpi,shown,retryBar,
   waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,stockShort,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }
 export type DirectorPieces=ReturnType<typeof directorPieces>;

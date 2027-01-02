@@ -1,9 +1,9 @@
 /**
  * Answers to triage commands: not stored, JSON only, limited in bytes, and dropped when the patient changed meanwhile.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {triageClient}=require('../dist');const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
+const {triageClient}=require('./from-source.cjs');const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={patientId:U(2),caseId:U(3),expectedRevision:1};const ID=U(4);
 const reply=(json,headers={},status=200)=>({status,headers:{get:name=>name in headers?headers[name]:name==='Cache-Control'?'no-store, private':null},json:async()=>json});
 const transport=(fetch,token=async()=> 'synthetic_session_verified_123456')=>({isOnline:()=>true,token,fetch});

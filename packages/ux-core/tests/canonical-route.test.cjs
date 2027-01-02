@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {routeDecision,validateRouteRegistry}=require('../dist');
+const {routeDecision,validateRouteRegistry}=require('./from-source.cjs');
 const entry={screenId:'M01-S01',module:'M01',route:'/workforce/patients/register',shell:'workforce',implementationStatus:'tested',capability:'patient:create'};
 const ctx={shell:'workforce',capabilities:new Set(['patient:create']),licensedModules:new Set(['M01'])};
 test('canonical detail surface only on exact registered independently tested screen',()=>{

@@ -9,6 +9,7 @@ import {usePathname} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {call} from "../../lib/billing-and-cashier/client";
+import {watchList} from "../../lib/billing-and-cashier/watch-list";
 import {BillingFlow,Frame} from "./ui";
 import type {Carry} from "./ui";
 import {CashierDesk} from "./cx/CashierDesk";
@@ -74,6 +75,8 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
   }
   setTab(initial);
  },[initial,pathname]);
+ // Every 4 seconds only the short mark of the bills is asked; the rows are read again when it is another one.
+ const watch=useMemo(()=>watchList(()=>call<{mark?:string}>("GET","worklists/unpaid/mark"),()=>queueBusy.current),[]);
  // Who came to the desk since the cashier last looked: read only while the Cashier desk is open, the one page that says it.
  const atDesk=tab==="S04";
  useEffect(()=>{
@@ -82,7 +85,7 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
   void call<{total?:number;items?:QueueRow[]}>("GET","worklists/unpaid",{signal:ctl.signal,query:{limit:50}}).then(r=>{
    if(ctl.signal.aborted)return;
    queueBusy.current=false;
-   if(!r.ok||!r.data)return;
+   if(!r.ok||!r.data){watch.forget();return;}
    const items=Array.isArray(r.data.items)?r.data.items:[];
    const currentIds=new Set(items.map(i=>i.rowId??i.invoiceId));
    if(seenQueueRef.current===null){
@@ -103,11 +106,11 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
    });
   });
   return()=>ctl.abort();
- },[queueTick,atDesk]);
+ },[queueTick,atDesk,watch]);
 
  const refreshQueue=useCallback(()=>setQueueTick(n=>n+1),[]);
  // A slow answer is waited for: starting again every 4 seconds would stop each one before it arrives.
- useAutoRefresh(()=>{if(!queueBusy.current)refreshQueue();},atDesk,4000);
+ useAutoRefresh(()=>watch.look(refreshQueue),atDesk,4000);
  useEffect(()=>{
   return onQueueChanged(()=>refreshQueue());
  },[refreshQueue]);

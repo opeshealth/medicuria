@@ -74,15 +74,16 @@ public class RecoveryService {
   db.jdbc.update("UPDATE medicuria_reliability.recoveries SET "+set+(set.isEmpty()?"":",")+"state=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",all);
   db.audit(a,cmd,"RECOVERY",id,action,(String)r.get("state"),to,((Number)r.get("version")).longValue()+1,m());
  }
- /** Allows a planned recovery to start. Needs the authorise right and never the planner. The backup is checked again, because it may have expired since. */
+ /** Allows a planned recovery to start. Needs the authorise right; another person than the planner, unless the hospital chose otherwise (V612). The backup is checked again, because it may have expired since. */
  public Reply authorize(Actor a,UUID cmd,UUID id,Authorize z){
   a.require(Perm.RECOVERY_AUTHORIZE);ObservabilityService.req(z);
   return db.command(a,cmd,"RECOVERY_AUTHORIZE|"+id,z,()->{
    Map<String,Object> r=lock(id,z.expectedVersion());
    if(!"PLANNED".equals(r.get("state")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("plannedBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(r.get("plannedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"recovery_start_needs_second_person"))throw new Violation("approver_must_be_independent");
    ensureRecoverable((UUID)r.get("baseBackupId"),((Number)r.get("targetLsn")).longValue());              // the backup may have expired or the archive changed since planning
-   move(a,cmd,id,r,"AUTHORIZED","AUTHORIZE","authorized_by=?",a.id());
+   move(a,cmd,id,r,"AUTHORIZED",alone?"AUTHORIZE_WITHOUT_SECOND_PERSON":"AUTHORIZE","authorized_by=?",a.id());
    return new Reply(200,view(id));
   });
  }
@@ -142,14 +143,15 @@ public class RecoveryService {
    return new Reply(201,view(id));
   });
  }
- /** Scoped reactivation: only the named services are reopened, by an approver who neither planned nor authorized the recovery. */
+ /** Scoped reactivation: only the named services are reopened, by an approver who neither planned nor authorized the recovery, unless the hospital chose otherwise (V612). */
  public Reply reopen(Actor a,UUID cmd,UUID id,Reopen o){
   a.require(Perm.REOPEN_APPROVE);ObservabilityService.req(o);
   if(o.scope()==null||o.scope().isEmpty()||o.scope().size()>50)throw new Violation("invalid_recovery");
   return db.command(a,cmd,"RECOVERY_REOPEN|"+id,o,()->{
    Map<String,Object> r=lock(id,o.expectedVersion());
    if(!"VALIDATING".equals(r.get("state")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("plannedBy"))||a.id().equals(r.get("authorizedBy")))throw new Violation("reopener_must_be_independent");
+   boolean alone=a.id().equals(r.get("plannedBy"))||a.id().equals(r.get("authorizedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"recovery_reopen_needs_second_person"))throw new Violation("reopener_must_be_independent");
    Map<String,String> results=new HashMap<>();
    for(Map<String,Object> v:db.rows("SELECT item_key,result FROM medicuria_reliability.recovery_validations WHERE recovery_id=?",id))results.put((String)v.get("itemKey"),(String)v.get("result"));
    List<String> notPassed=Domain.VALIDATION_ITEMS.stream().filter(k->!"PASS".equals(results.get(k))).toList();
@@ -164,13 +166,13 @@ public class RecoveryService {
    Long rpo=Domain.achievedRpoSeconds(last==null?null:Instant.parse((String)last),outage);
    db.jdbc.update("INSERT INTO medicuria_reliability.rpo_rto_measurements(id,cell_id,facility_id,recovery_id,source,rto_seconds,rpo_seconds) VALUES (?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),id,Boolean.TRUE.equals(r.get("exercise"))?"EXERCISE":"REAL",Math.max(0,Duration.between(outage,now).getSeconds()),rpo);
-   db.audit(a,cmd,"RECOVERY",id,"REOPEN","VALIDATING","REOPENED",o.expectedVersion()+1,m("services",o.scope().size()));
+   db.audit(a,cmd,"RECOVERY",id,alone?"REOPEN_WITHOUT_SECOND_PERSON":"REOPEN","VALIDATING","REOPENED",o.expectedVersion()+1,m("services",o.scope().size()));
    return new Reply(200,view(id));
   });
  }
  /**
   * Stops a recovery that is not finished, with a reason. The person who authorizes recoveries uses it to refuse one that is only planned; once it is
-  * authorized, stopping it belongs to those who carry it out. Nobody refuses their own plan with the authorizing right alone.
+  * authorized, stopping it belongs to those who carry it out. Refusing one's own plan with the authorizing right alone follows the rule for authorizing it.
   */
  public Reply abort(Actor a,UUID cmd,UUID id,Abort x){
   boolean operates=a.has(Perm.RECOVERY_OPERATE);
@@ -181,7 +183,7 @@ public class RecoveryService {
    Map<String,Object> r=lock(id,x.expectedVersion());
    if(Set.of("REOPENED","ABORTED").contains(r.get("state")))throw new Violation("invalid_transition");
    if(!operates&&!"PLANNED".equals(r.get("state")))a.require(Perm.RECOVERY_OPERATE);
-   if(!operates&&a.id().equals(r.get("plannedBy")))throw new Violation("approver_must_be_independent");
+   if(!operates&&a.id().equals(r.get("plannedBy"))&&!FacilitySettings.onePersonAllowed(db,"recovery_start_needs_second_person"))throw new Violation("approver_must_be_independent");
    move(a,cmd,id,r,"ABORTED",operates?"ABORT":"REFUSE","abort_reason=?",x.reason().trim());
    return new Reply(200,view(id));
   });

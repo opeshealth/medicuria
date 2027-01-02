@@ -68,6 +68,11 @@ services:
     depends_on:
       identity-init: { condition: service_completed_successfully }
 
+  # Asks there whether anybody holds the jobs picked for a pharmacy decision; identity-init writes that connection into its settings.
+  pharmacy-core:
+    depends_on:
+      identity-init: { condition: service_completed_successfully }
+
   web:
     depends_on:
       identity-init: { condition: service_completed_successfully }

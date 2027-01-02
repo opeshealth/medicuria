@@ -18,7 +18,7 @@
 .rdCard :global(table.list-rows){padding:0 8px}
 /* .cx-bar, .cx-search, .cx-count: the drawn search box over a list (44px, the application control height, not the drawn 38px). */
 .rdBar{display:flex;gap:12px;align-items:center;padding:12px 0;flex-wrap:wrap}
-.rdSearch{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:0 10px;margin:0;max-width:420px;min-width:0;background:var(--surface)}
+.rdSearch{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--control-border);border-radius:var(--radius-control);padding:0 10px;margin:0;max-width:420px;min-width:0;background:var(--surface)}
 .rdSearch svg{width:16px;height:16px;flex:none;color:var(--muted)}
 .rdSearch input{border:0;outline:0;min-height:var(--control-height);width:100%;font:inherit;font-size:.875rem;background:none;padding:0}
 .rdSearch:focus-within{outline:2px solid var(--navy)}

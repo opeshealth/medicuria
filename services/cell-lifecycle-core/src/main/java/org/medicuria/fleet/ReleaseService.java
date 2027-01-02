@@ -34,17 +34,18 @@ public class ReleaseService {
    return new Reply(201,manifest(id));
   });
  }
- /** Approves or rejects a release. Never by the person who registered it. */
+ /** Approves or rejects a release. Not by the person who registered it, unless the hospital chose otherwise (V006). */
  public Reply decideManifest(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.RELEASE_APPROVE);a.requirePlatformWide();FleetService.req(d);
   return db.command(a,cmd,"MANIFEST_DECIDE|"+id,d,()->{
    Map<String,Object> mf=db.rows("SELECT * FROM medicuria_fleet.release_manifests WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)mf.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(mf.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(mf.get("createdBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(mf.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"release_needs_second_person"))throw new Violation("approver_must_be_independent");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_fleet.release_manifests SET status=?,approved_by=?,version=version+1 WHERE id=?",to,a.id(),id);
-   db.audit(a,cmd,"MANIFEST",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"MANIFEST",id,(d.approve()?"APPROVE":"REJECT")+(alone?"_WITHOUT_SECOND_PERSON":""),"DRAFT",to,d.expectedVersion()+1,m());
    return new Reply(200,manifest(id));
   });
  }

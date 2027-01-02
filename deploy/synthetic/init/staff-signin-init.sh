@@ -17,7 +17,7 @@ CELL=$(grep -v '^#' "$S/issuer/personas.txt" | head -1 | cut -d'|' -f6)
 if [ ! -f "$S/staff-signin/service.env" ]; then
   PW=$(hex); REDEEM=$(hex)
   cat > "$S/staff-signin/service.env" <<EOF
-export MEDICURIA_SIGNIN_JDBC_URL='jdbc:postgresql://postgres:5432/signin_synthetic_test?sslmode=require'
+export MEDICURIA_SIGNIN_JDBC_URL='jdbc:postgresql://postgres:5432/signin_synthetic_test?sslmode=require&logServerErrorDetail=false'
 export MEDICURIA_SIGNIN_DB_USER='medicuria_signin_runtime'
 export MEDICURIA_SIGNIN_DB_PASSWORD='$PW'
 export MEDICURIA_SIGNIN_CELL='$CELL'
@@ -44,6 +44,12 @@ sh /init/hr-signin-link.sh "$S"
 # The patient portal's read-only secret for the list of switched-off modules. portal-signin-link.sh also runs alone (live).
 # Recreate staff-signin when it says "changed".
 sh /init/portal-signin-link.sh "$S"
+# The audit service's own secret: who holds the jobs that review the audit record. audit-signin-link.sh also runs alone (live).
+# Recreate staff-signin and audit-core when it says "changed".
+sh /init/audit-signin-link.sh "$S"
+# One secret with which three services ask whether a picked job is held. second-jobs-link.sh also runs alone (live).
+# Recreate staff-signin, programmes-core, clinical-content-core and offline-sync-core when it says "changed".
+sh /init/second-jobs-link.sh "$S"
 # clinical-core and pharmacy-core each get only the derived key that verifies a witness's PIN proof. witness-keys.sh also runs alone (live).
 # Recreate the two services when it says "changed".
 sh /init/witness-keys.sh "$S"

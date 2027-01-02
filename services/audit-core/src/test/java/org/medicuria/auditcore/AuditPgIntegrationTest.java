@@ -29,6 +29,7 @@ class AuditPgIntegrationTest {
  private DriverManagerDataSource ds(String user,String password){
   return new DriverManagerDataSource(System.getenv("MEDICURIA_AUDIT_TEST_JDBC_URL"),user,password);
  }
+ private JdbcTemplate runtimeJdbc;
  private Actor actor(UUID id,String permission){return new Actor(id,CELL,FAC,Set.of(permission));}
  private static Map<String,Object> body(AuditStore.Reply r){
   @SuppressWarnings("unchecked")Map<String,Object> b=(Map<String,Object>)r.body();return b;
@@ -54,11 +55,13 @@ class AuditPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V004__m34_legal_hold_placement.sql")));
    s.execute(Files.readString(Path.of("db","migration","V008__m34_local_sealing.sql")));
    s.execute(Files.readString(Path.of("db","migration","V009__m34_activity_log.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V012__m34_who_reviews_exports_holds_and_retention.sql")));
   }
   // These tests stand in for an outside proof publisher, so this hospital has switched local sealing off.
   localSealing(1,false);
   var runtime=ds("medicuria_audit_runtime","m34-ci-only");
-  store=new AuditStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
+  runtimeJdbc=new JdbcTemplate(runtime);   // one connection for both, as in the service: the scope of a transaction lives on it
+  store=new AuditStore(runtimeJdbc,JsonMapper.builder().build(),
    new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_audit_runtime");
   ingest=actor(INGESTOR,"m34:ingest");read=actor(INGESTOR,"m34:read");
   search=actor(INGESTOR,"m34:search");timeline=actor(INGESTOR,"m34:timeline");
@@ -120,7 +123,7 @@ class AuditPgIntegrationTest {
    "UPDATE medicuria_audit.stream_heads SET last_hash=? WHERE stream_id=?","f".repeat(64),stream));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_audit.evidence_events WHERE id=?",id(first)));
-  assertEquals(14,admin.queryForObject(
+  assertEquals(15,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_audit' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -331,5 +334,35 @@ class AuditPgIntegrationTest {
   assertEquals(2,page1.size());
   assertEquals(1,page2.size());
   assertNotEquals(page1.get(0).get("id"),page2.get(0).get("id"));
+ }
+ /** V012: a pick of jobs narrows who reviews; the right and the second person stay, and the database checks the job. */
+ @Test void aPickOfJobsNarrowsWhoReviewsAnExport(){
+  UUID stream=key();accepted(event(stream,1));
+  var held=new java.util.concurrent.atomic.AtomicReference<Boolean>();
+  var holders=new ReviewHolders(new ReviewHolders.SignIn(){
+   @Override public boolean held(UUID cell,UUID facility,List<String> asked){if(held.get()==null)throw new IllegalStateException("away");return held.get();}
+   @Override public void note(UUID cell,UUID facility,List<String> asked){}
+  });
+  var jobs=new ReviewJobs(store,runtimeJdbc,holders);
+  var boss=actor(key(),"m34:activity_all");
+  assertEquals("BY_RIGHT",jobs.settings(boss).get("jobs"));
+  assertEquals("invalid_review_jobs",assertThrows(Problem.class,()->jobs.change(boss,key(),new ReviewJobs.Change("JOB_CLEANER",0,"Synthetic reason"))).code());
+  var pick=new ReviewJobs.Change("JOB_PRIVACY_AUDIT_OFFICER",0,"Synthetic reason");
+  assertEquals("job_holders_unavailable",assertThrows(Problem.class,()->jobs.change(boss,key(),pick)).code());
+  held.set(false);
+  assertEquals("picked_jobs_without_holder",assertThrows(Problem.class,()->jobs.change(boss,key(),pick)).code());
+  assertEquals(0,jobs.settings(boss).get("version"),"nothing was saved");
+  held.set(true);UUID once=key();
+  var saved=jobs.change(boss,once,pick);
+  held.set(false);
+  assertEquals(body(saved),body(jobs.change(boss,once,pick)),"a repeat gets the first answer");
+  var r=store.requestExport(request,key(),new ExportRequest(stream,"AUDIT_REVIEW","REGULATOR",1,1,Instant.now().plusSeconds(3600)));
+  assertEquals("review_job_required",assertThrows(Problem.class,()->store.reviewExport(review,key(),id(r),new Decision(1,true,"AUTHORIZED"))).code());
+  var officer=new Actor(REVIEWER,CELL,FAC,Set.of("m34:export_review"),Set.of("JOB_PRIVACY_AUDIT_OFFICER"));
+  var maker=new Actor(INGESTOR,CELL,FAC,Set.of("m34:export_review"),Set.of("JOB_PRIVACY_AUDIT_OFFICER"));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.reviewExport(maker,key(),id(r),new Decision(1,true,"AUTHORIZED"))).code());
+  assertEquals("APPROVED",body(store.reviewExport(officer,key(),id(r),new Decision(1,true,"AUTHORIZED"))).get("status"));
+  assertEquals("JOB_PRIVACY_AUDIT_OFFICER",admin.queryForObject("SELECT reviewed_as FROM medicuria_audit.export_requests WHERE id=?",String.class,id(r)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_audit.export_requests SET review_jobs='BY_RIGHT' WHERE id=?",id(r)));
  }
 }

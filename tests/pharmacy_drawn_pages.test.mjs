@@ -16,6 +16,8 @@ test("every item of the drawn pharmacist sidebar opens a drawn page, in the draw
  const items=nav.sections.flatMap(s=>s.items);
  // The opening stock file has a page of its own beside the drawn ones (owner, 28 December 2026: the stock is loaded from Excel).
  const own=items.findIndex(i=>i.href==="/workforce/pharmacy/opening-stock");assert.equal(items[own-1].en,"Inventory");items.splice(own,1);
+ // So has the counter sale (owner, 2 January 2027: medicines sold without a prescription).
+ const sale=items.findIndex(i=>i.href==="/workforce/pharmacy/counter-sales");assert.ok(sale>=0);assert.equal(items[sale].when,"sellsAtCounter");items.splice(sale,1);
  assert.deepEqual(items.map(i=>i.en),["Prescription Queue","Dispensing","Patient Medications","Drug Information","Inventory","Request medicines from the store","Reports","Medication Review","Counselling","Drug Interactions","Stock & Expiry","Returns & Waste","Users & Roles","Settings","Request other items from the store"]);
  assert.equal(nav.allAreas,false,"no All work areas: the drawing has none");
  const {pharmacyRoute}=await load(dir+"route.ts");

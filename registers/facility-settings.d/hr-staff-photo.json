@@ -1,0 +1,91 @@
+[
+ {
+  "key": "staff_photo_changed_by",
+  "labelEn": "Who may add, replace or remove the photo of a member of staff",
+  "labelFr": "Qui peut ajouter, remplacer ou retirer la photo d’un membre du personnel",
+  "helpEn": "Tick the person, Human Resources, or both. Human Resources here also means the director and the administrator who keeps the staff records.",
+  "helpFr": "Cochez la personne elle-même, les Ressources humaines, ou les deux. Les Ressources humaines comprennent ici le directeur et l’administrateur qui tient les dossiers du personnel.",
+  "findEn": "staff photo picture portrait identity card",
+  "findFr": "photo portrait du personnel carte professionnelle",
+  "tick": [
+   "SELF",
+   "HR"
+  ],
+  "optionLabels": {
+   "SELF": [
+    "The person, for their own photo",
+    "La personne, pour sa propre photo"
+   ],
+   "HR": [
+    "Human Resources, for anybody",
+    "Les Ressources humaines, pour tout le monde"
+   ]
+  },
+  "type": "TEXT",
+  "default": "SELF,HR",
+  "min": 2,
+  "max": 7,
+  "allowed": "The person, Human Resources, or both",
+  "allowedFr": "La personne, les Ressources humaines, ou les deux",
+  "basis": "Usual practice: staff bring their own photo and Human Resources may correct it. The database reads the same setting (V1590).",
+  "module": "M24",
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false
+ },
+ {
+  "key": "staff_photo_needs_confirmation",
+  "labelEn": "Human Resources confirm a photo that the person added",
+  "labelFr": "Les Ressources humaines confirment une photo ajoutée par la personne",
+  "helpEn": "1: a photo the person adds is shown to nobody else until Human Resources confirm it. 0: it is shown at once.",
+  "helpFr": "1 : la photo ajoutée par la personne n’est montrée à personne d’autre avant la confirmation des Ressources humaines. 0 : elle est montrée tout de suite.",
+  "findEn": "approve check staff photo",
+  "findFr": "valider vérifier photo du personnel",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "0 or 1",
+  "allowedFr": "0 ou 1",
+  "basis": "Off: the shortest path. Nobody ever confirms their own photo, whatever the setting.",
+  "module": "M24",
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false
+ },
+ {
+  "key": "staff_photo_max_bytes",
+  "labelEn": "Largest photo file accepted, in bytes",
+  "labelFr": "Taille maximale du fichier d’une photo, en octets",
+  "helpEn": "A larger file is refused. Whatever the size of the file, only a small copy is kept.",
+  "helpFr": "Un fichier plus gros est refusé. Quelle que soit la taille du fichier, seule une petite copie est conservée.",
+  "findEn": "photo size limit megabytes",
+  "findFr": "taille limite photo mégaoctets",
+  "type": "INTEGER",
+  "default": 5242880,
+  "min": 102400,
+  "max": 10485760,
+  "allowed": "100 KB to 10 MB",
+  "allowedFr": "100 Ko à 10 Mo",
+  "basis": "5 MiB holds a phone photo; same default as the files of a pay record (pay_attachment_max_bytes).",
+  "module": "M24",
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false
+ }
+]

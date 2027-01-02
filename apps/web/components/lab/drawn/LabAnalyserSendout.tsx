@@ -9,7 +9,7 @@
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {PhoneInput} from "../../ui/PhoneInput";
 import {DateInput} from "../../ui/DateInput";
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
@@ -21,11 +21,14 @@ import {facilityDayOf,useFacilityProfile} from "../../../lib/facility-profile";
 import {criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {DrawnTable,EmptyLine,ReadLine,readLabSettings} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
+import {useKeepFocus} from "./use-keep-focus";
 import {staffName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 import {useLabRights} from "./LabViewer";
+import {PrintListLink} from "../../print-lists/PrintListLink";
+import {LabPrintTable} from "../LabPrintTable";
 
 const WORDS={
  en:{later:"Not available yet",
@@ -48,7 +51,8 @@ type Field={id:string;en:string;fr:string;kind?:"text"|"select"|"date"|"number"|
  * disabled and the "Not available yet" panel says why. */
 function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"en"|"fr";title:string;fields?:Field[];save?:string;why:string;onClose:()=>void;children?:ReactNode;extra?:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
- return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
+ const box=useRef<HTMLDivElement>(null);useKeepFocus(true,box,onClose);
+ return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={box} className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
   <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={onClose} autoFocus><X aria-hidden="true"/></button>
   <h3 id={id}>{title}</h3>{children}
   {fields?.map(x=><div key={x.id} className={f.f}><label htmlFor={id+x.id}>{lang==="fr"?x.fr:x.en}</label>
@@ -156,7 +160,7 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
 /** Results received from analysers that wait for a person to verify them. */
 export function AnalyserResults(){
  const {lang}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];
- const [log,setLog]=useState(false),[pv,setPv]=useState<PreviewContent|null>(null);
+ const [log,setLog]=useState(false);
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
  const {post,busy,t:lt,notSavedText}=useLab();const may=useLabRights();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
@@ -175,13 +179,15 @@ export function AnalyserResults(){
   if(await post("results/"+str(cur.resultId)+(mode==="accept"?"/accept":"/verifications"),body)){closeAn();void list.load();}
   else setErr(notSavedText());
  };
- const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",nameOf(r.patientId)||"—",plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
+ /** The rows of the page on paper: a critical value in red, one outside its range marked. */
+ const anRows=(list.rows??[]).map((r,n)=>{const v=str(r.interpretation),critical=v.startsWith("CRITICAL"),off=critical||v==="OUTSIDE_REFERENCE"||v==="HIGH"||v==="LOW";
+  return [String(n+1),str(r.accessionNo)||"—",nameOf(r.patientId)||"—",{text:plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—"),...(off?{note:plainCode(v,l)}:{}),...(critical?{tone:"critical" as const}:{alert:off})}];});
  return <div className={css.page}>
   {cur&&!mode&&<LiveDialog lang={l} title={AN_DLG.review!.title[i]+" · "+(str(cur.sourceSystem)||"—")} busy={busy} onClose={closeAn}>
    <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceLower)||str(cur.referenceUpper)?(str(cur.referenceLower)||"…")+"–"+(str(cur.referenceUpper)||"…"):"—"}</td>
     <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>{str(cur.previousValueNumeric)||str(cur.previousValueText)?[str(cur.previousValueNumeric)||str(cur.previousValueText),str(cur.previousUnit)].filter(Boolean).join(" "):"—"}</td></tr></DrawnTable>
    {/* No critical limit was compared with this value: the person who accepts it is told. */}
-   {criticalGap(cur,l)&&<p role="note">{criticalGap(cur,l)!.words}</p>}
+   {criticalGap(cur,l,true)&&<p role="note">{criticalGap(cur,l,true)!.words}</p>}
    <div className={f.acts}>
     {/* Drawn: only a result without a sample offers this. The service matches by sample number before a result is listed here. */}
     {!str(cur.accessionNo)&&<TaskLink screen="M11-S07" icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>}
@@ -197,14 +203,13 @@ export function AnalyserResults(){
    {mode==="accept"&&<p>{i?"Il attend ensuite la validation.":"It then waits for validation."}</p>}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
-  <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {log&&<DrawnDialog lang={l} title={w.log} why="" onClose={()=>setLog(false)}><ConnectionLog lang={l} label={w.log} head={w.logCols}/></DrawnDialog>}
   <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]} note={!list.rows?<ReadLine inside failed={list.failed} reload={()=>void list.load()} words={w.anFailed}/>:!list.rows.length&&<EmptyLine inside>{w.anEmpty}</EmptyLine>}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
   <UnmatchedMessages lang={l} onMatched={()=>void list.load()}/>
   {/* Drawn order: the table, then Connection log and Print worklist under it. */}
   <div className={css.bar}>
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setLog(true)}><List aria-hidden="true"/>{w.log}</button>
-   <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setPv(anPaper())}><Printer aria-hidden="true"/>{w.printList}</button>
+   <LabPrintTable title={paper("an",l,"").title} head={paper("an",l,"").table!.columns} rows={anRows}/>
   </div>
  </div>;
 }
@@ -229,7 +234,8 @@ const SO_NEXT:Record<string,{dlg:string;/** The right the service asks for this 
 /** A working form in the drawing's dialog frame (6-laboratory.html MP.form): the same box, fields and buttons as DrawnDialog, now saving. */
 function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"fr";title:string;onClose:()=>void;onSave?:()=>void;save?:string;busy:boolean;children:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
- return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
+ const box=useRef<HTMLDivElement>(null);useKeepFocus(true,box,onClose);
+ return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={box} className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
   <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={onClose} autoFocus><X aria-hidden="true"/></button>
   <h3 id={id}>{title}</h3>{children}
   {save&&onSave&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={onSave}>{save}</button>
@@ -257,7 +263,7 @@ function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
 
 /** Samples sent to outside laboratories, and the list of those laboratories. */
 export function SentOutTests(){
- const may=useLabRights();
+ const may=useLabRights(true);
  const {lang,post,busy,confirm,t:lt,notSavedText}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
@@ -372,7 +378,7 @@ export function SentOutTests(){
   </LiveDialog>}
   <div className={css.bar} role="group" aria-label={w.soLabel}>
    {w.soTabs.map((n,k)=><button key={n} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}><Filter aria-hidden="true"/>{n} ({count(k)})</button>)}
-   <span className={css.spacer}/>
+   <span className={css.spacer}/><PrintListLink list="lab-sent-out" className={css.chip} label={["Print tests sent out","Imprimer les envois"]}/><PrintListLink list="lab-outside" className={css.chip} label={["Print outside laboratories","Imprimer les laboratoires extérieurs"]}/>
    {may("lab:specimen")&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>}
   </div>
   <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]} note={!so.rows?<ReadLine inside failed={so.failed} reload={()=>void so.load()} words={w.soFailed}/>:!shown.length&&<EmptyLine inside>{w.soEmpty}</EmptyLine>}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} may={may} onOpen={start}/>)}</DrawnTable>

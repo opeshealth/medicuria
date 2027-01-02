@@ -113,6 +113,12 @@ const STEP_WORDS:Record<string,Bi>={"accounts.pin":["Give a recovery code","Donn
  "templates.send":["Approve","Approuver"],"templates.ok":["Publish","Publier"],
  /* The service withdraws the consent at once: nothing is only "asked". */
  "consents.ask":["Withdraw consent","Retirer le consentement"],
+ /* The restore itself is a command on the server; the button opens the steps that guide and record it. */
+ "recovery.run":["Open the restore steps","Ouvrir les étapes de restauration"],
+ /* The service runs no test cases: a person declares the mapping checked. */
+ "mappings.test":["Validate the mapping","Valider la correspondance"],
+ /* A held reading is released as it was measured: the service corrects no value. */
+ "quarantine.fix":["Release the reading","Libérer la mesure"],
  /* The server runs the check and finds the result itself: nobody records a Passed or a Failed. */
  "backups.verify":["Check the backup file","Contrôler le fichier de sauvegarde"]};
 export const stepLabel=(page:string,a:{id:string;en:string;fr:string},lang:Lang)=>bi(STEP_WORDS[page+"."+a.id],lang)||actLabel(a,lang);

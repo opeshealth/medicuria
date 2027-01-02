@@ -25,6 +25,7 @@ Holds the consultation note, diagnoses and other encounter documents, with signi
 - Diagnoses are chosen from the hospital's ICD-10 list.
 - The doctor signs alone by default. A colleague's review is a setting (`workflowRules.note.second_review_required`, off).
 - The hospital director reads signed notes only where the hospital allows it (`workflowRules.note.director_reads`, off).
+- What the hospital's former system held about a patient (visits, notes, diagnoses, vital signs, laboratory, prescriptions, treatments, births, contacts) can be loaded once and is then read on the tab Former system of the patient record, and by the laboratory as a register on the page Former system records. It is history: reading only, each kind under the right of the same kind of record of Medicuria, each reading in the read audit. Written, not yet checked.
 - A signed note is never overwritten. A correction is a linked amendment.
 - Sick certificate, notifiable-disease report and other papers are made from the consultation. The certificate works out the last day itself.
 - Results come back to the doctor on My work, in the results inbox and by the bell.
@@ -66,7 +67,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - Service: clinical-core. Contract: 10 files, 61 operations.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (6, in the database of clinical-core, schema `public`): `doctor_desk_settings`, `doctor_result_reviews`, `stay_open_work_decisions`, `encounter_diagnoses`, `note_*`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
+- Tables (7, in the database of clinical-core, schema `public`): `doctor_desk_settings`, `doctor_result_reviews`, `stay_open_work_decisions`, `encounter_diagnoses`, `former_clinical_records`, `note_*`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
 - Sends: no event.
 - Receives: no event.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
@@ -79,7 +80,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - The ICD-10 list must be loaded in clinical content (M30).
 - Writing a note while the server is unreachable is not proven end to end. Use the paper sheet and enter it later.
-- The medicines proposed for the discharge plan stop at 1,800 characters without a warning. Compare them with the prescription.
+- The discharge plan shows all proposed medicines and is refused in words above 4,096 characters, never cut (written 2 January 2027, not yet checked on the demo).
 
 ## Done when
 
@@ -99,7 +100,8 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M05 |
 | File stem | clinical-notes-and-diagnoses |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | `medicuria-clinical-order-search-v1.json`, `medicuria-m040506-restricted-v1.json`, `medicuria-m05-attachments-authority-v1.json`, `medicuria-m05-consultation-summary-v1.json`, `medicuria-m05-diagnoses-v1.json`, `medicuria-m05-doctor-desk-v1.json`, `medicuria-m05-note-signature-worklist-v1.json`, `medicuria-m05-patient-calls-v1.json`, `medicuria-m05-practitioner-registry-v1.json`, `medicuria-triage-to-consultation-v1.json` |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-former-records-v1.json`, `medicuria-clinical-order-search-v1.json`, `medicuria-m040506-restricted-v1.json`, `medicuria-m05-attachments-authority-v1.json`, `medicuria-m05-consultation-summary-v1.json`, `medicuria-m05-diagnoses-v1.json`, `medicuria-m05-doctor-desk-v1.json`, `medicuria-m05-note-signature-worklist-v1.json`, `medicuria-m05-patient-calls-v1.json`, `medicuria-m05-practitioner-registry-v1.json`, `medicuria-triage-to-consultation-v1.json` |
 | Screens | M05-S01, M05-S02, M05-S03, M05-S04, M05-S05 |
 
+- 2 January 2027 (written, not checked): the consultation opens with fewer reads and fewer waits. The chart and the note are asked for while the visit itself is being confirmed, out of sight until it is; the vital signs come in one read; the reads of one visit no longer wait for each other in the clinical service (a shared lock instead of an exclusive one; a saving still waits for them). Not proven: the time on the hospital server.
 - 28 December 2026 (written, not checked): signing makes fewer trips. The nurse's write-and-sign goes in one browser call (`command-sequence`, 7 steps to the clinical service instead of 20, every command still with its own right check, revision check and audit record); signing a draft takes 4 steps instead of 8; the note page says Signed when the signature is stored and re-reads behind it. The diagnosis editor opens in front from "Record a diagnosis" and the row buttons Correct and Withdraw; closing with unsaved text asks first. Next: the doctor's write-and-sign form on the same call; one server command for create and sign.

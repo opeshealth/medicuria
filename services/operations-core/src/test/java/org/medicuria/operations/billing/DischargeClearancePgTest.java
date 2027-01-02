@@ -69,6 +69,20 @@ final class DischargeClearancePgTest {
   code("discharge_already_cleared",()->s.discharges.release(f.c(s.director),s.encounter,s.body("again")));
   assertThrows(Exception.class,()->host.admin().update("DELETE FROM medicuria_operations.m19_discharge_releases WHERE facility_id=?",f.fac));
  }
+ /** Standing in for the director gives the release only with that decision, and only while the hospital lets its director release. The row says it was a stand-in. */
+ @Test void aStandInReleasesOnlyWithThatDecisionAndOnlyWhereTheDirectorMay(){
+  ready();var s=new Stay().billed();var f=s.f;
+  var prices=f.actor("m19:read","m19:refund_approve");var release=f.actor("m19:read");
+  s.holds(prices,"JOB_STAND_IN_PRICES_REFUNDS");s.holds(release,"JOB_STAND_IN_RELEASE_UNPAID");
+  assertEquals(Boolean.FALSE,s.discharges.waiting(prices).get("mayRelease"));
+  code("discharge_release_not_allowed",()->s.discharges.release(f.c(prices),s.encounter,s.body("cannot pay")));
+  String jobs="INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','discharge_release_jobs',?::jsonb,?)";
+  host.admin().update(jobs,f.cell,f.fac,"[{\"code\":\"JOB_FINANCE_MANAGER\",\"en\":\"Finance manager\",\"fr\":\"Responsable financier\"}]",UUID.randomUUID());
+  code("discharge_release_not_allowed",()->s.discharges.release(f.c(release),s.encounter,s.body("cannot pay")));
+  host.admin().update("UPDATE medicuria_operations.facility_settings SET value='[{\"code\":\"JOB_HOSPITAL_DIRECTOR\",\"en\":\"Hospital director\",\"fr\":\"Directeur\"}]'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='discharge_release_jobs'",f.cell,f.fac);
+  assertEquals("RELEASED",s.discharges.release(f.c(release),s.encounter,s.body("family without means")).get("state"));
+  assertEquals("JOB_STAND_IN_RELEASE_UNPAID",host.admin().queryForObject("SELECT released_job FROM medicuria_operations.m19_discharge_releases WHERE facility_id=?",String.class,f.fac));
+ }
  @Test void theHospitalChoosesTheJobsAndWhetherAnUncheckedTransferCounts(){
   ready();var s=new Stay().billed();var f=s.f;
   host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','discharge_release_jobs',?::jsonb,?)",

@@ -241,7 +241,7 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
 export const STRINGS:Record<Locale,Record<string,string>>={
  en:{ribbon:"PREVIEW - NOT ISSUED OR VALID",note:"Read-only preview of the live record. It is not signed or issued, and cannot be released from this screen.",gate:"Release status: blocked",blockers:"Unmet release requirements",
   loading:"Loading record",badRef:"Open this document from a record: its reference is missing or invalid.",
-  notFound:"This record was not found in your facility scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this record.",dark:"This module is not authorized at this deployment.",unavailable:"The source service is unavailable.",
+  notFound:"This record was not found in this hospital.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this record.",dark:"This part of Medicuria is switched off in this hospital.",unavailable:"The source service is unavailable.",
   merged:"This patient record was merged into another one. Open the current record.",noName:"Refused: no name is recorded for this patient, so a card would not carry two identifiers.",
   closed:"Refused: this appointment is cancelled, missed or finished.",noDischarge:"Refused: no confirmed discharge is recorded for this encounter.",
   noSummary:"Refused: no signed discharge summary is available for this encounter. The note must be titled “Discharge summary” and signed.",manySummaries:"Refused: this encounter has more than one signed discharge summary. Correct the record first.",
@@ -266,7 +266,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   print:"Print preview",lang:"Français"},
  fr:{ribbon:"APERÇU - NON DÉLIVRÉ NI VALIDE",note:"Aperçu en lecture seule du dossier. Il n'est ni signé ni délivré et ne peut pas être publié depuis cet écran.",gate:"Statut de délivrance : bloqué",blockers:"Conditions de délivrance non remplies",
   loading:"Chargement du dossier",badRef:"Ouvrez ce document depuis un dossier : sa référence est absente ou invalide.",
-  notFound:"Ce dossier est introuvable dans votre établissement.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",dark:"Ce module n'est pas autorisé sur ce déploiement.",unavailable:"Le service source est indisponible.",
+  notFound:"Ce dossier est introuvable dans votre établissement.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",dark:"Cette partie de Medicuria est désactivée dans cet hôpital.",unavailable:"Le service source est indisponible.",
   merged:"Ce dossier patient a été fusionné avec un autre. Ouvrez le dossier actuel.",noName:"Refusé : aucun nom n'est enregistré pour ce patient ; la carte ne porterait pas deux identifiants.",
   closed:"Refusé : ce rendez-vous est annulé, manqué ou terminé.",noDischarge:"Refusé : aucune sortie confirmée n'est enregistrée pour cet épisode de soins.",
   noSummary:"Refusé : aucun résumé de sortie signé n'est disponible pour cet épisode de soins. La note doit être intitulée « Résumé de sortie » et signée.",manySummaries:"Refusé : cet épisode de soins comporte plusieurs résumés de sortie signés. Corrigez d'abord le dossier.",

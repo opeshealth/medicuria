@@ -205,6 +205,7 @@ analyticsviewer|scheduling||m02:statistics_read
 analyticsviewer|referrals||m16:statistics_read
 analyticsviewer|programmes||programmes:statistics:read
 analyticsviewer|specialty||m17:statistics_read
+analyticsviewer|hr||m24:statistics_read
 analyticschecker|analytics||m28:stat_read,m28:stat_approve,m28:stat_manual_review
 # The approver checks a report against the same facility aggregates the statistician sees (aggregates only, no patient details).
 analyticschecker|clinical|aggregate|statistics:read
@@ -214,6 +215,7 @@ analyticschecker|scheduling||m02:statistics_read
 analyticschecker|referrals||m16:statistics_read
 analyticschecker|programmes||programmes:statistics:read
 analyticschecker|specialty||m17:statistics_read
+analyticschecker|hr||m24:statistics_read
 # Patient records behind a figure (statistics:detail): the statistician only, never the approver or the submitter. A reason is asked for and
 # every read is audited by the service. Scope "aggregate": the grant still lists no patient.
 # Assigned report templates: the facility administrator creates a template version and puts it in force. Reading needs only m28:stat_read.
@@ -243,6 +245,7 @@ hospitaldirector|specialty||m17:statistics_read,m17:read,m17:configure,m17:appro
 # Statistics report submitter (statsubmitter): records that an approved report was sent and may reopen it for revision (personas.catalog).
 # It checks the report against the same facility aggregates, never patient details.
 statsubmitter|clinical|aggregate|statistics:read
+statsubmitter|hr||m24:statistics_read
 # Credentialing clerk and officer: open the clinical privilege review page (M33-S04) read-only; entering, verifying and granting stay in the
 # clinical roster (authority:record / authority:verify, authority:grant), on two different people.
 credentialrecorder|operations||m33:read
@@ -337,7 +340,8 @@ wardnurse|hr||m24:roster_read
 wardmanager|hr||m24:roster_read,m24:leave_read,m24:attendance_review
 # Pharmacy technician: sees stores stock, requests stock and raises requisitions; approvals stay with the stores and procurement approvers.
 # m19:medicine_price_read (here and on pharmacist): selling prices of medicines only, for the medicine list; no other billing read.
-pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox,m19:medicine_price_read
+# m19:counter_sale (here and on pharmacist, whose job the head pharmacist holds too): opens the bill of a sale at the pharmacy counter; no other billing act.
+pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create,m22:request,m37:inbox,m19:medicine_price_read,m19:counter_sale
 # Pharmacy technicians dispense at the counter (22 December 2026: in this hospital technicians and assistants dispense, two people are pharmacists).
 # Pharmacy setting TECHNICIAN_MAY_DISPENSE (shipped yes) switches it off. The service knows a technician by the missing pharmacy.exception.resolve and
 # keeps for the pharmacist: an allergy on record, the release of a controlled medicine, another person's hold, the review approval and counselling.
@@ -369,8 +373,8 @@ docauthor|clinical|care|patient:read,patient:search
 # m24:self_request_decide: the director decides what staff ask of human resources (card lost, clock-in correction, pay question), never their own request. The acting
 # director reads only here: human resources does not know the days the director named them for.
 # The director approves a staff file, a department and a department head (m24:staff_approve), so one HR officer is enough to start. Never their own request: service and database refuse it.
-hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide,m24:staff_approve,m24:settings_manage
-contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read,m24:exposure_treat
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide,m24:staff_approve,m24:settings_manage,m24:statistics_read
+contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read,m24:exposure_treat,m24:statistics_read
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
 # Deployment operator: reads service health.
@@ -424,7 +428,7 @@ insuranceclerk|clinical|care|patient:read,patient:search,incident:report,inciden
 gateattendant|operations||m37:inbox
 # Laboratory staff ask the stores for reagents (drawn Stock requests, owner decision 2026-12-21); approving and issuing stay with the stores.
 labtech|operations||m37:inbox,m22:read,m22:request,m19:lab_price_read
-pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request,m19:medicine_price_read
+pharmacist|operations||m37:inbox,m21:read,m22:read,m22:request,m19:medicine_price_read,m19:counter_sale
 # The pharmacist read allergies as "not known": the right was only on the pharmacy service, and the clinical service answers for a patient in scope
 # (care) only (22 December 2026).
 pharmacist|clinical|care|m22:request,allergy:read,incident:report,incident:read
@@ -440,7 +444,7 @@ payrollofficer|hr||m24:roster_read,m24:attendance_read,m24:export
 payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
-actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read,m24:staff_private_read,m24:attendance_read,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:settings_manage
+actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read,m24:staff_private_read,m24:attendance_read,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:settings_manage,m24:statistics_read
 # gov:acting: the acting director decides only on the days the director named them for (ActingDirector.java); on other days they read. gov:director marks
 # the director by office, whom that never limits.
 actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:acting,m22:disposal_approve,m37:inbox,m19:read,m19:price_approve,m19:refund_approve,m19:discount_approve,m19:coverage_approve,ops:statistics_read,m31:read,m33:read,m37:read,gov:account_read,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit,m14:configure,m14:configure_approve,m15:configure,m15:policy_propose,m15:policy_approve,m19:config,m19:config_approve,m21:configure,m22:configure,m22:reorder,m23:configure,m23:pm_propose,m23:pm_approve,m25:configure,m27:configure,m27:evidence_configure,m29:settings_manage,m31:create,m31:settings_approve,m31:publish,m31:retire,m31:configure,m36:policy_propose,m36:settings_decide,m37:settings_manage,m37:activate,m37:deliver,m37:redrive,m33:settings_manage
@@ -619,6 +623,8 @@ orgeditor|nutrition||m26:settings_manage
 orgeditor|privacy||m32:evidence_configure,m32:settings_manage
 orgeditor|integration||m35:read,m35:configure
 orgeditor|offline||m38:contract_manage,m38:contract_approve
+# The rules of the installations (M39) are hospital settings too: the administrator changes them; the right that approves an installation's configuration stays with others.
+orgeditor|fleet||m39:config_manage
 orgeditor|programmes||programmes:settings:manage,programmes:connection:read,programmes:outbox:read,programmes:exceptions:read
 orgeditor|reliability||m40:health_read,m40:server_health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:backup_create,m40:backup_destination_manage,m40:policy_manage,m40:policy_approve
 hospitaldirector|analytics||m28:source_manage,m28:policy_manage,m28:policy_approve

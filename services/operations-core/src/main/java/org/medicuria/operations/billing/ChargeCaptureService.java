@@ -152,13 +152,13 @@ public class ChargeCaptureService {
  private static UUID id(String s){return UUID.nameUUIDFromBytes(("m19-capture|"+s).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
  // ------------------------------------------------------------------ display names, for patients with billing items only
- /** Patients on an open account or an unpriced service whose copied name is missing or older than the hospital's refresh time. */
+ /** Patients (never the customer of a counter sale, V1900) on an open account or an unpriced service whose copied name is missing or older than the hospital's refresh time. */
  public List<UUID> patientsNeedingNames(UUID cell,UUID facility,int max){
   OperationWorkflow.Actor a=principal(cell,facility);
   return core.scoped(a,()->{
    // Governed M19 setting patient_name_refresh_minutes (default 15).
    long refresh=org.medicuria.operations.FacilitySettings.number(core.jdbc,cell,facility,"M19","patient_name_refresh_minutes");
-   return core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' "+
+   return core.jdbc.queryForList("SELECT p.patient_ref FROM (SELECT patient_ref FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND status='OPEN' AND account_kind='PATIENT' "+
    "UNION SELECT patient_ref FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND status='UNPRICED') p "+
    "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=? AND l.facility_id=? AND l.patient_ref=p.patient_ref "+
    "WHERE l.patient_ref IS NULL OR l.refreshed_at<clock_timestamp()-make_interval(mins=>?) ORDER BY l.refreshed_at NULLS FIRST LIMIT ?",UUID.class,cell,facility,cell,facility,cell,facility,(int)refresh,max);
@@ -180,27 +180,50 @@ public class ChargeCaptureService {
   * charges captured automatically at the approved tariff ({@link #READY}), which are posted when the cashier takes the money; drawing 1 shows it on the desk as soon as it is posted, and
   * the cashier makes it an invoice when taking the money ({@link BillingService#payableInvoice}). Such a row is named by its account, because it has
   * no issued invoice. With the setting cashier_collects_posted_charges at 0 only the drafts of the consultation fee are TO_ISSUE. A draft billed to
-  * another payer is never the patient's. Parameters: cell, facility, cell, facility, collects, ready, cell, facility, collects, fee principal.
+  * another payer is never the patient's. Only open rows are read, each through its partial index (V1993 for the charges); {@code one} keeps one account
+  * from the start. Parameters: {@link #openBills}.
   */
- private static final String BILLS="(SELECT i.invoice_id AS row_id,'ISSUED'::text AS bill_state,i.invoice_id,NULL::uuid AS draft_id,i.account_id,i.invoice_number,i.currency,i.total_minor AS total,"+
-  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS due,i.issued_at AS since FROM medicuria_operations.m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' "+
+ private static String bills(boolean one){
+  String i=one?" AND i.account_id=?":"",c=one?" AND c.account_id=?":"",d=one?" AND d.account_id=?":"";
+  return "(SELECT i.invoice_id AS row_id,'ISSUED'::text AS bill_state,i.invoice_id,NULL::uuid AS draft_id,i.account_id,i.invoice_number,i.currency,i.total_minor AS total,"+
+  "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS due,i.issued_at AS since FROM medicuria_operations.m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED'"+i+" "+
   "UNION ALL SELECT u.account_id,'TO_ISSUE',NULL::uuid,max(u.draft::text)::uuid,u.account_id,NULL::bigint,min(u.currency),sum(u.amount)::bigint,sum(u.amount)::bigint,min(u.since) FROM ("+
-  "SELECT c.account_id,NULL::uuid AS draft,c.currency,c.net_minor+c.tax_minor AS amount,COALESCE(c.posted_at,c.created_at) AS since FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND ((c.status='POSTED' AND ?::boolean) OR ("+READY+" AND ?::boolean)) "+
-  "UNION ALL SELECT d.account_id,d.invoice_id,d.currency,d.total_minor,d.drafted_at FROM medicuria_operations.m19_invoices d WHERE d.cell_id=? AND d.facility_id=? AND d.status='DRAFT' AND d.bill_to_payer_ref IS NULL AND (?::boolean OR d.drafted_by=?)"+
+  "SELECT c.account_id,NULL::uuid AS draft,c.currency,c.net_minor+c.tax_minor AS amount,COALESCE(c.posted_at,c.created_at) AS since FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED') AND ((c.status='POSTED' AND ?::boolean) OR ("+READY+" AND ?::boolean))"+c+" "+
+  "UNION ALL SELECT d.account_id,d.invoice_id,d.currency,d.total_minor,d.drafted_at FROM medicuria_operations.m19_invoices d WHERE d.cell_id=? AND d.facility_id=? AND d.status='DRAFT' AND d.bill_to_payer_ref IS NULL AND (?::boolean OR d.drafted_by=?)"+d+
   ") u GROUP BY u.account_id HAVING sum(u.amount)>0)";
+ }
  /**
-  * Joins of the unpaid list. {@code st}: the bed stay the bill belongs to (the stay of the account's admission, or for an account without one the
-  * stay the patient is in now). {@code ar}: the arrival the bill belongs to (the account's own visit, else the patient's latest arrival up to the
-  * date of the bill), which says whether it was an emergency that pays later (V1279) and whether reception checked an insurance card (V1284).
-  * Parameters: those of {@link #BILLS}, then cell, facility, account, account (null: every account).
+  * Every bill of the list, worked out once: {@code found}, with all the patient still owes on the account (the drawn Balance) and {@code ar}, the arrival
+  * the bill belongs to (the account's own visit, else the patient's latest arrival up to the date of the bill), which says whether it was an emergency
+  * that pays later (V1279) and whether reception checked an insurance card (V1284).
   */
- private static final String UNPAID_FROM="FROM "+BILLS+" p JOIN medicuria_operations.m19_accounts a ON a.account_id=p.account_id "+
-  NAME_JOIN.formatted("a")+
-  "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id AND s.patient_ref=a.patient_ref "+
-  "AND s.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' AND (s.encounter_ref=a.encounter_ref OR (a.encounter_ref IS NULL AND s.released_at IS NULL)) ORDER BY (s.released_at IS NOT NULL),s.admitted_at DESC LIMIT 1) st ON true "+
+ private static String found(boolean one){
+  return "WITH found AS MATERIALIZED (SELECT p.*,sum(p.due) OVER(PARTITION BY p.account_id)::bigint AS account_due,COALESCE(ar.emergency,false) AS urgent,ar.emergency,ar.insurance_checked "+
+  "FROM "+bills(one)+" p JOIN medicuria_operations.m19_accounts a ON a.account_id=p.account_id "+
   "LEFT JOIN LATERAL (SELECT v.emergency,v.insurance_checked FROM medicuria_operations.m19_patient_arrivals v WHERE v.cell_id=a.cell_id AND v.facility_id=a.facility_id AND v.patient_ref=a.patient_ref "+
   "AND (v.identified_at<=p.since OR v.arrival_ref=a.visit_ref) ORDER BY (v.arrival_ref IS NOT DISTINCT FROM a.visit_ref) DESC,v.identified_at DESC,v.arrival_ref LIMIT 1) ar ON true "+
-  "WHERE a.cell_id=? AND a.facility_id=? AND (?::uuid IS NULL OR a.account_id=?::uuid)";
+  "WHERE a.cell_id=? AND a.facility_id=?) ";
+ }
+ /** The parameters of {@link #found}, in its order. */
+ private static List<Object> openBills(OperationWorkflow.Actor a,UUID account,boolean collects,boolean ready){
+  List<Object> args=new ArrayList<>(List.of(a.cell(),a.facility()));if(account!=null)args.add(account);
+  args.addAll(List.of(a.cell(),a.facility(),collects,ready));if(account!=null)args.add(account);
+  args.addAll(List.of(a.cell(),a.facility(),collects,ConsultationFeeService.FEE_PRINCIPAL));if(account!=null)args.add(account);
+  args.addAll(List.of(a.cell(),a.facility()));
+  return args;
+ }
+ /**
+  * A short mark of everybody's open bills, for a desk that asks every few seconds whether its list is still right: the same mark means the same bills,
+  * amounts, order and emergencies. It names nobody, so nothing is disclosed. The ward and the copied name of a patient are not in it.
+  */
+ public Map<String,Object> unpaidMark(OperationWorkflow.Actor a){
+  a.require("m19:read");
+  return core.scoped(a,()->{
+   boolean collects=BillingService.cashierCollects(core,a),ready=BillingService.readyForCashier(core,a);
+   return Map.of("mark",core.jdbc.queryForObject(found(false)+"SELECT count(*)||'.'||COALESCE(sum(hashtextextended(concat_ws('|',row_id,bill_state,COALESCE(draft_id::text,'-'),total,due,extract(epoch FROM since),urgent,COALESCE(insurance_checked,false)),0)),0) FROM found",
+    String.class,openBills(a,null,collects,ready).toArray()));
+  });
+ }
  public Map<String,Object> unpaid(OperationWorkflow.Actor a,int offset,int limit){return unpaid(a,null,offset,limit);}
  /**
   * Everyone with a balance: emergencies first, then the oldest (drawing 1): issued invoices, and posted charges and drafts not issued yet
@@ -212,16 +235,25 @@ public class ChargeCaptureService {
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
   return core.scoped(a,()->{
    boolean collects=BillingService.cashierCollects(core,a),ready=BillingService.readyForCashier(core,a);
-   List<Object> args=new ArrayList<>(Arrays.asList(a.cell(),a.facility(),a.cell(),a.facility(),collects,ready,a.cell(),a.facility(),collects,ConsultationFeeService.FEE_PRINCIPAL,a.cell(),a.facility(),account,account));
-   Map<String,Object> n=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE ar.emergency) AS emergencies "+UNPAID_FROM,args.toArray());
-   args.add(limit);args.add(offset);
-   List<Map<String,Object>> items=core.jdbc.queryForList("SELECT p.row_id AS \"rowId\",p.bill_state AS \"billState\",p.invoice_id AS \"invoiceId\",p.draft_id AS \"draftInvoiceId\",p.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+
+   List<Object> args=openBills(a,account,collects,ready);
+   args.addAll(List.of(limit,offset,a.cell(),a.facility()));
+   // One pass: the whole list is worked out once, counted, and only the rows of this page get their name and ward ({@code st}: the stay of the account's
+   // admission, or for an account without one the stay the patient is in now). The count comes on every row; an empty page is one row without a bill.
+   List<Map<String,Object>> items=new ArrayList<>(core.jdbc.queryForList(found(account!=null)+
+    ",n AS (SELECT count(*) AS total,count(*) FILTER(WHERE urgent) AS emergencies FROM found),page AS (SELECT * FROM found ORDER BY urgent DESC,since,row_id LIMIT ? OFFSET ?) "+
+    "SELECT n.total AS \"listTotal\",n.emergencies AS \"listEmergencies\",p.row_id AS \"rowId\",p.bill_state AS \"billState\",p.invoice_id AS \"invoiceId\",p.draft_id AS \"draftInvoiceId\",p.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.customer("a")+
     "p.invoice_number AS \"invoiceNumber\",p.currency,p.total AS \"totalMinor\",p.due AS \"patientDueMinor\",CASE WHEN p.bill_state='ISSUED' THEN p.since END AS \"issuedAt\",p.since AS \"createdAt\","+
     // all the patient still owes on this account (the drawn Balance), beside what this one bill still owes
-    "sum(p.due) OVER(PARTITION BY p.account_id)::bigint AS \"accountDueMinor\","+
-    "COALESCE(ar.emergency,false) AS emergency,COALESCE(ar.insurance_checked,false) AS \"insuranceChecked\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\",st.bed_code AS \"bedCode\",st.ward_name AS \"sourceLabel\","+
-    "CASE WHEN st.ward_code IS NOT NULL THEN 'INPATIENT' WHEN ar.emergency THEN 'EMERGENCY' WHEN ar.emergency IS NOT NULL OR a.visit_ref IS NOT NULL THEN 'OUTPATIENT' END AS \"visitKind\" "+
-    UNPAID_FROM+" ORDER BY COALESCE(ar.emergency,false) DESC,p.since,p.row_id LIMIT ? OFFSET ?",args.toArray());
+    "p.account_due AS \"accountDueMinor\","+
+    "p.urgent AS emergency,COALESCE(p.insurance_checked,false) AS \"insuranceChecked\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\",st.bed_code AS \"bedCode\",st.ward_name AS \"sourceLabel\","+
+    "CASE WHEN st.ward_code IS NOT NULL THEN 'INPATIENT' WHEN p.emergency THEN 'EMERGENCY' WHEN p.emergency IS NOT NULL OR a.visit_ref IS NOT NULL THEN 'OUTPATIENT' END AS \"visitKind\" "+
+    "FROM n LEFT JOIN page p ON true LEFT JOIN medicuria_operations.m19_accounts a ON a.cell_id=? AND a.facility_id=? AND a.account_id=p.account_id "+NAME_JOIN.formatted("a")+
+    "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id AND s.patient_ref=a.patient_ref "+
+    "AND s.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' AND (s.encounter_ref=a.encounter_ref OR (a.encounter_ref IS NULL AND s.released_at IS NULL)) ORDER BY (s.released_at IS NOT NULL),s.admitted_at DESC LIMIT 1) st ON true "+
+    "ORDER BY p.urgent DESC,p.since,p.row_id",args.toArray()));
+   Object total=items.getFirst().get("listTotal"),emergencies=items.getFirst().get("listEmergencies");
+   items.removeIf(x->x.get("rowId")==null);
+   for(Map<String,Object> x:items){x.remove("listTotal");x.remove("listEmergencies");}
    Map<UUID,List<Map<String,Object>>> issued=BillCategories.of(core,a,items.stream().map(x->(UUID)x.get("invoiceId")).filter(Objects::nonNull).toList());
    Map<UUID,List<Map<String,Object>>> unissued=BillCategories.ofUnissued(core,a,items.stream().filter(x->x.get("invoiceId")==null).map(x->(UUID)x.get("accountId")).toList(),
     items.stream().map(x->(UUID)x.get("draftInvoiceId")).filter(Objects::nonNull).toList(),collects,ready);
@@ -231,7 +263,7 @@ public class ChargeCaptureService {
    }
    disclosed(a,"UNPAID_INVOICES",items);
    Map<String,Object> out=new LinkedHashMap<>();
-   out.put("total",n.get("total"));out.put("emergencyTotal",n.get("emergencies"));out.put("offset",offset);out.put("items",items);
+   out.put("total",total);out.put("emergencyTotal",emergencies);out.put("offset",offset);out.put("items",items);
    return out;
   });
  }
@@ -242,11 +274,11 @@ public class ChargeCaptureService {
   return page(a,q,offset,limit,"UNINVOICED_CHARGES",
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts a ON a.cell_id=c.cell_id AND a.facility_id=c.facility_id AND a.account_id=c.account_id "+NAME_JOIN.formatted("a")+
    "WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED') AND (?::text IS NULL OR strpos(lower(concat_ws(' ',l.display_name,c.description)),?)>0)",
-   "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
+   "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.customer("a")+"c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
    "ORDER BY c.created_at,c.charge_id");
  }
  /**
-  * What each OPEN account still owes, for the patient folios: charges not yet on an invoice ("unbilled") and the patient share still due on
+  * What each OPEN account of a patient still owes, for the patient folios (a counter sale is nobody's folio, V1900): charges not yet on an invoice ("unbilled") and the patient share still due on
   * ISSUED invoices ("billed due"). {@code unclearedOnly} keeps the accounts with something owed. M19 does not know admissions, wards or beds,
   * so no admission state is reported here.
   */
@@ -257,7 +289,7 @@ public class ChargeCaptureService {
     "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x "+c+"AND x.status IN('CALCULATED','POSTED')) AS wip,"+
     "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
    NAME_JOIN.formatted("a")+
-   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":"")+" AND (?::text IS NULL OR strpos(lower(l.display_name),?)>0)",
+   "WHERE a.cell_id=? AND a.facility_id=? AND a.account_kind='PATIENT' AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":"")+" AND (?::text IS NULL OR strpos(lower(l.display_name),?)>0)",
    "SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,a.created_at AS \"openedAt\","+
    "d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",(d.wip+d.due=0) AS cleared ",
    "ORDER BY (d.wip+d.due) DESC,a.created_at,a.account_id");

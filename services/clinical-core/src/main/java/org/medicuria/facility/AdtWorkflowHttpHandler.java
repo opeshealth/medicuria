@@ -179,6 +179,6 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

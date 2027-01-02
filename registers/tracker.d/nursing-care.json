@@ -1,0 +1,218 @@
+{
+  "title": "Nursing care",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "nursing-my-patients",
+      "name": "See my patients and what is due",
+      "who": "Nurse",
+      "accept": "A nurse opens the day and sees the patients of the ward with what is late",
+      "pages": [
+        "/workforce/nurse",
+        "/workforce/nursing/ward-nursing-worklist"
+      ],
+      "files": [
+        "apps/web/components/nursing/NursingWorkbench.tsx",
+        "apps/web/components/nursing/MyNursingTasks.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHttpPgIntegrationTest.java",
+        "tests/m10_nursing_web.test.mjs",
+        "tests/nurse_dashboard.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-care-plan",
+      "name": "Write a care plan and review it",
+      "who": "Nurse",
+      "accept": "A nurse writes a plan, prints it, and a review changes it without losing the first version",
+      "pages": [
+        "/workforce/nursing/nursing-care-plan",
+        "/workforce/nursing/care-plan-review"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseCarePlanForm.tsx",
+        "apps/web/components/nursing/NursingWorkbench.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/CarePlanJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingCarePlanPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-tasks",
+      "name": "Do a task or say why it was not done",
+      "who": "Nurse",
+      "accept": "One task is recorded as done and one as not done with its reason",
+      "pages": [
+        "/workforce/nursing/nursing-task-execution"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseTasksList.tsx",
+        "apps/web/components/nursing/NurseTaskPanel.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/NursingReminderSweepWorker.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskReminderPgIntegrationTest.java",
+        "tests/nurse_drawn_tasks.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-doctor-orders",
+      "name": "Carry out the orders of the doctor",
+      "who": "Nurse",
+      "accept": "The nurse sees the order, does it and the doctor sees it done",
+      "pages": [],
+      "files": [
+        "apps/web/components/nursing/NurseDoctorOrders.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/NurseDoctorReportJdbc.java"
+      ],
+      "tests": [
+        "tests/nurse_drawn_tasks.test.mjs",
+        "tests/nurse_enable_controls.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-ward-round",
+      "name": "Do the ward round with its readings",
+      "who": "Nurse",
+      "accept": "A whole round is recorded and a worrying reading reaches the doctor",
+      "pages": [],
+      "files": [
+        "apps/web/components/nursing/WardRound.tsx",
+        "apps/web/components/nursing/ward-round.mjs",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/WardRoundJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/WardRoundPgIntegrationTest.java",
+        "tests/ward_round.test.mjs",
+        "tests/ward_round_right_patient.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-handover",
+      "name": "Hand the ward over to the next shift",
+      "who": "Nurse",
+      "accept": "The colleague of the next shift accepts and sees open tasks and doses; the giver cannot accept their own",
+      "pages": [
+        "/workforce/nursing/shift-handover"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseWriteHandover.tsx",
+        "apps/web/components/nursing/NurseHandoverRound.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/NursingHandoverJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverToWardPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverPgIntegrationTest.java",
+        "tests/nursing_handover_next_shift.test.mjs"
+      ],
+      "left": [
+        "The handover made on the ward round still has to name one nurse; it cannot be given to the next shift",
+        "On the phone a handover goes to one named nurse only"
+      ]
+    },
+    {
+      "id": "nursing-incident",
+      "name": "Report an incident and have it closed",
+      "who": "Any staff and ward manager",
+      "accept": "One person reports, another closes, and the reporter is refused when they try to close it",
+      "pages": [],
+      "files": [
+        "services/clinical-core/src/main/java/org/medicuria/incidents"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/incidents/IncidentAlertRelayTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/nursing/IncidentFacilityPgIntegrationTest.java",
+        "tests/incident_report_details_postgres.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-pregnancy",
+      "name": "Follow a pregnancy",
+      "who": "Midwife",
+      "accept": "A pregnancy is opened and a visit is kept with its readings and the next date",
+      "pages": [
+        "/workforce/wards/maternity"
+      ],
+      "files": [
+        "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+        "apps/web/components/wards-maternity/maternity-forms.ts",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityJdbc.java"
+      ],
+      "tests": [
+        "tests/nothing_in_silence.test.mjs",
+        "services/clinical-core/src/it/java/org/medicuria/nursing/AntenatalCardPgIntegrationTest.java",
+        "tests/maternity_antenatal_card_fields.test.mjs"
+      ],
+      "left": [
+        "The prompt for a low haemoglobin or protein in the urine (V1702) is written but not yet seen on the demo; the database and service tests have not run. The maternity lead has not yet compared the limits with their sources"
+      ]
+    },
+    {
+      "id": "nursing-labour",
+      "name": "Admit in labour and follow it to the birth",
+      "who": "Midwife",
+      "accept": "A woman in labour gets a free bed, a reading outside the limits reaches the doctor, and the birth is recorded",
+      "pages": [],
+      "files": [
+        "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityJdbc.java",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityRules.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/LabourAdmissionPgIntegrationTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/nursing/MaternityRulesTest.java",
+        "tests/maternity_admit_in_labour_takes_bed.test.mjs",
+        "tests/launch_maternity_critical_alerts.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-caesarean",
+      "name": "Call theatre for a caesarean",
+      "who": "Midwife",
+      "accept": "The call appears in theatre at once, and the ward sees when theatre moves or cancels it",
+      "pages": [],
+      "files": [
+        "apps/web/components/wards-maternity/CaesareanCalls.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/CaesareanTheatreRelay.java",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/nursing/CaesareanTheatreRelayTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/nursing/TheatreChangeRelayTest.java",
+        "tests/ward_changes_waiting.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "nursing-newborn",
+      "name": "Keep the record of a newborn, vaccines and growth",
+      "who": "Midwife or nurse",
+      "accept": "The baby has its own record and wristband, and a vaccine is kept with its batch",
+      "pages": [],
+      "files": [
+        "apps/web/components/wards-maternity/ChildHealth.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/nursing/ChildHealthJdbc.java",
+        "apps/web/components/wards-maternity/MaternityDrawn.tsx"
+      ],
+      "tests": [
+        "tests/maternity_babies_pressure_theatre.test.mjs"
+      ],
+      "left": [
+        "Weight, height and head size are drawn without the reference curves for the age",
+        "No vaccine is offered as due before the hospital has entered its calendar"
+      ]
+    }
+  ]
+}

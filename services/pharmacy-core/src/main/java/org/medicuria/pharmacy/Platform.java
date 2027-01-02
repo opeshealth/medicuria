@@ -53,6 +53,12 @@ public class Platform {
  @Bean MedicinePayments medicinePayments(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
   return HttpMedicinePayments.select(System::getenv,clock,json,issuer);
  }
+ /** The bill of a sale without a prescription, made and read at billing. Not connected without MEDICURIA_M13_M19_BASE_URL: then nothing is sold at the counter. */
+ @Bean CounterSaleBilling counterSaleBilling(Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${medicuria.pharmacy.issuer}")String issuer){
+  return HttpCounterSaleBilling.select(System::getenv,clock,json,issuer);
+ }
+ /** Whether anybody holds the jobs a hospital picks. Not connected without MEDICURIA_M13_STAFF_IDENTITY_*: then a pick is saved unasked. */
+ @Bean(destroyMethod="close") PickedJobHolders pickedJobHolders(Db db,PharmacyModuleGate gate){return PickedJobHolders.select(System::getenv).copying(db,gate);}
  /** Checks the second person's own confirmation at the hand-over. Without MEDICURIA_M13_WITNESS_PROOF_KEY_FILE a medicine that needs a witness is refused. */
  @Bean WitnessPin witnessPin(){return WitnessPin.select(System::getenv);}
  @Bean FilterRegistrationBean<PharmacyModuleGate.Filter> pharmacyGateFilter(PharmacyModuleGate gate){return gateRegistration(gate);}
@@ -98,7 +104,7 @@ public class Platform {
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
    String tenantClaim=jwt.getClaimAsString("tenant_id"); // the issuer's mapping of this cell to clinical-core's tenant; absent means this actor can never reach M08
-   return new Actor(id,cell,facility,distinct,tenantClaim==null?null:UUID.fromString(tenantClaim),jwt.getTokenValue());
+   return new Actor(id,cell,facility,distinct,tenantClaim==null?null:UUID.fromString(tenantClaim),jwt.getTokenValue(),Domain.Jobs.of(jwt.getClaims().get("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -152,12 +158,12 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied","allergy_status_unread","substitute_check_unavailable","witness_pin_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied","allergy_status_unread","substitute_check_unavailable","witness_pin_unavailable",PickedJobHolders.UNREAD->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
-     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent","controlled_needs_two_people",
+     "resolver_must_be_independent","release_approver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent","controlled_needs_two_people","job_not_picked",
      "pharmacist_required","technician_dispensing_off","allergy_needs_pharmacist","witness_pin_refused","witness_not_confirmed"->HttpStatus.FORBIDDEN;
-    case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","controlled_by_name","substitution_dose_required","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
+    case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","controlled_needs_witness","controlled_by_name","substitution_dose_required","idempotency_key_required","malformed_request",PickedJobHolders.NOBODY->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;
    };
   }
@@ -181,10 +187,18 @@ public class Platform {
    if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
       ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
       ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
-   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   logFailure(e);
    return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error","details",List.of()));
   }
   @ExceptionHandler(DataAccessException.class)
-  public ResponseEntity<Map<String,Object>> unavailable(DataAccessException e){return reply(HttpStatus.SERVICE_UNAVAILABLE,"pharmacy_unavailable",List.of());}
+  public ResponseEntity<Map<String,Object>> unavailable(DataAccessException e){logFailure(e);return reply(HttpStatus.SERVICE_UNAVAILABLE,"pharmacy_unavailable",List.of());}
+  /** What the server log keeps of a failure. Of a database failure only its class and SQLSTATE: the message can hold the values of a row. */
+  static void logFailure(Exception e){
+   boolean database=e instanceof DataAccessException;String state="unknown";
+   for(Throwable t=e;t!=null;t=t.getCause())if(t instanceof java.sql.SQLException s){database=true;state=s.getSQLState();}
+   System.Logger log=System.getLogger(Errors.class.getName());
+   if(database)log.log(System.Logger.Level.ERROR,"database_failure "+e.getClass().getName()+" SQLSTATE "+state);
+   else log.log(System.Logger.Level.ERROR,"unhandled_exception",e);
+  }
  }
 }

@@ -35,17 +35,25 @@ export const ROUND_TEXT={
  en:{title:"From today's ward round",stillToCheck:"still to check: {c}",nothing:"nothing listed",unread:"the check list could not be read",bed:"Bed",
   handTo:"Hand over to",choose:"Choose",add:"Anything to add",send:"Send handover",sending:"Sending…",
   chooseReceiver:"Choose who receives the handover",sentOk:"Handover sent for {n} patients to {name}. Nothing is handed over until they accept it.",
+  leftTitle:"Not handed over",leftSay:"These patients are not in the handover. Your words for them are kept here until you leave this page. Hand each one over with Write handover if it is still needed.",
+  leftOpen:"An earlier handover still waits for its receiver.",leftBed:"No longer in a bed of this ward.",leftOther:"Came to the ward or was handed over since.",
+  newcomer:"In the ward, but not on the list when this handover was written. Read the patient's record.",
   refused:"Not sent: ",defaultRec:"Continue the checks still listed above and hand over any change to the receiving nurse.",
   loading:"Loading…",noBeds:"No patient is in a bed on your ward.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",failed:"The ward could not be read. This does not mean there is nothing to hand over.",staffDown:"The staff list could not be loaded."},
  fr:{title:"Issu du tour de salle d'aujourd'hui",stillToCheck:"reste à vérifier : {c}",nothing:"rien n’est listé",unread:"la liste des contrôles n’a pas pu être lue",bed:"Lit",
   handTo:"Transmettre à",choose:"Choisir",add:"À ajouter",send:"Envoyer la transmission",sending:"Envoi…",
   chooseReceiver:"Choisissez qui reçoit la transmission",sentOk:"Transmission envoyée pour {n} patients à {name}. Rien n’est transmis tant qu’elle n’est pas acceptée.",
+  leftTitle:"Non transmis",leftSay:"Ces patients ne sont pas dans la transmission. Vos mots pour eux restent ici jusqu’à ce que vous quittiez cette page. Transmettez chacun avec « Écrire la transmission » si c’est encore nécessaire.",
+  leftOpen:"Une transmission précédente attend encore son destinataire.",leftBed:"N’occupe plus de lit dans ce service.",leftOther:"Arrivé dans le service ou transmis depuis.",
+  newcomer:"Dans le service, mais pas sur la liste au moment d’écrire cette transmission. Lisez le dossier du patient.",
   refused:"Non envoyé : ",defaultRec:"Poursuivez les contrôles encore listés ci-dessus et transmettez tout changement à l’infirmier qui prend le relais.",
   loading:"Chargement…",noBeds:"Aucun patient n’occupe de lit dans votre service.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",failed:"Le service n’a pas pu être lu. Cela ne veut pas dire qu’il n’y a rien à transmettre.",staffDown:"La liste du personnel n’a pas pu être chargée."},
 } as const;
 /** Who wrote a received handover (read from the handover the server returns; never sent by the page). */
 export const senderOf=(h:Record<string,unknown>):string=>typeof h.senderId==="string"?h.senderId:"";
 type Bed={bedId:string;bed:string;patientId:string|null;encounterId:string|null};
+/** A patient the service left out of the ward handover, with what the nurse had written for them. */
+type Left={patientId:string;encounterId:string;reason:string;bed:string;words:string};
 type Ward={wardId:string;ward:string;name:string;occupied?:number};
 
 const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
@@ -64,6 +72,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
  const [made,setMade]=useState<Record<string,Set<string>|null>>({});
  const [to,setTo]=useState(""),[extra,setExtra]=useState("");
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState("");
+ const [left,setLeft]=useState<Left[]>([]);
  const cmds=useRef(commandIds(uuidV4)).current;
  const staff=useStaffDirectory();
  useEffect(()=>{const c=new AbortController();
@@ -97,7 +106,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[beds,plans]);
  const reading=beds.some(b=>{const p=plans[b.encounterId as string];return !p||(p.phase==="ready"&&made[b.encounterId as string]===undefined);});
- const who=usePatientIdentities(beds.map(b=>b.patientId as string));
+ const who=usePatientIdentities([...beds.map(b=>b.patientId as string),...left.map(x=>x.patientId)]);
  const wardName=ward?(ward.name||ward.ward):"";
  const line=(b:Bed)=>{const p=plans[b.encounterId as string];
   if(!p)return "…";
@@ -113,7 +122,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
   if(!beds.length){setMsg(t.noBeds);return;}
   const rec=extra.trim().slice(0,1000)||t.defaultRec;
   // One sentence for the whole ward goes once: written again for each patient, a full ward would be larger than the service accepts.
-  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),recommendation:rec,...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
+  const body={wardId:ward.wardId.toLowerCase(),receiverId:to.toLowerCase(),situation:t.newcomer,recommendation:rec,...(extra.trim()?{generalMessage:extra.trim().slice(0,1000)}:{}),
    patients:beds.map(b=>({encounterId:(b.encounterId as string).toLowerCase(),patientId:(b.patientId as string).toLowerCase(),situation:line(b).slice(0,1000)}))};
   setBusy(true);setMsg("");
   try{
@@ -121,6 +130,9 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
    if(!r.ok){setMsg(refusedWith(t.refused,r.error,handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
    cmds.done("ward-handover",body);
    const n=typeof r.data.patientCount==="number"?r.data.patientCount:beds.length;
+   const skipped=(Array.isArray(r.data.leftOut)?r.data.leftOut:[]) as {patientId?:unknown;encounterId?:unknown;reason?:unknown}[];
+   setLeft(skipped.filter(x=>isId(String(x.encounterId))&&isId(String(x.patientId))).map(x=>{const id=String(x.encounterId).toLowerCase(),wrote=body.patients.find(p=>p.encounterId===id);
+    return {patientId:String(x.patientId).toLowerCase(),encounterId:id,reason:String(x.reason),bed:beds.find(b=>b.encounterId?.toLowerCase()===id)?.bed??"",words:[wrote?.situation,extra.trim()].filter(Boolean).join(" · ")};}));
    setMsg(t.sentOk.replace("{n}",String(n)).replace("{name}",staff.find(to)?.displayName??to.slice(0,8)));
    onSent?.();
   }finally{setBusy(false);}
@@ -137,6 +149,9 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
    <label htmlFor="ho-round-add"><span><Pencil aria-hidden="true"/>{t.add}</span><input id="ho-round-add" value={extra} maxLength={1000} onChange={e=>setExtra(e.target.value)}/></label>
   </div>
   {msg&&<p className={d2.quiet} role="status" aria-live="polite" data-ho-round-msg="">{msg}</p>}
+  {left.length>0&&<div role="alert" data-ho-left-out=""><h3>{t.leftTitle}</h3><p className={d2.quiet}>{t.leftSay}</p>
+   <ul className={d2.roundList}>{left.map(x=>{const n=who[x.patientId];
+    return <li key={x.encounterId}><b>{n?.loading?"…":n?.name??"—"}</b>{x.bed&&<> · <BedMark/>{t.bed+" "+x.bed}</>}<br/>{x.reason==="HANDOVER_OPEN"?t.leftOpen:x.reason==="NOT_IN_BED"?t.leftBed:t.leftOther}{x.words&&<><br/>{x.words}</>}</li>;})}</ul></div>}
   <div className={d2.roundSend}><button type="button" className="button-primary" onClick={()=>void send()} disabled={busy||reading||phase!=="ready"} aria-busy={busy||undefined} data-ho-round-send=""><Send aria-hidden="true"/>{busy?t.sending:t.send}</button></div>
  </section>;
 }

@@ -1,12 +1,12 @@
 /**
  * The triage client: the same commands as the Java service, never sent without a connection, and strange answers refused.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {triageActions,triageAction,triageCommandBody,triageReadBody,triageViewNames,triageClient,TriageTransportError}=require('../dist');
+const {triageActions,triageAction,triageCommandBody,triageReadBody,triageViewNames,triageClient,TriageTransportError}=require('./from-source.cjs');
 const P='00000000-0000-0000-0000-000000000003',C='00000000-0000-0000-0000-000000000006',
   ST='00000000-0000-0000-0000-000000000005',A='00000000-0000-0000-0000-000000000004',
   CMD='11111111-1111-1111-1111-111111111111',OBSID='22222222-2222-2222-2222-222222222222';
@@ -15,9 +15,12 @@ function data(a){switch(a.kind){case 'text':return {text:'clinician-provided evi
 const backend=fs.readFileSync(path.join(__dirname,'../../../services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java'),'utf8');
 const actionBranch=backend.split('UnaryOperator<TriageCase> action=switch(input.action()) {')[1].split('   default ->')[0];
 const backendActions=[...actionBranch.matchAll(/case "([A-Z_]+)"/g)].map(m=>m[1]).sort();
-test('catalog aligns exactly with 50 actual Java M03 mutation handlers',()=>{
+// Two commands of the service are sent by the web triage pages themselves (apps/web/lib/triage-connected.mjs); this client has no request shape
+// for them. Any other difference fails.
+const sentByTheWebPages=['OBSERVATION_SET','REASSESSMENT_SEND_TO'];
+test('the client knows every command of the Java service but the two the web pages send themselves',()=>{
  assert.equal(triageActions.length,50);
- assert.deepEqual(triageActions.map(a=>a.action).sort(),backendActions);
+ assert.deepEqual([...triageActions.map(a=>a.action),...sentByTheWebPages].sort(),backendActions);
  assert.equal(new Set(triageActions.map(a=>a.action)).size,50);
 });
 for(const a of triageActions){

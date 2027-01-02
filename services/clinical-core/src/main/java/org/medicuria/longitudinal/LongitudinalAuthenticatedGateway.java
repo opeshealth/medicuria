@@ -287,7 +287,8 @@ public final class LongitudinalAuthenticatedGateway {
   private State read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,String cap,Instant now){
     authorize(identity,proof,scope,cap,now);
     return persistence.transaction(scope,tx->{
-      State s=tx.loadLocked();
+      // Shared: a chart asks for the summary, the notes and the vital signs of one visit at the same moment, and they must not queue behind each other.
+      State s=tx.loadShared();
       if(s==null||!scope.equals(s.scope)||!ClinicalCaseCore.auditValid(s))
         throw new SecurityException("clinical resource unavailable");
       if(readAudit!=null)try{readAudit.record(tx.connection(),identity,scope.patient(),READS.get(cap));}
@@ -350,6 +351,18 @@ public final class LongitudinalAuthenticatedGateway {
     Actor actor=authorize(caller,proof,scope,"observation.read",now);
     var page=ObservationActions.timelinePage(s,scope,actor,code,afterId,limit);
     return new ObservationPage(page.rows().stream().map(ObservationView::of).toList(),page.next());
+  }
+  /** The first page of several codes from one opening of the visit, in the order asked; each code goes on with its own cursor in observationPage. */
+  public Map<String,ObservationPage> observationLists(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
+                                                      List<String> codes,int limit,Instant now){
+    State s=read(caller,proof,scope,"observation.read",now);
+    Actor actor=authorize(caller,proof,scope,"observation.read",now);
+    var lists=new LinkedHashMap<String,ObservationPage>();
+    for(String code:codes){
+      var page=ObservationActions.timelinePage(s,scope,actor,code,null,limit);
+      lists.put(code,new ObservationPage(page.rows().stream().map(ObservationView::of).toList(),page.next()));
+    }
+    return lists;
   }
   public List<ObservationView> observationTimeline(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
                                                    String code,int limit,Instant now){

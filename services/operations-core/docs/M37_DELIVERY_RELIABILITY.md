@@ -1,9 +1,8 @@
-# M37 delivery reliability (Issue #128) — engineering evidence
+# M37 delivery reliability (Issue #128)
 
-Branch `work/claude2-m37-production-delivery-2026-11-08`, based on `main` @ `7bf4eea` (after PR #125).
-Engineering evidence only. Not hospital acceptance, not clinical acceptance, not certification.
+How messages are sent, retried and escalated. Not hospital acceptance, not clinical acceptance, not certification.
 
-## What was added (additive; existing leasing/due-queue/schema untouched)
+## Parts
 | File | Purpose |
 |---|---|
 | `db/migration/V014__m37_delivery_reliability.sql` | `SENT`/`DEAD_LETTERED` states, retry/privacy/locale columns on `notification_jobs`; new FORCE-RLS tables `notification_attempts`, `notification_receipts` (append-only), `notification_preferences`, `notification_templates` |
@@ -14,68 +13,16 @@ Engineering evidence only. Not hospital acceptance, not clinical acceptance, not
 | `NotificationTemplates`, `NotificationRetryPolicy`, `NotificationRateLimiter` | injection-safe EN/FR rendering, backoff+jitter, bounded rate limiter |
 | `NotificationDeliveryApi`, `NotificationConfig`, `ProviderSignatures` | new endpoints + wiring |
 
-Shared-file edits (owner-collision notice for the integration lead):
-* `OperationsSecurity.java`: one `requestMatchers(".../provider-callbacks/M37/*/*/*").permitAll()` line. The callback is HMAC-authenticated in `NotificationDeliveryApi`, not by JWT.
-* `.github/workflows/five-operational-integrations-ci.yml`: FORCE-RLS table count 35 -> 39 (V014 adds 4 tables) and the label text.
-No OpenAPI contract, #70 file, other module, or screen was modified.
+The provider callback (`.../provider-callbacks/M37/...`) is checked with the provider's signature in `NotificationDeliveryApi`, not with a staff token.
 
 ## State model
 `QUEUED -> (lease) -> SENT` (provider *accepted*) `-> DELIVERED` (external channels: only via verified signed receipt; internal channel: when the message is in the local inbox) `-> ACKNOWLEDGED` (human, `m37:acknowledge`).
 Transient failure: `RETRYING` with exponential backoff + jitter; attempts exhausted or permanent/policy refusal: `DEAD_LETTERED` (then raised to humans by the escalation sweep).
 Overdue acknowledgement: `ESCALATED`. A late `BOUNCED` after `DELIVERED` is recorded (`applied=false`) and never regresses state. Delivery is never equated with clinical review.
 
-## Test evidence (real runs, this machine)
-Command: `mvn -B -ntp verify` in `services/operations-core`, JDK 25.0.5, Spring Boot 4.1.2.
-Database: **PostgreSQL 16.2** (the only local server). **Not 18.6.** The CI workflow targets `postgres:18.6` and has **not been run**.
-
-| Suite | Tests | Result |
-|---|---|---|
-| `NotificationDeliveryPgTest` (new) | 17 | pass |
-| `NotificationReliabilityUnitTest` (new) | 9 | pass |
-| all pre-existing operations-core suites | 86 | pass |
-| **Total** | **112** | 0 failures, 0 errors, 0 skipped |
-
-V001–V014 applied in order; 39 tables report FORCE RLS.
-
-## Checkpoint status (honest)
-`V` verified by an executed test; `P` partial; `B` blocked/not done.
-
-| # | Status | Note |
-|---|---|---|
-| 01 | P | main SHA logged; PRs #34/#36/#47/#56/#73/#123/#124 not individually reviewed |
-| 02 | P | operations-core inventoried; web screens/reports not re-inventoried |
-| 03 | P | reused lease/due-queue/schema/store; no formal matrix document |
-| 04 | V | state machine + terminal invariants tested |
-| 05 | V | intent=item, attempt=(item,lease) unique, receipt=(provider,eventId) unique |
-| 06 | V | V014 applies on PG16; 18.6 not run |
-| 07 | P | FORCE RLS + restricted role proven on PG16; 18.6 not run |
-| 08 | P | cell/facility RLS and workforce admission (existing); **P03 purpose checks not implemented** |
-| 09 | V | no stealing, expired-lease fencing, 6-thread concurrent lease test (PG16) |
-| 10 | V | audit+outbox transactional; receipts table is the dedup inbox; `publishOutbox` at-least-once publisher with a pluggable sink (V015 grants column-level `UPDATE(published_at)`); **no concrete downstream consumer exists yet** |
-| 11 | V | `NotificationDispatcher` |
-| 12 | P | generic HTTPS adapter + fail-closed default; **no vendor mapping, never exercised against a live provider** |
-| 13 | P | https-only, host allowlist, public-IP check at construction, no redirects, size/time caps tested; **DNS rebinding after construction not pinned**; HTTP layer of adapter untested |
-| 14 | P | structured logs with trace id and hashed recipient; no metrics/alarms |
-| 15 | V | provider, facility and recipient limits shared in PostgreSQL (V151, see "Shared delivery limits") |
-| 16 | V | classified retry, backoff, dead letter, hard `deliver_by` deadline (24h default) |
-| 17 | V | replay idempotent, conflict/forgery/stale/wrong-tenant rejected, now also through the HTTP controller (MockMvc standalone) |
-| 18 | P | HMAC verification + rotation unit-tested; controller verified via standalone MockMvc; **full Spring context and the `permitAll` security rule are not exercised** |
-| 19 | V | per-item hash chain (`notification_audit_chain`, V015); tamper test fails verification |
-| 20 | P | consent/opt-out/locale/sensitivity enforced before send; no user-facing preference UI |
-| 21 | V | SENT/DELIVERED/ACKNOWLEDGED separated and tested |
-| 22 | P | escalation sweep + human ack; no auto clinical decision; no on-call roster routing |
-| 23 | P | template versioning, maker-checker, EN/FR; heuristic escaping only |
-| 24 | P | heuristic PHI refusal, **not a guarantee**; hospital template approval still required |
-| 25 | P | keyset pagination API; **UI not changed or verified** |
-| 26 | P | IDOR, mixed facility, replay, cancellation-by-expiry, rotation, skew covered; no HTTP-level tests |
-| 27 | P | real PostgreSQL (no H2) but **16.2, not 18.6** |
-| 28 | P | Java 25 only; Java 27 and Next/TypeScript not run (not affected) |
-| 29 | P | CI count updated (40 tables after V015), this document, `m37-checkpoint-evidence.json`; CI run pending |
-| 30 | pending | PR opened separately |
-
 ## Residual gates
 * Real provider contract, credentials, sandbox and signed-webhook proof (none exist; nothing fabricated).
-* PostgreSQL 18.6 CI run; Java 27 informational run.
+* The sending adapter was never used with a real provider; DNS changes after start are not pinned.
 * `items.status` can still be driven by the generic operations API independently of `notification_jobs.state` (pre-existing coupling).
 * Callback body is now read with a hard 16 KiB+1 cap and a Content-Length pre-check.
 * Hospital acceptance of templates, consent wording, escalation timings and ack windows.
@@ -103,8 +50,6 @@ Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `Not
 `GET .../M37/{itemId}/history` returns what happened to a message of the caller's inbox, with staff accounts. This service holds no staff names: the web app takes them from the staff directory. The inbox field is `read_at`, not `read`, so a screen that hides Acknowledge on a `read` row keeps offering it.
 
 `GET .../M37/sent` returns `held_reason` for a message to a role that is waiting: `role_not_addressable` (no active role route, known at once), `nobody_on_duty` or `roster_unavailable`. M37-S03 has the forms for role routes (teams and people chosen by name; one person proposes, another activates) and for `m37.criticalAcknowledgementNote` (one `m37:approve` holder, audited).
-
-Not run yet: compile, tests, PostgreSQL, browser.
 
 ## Shared delivery limits (V151, 2026-12-03)
 

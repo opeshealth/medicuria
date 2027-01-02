@@ -86,13 +86,39 @@ public final class LabQcService {
     int blocked = exec(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', qc_failed=true, version=version+1 WHERE analyzer_code=?", run.analyzerCode());
     if (registered && blocked != 1) throw new Refused("unavailable");
    } else if ("PASSED".equals(finalOutcome)) {
-    // Clears the failed control only: a machine also reported unusable stays out of service until it is returned or serviced. No row = nothing to clear.
+    // The machine returns only when the latest control of every level passes (V1691; the database checks it again). The row is locked first, so a failure
+    // saved at the same moment is seen. Clears the failed control only: a machine also reported unusable stays out of service until it is returned or serviced. No row = nothing to clear.
+    one(c, "SELECT 1 FROM lab_analyzers WHERE analyzer_code = ? FOR UPDATE", r -> 1, run.analyzerCode());
     exec(c, "UPDATE lab_analyzers a SET qc_failed=false, status=CASE WHEN COALESCE((SELECT e.event_kind FROM lab_equipment_events e WHERE e.tenant_id=a.tenant_id AND e.facility_id=a.facility_id AND e.analyzer_id=a.analyzer_id "
      + "AND (e.event_kind IN ('RETURNED_TO_SERVICE','MAINTENANCE_DONE') OR (e.event_kind='FAULT_REPORTED' AND NOT e.usable)) ORDER BY e.performed_at DESC, e.event_id DESC LIMIT 1),'')='FAULT_REPORTED' "
-     + "THEN 'OUT_OF_SERVICE' ELSE 'ONLINE' END, version=version+1 WHERE a.analyzer_code=? AND a.qc_failed", run.analyzerCode());
+     + "THEN 'OUT_OF_SERVICE' ELSE 'ONLINE' END, version=version+1 WHERE a.analyzer_code=? AND a.qc_failed AND lab_qc_failed_levels(a.tenant_id,a.facility_id,a.analyzer_code) IS NULL", run.analyzerCode());
    }
    k.outbox(c, a, "lab_qc_run", id, 1, "lab.qc.recorded", command, Map.of("qcRunId", id.toString(), "analyzerCode", run.analyzerCode(), "outcome", finalOutcome));
    k.audit(c, a, ref, command, "lab.qc.record", "lab_qc_run", id, id, d);
+   return new Result(id, false);
+  });
+ }
+
+ /**
+  * A control level this analyser does not use any more: its runs up to now no longer hold the machine (V1691). Needs lab:config_propose and a reason.
+  * It never returns the machine by itself: a control must pass afterwards. A level that is still in the daily plan is taken out of the plan first.
+  */
+ public Result retireLevel(TrustedAccessContext a, UUID command, String analyzerCode, String controlLevel, String reason, Instant now) {
+  String ref = k.guard(a, "lab:config_propose");
+  String why = opt(reason, 300);
+  if (analyzerCode == null || !CODE.matcher(analyzerCode).matches() || controlLevel == null || !CODE.matcher(controlLevel).matches() || why == null || why.length() < 3) throw new Refused("invalid_qc");
+  String d = digest("lab.qc.level_retire", analyzerCode, controlLevel, why);
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.qc.level_retire", d);
+   if (done != null) return new Result(done, true);
+   if (one(c, "SELECT 1 FROM lab_analyzers WHERE analyzer_code = ? FOR UPDATE", r -> 1, analyzerCode) == null) throw new Refused("analyzer_not_registered");
+   if (one(c, "SELECT 1 FROM lab_qc_runs WHERE analyzer_code = ? AND control_level = ? LIMIT 1", r -> 1, analyzerCode, controlLevel) == null) throw new Refused("invalid_qc");
+   if (Boolean.TRUE.equals(one(c, "SELECT daily FROM lab_qc_plan_versions WHERE analyzer_code = ? AND control_level = ? ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1), analyzerCode, controlLevel)))
+    throw new Refused("qc_level_planned");
+   UUID id = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_qc_level_retirements (tenant_id,facility_id,retirement_id,command_id,analyzer_code,control_level,reason,retired_by,retired_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, analyzerCode, controlLevel, why, a.actorId(), now);
+   k.audit(c, a, ref, command, "lab.qc.level_retire", "lab_qc_level", id, id, d);
    return new Result(id, false);
   });
  }

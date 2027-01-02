@@ -92,6 +92,7 @@ public class PayRegisters {
    db.jdbc.update("INSERT INTO medicuria_hr.bank_file_layouts(id,cell_id,facility_id,bank_name,column_order,separator,tested_with_bank,requires_bank_test,status,requested_by,version) "+
     "VALUES (?,?,?,?,?::text[],?,?,?,'PROPOSED',?,1)",id,a.cell(),a.facility(),r.bankName().strip(),"{"+String.join(",",r.columns())+"}",r.separator(),tested,requiresTest,a.id());
    db.audit(a,cmd,"BANKLAYOUT",id,"PROPOSE",null,"PROPOSED",1,m("bankName",r.bankName().strip(),"columns",String.join(",",r.columns()),"separator",r.separator(),"testedWithBank",tested));
+   if(tested||!requiresTest)DecisionNotices.askOnceADay(db,a,DecisionNotices.BANK_FORMATS,DecisionNotices.PAYROLL);   // before the bank tested it, nobody can approve it
    return new Reply(201,layout(id));
   });
  }
@@ -250,6 +251,7 @@ public class PayRegisters {
    "VALUES (?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,1)",id,a.cell(),a.facility(),code,en,fr,base,step,maxStep,supersedes,why,a.id());
   db.audit(a,cmd,"PAYGRADE",id,supersedes==null?"PROPOSE":"PROPOSE_CHANGE",null,"PROPOSED",1,
    m("code",code,"baseAmount",base.toPlainString(),"stepAmount",step.toPlainString(),"maxStep",maxStep,"supersedes",supersedes==null?"":supersedes.toString()));
+  DecisionNotices.askOnceADay(db,a,DecisionNotices.PAY_GRADES,DecisionNotices.PAYROLL);
   return new Reply(201,grade(id));
  }
  /**
@@ -323,6 +325,7 @@ public class PayRegisters {
    db.jdbc.update("INSERT INTO medicuria_hr.staff_grade_assignments(id,cell_id,facility_id,staff_id,grade_id,step,effective_from,reason,supersedes_id,status,requested_by,version) "+
     "VALUES (?,?,?,?,?,?,?,?,?,'PROPOSED',?,1)",id,a.cell(),a.facility(),staffId,r.gradeId(),r.step(),from,why,supersedes,a.id());
    db.audit(a,cmd,"GRADE_ASSIGNMENT",id,"PROPOSE",null,"PROPOSED",1,m("staffId",staffId.toString(),"gradeId",r.gradeId().toString(),"step",r.step(),"effectiveFrom",from.toString()));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.GRADES_OF_PEOPLE,DecisionNotices.PAYROLL);
    return new Reply(201,assignment(id));
   });
  }

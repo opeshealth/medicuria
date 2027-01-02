@@ -147,7 +147,7 @@ export const WARD_DIALOGS={
    const patientId=v.patientId,test=v.what;
    const enc=await bff<{items?:{encounterId:string;stage:string;updatedAt:string}[]}>("beds","GET","encounter-worklist-patient/"+patientId);
    const open=(enc.ok&&Array.isArray(enc.data?.items)?enc.data.items:[]).filter(e=>!/^(CLOSED|DISCHARGED|CANCELLED|COMPLETED|FINISHED)$/i.test(e.stage)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-   if(!open.length)return tr(l,["This patient has no open stay in your care scope.","Ce patient n’a pas de séjour ouvert dans votre périmètre."]);
+   if(!open.length)return tr(l,["This patient has no open stay, or is not one of your patients.","Ce patient n’a pas de séjour ouvert, ou ce n’est pas un de vos patients."]);
    const r=await bff<unknown>("lab","POST","orders",{body:{commandId,patientId,encounterId:open[0].encounterId.toLowerCase(),priority:v.urgency==="urgent"?"URGENT":"ROUTINE",tests:[test]},idempotencyKey:commandId});
    return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not order laboratory tests.","Votre rôle ne peut pas demander d’analyses."]):mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["The order was not sent; try again.","La demande n’a pas été envoyée ; réessayez."]);
   }},

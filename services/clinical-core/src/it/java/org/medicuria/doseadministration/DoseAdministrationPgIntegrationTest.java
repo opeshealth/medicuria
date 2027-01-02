@@ -135,6 +135,11 @@ final class DoseAdministrationPgIntegrationTest {
   return null;
  }
 
+ @SuppressWarnings("unchecked") private Map<String,Object> takenBack(TrustedAccessContext a,UUID p){
+  Map<String,Object> out=new HashMap<>();
+  for(Object o:(List<Object>)m.svc(a).administrationRecord(seeing(a,p),p,fx.now).get("doses")){var x=(Map<String,Object>)o;if(x.get("record") instanceof Map<?,?> r)out.put((String)x.get("doseId"),r.get("enteredInError"));}
+  return out;
+ }
  private UUID given(TrustedAccessContext a,DoseAdministrationPorts.DoseOrder o){var ck=checked(a,o);m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now);return o.doseId();}
  private UUID witnessFor(TrustedAccessContext w,DoseAdministrationPorts.DoseOrder o,String purpose,UUID check){return m.svc(w).witness(w,UUID.randomUUID(),new WitnessInput(o.doseId(),o.patientId(),purpose,check),fx.now).attestationId();}
 
@@ -154,6 +159,8 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(2,m.svc(a).correct(a,UUID.randomUUID(),d,1,err,fx.now).correctionSeq());
   refused("record_closed",()->m.svc(a).correct(a,UUID.randomUUID(),d,2,err,fx.now));
   assertEquals("entered-in-error",m.svc(a).fhir(seeing(a,p),d,fx.now).get("status"));
+  UUID kept=given(a,m.dose(p,Set.of()));
+  assertEquals(Map.of(d.toString(),true,kept.toString(),false),takenBack(a,p),"the administration record marks the entry taken back, and only that one");
   try(Connection c=fx.scoped(a).open()){
    for(String sql:List.of("UPDATE medication_dose_records SET reason_code='X_Y_Z' WHERE dose_id='"+d+"'","DELETE FROM medication_dose_records WHERE dose_id='"+d+"'","UPDATE medication_dose_corrections SET reason_code='X_Y_Z' WHERE dose_id='"+d+"'","DELETE FROM medication_dose_checks WHERE dose_id='"+d+"'")){
     try(Statement s=c.createStatement()){s.execute("SAVEPOINT x");var e=assertThrows(SQLException.class,()->s.executeUpdate(sql),sql);assertEquals("42501",e.getSQLState(),sql);s.execute("ROLLBACK TO x");}

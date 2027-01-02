@@ -169,6 +169,8 @@ public final class TransportRegisterService {
    var source="assign".equals(sc)?named(jdbc,a,"trequest",f.get("f0")):"trips".equals(sc)?named(jdbc,a,"assign",f.get("f0")):null;
    if("trips".equals(sc)&&source!=null&&!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen='trips' AND source_case=?",
      a.cell(),a.facility(),source.get("id")).isEmpty())throw new WorkflowViolation("trip_already_started");
+   if("trips".equals(sc)&&source!=null)TransportVehicleDeparture.free(jdbc,a.cell(),a.facility(),
+    jdbc.queryForObject("SELECT fields->>'f1' FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND id=?",String.class,a.cell(),a.facility(),source.get("id")),(UUID)source.get("id"));
    UUID patient=r.patientRef()!=null||source==null?r.patientRef():(UUID)source.get("patient_ref");
    UUID id=UUID.randomUUID();String start=(String)d.getFirst().get("start_status");
    jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
@@ -218,6 +220,7 @@ public final class TransportRegisterService {
    // The vehicle itself: the same check as a trip of the working screen or the phone.
    var vehicle=leaves?TransportVehicleDeparture.ask(jdbc,a.cell(),a.facility(),registration(c),!planned(a,(UUID)c.get("source_case")),note,r.vehicleOverrideReason())
     :new TransportVehicleDeparture.Ground(null,null,null);
+   if(leaves)TransportVehicleDeparture.free(jdbc,a.cell(),a.facility(),registration(c),id);
    String stepNote=vehicle.reference()==null?note:vehicle.reference();
    // Only a trip somebody said is not an emergency waits. Paid before the vehicle leaves (V1336). The charge belongs to the request, or to the assignment when nobody wrote a request.
    var paid="assign".equals(sc)&&"a1".equals(r.step())?payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.AMBULANCE,

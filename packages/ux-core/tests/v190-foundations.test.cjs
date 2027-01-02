@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {criticalTextSafety,FacilitySwitchBarrier,proxyMayShowRecord,safeClinicalRouteRoot,registrationReleasePresentation}=require('../dist');
+const {criticalTextSafety,FacilitySwitchBarrier,proxyMayShowRecord,safeClinicalRouteRoot,registrationReleasePresentation}=require('./from-source.cjs');
 test('P02-B0053 critical field text never truncates and touch targets remain safe',()=>{
  for(const field of ['drug','dose','allergy'])for(const scale of [1,2,3]){const x=criticalTextSafety(field,scale);assert.equal(x.minTouchTarget,48);assert.equal(x.numberOfLines,undefined);assert.equal(x.allowFontScaling,true);assert.equal(x.flexShrink,1);assert.equal(x.flexWrap,'wrap');assert.equal(x.lineHeight,undefined);}
  assert.equal(criticalTextSafety('dose',NaN),null);assert.equal(criticalTextSafety('dose',0),null);

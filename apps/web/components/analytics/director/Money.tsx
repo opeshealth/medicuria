@@ -3,7 +3,7 @@
  */
 import {belowZero} from "../../../lib/status-colours";
 import {Banknote,Clock,Download,Eye,Landmark,Printer,Truck,type LucideIcon} from "lucide-react";
-import {Bars,Btn,Card,Crumb,DocTable,Empty,Grid,Head,Kpis,Kv,NcTable,NotConnected,Pill,Table,type Kpi} from "../../dashboards/dw/dw";
+import {Bars,Btn,Card,Crumb,DocTable,Empty,Grid,Head,Kpis,Kv,NcTable,NotConnected,Pill,Row,Table,type Kpi} from "../../dashboards/dw/dw";
 import {exportCsv} from "../../hr/people/lists";
 import {FigureTable} from "../../statistics/FigureTable";
 import {Busy} from "../../statistics/ui";
@@ -13,7 +13,7 @@ import type {Director} from "./context";
 
 export function moneyPage(w:Director){
  const {perRows,noFigure,tr,key,closings,budgets,L,dayMethods,m,go,doc,financeDoc,financeReady,budgetUse,orUnrecorded,personName,
-  closeSpan,zone,t,more,periodItem,periodBar,retryBar,period,choice,dialog,periodSum,amt,cashBank,
+  closeSpan,zone,t,more,printList,periodItem,periodBar,retryBar,period,choice,dialog,periodSum,amt,cashBank,
   debts,areaState,waitFor}=w;
  /* A charge carries its kind of service and no department: the bars say what the records can say. One scale is one currency. */
  const byKind=perRows.filter(r=>r.indicatorKey==="finance.charges_posted_amount"&&r.status==="OBSERVED"&&!!r.dims.service&&Object.keys(r.dims).length===2);
@@ -112,10 +112,12 @@ export function moneyPage(w:Director){
     (cashBankFigure(cashBank,L)
      ?{label:tr("Cash and bank","Caisse et banque"),value:cashBankFigure(cashBank,L)!,icon:Landmark,
       go:()=>dialog(tr("Cash and bank","Caisse et banque"),
+       <><Row>{printList(tr("Cash and bank","Caisse et banque"),[tr("Account","Compte"),tr("Code","Code"),tr("Balance","Solde")],
+         (cashBank as DRow[]).map(x=>[String(x.name??""),String(x.accountCode??""),amt(x.balanceMinor,x.currency)]))}</Row>
        <Table cols={[tr("Account","Compte"),tr("Balance","Solde")]}
         rows={(cashBank as DRow[]).map((x,i)=>({key:String(x.accountCode??i)+String(x.currency??""),
          cells:[<><b>{String(x.name??"")}</b><small className="tnum">{String(x.accountCode??"")}</small></>,
-          <span key="b" className={"tnum "+(belowZero(x.balanceMinor)??"")}>{amt(x.balanceMinor,x.currency)}</span>]}))}/>)}
+          <span key="b" className={"tnum "+(belowZero(x.balanceMinor)??"")}>{amt(x.balanceMinor,x.currency)}</span>]}))}/></>)}
      :ncKpi(tr("Cash and bank","Caisse et banque"),Landmark,cashBank)),
     (f=>({label:tr("Owed by insurers","Dû par les assureurs"),icon:Clock,...(f?{value:f,tone:"warn" as const,
      go:()=>dialog(tr("Owed by insurers","Dû par les assureurs"),
@@ -134,6 +136,8 @@ export function moneyPage(w:Director){
       hint:tr("Finance bills to pay: ","Factures à payer (finance) : ")+financeDebt,
       go:()=>dialog(tr("Owed to suppliers","Dû aux fournisseurs"),
        <>
+        <Row>{printList(tr("Owed to suppliers","Dû aux fournisseurs"),[tr("Supplier","Fournisseur"),tr("Billed","Facturé"),tr("Paid","Payé"),tr("Credited","Avoirs"),tr("Owed","Dû")],
+         debtsRead.suppliers.map(x=>[String(x.supplier??""),...["billedMinor","paidMinor","creditedMinor","owedMinor"].map(f=>amt(x[f],x.currency))]))}</Row>
         <Table cols={[tr("Supplier","Fournisseur"),tr("Billed","Facturé"),tr("Paid","Payé"),tr("Credited","Avoirs"),tr("Owed","Dû")]}
          rows={debtsRead.suppliers.map((x,i)=>({key:String(x.supplierId??i)+String(x.currency),
           cells:[<b key="s">{String(x.supplier??"")}</b>,...["billedMinor","paidMinor","creditedMinor","owedMinor"].map(f=>
@@ -142,7 +146,8 @@ export function moneyPage(w:Director){
         <p className="fnote">{tr("The same bill may be recorded in both places, so the two are not added.",
          "Une même facture peut être saisie aux deux endroits : les deux ne sont pas additionnées.")}</p></>)}
      :ncKpi(tr("Owed to suppliers","Dû aux fournisseurs"),Truck,debts))]}/>
-   <Card title={tr("Daily closings","Clôtures journalières")} id="mo-close">
+   <Card title={tr("Daily closings","Clôtures journalières")} id="mo-close" extra={printList(tr("Daily closings","Clôtures journalières"),closingCols.slice(0,5),
+    allClosings.map(c=>[dmy(c.day),orUnrecorded(c.received,c.currency),orUnrecorded(c.paidOut,c.currency),orUnrecorded(c.moved,c.currency),orUnrecorded(c.net,c.currency)]),closeSpan?dmy(closeSpan.from)+" – "+dmy(closeSpan.to):undefined)}>
     {closings===null?<Busy/>
      :!Array.isArray(closings)
      ?<NcTable cols={closingCols} why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>

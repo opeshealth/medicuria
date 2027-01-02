@@ -121,7 +121,8 @@ drill_main() {
 
   say "starting $NAME on 127.0.0.1:$PORT"
   CID="$(POSTGRES_PASSWORD="$PW" docker run -d --name "$NAME" --label medicuria.restore-drill="$RUN" \
-    -e POSTGRES_PASSWORD -p "127.0.0.1:$PORT:5432" "$IMAGE")" || { CID=""; die "could not start drill container"; }
+    -e POSTGRES_PASSWORD -p "127.0.0.1:$PORT:5432" "$IMAGE" postgres \
+    -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c log_error_verbosity=terse)" || { CID=""; die "could not start drill container"; }
   local ready=0 _
   for _ in $(seq 1 60); do
     if docker exec "$CID" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; then ready=1; break; fi

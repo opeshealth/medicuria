@@ -22,10 +22,21 @@ const startRefs=new Map<string,string>();
 export const stepped=new WeakSet<Binding>();
 
 /* Drawn steps whose whole meaning is the record itself (a review decision, a plan, what was done or found): recording them is the step.
-   Every other step recorded here is "Record only — not carried out by the system", and its button and form say so. */
+   Every other step recorded here is a note: its button reads "Write a note", and its form says that nothing else happens. */
 const RECORD_ONLY_WHY:Record<string,Bi>={
  "sync.send":["The server cannot push a queue that is still on a device: the device sends its own changes when it is back online. This records that someone asked for it.",
   "Le serveur ne peut pas envoyer une file restée sur un appareil : l’appareil envoie ses changements quand il revient en ligne. Ceci enregistre la demande."],
+ "sync.drop":["The change stays on the device: only the person who made it can withdraw it there. This records why someone wants it dropped.",
+  "Le changement reste sur l’appareil : seule la personne qui l’a fait peut l’y retirer. Ceci enregistre pourquoi on veut l’abandonner."],
+ "health.ok":["A service reads healthy again by itself when its measures are good. Its incident is closed under IT incidents.",
+  "Un service redevient normal de lui-même quand ses mesures sont bonnes. Son incident se clôt dans Incidents informatiques."],
+ "partners.no":["A partner cannot be refused in the system. One that nobody approves stays switched off and exchanges nothing.",
+  "Un partenaire ne peut pas être refusé dans le système. Celui que personne n’approuve reste désactivé et n’échange rien."],
+ "apps.no":["An application cannot be refused in the system. One that nobody approves has no access.",
+  "Une application ne peut pas être refusée dans le système. Celle que personne n’approuve n’a aucun accès."],
+ "services.no":["The draft stays in the list and is not in force until somebody approves it.","Le brouillon reste dans la liste et n’est pas en vigueur tant que personne ne l’approuve."],
+ "publications.no":["The change stays in the list and is not in force until somebody approves it.","Le changement reste dans la liste et n’est pas en vigueur tant que personne ne l’approuve."],
+ "integration.hold":["The message keeps its state in the message service.","Le message garde son état dans le service des messages."],
  "locations.use":["The room is shown as In use in this list from now on, with who did it and when. This does not create a reception counter, a ward or a bed: those are set up on their own pages.",
   "La salle est affichée En service dans cette liste dès maintenant, avec qui l’a fait et quand. Ceci ne crée pas de guichet d’accueil, de service d’hospitalisation ni de lit : ils se règlent sur leurs propres pages."],
  "locations.retire":["The room is shown as no longer used in this list, with the last day and the reason. Reception counters, wards and beds are closed on their own pages.",
@@ -46,16 +57,19 @@ const RECORD_ONLY_WHY:Record<string,Bi>={
 /* The same for a drawn form that creates a record: it is a note, unless the record itself is what the form makes (a started access review). */
 const START_IS_THE_RECORD=new Set(["reviews"]);
 const START_WHY:Record<string,Bi>={
- templates:["A template is written in the template designer, with its sections and both languages. Open the designer to make one that can be used.",
-  "Un modèle s’écrit dans l’outil de conception, avec ses sections et les deux langues. Ouvrez-le pour faire un modèle utilisable."]
+ messages:["The people a message reaches are proposed in the notification settings; its wording is in the message catalogue.",
+  "Les destinataires d’un message se proposent dans les paramètres de notification ; son texte est dans le catalogue des messages."]
 };
-const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log",
+const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","fleet.done","incidents.log",
  /* The list of rooms is this register: the step changes the room's state in it. */"locations.use","locations.retire","locations.back","services.send","publications.send"]);
 /* Decisions that no other service keeps: without them the record could not go on to its next drawn step. Any other recorded step leaves the state
    alone, or an access would read Closed while the person still holds it. */
 const DECIDED_HERE=new Set(["services.send","publications.send","reviews.keep","emergency.close","fleet.move","fleet.done"]);
 /* Written only after the sign-in service blocked or freed the device. The session itself has ended by then, so its own state cannot show the block. */
 const DEVICE_BLOCK=new Set(["sessions.lost","sessions.free"]);
+
+/** Was the step only a note? Then its line in the history says so, or "Refuse" would read as if something had been refused. */
+const isNote=(register:string,step:string)=>{const id=register+"."+step;return step!=="start"&&!RECORD_IS_THE_STEP.has(id)&&!DECIDED_HERE.has(id)&&!DEVICE_BLOCK.has(id);};
 
 /** The state to show for a record of another service: its true state, taken on only by decisions kept here that started from that very state. */
 function shownState(register:string,trueState:string,newestFirst:StepRow[]):string{
@@ -67,7 +81,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
  const sc=SPEC.screens[register];
  /* Every drawn step the module service does not take is recorded here (the server holds the same catalogue, built from the drawing). */
  const auto:Record<string,{values?:string[]}>=Object.fromEntries((b.forms?[]:sc?.acts??[]).filter(a=>!b.acts?.[a.id]).map(a=>[a.id,{values:(a.fields??[]).map(f=>f.k)}]));
- const start=o.start??Boolean(sc?.create&&!b.create);
+ const start=o.start??Boolean(sc?.create&&!b.create&&!b.makeAt);
  const latest=new Map<string,StepRow[]>();
  const subject=new Map<string,string>();
  const wire=(step:string,values:string[]=[]):Wire=>({recordOnly:!RECORD_IS_THE_STEP.has(register+"."+step),recordOnlyWhy:RECORD_ONLY_WHY[register+"."+step],
@@ -75,7 +89,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
   const ref=stepRef(row.key);if(!ref)return {ok:false,code:"not_supported"};
   const vals:Record<string,string>={};for(const k of values){const x=s(v[k]).trim();if(x)vals[k]=x;}
   return opsOnce("step|"+register+"|"+ref+"|"+step+"|"+row.st,"admin-registers/"+register+"/"+ref+"/steps",
-   {step,currentState:row.st,values:vals,reason:s(v.why).trim()||null,subjectActorId:UUID.test(subject.get(row.key)??"")?subject.get(row.key):null});}});
+   {step,currentState:row.st,values:vals,/* The service refuses a line break in a reason. */reason:s(v.why).replace(/\s+/g," ").trim()||null,subjectActorId:UUID.test(subject.get(row.key)??"")?subject.get(row.key):null});}});
  const acts:Record<string,Wire>={...(b.acts??{})};
  for(const [k,x] of Object.entries({...auto,...(o.steps??{})}))if(!b.acts?.[k])acts[k]=wire(k,x.values);
  // A record kept only here is unknown to the service: a step that is its record (a noted room) is recorded, any other step is not offered on it.
@@ -116,6 +130,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
    if(!l)return r;
    const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),
      what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);
+       if(d&&isNote(register,x.step))return "Note ("+(ctx.lang==="fr"?d.fr:d.en)+")";
        return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),
      note:[x.reason,...Object.values(savedWords([...(sc?.f??[]),...(sc?.acts.find(y=>y.id===x.step)?.fields??[])],x.values??{},
         ctx.lang))].filter(Boolean).join(" · ")||undefined});

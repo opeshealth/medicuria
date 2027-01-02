@@ -15,6 +15,10 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  static SettingSpec governed(String key,String en,String fr,long min,long max){
   return new SettingSpec(key,Type.INTEGER,en,fr,null,min,max,Set.of(),true,null);
  }
+ /** The same with a standard value in force until two people agree on another one. */
+ static SettingSpec governed(String key,String en,String fr,long fallback,long min,long max){
+  return new SettingSpec(key,Type.INTEGER,en,fr,fallback,min,max,Set.of(),true,null);
+ }
  /** A pick list. {@code maxCode} is the width of the column that stores the chosen code; locked codes carry a rule of the module and cannot be removed. */
  static SettingSpec codes(String key,String en,String fr,int maxCode,Set<String> locked,String... codeEnFr){
   List<Map<String,String>> all=new ArrayList<>();

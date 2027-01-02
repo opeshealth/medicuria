@@ -28,6 +28,6 @@ test("a second list that did not answer is named, not passed over",()=>{
 });
 test("a failed read is asked again by itself, and a part that is not installed never turns the approvals red",()=>{
  assert.match(web("components/reliability/ui.tsx"),/phase\.current!=="ready"&&!lost\.current/);
- assert.match(web("components/facility-configuration/SettingsRegister.tsx"),/load\(url,true,true\)/);
+ assert.match(web("components/facility-configuration/setting-reads.ts"),/load\(url,true,true\)/);
  assert.match(web("components/facility-configuration/AwaitingApproval.tsx"),/r\?\.state==="failed"&&!r\.off/);
 });

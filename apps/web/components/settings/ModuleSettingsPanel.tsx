@@ -85,7 +85,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
  </InFrontDisclosure>;
 }
 /** Why a module setting was not saved, in words. */
-export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:mayBeSaved(r)?answerLostText(lang):t.failed;};
+export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="picked_jobs_without_holder"?(lang==="fr"?"Personne n’occupe l’un des postes choisis. Choisissez un poste occupé. Rien n’a été enregistré.":"Nobody holds any of the jobs you picked. Pick a job that somebody holds. Nothing was saved."):r.code==="job_holders_unavailable"?(lang==="fr"?"Il n’a pas été possible de lire qui occupe les postes choisis. Rien n’a été enregistré. Réessayez dans un moment.":"It could not be read who holds the jobs you picked. Nothing was saved. Try again in a moment."):r.code==="second_person_required"?(lang==="fr"?"Vous l’avez déjà demandé. Une autre personne doit enregistrer la même modification.":"You already asked for this. Another person must save the same change."):r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:mayBeSaved(r)?answerLostText(lang):t.failed;};
 /** The words of a number that only means yes or no, or whose numbers have names; empty when it is an ordinary number. */
 export function numberAnswers(s:{type?:string;min?:number;max?:number;labelEn?:string;labelFr?:string},lang:Lang):{value:string;label:string}[]{
  if(s.type!=="INTEGER")return [];
@@ -150,7 +150,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
   setBusy(true);setNotice("");
   const r=await saveSetting(base,s.key,value,s.version,reason.trim(),attempt.current.id);
   setBusy(false);
-  if(r.ok){setNotice(governed?t.proposed:t.saved);onView(r.view);return;}
+  if(r.ok){setNotice(governed&&String(r.view.settings.find(x=>x.key===s.key)?.value)!==String(value)?t.proposed:t.saved);onView(r.view);return;}
   if(r.code==="stale_version"){setNotice(t.stale);await reload();return;}
   setNotice(refusedWords(r,lang));
  };
@@ -164,6 +164,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();ask();}}>
   <FormSection legend={label} note={standard}>
    {governed&&<Badge tone="info" icon={UsersRound}>{t.governed}</Badge>}
+   {(s.proposal as {sendAgain?:boolean}|null|undefined)?.sendAgain===true&&<p className={styles.hint}>{lang==="fr"?"Une personne a demandé de désactiver ce contrôle. Il reste actif jusqu’à ce qu’une autre personne enregistre la même modification.":"Somebody asked to switch this check off. It stays on until another person saves the same change."}</p>}
    {answers.length>0&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
     <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!answers.some(o=>o.value===number)&&<option value="">{t.choose}</option>}{answers.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>}
    {s.type==="INTEGER"&&!answers.length&&<Field label={label} lang={lang} required hint={t.range+": "+s.min+" – "+s.max} error={tried&&!valueOk?t.badNumber:null}>

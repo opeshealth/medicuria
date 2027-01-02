@@ -9,6 +9,8 @@ import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {allKeys,treeKey,visibleRows} from "../../lib/facility-configuration/hierarchy";
 import type {Hierarchy,TreeNode} from "../../lib/facility-configuration/hierarchy";
 import {showTime} from "../../lib/facility-profile";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {Badge,Field,Panel,StateMessage} from "../dashboards/kit";
 import {readDepartments,readPoints,readWards,type Option} from "../hospital-areas/data";
 import {stateWord} from "../reliability/state-words";
@@ -28,7 +30,7 @@ function useInUse(locale:Locale):InUse{
 }
 /** The hospital's departments, wards and rooms as a keyboard-operable tree, with the details of the chosen one. */
 export function HierarchySection({tree,locale}:{tree:Hierarchy;locale:Locale}){
- const t=AREA[locale];
+ const t=AREA[locale],mayStaff=useMayRead("hrStaff");
  const inUse=useInUse(locale);
  // "Nothing recorded" is said only when every list was read and is empty.
  const nothing=[inUse.departments,inUse.wards,inUse.points].every(l=>Array.isArray(l)&&l.length===0);
@@ -56,10 +58,13 @@ export function HierarchySection({tree,locale}:{tree:Hierarchy;locale:Locale}){
  };
  const editor=screenLabel("M29-S02",locale);
  return <div className={styles.columns}>
-  <Panel title={t.tree} headingLevel={3} id="m29-tree" action={tree.nodes.length>0?<div className={styles.toolbar}>
+  <Panel title={t.tree} headingLevel={3} id="m29-tree" action={<div className={styles.toolbar}>
+    {mayStaff&&<PrintListLink list="departments" label={["Print departments","Imprimer les départements"]}/>}
+    <PrintListLink list="service-points" label={["Print service points","Imprimer les points de service"]}/>
+    {tree.nodes.length>0&&<><PrintListLink list="rooms-and-places" label={["Print rooms and places","Imprimer les salles et lieux"]}/>
     <button type="button" className="button-secondary" onClick={()=>setExpanded(new Set(allKeys(tree)))}><ChevronsUpDown aria-hidden="true"/>{t.expandAll}</button>
-    <button type="button" className="button-secondary" onClick={()=>setExpanded(new Set())}><ChevronsDownUp aria-hidden="true"/>{t.collapseAll}</button>
-   </div>:undefined}>
+    <button type="button" className="button-secondary" onClick={()=>setExpanded(new Set())}><ChevronsDownUp aria-hidden="true"/>{t.collapseAll}</button></>}
+   </div>}>
    {tree.truncated&&<StateMessage kind="unavailable" message={t.truncated}/>}
    {!nothing&&<section aria-labelledby="m29-in-use" data-in-use="">
     <h4 id="m29-in-use">{t.inUse}</h4><p className={styles.note}>{t.inUseNote}</p>

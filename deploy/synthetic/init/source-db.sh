@@ -55,5 +55,5 @@ made_later() {
 }
 # One source of relay.json: key, database.
 audit_source_json() {
-  printf '{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$1" "$2"
+  printf '{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s?logServerErrorDetail=false","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$1" "$2"
 }

@@ -27,7 +27,8 @@ DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings",  # lib/que
                  "/api/clinical/triage/emergency/settings",  # M03 emergency settings
                  "/api/clinical/observation-governance/settings", "/api/clinical/observation-governance/device-verification",
                  "/api/clinical/observation-governance/device-verification/mode",  # M06 observation governance
-                 "/api/identity-and-access/workforce/settings", "/api/identity-and-access/workforce/settings/proposals"}  # staff sign-in service (M33)
+                 "/api/identity-and-access/workforce/settings", "/api/identity-and-access/workforce/settings/proposals",
+                 "/api/identity-and-access/workforce/director-stand-ins"}  # staff sign-in service (M33)
 # Entries whose own form is part of the settings area: ProfileSection, GovernanceSettingsForm.
 OWN_FORMS = {"PUT /api/v1/operations/M29/facility-profile": "profile",
              "POST /api/v1/content/governance/settings": "governance"}

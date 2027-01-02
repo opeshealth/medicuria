@@ -18,7 +18,7 @@
 .bar.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;align-items:center}
 .page.page [role="tablist"]{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;border:0;padding:0;background:none}
 /* .b and .b.p */
-.b.b.b.b,.page.page.page [role="tab"]{height:36px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;font-size:13px;font-weight:600;line-height:normal;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap;width:auto;max-width:100%}
+.b.b.b.b,.page.page.page [role="tab"]{height:var(--control-height);min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--radius-control);font-size:13px;font-weight:600;line-height:normal;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap;width:auto;max-width:100%}
 .b.b.b.b.p,.page.page.page [role="tab"][aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .b.b.b.b:hover:not(:disabled){filter:brightness(.95)}
 .b.b.b.b:disabled{opacity:.5;cursor:not-allowed}
@@ -34,9 +34,9 @@
 /* .ph-f fields, .ph-q search, .ph-check */
 .page.page :global(.field){display:flex;flex-direction:column;gap:4px;margin:10px 0}
 .page.page :global(.field)>label{font-size:14px;font-weight:400;color:var(--text)}
-.page.page :global(.field) :is(select,input:not([type="checkbox"]):not([type="radio"])){height:38px;min-height:0;border:1px solid var(--border-strong);border-radius:7px;padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
-.page.page :global(.field) textarea{min-height:0;border:1px solid var(--border-strong);border-radius:7px;padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
-.page.page :global(.field) input[type="search"]{height:36px;padding:0 12px;font-size:13px;width:240px;max-width:100%}
+.page.page :global(.field) :is(select,input:not([type="checkbox"]):not([type="radio"])){height:var(--control-height);min-height:0;border:1px solid var(--control-border);border-radius:var(--radius-control);padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
+.page.page :global(.field) textarea{min-height:0;border:1px solid var(--control-border);border-radius:var(--radius-control);padding:6px 10px;font-size:14px;background:var(--surface);width:100%}
+.page.page :global(.field) input[type="search"]{height:var(--control-height);padding:0 12px;font-size:13px;width:240px;max-width:100%}
 .page.page :global(.field-check)>label{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px}
 /* table: the platform list (table.list-rows) drawn as the drawing's table from tablet width */
 @media(min-width:768px){
@@ -55,7 +55,7 @@
 @media(pointer:coarse){.b.b.b.b,.page.page.page [role="tab"]{min-height:48px}}
 @media(forced-colors:active){.b.b.b.b,.w.w{border:1px solid CanvasText}}
 /* The shared "open" row action (button-open) drawn as the drawing's navy .b.p */
-.page.page.page :is(a,button):global(.button-open){height:36px;min-height:0;padding:0 14px;border:1px solid var(--navy);border-radius:7px;font-size:13px;font-weight:600;line-height:normal;background:var(--navy);color:var(--surface);gap:7px;white-space:nowrap}
+.page.page.page :is(a,button):global(.button-open){height:var(--control-height);min-height:0;padding:0 14px;border:1px solid var(--navy);border-radius:var(--radius-control);font-size:13px;font-weight:600;line-height:normal;background:var(--navy);color:var(--surface);gap:7px;white-space:nowrap}
 .page.page.page td :is(a,button):global(.button-open){height:32px}
 .page.page.page :is(a,button):global(.button-open) svg{width:1em;height:1em}
 @media(max-width:767px){.page.page.page :is(a,button):global(.button-open),.page.page.page td :is(a,button):global(.button-open){height:auto;min-height:48px;white-space:normal}}

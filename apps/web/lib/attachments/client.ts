@@ -32,7 +32,7 @@ export const SCAN_LABELS:Record<string,{en:string;fr:string}>={
 export function scanLabel(code:string,lang:Locale){return SCAN_LABELS[code]?.[lang]??(lang==="fr"?"État inconnu — bloqué":"Unknown state — blocked");}
 const ERRORS:Record<string,{en:string;fr:string}>={
  permission_denied:P("Your role does not allow this.","Votre rôle ne le permet pas."),
- not_found:P("Not found, or outside your scope.","Introuvable ou hors de votre périmètre."),
+ not_found:P("Not found, or your job does not open it.","Introuvable, ou votre poste ne permet pas de l’ouvrir."),
  command_id_reused:P("This request was already used with different details. Nothing was changed.","Cette demande a déjà servi avec d’autres informations. Rien n’a été modifié."),
  conflict:P("This document is already registered differently. Nothing was changed.","Ce document est déjà enregistré autrement. Rien n’a été modifié."),
  patient_merged:P("This patient record was merged. Open the surviving record.","Ce dossier patient a été fusionné. Ouvrez le dossier conservé."),

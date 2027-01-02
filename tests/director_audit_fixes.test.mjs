@@ -16,7 +16,7 @@ const [home,approvals,also,data,staff,reports,quality,supplies,announce,card,dec
 const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
 
 test("1: the decisions the inbox does not list are counted and listed, and \"nothing waits\" needs all of them at zero",()=>{
- for(const id of ["also-settings","also-heads","also-staff","also-monthly","also-account","also-erasure","also-exports","also-recovery"])assert.ok(also.includes('"'+id+'"'),id);
+ for(const id of ["also-settings","also-heads","also-staff","also-requests","also-stores","also-opening","also-monthly","also-account","also-erasure","also-exports","also-recovery"])assert.ok(also.includes('"'+id+'"'),id);
  // A refused read leaves its kind out; a failed one is said; neither is a zero.
  assert.match(also,/read==="denied"\?undefined:read==="unavailable"\?"failed"/);
  assert.match(also,/k\.show&&k\.n!==undefined/);
@@ -79,7 +79,7 @@ test("6: the French says what the English says",()=>{
   assert.match(src,/"Vous pouvez lire, mais pas décider, tant que le directeur ne vous a pas désigné\."/);}
 });
 test("7: an approval that moves money is asked once in front; the other kinds stay one press",()=>{
- assert.match(decisions,/MOVES_MONEY=new Set\(\["PAYMENT_REFUND","DEPOSIT_REFUND","PAYROLL_RUN","PAYROLL_HELD_PAY","EXPENSE","WRITE_OFF"\]\)/);
+ assert.match(decisions,/MOVES_MONEY=new Set\(\["PAYMENT_REFUND","DEPOSIT_REFUND","PAYROLL_RUN","PAYROLL_HELD_PAY","PAY_ADVANCE","FINAL_SETTLEMENT","EXPENSE","WRITE_OFF"\]\)/);
  assert.match(approvals,/movesMoney\(apItem\)&&apItem\.stage!=="FIRST_SIGNATURE"\?/);
  assert.match(approvals,/confirm:apSure/);
  assert.match(card,/useConfirmDialog/);
@@ -87,9 +87,22 @@ test("7: an approval that moves money is asked once in front; the other kinds st
  assert.ok(card.indexOf("if(approve&&c.confirm&&")<card.indexOf("await c.send("),"asked before the command leaves");
  assert.doesNotMatch(card,/window\.confirm/);
 });
+test("7: every kind of decision HR lists has its command, its word in both languages and its place in the contract",()=>{
+ const java=read("services/hr-payroll-core/src/main/java/org/medicuria/hr/PendingDecisionsApi.java"),contract=read("contracts/openapi/medicuria-m24-hr-v1.yaml");
+ const pieces=dir("pieces.tsx"),own=read("apps/web/lib/app-shell/own-records.ts"),kinds=[...java.matchAll(/new PayItem\("([A-Z_]+)"/g)].map(m=>m[1]);
+ assert.equal(kinds.length,8);
+ for(const k of kinds){
+  assert.ok(decisions.includes('case "M24:'+k+'":'),k+" can be decided");
+  assert.match(pieces,new RegExp("\\b"+k+':\\["[^"]+","[^"]+"\\]'),k+" has its word");
+  assert.ok(own.includes(k+":{en:"),k+" is found by the search");
+  assert.equal(contract.split("- "+k+"\n").length-1,2,k+" stands in both lists of the contract");}
+ // The service puts an English word before the subject: the page knows every one of them.
+ const prefix=/const PREFIX=\/\^\(\?:([^)]+)\)/.exec(pieces)[1].split("|");
+ for(const m of java.matchAll(/"'([A-Z][a-z ]+): '\|\|/g))assert.ok(prefix.includes(m[1]),m[1]);
+});
 test("8: the director's page sends every other job to its own home, on the server",()=>{
  const page=read("apps/web/app/workforce/analytics/director/page.tsx"),registers=read("apps/web/app/workforce/registers/page.tsx");
- assert.match(page,/if\(!isDirector\(dashboardProfile\(state\.roleProfile\)\)\)redirect\("\/workforce\?refused=1"\);/);
+ assert.match(page,/if\(!isDirector\(dashboardProfile\(state\.roleProfile\)\)\)\s*redirect\("\/workforce\?refused=1"\);/);
  assert.ok(page.indexOf("redirect(")<page.indexOf("<DirectorWorkspace"),"before anything is drawn");
  assert.doesNotMatch(page,/"use client"/);
  assert.match(registers,/redirect\("\/workforce\?refused=1"\)/,"the same answer as /workforce/registers");
@@ -105,4 +118,9 @@ test("9: the three refusals say who must decide, in both languages",()=>{
 });
 test("4: the card that opened the activity log from Quality and safety is not drawn for the director, whose menu now has the line",()=>{
  assert.match(quality,/\{role!=="director"&&allowedModule\("M34\.activity"\)&&<Card title=\{tr\("Activity log","Journal d’activité"\)\} id="qu-act">/);
+});
+test("one's own erasure request, export or recovery plan is not counted as waiting for oneself",async()=>{
+ const {othersCount}=await import("../apps/web/components/analytics/director/others-count.ts");
+ const rows=[{requester_id:"A1"},{requester_id:"b2"},{}];
+ assert.equal(othersCount(rows,"a1",["requester_id"]),2);assert.equal(othersCount(rows,"",["requester_id"]),3);
 });

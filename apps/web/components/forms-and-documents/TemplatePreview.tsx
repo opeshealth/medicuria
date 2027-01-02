@@ -83,7 +83,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
     {!selected?<p>{t.select}</p>:definitionState!=="ok"?<UnreadList failure={definitionState==="reading"?null:definitionState} reading={definitionState==="reading"}/>:!stored?<p>{t.noDefinition}</p>:<>
      <div className={styles.opsActions}>
       <div role="tablist" aria-label={t.preview} style={{display:"inline-flex",gap:6,flexWrap:"wrap"}}>
-       {PREVIEW_MODES.map(m=><button key={m} id={`m31-preview-tab-${m}`} type="button" role="tab" aria-selected={mode===m} aria-controls="m31-preview-panel" tabIndex={mode===m?0:-1} onClick={()=>show(m)}>{m==="desktop"?<Monitor aria-hidden="true"/>:m==="mobile"?<Smartphone aria-hidden="true"/>:<Printer aria-hidden="true"/>}{modeLabel(m)}</button>)}
+       {PREVIEW_MODES.map((m,i)=><button key={m} id={`m31-preview-tab-${m}`} type="button" role="tab" aria-selected={mode===m} aria-controls="m31-preview-panel" tabIndex={mode===m?0:-1} onClick={()=>show(m)} onKeyDown={e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const n=(i+(e.key==="ArrowRight"?1:-1)+PREVIEW_MODES.length)%PREVIEW_MODES.length;show(PREVIEW_MODES[n]!);(e.currentTarget.parentElement?.children[n] as HTMLElement|undefined)?.focus();}}>{m==="desktop"?<Monitor aria-hidden="true"/>:m==="mobile"?<Smartphone aria-hidden="true"/>:<Printer aria-hidden="true"/>}{modeLabel(m)}</button>)}
       </div>
       <label className={styles.opsField}><span>EN / FR</span><select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label>
       {mode==="print"&&<button type="button" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{t.printNow}</button>}

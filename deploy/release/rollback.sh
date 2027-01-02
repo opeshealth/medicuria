@@ -7,6 +7,7 @@
 # ACCESS_NOTICES_NEW=1  -> notices about access requests came with that release: they are taken out for the earlier sign-in service
 # RIGHTS_BEFORE=<stamp>  -> the rights of the staff accounts were renewed: rights-before.sh puts the earlier ones back, before the services start
 # KEEP_SERVICE=<name>    -> a service that runs well and that the migrated database needs: it is not put back
+# PREVIOUS_PROFILE=hospital -> that release ran in hospital mode. From hospital mode only such a release is put back, never one of test mode
 # PREVIOUS_MODE=images  -> recreate with compose.images.yaml and MEDICURIA_IMAGE_TAG=<PREVIOUS_TAG> (pulled earlier, still on disk)
 # PREVIOUS_MODE=local   -> recreate without compose.images.yaml, on the locally built medicuria-synthetic/* images
 set -euo pipefail
@@ -16,7 +17,7 @@ while [ $# -gt 0 ]; do
     --target) TARGET=${2:?}; shift 2 ;;
     --images-local) export MEDICURIA_DEPLOY_OFFLINE=1; shift ;;   # no registry is asked, also not for the one-shot steps
     --state) STATE_FILE=${2:?}; shift 2 ;;
-    *) sed -n '2,11p' "$0"; exit 2 ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
   esac
 done
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -48,6 +49,14 @@ fi
 PREVIOUS_MODE=$(sed -n 's/^PREVIOUS_MODE=//p' "$STATE_FILE")
 PREVIOUS_TAG=$(sed -n 's/^PREVIOUS_TAG=//p' "$STATE_FILE")
 NEW_STACK=$STACK
+# shellcheck source=/dev/null
+. "$STACK/hospital-guard.sh"
+if medicuria_hospital_guard; then
+  grep -qx 'PREVIOUS_PROFILE=hospital' "$STATE_FILE" || { echo "refused: this installation is in hospital mode, and the release named in $STATE_FILE ran in test mode. Nothing was changed." >&2; exit 2; }
+  FILES+=(compose.hospital.yaml)
+elif grep -qx 'PREVIOUS_PROFILE=hospital' "$STATE_FILE"; then
+  echo "refused: the release named in $STATE_FILE ran in hospital mode, and the settings do not say MEDICURIA_PROFILE=hospital. Nothing was changed." >&2; exit 2
+fi
 PREVIOUS_STACK=$(sed -n 's/^PREVIOUS_STACK=//p' "$STATE_FILE")
 if [ -n "$PREVIOUS_STACK" ] && [ -f "$PREVIOUS_STACK/compose.yaml" ]; then STACK=$PREVIOUS_STACK; fi
 STATE_FILE=$(cd "$(dirname "$STATE_FILE")" && pwd)/$(basename "$STATE_FILE")   # read after the change of folder below

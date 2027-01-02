@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useId,useRef,useState,type ComponentPropsWithRef,type CSSProperties} from "react";
-import {CalendarDays} from "lucide-react";
+import {CalendarDays,Clock} from "lucide-react";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {dateInputPlaceholder,dateInputText,dateOutside,dateProblemWords,readDateInput,typeDateInput,type DateInputKind} from "../../lib/date-input";
@@ -9,13 +9,13 @@ import styles from "./date-input.module.css";
 type Props=ComponentPropsWithRef<"input">;
 
 /**
- * The one date box of the platform. It is used exactly like <input>: same props, same onChange event, same value ("YYYY-MM-DD", or
- * "YYYY-MM-DDTHH:MM" for datetime-local), so nothing sent to a service changes. The browser's own date box shows the order of the browser's
- * language (12/22/2026 on an English PC); this one shows and accepts the hospital's date format setting. Any other `type` is a plain input,
+ * The one date and time box of the platform. It is used exactly like <input>: same props, same onChange event, same value ("YYYY-MM-DD", or
+ * "YYYY-MM-DDTHH:MM" for datetime-local, "HH:MM" for time), so nothing sent to a service changes. The browser's own date box shows the order of the browser's
+ * language (12/22/2026 on an English PC); this one shows and accepts the hospital's date format and 12 or 24 hour settings. Any other `type` is a plain input,
  * so a form that chooses the type per field can use it for every field.
  */
 export function DateInput(props:Props){
- return props.type==="date"||props.type==="datetime-local"?<DateBox {...props} kind={props.type as DateInputKind}/>:<input {...props}/>;
+ return props.type==="date"||props.type==="datetime-local"||props.type==="time"?<DateBox {...props} kind={props.type as DateInputKind}/>:<input {...props}/>;
 }
 
 // The browser's date input is kept, invisible, under the calendar button: it holds the value (forms, limits, onChange) and opens the calendar.
@@ -62,7 +62,7 @@ function DateBox({kind,type,value,defaultValue,onChange,name,min,max,step,form,r
  const shown=touched&&words;
  return <div className={styles.date} data-date-input={kind}>
   <input {...own} ref={el=>{box.current=el;if(typeof ref==="function")ref(el);else if(ref)ref.current=el;}} id={id} type="text" inputMode={format.timeFormat==="12H"&&kind!=="date"?"text":"numeric"}
-   autoComplete={rest.autoComplete??"off"} spellCheck={false} size={size??(kind==="date"?11:18)} className={[className,styles.text].filter(Boolean).join(" ")} style={style}
+   autoComplete={rest.autoComplete??"off"} spellCheck={false} size={size??(kind==="date"?11:kind==="time"?8:18)} className={[className,styles.text].filter(Boolean).join(" ")} style={style}
    placeholder={placeholder??dateInputPlaceholder(kind,format,lang)} value={text} required={required} disabled={disabled} readOnly={readOnly} form={form}
    aria-invalid={shown?true:ariaInvalid} aria-describedby={[describedBy,shown?errorId:""].filter(Boolean).join(" ")||undefined}
    onChange={e=>{
@@ -71,7 +71,7 @@ function DateBox({kind,type,value,defaultValue,onChange,name,min,max,step,form,r
     if(read||!next.trim()){put(read??"");setTouched(false);}
    }}
    onFocus={onFocus} onBlur={e=>{settle();onBlur?.(e);}} onKeyDown={e=>{if(e.key==="Enter")settle();onKeyDown?.(e);}}/>
-  <button type="button" className={styles.open} disabled={disabled||readOnly} aria-label={lang==="fr"?"Ouvrir le calendrier":"Open the calendar"} onClick={openCalendar}><CalendarDays aria-hidden="true"/></button>
+  <button type="button" className={styles.open} disabled={disabled||readOnly} aria-label={kind==="time"?(lang==="fr"?"Choisir l’heure":"Choose the time"):lang==="fr"?"Ouvrir le calendrier":"Open the calendar"} onClick={openCalendar}>{kind==="time"?<Clock aria-hidden="true"/>:<CalendarDays aria-hidden="true"/>}</button>
   <input {...marks} ref={native} type={type} name={name} form={form} value={value===undefined?held:stored} min={min} max={max} step={step} disabled={disabled} readOnly={readOnly} tabIndex={-1} aria-hidden="true" style={UNDER}
    onFocus={()=>{if(!opening.current)box.current?.focus();}} onBlur={()=>{opening.current=false;}}
    onChange={e=>{

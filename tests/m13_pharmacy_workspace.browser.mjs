@@ -22,7 +22,7 @@ const api=async({method,path})=>{
  if(method==="POST"){
   if(postHold)await postHold.promise;
   if(postFailure)return [postFailure,{error:"synthetic_reply_lost"}];
-  if(rel===`exceptions/${O}/resolution`){stopStatus=++stopAttempts===1?"PENDING":"CONFIRMED";return [200,{exceptionId:O,dispenseId:D,status:"RESOLVED",stopConfirmationStatus:stopStatus}];}
+  if(rel===`exceptions/${O}/retry-stop`){stopStatus=++stopAttempts===1?"PENDING":"CONFIRMED";return [200,{exceptionId:O,dispenseId:D,status:"RESOLVED",stopConfirmationStatus:stopStatus}];}
   return [200,{dispenseId:D,status:"RESERVED"}];
  }
  if(rel==="queue")return [200,[{orderRef:O,patientRef:PATIENT,patientLabel:"SYNTHETIC OLDER NAME",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED",latestDispenseId:D}]];
@@ -116,7 +116,7 @@ try{
  await root().locator("select").first().selectOption("fr");await (await again).finished();await page.waitForTimeout(150);await page.getByRole("cell",{name:"Confirmation de l’arrêt en attente",exact:true}).waitFor();
  await button("Sélectionner").click();await button("Réessayer la confirmation de l’arrêt").click();
  await page.getByRole("cell",{name:"Arrêt confirmé",exact:true}).waitFor();
- assert.equal(stopAttempts,2);assert.equal(commands().slice(-2).every(c=>c.route===`exceptions/${O}/resolution`),true);pass();
+ assert.equal(stopAttempts,2);assert.equal(commands().slice(-2).every(c=>c.route===`exceptions/${O}/retry-stop`),true);pass();
  // French stays for the next screen, and the queue never scrolls sideways.
  await go("M13-S01");await page.getByRole("heading",{name:"File de dispensation",exact:true}).waitFor();await page.getByRole("tab",{name:/^À préparer/}).click();await page.getByText("SYNTHETIC PATIENT",{exact:true}).first().waitFor();pass();
  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,width+" px: no sideways scroll");pass();}

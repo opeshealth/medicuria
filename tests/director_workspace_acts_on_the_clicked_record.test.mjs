@@ -284,7 +284,7 @@ test("a request without an amount shows none, an offer has no refusal, and a req
   request(3,"M19","EXPENSE",{title:"Supplier bill: Example",amountMinor:5000,currency:"XAF",stage:"APPROVE",openQuestion:{question:"Which month?"}}));
  let page=await open("?view=approvals");
  assert.doesNotMatch(words(row(page.host,"family")),/\b0 XAF|undefined/);
- assert.match(words(row(page.host,"OFFER")),/250,000 XAF.*Synthetic Asker/);
+ assert.match(words(row(page.host,"OFFER")),/250\s000 XAF.*Synthetic Asker/);
  assert.match(words(row(page.host,"Supplier bill")),/More information asked/);
  await page.done();
  page=await open("?view=approvals&key="+id(2));

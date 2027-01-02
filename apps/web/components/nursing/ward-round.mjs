@@ -16,6 +16,7 @@
 import {triageNews} from "../../lib/triage-news.mjs";
 import {vitalSetDraft} from "../../lib/observations/vital-set.mjs";
 import {glucoseToMmol} from "../../lib/triage/vital-range.mjs";
+import {VITAL_FIELDS,canConfirm,impossible} from "../../lib/triage-vitals.mjs";
 
 /**
  * Every check the round can offer, in the drawing's order of fields and choices. record: observation (existing M06 commands), entry (M10
@@ -89,11 +90,18 @@ export function readNumber(v){
  const s=String(v??"").trim().replace(",",".");
  return /^-?\d+(?:\.\d+)?$/.test(s)?Number(s):null;
 }
+/** The key of a field in the one list of vital signs (lib/triage-vitals.mjs); undefined for a field that is no vital sign of it. */
+const signOf=f=>f.code?VITAL_FIELDS.find(x=>x.code===f.code):undefined;
+/** The fields whose value is unusual but possible: the person says once more that it is right, as at triage. */
+export function unusualFields(kindId,values={}){
+ return (checkOf(kindId)?.fields??[]).filter(f=>{const sign=signOf(f);return sign&&canConfirm(sign.key,values[f.id]);}).map(f=>f.id);
+}
 const filled=v=>typeof v==="boolean"?true:String(v??"").trim()!=="";
 
 /**
- * Checks the form before anything is sent. Bounds here are only what a field means (a percentage, a 0-10 scale, no negative amount);
- * plausibility and alert limits belong to the hospital's reviewed observation policies on the server.
+ * Checks the form before anything is sent. Bounds here are only what a field means (a percentage, a 0-10 scale, no negative amount) and, for a
+ * vital sign, what a living person can have: the one rule of every vital-sign form (lib/triage-vitals.mjs), which the service asks too. Alert limits
+ * belong to the hospital's reviewed observation policies on the server.
  * Returns {ok, errors:{field:"required"|"number"|"range"|"dbpBelowSbp"|"oneAmount"|"flowNeeded"}}.
  */
 export function validateCheck(kindId,values={}){
@@ -107,6 +115,8 @@ export function validateCheck(kindId,values={}){
    const n=readNumber(v);
    if(n===null){errors[f.id]="number";continue;}
    if((f.min!==undefined&&n<f.min)||(f.max!==undefined&&n>f.max)||(f.integer&&!Number.isInteger(n)))errors[f.id]="range";
+   const sign=signOf(f);
+   if(sign&&(impossible(sign.key,v)||sign.key==="oxygenFlow"&&n>sign.max))errors[f.id]="range";
   }
   if(f.type==="select"&&!f.options.includes(v))errors[f.id]="required";
   if((f.type==="text"||f.type==="area")&&String(v).trim().length>(f.maxLength??256))errors[f.id]="range";
@@ -477,7 +487,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   fail_invalid:"Refused: check the values and try again.",fail_login:"Sign in again, then press again.",fail_offline:"No connection. Nothing was recorded.",
   fail_reused:"This entry was already sent with other values. Close the form and record it again.",fail_notFound:"This patient's stay was not found.",
   medicines:"Medicines",review:"Doctor's review",
-  save:"Save to chart",saving:"Saving…",cancel:"Cancel",fillIn:"Fill in: {f}",looksWrong:"{f} looks wrong. Check and retype.",
+  save:"Save to chart",saving:"Saving…",cancel:"Cancel",fillIn:"Fill in: {f}",looksWrong:"{f} looks wrong. Check and retype.",unusual:"{f} is unusual. Correct it, or press Save again if it is right.",
   saved:"Saved to the chart",refused:"Not recorded: the chart refused this entry. Check the values and the patient's chart before trying again.",
   uncertain:"The save could not be confirmed. Press Save again: the same entry is sent, never a second one.",
   otherPerson:"Someone else has signed in since these values were typed. They were cleared and nothing was recorded. Enter your own values.",
@@ -549,7 +559,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   fail_invalid:"Refusé : vérifiez les valeurs et réessayez.",fail_login:"Reconnectez-vous, puis appuyez de nouveau.",fail_offline:"Pas de connexion. Rien n’a été enregistré.",
   fail_reused:"Cette saisie a déjà été envoyée avec d’autres valeurs. Fermez le formulaire et saisissez de nouveau.",fail_notFound:"Le séjour de ce patient est introuvable.",
   medicines:"Médicaments",review:"Visite du médecin",
-  save:"Enregistrer au dossier",saving:"Enregistrement…",cancel:"Annuler",fillIn:"À remplir : {f}",looksWrong:"{f} semble faux. Vérifiez et ressaisissez.",
+  save:"Enregistrer au dossier",saving:"Enregistrement…",cancel:"Annuler",fillIn:"À remplir : {f}",looksWrong:"{f} semble faux. Vérifiez et ressaisissez.",unusual:"{f} est inhabituel. Corrigez, ou appuyez de nouveau sur Enregistrer si c’est juste.",
   saved:"Enregistré au dossier",refused:"Non enregistré : le dossier a refusé cette saisie. Vérifiez les valeurs et le dossier du patient avant de réessayer.",
   uncertain:"L’enregistrement n’a pas pu être confirmé. Appuyez de nouveau sur Enregistrer : la même saisie est renvoyée, jamais une seconde.",
   otherPerson:"Une autre personne s’est connectée depuis la saisie de ces valeurs. Elles ont été effacées et rien n’a été enregistré. Saisissez vos propres valeurs.",

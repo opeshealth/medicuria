@@ -2,9 +2,9 @@
 
 **New here? Read [START-HERE.md](START-HERE.md): one page that leads to all the others in order.**
 
-**Version 2.0, 28 December 2026.** The module pages were checked against the code on 24 December.
+**Version 2.0, 28 December 2026, corrected on 2 January 2027.**
 
-The specification says what the system is. What has to be done, and when it is done, is in [the goal](../GOAL-2026-12-30.md), the only list of open work.
+The specification says what the system is. What comes first, and when, is in [the goal](../GOAL.md). How far each feature is, and what is left of it, is in [the tracker](TRACKER.md).
 
 This folder is the only specification of Medicuria: what we build, how it is built, and what each module must do. All earlier specifications were rejected by the owner and removed on 28 December 2026. They are not a source for anything.
 
@@ -38,6 +38,7 @@ When two documents disagree, the higher one wins. What a screen shows is decided
 | [09-operations.md](09-operations.md) | Installation, release, going back, backup, restore |
 | [10-how-to-change.md](10-how-to-change.md) | Add a screen, an endpoint, a migration, a setting, a test |
 | [11-glossary.md](11-glossary.md) | Words |
+| [TRACKER.md](TRACKER.md) | The state of each feature and what is left. Written by a program, never by hand |
 | [12-not-built-not-proven.md](12-not-built-not-proven.md) | What is missing or untested |
 | [13-how-to-work-here.md](13-how-to-work-here.md) | One folder, one list, the order of a piece of work |
 | features/ | Approved features: [job roles](features/SPEC-job-roles.md), [emergency access](features/SPEC-emergency-access.md), [advanced audit log](features/SPEC-advanced-audit-log.md), [staff ID and PIN](features/SPEC-staff-id-and-pin.md) |
@@ -49,7 +50,7 @@ The hospital's IT person reads the product requirements, 09, 07, 04 and 12. Hosp
 
 1. **Contract first.** For a change in behaviour, write or update the OpenAPI 3.1 contract (and the event schema, if any) before the handler or the screen. See [02-api.md](02-api.md).
 2. **Then the code**, with tests.
-3. **In the same pull request**, update the module's page in `05-modules/`: the stage, the next step, the gaps and the settings.
+3. **In the same pull request**, correct the feature in `registers/tracker.d/`, and the module's page in `05-modules/` where the work, the gaps or the settings changed.
 4. A new blocker, check or hospital value is registered in `registers/facility-settings.d/` in the same change, with its default, and listed in the module file. See [04-configuration.md](04-configuration.md).
 5. A product decision by the owner is written into the relevant file here, with its date. An undecided question goes under "Open decisions for the owner" in that file; nobody fills it in by guessing.
 6. Module codes appear only in the [overview of the modules](05-modules/README.md). Setting keys, file names and API paths are shown as they are written in code.

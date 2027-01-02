@@ -17,12 +17,12 @@ const decideAccount=(approve:boolean):Wire=>({noReason:!approve,run:async row=>p
 const openChange=new Map<string,string>();
 /** Who takes a waiting change, when the service says it is not this person. */
 const otherDecides=new Map<string,Bi>();
-const accountChange=(kind:string):Wire=>({check:why5,run:async (row,v)=>wfPost(kind+"|"+row.key,"accounts/"+row.key+"/changes",
+const accountChange=(kind:string):Wire=>({check:why5,endsAccount:kind!=="REACTIVATE",run:async (row,v)=>wfPost(kind+"|"+row.key,"accounts/"+row.key+"/changes",
  {kind,reason:s(v.why).trim().slice(0,500),...(kind==="CHANGE_JOB"?{roles:roleCode(v.njob)?[roleCode(v.njob)]:undefined,
     organization:s(v.ndept).split("|")[0].trim()||undefined}:{})})});
 
 /** Approve or refuse: an open reactivation or job change when there is one, otherwise the account itself (as before). */
-const decideAccountOrChange=(approve:boolean):Wire=>({noReason:approve,check:v=>approve?null:why5(v),run:async (row,v)=>{
+const decideAccountOrChange=(approve:boolean):Wire=>({noReason:approve,endsAccount:approve,check:v=>approve?null:why5(v),run:async (row,v)=>{
  const ch=openChange.get(row.key);
  if(ch)return wfPost("decide|"+ch,"account-changes/"+ch+"/decision",{approve,note:approve?undefined:s(v.why).trim().slice(0,500)});
  return decideAccount(approve).run(row,v,{} as Ctx);}});

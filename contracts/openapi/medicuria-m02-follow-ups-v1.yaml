@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M02 doctor follow-ups
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     A doctor (m02:waitlist) asks to see a patient again by a date, with why and a phone to call when missed. Reception (m02:read) lists the
     facility's follow-ups; a requester without m02:read lists their own. "stands" is DUE, BOOKED, MISSED, DONE or CANCELLED, read from the
@@ -18,8 +18,12 @@ paths:
         - {name: from, in: query, schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+        - name: patient
+          in: query
+          schema: {type: string, format: uuid}
+          description: Only this patient's follow-ups. With m02:read_patient also those other doctors asked for. Open ones without a coming appointment are first, the longest overdue at the top.
       responses:
-        '200': {description: Due date order, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FollowUp'}}}}}
+        '200': {description: Due date order (see patient for the order of one patient's list), content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FollowUp'}}}}}
         '403': {$ref: '#/components/responses/Error'}
     post:
       operationId: createFollowUp

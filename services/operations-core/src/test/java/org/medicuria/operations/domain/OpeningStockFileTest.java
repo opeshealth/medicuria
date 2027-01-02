@@ -27,6 +27,19 @@ final class OpeningStockFileTest {
   assertEquals(List.of(), sheet.rows(), "the example line is ignored");
  }
 
+ /** The figures of the example are numbers as Excel keeps them; codes, batches and dates stay text, so no computer turns a day into a month. */
+ @Test void theExampleLineHasTheRealColumnTypes() throws java.io.IOException {
+  String sheet = null;
+  try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(template()))) {
+   for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry())
+    if (e.getName().equals("xl/worksheets/sheet1.xml")) sheet = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+  }
+  assertNotNull(sheet);
+  assertTrue(sheet.contains("<c r=\"F3\"><v>100</v></c>"), "the pack size is a number");
+  assertTrue(sheet.contains("<c r=\"A3\" t=\"inlineStr\" s=\"2\">"), "the item code is text");
+  assertTrue(sheet.contains("<c r=\"I3\" t=\"inlineStr\" s=\"2\">"), "the expiry date is text");
+ }
+
  @Test void aFileSavedFromExcelAsCsvIsReadWithItsLineNumbers() {
   String csv = "\ufeff" + HEAD + "EXAMPLE-001;x;LINEN;box;A;L;31/12/2028;1;1\r\n"
     + "GLV-01;\"Gloves; medium\";GENERAL_SUPPLIES;box;MAIN-A1;L1;31/12/2028;1 000;2500,50\r\n\r\nGLV-02;Gants;Linge;pi\u00e8ce;MAIN-A1;;;5;\r\n";

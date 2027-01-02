@@ -10,6 +10,7 @@ import {fieldControl,type Control} from "../../lib/facility-configuration/settin
 import {DiagnosisBox,PickBox} from "./CodePicks";
 import {ChoicesNote,useChoices} from "./row-choices";
 import styles from "./setting-editors.module.css";
+import {DateInput} from "../ui/DateInput";
 type Locale="en"|"fr";
 /** What a service asks of the codes of a list: which must stay, the longest one, how few entries, and whether a code may be made from the name. */
 export type RowRules={locked:string[];max:number;least:number;suggest:boolean};
@@ -106,7 +107,7 @@ function Box({cell,row,value,list,locale,fixed,max,onChange}:{cell:Cell;row:stri
  if(list?.length)return <PickBox label={cell.label} value={value} options={list} locale={locale} fixed={fixed} bars={cell.bars} max={max} onChange={onChange}/>;
  return <label className={styles.cell} data-wide={cell.width==="wide"||undefined}><span>{cell.label}</span>
   {cell.kind==="select"?<select value={value} onChange={e=>onChange(e.target.value)}><option value="">{t.choose}</option>{value&&!options.some(o=>o.value===value)&&<option value={value}>{value}</option>}{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
-   :<input type={cell.kind==="time"?"time":"text"} inputMode={cell.kind==="number"?"decimal":undefined} value={value} maxLength={max} readOnly={fixed} autoComplete="off" spellCheck={cell.width==="wide"}
+   :<DateInput type={cell.kind==="time"?"time":"text"} inputMode={cell.kind==="number"?"decimal":undefined} value={value} maxLength={cell.kind==="time"?undefined:max} readOnly={fixed} autoComplete="off" spellCheck={cell.width==="wide"}
      onChange={e=>onChange(cell.bars?e.target.value.replace(cell.bars,""):e.target.value)}/>}</label>;
 }
 

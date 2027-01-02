@@ -14,6 +14,7 @@
  * Text size is kept with the workforce preferences and applied by the shell.
  * Staff ID card, Schedule, Leave, My pay and Licence are drawn in ProfileTabs.tsx with the same reads and commands.
  */
+import {StaffFace,useStaffPhoto} from "../../../profile/StaffPhoto";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {Contact,ArrowLeftRight,BadgeCheck,Banknote,Briefcase,CalendarDays,Clock,FileSignature,FileText,Folder,GraduationCap,History,KeyRound,LayoutDashboard,Lock,LogOut,Pencil,Plane,ShieldCheck,SlidersHorizontal,Smartphone,User,UserRound,Users} from "lucide-react";
@@ -134,6 +135,7 @@ export function DoctorProfile(){
   const old=OLD_TABS[q],k=old?.[0]??TAB_ORDER.find(x=>x===q);if(!k)return;setTab(k);if(old?.[1])setSection(old[1]);},[]);
  /* The section an older link asked for: brought into view once its tab is drawn. */
  const [section,setSection]=useState<string|null>(null);
+ const photo=useStaffPhoto(null);
  const [editing,setEditing]=useState(false);
  const [asking,setAsking]=useState(false);
  const [notice,setNotice]=useState("");
@@ -236,7 +238,7 @@ export function DoctorProfile(){
   {head}
   {notice&&<p role="status">{notice}</p>}
   <section className={p.record} aria-label={t.record}>
-   <div className={p.photo} aria-hidden="true"><div><UserRound/></div></div>
+   <div className={p.photo}><div>{photo.picture?<StaffFace picture={photo.picture} name={`${emp.givenName} ${emp.familyName}`} initials=""/>:<UserRound aria-hidden="true"/>}</div></div>
    <div>
     <div className={p.kicker}>{t.record}</div>
     <h1 className={p.name}>{emp.givenName} {emp.familyName}</h1>

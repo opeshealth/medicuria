@@ -106,6 +106,6 @@ public final class EmergencyIntakeHttpHandler implements HttpHandler {
     if(e.getMessage()!=null&&e.getMessage().startsWith("idempotency key reused"))send(x,409,"command_id_reused",rid);
     else send(x,403,"permission_denied",rid);
    }catch(IllegalArgumentException|NullPointerException|java.time.DateTimeException|ArithmeticException e){send(x,400,"invalid_request",rid);}
-  }catch(RuntimeException e){send(x,503,"unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,"unavailable",rid);}
  }
 }

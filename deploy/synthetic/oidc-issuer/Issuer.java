@@ -34,11 +34,20 @@ import javax.net.ssl.SSLContext;
  * SYNTHETIC OIDC issuer for deploy/synthetic only. It serves discovery and the public JWKS, and an authorization-code + PKCE sign-in for the SYNTHETIC
  * staff listed in the stack's personas file. It knows no real identities and asks for no credentials: a page labelled synthetic lists the personas of
  * this throw-away stack, and the code it issues is single-use and bound to the PKCE challenge. Keys are generated per stack; nothing is committed.
+ *
+ * Hospital mode (MEDICURIA_PROFILE=hospital, docs/spec/09-operations.md) is for real patients: staff sign in on the staff pages only, no account opens
+ * without its password, the signing key is another one than in test mode (init/hospital-mode.sh), and the tokens no longer say that the data is invented.
  */
 public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
-  /** revision and until: the workforce grant behind the rights. A persona of the file has the fixed revision 1 and no end. */
-  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until) {
+  /**
+   * revision and until: the workforce grant behind the rights. A persona of the file has the fixed revision 1 and no end.
+   * jobs: the codes of the approved jobs running now (JOB_PHARMACIST), from the same answer as the rights; empty when the person has none.
+   */
+  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until, List<String> jobs) {
+    Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until) {
+      this(key, label, sub, tenant, facility, cell, entitlements, revision, until, List.of());
+    }
     Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {
       this(key, label, sub, tenant, facility, cell, entitlements, 1, Long.MAX_VALUE);
     }
@@ -106,6 +115,31 @@ public final class Issuer {
    */
   private static String staffSigninUrl, staffSigninInternalUrl, staffSigninSecret;
   private static boolean demoPersonas = true;
+  /** Real patients. Set once at the start (hospitalOn), never by a request. */
+  private static boolean hospital = false;
+  /** The same list as TEST_SWITCHES in apps/web/lib/deployment-mode.mjs: any of them beside hospital mode refuses the start. */
+  private static final String[] TEST_SWITCHES = {"MEDICURIA_TEST_DEPLOYMENT", "MEDICURIA_SYNTHETIC_DATA_ACK", "MEDICURIA_DEMO_LOGIN", "MEDICURIA_SYNTHETIC_IN_PROCESS",
+      "MEDICURIA_SYNTHETIC_DEMO_TITLES", "MEDICURIA_SYNTHETIC_DEMO_PERSONAS", "MEDICURIA_SYNTHETIC_JOB_CLINICIANS", "MEDICURIA_DEMO_IMPORT_V4"};
+  /** The key ids init/hospital-mode.sh gives. A key made for test mode is never used for real patients, and the other way round. */
+  private static final String HOSPITAL_KID = "hospital-issuer-[0-9a-f]{12}";
+  private static void hospitalOn() { hospital = true; demoPersonas = false; reviewersOnly = true; }
+  /** Why this service may not start with these settings and this key, naming settings and never values; null when it may. */
+  private static String hospitalRefusal(Map<String, String> env, String kid, boolean staffPages) {
+    if (!"hospital".equals(env.get("MEDICURIA_PROFILE"))) return kid.matches(HOSPITAL_KID) ? "the signing key was made for hospital mode, and MEDICURIA_PROFILE is not hospital" : null;
+    for (String k : TEST_SWITCHES) if (!List.of("", "0", "false").contains(env.getOrDefault(k, "").strip())) return k + " belongs to a test installation";
+    String ref = env.getOrDefault("MEDICURIA_HOSPITAL_AUTHORIZATION_REF", "");
+    if (!ref.matches("[A-Za-z0-9][A-Za-z0-9:/_.-]{7,127}") || ref.matches("(?i).*(SYNTHETIC|NOT-AUTHORI[SZ]ED).*")) return "MEDICURIA_HOSPITAL_AUTHORIZATION_REF is missing or not a reference";
+    try {
+      if (java.time.LocalDate.parse(env.getOrDefault("MEDICURIA_HOSPITAL_AUTHORIZATION_DATE", "")).isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1))) return "MEDICURIA_HOSPITAL_AUTHORIZATION_DATE is still to come";
+    } catch (java.time.DateTimeException e) { return "MEDICURIA_HOSPITAL_AUTHORIZATION_DATE is missing or not a date (YYYY-MM-DD)"; }
+    if (env.getOrDefault("MEDICURIA_HOSPITAL_AUTHORIZATION_JOB", "").strip().length() < 2) return "MEDICURIA_HOSPITAL_AUTHORIZATION_JOB is missing";
+    if (!kid.matches(HOSPITAL_KID)) return "the signing key is the one of test mode; run init/hospital-mode.sh";
+    return staffPages ? null : "the staff sign-in pages are not set up, and there is no other way to sign in";
+  }
+  /** Tokens of a test installation say that the data is invented. Those of a hospital do not carry the claim: clinical-core refuses it in hospital mode. */
+  private static String mark() { return hospital ? "" : ",\"synthetic\":true"; }
+  /** The logins with which a test installation puts invented data in are closed in hospital mode. */
+  private static boolean usableClient(String id) { return !hospital || !id.contains("-seed-"); }
   private record Pending(String challenge, String redirect, String client, String state, long expiresAt) {}
   private static final Map<String, Pending> PENDING = new ConcurrentHashMap<>();
   /** Outcome of a staff sign-in return: a grant for a persona, or a refusal reason (expired, code, no_access). */
@@ -167,6 +201,20 @@ public final class Issuer {
     }
     return out;
   }
+  /**
+   * persona_jobs.txt beside the personas file (init/job-accounts.sh): key|JOB_CODE, for the accounts that stand for one job. Without the file, or for a
+   * line that is not in this form, the account names no job; nobody is kept from signing in for it.
+   */
+  private static Map<String, Persona> withJobs(Map<String, Persona> people, Path file) throws IOException {
+    if (!Files.exists(file)) return people;
+    Map<String, Persona> out = new LinkedHashMap<>(people);
+    for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+      String[] f = line.split("\\|", -1);
+      Persona p = f.length == 2 && JOB.matcher(f[1]).matches() ? out.get(f[0]) : null;
+      if (p != null) out.put(f[0], new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, p.entitlements, p.revision, p.until, List.of(f[1])));
+    }
+    return out;
+  }
   private static Map<String, List<String>> entitlements(String text) throws IOException {
     Map<String, List<String>> ent = new LinkedHashMap<>();
     for (String pair : text.split(";")) {
@@ -181,6 +229,9 @@ public final class Issuer {
   private static java.util.function.UnaryOperator<String> staffRights = Issuer::entitlementsOverBackChannel;
   private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
   private static final java.util.regex.Pattern PERMISSION = java.util.regex.Pattern.compile("[a-z][a-z0-9_.:-]{1,95}");
+  /** A job code and the most a token names: the form the pharmacy and the clinical service accept. */
+  private static final java.util.regex.Pattern JOB = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{2,47}");
+  private static final int MOST_JOBS = 20;
 
   /** The person with this subject: from the personas file, unchanged; otherwise a staff member with an approved job running now; otherwise null (no access). */
   private static Persona person(String sub) {
@@ -189,8 +240,8 @@ public final class Issuer {
     return staffMember(sub);
   }
   /**
-   * menu|name|subject|tenant|facility|cell|audience=permission,...;...|grant revision|end in epoch seconds, from the approved jobs in the identity
-   * database. Nothing is kept: every sign-in and every token asks again, so a suspension or an ended job stops the next token. An answer that is
+   * menu|name|subject|tenant|facility|cell|audience=permission,...;...|grant revision|end in epoch seconds[|JOB_CODE,...], from the approved jobs in the
+   * identity database. The last field comes only from a sign-in service that knows the question jobs=1; an older one leaves it out. Nothing is kept: every sign-in and every token asks again, so a suspension or an ended job stops the next token. An answer that is
    * missing, for somebody else, malformed or already over means no access; no right is ever filled in here.
    */
   private static Persona staffMember(String sub) {
@@ -199,13 +250,16 @@ public final class Issuer {
       String line = staffRights.apply(sub);
       if (line == null) return null;
       String[] f = line.strip().split("\\|", -1);
-      if (f.length != 9 || !f[2].equals(sub) || f[0].isBlank() || f[1].isBlank()) return null;
+      if (f.length != 9 && f.length != 10 || !f[2].equals(sub) || f[0].isBlank() || f[1].isBlank()) return null;
       for (int i = 3; i <= 5; i++) if (!ID.matcher(f[i]).matches()) return null;
       Map<String, List<String>> rights = entitlements(f[6]);
       for (List<String> held : rights.values()) for (String p : held) if (!PERMISSION.matcher(p).matches()) return null;
       long revision = Long.parseLong(f[7]), until = Long.parseLong(f[8]);
       if (revision < 1 || until <= Instant.now().getEpochSecond()) return null;
-      return new Persona(f[0], f[1], sub, f[3], f[4], f[5], rights, revision, until);
+      List<String> jobs = f.length == 9 || f[9].isEmpty() ? List.of() : List.of(f[9].split(",", -1));
+      if (jobs.size() > MOST_JOBS || new java.util.HashSet<>(jobs).size() != jobs.size()) return null;
+      for (String job : jobs) if (!JOB.matcher(job).matches()) return null;
+      return new Persona(f[0], f[1], sub, f[3], f[4], f[5], rights, revision, until, jobs);
     } catch (Exception e) {
       System.err.println("staff rights unreadable: " + e.getClass().getSimpleName());
       return null;
@@ -217,7 +271,7 @@ public final class Issuer {
     try {
       var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/entitlements"))
           .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
-          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("user_ref=" + sub)).build();
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("user_ref=" + sub + "&jobs=1")).build();
       var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       return res.statusCode() == 200 ? res.body() : null;
     } catch (Exception e) {
@@ -319,7 +373,7 @@ public final class Issuer {
     if (aud.equals(clinicalAudience)) return clinical(p, aud, signedIn, now.rules(aud));
     Map<String, List<String>> held = new LinkedHashMap<>(p.entitlements);
     held.put(aud, now.left(aud, p.entitlements.get(aud)));
-    return mint(new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, held, p.revision, p.until), aud, signedIn);
+    return mint(new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, held, p.revision, p.until, p.jobs), aud, signedIn);
   }
   /** For a caller that named a version: the version of the list the token was made with. When it is older, the caller must not keep the token long. */
   private static String madeWith(long asked, ModulesOff now) { return asked < 0 ? "" : ",\"modules_version\":" + Math.max(0, now.version); }
@@ -338,7 +392,7 @@ public final class Issuer {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
         + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + (how == null ? "" : ",\"medicuria_sign_in\":" + q(how)) + (openedBy == null ? "" : ",\"opened_by\":" + q(openedBy)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
-        + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+        + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + "" + mark() + "}");
   }
   private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception { return session(p, client, role, sid, signedIn, end, null); }
   /** The first token of a new sign-in. */
@@ -346,22 +400,30 @@ public final class Issuer {
   private static String firstSession(Persona p, String client, String role, String how) throws Exception {
     return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE, how);
   }
+  /**
+   * ,"medicuria_jobs":["JOB_PHARMACIST"] for the services that read it: the pharmacy, the clinical service, the audit service, the health programmes,
+   * clinical content and offline work; otherwise nothing, and nothing for a person without a job. The request never says a job.
+   */
+  private static String jobsClaim(String aud, List<String> jobs) {
+    if (jobs.isEmpty() || !aud.equals(clinicalAudience) && !aud.endsWith("-pharmacy") && !aud.endsWith("-audit") && !aud.endsWith("-programmes") && !aud.endsWith("-content") && !aud.endsWith("-offline")) return "";
+    return ",\"medicuria_jobs\":[" + jobs.stream().map(Issuer::q).collect(java.util.stream.Collectors.joining(",")) + "]";
+  }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE, Instant.now().getEpochSecond()); }
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE, Instant.now().getEpochSecond(), List.of()); }
   /** tenant, when given, is the issuer's mapping of this cell to clinical-core's tenant; M13 needs it to exchange the token for M08. */
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant, long revision, long until, long signedIn) throws Exception {
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant, long revision, long until, long signedIn, List<String> jobs) throws Exception {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility) + (tenant == null ? "" : ",\"tenant_id\":" + q(tenant))
-        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + Math.min(now + 600, until) + ",\"medicuria_grant_revision\":" + revision + ",\"jti\":" + q(jti())
-        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, until) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "]" + jobsClaim(aud, jobs) + ",\"medicuria_grant_expires\":" + Math.min(now + 600, until) + ",\"medicuria_grant_revision\":" + revision + ",\"jti\":" + q(jti())
+        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, until) + ",\"auth_time\":" + signedIn + "" + mark() + "}");
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file or the person's approved jobs, never from the request. */
   private static String mint(Persona p, String aud) throws Exception { return mint(p, aud, Instant.now().getEpochSecond()); }
   /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
   private static String mint(Persona p, String aud, long signedIn) throws Exception {
-    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
+    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn, p.jobs);
     return clinical(p, aud, signedIn, null);
   }
   /**
@@ -371,7 +433,7 @@ public final class Issuer {
   private static String clinical(Persona p, String aud, long signedIn, String modulesOff) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false" + (modulesOff == null ? "" : ",\"medicuria_modules_off\":" + q(modulesOff)) + ",\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false" + (modulesOff == null ? "" : ",\"medicuria_modules_off\":" + q(modulesOff)) + jobsClaim(aud, p.jobs) + "" + mark() + "}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -423,14 +485,14 @@ public final class Issuer {
     if (m.equals("GET")) {
       var q = form(x.getRequestURI().getRawQuery());
       if (!knownRedirect(q.get("client_id"), q.get("redirect_uri")) || !"code".equals(q.get("response_type"))
-          || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null || tooLong(q.get("code_challenge")) || tooLong(q.get("state"))) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
+          || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null || tooLong(q.get("code_challenge")) || tooLong(q.get("state"))) { send(x, 400, "text/plain", "invalid authorization request"); return; }
       // login_hint names one persona of this stack, chosen on the web demo panel. It selects who signs in, never what they may do: claims still come from the persona file.
       String hint = q.get("login_hint");
       if (hint != null && !demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
       if (hint != null && reviewersOnly && !demoTicketOk(q, clientSecret, Instant.now().getEpochSecond())) { send(x, 403, "text/plain", "persona sign-in is for reviewers only; sign in with your staff ID"); return; }
       if (hint != null) {
         Persona hinted = personas.get(hint);
-        if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
+        if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid login_hint"); return; }
         // demo_role: the card chosen on the web demo panel, a plain slug; anything else is ignored.
         String role = q.get("demo_role");
         issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null, reviewersOnly ? BY_REVIEWER : null);
@@ -553,6 +615,8 @@ public final class Issuer {
   // ---- renewal of a running session ------------------------------------------------------------------------------------------
   /** The grant type of a renewal: the web server hands in the running session token and gets the next short one. */
   private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
+  /** A token is this old at most, in seconds, when the person last used the screen: a used one is renewed before. The idle time is counted from there. */
+  private static final long USED_UNTIL = 600;
   /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
   private static final int DEFAULT_SESSION_HOURS = 12;
   /** Tells the sign-in service one form of a one-click sign-in; true when it was written down. Replaced in tests. */
@@ -613,10 +677,14 @@ public final class Issuer {
    *   access_denied            the account or this session may not go on; the web ends the session now
    *   temporarily_unavailable  no answer; nothing is renewed and the running token ends at its own time
    *   invalid_grant            no running session, or no rights now; nothing is renewed
+   * A token that ran out while the device slept is renewed too, but only within the hospital's own idle time and after the same check.
    */
   private static String renew(String token, String client) throws Exception {
     String body = sessionClaims(token, client);
-    if (body == null) return "invalid_grant";
+    boolean rested = body == null;
+    if (rested) body = signedClaims(token, client);
+    // Without the sign-in service nobody knows the hospital's idle time, so nothing goes on after its end.
+    if (body == null || rested && staffSigninUrl == null) return "invalid_grant";
     // A token from before this change has no sid: its own id names the session.
     String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role"), how = claim(body, "medicuria_sign_in");
     long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS;
@@ -629,6 +697,7 @@ public final class Issuer {
       if (answer.contains("\"allowed\":false")) return "access_denied";
       hours = number(answer, "maxHours");
       if (!answer.contains("\"allowed\":true") || hours < 1) return "temporarily_unavailable";
+      if (rested && Instant.now().getEpochSecond() > number(body, "iat") + number(answer, "idleMinutes") * 60 + USED_UNTIL) return "access_denied";
       // Somebody without a sign-in account can only have come in by the job buttons, and only while these are on.
       if (!answer.contains("\"known\":true") && !(demoPersonas && personas.values().stream().anyMatch(p -> p.sub.equals(sub)))) return "access_denied";
     }
@@ -717,7 +786,7 @@ public final class Issuer {
   private static String pass(MobileClient app, Persona reviewer, String sid, long signedIn, long end, String open) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(switchAudience(app.id)) + ",\"sub\":" + q(reviewer.sub) + ",\"medicuria_persona\":" + q(reviewer.key)
-        + ",\"open\":" + q(open) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(end, now + PASS_SECONDS) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+        + ",\"open\":" + q(open) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(end, now + PASS_SECONDS) + ",\"auth_time\":" + signedIn + "" + mark() + "}");
   }
   /**
    * Without `job`: the pass, for the reviewer's own running session. With `job`: a session of that job account for the pass, or of the reviewer's own
@@ -889,6 +958,9 @@ public final class Issuer {
     String dir = "/run/medicuria/";
     issuer = read(dir + "issuer_url");
     kid = read(dir + "jwk_kid");
+    String refusal = hospitalRefusal(System.getenv(), kid, Files.exists(Path.of(dir + "staff_signin_url")));
+    if (refusal != null) { System.err.println("REFUSED to start: " + refusal); System.exit(1); }
+    if ("hospital".equals(System.getenv("MEDICURIA_PROFILE"))) hospitalOn();
     clientId = read(dir + "client_id");
     clientSecret = read(dir + "client_secret");
     clinicalAudience = read(dir + "clinical_audience");
@@ -896,17 +968,17 @@ public final class Issuer {
     for (String line : Files.readAllLines(Path.of(dir + "service_clients"), StandardCharsets.UTF_8)) {
       if (line.isBlank()) continue;
       String[] sc = line.split("\\|", -1);
-      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null, sc.length > 7 && !sc[7].isBlank() ? sc[7] : null));
+      if (usableClient(sc[0])) clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null, sc.length > 7 && !sc[7].isBlank() ? sc[7] : null));
     }
     serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
-    personas = loadPersonas(dir + "personas.txt");
+    personas = withJobs(loadPersonas(dir + "personas.txt"), Path.of(dir + "persona_jobs.txt"));
     if (Files.exists(Path.of(dir + "staff_signin_url"))) {
       staffSigninUrl = read(dir + "staff_signin_url");
       staffSigninInternalUrl = read(dir + "staff_signin_internal_url");
       staffSigninSecret = read(dir + "staff_signin_redeem_secret");
-      demoPersonas = Files.exists(Path.of(dir + "demo_personas")) && read(dir + "demo_personas").equals("1");
+      demoPersonas = !hospital && Files.exists(Path.of(dir + "demo_personas")) && read(dir + "demo_personas").equals("1");
     }
     Map<String, MobileClient> mc = new LinkedHashMap<>();
     if (Files.exists(Path.of(dir + "mobile_clients"))) for (String line : Files.readAllLines(Path.of(dir + "mobile_clients"), StandardCharsets.UTF_8)) {
@@ -938,11 +1010,11 @@ public final class Issuer {
     HttpsServer server = listen(443, tls);
     server.createContext("/.well-known/openid-configuration", x -> json(x, 200, discovery));
     server.createContext("/jwks", x -> json(x, 200, jwks));
-    server.createContext("/healthz", x -> json(x, 200, "{\"status\":\"ok\",\"synthetic\":true}"));
+    server.createContext("/healthz", x -> json(x, 200, "{\"status\":\"ok\"" + mark() + "}"));
     server.createContext("/authorize", Issuer::authorize);
     server.createContext("/staff-signin-return", Issuer::staffSigninReturn);
     server.createContext("/token", Issuer::token);
     server.start();
-    System.err.println("SYNTHETIC OIDC issuer listening: " + issuer + " (synthetic personas only, no real identities)");
+    System.err.println(hospital ? "OIDC issuer listening in hospital mode: " + issuer + " (staff sign-in pages only)" : "SYNTHETIC OIDC issuer listening: " + issuer + " (synthetic personas only, no real identities)");
   }
 }

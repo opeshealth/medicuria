@@ -34,7 +34,9 @@ import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {screenRoute} from "../../lib/dashboards/triage.mjs";
 import {FinishConsultationDialog} from "../encounters/OwnConsultations";
 import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {StandardValuesNote} from "./StandardValuesNote";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import q from "./ConsultationQueue.module.css";
 
 /**
@@ -56,7 +58,7 @@ type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseI
  pausedAt?:string|null;returnOf?:string|null;returnTo?:string|null;returnedAt?:string|null};
 /** A row as shown: `gone` marks a patient who left the queue while the list was held in place. */
 type Row=Entry&{gone?:boolean};
-type Data={entries:Entry[];assignedPoints:number;hidden:number;/** Those of hidden whose consent check gave no answer; absent from an older service. */consentUnanswered?:number;truncated:boolean};
+type Data={entries:Entry[];assignedPoints:number;hidden:number;/** Those of hidden whose consent check gave no answer; absent from an older service. */consentUnanswered?:number;truncated:boolean;/** The priorities shown are the standard levels, which nobody in the hospital has confirmed yet; absent from an older service. */standardPriorities?:boolean};
 /** The drawing's five stage tabs. The queue API fills "Waiting" and "In consultation"; "Awaiting investigations", "Results ready" and
  * "Completed" need data the queue does not send yet: their tabs are drawn, carry no count, and say "Not available yet" (never an empty list). */
 type QueueStage="waiting"|"in_consultation"|"investigations"|"results"|"completed";
@@ -503,6 +505,15 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
    <p ref={statusLine} className={q.status} role="status" tabIndex={-1} data-queue-status={said?.code??""}>{saidWords}</p>
    {at>0&&<p className="visually-hidden" data-queue-updated="">{t.updated.replace("{time}",showTime(at,{part:"time"}))}</p>}
    {headerAction}
+   {state==="ready"&&<PrintRowsButton lang={lang} disabled={readStage?!listed.length:stageView?.phase!=="ready"||!stageView.lines.length} make={()=>{
+    const part=stageTabs.find(x=>x.key===stage)?.label.replace(/ \(\d+\+?\)$/,"");
+    if(!readStage)return {title:t.title,filters:[part],warnings:[stageView?.partial&&t.stagePartial,stageOutside>0&&t.stageHidden.replace("{n}",String(stageOutside))],cols:[t.colPatient,t.colRecord,t.colState],
+     rows:(stageView?.lines??[]).map(r=>[{text:patientLabel(who[r.patientId],lang),strong:true},recordNumber(r.patientId),r.tone==="critical"||r.tone==="urgent"?{text:r.state,tone:r.tone}:r.state])};
+    return {title:onPage?t.pageTitle:t.title,filters:[part,searchedFor(onPage?query:"",lang)],warnings:[stale&&t.stale,data?.truncated&&t.truncated,outside>0&&(outside===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(outside)))],
+     cols:[t.colPatient,t.colRecord,t.colReason,t.colWait,t.colPriority],
+     rows:listed.map(e=>{const wait=queueWait(e,at),level=(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)||e.priorityCode||null;
+      return [{text:patientLabel(who[e.patientId],lang),strong:true},e.recordNumber??null,e.reasonForVisit??null,wait.kind==="waiting"?waitPhrase(wait.minutes,lang)||null:t.seen,
+       e.emergency?{text:t.emergency,tone:"critical" as const}:level&&urgentLevel(e)?{text:level,tone:"urgent" as const}:level];})};}}/>}
    {onPage&&state==="ready"&&<span className={q.pageTools} data-queue-page-tools="">
     <input type="search" className={q.pageSearch} value={query} placeholder={t.pageSearch} aria-label={t.pageSearch} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
     {nextUp?<RowButton className={"button-open "+q.next} icon={Plus} label={t.labelFor.replace("{action}",t.attend).replace("{name}",named(nextUp))} pressed={busy===nextUp.entryId+":START"} blocked={!rowIdentified(nextUp,who[nextUp.patientId]?.loading===true)||(busy!==""&&busy!==nextUp.entryId+":START")} onPress={event=>press(event,nextUp,"START")}>{t.attend}</RowButton>
@@ -540,6 +551,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
       data.hidden===0&&<StateMessage kind="empty" message={t.empty}/>)}
     {readStage&&entries.length>0&&shown.rows.length===0&&!change&&<StateMessage kind="empty" message={t.stageEmpty}/>}
     {readStage&&outside>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{outside===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(outside))}</p>}
+    {readStage&&<StandardValuesNote show={data.standardPriorities===true&&entries.length>0} lang={lang}/>}
     {readStage&&<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>void load()}/>}
     {readStage&&data.truncated&&<p className={q.hint} role="note">{t.truncated}</p>}
     {/* Enter held down does not press the next button that takes the focus. */}

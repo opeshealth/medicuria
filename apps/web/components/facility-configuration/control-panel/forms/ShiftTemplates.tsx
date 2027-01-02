@@ -8,6 +8,7 @@ import {Badge,Field,FormActions,FormSection,InFrontDialog,RequiredNote,WorklistT
 import {HeadAction,PanelHead} from "../../../ui/PanelHead";
 import {words} from "../parts";
 import {Outcome,Unread,formStyles as styles,useRead,useSend,useSure,type FormProps} from "./governed";
+import {DateInput} from "../../../ui/DateInput";
 
 type Shift={id:string;code:string;startTime:string;durationMinutes:number;retired?:boolean};
 const SETTINGS="/api/hr/proxy/facility-settings",PATH="/api/hr/proxy/shift-templates",EMPTY={name:"",start:"",hours:null as string|null,minutes:null as string|null};
@@ -47,7 +48,7 @@ export function ShiftTemplates({locale,onSaved}:FormProps){
    <RequiredNote lang={locale}/>
    <FormSection legend={tr("New shift","Nouveau poste")} columns={2}>
     <Field lang={locale} label={tr("Short name","Nom court")} required hint={tr("For example NIGHT. Letters without accents, digits, - and _.","Par exemple NUIT. Lettres sans accent, chiffres, - et _.")} error={nameBad?tr("Use 1 to 32 letters without accents, digits, - or _.","Utilisez 1 à 32 lettres sans accent, chiffres, - ou _."):null}><input value={v.name} maxLength={32} autoComplete="off" onChange={e=>set({name:e.target.value})}/></Field>
-    <Field lang={locale} label={tr("Starts at","Commence à")} required error={startBad?tr("Choose the start time.","Choisissez l’heure de début."):null}><input type="time" value={v.start} onChange={e=>set({start:e.target.value})}/></Field>
+    <Field lang={locale} label={tr("Starts at","Commence à")} required error={startBad?tr("Choose the start time.","Choisissez l’heure de début."):null}><DateInput type="time" value={v.start} onChange={e=>set({start:e.target.value})}/></Field>
     <Field lang={locale} label={tr("Hours","Heures")} required error={tried&&!body&&!nameBad&&!startBad?tr("A shift lasts from "+long(limits.min)+" to "+long(limits.max)+".","Un poste dure de "+long(limits.min)+" à "+long(limits.max)+"."):null}><input type="number" min={0} max={Math.floor(limits.max/60)} value={v.hours} onChange={e=>set({hours:e.target.value})}/></Field>
     <Field lang={locale} label={tr("Minutes","Minutes")}><input type="number" min={0} max={59} value={v.minutes} onChange={e=>set({minutes:e.target.value})}/></Field>
    </FormSection>

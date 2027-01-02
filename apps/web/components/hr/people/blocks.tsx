@@ -1,7 +1,7 @@
 "use client";
 /** Small pieces of the drawn HR screens that the Dw kit does not have: drawn buttons, the "Not connected" line, tiles, KPI cards, timeline, bars. */
 import Link from "next/link";
-import {Wrench,type LucideIcon} from "lucide-react";
+import {Printer,Wrench,type LucideIcon} from "lucide-react";
 import type {ReactNode} from "react";
 import type {Collection,Tone} from "../../../lib/hr/people/catalogue";
 import {TONE_CLASS,pick} from "../../../lib/hr/people/model";
@@ -16,6 +16,15 @@ export function Btn({label,icon:Icon,onClick,kind="s",disabled,title,href}:{labe
  return <button type="button" className={cls} onClick={onClick} disabled={disabled} title={disabled?title:undefined}>{inner}</button>;
 }
 export const Pill=({tone,children}:{tone:Tone;children:ReactNode})=><DwPill tone={TONE_CLASS[tone]}>{children}</DwPill>;
+
+export type PaperTable={title?:string;cols:string[];rows:ReactNode[][]};
+/** The "Print" button of a card that shows a table: the same rows on the list paper of the one print engine. Cells are plain words. */
+export function PrintTable({name,no,tables,note,label}:{name:string;/** The line under the name: department, day or week. */no:string;tables:PaperTable[];note?:string;label?:string}){
+ const {t,openPreview}=usePeople();const full=tables.filter(x=>x.rows.length);
+ return <Btn label={label??t("Print list","Imprimer la liste")} icon={Printer} disabled={!full.length} title={t("Nothing to print","Rien à imprimer")} onClick={()=>openPreview({name,no,title:name,body:
+  <>{full.map((x,n)=><section key={n}>{x.title&&<h3>{x.title}</h3>}<table><thead><tr>{x.cols.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></section>)}
+   {note&&<p>{note}</p>}</>})}/>;
+}
 
 /** One line where a list or a Save would be: what is not connected and why. Never replaced by made-up data. */
 export function NotConnected({c,reason,what}:{c?:Collection;reason?:string;what?:string}){

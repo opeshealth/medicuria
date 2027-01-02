@@ -23,7 +23,10 @@ public class ConfigService {
  private final Db db;
  private final MedicineList medicines;
  private final SecondPersonService people;
- public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final PickedJobHolders holders;
+ public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people,org.springframework.beans.factory.ObjectProvider<PickedJobHolders> holders){
+  this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.holders=holders.getIfAvailable(()->PickedJobHolders.NONE);
+ }
 
  /**
   * A medicine whose name is on the fixed controlled list ({@link ControlledNames}) is never written as "not controlled", by a person or by an import. A
@@ -59,11 +62,12 @@ public class ConfigService {
     if(body.keySet().equals(Set.of("minutes"))){if(!(body.get("minutes") instanceof Integer n)||n<0||n>1440)throw new Violation("invalid_configuration");return;}
     // MEDICINE_EXPIRY_WARNING_DAYS takes {"days":1..730}.
     if(body.keySet().equals(Set.of("days"))){if(!(body.get("days") instanceof Integer d)||d<1||d>730)throw new Violation("invalid_configuration");return;}
-    // OPENING_STOCK_MAX_ROWS and OPENING_STOCK_MAX_KB take {"count":n}; each has its own bounds (MedicineOpeningService.settingFits, checked with the key in propose).
+    // OPENING_STOCK_MAX_ROWS, OPENING_STOCK_MAX_KB, COUNTER_SALE_MAX_QUANTITY, COUNTER_SALE_EXPIRY_HOURS and COUNTER_SALE_RETURN_DAYS take {"count":n}; each has its own bounds (settingFits of its service, checked with the key in propose).
     if(body.keySet().equals(Set.of("count"))){if(!(body.get("count") instanceof Integer))throw new Violation("invalid_configuration");return;}
     // PARTIAL_REASON_REQUIRED, COUNSELLING_BLOCKS_HANDOVER and TECHNICIAN_MAY_DISPENSE take {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
-    if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
+    // An empty list is a choice for a few keys only (emptyFits, checked with the key in propose).
+    if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.size()>64)throw new Violation("invalid_configuration");
     for(Object c:l)if(!(c instanceof String s)||s.length()>40)throw new Violation("invalid_configuration");else Domain.code(s,"invalid_configuration");
     // SECOND_CHECK_SCOPE takes {"codes":["CONTROLLED"]} or {"codes":["ALL"]} (checked with the key in propose). There is no "none": a controlled medicine always needs two people.
    }
@@ -77,6 +81,8 @@ public class ConfigService {
    }
   }
  }
+ /** The picks of jobs that may be emptied: nobody picked means whoever holds the approving right, and for a return the jobs that sell. Any other list needs an entry. */
+ private static boolean emptyFits(String key){return SecondPersonService.jobsKey(key)||CounterSaleService.RETURNERS.equals(key);}
  /** The one field the body of each DISPENSING key carries; an unknown key is refused. */
  private static String dispensingShape(String key){
   return switch(key){
@@ -84,12 +90,16 @@ public class ConfigService {
    case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
    // Opening stock from Excel: OPENING_STOCK_MAX_ROWS, OPENING_STOCK_MAX_KB, OPENING_STOCK_EXPIRED_ALLOWED and OPENING_STOCK_APPROVERS (codes of leader jobs).
    case MedicineOpeningService.MAX_ROWS,MedicineOpeningService.MAX_KB->"count";
-   case MedicineOpeningService.EXPIRED_ALLOWED->"required";
+   case MedicineOpeningService.EXPIRED_ALLOWED,MedicineOpeningService.SAME_LINE_ONCE->"required";
    case MedicineOpeningService.APPROVERS->"codes";
+   // Sale without a prescription.
+   case CounterSaleService.ON,CounterSaleService.PAY_FIRST,CounterSaleService.NAME_REQUIRED,CounterSaleService.MARK_SECOND_PERSON,CounterSaleService.RETURNS_ON->"required";
+   case CounterSaleService.MAX_QUANTITY,CounterSaleService.EXPIRY_HOURS,CounterSaleService.RETURN_DAYS->"count";
+   case CounterSaleService.SELLERS,CounterSaleService.MARKERS,CounterSaleService.RETURNERS->"codes";
    case DispenseService.MEDICINE_EXPIRY_WARNING_DAYS->"days";
    case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR,
     DispenseService.SUBSTITUTION_SECOND_PERSON,DispenseService.RECIPIENT_NAME_REQUIRED,SupplyService.NOT_SUPPLIED_REASONS,StockService.QUARANTINE_PLACES,StockService.RETURN_DEFAULT->"codes";
-   default->throw new Violation("invalid_code");
+   default->{if(SecondPersonService.jobsKey(key))yield "codes";throw new Violation("invalid_code");}
   };
  }
  /** The DISPENSING settings that carry exactly one of a few known words. */
@@ -114,13 +124,16 @@ public class ConfigService {
   // The wait time and the lists are different shapes under one kind: each key takes only its own shape.
   if(DispenseService.DISPENSING_KIND.equals(kind)&&!b.body().containsKey(dispensingShape(ck)))throw new Violation("invalid_code");
   if(DispenseService.SECOND_CHECK_SCOPE.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!(b.body().get("codes") instanceof List<?> scope&&scope.size()==1&&DispenseService.SECOND_CHECK_SCOPES.contains(String.valueOf(scope.getFirst()))))throw new Violation("invalid_configuration");
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&b.body().get("codes") instanceof List<?> none&&none.isEmpty()&&!emptyFits(ck))throw new Violation("invalid_configuration");
   if(DispenseService.DISPENSING_KIND.equals(kind)&&!oneOf(ck,b.body().get("codes")))throw new Violation("invalid_configuration");
-  if(DispenseService.DISPENSING_KIND.equals(kind)&&!MedicineOpeningService.settingFits(ck,b.body()))throw new Violation("invalid_configuration");
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&!(MedicineOpeningService.settingFits(ck,b.body())&&CounterSaleService.settingFits(ck,b.body())&&(!SecondPersonService.jobsKey(ck)||b.body().get("codes") instanceof List<?> picks&&(picks.isEmpty()||Domain.Jobs.pick(picks)))))throw new Violation("invalid_configuration");
   if(DispenseService.COUNSELLING_REQUIRED_FOR.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!counsellingCases(b.body().get("codes")))throw new Violation("invalid_configuration");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
   if("PRODUCT_CONTROL".equals(kind))controlledNames(medicines.entries(a),ck,b.body());
+  String nobody=holders.refusal(a,kind,ck,b.body().get("codes")); // read with no transaction open, refused below so that an answered command is answered again
   return db.command(a,key,"config.propose."+kind,b,()->{
+   if(!nobody.isEmpty())throw new Violation(nobody);
    UUID id=UUID.randomUUID();
    String body=db.encode(new TreeMap<>(b.body()));
    Integer v=db.jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM "+S+"governed_config_versions WHERE kind=? AND config_key=?",Integer.class,kind,ck);
@@ -136,7 +149,7 @@ public class ConfigService {
   * time.
   */
  public Reply review(Actor a,UUID key,UUID id,Review b){
-  a.require(Perm.CONFIG_REVIEW);
+  people.mayDecide(a,SecondPersonService.SETTINGS,Perm.CONFIG_REVIEW);
   List<MedicineCodes.Entry> list=b.approve()?medicines.entries(a):null; // read with no transaction open
   var ask=people.ask(a,SecondPersonService.SETTINGS);
   return db.command(a,key,"config.review",b,()->{
@@ -163,12 +176,14 @@ public class ConfigService {
   * use by two people, always: the first call writes the request (202), the call of another person does it. The database checks the same.
   */
  public Reply retire(Actor a,UUID key,UUID id){
-  a.require(Perm.CONFIG_REVIEW);
+  people.mayDecide(a,SecondPersonService.SETTINGS,Perm.CONFIG_REVIEW);
   return db.command(a,key,"config.retire",id,()->{
    Map<String,Object> c=db.one("SELECT status,kind='PRODUCT_CONTROL' AND body->>'controlled'='true' AS two FROM "+S+"governed_config_versions WHERE config_id=? FOR UPDATE",id);
    if(!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
+   var asked=Boolean.TRUE.equals(c.get("two"))?db.rows("SELECT requested_by FROM "+S+"control_rule_retirements WHERE config_id=?",id):List.<Map<String,Object>>of();
+   // A picked job is the second person only: asking, and any rule that one person takes out of use, needs the right itself.
+   if(asked.isEmpty())a.require(Perm.CONFIG_REVIEW);else people.checkRetirement(a);
    if(Boolean.TRUE.equals(c.get("two"))){
-    var asked=db.rows("SELECT requested_by FROM "+S+"control_rule_retirements WHERE config_id=?",id);
     if(asked.isEmpty()){
      db.jdbc.update("INSERT INTO "+S+"control_rule_retirements(cell_id,facility_id,config_id,requested_by,command_id) VALUES (?,?,?,?,?)",a.cell(),a.facility(),id,a.id(),key);
      db.audit(a,key,"CONFIG",id,"RETIREMENT_ASKED","ACTIVE","ACTIVE",m());
@@ -184,7 +199,7 @@ public class ConfigService {
 
  public List<Map<String,Object>> list(Actor a,String kind){
   // Who proposes or reviews the rules reads them without pharmacy.read, which opens the prescriptions.
-  if(!a.grants().contains(Perm.CONFIG_PROPOSE)&&!a.grants().contains(Perm.CONFIG_REVIEW))a.require(Perm.READ);
+  people.readsAll(a,SecondPersonService.SETTINGS,Perm.CONFIG_PROPOSE,Perm.CONFIG_REVIEW,Perm.READ);
   kind(kind);
   return db.scoped(a,()->db.whole("SELECT config_id,kind,config_key,version,body,source_citation,status,proposed_by,proposed_by=? AS proposed_by_me,NOT "+S+"second_person_required(cell_id,facility_id,'SETTINGS') AND NOT (kind='PRODUCT_CONTROL' AND "+S+"ever_controlled(cell_id,facility_id,ARRAY[config_key::text])) AS own_proposal_allowed,(SELECT r.requested_by=? FROM "+S+"control_rule_retirements r WHERE r.config_id="+S+"governed_config_versions.config_id) AS retirement_asked_by_me,proposed_at,reviewed_by,reviewed_at,review_note FROM "+S+"governed_config_versions WHERE kind=? ORDER BY config_key,version DESC",a.id(),a.id(),kind));
  }

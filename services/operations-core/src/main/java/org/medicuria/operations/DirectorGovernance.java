@@ -145,7 +145,7 @@ public final class DirectorGovernance {
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
    "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<?::date) AS late,"+
    "done_at AS \"doneAt\",done_note AS \"doneNote\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_actions "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY state='DONE',due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
  }
  /** What an action row shows. A question stored before V1415 has its text in the title, after the words "Information requested: ". */
  private static final String QUESTION="CASE WHEN subject_ref IS NOT NULL THEN COALESCE(question,regexp_replace(title,'^Information requested: ','')) END AS question";
@@ -304,11 +304,13 @@ public final class DirectorGovernance {
    "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",java.sql.Date.valueOf(today),java.sql.Date.valueOf(today),a.cell(),a.facility(),limit(lim))));
  }
  /**
-  * Names a delegate for a period of at most 366 days, and tells them. Needs gov:actions_manage; nobody names themselves, and two people are never
-  * named for the same day (the database checks it too, V1416). This records the delegation; it grants no permission.
+  * The earlier naming, for an acting director account (gov:acting, {@link ActingDirector}): at most 366 days, nobody names themselves, and two people are
+  * never named for the same day (the database checks it too, V1416). It reaches this service only. Everybody else is named in the one step for every
+  * service (sign-in service, /internal/workforce/director-stand-ins), whose rights arrive in the sign-in. Only the director by office names here: a
+  * person who stands in also holds gov:actions_manage and must not pass the decisions on.
   */
  public Map<String,Object> delegate(Actor a,Map<String,Object> b){
-  a.require("gov:actions_manage");
+  a.require("gov:actions_manage");a.require(ActingDirector.OFFICE);
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");UUID who=uuid(b.get("delegateId"),"invalid_delegate");
   if(who.equals(a.actor()))throw new WorkflowViolation("self_delegation_refused");
   LocalDate from=date(b.get("startsOn"),"invalid_period"),to=date(b.get("endsOn"),"invalid_period");
@@ -325,14 +327,14 @@ public final class DirectorGovernance {
    jdbc.update("INSERT INTO "+S+"gov_delegations(cell_id,facility_id,delegation_id,delegate_id,starts_on,ends_on,reason,created_by) VALUES(?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,who,from,to,reason,a.actor());
    audit(a,cmd,"delegation:"+id,"DELEGATION_NAMED",null,"ACTIVE",1,Map.of("delegate",who.toString()));
    tell(a,cmd,who,"You are named acting director / Vous êtes nommé·e directeur par intérim","From / Du "+day(from)+" to / au "+day(to)+(reason==null?"":" · Reason / Motif : "+reason));
-   tellAdministrators(a,cmd,who,"Give the director's job until "+day(to)+" / Donnez le poste de directeur jusqu’au "+day(to),
-    "The director named an acting director from "+day(from)+" to "+day(to)+". Open the person, choose Add a job, Hospital director, with these dates. / Le directeur a nommé un directeur par intérim du "+day(from)+" au "+day(to)+". Ouvrez la personne, puis Ajouter un poste, Directeur, avec ces dates.");
+   tellAdministrators(a,cmd,who,"An acting director is named until "+day(to)+" / Un directeur intérimaire est désigné jusqu’au "+day(to),
+    "The director named an acting director from "+day(from)+" to "+day(to)+". This covers the acting director account only. To let the person decide in every service, name them under Delegation, in one step; no job has to be added. / Le directeur a nommé un directeur par intérim du "+day(from)+" au "+day(to)+". Cela ne concerne que le compte de directeur intérimaire. Pour que la personne décide dans tous les services, désignez-la dans Délégation, en une seule fois ; aucun poste n’est à ajouter.");
    return result(id,"ACTIVE",1);
   });
  }
- /** Ends an active delegation. Needs gov:actions_manage. */
+ /** Ends an active delegation. Needs gov:actions_manage and the director's office. */
  public Map<String,Object> endDelegation(Actor a,UUID id,Map<String,Object> b){
-  a.require("gov:actions_manage");
+  a.require("gov:actions_manage");a.require(ActingDirector.OFFICE);
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");long expected=version(b.get("expectedVersion"));
   return store.scoped(a,()->{
    var r=replay(a,cmd,"delegation:"+id);if(r!=null)return r;
@@ -342,7 +344,7 @@ public final class DirectorGovernance {
    var d=jdbc.queryForMap("SELECT delegate_id,starts_on::text AS starts,ends_on::text AS ends FROM "+S+"gov_delegations WHERE cell_id=? AND facility_id=? AND delegation_id=?",a.cell(),a.facility(),id);
    tell(a,cmd,(UUID)d.get("delegate_id"),"You are no longer acting director / Votre intérim de direction est terminé",
     "The period from "+day(LocalDate.parse((String)d.get("starts")))+" to "+day(LocalDate.parse((String)d.get("ends")))+" was ended early. / La période a été arrêtée avant sa fin.");
-   tellAdministrators(a,cmd,(UUID)d.get("delegate_id"),"End the director's job now / Mettez fin au poste de directeur","The director ended the delegation early. Open the person and end the added job. / Le directeur a arrêté l’intérim avant sa fin. Ouvrez la personne et mettez fin au poste ajouté.");
+   tellAdministrators(a,cmd,(UUID)d.get("delegate_id"),"The acting director's period was ended / L’intérim de direction est terminé","The director ended the delegation early. If the director's job was added to this person by hand for these days, open the person and end it. / Le directeur a arrêté l’intérim avant sa fin. Si le poste de directeur lui a été ajouté à la main pour ces jours, ouvrez la personne et mettez-y fin.");
    return result(id,"ENDED",expected+1);
   });
  }

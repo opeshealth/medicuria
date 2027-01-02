@@ -11,6 +11,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
  * <ul>
  *  <li>Apply: part or all of what is held settles an ISSUED invoice of the same folio, like a payment. Dr PATIENT_DEPOSITS (4191), Cr PATIENT_RECEIVABLE
  *      (4111); the invoice's paid amount grows and payment clearance counts it (m19:cashier).</li>
+ *  <li>Take off: one use of a deposit is taken off its bill again (V1970): the mirror entry, the bill is owed again, the deposit is free (m19:cashier). A bill
+ *      is cancelled only after this.</li>
  *  <li>Check: a deposit received without cash is confirmed by a different person against a statement or the provider (m19:payment_verify, V1320).
  *      Until then clearance counts what was applied from it as not verified, exactly as it does for a payment.</li>
  *  <li>Refund what is left: requested (m19:refund_request), decided by a different person (m19:refund_approve, also a database CHECK), paid out by the
@@ -24,6 +26,8 @@ public class DepositService {
  /** Deposit row {@code d}: cash, a provider-confirmed tender, or a transfer a second person checked (V1320). Anything else is not confirmed money yet. */
  static final String VERIFIED="(EXISTS(SELECT 1 FROM "+S+"m19_tender_types vt WHERE vt.cell_id=d.cell_id AND vt.facility_id=d.facility_id AND vt.code=d.tender_code AND (vt.kind='CASH' OR vt.requires_gateway)) "+
   "OR EXISTS(SELECT 1 FROM "+S+"m19_deposit_verifications dv WHERE dv.cell_id=d.cell_id AND dv.facility_id=d.facility_id AND dv.deposit_id=d.deposit_id))";
+ /** Use row {@code x} of a deposit that was not taken off its bill again (V1970). */
+ static final String LIVE="NOT EXISTS(SELECT 1 FROM "+S+"m19_deposit_application_releases xr WHERE xr.cell_id=x.cell_id AND xr.facility_id=x.facility_id AND xr.application_id=x.application_id)";
  private final BillingCore core;
  private final BillingService billing;
  public DepositService(BillingCore core,BillingService billing){this.core=core;this.billing=billing;}
@@ -144,6 +148,51 @@ public class DepositService {
   });
  }
 
+ /** GET deposits/{id}/applications: the bills this deposit was used on, newest first, and which uses were taken off again. Needs m19:read. */
+ public List<Map<String,Object>> uses(OperationWorkflow.Actor a,UUID depositId){
+  a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT x.application_id AS \"applicationId\",x.invoice_id AS \"invoiceId\",i.invoice_number AS \"invoiceNumber\",i.status AS \"invoiceStatus\","+
+   "x.amount_minor AS \"amountMinor\",x.currency,x.applied_at AS \"appliedAt\",r.released_at AS \"releasedAt\",r.reason FROM "+S+"m19_deposit_applications x "+
+   "JOIN "+S+"m19_invoices i ON i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.invoice_id=x.invoice_id "+
+   "LEFT JOIN "+S+"m19_deposit_application_releases r ON r.cell_id=x.cell_id AND r.facility_id=x.facility_id AND r.application_id=x.application_id "+
+   "WHERE x.cell_id=? AND x.facility_id=? AND x.deposit_id=? ORDER BY x.applied_at DESC,x.application_id LIMIT 200",a.cell(),a.facility(),depositId));
+ }
+ /**
+  * POST deposit-applications/{id}/release {reason}: takes one use of a deposit off its bill. Nothing is edited: a release row and its own entry are added
+  * (Dr PATIENT_RECEIVABLE, Cr PATIENT_DEPOSITS). The bill is owed again; a bill cancelled earlier keeps its figures. No money leaves the hospital: giving
+  * the deposit back stays its own request with its own approval.
+  */
+ public Map<String,Object> release(Cmd c,UUID applicationId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"reason");String reason=b.text("reason",240);
+  return core.command(c,BillingCore.fingerprint("deposit.release","id",applicationId,"body",new TreeMap<>(raw)),()->{
+   List<Map<String,Object>> found=core.jdbc.queryForList("SELECT * FROM "+S+"m19_deposit_applications WHERE cell_id=? AND facility_id=? AND application_id=?",a.cell(),a.facility(),applicationId);
+   if(found.isEmpty())throw BillingException.notFound("not_found");
+   Map<String,Object> x=found.getFirst();UUID depositId=(UUID)x.get("deposit_id"),invoiceId=(UUID)x.get("invoice_id");
+   // The same order of locks as apply: the deposit, then the bill. Two people at once take turns here.
+   lockDeposit(a,depositId);Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+S+"m19_deposit_application_releases WHERE cell_id=? AND facility_id=? AND application_id=?",a.cell(),a.facility(),applicationId).isEmpty())
+    throw BillingException.conflict("deposit_use_already_released");
+   long amount=n(x.get("amount_minor"));String cur=x.get("currency").toString().trim();
+   UUID journal=core.post(a,"DEPOSIT_APPLICATION_RELEASE","DEPOSIT_APPLICATION",applicationId,cur,null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amount,0),new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),0,amount)));
+   core.jdbc.update("INSERT INTO "+S+"m19_deposit_application_releases(cell_id,facility_id,application_id,deposit_id,invoice_id,amount_minor,currency,reason,journal_id,released_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),applicationId,depositId,invoiceId,amount,cur,reason,journal,a.actor());
+   core.jdbc.update("UPDATE "+S+"m19_folio_deposits SET applied_minor=applied_minor-? WHERE cell_id=? AND facility_id=? AND deposit_id=?",amount,a.cell(),a.facility(),depositId);
+   if(!"CANCELLED".equals(inv.get("status"))){
+    core.jdbc.update("UPDATE "+S+"m19_invoices SET paid_minor=paid_minor-?,status='ISSUED',settled_at=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amount,a.cell(),a.facility(),invoiceId);
+    if("SETTLED".equals(inv.get("status")))core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of());
+   }
+   core.event(c,"DEPOSIT",depositId,"APPLICATION_RELEASED","HELD","HELD","m19.deposit.application_released",
+    Map.of("applicationId",applicationId.toString(),"invoiceId",invoiceId.toString(),"accountId",x.get("account_id").toString(),"amountMinor",amount,"currency",cur,"journalId",journal.toString()));
+   billing.clearance.recalculateInvoice(c,invoiceId);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("applicationId",applicationId.toString());out.put("depositId",depositId.toString());out.put("invoiceId",invoiceId.toString());
+   out.put("amountMinor",amount);out.put("currency",cur);out.put("journalId",journal.toString());
+   return out;
+  });
+ }
+
  // ------------------------------------------------------------------ refund what is left
  /** POST deposits/{id}/refunds {amountMinor, reason}: asks for part or all of what is still held to be given back. */
  public Map<String,Object> requestRefund(Cmd c,UUID depositId,Map<String,Object> raw){
@@ -202,13 +251,8 @@ public class DepositService {
    Map<String,Object> t=tt.getFirst();
    if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.notConfigured("gateway_refund_not_configured");
    String cur=r.get("currency").toString().trim();
-   UUID shift=null;
-   if("CASH".equals(t.get("kind"))){
-    List<Map<String,Object>> s=core.jdbc.queryForList("SELECT shift_id,currency FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),a.actor());
-    if(s.isEmpty())throw BillingException.conflict("open_shift_required");
-    if(!cur.equals(s.getFirst().get("currency").toString().trim()))throw BillingException.conflict("shift_currency_mismatch");
-    shift=(UUID)s.getFirst().get("shift_id");
-   }
+   // Cash leaves the person's own open drawer, never more than it holds.
+   UUID shift="CASH".equals(t.get("kind"))?CashDrawer.takeOut(core,a,r.get("currency"),amount):null;
    UUID journal=core.post(a,"DEPOSIT_REFUND","DEPOSIT_REFUND",refundId,cur,null,
     List.of(new Line(core.systemAccount(a,"PATIENT_DEPOSITS"),amount,0),new Line((String)t.get("ledger_account_code"),0,amount)));
    core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status='SETTLED',settled_by=?,settled_at=clock_timestamp(),settlement_ref=?,shift_id=?,journal_id=?,version=version+1 "+
@@ -219,13 +263,15 @@ public class DepositService {
    return Map.of("refundId",refundId.toString(),"status","SETTLED","journalId",journal.toString());
   });
  }
- /** GET deposit-refunds?status=: newest first, at most 200. */
- public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){return refunds(a,status,null,null);}
+ /** GET deposit-refunds?status=&from=&to=: newest first, at most 200; with from and to only those asked for on these days. */
+ public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status,String from,String to){
   a.require("m19:read");
   if(status!=null&&status.isBlank())status=null;
   if(status!=null&&!Set.of("REQUESTED","APPROVED","REJECTED","SETTLED").contains(status))throw BillingException.bad("invalid_status");
   String st=status;
-  return core.scoped(a,()->core.jdbc.queryForList(REFUND_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC,r.refund_id LIMIT 200",
-   a.actor(),a.cell(),a.facility(),st,st));
+  LedgerSpan span=(from==null||from.isBlank())&&(to==null||to.isBlank())?LedgerSpan.ALL:LedgerSpan.of(from,to,billing.zone(a));
+  return core.scoped(a,()->core.jdbc.queryForList(REFUND_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) AND (?::timestamptz IS NULL OR r.requested_at>=?) AND (?::timestamptz IS NULL OR r.requested_at<?) ORDER BY r.requested_at DESC,r.refund_id LIMIT 200",
+   a.actor(),a.cell(),a.facility(),st,st,span.from(),span.from(),span.until(),span.until()));
  }
 }

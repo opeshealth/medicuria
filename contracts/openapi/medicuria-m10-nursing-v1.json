@@ -4901,7 +4901,7 @@
   "/api/v1/clinical/nursing/handovers/ward": {
    "post": {
     "operationId": "ho_submitWard",
-    "summary": "V515 whole-ward handover: creates one batch and one per-encounter SBAR handover record (mirroring ho.submit) for every occupied bed of the ward (M04 bed board through the read contract). Per-patient entries may override the ward summary. Needs nursing_handover:submit; sender and receiver differ; a published shift is needed as for a single handover (V1385); SBAR situation and recommendation are required per patient (patient entry or ward summary); one open handover per encounter still applies. Idempotent by commandId.",
+    "summary": "V515 whole-ward handover: creates one batch and one per-encounter SBAR handover record (mirroring ho.submit) for every occupied bed of the ward (M04 bed board through the read contract). Per-patient entries may override the ward summary. Needs nursing_handover:submit; sender and receiver differ; a published shift is needed as for a single handover (V1385); SBAR situation and recommendation are required per patient (patient entry or ward summary); one open handover per encounter still applies. The answer names in leftOut every patient in a bed of the ward or in the request who is not in this handover, with the reason: NOT_IN_BED, HANDOVER_OPEN, or NOT_INCLUDED (a retry only). Their words are not kept by the service; the page keeps them. Idempotent by commandId.",
     "x-kind": "ho.submitWard",
     "security": [
      {

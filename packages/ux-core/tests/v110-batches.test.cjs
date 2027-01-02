@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {ScopedClinicalStore,PatientReadPipeline,mobileShellTabs}=require('../dist/index.js');
+const {ScopedClinicalStore,PatientReadPipeline,mobileShellTabs}=require('./from-source.cjs');
 const passed=(p)=>({status:'ok',patientId:p,identityStatus:'verified',revision:3});
 test('P02-B0024 scoped cache denies wrong patient/facility, old epoch, and logout',()=>{
  const store=new ScopedClinicalStore();assert.throws(()=>store.begin('p','f',false));

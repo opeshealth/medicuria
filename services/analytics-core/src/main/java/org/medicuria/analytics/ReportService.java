@@ -297,7 +297,11 @@ public class ReportService {
     ORDER BY s.next_run_at,s.id LIMIT 50 FOR UPDATE OF s SKIP LOCKED
     """,Timestamp.from(now),grants)){
     Map<String,Object> rep=report((UUID)s.get("reportId"));
-    if(!"APPROVED".equals(rep.get("status"))){db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=false WHERE id=?",s.get("id"));continue;}
+    if(!"APPROVED".equals(rep.get("status"))){
+     db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=false WHERE id=?",s.get("id"));
+     db.audit(a,cmd,"SCHEDULE",(UUID)s.get("id"),"STOP","ENABLED","DISABLED",1,m("reason","report_not_approved","reportId",s.get("reportId").toString()));
+     continue;
+    }
     LocalDate to=LocalDate.ofInstant(now,db.zone()).minusDays(1),from=to.minusDays(((Number)s.get("lookbackDays")).longValue()-1);
     if(to.toEpochDay()-from.toEpochDay()+1>((Number)rep.get("maxPeriodDays")).longValue())from=to.minusDays(((Number)rep.get("maxPeriodDays")).longValue()-1);
     enqueue(a,(UUID)s.get("reportId"),from,to,"SCHEDULE");n++;
@@ -305,6 +309,13 @@ public class ReportService {
    }
    return new Reply(200,m("enqueued",n));
   });
+ }
+
+ /** A facility with report work to do, and which (ids only, V018). */
+ record Due(UUID cell,UUID facility,boolean schedules,boolean runs,boolean exports){}
+ List<Due> due(int max){
+  return db.jdbc.query("SELECT cell_id,facility_id,schedules_due,runs_queued,exports_expired FROM medicuria_analytics.m28_report_work(?,?)",
+   (r,i)->new Due(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getBoolean(3),r.getBoolean(4),r.getBoolean(5)),Timestamp.from(db.clock.instant()),max);
  }
 
  // ---------------------------------------------------------------- exports
@@ -401,8 +412,9 @@ public class ReportService {
  public Reply expireDue(Actor a,UUID cmd){
   a.require(Perm.EXPORT_APPROVE);
   return db.command(a,cmd,"EXPORT_EXPIRE",m("t",db.clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString()),()->{
-   int n=db.jdbc.update("UPDATE medicuria_analytics.exports SET status='EXPIRED',artifact=NULL,artifact_bytes=NULL,version=version+1 WHERE status='READY' AND expires_at<=?",Timestamp.from(db.clock.instant()));
-   return new Reply(200,m("expired",n));
+   List<Map<String,Object>> gone=db.rows("UPDATE medicuria_analytics.exports SET status='EXPIRED',artifact=NULL,artifact_bytes=NULL,version=version+1 WHERE status='READY' AND expires_at<=? RETURNING id,version",Timestamp.from(db.clock.instant()));
+   for(Map<String,Object> x:gone)db.audit(a,cmd,"EXPORT",(UUID)x.get("id"),"EXPIRE","READY","EXPIRED",((Number)x.get("version")).longValue(),m());
+   return new Reply(200,m("expired",gone.size()));
   });
  }
  /** The caller's own exports; an approver sees all. */

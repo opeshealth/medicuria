@@ -58,7 +58,8 @@
      "422": {
       "description": "Unprocessable command (business rule denied)."
      }
-    }
+    },
+    "description": "toReceive lists each line with the quantity that may still arrive. With M21 replacement_of_rejected_goods_allowed at 1 (default) that is the ordered quantity less what was accepted; once the order is closed, only the replacement of refused goods, each refused piece once. At 0 every delivered piece counts, refused or not, and a closed order takes nothing. Accepted amounts leave out goods refused at the inspection after the delivery."
    }
   },
   "/api/v1/operations/M21/procurement/{itemId}/lines": {
@@ -106,7 +107,7 @@
    "post": {
     "operationId": "ProcurementApi_receipt",
     "summary": "Record a goods receipt note against an ORDERED purchase order; over-receipt denied; idempotent by receiptRef.",
-    "description": "A receipt may hold several lines (at most 200), saved together or not at all. When it holds more than one and a line is refused, the answer carries beside error the member line: the lineNo of that line, as text. Expired goods are refused always (lot_expired). A batch that expires before the hospital's limit needs shortDatedReason (5 letters or more), and the M22 setting short_dated_acceptance says who accepts it: OTHER_PERSON_NAMED (default) needs shortDatedApprovedBy; OTHER_PERSON_CONFIRMS needs it too, and the stock stays in intake quarantine until that person releases it in their own account; RECEIVER_ALONE needs no other person. The person named is active staff who may receive or manage stock and is not the receiver. Refusals: short_dated_receipt_refused, short_dated_person_not_allowed. The rule used is stored on the line (short_dated_rule in the lines read back). Refused with receiver_is_orderer for the person who asked for or ordered goods that go into stock, unless the hospital set M21 receipt_needs_second_person to 0 (default 1). Then the same person may receive them, and the audit log says so (GOODS_RECEIVED_WITHOUT_SECOND_PERSON).",
+    "description": "A receipt may hold several lines (at most 200), saved together or not at all. When it holds more than one and a line is refused, the answer carries beside error the member line: the lineNo of that line, as text. Expired goods are refused always (lot_expired). A batch that expires before the hospital's limit needs shortDatedReason (5 letters or more), and the M22 setting short_dated_acceptance says who accepts it: OTHER_PERSON_NAMED (default) needs shortDatedApprovedBy; OTHER_PERSON_CONFIRMS needs it too, and the stock stays in intake quarantine until that person releases it in their own account; RECEIVER_ALONE needs no other person. The person named is active staff who may receive or manage stock and is not the receiver. Refusals: short_dated_receipt_refused, short_dated_person_not_allowed. The rule used is stored on the line (short_dated_rule in the lines read back). Refused with receiver_is_orderer for the person who asked for or ordered goods that go into stock, unless the hospital set M21 receipt_needs_second_person to 0 (default 1). Then the same person may receive them, and the audit log says so (GOODS_RECEIVED_WITHOUT_SECOND_PERSON). An order that was received, matched or closed takes only what toReceive still allows, otherwise order_not_open_for_receipt; over_receipt when a line brings more.",
     "tags": [
      "ProcurementApi"
     ],
@@ -425,7 +426,8 @@
        "maxLength": 80
       }
      }
-    ]
+    ],
+    "description": "replacementLeft is the quantity of refused goods that may still be delivered again on an order that is no longer open."
    }
   },
   "/api/v1/operations/M21/procurement/office/receipts": {
@@ -722,7 +724,8 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "description": "The state follows the extensions and the early end of a contract. ENDING_SOON is counted with M21 contract_ending_soon_days."
    }
   },
   "/api/v1/operations/M21/procurement/office/suppliers/{supplierId}/supplied": {
@@ -1238,7 +1241,8 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "description": "The limit of a budget is never changed: the same centre and currency with another limit is refused (budget_already_set)."
    }
   },
   "/api/v1/operations/M21/procurement/office/supplier-categories": {
@@ -1721,7 +1725,7 @@
     "x-required-permission": "m21:match",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
-    "description": "Record a payment (and its receipt reference) against a supplier invoice. Never more than the amount still owed; the person who recorded the invoice may not record its payment (supplier_payment_same_person) unless the hospital set M21 supplier_invoice_needs_second_person to 0, which the audit record then says; a correction is a reversal line naming the payment it reverses. Audited in the same transaction.",
+    "description": "Record a payment (and its receipt reference) against a supplier invoice. Never more than the amount still owed; the person who recorded the invoice may not record its payment (supplier_payment_same_person) unless the hospital set M21 supplier_invoice_needs_second_person to 0, which the audit record then says; a correction is a reversal line naming the payment it reverses. Audited in the same transaction. When goods were refused after the delivery, or a credit note was received, no more is paid than the goods kept are worth (supplier_payment_goods_refused), while M21 supplier_payment_needs_match is 1.",
     "responses": {
      "201": {
       "description": "Recorded (or the earlier record for the same commandId)."

@@ -155,6 +155,12 @@ final class MortalityAreaPgTest {
 
   // The death in a bed is under the ward of its last bed; every diagnosis of the period was coded in ICD-10.
   value(rows,1,"mortality.deaths","ward","MED");
+  value(rows,1,"mortality.deaths_by_place_age_and_sex");value(rows,1,"mortality.deaths_by_place_age_and_sex","ward","MED","ageBand","65+");
+  value(rows,1,"mortality.deaths_by_place_age_and_sex","ward","MED","ageBand","65+","sex","female");assertEquals(0L,quality(json,"mortality.deaths_by_place_age_and_sex_sex_not_recorded"));
+  value(rows,1,"mortality.deaths_by_time_since_admission");value(rows,1,"mortality.deaths_by_time_since_admission","category","UNDER_24H");value(rows,0,"mortality.deaths_by_time_since_admission","category","48H_OR_MORE");
+  value(rows,1,"mortality.deaths_by_time_since_admission","ward","MED","category","UNDER_24H");value(rows,0,"mortality.deaths_by_coded_cause");
+  Row wardRate=rows.get(id("mortality.institutional_death_rate","ward","MED"));assertNotNull(wardRate);
+  assertEquals(0,new BigDecimal(wardRate.numerator()).compareTo(BigDecimal.ONE));assertEquals(0,new BigDecimal(wardRate.denominator()).compareTo(BigDecimal.valueOf(2)));
   value(rows,6,"mortality.diagnoses_by_classification");value(rows,6,"mortality.diagnoses_by_classification","codeSystem","ICD-10");
   value(rows,0,"mortality.deaths_on_emergency_visits");
 
@@ -189,6 +195,8 @@ final class MortalityAreaPgTest {
   sql("INSERT INTO death_civil_registrations(tenant_id,facility_id,confirmation_id,revision,command_id,declared_on,code_underlying,recorded_by,recorded_at) SELECT tenant_id,facility_id,confirmation_id,1,gen_random_uuid(),(confirmed_at AT TIME ZONE 'UTC')::date,'J18.9',confirmed_by,now() FROM death_confirmations WHERE encounter_id=?",v1);
   rows=rows(run(new MortalityArea()));
   value(rows,1,"mortality.deaths_pending_cause_coding");value(rows,1,"mortality.deaths_declared_to_civil_registry","status","DECLARED");
+  value(rows,1,"mortality.deaths_by_coded_cause");value(rows,2,"mortality.deaths_by_place_age_and_sex");
+  value(rows,1,"mortality.deaths_by_place_age_and_sex","category","OTHER","ageBand","25-49","sex","male");
  }
  @Test void aDeathOnAnEmergencyVisitIsCountedOnlyWhenThePatientWasNeverAdmitted()throws Exception{
   ready();fixtures();

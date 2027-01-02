@@ -183,6 +183,7 @@ public final class IncidentJdbc {
 
  /** The person who follows an incident up now: the latest assignment counts, an earlier one gives nothing any more. */
  private static final String ASSIGNEE="(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1)";
+ private static final String OPEN_TOTAL="SELECT count(*) FROM incident_reports WHERE NOT EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE')";
  private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version,why_it_happened,affected_person,sequence_of_events,injury_after,vitals_after,examined_by,who_was_told,contributing_factors,prevention,"
   // V1120 follow-up, derived: latest revision, whether closed, the person following it up
   +"COALESCE((SELECT max(e.revision) FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id),1),"
@@ -356,7 +357,12 @@ public final class IncidentJdbc {
    // ownCloseAllowed: whether the reporter may close the report too (V1590); enforced on closing, the flag lets the screen offer it.
    boolean own=!out.isEmpty()&&!org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.INCIDENT_CLOSE_SECOND_PERSON);
    for(var m:out)m.put("ownCloseAllowed",own);
-   Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":assigned?"assigned":"mine");m.put("incidents",out);return m;
+   Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":assigned?"assigned":"mine");m.put("incidents",out);
+   // The list ends at the limit: how many of the facility's reports are not closed is counted over all of them.
+   if(unit)try(PreparedStatement s=c.prepareStatement(OPEN_TOTAL)){
+    s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){r.next();m.put("openTotal",r.getLong(1));}
+   }
+   return m;
   });
  }
 }

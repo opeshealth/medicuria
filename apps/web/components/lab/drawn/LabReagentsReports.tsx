@@ -37,6 +37,7 @@ import {countRows,periodBefore,rangeWords,type Breakdown,type Figure} from "../.
 import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {DailyRegister} from "./LabDailyRegister";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
@@ -161,6 +162,7 @@ export function Reagents({t}:{t:LabPageText}){
    {mayReceive?<button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
     :storesOn&&<Link className={css.chip} href={STOCK_REQUESTS}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</Link>}
    <span className={css.spacer}/>
+   {storesOn&&stock.problem!=="denied"&&<PrintListLink list="lab-stock" className={css.chip} label={["Print laboratory stock","Imprimer le stock du laboratoire"]}/>}
    {storesOn&&<button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>}
   </div>
   <p className={css.hint} style={{marginBlock:8}}>{t.rgMarkerNote}</p>
@@ -245,7 +247,7 @@ export function Reagents({t}:{t:LabPageText}){
 }
 
 // ---------------- Reports ----------------
-type ReportTable={head:string[];rows:string[][];note?:string;/** The drawn Total row, last. */total?:string[]};
+type ReportTable={head:string[];/** Columns printed red: critical values. */red?:number[];rows:string[][];note?:string;/** The drawn Total row, last. */total?:string[]};
 const sum=(list:Row[],key:string)=>list.reduce((n,r)=>n+(Number(r[key])||0),0);
 export function Reports({t}:{t:LabPageText}){
  const {lang,get,t:lt}=useLab();
@@ -323,7 +325,7 @@ export function Reports({t}:{t:LabPageText}){
     rows:rows(data?.timeByPriority).map(r=>[plainCode(s(r.priority),lang),num(r.orders),minutes(r.requestToCollectMinutes,lang),minutes(r.collectToReceiveMinutes,lang),minutes(r.receiveToResultMinutes,lang),minutes(r.resultToVerifyMinutes,lang),minutes(r.verifyToReleaseMinutes,lang),minutes(r.totalMinutes,lang),r.withinTargetPct==null?"—":num(r.withinTargetPct)+" %"])};
    case 3:return {head:[t.repTime,lt.accession,t.repSpecimenType,t.repReason,t.repPatient,t.repRejectedBy,t.repCollectedAgain],
     rows:rows(data?.rejected).map(r=>[when(r.rejectedAt),s(r.accessionNo)||"—",plainCode(s(r.specimenTypeCode),lang)||"—",plainCode(s(r.reasonCode),lang)||"—",patient(r.patientId),staffName(r.rejectedBy),r.recollectedAt?when(r.recollectedAt):"—"])};
-   case 4:return {head:[t.repTime,t.repPatient,t.cols.test,t.resultCols.result,t.repDoctorReached,t.repAttempts,t.repReadBack,t.repAckTime,t.repEscalated],
+   case 4:return {red:[3],head:[t.repTime,t.repPatient,t.cols.test,t.resultCols.result,t.repDoctorReached,t.repAttempts,t.repReadBack,t.repAckTime,t.repEscalated],
     rows:rows(data?.critical).map(r=>{
      const ack=r.acknowledgedAt&&r.criticalAt?minutes((Date.parse(s(r.acknowledgedAt))-Date.parse(s(r.criticalAt)))/60000,lang):"—";
      return [when(r.criticalAt),patient(r.patientId),testNames(r.testCode),
@@ -382,7 +384,7 @@ export function Reports({t}:{t:LabPageText}){
  /** The report on paper: period, what it was narrowed to, figures, table, where the requests came from, charts, and the drawn line of who prepared it. */
  const print=()=>{
   if(!data)return;
-  const sheet=(x:ReportTable,title?:string)=>({title,columns:x.head,rows:x.rows,totals:x.total?[x.total]:undefined,empty:t.noRows,note:x.note||undefined});
+  const sheet=(x:ReportTable,title?:string)=>({title,columns:x.head,rows:x.rows.map(r=>r.map((c,j)=>x.red?.includes(j)&&c?{text:c,alert:true}:c)),totals:x.total?[x.total]:undefined,empty:t.noRows,note:x.note||undefined});
   printDocument(docFromReport({title:t.reportNames[report],period:windowWords+" ("+showTime(s(data.periodStart),{zone:true})+" - "+showTime(s(data.periodEnd),{zone:true})+")",
    filters:[...(range.sec?[t.cols.section+": "+plainCode(range.sec,lang)]:[]),...(report===0&&section?[t.repSpecimenType+": "+plainCode(section,lang)]:[]),...(report===0&&beforeDays?[words2("Compared with: ","Comparé à : ")+rangeWords(beforeDays,words)]:[])],
    figures:tiles.map(x=>({label:x.label,value:x.value,note:x.note??(typeof x.before==="number"?words2("Period before: ","Période précédente : ")+x.before:undefined)})),

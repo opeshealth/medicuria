@@ -36,6 +36,7 @@ const READS=[
  [/^analytics\/proxy\/feed-settings$/,["m28:report_read"],src("analytics-core","analytics")+"IngestService.java","feedSettings(Actor a)","a.require(Perm.REPORT_READ)"],
  [/^analytics\/proxy\/suppression-policies$/,["m28:report_read"],src("analytics-core","analytics")+"MetricService.java","listPolicies(Actor a","Perm.REPORT_READ"],
  [/^audit\/proxy\/settings$/,["m34:activity_all"],src("audit-core","auditcore")+"ActivityStore.java","settings(Actor actor)","actor.require(ALL)"],
+ [/^audit\/proxy\/review-settings$/,["m34:activity_all"],src("audit-core","auditcore")+"ReviewJobs.java","settings(Actor actor)","actor.require(WRITE)"],
  [/^pharmacy\/proxy\/second-person$/,["pharmacy.read","pharmacy.stock.propose","pharmacy.stock.approve","pharmacy.config.propose","pharmacy.config.review","pharmacy.exception.resolve","pharmacy.supplier.follow_up"],src("pharmacy-core","pharmacy")+"SecondPersonService.java"," read(Actor a)","Collections.disjoint(a.grants(),READERS)"],
  [/^beds\/proxy\/doctor-desk-settings$/,["medication:read",RULES],C+"longitudinal/DoctorDeskHttpHandler.java","","!reviews&&!a.capabilities().contains(DoctorDeskSettings.CHANGE)"],
  [/^beds\/proxy\/ward-list-settings$/,["bed:read",RULES],C+"wardlist/WardListSettings.java","","!a.capabilities().contains(READ)&&!a.capabilities().contains(CHANGE)"],
@@ -51,13 +52,16 @@ const READS=[
  [/^clinical\/triage\/queue-calls\/display-settings$/,["consultation:manage","consultation:settings_manage"],C+"triage/QueueCallHttpHandler.java","","if(settings)need(a,ConsultationHttpHandler.MANAGE,ConsultationHttpHandler.SETTINGS)"],
  [/^clinical\/triage\/emergency\/settings$/,["triage:read",RULES],C+"triage/EmergencyCaseEventHttpHandler.java","void needSettings(","if(!a.capabilities().contains(EmergencySettings.CHANGE))need(a,READ)"],
  [/^content\/proxy\/governance\/settings$/,["m30:governance_read","m30:governance_settings"],src("clinical-content-core","content")+"GovernanceService.java","settings(Actor a)","if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS)"],
+ [/^content\/proxy\/governance\/second-jobs$/,["m30:governance_settings"],src("clinical-content-core","content")+"SecondJobs.java","settings(Actor a)","a.require(Perm.GOV_SETTINGS)"],
+ [/^offline\/proxy\/second-jobs$/,["m38:contract_manage"],src("offline-sync-core","offline")+"SecondJobs.java","settings(Actor a)","a.require(Perm.CONTRACT_MANAGE)"],
+ [/^programmes\/proxy\/second-jobs$/,["programmes:settings:manage"],src("programmes-core","programmes")+"SecondJobs.java","settings(Actor a)","a.require(Perm.SETTINGS_MANAGE)"],
  [/^devices-and-gateways\/proxy\/policy$/,["m36:read","m36:policy_propose","m36:policy_decide","m36:settings_decide"],O+"devices/M36Service.java"," policies(","m36:policy_propose"],
  [/^diagnoses\/proxy\/settings\/work-by-job$/,["authority:read","authority:work_by_job"],C+"facility/PractitionerRegistryJdbc.java"," workByJob(",'if(!a.capabilities().contains(JOB_SETTING_RIGHT))need(a,"authority:read")'],
  [/^hospital-settings\/proxy\/workflow-rules$/,[RULES,"clinical:record_access_rule"],C+"workflowrules/WorkflowRules.java"," view(","!a.capabilities().contains(CHANGE)&&!a.capabilities().contains(RECORD_ACCESS)"],
  [/^hr\/proxy\/facility-settings$/,["m24:roster_read","m24:settings_manage"],HR+"FacilitySettings.java","view(Actor a)","if(!a.has(Perm.SETTINGS_MANAGE))a.require(Perm.ROSTER_READ)"],
- [/^hr\/proxy\/director-stand-ins$/,["m24:settings_manage"],HR+"StandInService.java","Map<String,Object> list(Actor a","requireNames(a)"],
  [/^hr\/proxy\/shift-templates$/,["m24:roster_read","m24:settings_manage"],HR+"TimeService.java","templates(Actor a)","!a.has(Perm.ROSTER_READ)&&!a.has(Perm.SETTINGS_MANAGE)"],
  [/^hr\/proxy\/rule-sets$/,["m24:payroll_read","m24:rules_manage","m24:rules_approve","m24:settings_manage"],HR+"PayrollService.java","listRuleSets(Actor a)","!a.has(Perm.SETTINGS_MANAGE)&&!a.has(Perm.RULES_MANAGE)&&!a.has(Perm.RULES_APPROVE)"],
+ [/^identity-and-access\/workforce\/director-stand-ins$/,["m33:settings_manage"],"identity/db/director_stand_in_v1.sql","FUNCTION medicuria_identity.director_stand_in_page(","stand_in_leader_jobs(p_cell,p_fac,p_by)"],
  [/^identity-and-access\/workforce\/settings$/,["m33:settings_manage"],"staff-signin/src/main/java/org/medicuria/signin/AdminSettingsController.java","","authorizeSetter(auth, actor, facility"],
  [/^imaging\/proxy\/config\//,["imaging:read","imaging:settings_propose","imaging:settings_approve"],C+"imaging/ImagingJdbc.java","listConfig(",'needAny(a,"imaging:read",SETTINGS_PROPOSE,SETTINGS_APPROVE)'],
  [/^imaging\/proxy\/settings$/,["imaging:read","imaging:settings_propose","imaging:settings_approve"],C+"imaging/ImagingJdbc.java","imagingSettingsView(",'needAny(a,"imaging:read",SETTINGS_PROPOSE,SETTINGS_APPROVE)'],
@@ -70,6 +74,7 @@ const READS=[
  [/^maternity\/proxy\/vaccine-calendar$/,["maternity:read",RULES],C+"nursing/ChildHealthJdbc.java"," calendar(","readRules(a)"],
  [/^maternity\/proxy\/settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readSettings(","readRules(a)"],
  [/^maternity\/proxy\/pressure-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readPressureSettings(","readRules(a)"],
+ [/^maternity\/proxy\/antenatal-test-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readAntenatalTestSettings(","readRules(a)"],
  [/^maternity\/proxy\/birth-alert-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readBirthAlertSettings(","readRules(a)"],
  [/^maternity\/proxy\/newborn-settings$/,["maternity:read",RULES],C+"nursing/MaternityJdbc.java"," readNewbornSettings(","readRules(a)"],
  [/^medication\/proxy\/reviewSettings$/,["medication:read",RULES],C+"medication/MedicationJdbc.java"," reviewSettings(",'contains("clinical:workflow_rules")'],
@@ -83,6 +88,7 @@ const READS=[
  [/^nursing\/proxy\/task-reminder-settings$/,[RULES],C+"nursing/NursingTaskReminders.java","","!a.capabilities().contains(CHANGE)"],
  [/^nursing\/proxy\/task-reopen-settings$/,[RULES],C+"nursing/NursingTaskReopenSettings.java","","&&!caps.contains(CHANGE))throw"],
  [/^nursing\/proxy\/ward-round-settings$/,[RULES],C+"nursing/WardRoundJdbc.java","settings(TrustedAccessContext a)","!a.capabilities().contains(READ)&&!a.capabilities().contains(SETTINGS)"],
+ [/^fleet\/proxy\/facility-settings$/,["m39:fleet_read","m39:config_manage","m39:config_approve"],src("cell-lifecycle-core","fleet")+"FacilitySettings.java","view(Actor a)","if(!mayEdit(a))a.require(Perm.FLEET_READ)"],
  [/^nutrition\/proxy\/facility-settings$/,["m26:worklist_read","m26:settings_manage"],src("nutrition-core","nutrition")+"FacilitySettings.java","view(Actor a)","if(!a.grants().contains(Perm.SETTINGS_MANAGE))a.require(Perm.WORKLIST_READ)"],
  [/^offline\/proxy\/facility-settings$/,["m38:sync_read","m38:contract_manage"],src("offline-sync-core","offline")+"FacilitySettings.java","view(Actor a)","if(!a.has(Perm.CONTRACT_MANAGE))a.require(Perm.SYNC_READ)"],
  [/^operations\/proxy\/M14\/config$/,["m14:read","m14:configure","m14:settings_manage","m14:configure_approve"],O+"M14Service.java"," listConfig(","m14:configure_approve"],
@@ -149,7 +155,7 @@ test("the services ask for the rights of the table",()=>{
 const method=(file,name)=>{const text=read("services/"+file),at=text.indexOf(name);assert.ok(at>=0,file+name);return text.slice(at,at+700).split("\n }")[0];};
 test("the right to change a setting opens the settings alone, no list that names a patient",()=>{
  const count=(file,re)=>(read("services/"+file).match(re)??[]).length;
- assert.equal(count(C+"nursing/MaternityJdbc.java",/\breadRules\(/g),1+4,"the four maternity settings");
+ assert.equal(count(C+"nursing/MaternityJdbc.java",/\breadRules\(/g),1+5,"the five maternity settings");
  assert.equal(count(C+"nursing/ChildHealthJdbc.java",/\breadRules\(/g),1,"the vaccine calendar");
  assert.equal(count(C+"triage/EmergencyCaseEventHttpHandler.java",/\bneedSettings\(/g),1+2,"the emergency settings and the changes that wait");
  const lab=["LabService","LabResultService","LabSettingsService","LabConfigService","LabHttpHandler"].filter(n=>existsSync(new URL("../services/"+C+"laboratory/"+n+".java",import.meta.url)));

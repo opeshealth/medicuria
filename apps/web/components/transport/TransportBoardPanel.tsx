@@ -7,6 +7,7 @@ import {StateMessage} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 import {TransportActionsPanel} from "./TransportActionsPanel";
 import {codeLabel,langOf,useLabels,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -18,7 +19,8 @@ import type {Key} from "../../lib/ops-lang/i18n";
  * transitions, issues a proof or dispatches anything; a missing fix is shown as "no fix", an old fix as "stale", never as current.
  */
 type Row=Record<string,string|number|boolean|null>;
-type Board={gpsProvider:string;trips:Row[];vehicles:Row[]};
+/** registerTrips: the trips sent from Dispatch assignment. They stand on this board like the others, and are finished on Trips and handover. */
+type Board={gpsProvider:string;trips:Row[];registerTrips?:Row[];vehicles:Row[]};
 type Phase="loading"|"ready"|"denied"|"unavailable";
 const L_K:Record<string,Key>={
  board:"board.dispatchBoard",trips:"board.activeTrips",vehicles:"board.vehiclePositions",
@@ -34,7 +36,7 @@ const FRESH_K:Record<string,Key>={CURRENT:"board.current",STALE:"board.stale",NO
 const KANBAN_COLS=[
  {id:"requested",en:"Requested",fr:"Demandé",statuses:["REQUESTED","OPEN","PENDING","SCHEDULED"]},
  {id:"dispatched",en:"Dispatched / Assigned",fr:"Affecté / Dispatché",statuses:["DISPATCHED","ASSIGNED","ACCEPTED"]},
- {id:"enroute",en:"En Route / Arriving",fr:"En route / Arrivée",statuses:["EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"]},
+ {id:"enroute",en:"En Route / Arriving",fr:"En route / Arrivée",statuses:["EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP","ARRIVED","HANDED_OVER","ESCALATED"]},
  {id:"closed",en:"Completed / Closed",fr:"Terminé / Clôturé",statuses:["COMPLETED","CLOSED","DELIVERED","CANCELLED"]}
 ] as const;
 const base="/api/operations/proxy/M25/transport/";
@@ -95,6 +97,8 @@ function BoardView(){
  const {lang,t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
  const {phase,data,failure,reload}=useRead<Board>("board?limit=50");
  const [viewMode,setViewMode]=useState<"kanban"|"table">("kanban");
+ const trips=[...(data?.trips??[]),...(data?.registerTrips??[])],cut=(data?.trips.length??0)>=50||(data?.registerTrips?.length??0)>=50;
+ const fromPages=(r:Row)=>r.source==="REGISTER"?(lang==="fr"?"Envoyé depuis Affectation. À terminer dans Trajets et remise.":"Sent from Dispatch assignment. Finish it on Trips and handover."):null;
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
   <div className={styles.opsHeader}>
    <h3 id="m25-board-h">{L.board}</h3>
@@ -103,16 +107,20 @@ function BoardView(){
      <button type="button" aria-pressed={viewMode==="kanban"} onClick={()=>setViewMode("kanban")}><LayoutGrid aria-hidden="true"/>{lang==="fr"?"Colonnes":"Columns"}</button>
      <button type="button" aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><Table2 aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
     </div>
+    {/* The trips, as columns or as a table on the screen, print as one table. */}
+    <PrintRowsButton lang={lang==="fr"?"fr":"en"} disabled={phase!=="ready"||!trips.length} make={()=>({title:L.trips,warnings:[cut&&(lang==="fr"?"Seuls les 50 premiers trajets ont été lus.":"Only the first 50 trips were read.")],
+     cols:[t("board.trip"),t("board.vehicle"),t("board.state"),t("board.priority"),t("board.route"),t("board.driverResponse"),t("board.kind")],
+     rows:trips.map(r=>[{text:text(r.title),strong:true},text(r.plate),codeLabel(t,text(r.status)),text(r.priority),text(r.origin_ref)+" → "+text(r.destination_ref),text(r.driver_response),text(r.transfer_kind)])})}/>
    </div>
   </div>
   <Gate phase={phase} failure={failure} retry={reload}/>
   {phase==="ready"&&data&&<>
    <p role="note"><strong>{L.gps}:</strong> {data.gpsProvider==="NOT_CONFIGURED"?L.gpsOff:text(data.gpsProvider)}</p>
    <h4>{L.trips}</h4>
-   {data.trips.length===0?<p>{L.none}</p>:
+   {trips.length===0?<p>{L.none}</p>:
     viewMode==="kanban"?<div className={styles.opsKanban} role="region" aria-label={L.trips}>
      {KANBAN_COLS.map(col=>{
-      const cards=data.trips.filter(r=>kanbanBucket(r.status)===col.id);
+      const cards=trips.filter(r=>kanbanBucket(r.status)===col.id);
       return <div key={col.id} className={styles.opsKanbanCol}>
        <div className={styles.opsKanbanHead}>
         <span>{lang==="fr"?col.fr:col.en}</span>
@@ -124,6 +132,8 @@ function BoardView(){
          <span>{codeLabel(t,text(r.status))}</span>
         </div>
         <strong>{text(r.title)}</strong>
+        <div>{t("board.vehicle")}: {text(r.plate)}</div>
+        {fromPages(r)&&<small>{fromPages(r)}</small>}
         <div className={styles.opsRouteTrack}>{text(r.origin_ref)} → {text(r.destination_ref)}</div>
         <div className={styles.opsKanbanMeta}>
          <span>{t("board.driverResponse")}: {text(r.driver_response)}</span>
@@ -136,9 +146,9 @@ function BoardView(){
     </div>:
     <div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
      <table className={styles.opsTable}>
-      <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.priority")}</th><th scope="col">{t("board.route")}</th><th scope="col">{t("board.driverResponse")}</th><th scope="col">{t("board.kind")}</th></tr></thead>
-      <tbody>{data.trips.map(r=><tr key={text(r.trip_id)}>
-       <td>{text(r.title)}<br/><small>{text(r.trip_id)}</small></td><td>{codeLabel(t,text(r.status))}</td><td>{text(r.priority)}</td>
+      <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.vehicle")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.priority")}</th><th scope="col">{t("board.route")}</th><th scope="col">{t("board.driverResponse")}</th><th scope="col">{t("board.kind")}</th></tr></thead>
+      <tbody>{trips.map(r=><tr key={text(r.trip_id)}>
+       <td>{text(r.title)}<br/><small>{fromPages(r)??text(r.trip_id)}</small></td><td>{text(r.plate)}</td><td>{codeLabel(t,text(r.status))}</td><td>{text(r.priority)}</td>
        <td>{text(r.origin_ref)} → {text(r.destination_ref)}</td><td>{text(r.driver_response)}</td><td>{text(r.transfer_kind)}</td></tr>)}</tbody>
      </table></div>}
    <h4>{L.vehicles}</h4>
@@ -162,7 +172,8 @@ function TimelineView(){
  const {phase,data,failure,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
  const trips=board.data?.trips??[];
  return <section className={styles.opsPanel} aria-labelledby="m25-timeline-h">
-  <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3></div>
+  <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3><PrintRowsButton lang={langOf(t)==="fr"?"fr":"en"} disabled={trip===null||phase!=="ready"||!data?.length} make={()=>({title:L.timeline,filters:[text(trips.find(r=>text(r.trip_id)===trip)?.title??null)],
+   cols:[t("board.time"),t("board.source"),t("board.event"),t("board.detail")],rows:(data??[]).map(r=>[when(r.at),codeLabel(t,text(r.source)),codeLabel(t,text(r.kind)),stateLabel(text(r.detail),langOf(t))])})}/></div>
   {board.phase==="ready"&&trips.length>0&&<div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
    <table className={styles.opsTable}>
     <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.route")}</th><th scope="col">{L.show}</th></tr></thead>

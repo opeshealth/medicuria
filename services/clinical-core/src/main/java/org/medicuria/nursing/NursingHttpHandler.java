@@ -384,7 +384,7 @@ public final class NursingHttpHandler implements HttpHandler {
       }
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submitWard(a,uuid(body.get("commandId")),uuid(body.get("wardId")),uuid(body.get("receiverId")),optText(body,"shiftLabel"),optText(body,"generalMessage"),
        new NursingHandoverJdbc.Sbar(optText(body,"situation"),optText(body,"background"),optText(body,"assessment"),optText(body,"recommendation")),optText(body,"stability"),strList(body,"todos"),optText(body,"waitingFor"),strList(body,"questions"),patients,now);
-      send(x,res.replayed()?200:201,ok(Map.of("batchId",res.batchId().toString(),"status",res.status(),"replay",res.replayed(),"patientCount",res.patientCount())),rid);}
+      send(x,res.replayed()?200:201,ok(Map.of("batchId",res.batchId().toString(),"status",res.status(),"replay",res.replayed(),"patientCount",res.patientCount(),"leftOut",res.leftOut().stream().map(l->Map.of("encounterId",l.encounterId().toString(),"patientId",l.patientId().toString(),"reason",l.reason())).toList())),rid);}
      case "ho.ackWard"->{
       allow(body,Set.of("commandId"),Set.of());
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).ackWard(a,uuid(body.get("commandId")),id,now);
@@ -488,7 +488,7 @@ public final class NursingHttpHandler implements HttpHandler {
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
   }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
  private DepartmentTaskJdbc departmentTasks(BedOccupancyJdbc.Connections conn,NursingContext ctx,ShiftAuthority shifts,BedOccupancyJdbc beds,String ref){
   return new DepartmentTaskJdbc(conn::open,departments,new NursingTaskJdbc(conn,ctx,shifts,beds,ref),ref);

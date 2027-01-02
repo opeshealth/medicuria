@@ -48,6 +48,7 @@ public class PendingDecisionsApi {
    if(recruits&&DecisionRules.decidesRecruitment(db,a))recruitment(a,out);
    if(DecisionRules.decidesStaffChanges(db,a))changes(a,out);
    if(pay)payroll(a,out);
+   payItems(a,out);
    return out;
   });
  }
@@ -142,7 +143,53 @@ public class PendingDecisionsApi {
  }
 
  /**
-  * GET /api/v1/hr/decisions/mine?from&to: the HR decisions the caller made in [from,to) (leave, payroll runs, posts,
+  * One kind of pay decision that the payroll desk prepares and another person decides. Without them here, a salary advance waited on the payroll page
+  * while the director's home said that nothing waits. `title`, `who`, `amount`, `currency` and `reason` are SQL on the row x; `waits` is the same rule as
+  * the service that decides it, which checks it again.
+  */
+ private record PayItem(String kind,String permission,String table,String waiting,String waits,String maker,String title,String who,String amount,String currency,String reason,String at,String by,String refused,String decided,String note){}
+ private static final String STAFF_OF="(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=x.staff_id)";
+ /** The currency a person is paid in, as TypedPay.ofStaff: the contract in force first, then the latest one. */
+ private static final String PAID_IN="(SELECT c.currency FROM medicuria_hr.contracts c WHERE c.staff_id=x.staff_id ORDER BY (c.status='ACTIVE') DESC,c.contract_version DESC LIMIT 1)";
+ private static final String HOSPITAL_CURRENCY="(SELECT p.currency FROM medicuria_hr.pay_periods p ORDER BY p.period_start DESC LIMIT 1)";
+ private static final String NOT_MINE="NOT medicuria_hr.leaving_is_own(x.staff_id)";
+ /** The maker decides alone only when the row was stamped so and it does not concern the maker (V1565). */
+ private static String maker(String column,String table){return "(x."+column+"<>medicuria_hr.session_actor() OR (x.single_person_allowed AND medicuria_hr.alone_refused('"+table+"',to_jsonb(x)) IS NULL))";}
+ private static final List<PayItem> PAY_ITEMS=List.of(
+  new PayItem("PAY_CHANGE",Perm.PAYROLL_APPROVE,"pay_adjustments","REQUESTED","x.requested_by<>medicuria_hr.session_actor() AND "+NOT_MINE+" AND EXISTS(SELECT 1 FROM medicuria_hr.pay_periods p WHERE p.id=x.period_id AND p.status='OPEN')",
+   "requested_by","'Pay change: '||x.kind||coalesce(' every month until '||to_char(x.repeat_until,'YYYY-MM'),'')||' · '||coalesce("+STAFF_OF+",'—')",STAFF_OF,"x.amount","(SELECT p.currency FROM medicuria_hr.pay_periods p WHERE p.id=x.period_id)","x.reason","x.approved_at","x.approved_by","x.status='REJECTED'","true","NULL::text"),
+  new PayItem("PAY_ADVANCE",Perm.PAYROLL_APPROVE,"pay_advances","REQUESTED","x.requested_by<>medicuria_hr.session_actor() AND "+NOT_MINE,
+   "requested_by","'Advance or deduction: '||x.kind||' · '||coalesce("+STAFF_OF+",'—')",STAFF_OF,"x.total_amount",PAID_IN,"x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","true","x.decision_note"),
+  // V1591 keeps who sent a settlement back, at the check or at the approval; one sent back earlier has no name and is not in the register.
+  new PayItem("FINAL_SETTLEMENT",Perm.PAYROLL_APPROVE,"final_settlements","CHECKED","x.entered_by<>medicuria_hr.session_actor() AND x.checked_by IS DISTINCT FROM medicuria_hr.session_actor() AND "+NOT_MINE,
+   "entered_by","'Final settlement: '||coalesce("+STAFF_OF+",'—')||' · '||x.last_day",STAFF_OF,"x.total_before_tax",PAID_IN,"x.correction_reason","coalesce(x.approved_at,x.sent_back_at)","coalesce(x.approved_by,x.sent_back_by)","x.sent_back_by IS NOT NULL","true","x.decision_note"),
+  new PayItem("PAY_GRADE",Perm.PAYROLL_APPROVE,"pay_grades","PROPOSED",maker("requested_by","pay_grades"),
+   "requested_by","'Salary grade: '||x.code","NULL::text","x.base_amount",HOSPITAL_CURRENCY,"x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","true","x.decision_note"),
+  new PayItem("GRADE_ASSIGNMENT",Perm.PAYROLL_APPROVE,"staff_grade_assignments","PROPOSED",NOT_MINE+" AND "+maker("requested_by","staff_grade_assignments"),
+   "requested_by","'Grade of a person: '||coalesce("+STAFF_OF+",'—')||' · '||(SELECT g.code FROM medicuria_hr.pay_grades g WHERE g.id=x.grade_id)||' / '||x.step",STAFF_OF,
+   "(SELECT g.base_amount+g.step_amount*x.step FROM medicuria_hr.pay_grades g WHERE g.id=x.grade_id)",PAID_IN,"x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","true","x.decision_note"),
+  // A file format the bank must test first cannot be approved before it was: it is offered once it was tested.
+  new PayItem("BANK_LAYOUT",Perm.PAYROLL_APPROVE,"bank_file_layouts","PROPOSED","(x.tested_with_bank OR NOT x.requires_bank_test) AND "+maker("requested_by","bank_file_layouts"),
+   "requested_by","'Bank file format: '||x.bank_name","NULL::text","NULL::numeric","NULL::text","NULL::text","x.decided_at","x.decided_by","x.status='REJECTED'","true","x.decision_note"),
+  // A retired type or rate carries the decision of whoever retired it, which is another decision than the approval.
+  new PayItem("ALLOWANCE_TYPE",Perm.RULES_APPROVE,"allowance_types","PROPOSED",maker("proposed_by","allowance_types"),
+   "proposed_by","'Allowance: '||x.code","NULL::text","x.usual_amount",HOSPITAL_CURRENCY,"x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","x.status<>'RETIRED'","x.decision_note"),
+  new PayItem("OVERTIME_RATE",Perm.RULES_APPROVE,"overtime_rates","PROPOSED",maker("proposed_by","overtime_rates"),
+   "proposed_by","'Overtime rate: '||x.code||' +'||trim_scale(x.extra_percent)||' %'","NULL::text","NULL::numeric","NULL::text","x.reason","x.decided_at","x.decided_by","x.status='REJECTED'","x.status<>'RETIRED'","x.decision_note"));
+ private void payItems(Actor a,List<Map<String,Object>> out){
+  for(PayItem p:PAY_ITEMS){
+   if(!a.has(p.permission()))continue;
+   for(var r:db.rows("SELECT x.id,"+p.title()+" AS title,"+p.who()+" AS who,x."+p.maker()+" AS maker,"+NAME_OF.formatted("x."+p.maker())+" AS asker,x.created_at,x.version,"+
+     p.amount()+" AS amount,"+p.currency()+" AS currency,"+p.reason()+" AS reason FROM medicuria_hr."+p.table()+" x WHERE x.status=? AND "+p.waits()+" ORDER BY x.created_at,x.id LIMIT ?",p.waiting(),LIMIT)){
+    Map<String,Object> m=item(p.kind(),r.get("id"),(String)r.get("title"),r.get("maker"),r.get("asker"),r.get("createdAt"),r.get("version"),p.permission());
+    m.put("who",r.get("who"));m.put("amount",r.get("amount"));m.put("currency",r.get("currency"));m.put("reason",r.get("reason"));
+    out.add(m);
+   }
+  }
+ }
+
+ /**
+  * GET /api/v1/hr/decisions/mine?from&to: the HR decisions the caller made in [from,to) (leave, payroll runs, pay changes, advances, settlements, grades, posts,
   * vacancies, staffing plans and offers), for the director's register of decisions. Read-only; only the caller's own decisions, so no extra permission is needed.
   */
  @GetMapping("/api/v1/hr/decisions/mine")
@@ -173,6 +220,12 @@ public class PendingDecisionsApi {
    for(var r:db.rows("SELECT c.id,c.kind,s.given_name||' '||s.family_name AS who,p.title AS post,c.effective_date,(c.status='REJECTED' AND x.status IS DISTINCT FROM 'CANCELLED') AS refused,c.decided_at,c.requested_by,"+NAME_OF.formatted("c.requested_by")+" AS asker "+CHANGE_FROM+
      "WHERE c.decided_by=? AND c.decided_at>=? AND c.decided_at<? ORDER BY c.decided_at LIMIT 500",a.id(),f,t))
     l.add(row(STAFF_CHANGES.get(r.get("kind")),r,changeTitle(r),Boolean.TRUE.equals(r.get("refused"))?"REJECTED":"APPROVED",r.get("decidedAt"),r.get("requestedBy")));
+   for(PayItem p:PAY_ITEMS)for(var r:db.rows("SELECT x.id,"+p.title()+" AS title,x."+p.maker()+" AS maker,"+NAME_OF.formatted("x."+p.maker())+" AS asker,("+p.refused()+") AS refused,"+p.at()+" AS at,"+
+     p.note()+" AS decision_note,"+p.amount()+" AS amount,"+p.currency()+" AS currency,"+p.reason()+" AS reason FROM medicuria_hr."+p.table()+" x WHERE "+p.by()+"=? AND "+p.at()+">=? AND "+p.at()+"<? AND "+p.decided()+
+     " ORDER BY "+p.at()+" LIMIT 500",a.id(),f,t)){
+    var x=row(p.kind(),r,(String)r.get("title"),Boolean.TRUE.equals(r.get("refused"))?"REJECTED":"APPROVED",r.get("at"),r.get("maker"));
+    x.put("amount",r.get("amount"));x.put("currency",r.get("currency"));x.put("reason",r.get("reason"));l.add(x);
+   }
    // From the audit trail: a later step (an offer sent, a vacancy closed) replaces the last action on the record itself, and its note with it
    for(Waiting w:RECRUITMENT)for(var r:db.rows("SELECT r.id,r.fields,r.requested_by,"+NAME_OF.formatted("r.requested_by")+" AS asker,e.action,e.occurred_at,CASE WHEN r.last_actor=e.actor_id AND upper(r.last_action)=e.action THEN r.last_note END AS decision_note "+
      "FROM medicuria_hr.audit_events e JOIN medicuria_hr.staff_records r ON r.id=e.aggregate_id WHERE e.aggregate_type='STAFFRECORD' AND e.action IN ('APPROVE','REJECT') AND e.actor_id=? AND e.occurred_at>=? AND e.occurred_at<? AND r.kind=? "+

@@ -29,6 +29,7 @@ import {useWaitingArrivals} from "../../lib/triage/use-waiting-arrivals";
 import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency,type WaitingArrival} from "../../lib/triage/waiting-arrivals.mjs";
 import {waitText} from "../../lib/wait-text";
 import {emergencyCodes,priorityWords,routineCodes} from "../../lib/triage/next-patient.mjs";
+import {StandardValuesNote} from "../triage/StandardValuesNote";
 import {MoreDetails} from "../lab/MoreDetails";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {doctorRoomsFirst,hasDoctor,roomLabel,roomWarning,usualRoom,type RoomStaff} from "../../lib/consultation-rooms.mjs";
@@ -45,6 +46,7 @@ import {ConsentCheckNotice} from "../triage/ConsentCheckNotice";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {EscalationReminder} from "../triage/EscalationReminder";
 import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
@@ -220,12 +222,12 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // F-11: a list that could not be read is said, with a way to read it again; it never looks like an empty list.
  const [unreadLists,setUnreadLists]=useState<string[]>([]),[again2,setAgain2]=useState(0);
  /** The hospital has no approved list of priorities: the service then refuses every one, so the nurse is told before the signature, not after. */
- const [noPriorityList,setNoPriorityList]=useState(false);
+ const [noPriorityList,setNoPriorityList]=useState(false),[standardList,setStandardList]=useState(false);
  const missed=(list:string,failed:boolean)=>setUnreadLists(l=>failed?(l.includes(list)?l:[...l,list]):l.filter(x=>x!==list));
  // The priority names, only for a job that may read them; the others see the recorded codes.
  const may=usePriorityRight();
  useEffect(()=>{
-  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {labels?:Label[]}|null|undefined;setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
+  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {standard?:boolean;labels?:Label[]}|null|undefined;setStandardList(active?.standard===true);setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
  },[may,again2]);
  useEffect(()=>{
   void load();
@@ -505,7 +507,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   }finally{setBusy(false);}
  }
 
- const toastEl=<SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
+ const toastEl=<SavedNotice notice={notice} textId="nt-said" className={s.toast} data={{"data-nurse-triage-toast":""}}/>;
  // <total-nurse-3> begin: the repeat triage card
  if(again)return <NurseTriageAgain patientId={again.patientId} caseId={again.caseId} labels={labels} waited={null}
   priority={signedRows.find(r=>r.caseId===again.caseId)?.priorityCode??null}
@@ -520,10 +522,10 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   const demo=[ident?.sex?(female?t.female:t.male):"",identityAge(ident,L),patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
   const fld=(id:keyof Form,label:string,Icon:typeof Users,extra:Record<string,string>={})=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
-   <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
+   <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nt-said":undefined} {...extra}/></div>;
   const opt=(id:keyof Form,label:string,Icon:typeof Users,options:[string,string][],value:string=form[id])=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
-   <select className={s.in} id={"nt-"+id} value={value} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
+   <select className={s.in} id={"nt-"+id} value={value} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"nt-said":undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
   const vital=(id:"t"|"sys"|"dia"|"hr"|"rr"|"o2"|"wt",label:string,Icon:typeof Users)=><VitalField key={id} prefix="nt" id={id} label={label} icon={Icon} lang={L} invalid={bad===id} value={form[id]}
    onValue={x=>{setForm(f=>({...f,[id]:x}));setSure(l=>l.filter(y=>y!==id));}} why={why[id]} onWhy={x=>setWhy(m=>{const {[id]:_,...rest}=m;return x===undefined?rest:{...rest,[id]:x};})} sure={sure.includes(id)} onSure={()=>setSure(l=>[...l,id])}/>;
   const typed:Reading[]=[["t","BODY_TEMPERATURE","°C"],["sys","BP_SYSTOLIC","mmHg"],["dia","BP_DIASTOLIC","mmHg"],["hr","HEART_RATE","/min"],["rr","RESPIRATORY_RATE","/min"],["o2",form.oxygen==="SUPPLEMENTAL_OXYGEN"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR","%"]]
@@ -574,6 +576,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {canSend&&points.length?opt("to",t.narrative.sendTo,Send,[...(sendTo?[]:[["",t.choose] as [string,string]]),...points.map(p=>[p.pointId,roomLabel(p,L)] as [string,string])],sendTo):<div className={s.field}><label className={s.label} htmlFor="nt-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label><select className={s.in} id="nt-to" aria-describedby="nt-to-why"><option>{pointsUnread||t.noPoint}</option></select><span id="nt-to-why" className={s.sr}>{canSend?pointsUnread||t.noPoint:t.noRight}</span></div>}
     </div>
     {roomNote?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-room-without-doctor=""><TriangleAlert aria-hidden="true"/>{roomNote}</p>:null}
+    <StandardValuesNote show={standardList} lang={L}/>
     {noPriorityList?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-no-priority-list=""><TriangleAlert aria-hidden="true"/>{t.noPriorityList}</p>:null}
     {listsNote}
     <EscalationReminder key={row.caseId} lang={L} readings={typed} months={months} escalated={row.manualEscalation===true} onEscalate={reason=>escalateNow(row,reason)} disabled={busy} className={s.g}/>
@@ -596,7 +599,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // No figure and no "nobody" before the list has been read: a loading list is not an empty one.
  const ready=phase==="ready",unread=phase==="loading"?t.loading:phase==="denied"?t.denied:t.failed;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S01" data-nurse-triage="queue">
-  <DrawnHead icon={Users} title={t.queue} sub={ready?t.sub.replace("{n}",String(open.length)):unread}/>
+  <DrawnHead icon={Users} title={t.queue} sub={ready?t.sub.replace("{n}",String(open.length)):unread}>
+   <PrintRowsButton lang={L} disabled={!ready||!listed.length} make={()=>({title:t.queue,filters:[searchedFor(query,L)],warnings:[arrivalsUnread&&w.unread,!!hidden&&w.hidden.replace("{n}",String(hidden))],cols:[t.patient,L==="fr"?"N° de dossier":"Record number",t.said,t.waiting,t.state],
+    rows:listed.map(r=>{const [word]=stateOf(r);return [{text:name(r.patientId),strong:true,note:r.arrival?.queueNumber?w.ticket.replace("{n}",String(r.arrival.queueNumber)):null},patientRef(r.patientId)||null,said[r.caseId]??null,waitText(minutesSince(r.arrivedAt,now),L),showsEmergency(r)?{text:word,tone:"critical" as const}:word];})})}/></DrawnHead>
   <section className={kit.listCard} aria-label={t.queue} data-nurse-triage-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={listed.length} total={ready?open.length:null}/>
    {listsNote}
@@ -633,6 +638,9 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   </section>
   {done2.length?<>
    <h2 className={s.h2}><Stethoscope aria-hidden="true"/>{t.triagedToday.replace("{n}",String(done2.length))}</h2>
+   <div className={s.end}><PrintRowsButton lang={L} make={()=>({title:t.triagedToday.replace("{n}",String(done2.length)),cols:[t.patient,L==="fr"?"N° de dossier":"Record number",t.complaint,t.triaged,t.priority,t.sentTo],
+    rows:done2.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??priorityWords(r.priorityCode,L):null,sent=standing(r.caseId);
+     return [{text:name(r.patientId),strong:true},patientRef(r.patientId)||null,said[r.caseId]??null,r.signedAt?showTime(r.signedAt):null,{text:level,note:due.get(r.caseId)?.overdue?t.measureAgain:null,...(level&&r.emergency?{tone:"critical" as const}:{})},sent==="—"?null:sent];})})}/></div>
    <section className={kit.listCard} aria-label={t.triagedToday.replace("{n}",String(done2.length))} data-nurse-triaged="">
     <table className={listClass}><thead><tr>{[[t.patient,Users],[t.complaint,MessageIcon],[t.triaged,Stethoscope],[t.priority,Flag],[t.sentTo,Send],[t.action,MousePointerClick]].map(([h,I])=>{const Icon=I as typeof Users;return <th scope="col" key={h as string}><Icon aria-hidden="true" className={s.thIcon}/>{h as string}</th>;})}</tr></thead>
      <tbody>{donePaged.part.map(r=>{const lab=(labels??[]).find(l=>l.code===r.priorityCode),level=lab?(L==="fr"?lab.labelFr:lab.labelEn):r.priorityCode?({ROUTINE:t.routine,URGENT:t.urgent,EMERGENCY:t.emergency} as Record<string,string>)[r.priorityCode]??priorityWords(r.priorityCode,L):"";return <tr key={r.caseId} data-case-id={r.caseId}>

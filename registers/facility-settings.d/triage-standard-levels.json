@@ -1,0 +1,58 @@
+[
+ {
+  "key": "workflowRules.triage.standard_levels_until_confirmed",
+  "module": "M03",
+  "labelEn": "Standard triage priorities until the hospital confirms its own",
+  "labelFr": "Priorités standard du triage jusqu’à la confirmation de l’hôpital",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.standard_levels_until_confirmed",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "findEn": "five levels triage scale standard values medical director",
+  "findFr": "cinq niveaux échelle de triage valeurs standard directeur médical",
+  "basis": "Default on: without a confirmed list no priority reached the doctor's queue. The five levels and the times after which a waiting patient is seen again are those of the Canadian Triage and Acuity Scale (CJEM 2004;6(6):421-427, doi 10.1017/S1481803500009428); the French names are those of the guideline of the Ordre des infirmières et infirmiers du Québec (2nd edition, 2019). Standard values, to be confirmed by the medical director: every screen that gives or shows a priority says so until a list is confirmed on the same page. The nurse always chooses the level. A confirmed list replaces them at once.",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): triage uses five published levels until your hospital confirms a list. They are standard values, to be confirmed by the medical director, and the screens say so. Off: no priority can be given until a list is confirmed.",
+  "helpFr": "Activé (défaut) : le triage utilise cinq niveaux publiés jusqu’à ce que votre hôpital confirme une liste. Ce sont des valeurs standard, à confirmer par le directeur médical, et les écrans le disent. Désactivé : aucune priorité ne peut être donnée avant la confirmation d’une liste.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_standard_levels_until_confirmed",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "triage.standard_levels_until_confirmed"
+    }
+   }
+  }
+ }
+]

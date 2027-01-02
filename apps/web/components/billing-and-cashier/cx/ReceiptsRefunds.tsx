@@ -26,12 +26,13 @@ import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {givenBack,oneList,receiptState} from "../../../lib/billing-and-cashier/receipt-state";
 import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
-import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
+import {DepositUses,askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
 import {ReadFailed} from "./ReadFailed";
+import {isCounterSale,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
 import {useW} from "./words";
 
 /** The drawn state of a deposit receipt: its refund that is under way, Refunded once everything was given back, otherwise Paid. */
@@ -46,7 +47,7 @@ const openDepositRefund=(d:R,refunds:R[])=>refunds.find(x=>str(x.depositId)===st
 const catsOf=(p:R):[Cat,number][]=>shareByCategory(p.categories,numv(p.amountMinor));
 
 export function ReceiptsRefunds(){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();const toast=useToast();
+ const {lang}=useBilling();const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();const toast=useToast();
  const [tick,setTick]=useState(0);
  const pays=usePaged("payments",{status:"CONFIRMED"},[tick],200);
  // A receipt of any day and any state is found by its number, the transaction number or the patient.
@@ -64,8 +65,8 @@ export function ReceiptsRefunds(){
  const stateOf=(p:R)=>p.isDeposit===true?depositState(p,drf):receiptState(p,rf);
  const rf=listOf(refunds.data);
  // The registry is asked only for the rows the billing service sent without a name.
- const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)));
- const nameOf=(p:R)=>str(p.patientName)||(p.patientRef?names(p.patientRef):"");
+ const names=usePatientNames(rows.filter(p=>!p.patientName&&!isCounterSale(p)).map(p=>str(p.patientRef)));
+ const nameOf=(p:R)=>saleCustomer(p,lang)||str(p.patientName)||(p.patientRef?names(p.patientRef):"");
  const cols:Col<R>[]=[
   {t:w("Receipt"),f:p=><><b>{receiptNo(p.receiptNumber,p.isDeposit===true)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},
   {t:w("Patient"),f:p=>nameOf(p)?<Who n={nameOf(p)}/>:"—",sort:nameOf},
@@ -93,7 +94,7 @@ export function ReceiptsRefunds(){
 function CancelledServices({tick,done,fail}:{tick:number;done:(m:string)=>void;fail:(m:string)=>void}){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const [busy,setBusy]=useState("");
  const list=useGet<{items?:R[]}>("worklists/cancelled-services",{limit:50},[tick]);const rows=listOf(list.data?.items);
- const names=usePatientNames(rows.filter(r=>!r.patientName).map(r=>str(r.patientRef)).filter(Boolean));
+ const names=usePatientNames(rows.filter(r=>!r.patientName&&!isCounterSale(r)).map(r=>str(r.patientRef)).filter(Boolean));
  if(list.failure)return <Note tone="warn">{w("The cancelled services could not be read.")}</Note>;
  if(!rows.length)return null;
  const ask=async(r:R)=>{setBusy(str(r.sourceRef));const x=await call("POST","payments/"+str(r.paymentId)+"/refunds",{body:{amountMinor:numv(r.amountMinor),reason:w("Service cancelled"),correctBill:true}});setBusy("");
@@ -101,7 +102,7 @@ function CancelledServices({tick,done,fail}:{tick:number;done:(m:string)=>void;f
  return <Card title={w("Cancelled services to put right")}>
   <table className="list-rows cx-tb"><caption className="sr">{w("Cancelled services to put right")}</caption>
    <thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Item")}</th><th scope="col">{w("Invoice")}</th><th scope="col">{w("Amount")}</th><th scope="col">{w("When")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
-   <tbody>{rows.map(r=><tr key={str(r.sourceKind)+str(r.sourceRef)}><td data-l={w("Patient")}><Who n={str(r.patientName)||names(r.patientRef)}/></td><td data-l={w("Item")}>{str(r.description)||"—"}</td><td data-l={w("Invoice")}>{str(r.invoiceNumber)||"—"}</td>
+   <tbody>{rows.map(r=><tr key={str(r.sourceKind)+str(r.sourceRef)}><td data-l={w("Patient")}><Who n={str(r.patientName)||(isCounterSale(r)?w("Counter sale"):names(r.patientRef))}/></td><td data-l={w("Item")}>{str(r.description)||"—"}</td><td data-l={w("Invoice")}>{str(r.invoiceNumber)||"—"}</td>
     <td data-l={w("Amount")}><b>{f.money(r.amountMinor,r.currency)}</b></td><td data-l={w("When")}>{f.day(r.cancelledAt)} {f.time(r.cancelledAt)}</td>
     <td>{r.refundOpen===true?w("Refund requested"):r.paymentId?<Btn label={w("Ask for a refund")} kind="p" icon={<Undo2 aria-hidden="true"/>} disabled={!flow.can("m19:refund_request")||busy!==""} reason={busy?undefined:w("Your job does not ask for refunds.")} onClick={()=>void ask(r)}/>:w("Make a credit note on the invoice")}</td></tr>)}</tbody></table>
  </Card>;
@@ -147,7 +148,7 @@ function DepositPanel({d,name,refund,state,open,setOpen,done}:{d:R;name:string;r
    <div className="cx-foot">{no&&<ReceiptQr no={no} kind="DEP"/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
-  {numv(d.appliedMinor)>0&&<Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/>}
+  {numv(d.appliedMinor)>0&&<><Line a={w("Used on bills")} b={f.money(d.appliedMinor,cur)}/><DepositUses w={w} money={f.money} can={flow.can} depositId={id} done={()=>done(w("The deposit is off the bill and free again."))}/></>}
   {numv(d.refundedMinor)>0&&<Line a={w("Refunded")} b={f.money(d.refundedMinor,cur)}/>}
   {refund&&<Line a={w(state)} b={f.money(refund.amountMinor,cur)}/>}
   <Line a={w("Left of the deposit")} b={f.money(left,cur)} t/>
@@ -215,7 +216,7 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
  return <>
   <div className="rsheet cx-receipt">
    <Brand title="REÇU DE CAISSE · RECEIPT" no={receiptNo(no)} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
-   <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{staffName(r.issuedBy)||dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
+   <div className="cx-meta"><span>{isCounterSale(p)?"Client · Customer":"Patient"}</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{staffName(r.issuedBy)||dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
    {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
    {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}{lines.length>0&&!taxed?"TVA : exonérée (soins médicaux).":""}</p>}

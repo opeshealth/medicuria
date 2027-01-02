@@ -49,10 +49,13 @@ public class ServerHealth {
  private final Map<String,Instant> lastUp=new ConcurrentHashMap<>();
  /** Whether the server starts a service again that ended by itself; null when the installation did not say. */
  Boolean automaticRestart;
+ /** Where the server writes down the failures of the services; null in a test. */
+ BackupDestinations destinations;
 
  @org.springframework.beans.factory.annotation.Autowired
- public ServerHealth(Db db,BackupConfig cfg,Environment env){
+ public ServerHealth(Db db,BackupConfig cfg,Environment env,BackupDestinations destinations){
   this(db,cfg,Binder.get(env).bind("medicuria.reliability.server-health.probes",Bindable.listOf(Probe.class)).orElse(List.of()));
+  this.destinations=destinations;
   String origin=env.getProperty("medicuria.reliability.notify.origin","");
   if(origin.startsWith("https://"))tls=URI.create(origin);
   automaticRestart=restarts(env.getProperty("medicuria.reliability.server-health.restart-policy"));
@@ -84,6 +87,8 @@ public class ServerHealth {
   Instant ends=certificate.join();
   out.put("certificate",m("expiresAt",ends==null?null:ends.toString(),"daysLeft",ends==null?null:Duration.between(db.clock.instant(),ends).toDays()));
   out.putAll(data);
+  ServerErrors.Seen failures=destinations==null?null:destinations.serverErrors();
+  if(failures!=null)out.put("failures",ServerErrors.view(failures,db.clock.instant()));
   if(automaticRestart!=null)out.put("automaticRestart",automaticRestart);
   return out;
  }

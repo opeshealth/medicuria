@@ -78,11 +78,12 @@ public final class LabKernel {
     if (m.contains("lab_config_retirements_one_open")) return "proposal_pending";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required", "specimen_has_results", "specimen_closed"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "validator_job_required", "retirement_proposal_required", "specimen_has_results", "specimen_closed"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
     if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";
     if (m.contains("lab_specimens_receipt_two_people")) return "self_receipt_refused";
+    if (m.contains("lab_settings_versions_validator_self_grant")) return "self_grant_refused";
     if (m.contains("needs a second person")) return "second_person_required";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("payment before the sample")) return "payment_required";

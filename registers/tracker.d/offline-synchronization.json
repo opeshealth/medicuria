@@ -1,0 +1,144 @@
+{
+  "title": "Offline synchronization",
+  "needed": "later",
+  "features": [
+    {
+      "id": "offline-synchronization-phones",
+      "name": "Register a phone, limit its time and revoke it",
+      "who": "IT administrator",
+      "accept": "The administrator registers a phone with a second person, revokes it, and it can send nothing more",
+      "pages": [
+        "/workforce/offline/offline-synchronization-status",
+        "/workforce/offline",
+        "/workforce/offline-team"
+      ],
+      "files": [
+        "apps/web/components/offline/StatusBoard.tsx",
+        "apps/web/components/offline/DevicePanel.tsx",
+        "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java"
+      ],
+      "tests": [
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/OfflinePgIntegrationTest.java",
+        "tests/m38_offline_frontend.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "offline-synchronization-phone-entry",
+      "name": "Make an entry on a phone without a network and have it in the record later",
+      "who": "Nurse",
+      "accept": "The entry waits on the phone, and is in the patient's record once when the network is back, with the nurse's name and the real time",
+      "pages": [],
+      "files": [
+        "packages/offline-device-sdk/src",
+        "apps/workforce-mobile/src/offline",
+        "apps/workforce-mobile/app/(staff)/offline-sync.tsx",
+        "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java"
+      ],
+      "tests": [
+        "packages/offline-device-sdk/tests/sync.test.mjs",
+        "packages/offline-device-sdk/tests/pending_domain.test.mjs",
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/SdkInteropFixtureTest.java"
+      ],
+      "left": [
+        "A change sent this way stays \"Received, not yet confirmed as saved\": no department puts it into the patient's record",
+        "An older version is still in the code: apps/staff-mobile"
+      ]
+    },
+    {
+      "id": "offline-synchronization-kept-form",
+      "name": "Keep a half-filled form on the phone and send it later",
+      "who": "Nurse, doctor",
+      "accept": "The phone loses the network, the filled form is still there, and sending it again makes no double",
+      "pages": [],
+      "files": [
+        "apps/workforce-mobile/src/drawn/paused.ts",
+        "apps/workforce-mobile/src/drawn/DrawnForm.tsx"
+      ],
+      "tests": [],
+      "left": [
+        "The form is not sent by itself when the network is back; the person opens it and sends it"
+      ]
+    },
+    {
+      "id": "offline-synchronization-queue",
+      "name": "See the changes that wait and why",
+      "who": "IT administrator",
+      "accept": "The administrator sees which phone has waiting changes and since when",
+      "pages": [
+        "/workforce/offline/pending-changes-queue"
+      ],
+      "files": [
+        "apps/web/components/offline/Queue.tsx",
+        "apps/web/components/offline/QueueVisibility.tsx",
+        "services/offline-sync-core/src/main/java/org/medicuria/offline/Api.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"
+      ],
+      "tests": [
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/OfflinePgIntegrationTest.java",
+        "tests/m38_queue_enrollment_web.test.mjs"
+      ],
+      "left": [
+        "The server cannot send or drop a change that is still on a phone; the page offers \"Write a note\" only"
+      ]
+    },
+    {
+      "id": "offline-synchronization-conflict",
+      "name": "Decide between two versions of the same record",
+      "who": "IT administrator",
+      "accept": "Two people change the same record, the conflict is shown, and another person decides it",
+      "pages": [
+        "/workforce/offline/synchronization-conflict-review"
+      ],
+      "files": [
+        "apps/web/components/offline/Conflicts.tsx",
+        "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
+        "apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"
+      ],
+      "tests": [
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/DomainRulesTest.java",
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/OfflinePgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "offline-synchronization-transfer",
+      "name": "Move the ownership of a record to another site and see the history",
+      "who": "IT administrator",
+      "accept": "A move is asked for, approved by another person, and both steps are in the history",
+      "pages": [
+        "/workforce/offline/ownership-transfer-review",
+        "/workforce/offline/reconciliation-history"
+      ],
+      "files": [
+        "apps/web/components/offline/Transfers.tsx",
+        "apps/web/components/offline/History.tsx",
+        "services/offline-sync-core/src/main/java/org/medicuria/offline/TransferService.java"
+      ],
+      "tests": [
+        "services/offline-sync-core/src/test/java/org/medicuria/offline/OfflinePgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "offline-synchronization-interruption",
+      "name": "Know that the connection is lost and what to do",
+      "who": "Every member of staff",
+      "accept": "The screen says that the connection is lost, and nothing typed is shown as saved",
+      "pages": [
+        "/workforce/workspace/connectivity-and-service-interruption"
+      ],
+      "files": [
+        "apps/web/components/offline/ConnectionIndicator.tsx",
+        "apps/web/app/workforce/clinical/ClinicalReadWorkspace.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/InterruptionService.java"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ReliabilityPgIntegrationTest.java"
+      ],
+      "left": [
+        "On a computer no entry can be saved without the server; staff write on the paper sheets and enter it later"
+      ]
+    }
+  ]
+}

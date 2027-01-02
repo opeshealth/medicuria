@@ -23,7 +23,7 @@ const day=(iso:unknown)=>{const d=s(iso).slice(0,10);return /^\d{4}-\d{2}-\d{2}$
 export const dayWords=(iso:unknown):string|null=>day(iso)?day(iso).split("-").reverse().join("/"):null;
 // One formatter for each language: making one for every cell of 2,000 lines takes seconds.
 const FORMAT={en:new Intl.NumberFormat("en-GB",{maximumFractionDigits:4}),fr:new Intl.NumberFormat("fr-FR",{maximumFractionDigits:4})};
-const number=(x:number,lang:Lang)=>FORMAT[lang].format(x);
+const number=(x:number,lang:Lang)=>FORMAT[lang].format(x).replace(/,(?=\d{3})|\u00a0/g,lang==="fr"?"$&":"\u202f");
 export const daysBetween=(from:string,to:string)=>Math.round((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/864e5);
 const inOrder=(lang:Lang)=>{const c=new Intl.Collator(lang,{sensitivity:"base",numeric:true});return c.compare;};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,6 +87,8 @@ function grouped<T>(items:T[],of:(x:T)=>string|null,none:string,row:(x:T)=>Cell[
  return keys.map(k=>({...(k===""&&keys.length===1?{}:{title:k||none}),rows:m.get(k)!.map(row)}));
 }
 const noPrice=(lang:Lang):Cell=>tone(say(lang)("No price","Sans prix"),"danger");
+/** The price; "Price not read" when it exists but the currency list could not be read; "No price" only when there is none. */
+const priceCell=(price:{text:string|null}|null|undefined,lang:Lang):Cell=>price?price.text??tone(say(lang)("Price not read","Prix non lu"),"high"):noPrice(lang);
 const notes=(...l:(string|false|null|undefined)[]):string[]=>l.filter((x):x is string=>!!x);
 
 /** 1. The medicines of the pharmacy. pick: "available" (something usable on the shelf) or "all"; group: "form", "class" or "letter". */
@@ -95,7 +97,7 @@ export function medicinesSheet(r:Read,pick:string,group:string):Sheet{
  const refs=new Map((r.references??[]).map(y=>[up(y.productCode),y]));
  const first=(x:Line)=>{const c=x.name.normalize("NFD")[0]?.toUpperCase()??"";return /[A-Z]/.test(c)?c:"0–9";};
  const sections=grouped(rows,x=>group==="letter"?first(x):group==="class"?x.medicineClass||null:x.group,group==="class"?t("Class not recorded","Classe non renseignée"):t("Other medicines","Autres médicaments"),
-  x=>[codeOf(x.code),x.name,refStrength(x,refs)??doseIn(x.name),packWord(x.form,lang),quantity(x,x.available,lang),unitsOf(x,lang),x.reorder?number(n(x.reorder),lang):null,dayWords(x.nearest),...(priced?[x.price?.text??(x.listed?noPrice(lang):null)]:[]),stateOf(x,lang)],lang);
+  x=>[codeOf(x.code),x.name,refStrength(x,refs)??doseIn(x.name),packWord(x.form,lang),quantity(x,x.available,lang),unitsOf(x,lang),x.reorder?number(n(x.reorder),lang):null,dayWords(x.nearest),...(priced?[x.price||x.listed?priceCell(x.price,lang):null]:[]),stateOf(x,lang)],lang);
  return {cols:[{label:["Code","Code"],nowrap:true,width:"8%"},{label:["Medicine","Médicament"],width:priced?"23%":"32%"},{label:["Strength","Dosage"],width:"9%"},{label:["Form and pack","Forme et conditionnement"],width:"14%"},{label:["Available","Disponible"],align:"right",width:"8%"},{label:["Unit","Unité"],width:"6%"},
    {label:["Minimum","Minimum"],align:"right",width:"7%"},{label:["Nearest expiry","Péremption la plus proche"],nowrap:true,width:"8%"},...(priced?[{label:["Selling price","Prix de vente"] as [string,string],align:"right" as const,nowrap:true,width:"9%"}]:[]),{label:["State","État"],width:"8%"}],sections,
   facts:[[t("Covers","Contenu"),pick==="all"?t("All medicines, with or without stock","Tous les médicaments, avec ou sans stock"):t("Medicines available now","Médicaments disponibles maintenant")],[t("Stock on","Stock au"),dayWords(r.today)!],
@@ -162,7 +164,7 @@ export function controlledSheet(r:Read):Sheet{
 export function medicinePricesSheet(r:Omit<Read,"stock">):Sheet{
  const {lang}=r,t=say(lang),l=linesOf({...r,stock:[]},bookOf(r.formulary,lang)).filter(x=>x.listed),known=l.filter(x=>x.price).length;
  return {cols:[{label:["Code","Code"],nowrap:true,width:"12%"},{label:["Medicine","Médicament"],width:"36%"},{label:["Strength","Dosage"],width:"13%"},{label:["Form and pack","Forme et conditionnement"],width:"21%"},{label:["Selling price","Prix de vente"],align:"right",nowrap:true,width:"16%"}],
-  sections:grouped(l,x=>x.group,t("Other medicines","Autres médicaments"),x=>[codeOf(x.code),x.name,doseIn(x.name),packWord(x.form,lang),x.price?.text??noPrice(lang)],lang),
+  sections:grouped(l,x=>x.group,t("Other medicines","Autres médicaments"),x=>[codeOf(x.code),x.name,doseIn(x.name),packWord(x.form,lang),priceCell(x.price,lang)],lang),
   facts:[[t("Covers","Contenu"),t("Every medicine on the hospital’s list, at the price in force","Tous les médicaments de la liste de l’hôpital, au prix en vigueur")],[t("On","Au"),dayWords(r.today)!],[t("Medicines","Médicaments"),number(l.length,lang)],[t("Without a price","Sans prix"),number(l.length-known,lang)]],
   notes:[t("The price is for one pack as listed.","Le prix est celui d’un conditionnement tel qu’indiqué.")]};
 }

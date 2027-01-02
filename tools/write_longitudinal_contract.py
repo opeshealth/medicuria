@@ -26,6 +26,7 @@ command={
 }
 views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body). signer and signedAt are null until the note is signed; cosignPending is true while a requested countersignature is outstanding.'),('observations','get','Authorized bounded observation timeline; cursor-paged by afterId'),
  ('note-index','get','Authenticated, bounded note metadata index; confidential notes omitted without separate capability'),
+ ('observation-lists','get','Authorized first page of several observation codes from one reading of the encounter; each code continues with its own cursor on observations'),
  ('observations/{observationId}/lineage','get','Authenticated full observation correction lineage (predecessors and descendants)')]
 OBS_STATUS=['CAPTURED','PENDING','VERIFIED','CORRECTED','INVALIDATED','REJECTED']
 def obj(props,required=None):
@@ -43,6 +44,8 @@ def ok(description,schema=None):
 ok200={
  'observations':ok('Authorized bounded observation timeline ordered by measurement time then id; nextCursor is the id of the last row when more rows exist, else null',
    obj({'observations':{'type':'array','maxItems':100,'items':obs_item},'nextCursor':nullable_id})),
+ 'observation-lists':ok('One list for each requested code, in the order asked; rows and nextCursor as on observations. A code without readings has an empty list',
+   obj({'lists':{'type':'array','minItems':1,'maxItems':24,'items':obj({'code':{'type':'string','maxLength':128},'observations':{'type':'array','maxItems':100,'items':obs_item},'nextCursor':nullable_id})}})),
  'note-index':ok('Private note metadata only, no clinical body or unavailable confidential notes',
    obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
      'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**nullable_id,'description':'The note this one amends, or null'},
@@ -71,12 +74,15 @@ for suffix,method,summary in views:
   p.extend([{'name':'code','in':'query','required':True,'schema':{'type':'string','maxLength':128}},
    {'name':'afterId','in':'query','required':False,'schema':ids,'description':'Cursor: id of the last observation of the previous page (must belong to the same code in this encounter)'},
    {'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':100}}])
+ if suffix=='observation-lists':
+  p.extend([{'name':'codes','in':'query','required':True,'schema':{'type':'string','maxLength':1024},'description':'1 to 24 different codes with commas between them'},
+   {'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  if suffix=='note-index':
   p.extend([{'name':'afterId','in':'query','required':False,'schema':ids},
    {'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  paths[root_route+'/'+suffix]={method:{'summary':summary,'security':security,'parameters':p,
    'responses':{'200':ok200.get(suffix,{'description':summary}),**errors}}}
-contract={'openapi':'3.1.0','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.62.0',
+contract={'openapi':'3.1.0','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.63.0',
  'description':'Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification'},
  'servers':[{'url':'https://hospital.example.invalid'}],
  'paths':paths,'components':{'securitySchemes':{'bearerAuth':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}}}

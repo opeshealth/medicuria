@@ -126,9 +126,9 @@ public class ReportsService {
     String in=String.join(",",Collections.nCopies(products.size(),"?"));
     List<Object> args=new ArrayList<>(products);args.add(w.fromTs(db));args.add(w.toTs(db));
     out.put("controlledOuts",db.rows("SELECT d.product_code,b.batch_no,d.patient_ref,h.recipient_ref,h.quantity,d.unit,h.actor_id AS handed_over_by,h.witness_id,h.occurred_at FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.product_code IN ("+in+") AND h.occurred_at>=? AND h.occurred_at<? ORDER BY h.occurred_at DESC LIMIT 200",args.toArray()));
-    // Controlled register, stock side: every approved movement of a controlled medicine in the period, with the proposer and the
-    // second person who approved it (the witness of the movement; maker-checker is enforced when the movement is decided).
-    out.put("controlledMoves",db.rows("SELECT b.product_code,b.batch_no,mr.movement_type,mr.quantity,b.unit,mr.location_code,mr.reason_code,mr.source_ref,mr.proposed_by,mr.decided_by AS witness_id,mr.decided_at FROM "+S+"movement_requests mr JOIN "+S+"batches b ON b.cell_id=mr.cell_id AND b.facility_id=mr.facility_id AND b.batch_id=mr.batch_id "+
+    // Controlled register, stock side: every approved movement of a controlled medicine in the period, with who wrote it, who approved it, and the
+    // witness of a destruction. The approver is never given as the witness: without a recorded one witness_id is empty.
+    out.put("controlledMoves",db.rows("SELECT b.product_code,b.batch_no,mr.movement_type,mr.quantity,b.unit,mr.location_code,mr.reason_code,mr.source_ref,mr.proposed_by,mr.decided_by,mr.witness_id,mr.witnessed_at,mr.decided_at FROM "+S+"movement_requests mr JOIN "+S+"batches b ON b.cell_id=mr.cell_id AND b.facility_id=mr.facility_id AND b.batch_id=mr.batch_id "+
      "WHERE mr.status='APPROVED' AND b.product_code IN ("+in+") AND mr.decided_at>=? AND mr.decided_at<? ORDER BY mr.decided_at LIMIT 500",args.toArray()));
    }else{out.put("controlledOuts",List.of());out.put("controlledMoves",List.of());}
    // Out-of-stock count now (products with batches but nothing usable), for the reports card.

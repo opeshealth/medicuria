@@ -1,5 +1,5 @@
 const {test}=require('node:test');const a=require('node:assert/strict');
-const {ClinicalApiClient}=require('../dist');
+const {ClinicalApiClient}=require('./from-source.cjs');
 const id='123e4567-e89b-42d3-a456-426614174000',token='A_VALID_TEST_BEARER_12345';
 test('P02-B0014 rejects insecure origin and malformed identifiers',async()=>{
  a.throws(()=>new ClinicalApiClient('http://clinical.example/'));a.throws(()=>new ClinicalApiClient('https://clinical.example/secret'));

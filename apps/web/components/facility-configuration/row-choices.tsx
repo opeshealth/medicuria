@@ -4,7 +4,7 @@ import {RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {choicesIn,type Choice,type ChoicesFrom} from "../../lib/facility-configuration/setting-choices";
-import {roleWords} from "../notifications/RoleRoutes";
+import {roleName} from "../../lib/notifications/role-names";
 import type {Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -33,7 +33,7 @@ export function useChoices(from:ChoicesFrom|undefined,locale:Locale):Choices|nul
  },[path,turn]);
  const retry=useCallback(()=>{setRead({state:"loading"});setTurn(n=>n+1);},[]);
  if(!from)return null;
- const word=(code:string)=>from.words==="role"?roleWords(code):from.words==="state"?stateLabel(code,locale):code;
+ const word=(code:string)=>from.words==="role"?roleName(code,locale):from.words==="state"?stateLabel(code,locale):code;
  const found=read.state==="ready"&&read.path===path?choicesIn(read.data,from,locale,word):null;
  const state=read.path!==path?"loading":read.state==="ready"&&!found?"failed":read.state,options=found??[];
  const say=(value:string)=>value===""?(locale==="fr"?from.emptyFr:from.emptyEn)??t.none:options.find(o=>o.value===value)?.label??(from.words?word(value):state==="loading"?t.loading:state==="ready"?t.gone:t.noName);
@@ -42,6 +42,13 @@ export function useChoices(from:ChoicesFrom|undefined,locale:Locale):Choices|nul
   return en&&fr?[en,fr]:null;
  };
  return {state,options,names,say,retry};
+}
+/** The words of a stored value for a paper, from the answer of `from.path`; undefined when that list could not be read. */
+export function choiceWords(from:ChoicesFrom,answer:unknown,value:string,locale:Locale):string{
+ const t=TEXT[locale],word=(code:string)=>from.words==="role"?roleName(code,locale):from.words==="state"?stateLabel(code,locale):code;
+ if(value==="")return (locale==="fr"?from.emptyFr:from.emptyEn)??t.none;
+ const list=answer===undefined?null:choicesIn(answer,from,locale,word);
+ return list?.find(o=>o.value===value)?.label??(from.words?word(value):list?t.gone:t.noName);
 }
 /** What stands under the control while there is nothing to choose from: being read, refused, failed, offline or empty. */
 export function ChoicesNote({choices,locale}:{choices:Choices;locale:Locale}){

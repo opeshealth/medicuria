@@ -62,15 +62,37 @@ final class DecisionNotices {
  static String pageOf(Job job,UUID request,String link){
   return job!=Job.DIRECTOR?link:"/workforce/hr/approval"+(request==null?"":"/"+request);
  }
- /** Tells the jobs that may decide it that the request waits. */
- static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){
-  for(Job j:jobs)write(db,a,cmd,null,j,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ /** The director's decisions that Human Resources ask for, by the codes of who stands in for the director (services/identity/db/director_stand_in_v1.sql). */
+ static final String STAFF_CHANGES="STAFF_CHANGES",LEAVE="LEAVE",RECRUITMENT="RECRUITMENT",PAYROLL="PAYROLL";
+ /** Tells the jobs that may decide it that the request waits. Whoever stands in for the director is not told: it is not one of the decisions they can be given. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs){ask(db,a,cmd,what,request,link,jobs,null);}
+ /** The same; {@code decision}: whoever stands in for the director for exactly this decision is told with them. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,UUID request,String link,Collection<Job> jobs,String decision){
+  for(Job j:jobs)write(db,a,cmd,null,j,j==Job.DIRECTOR?decision:null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,pageOf(j,request,link));
+ }
+ /** What payroll prepares in numbers: one notice a day for each kind, however many are asked, or fifty bonuses would be fifty messages. */
+ static final Matter PAY_CHANGES=new Matter("Pay changes","Changements de paie",false),PAY_GRADES=new Matter("Salary grades","Grades de salaire",false),
+  GRADES_OF_PEOPLE=new Matter("Grades of staff","Grades du personnel",false),BANK_FORMATS=new Matter("Bank file formats","Formats de fichier bancaire",false),
+  ALLOWANCES=new Matter("Allowances","Indemnités",true),OVERTIME_RATES=new Matter("Overtime rates","Taux des heures supplémentaires",false);
+ /** Tells the director once a day that something of this kind waits; the page lists them all. The day is the hospital's. */
+ static void askOnceADay(Db db,Actor a,Matter kind,String decision){
+  UUID id=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+LocalDate.ofInstant(db.clock.instant(),db.zone())+"|waits|"+kind.en()).getBytes(StandardCharsets.UTF_8));
+  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,NULL,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+   id,a.cell(),a.facility(),Job.DIRECTOR.code,decision,a.id(),ASK_EN+kind.en()+" / "+ASK_FR+kind.fr(),
+   "Open the page to read what waits and decide. You get this message once a day."+OR+"Ouvrez la page pour lire ce qui attend et décider. Vous recevez ce message une fois par jour.",pageOf(Job.DIRECTOR,null,null));
  }
  static final Matter RUN_CHECK=new Matter("Payroll run to check before its approval","Paie à contrôler avant son approbation",true);
  /** The check of a 3-step run. It opens the run itself: the approvals list holds a run only after its check. The words say what the check costs. */
  static void askCheck(Db db,Actor a,UUID cmd,UUID run){
-  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
+  for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,j==Job.DIRECTOR?PAYROLL:null,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
    "Whoever checks it cannot approve it afterwards: another person does."+OR+"La personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
+ }
+ /** The pay day comes near and no pay of the month was sent for approval. The id names the pay day, so the month has one message however often this runs. */
+ static int payDay(Db db,Actor a,LocalDate day){
+  UUID id=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+day+"|pay-day").getBytes(StandardCharsets.UTF_8));
+  return db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,NULL,?,NULL,?,?,?,?) ON CONFLICT DO NOTHING",
+   id,a.cell(),a.facility(),Job.PAYROLL.code,a.id(),"Salaries are planned for "+DAY.format(day)+" / Les salaires sont prévus pour le "+DAY.format(day),
+   "The pay of this month is not sent for approval yet. Open the page to prepare it."+OR+"La paie de ce mois n’est pas encore soumise à approbation. Ouvrez la page pour la préparer.","/workforce/hr/payroll");
  }
  /** The same for one person: the head of the department, whose post is a relationship and not a job. */
  static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){
@@ -91,23 +113,16 @@ final class DecisionNotices {
   write(db,a,cmd,(UUID)person,null,leave.en()+(lastDay==null?": cancelled":": ends on "+DAY.format(lastDay))+" / "+leave.fr()+(lastDay==null?" : annulé":" : se termine le "+DAY.format(lastDay)),
    "The days you did not take are yours again. Open the page to read the reason."+OR+"Les jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
  }
- /** Tells the person that they stand in for the director from one day to another, or that it has ended. Who was named is written in the director's list. */
- static void standIn(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to,boolean ended,UUID person){
-  if(ended)write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
+ /** Tells the person that an earlier record of this service was ended early. Whoever is named now gets the message of the sign-in service. */
+ static void standInEnded(Db db,Actor a,UUID cmd,UUID person){
+  write(db,a,cmd,person,null,"You no longer stand in for the director / Vous ne remplacez plus le directeur",
    "Requests that wait are decided by the director again."+OR+"Les demandes en attente sont de nouveau décidées par le directeur.","/workforce/my-profile");
-  else write(db,a,cmd,person,null,"You stand in for the director from "+DAY.format(from)+" to "+DAY.format(to)+" / Vous remplacez le directeur du "+DAY.format(from)+" au "+DAY.format(to),
-   "On these days the staff requests the director decides wait for you as well. Open the page to see them."+OR
-    +"Ces jours-là, les demandes de personnel que le directeur décide vous attendent aussi. Ouvrez la page pour les voir.",DecisionRules.WAITING_PAGE);
  }
- /** The director is told when the administrator named the stand-in. */
- static void standInNamed(Db db,Actor a,UUID cmd,LocalDate from,LocalDate to){
-  write(db,a,cmd,null,Job.DIRECTOR,"Somebody was named to stand in for you from "+DAY.format(from)+" to "+DAY.format(to)+" / Une personne a été désignée pour vous remplacer du "+DAY.format(from)+" au "+DAY.format(to),
-   "The administrator named this person. Open the page to see who, and to end it."+OR+"L’administrateur a désigné cette personne. Ouvrez la page pour voir qui, et pour y mettre fin.","/workforce/analytics/director");
- }
- private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
+ private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){write(db,a,cmd,person,job,null,title,body,link);}
+ private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String decision,String title,String body,String link){
   // the same command, receiver and matter always give the same id, which is also the command id at the notification service
   UUID id=UUID.nameUUIDFromBytes((cmd+"|notice|"+(person==null?job.code:person)+"|"+title).getBytes(StandardCharsets.UTF_8));
-  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decided_by,title,body,link) VALUES (?,?,?,?,?,?,?,?,?)",
-   id,a.cell(),a.facility(),person,job==null?null:job.code,a.id(),title,body,link);
+  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decision,decided_by,title,body,link) VALUES (?,?,?,?,?,?,?,?,?,?)",
+   id,a.cell(),a.facility(),person,job==null?null:job.code,decision,a.id(),title,body,link);
  }
 }

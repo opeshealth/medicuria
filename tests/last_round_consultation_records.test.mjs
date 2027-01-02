@@ -30,7 +30,9 @@ test("a critical scan is told to the doctor who answers for the stay now, not on
 test("a patient whose discharge is signed stays on the doctor's list and in the handover until the bed is free",()=>{
  assert.match(read(CC+"longitudinal/EncounterWorklistHttpHandler.java"),/stage='DISCHARGED' AND "\+StayReads\.inBed/);
  for(const f of ["DoctorHandover","DoctorInpatients"])assert.match(read("apps/web/components/dashboards/doctor/drawn/"+f+".tsx"),/\["ACTIVE","DISCHARGE_PLANNED","DISCHARGED"\]\.includes/);
- assert.equal(read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx").split("signedInBed:").length,3);
+ const page=read("apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx");
+ assert.equal(page.match(/\bsignedInBed:"/g)?.length,2,"said in English and French");
+ assert.equal(page.match(/v\.stage==="DISCHARGED"\?(?:<Pill tone="warn">\{)?t\.signedInBed/g)?.length,2,"in the list and on its paper");
 });
 test("the medicines page prints a signed prescription only",()=>{
  assert.deepEqual(signedOrders([{status:"DRAFT"}]),[]);

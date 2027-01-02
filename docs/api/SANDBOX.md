@@ -30,7 +30,7 @@ So today the calls in "The workflow, call by call" can be sent only by the web a
 
 ## Start the stack
 
-You need Docker with Compose, Bash (Git Bash on Windows), Python 3 and Node.js. The script builds and starts more than fifteen containers, so it needs a machine with enough memory. GitHub Actions runs the same script (`.github/workflows/m03-triage-to-consultation.yml` and `.github/workflows/nav-m03-triage-browser.yml`).
+You need Docker with Compose, Bash (Git Bash on Windows), Python 3 and Node.js. The script builds and starts more than fifteen containers, so it needs a machine with enough memory. Two workflows use the same script (`.github/workflows/m03-triage-to-consultation.yml` and `.github/workflows/nav-m03-triage-browser.yml`).
 
 The shortest start, with the settings this workflow needs:
 
@@ -168,7 +168,7 @@ Know the limits of that record:
 - The browser does not see the service's response headers, so the record carries none and the header rule is not checked.
 - It is evidence about the service behind the web application. It is not a call by an outside client.
 
-This page reports no result of a run. Read the results of the workflow's runs on GitHub.
+This page reports no result of a run.
 
 ## Why there is no token for you
 

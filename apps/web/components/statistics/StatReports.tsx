@@ -17,6 +17,8 @@ import {monthOf} from "./periods";
 import {Busy,DueZoneNote,Fail,Nothing,PageHead,StatProvider,StatusBadge,an,fmtTime,periodWords,screenHref,styles,typeName,useLoad,useStat} from "./ui";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {NEW,pressDone} from "../drawn-support/one-press";
+import {ListPrint} from "./StatPrint";
+import type {ListPaper} from "./StatPrint";
 import type {Key} from "./i18n";
 
 type Tab="due"|"DRAFT"|"READY"|"APPROVED"|"SUBMITTED"|"RETURNED";
@@ -96,9 +98,21 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
   setPreset({...e});setPrepOpen(true);
   requestAnimationFrame(()=>{document.getElementById("prep-type")?.focus();});
  };
+ // The open tab on paper: every due report of the chosen type, or the reports at that step.
+ const paperOf=():ListPaper|null=>{
+  if(tab==="due")return calendar.phase==="failed"||dueListed.length===0?null:{title:t("title.reports")+" · "+t("rep.tabDue"),filters:[chosenType?typeName(t,lang,chosenType,types.data):t("arch.allTypes")],
+   sections:[{type:"table",columns:[t("prep.type"),t("doc.period"),lang==="fr"?"Échéance":"Due",t("doc.status")],rows:dueListed.map(e=>[typeName(t,lang,e.reportType,types.data),periodWords(e.periodStart,e.periodEnd),
+    fmtTime(lang,e.dueAt),e.overdue===true?{text:t("due.overdue"),tone:"attention" as const}:t("status.NOT_STARTED")])}]};
+  const list=lists[tab],step=STEPS.find(s=>s.key===tab)!;
+  if(list.phase==="failed"||!list.data||list.data.items.length===0)return null;
+  return {title:t("title.reports")+" · "+t(step.label),warnings:list.data.total>list.data.items.length?[t("rep.moreInArchive",{n:list.data.total-list.data.items.length})]:[],
+   sections:[{type:"table",columns:[t("prep.type"),t("doc.period"),t("doc.revision"),t("doc.cutoff"),t("doc.status")],rows:list.data.items.map(r=>[typeName(t,lang,r.reportType,types.data),periodWords(r.periodStart,r.periodEnd),
+    t("doc.revisionNo",{n:r.revisionNo??1}),r.cutoffAt?fmtTime(lang,r.cutoffAt):null,t(("status."+r.status) as Key)])}]};
+ };
  return <>
   <PageHead title="title.reports" intro="intro.reports">
    {prepares&&<Button variant="primary" icon={FilePlus2} onClick={()=>{setPreset(null);setPrepOpen(true);}}>{t("prep.title")}</Button>}
+   <ListPrint paper={paperOf()}/>
   </PageHead>
   <TabList tabs={tabs} active={tab} onChange={setTab} label={t("title.reports")} idPrefix="rep" className={styles.statTabs}/>
   <TabPanel idPrefix="rep" tabKey="due" active={tab==="due"} className={styles.tabBody}>

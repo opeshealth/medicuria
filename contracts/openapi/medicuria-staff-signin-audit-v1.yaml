@@ -1,0 +1,58 @@
+openapi: 3.1.0
+info:
+  title: Medicuria staff sign-in, for the audit service (who reviews the audit record)
+  version: 1.0.0
+  description: |
+    Called by the audit service only, inside the hospital network. It has no login to the identity database. Before it saves which jobs review the
+    audit record (`m34.audit.reviewJobs`) it asks whether anybody holds one of them; afterwards it leaves a copy of the pick, so that the
+    administrators are warned when the last holder goes. Nobody is named and no right is given.
+servers:
+- url: /
+security:
+- audit: []
+paths:
+  /internal/workforce/audit-reviewers:
+    get:
+      operationId: auditReviewersHeld
+      summary: Whether anybody with an open account holds one of these jobs now
+      parameters:
+      - {name: cell_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: jobs, in: query, required: true, description: One to ten job codes separated by commas, schema: {type: string, minLength: 1}}
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, required: [held], properties: {held: {type: boolean}}}
+        default: {$ref: '#/components/responses/NotDone'}
+    post:
+      operationId: noteAuditReviewers
+      summary: Keep the pick in force as a copy; a repeat changes nothing
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [cell_id, facility_id, jobs]
+              properties:
+                cell_id: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                jobs: {type: string, description: At most ten job codes separated by commas; empty when everybody who holds the right reviews}
+      responses:
+        '200':
+          description: It is kept
+          content:
+            application/json:
+              schema: {type: object, required: [noted], properties: {noted: {type: boolean, const: true}}}
+        default: {$ref: '#/components/responses/NotDone'}
+components:
+  responses:
+    NotDone:
+      description: Not done; `error` is a code (unauthorized, invalid_request, scope_denied, not_configured, unavailable)
+      content:
+        application/json:
+          schema: {type: object, required: [error], properties: {error: {type: string}}}
+  securitySchemes:
+    audit: {type: http, scheme: bearer, description: 'MEDICURIA_SIGNIN_AUDIT_SECRET, at least 32 characters'}

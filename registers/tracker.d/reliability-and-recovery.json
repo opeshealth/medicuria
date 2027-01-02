@@ -1,0 +1,204 @@
+{
+  "title": "Reliability and recovery",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "reliability-and-recovery-health",
+      "name": "See whether the server and every service work",
+      "who": "IT administrator",
+      "accept": "A service is stopped as an exercise, and the administrator sees it on the page within minutes",
+      "pages": [
+        "/workforce/reliability/service-health-and-capacity",
+        "/workforce/reliability",
+        "/workforce/it-admin"
+      ],
+      "files": [
+        "apps/web/components/reliability/Health.tsx",
+        "apps/web/components/reliability/ServerPanel.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/ServerHealth.java",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/ServerWatch.java"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ServerHealthTest.java",
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ServerWatchTest.java",
+        "tests/m40_reliability_frontend.test.mjs"
+      ],
+      "left": [
+        "When the whole server is down nobody is told: there is no check from outside"
+      ]
+    },
+    {
+      "id": "reliability-and-recovery-links",
+      "name": "See what waits between two services and send it again",
+      "who": "IT administrator",
+      "accept": "The administrator finds a message that was not delivered, sends it again, and it leaves the list",
+      "pages": [
+        "/workforce/reliability/service-health-and-capacity"
+      ],
+      "files": [
+        "apps/web/components/reliability/ServiceLinks.tsx",
+        "apps/web/lib/service-links.mjs"
+      ],
+      "tests": [
+        "apps/web/lib/service-links.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-errors",
+      "name": "See the failures of the last day",
+      "who": "IT administrator",
+      "accept": "A failure made on purpose appears with time, place and count, and without any patient data",
+      "pages": [
+        "/workforce/reliability/operational-telemetry-explorer"
+      ],
+      "files": [
+        "apps/web/components/reliability/Telemetry.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/ServerErrors.java",
+        "deploy/synthetic/error-watch.sh"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ServerErrorsTest.java",
+        "deploy/synthetic/errors/errors.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-backup",
+      "name": "Have a checked backup every night with a copy in a second place",
+      "who": "IT administrator",
+      "accept": "For seven mornings the backup of the night is listed as checked, with its copy in the second place",
+      "pages": [
+        "/workforce/reliability/backup-catalogue-and-verification"
+      ],
+      "files": [
+        "apps/web/components/reliability/Backups.tsx",
+        "apps/web/components/reliability/Destinations.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/AutoBackup.java",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/BackupDestinations.java",
+        "deploy/synthetic/backup-nightly.sh"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/BackupRunRulesTest.java",
+        "services/reliability-core/src/test/java/org/medicuria/reliability/BackupTargetsContextTest.java",
+        "tests/backup_scripts.test.mjs",
+        "tests/control_panel_backups.test.mjs"
+      ],
+      "left": [
+        "Old copies in the second place are never removed by the system; the administrator clears that place by hand"
+      ]
+    },
+    {
+      "id": "reliability-and-recovery-backup-alert",
+      "name": "Be told when a backup failed or the disk is nearly full",
+      "who": "IT administrator",
+      "accept": "The administrator gets a message the same day when a backup failed",
+      "pages": [
+        "/workforce/reliability/posture"
+      ],
+      "files": [
+        "services/reliability-core/src/main/java/org/medicuria/reliability/BackupAlerts.java",
+        "apps/web/components/reliability/Posture.tsx"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ServerWatchTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-restore",
+      "name": "Put a backup back into a separate empty database",
+      "who": "IT administrator, hospital director",
+      "accept": "The administrator asks, the director approves, and a known patient is found in the restored database",
+      "pages": [
+        "/workforce/reliability/backup-catalogue-and-verification"
+      ],
+      "files": [
+        "apps/web/components/reliability/BackupRuns.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/LogicalBackupService.java",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/ArchiveCipher.java"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/LogicalBackupRestorePgTest.java",
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ArchiveCipherTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-recovery",
+      "name": "Bring the hospital back after the server was lost",
+      "who": "IT administrator",
+      "accept": "The administrator restores the last backup on a spare machine, checks it on the page, and another person reopens the services",
+      "pages": [
+        "/workforce/reliability/recovery-plan-and-execution",
+        "/workforce/reliability/recovery-validation-and-reopening"
+      ],
+      "files": [
+        "apps/web/components/reliability/Recovery.tsx",
+        "apps/web/components/reliability/Validation.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/RecoveryService.java",
+        "deploy/synthetic/restore-server.sh"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ReliabilityPgIntegrationTest.java",
+        "tests/backup_scripts.test.mjs"
+      ],
+      "left": [
+        "The pages only guide and record the recovery; the restoring itself is a command on the server"
+      ]
+    },
+    {
+      "id": "reliability-and-recovery-incident",
+      "name": "Record an IT incident and follow it to the end",
+      "who": "IT administrator",
+      "accept": "An incident is recorded, solved, and confirmed by a second person",
+      "pages": [
+        "/workforce/reliability/incident-workspace"
+      ],
+      "files": [
+        "apps/web/components/reliability/Incidents.tsx",
+        "services/reliability-core/src/main/java/org/medicuria/reliability/IncidentService.java"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/DomainRulesTest.java",
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ReliabilityPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-support-request",
+      "name": "Ask IT for help and get an answer",
+      "who": "Every member of staff",
+      "accept": "A nurse sends a request from Help, the administrator answers it, and the nurse sees the answer",
+      "pages": [
+        "/workforce/workspace/help-and-support"
+      ],
+      "files": [
+        "services/reliability-core/src/main/java/org/medicuria/reliability/SupportRequestService.java",
+        "apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/SupportRequestRulesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "reliability-and-recovery-takeover",
+      "name": "Go on working when the main database server fails",
+      "who": "IT administrator",
+      "accept": "The main database is stopped as an exercise, the second one takes over, and no saved entry is lost",
+      "pages": [
+        "/workforce/reliability/posture"
+      ],
+      "files": [
+        "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+        "deploy/synthetic/compose.ha.yaml",
+        "deploy/synthetic/ha"
+      ],
+      "tests": [
+        "services/reliability-core/src/test/java/org/medicuria/reliability/ReliabilityPgIntegrationTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

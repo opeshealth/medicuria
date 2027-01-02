@@ -1,6 +1,6 @@
 # What is not built, and what is not proven
 
-State of the code on 24 December 2026, faults of 26 December added. This page describes the program. What must be done, and by whom, is only in [the goal](../GOAL-2026-12-30.md). "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
+State of the code on 24 December 2026, faults of 26 December added. This page holds what concerns the whole platform. What is left of one feature is in [the tracker](TRACKER.md), and the order of work is in [the goal](../GOAL.md). Where this page and the tracker differ, the tracker is newer. "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
 
 ## Not approved
 
@@ -15,11 +15,12 @@ State of the code on 24 December 2026, faults of 26 December added. This page de
 | FHIR server, partner sign-up, partner keys | Not built |
 | Settings chosen in the installer, export and import of a hospital's settings, starting profiles | Not built. Settings are entered on the screens after installation |
 | Merge of the services into six programs | Decided, not started. The services run separately |
+| The choice between Simple (one database) and Enterprise at installation | Decided on 2 January 2027, not started. Every installation today has the Enterprise form ([decision](../architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md)) |
 | Administration of rights in a Java service | Decided on 19 December. Staff accounts have moved, the rights have not |
 | A second step at sign-in for administrators | Not decided |
 | Who may read a ward's handover, as a setting | Not built. All ward nurses may read it |
 | General immunisation register | Child vaccines are recorded with the birth record only |
-| Settings without a form | 15 of 941. They are chosen at installation ([configuration](04-configuration.md)) |
+| Settings without a form | 16 of 1,072. They are chosen at installation ([configuration](04-configuration.md)) |
 | Staff phone app: staying signed in | The person signs in again after 15 minutes |
 | Staff phone app: some buttons | No service behind them yet. The button says so ([list](../../apps/workforce-mobile/SERVICE-NEEDS.md)) |
 | Alerts to a phone whose app is closed | Not built |

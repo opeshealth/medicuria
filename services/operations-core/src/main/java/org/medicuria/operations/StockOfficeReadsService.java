@@ -154,19 +154,22 @@ public class StockOfficeReadsService {
  static final String REORDER = "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title," + CLASS + " AS \"stockClass\","
    + "COALESCE(p.issue_unit,i.fields->>'unit') AS unit,p.purchase_unit AS \"purchaseUnit\",COALESCE(p.pack_factor,1) AS factor,"
    + "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version,"
-   + "av.n AS \"usableAvailable\",oo.n AS \"onOrder\",(oo.n>0 OR rq.n>0) AS \"beingBought\",rq.n AS \"openRequisitions\","
-   // Fills up to the maximum; without a maximum the hospital's own reorder quantity, both less what is already on order.
-   + "GREATEST(CASE WHEN r.max_level IS NULL THEN r.reorder_quantity ELSE r.max_level-av.n END-oo.n,0) AS \"suggestedQuantity\",c.weighted_avg_minor AS cost,trim(c.currency) AS currency"
+   + "av.n AS \"usableAvailable\",oo.n AS \"onOrder\",ar.n AS \"arriving\",(oo.n>0 OR rq.n>0) AS \"beingBought\",rq.n AS \"openRequisitions\","
+   // Fills up to the maximum; without a maximum the hospital's own reorder quantity, both less what is already on order or arriving.
+   + "GREATEST(CASE WHEN r.max_level IS NULL THEN r.reorder_quantity ELSE r.max_level-av.n END-oo.n-ar.n,0) AS \"suggestedQuantity\",c.weighted_avg_minor AS cost,trim(c.currency) AS currency"
    + " FROM " + S + "stock_reorder_levels r JOIN " + S + "items i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id"
    + " LEFT JOIN " + S + "stock_item_profiles p ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
    + " LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
    + " CROSS JOIN LATERAL (SELECT COALESCE(sum(b.on_hand-b.reserved-b.held),0)::bigint AS n FROM " + S + "stock_balances b LEFT JOIN " + S + "stock_lots l"
    + "  ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
    + "  WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND (l.expiry_date IS NULL OR l.expiry_date>=(clock_timestamp() AT TIME ZONE ?)::date)) av"
-   + " CROSS JOIN LATERAL (SELECT COALESCE(sum(GREATEST(pl.quantity-COALESCE((SELECT sum(rl.quantity_accepted) FROM " + S + "procurement_receipt_lines rl"
+   + " CROSS JOIN LATERAL (SELECT COALESCE(sum(GREATEST(pl.quantity-COALESCE((SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)) FROM " + S + "procurement_receipt_lines rl"
    + "  WHERE rl.cell_id=pl.cell_id AND rl.facility_id=pl.facility_id AND rl.item_id=pl.item_id AND rl.line_no=pl.line_no),0),0)*" + LINE_FACTOR + "),0)::bigint AS n"
    + "  FROM " + S + "procurement_lines pl JOIN " + S + "procurement_orders o ON o.cell_id=pl.cell_id AND o.facility_id=pl.facility_id AND o.item_id=pl.item_id"
    + "  WHERE pl.cell_id=i.cell_id AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id AND o.state='ORDERED' AND " + ORDER_ALIVE + ") oo"
+   // Delivered and waiting for the inspection, or on the way between two places: not usable yet, and not to be bought a second time.
+   + " CROSS JOIN LATERAL (SELECT (COALESCE((SELECT sum(h.quantity) FROM " + S + "stock_intake_holds h WHERE h.cell_id=i.cell_id AND h.facility_id=i.facility_id AND h.stock_item_id=i.id AND h.state='HELD'),0)"
+   + "+COALESCE((SELECT sum(t.quantity) FROM " + S + "stock_transfers t WHERE t.cell_id=i.cell_id AND t.facility_id=i.facility_id AND t.item_id=i.id AND t.state='IN_TRANSIT'),0))::bigint AS n) ar"
    + " CROSS JOIN LATERAL (SELECT count(DISTINCT w.id) AS n FROM " + S + "procurement_lines pl JOIN " + S + "items w ON w.cell_id=pl.cell_id AND w.facility_id=pl.facility_id AND w.id=pl.item_id"
    + "  WHERE pl.cell_id=i.cell_id AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id AND w.module_id='M21' AND w.record_type='REQUISITION' AND w.status IN('SUBMITTED','APPROVED')) rq"
    + " WHERE r.cell_id=? AND r.facility_id=? AND av.n<=r.reorder_point AND " + IN_USE;
@@ -264,7 +267,7 @@ public class StockOfficeReadsService {
   for (var r : jdbc.queryForList("SELECT pl.item_id::text AS item,pl.line_no,pl.description,pl.unit,o.purchase_ref,pl.quantity,g.accepted,vl.quantity AS invoiced,"
     + "s.fields->>'title' AS supplier FROM " + S + "procurement_orders o"
     + " JOIN " + S + "procurement_lines pl ON pl.cell_id=o.cell_id AND pl.facility_id=o.facility_id AND pl.item_id=o.item_id"
-    + " LEFT JOIN LATERAL (SELECT COALESCE(sum(rl.quantity_accepted),0)::bigint AS accepted FROM " + S + "procurement_receipt_lines rl WHERE rl.cell_id=pl.cell_id"
+    + " LEFT JOIN LATERAL (SELECT COALESCE(sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)),0)::bigint AS accepted FROM " + S + "procurement_receipt_lines rl WHERE rl.cell_id=pl.cell_id"
     + "  AND rl.facility_id=pl.facility_id AND rl.item_id=pl.item_id AND rl.line_no=pl.line_no) g ON true"
     + " LEFT JOIN " + S + "procurement_invoice_lines vl ON vl.cell_id=pl.cell_id AND vl.facility_id=pl.facility_id AND vl.item_id=pl.item_id AND vl.line_no=pl.line_no"
     + " LEFT JOIN " + S + "items s ON s.cell_id=o.cell_id AND s.facility_id=o.facility_id AND s.id::text=o.supplier_ref AND s.record_type='SUPPLIER'"
@@ -356,7 +359,9 @@ public class StockOfficeReadsService {
   Long uncosted = jdbc.queryForObject("SELECT count(*) FROM " + S + "stock_balances b" + LOT_COST_JOINS + " WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0"
     + " AND (" + COST + " IS NULL OR c.currency IS NULL)", Long.class, a.cell(), a.facility());
   List<Map<String, Object>> out = new ArrayList<>();
-  for (var r : jdbc.queryForList("SELECT trim(c.currency) AS cur,round(sum(b.on_hand*" + COST + "))::bigint AS v FROM " + S + "stock_balances b" + LOT_COST_JOINS
+  // Goods on their way between two places still belong to the hospital, so the accounts hold them too.
+  String owned = "(SELECT cell_id,facility_id,item_id,lot_code,on_hand FROM " + S + "stock_balances UNION ALL SELECT cell_id,facility_id,item_id,lot_code,quantity FROM " + S + "stock_transfers WHERE state='IN_TRANSIT') b";
+  for (var r : jdbc.queryForList("SELECT trim(c.currency) AS cur,round(sum(b.on_hand*" + COST + "))::bigint AS v FROM " + owned + LOT_COST_JOINS
     + " WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0 AND c.currency IS NOT NULL AND " + COST + " IS NOT NULL GROUP BY 1 ORDER BY 1", a.cell(), a.facility())) {
    String cur = (String) r.get("cur"), key = account + ":" + cur;
    Map<String, Object> e = typed.get(key);
@@ -599,6 +604,9 @@ public class StockOfficeReadsService {
   out.put("month", m.toString()); out.put("timeZone", zone);
   String from = " FROM " + S + "stock_movements m LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=m.cell_id AND c.facility_id=m.facility_id AND c.item_id=m.item_id WHERE m.cell_id=? AND m.facility_id=?"
     + " AND ((m.movement='ADJUST' AND m.direction='DECREASE') OR m.movement='RETURN_DISPOSED')"
+    // Goods refused at their inspection and goods sent back to the supplier left the shelf, but the hospital does not lose them.
+    + " AND COALESCE(m.reference_code,'') NOT LIKE 'INTAKE-REJECT-%' AND NOT EXISTS(SELECT 1 FROM " + S + "stock_disposals d WHERE d.cell_id=m.cell_id AND d.facility_id=m.facility_id"
+    + " AND d.method='RETURN_TO_SUPPLIER' AND m.reference_code='DISPOSAL-'||d.disposal_id::text)"
     + " AND m.occurred_at>=(?::date::timestamp AT TIME ZONE ?) AND m.occurred_at<(?::date::timestamp AT TIME ZONE ?)";
   Object[] p = {a.cell(), a.facility(), m.atDay(1).toString(), zone, m.plusMonths(1).atDay(1).toString(), zone};
   String cost = "COALESCE(m.unit_cost_minor::numeric,c.weighted_avg_minor)";
@@ -643,6 +651,8 @@ public class StockOfficeReadsService {
   String valued = " WHERE v.worth IS NOT NULL AND v.cur IS NOT NULL";
   String sum = "round(sum(v.worth))::bigint AS \"valueMinor\"";
   out.put("stockValue", list(rows + "SELECT v.cur AS currency," + sum + " FROM v" + valued + " GROUP BY 1 ORDER BY 1", scope));
+  out.put("stockValueInTransit", list("SELECT trim(c.currency) AS currency,round(sum(b.quantity*" + COST + "))::bigint AS \"valueMinor\" FROM " + S + "stock_transfers b" + LOT_COST_JOINS
+    + " WHERE b.cell_id=? AND b.facility_id=? AND b.state='IN_TRANSIT' AND c.currency IS NOT NULL AND " + COST + " IS NOT NULL GROUP BY 1 ORDER BY 1", scope));
   out.put("batchesWithoutCost", count(rows + "SELECT count(*) FROM v WHERE v.worth IS NULL OR v.cur IS NULL", scope));
   out.put("items", count("SELECT count(*) FROM " + S + "items i WHERE i.cell_id=? AND i.facility_id=? AND " + STOCK_ITEM + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)", scope));
   out.put("lowStock", count("SELECT count(*) FROM " + S + "stock_reorder_levels r WHERE r.cell_id=? AND r.facility_id=? AND COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM " + S + "stock_balances b"
@@ -699,10 +709,12 @@ public class StockOfficeReadsService {
   out.put("bandDays", limits);
   out.put("byExpiry", list(cte + "SELECT " + bands + " END AS label,"
     + "q.currency,sum(q.\"valueMinor\")::bigint AS \"valueMinor\",count(*) AS count FROM q WHERE q.\"daysToExpiry\"<=" + before + " GROUP BY 1,2 ORDER BY min(q.\"daysToExpiry\")", p));
-  out.put("destroyedThisYear", list("SELECT trim(c.currency) AS currency,round(sum(x.quantity*" + COST + "))::bigint AS \"valueMinor\",count(*) AS count FROM " + S + "stock_disposals x"
-    + " JOIN " + S + "stock_balances b ON b.cell_id=x.cell_id AND b.facility_id=x.facility_id AND b.item_id=x.item_id AND b.lot_code=x.lot_code AND b.bin_code=x.bin_code" + LOT_COST_JOINS
-    + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND EXISTS(SELECT 1 FROM " + S + "stock_movements m WHERE m.cell_id=x.cell_id AND m.facility_id=x.facility_id"
-    + "  AND m.reference_code='DISPOSAL-'||x.disposal_id::text AND date_trunc('year',m.occurred_at AT TIME ZONE ?)=date_trunc('year',clock_timestamp() AT TIME ZONE ?)) GROUP BY 1 ORDER BY 1", a.cell(), a.facility(), zone, zone));
+  // Valued as the losses are: what the goods cost when they left, otherwise the average cost of the item.
+  out.put("destroyedThisYear", list("SELECT trim(c.currency) AS currency,round(sum(m.quantity*COALESCE(m.unit_cost_minor::numeric,c.weighted_avg_minor)))::bigint AS \"valueMinor\",count(DISTINCT x.disposal_id) AS count FROM " + S + "stock_disposals x"
+    + " JOIN " + S + "stock_movements m ON m.cell_id=x.cell_id AND m.facility_id=x.facility_id AND m.reference_code='DISPOSAL-'||x.disposal_id::text AND m.movement='ADJUST' AND m.direction='DECREASE'"
+    + " LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=m.cell_id AND c.facility_id=m.facility_id AND c.item_id=m.item_id"
+    + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND x.method<>'RETURN_TO_SUPPLIER'"
+    + " AND date_trunc('year',m.occurred_at AT TIME ZONE ?)=date_trunc('year',clock_timestamp() AT TIME ZONE ?) GROUP BY 1 ORDER BY 1", a.cell(), a.facility(), zone, zone));
  }
  /** Report tab "Requests": how many, how urgent, and how much of what was approved has been issued. */
  private void requestReport(Map<String, Object> out, Object[] scope) {
@@ -756,7 +768,7 @@ public class StockOfficeReadsService {
     + "  JOIN LATERAL (SELECT y.due_on FROM " + S + "procurement_order_delivery_dates y WHERE y.cell_id=o.cell_id AND y.facility_id=o.facility_id AND y.item_id=o.item_id ORDER BY y.recorded_at DESC,y.delivery_date_id DESC LIMIT 1) dd ON true"
     + "  JOIN LATERAL (SELECT min(y.received_at) AS arrived FROM " + S + "procurement_receipts y WHERE y.cell_id=o.cell_id AND y.facility_id=o.facility_id AND y.item_id=o.item_id) r ON r.arrived IS NOT NULL"
     + "  WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text) d ON true"
-    + " LEFT JOIN LATERAL (SELECT COALESCE(sum(y.quantity_received),0)::bigint AS received,COALESCE(sum(y.quantity_accepted),0)::bigint AS accepted FROM " + S + "procurement_receipt_lines y JOIN " + S + "procurement_orders o"
+    + " LEFT JOIN LATERAL (SELECT COALESCE(sum(y.quantity_received),0)::bigint AS received,COALESCE(sum(medicuria_operations.m21_receipt_line_accepted(y.cell_id,y.facility_id,y.receipt_id,y.line_no,y.quantity_accepted)),0)::bigint AS accepted FROM " + S + "procurement_receipt_lines y JOIN " + S + "procurement_orders o"
     + "  ON o.cell_id=y.cell_id AND o.facility_id=y.facility_id AND o.item_id=y.item_id WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text) g ON true"
     + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='SUPPLIER' ORDER BY i.fields->>'title',i.id", zone, grace, a.cell(), a.facility());
   for (var r : rows) {

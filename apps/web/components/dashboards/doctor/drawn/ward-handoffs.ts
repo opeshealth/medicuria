@@ -48,8 +48,9 @@ export async function wardKnowsAdmission(stay:Stay):Promise<"told"|"not-told"|"u
 /** Proposes how the stay ended. The same outcome already proposed or confirmed counts as sent; a different one is a refusal. */
 export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AGAINST_ADVICE",reason:string,ledger:CommandLedger):Promise<HandOff>{
  const encounter=stay.encounterId.toLowerCase();
- // The service reads one line of at most 400 characters.
- const body={patientId:stay.patientId.toLowerCase(),outcome,reason:reason.replace(/\s+/g," ").trim().slice(0,400)};
+ // The service reads one line of at most 400 characters; a longer one ends with […], and its whole text stands in the note the form saved before.
+ const line=reason.replace(/\s+/g," ").trim();
+ const body={patientId:stay.patientId.toLowerCase(),outcome,reason:line.length>400?line.slice(0,396)+" […]":line};
  const key="outcome|"+encounter+"|"+JSON.stringify(body),id=ledger.id(key);
  const r=await bff("beds","POST","outcome/"+encounter,{body:{commandId:id,...body},idempotencyKey:id});
  if(!r.ok&&r.error==="outcome_exists"){

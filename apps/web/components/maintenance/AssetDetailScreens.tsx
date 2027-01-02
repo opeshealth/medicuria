@@ -49,9 +49,9 @@ const base="M23/maintenance/";
 /** Wording added after the shared dictionary; a stored identifier is never shown to staff. */
 const EXTRA={
  en:{unnamed:"Recorded (name not available)",moreHolds:"Only the 100 newest active holds were read. This asset may have older holds that are not listed.",
-  noVerified:"No independently verified work order for this asset yet.",ordersFailed:"Work orders could not be read. This does not mean there are none.",thisOrder:"This work order",currencyHint:"Three letters, for example the hospital currency."},
+  noVerified:"No independently verified work order for this asset yet.",ordersFailed:"Work orders could not be read. This does not mean there are none.",thisOrder:"This work order",stores:"Request to the stores",currencyHint:"Three letters, for example the hospital currency."},
  fr:{unnamed:"Enregistré (nom non disponible)",moreHolds:"Seules les 100 retenues actives les plus récentes ont été lues. Cet équipement peut avoir des retenues plus anciennes non affichées.",
-  noVerified:"Aucun ordre de travail vérifié de manière indépendante pour cet équipement.",ordersFailed:"Les ordres de travail n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun.",thisOrder:"Cet ordre de travail",currencyHint:"Trois lettres, par exemple la devise de l’hôpital."},
+  noVerified:"Aucun ordre de travail vérifié de manière indépendante pour cet équipement.",ordersFailed:"Les ordres de travail n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun.",thisOrder:"Cet ordre de travail",stores:"Demande au magasin",currencyHint:"Trois lettres, par exemple la devise de l’hôpital."},
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -297,8 +297,8 @@ export function MaintenanceExecution({item,steps,call:rawCall,onChanged}:Omit<Pr
    action={<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>setPartOpen(true)}><PackagePlus aria-hidden="true"/>{t("asset.recordPart")}</button>}>
    <Gate phase={parts.phase}/>
    {parts.phase==="ready"&&((parts.data||[]).length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t("asset.partsUsed")}><table className={styles.opsTable}>
-    <thead><tr><th scope="col">{t("asset.part")}</th><th scope="col">{t("asset.lot")}</th><th scope="col">{t("asset.qty")}</th><th scope="col">{t("asset.unit")}</th><th scope="col">{t("asset.recorded")}</th></tr></thead>
-    <tbody>{(parts.data||[]).map(r=><tr key={show(r.usageId)}><td>{show(r.partRef)}</td><td>{show(r.lotRef)}</td><td>{show(r.quantity)}</td><td>{show(r.unit)}</td><td>{stamp(r.recordedAt)}</td></tr>)}</tbody></table></div>)}
+    <thead><tr><th scope="col">{t("asset.part")}</th><th scope="col">{t("asset.lot")}</th><th scope="col">{t("asset.qty")}</th><th scope="col">{t("asset.unit")}</th><th scope="col">{t("asset.recorded")}</th><th scope="col">{x.stores}</th></tr></thead>
+    <tbody>{(parts.data||[]).map(r=><tr key={show(r.usageId)}><td>{show(r.partRef)}</td><td>{show(r.lotRef)}</td><td>{show(r.quantity)}</td><td>{show(r.unit)}</td><td>{stamp(r.recordedAt)}</td><td>{r.requestNo?show(r.requestNo)+" · "+codeLabel(t,String(r.requestStatus||"")):"—"}</td></tr>)}</tbody></table></div>)}
    <Live notice={partOpen?"":pa.notice}/>
    <InFrontDialog open={partOpen} onClose={()=>setPartOpen(false)} title={t("asset.recordPart")} icon={PackagePlus} lang={lang==="fr"?"fr":"en"} busy={pa.busy}>
    <form className="form-stack" noValidate aria-label={t("asset.recordPartAria")} onSubmit={e=>{e.preventDefault();pa.run(async()=>{

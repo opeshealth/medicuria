@@ -503,6 +503,11 @@ html[data-medicuria-theme="dark"]{
 /* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
    outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */
 [class*="dw-"][class] :is(.in,.ph-q):not([aria-invalid="true"]),[class*="dw-"][class] :is(.ph-f,.mp-box,.mc-date) :is(input,select,textarea):not([aria-invalid="true"]){border-color:var(--control-border)}
+/* 2 January: every other field of a drawn page too, the messages page and the frame of a search box (they stood at 1.5:1). Only the colour of an
+   edge that is there changes: a field without an edge stays without. */
+[class*="dw-"][class] :is(input,select,textarea):not([aria-invalid="true"]):not(:where(:disabled,:user-invalid,#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look])),
+[class*="dw-"] #nt-root :is(input,select,textarea):not([aria-invalid="true"]),[class*="dw-"][class] label:is(.cx-search,.search){border-color:var(--control-border)}
+[class*="dw-"][class] label.cx-search:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 [class*="dw-"][class] :is(.nt-tbb,.new,.day,.cx-steps li,.cx-cols em,.cx-cols span),:is(.dw-5 .pill,.dw-6 .av,.dw-6 .rows th,.dw-6 .steps div)[class],.dw-6[class] .rows th[scope],.dw-6[class] .steps>div{font-size:12px}
 
 /* The pulse line behind the sign-in form runs once (5 seconds) and then rests (WCAG 2.2.2). */
@@ -613,6 +618,11 @@ body{zoom:var(--page-zoom)}
  table.list-look tbody :is(td,th):last-child{border-inline-end:1px solid var(--navy);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
  table.list-look tbody tr:hover>:is(td,th){background:var(--surface-hover)}
  table.list-look td:is([data-action],:has(>[data-row-actions])){inline-size:1%;white-space:nowrap}
+ /* A button of an older screen that carries no class: filled and 32px in a row, like every row action. A toggle keeps its state colours. */
+ table:is(.list-rows,.list-look) tbody td button:not([class],[aria-pressed],[role],[data-own-look]){min-block-size:var(--control-height-row);padding:0 var(--space-3);gap:var(--space-2);white-space:nowrap}
+ table:is(.list-rows,.list-look) tbody td button:not([class],[aria-pressed],[role],[data-own-look]):not(:disabled){background-color:var(--action);border-color:var(--action);color:var(--on-action)}
+ table:is(.list-rows,.list-look) tbody td button:not([class],[aria-pressed],[role],[data-own-look]):not(:disabled):hover{background-color:var(--action-hover);border-color:var(--action-hover)}
+ table:is(.list-rows,.list-look) tbody td button:not([class],[aria-pressed],[role],[data-own-look]) svg{inline-size:var(--icon-button-row);block-size:var(--icon-button-row)}
  /* The rows are the frame: the box around such a table gives up its own edge and fill, and still scrolls if the window is too small. */
  div:has(>table.list-look){border:0;border-radius:0;background:none;min-inline-size:0;max-inline-size:100%;overflow-x:auto}
 }

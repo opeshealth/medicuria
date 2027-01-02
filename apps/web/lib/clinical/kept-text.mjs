@@ -3,6 +3,8 @@
 
 /** What encounter.submit_discharge_plan keeps (EncounterActions, 4096). */
 export const DISCHARGE_PLAN_MAX=4096;
+/** The medicines to take home in the ward's discharge plan (DischargePlan.java, V1700). */
+export const DISCHARGE_MEDICINES_MAX=4000;
 
 const overBy=(length,max)=>Math.max(0,length-max);
 
@@ -35,5 +37,7 @@ export function linesTooLong(lang,label,text,maxLines,maxEach){
 export function dischargePlan({summaryLabel,summary,conditionLabel,condition,followLabel,follow}){
  return [summaryLabel+": "+String(summary??"").trim(),conditionLabel+": "+condition,follow?followLabel+": "+follow:""].filter(Boolean).join("\n");
 }
+/** The plan of the planning form: one line for each answer that was given, whole. The form refuses it when it is longer than DISCHARGE_PLAN_MAX. */
+export const plannedDischarge=rows=>rows.map(([label,text])=>[label,String(text??"").trim()]).filter(([,text])=>text).map(([label,text])=>label+": "+text).join("\n");
 /** How long the summary may be, once the other lines of the plan have their place. */
 export const dischargeSummaryRoom=parts=>DISCHARGE_PLAN_MAX-dischargePlan({...parts,summary:""}).length;

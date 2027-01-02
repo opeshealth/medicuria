@@ -22,6 +22,9 @@ type VerifyResult = {
   recordState?: string;
   patientRef?: string;
   patientName?: string;
+  /** COUNTER_SALE: a pharmacy counter sale. The paper names its customer, and no patient. */
+  accountKind?: string;
+  customerName?: string;
   amountMinor?: number;
   currency?: string;
   /** Other documents that carry the same number (receipts and invoices are numbered separately). */
@@ -141,6 +144,8 @@ export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyRes
     recordState: raw.recordState,
     patientRef: raw.patientRef,
     patientName: raw.patientName,
+    accountKind: raw.accountKind,
+    customerName: raw.customerName,
     amountMinor: raw.amountMinor,
     currency: raw.currency,
     alternatives: raw.alternatives,

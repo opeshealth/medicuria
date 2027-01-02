@@ -382,6 +382,10 @@ class LogicalBackupRestorePgTest {
   var places=new BackupDestinations(db,cfg,List.of(new BackupDestinations.Destination("host-disk","LOCAL_DISK","Server",archive.toString())));
   Actor it=actor(cell,facility,Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ);
   body(places.choose(it,k(),"host-disk",new BackupDestinations.Choice(true,null)));
+  // The place is switched on: nothing to tell while it is there, and a notice when it is gone.
+  assertTrue(new ServerWatch(db,cfg,null,places,(f,c,t,r)->true).copies(it).isEmpty());
+  var gone=new BackupDestinations(db,cfg,List.of(new BackupDestinations.Destination("host-disk","LOCAL_DISK","Server",archive.resolve("not-there").toString())));
+  assertEquals(List.of("copy-host-disk"),new ServerWatch(db,cfg,null,gone,(f,c,t,r)->true).copies(it).stream().map(ServerWatch.Finding::key).toList());
   assertEquals("reason_required",code(()->places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,"  no  "))));
   assertEquals("reason_required",code(()->places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,null))));
   body(places.choose(it,k(),"host-disk",new BackupDestinations.Choice(false,"The disk is being replaced")));

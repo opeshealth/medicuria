@@ -243,7 +243,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
     }
    }catch(SafetyRefused r){int st=statusFor(r.code());send(x,st,problem(st,r.code()),rid);}
    catch(IllegalArgumentException | ClassCastException | NullPointerException e){send(x,400,problem(400,"invalid_request"),rid);}
-  }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,problem(503,"unavailable"),rid);}
  }
  private void changed(TrustedAccessContext a,UUID command,UUID patient,Instant now){
   if(patient==null)return;

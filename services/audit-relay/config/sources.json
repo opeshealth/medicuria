@@ -3,7 +3,7 @@
  "defaults": {"scopeColumns": ["cell_id", "facility_id"], "scopeSettings": ["medicuria.cell", "medicuria.facility"]},
  "sources": [
   {"key": "m28.analytics", "service": "analytics-core", "table": "medicuria_analytics.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at", "setting": {"column": "details", "field": "key", "when": "aggregate_type", "is": "SETTING"}},
-  {"key": "m39.fleet", "service": "cell-lifecycle-core", "table": "medicuria_fleet.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m39.fleet", "service": "cell-lifecycle-core", "table": "medicuria_fleet.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at", "setting": {"column": "details", "field": "key", "when": "aggregate_type", "is": "SETTING"}},
   {"key": "m30.content", "service": "clinical-content-core", "table": "medicuria_content.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m24.hr", "service": "hr-payroll-core", "table": "medicuria_hr.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at", "setting": {"column": "details", "field": "key", "when": "aggregate_type", "is": "SETTING"}},
   {"key": "m35.integration", "service": "integration-management-core", "table": "medicuria_integration.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "created_at"},

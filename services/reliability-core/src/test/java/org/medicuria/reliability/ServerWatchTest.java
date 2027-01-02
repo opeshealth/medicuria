@@ -37,11 +37,21 @@ class ServerWatchTest {
   assertTrue(ServerWatch.certificate(null,NOW,30).isEmpty());
   assertTrue(ServerWatch.certificate(NOW.plus(Duration.ofDays(31)),NOW,30).isEmpty());
   assertTrue(ServerWatch.certificate(NOW.plus(Duration.ofDays(29)),NOW,30).getFirst().title().contains("2027-01-20"));
-  assertTrue(ServerWatch.nightly(null,NOW,30).isEmpty(),"a folder that cannot be read says nothing");
+  assertEquals("nightly-unseen",ServerWatch.nightly(null,NOW,30).getFirst().key(),"a backup nobody can see is told, or a failed one stays unknown");
+  assertTrue(ServerWatch.nightly(null,NOW,0).isEmpty());
   assertTrue(ServerWatch.nightly(NOW.minus(Duration.ofHours(29)),NOW,30).isEmpty());
   assertEquals(1,ServerWatch.nightly(NOW.minus(Duration.ofHours(31)),NOW,30).size());
   assertEquals(1,ServerWatch.nightly(Instant.EPOCH,NOW,30).size());
   assertTrue(ServerWatch.nightly(Instant.EPOCH,NOW,0).isEmpty(),"0 switches it off");
+ }
+ @Test void aFailedNightAndACopyThatIsNotMadeAreReported(){
+  assertEquals(1,ServerWatch.lastNight("FAILED").size());assertTrue(ServerWatch.lastNight("OK").isEmpty());assertTrue(ServerWatch.lastNight(null).isEmpty());
+  assertTrue(ServerWatch.copyPlace("offsite","OFFSITE",true,false).isEmpty());
+  for(String kind:List.of("LOCAL_DISK","NETWORK_SHARE","OFFSITE",""))for(boolean connected:new boolean[]{true,false}){
+   var f=ServerWatch.copyPlace("place",kind,connected,true);
+   assertEquals("copy-place",f.getFirst().key());assertTrue(f.getFirst().title().length()<=200&&f.getFirst().title().contains(" / "),f.getFirst().title());
+  }
+  for(var f:List.of(ServerWatch.lastNight("FAILED"),ServerWatch.nightly(null,NOW,30)))assertTrue(f.getFirst().title().length()<=200&&f.getFirst().title().contains(" / "),f.getFirst().title());
  }
  @Test void aCopyThatDidNotLeaveTheServerAndThePublicCertificateAreReported(){
   assertTrue(ServerWatch.outsideCopy("OK").isEmpty());

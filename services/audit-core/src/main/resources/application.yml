@@ -34,5 +34,8 @@ medicuria:
     issuer: ${MEDICURIA_AUDIT_OIDC_ISSUER}
     audience: ${MEDICURIA_AUDIT_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_AUDIT_DB_RUNTIME_ROLE:medicuria_audit_runtime}
+    # Staff sign-in, asked who holds the jobs picked for the review (ReviewHolders). Empty: a pick of jobs is refused, everybody by right still works.
+    signin-origin: ${MEDICURIA_AUDIT_SIGNIN_ORIGIN:}
+    signin-secret: ${MEDICURIA_AUDIT_SIGNIN_SECRET:}
     # Install setting m34.audit.departmentMaxAgeHours: how old the copy of the departments may be before a head of department sees no records.
     department-max-age-hours: ${MEDICURIA_AUDIT_DEPARTMENT_MAX_AGE_HOURS:24}

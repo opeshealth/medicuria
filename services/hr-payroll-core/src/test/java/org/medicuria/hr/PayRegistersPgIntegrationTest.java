@@ -128,6 +128,62 @@ class PayRegistersPgIntegrationTest {
   assertEquals("not_found",code(()->regs.getAdvance(elsewhere,id)));
  }
 
+ /** The list of the director ("Waiting for you"): an advance, a pay change, a checked settlement and a salary grade waited on the payroll page only. */
+ @Test void whatPayrollPreparesWaitsInTheListOfWhoeverDecidesItAndThenInTheRegister(){
+  Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
+  PendingDecisionsApi inbox=new PendingDecisionsApi(db,clock);PayrollService payroll=new PayrollService(db,new TimeService(db,(Long)null));PayRegisters grades=new PayRegisters(db);
+  UUID s=activeStaff("INB1","300000"),account=k();
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",account,s);
+  Actor self=a(account,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ,Perm.SELF_PROFILE),both=a(prep.id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
+  Map<String,Object> adv=body(ok(regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","100000","40000",LocalDate.parse("2026-12-01"),null,"school fees"))));
+  UUID period=id(body(ok(payroll.createPeriod(prep,k(),new PayrollService.PeriodRequest("SYNTH-EMP","CM","XAF",LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  Map<String,Object> change=body(ok(payroll.requestAdjustment(prep,k(),new PayrollService.AdjustmentRequest(period,s,"BONUS","15000","night cover",null))));
+  Map<String,Object> end=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"RESIGNATION",LocalDate.parse("2026-11-10"),"300000","10","0",null,"2",null,null))));
+  Map<String,Object> grade=body(ok(grades.proposeGrade(a(k(),Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ),k(),new PayRegisters.GradeRequest("A1","Grade A1","Échelon A1","150000","5000","new scale"))));
+  assertEquals(Set.of("PAY_ADVANCE","PAY_CHANGE","PAY_GRADE"),kinds(inbox.items(approver)),"a settlement nobody checked is not offered");
+  ok(regs.checkSettlement(approver,k(),id(end),new RegisterDecision(ver(end),true,null)));
+  assertFalse(kinds(inbox.items(approver)).contains("FINAL_SETTLEMENT"),"the checker does not approve");
+  var waiting=inbox.items(approver2);
+  assertEquals(Set.of("PAY_ADVANCE","PAY_CHANGE","FINAL_SETTLEMENT","PAY_GRADE"),kinds(waiting));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link LIKE '/workforce/hr/approval/%' AND title ~ 'Salary advance|Final settlement'",Long.class),"the director is told of the advance and of the checked settlement");
+  // what payroll prepares in numbers is one message a day for each kind: a second pay change tells nobody again
+  ok(payroll.requestAdjustment(prep,k(),new PayrollService.AdjustmentRequest(period,s,"BONUS","5000","second bonus",null)));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE link='/workforce/hr/approval'",Long.class),"one for the pay changes, one for the grades");
+  ok(payroll.decideAdjustment(approver2,k(),UUID.fromString(inbox.items(approver2).stream().filter(x->"PAY_CHANGE".equals(x.get("kind"))&&"second bonus".equals(x.get("reason"))).findFirst().orElseThrow().get("id").toString()),new PayrollService.Decision(1L,false,"one is enough")));
+  // whoever stands in for the director for the payroll is told with them, and nobody who stands in for something else
+  assertEquals(List.of("PAYROLL"),admin.queryForList("SELECT DISTINCT decision FROM medicuria_hr.decision_notices WHERE recipient_job='JOB_HOSPITAL_DIRECTOR' AND title !~ 'Start of work'",String.class));
+  assertEquals("JOB_STAND_IN_PAYROLL",DecisionNoticeWorker.address("JOB_HOSPITAL_DIRECTOR","PAYROLL"));
+  assertEquals("JOB_HOSPITAL_DIRECTOR",DecisionNoticeWorker.address("JOB_HOSPITAL_DIRECTOR",null));assertEquals("JOB_HR_OFFICER",DecisionNoticeWorker.address("JOB_HR_OFFICER",null));
+  var first=waiting.stream().filter(x->"PAY_ADVANCE".equals(x.get("kind"))).findFirst().orElseThrow();
+  assertEquals(id(adv).toString(),first.get("id"));assertEquals("Advance or deduction: ADVANCE · GivenINB1 FamilyINB1",first.get("title"));
+  assertEquals(0,new java.math.BigDecimal("100000").compareTo(new java.math.BigDecimal(String.valueOf(first.get("amount")))));assertEquals("XAF",String.valueOf(first.get("currency")).strip());assertEquals("school fees",first.get("reason"));
+  // never what the caller asked for, never what concerns the caller, and nothing without the right
+  assertEquals(Set.of("PAY_GRADE"),kinds(inbox.items(both)));assertEquals(Set.of("PAY_GRADE"),kinds(inbox.items(self)));assertTrue(inbox.items(reader).isEmpty());
+  assertTrue(inbox.items(new Actor(approver2.id(),cell,UUID.randomUUID(),approver2.grants())).isEmpty(),"another facility sees nothing");
+  ok(regs.decideAdvance(approver2,k(),id(adv),new RegisterDecision(ver(adv),false,"not this month")));
+  ok(payroll.decideAdjustment(approver2,k(),id(change),new PayrollService.Decision(ver(change),true,null)));
+  ok(regs.approveSettlement(approver2,k(),id(end),new RegisterDecision(ver(end)+1,true,null)));
+  ok(grades.decideGrade(approver2,k(),id(grade),new PayRegisters.Decision(ver(grade),true,null)));
+  assertTrue(inbox.items(approver2).isEmpty(),"a decided request leaves the list");
+  Map<String,Object> said=new HashMap<>();for(var x:inbox.decided(approver2,Instant.now().minusSeconds(600),Instant.now().plusSeconds(600)))if(!"second bonus".equals(x.get("reason")))said.put((String)x.get("kind"),x.get("decision"));
+  assertEquals(Map.of("PAY_ADVANCE","REJECTED","PAY_CHANGE","APPROVED","FINAL_SETTLEMENT","APPROVED","PAY_GRADE","APPROVED"),said);
+ }
+ /** V1591: until then only the note stayed on the row, and the register of decisions showed approvals only. */
+ @Test void aSettlementSentBackKeepsWhoSentItBack(){
+  PendingDecisionsApi inbox=new PendingDecisionsApi(db,Clock.systemUTC());
+  UUID s=activeStaff("BACK1","300000");
+  Map<String,Object> end=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"RESIGNATION",LocalDate.parse("2026-11-10"),"300000","10","0",null,"2",null,null))));
+  ok(regs.checkSettlement(approver,k(),id(end),new RegisterDecision(ver(end),true,null)));
+  Map<String,Object> back=body(ok(regs.approveSettlement(approver2,k(),id(end),new RegisterDecision(ver(end)+1,false,"the leave days are wrong"))));
+  assertEquals("SENT_BACK",back.get("status"));assertNotNull(back.get("sentBackAt"));
+  assertEquals(approver2.id(),admin.queryForObject("SELECT sent_back_by FROM medicuria_hr.final_settlements WHERE id=?",UUID.class,id(end)));
+  var line=inbox.decided(approver2,Instant.now().minusSeconds(600),Instant.now().plusSeconds(600)).stream().filter(x->"FINAL_SETTLEMENT".equals(x.get("kind"))).findFirst().orElseThrow();
+  assertEquals("REJECTED",line.get("decision"));assertEquals("the leave days are wrong",line.get("note"));
+  // nobody writes another name afterwards
+  db.scoped(prep,()->db.jdbc.update("UPDATE medicuria_hr.final_settlements SET sent_back_by=?,version=version+1 WHERE id=?",prep.id(),id(end)));
+  assertEquals(approver2.id(),admin.queryForObject("SELECT sent_back_by FROM medicuria_hr.final_settlements WHERE id=?",UUID.class,id(end)));
+ }
+ private static Set<String> kinds(List<Map<String,Object>> items){Set<String> out=new HashSet<>();for(var x:items)out.add((String)x.get("kind"));return out;}
  @Test void advanceCanBeRefusedWithAReasonOrStopped(){
   UUID s=activeStaff("ADV2","300000");
   LocalDate jun=LocalDate.parse("2026-06-01");

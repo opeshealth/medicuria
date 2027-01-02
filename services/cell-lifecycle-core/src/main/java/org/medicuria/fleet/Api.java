@@ -1,6 +1,7 @@
 package org.medicuria.fleet;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,7 +21,9 @@ public class Api {
  private final MigrationService migrations;
  private final IsolationReportService isolation;
  private final CellFenceService fences;
- public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations,IsolationReportService isolation,CellFenceService fences){this.fences=fences;this.isolation=isolation;this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
+ private final FacilitySettings settings;
+ private final SettingHistory settingHistory;
+ public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations,IsolationReportService isolation,CellFenceService fences,FacilitySettings settings,SettingHistory settingHistory){this.settings=settings;this.settingHistory=settingHistory;this.fences=fences;this.isolation=isolation;this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -31,6 +34,11 @@ public class Api {
  private static <T> T req(T b){if(b==null)throw new Violation("malformed_request");return b;}
  private static final String K="Idempotency-Key";
 
+ // ---- facility settings
+ @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
+ @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
  // ---- fleet views
  @GetMapping("/tenants") public ResponseEntity<Map<String,Object>> tenants(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(fleet.tenants(actor(j),page,size));}
  @GetMapping("/cells") public ResponseEntity<Map<String,Object>> cells(@RequestParam(required=false)String state,@RequestParam(required=false)UUID tenantId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(fleet.cells(actor(j),state,tenantId,page,size));}

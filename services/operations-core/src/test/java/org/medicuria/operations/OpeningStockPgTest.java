@@ -126,7 +126,7 @@ final class OpeningStockPgTest {
   assertThrows(RuntimeException.class, () -> admin().update("DELETE FROM medicuria_operations.stock_opening_imports WHERE import_id=?::uuid", id));
 
   // A second file adds to the items that now exist; its refusal by the leader leaves the stores as they were.
-  String more = HEAD + "GLV-01;;;;;;MAIN-A1;L1;31/12/2030;10;2500;;;;;\r\n";
+  String more = HEAD + "GLV-01;;;;;;MAIN-A3;L1;31/12/2030;10;2500;;;;;\r\n";
   var moreChecked = s.check(sender, new OpeningStockService.FileRequest("more.csv", base64(more)));
   assertEquals(0L, ((Number) moreChecked.get("errorLines")).longValue()); assertEquals(0, ((Number) moreChecked.get("itemsToCreate")).intValue());
   assertEquals("ADD_STOCK", ((List<Map<String, Object>>) moreChecked.get("rows")).getFirst().get("action"));
@@ -135,6 +135,33 @@ final class OpeningStockPgTest {
   assertEquals(170L, admin().queryForObject("SELECT sum(on_hand) FROM medicuria_operations.stock_balances WHERE cell_id=? AND facility_id=?", Long.class, cell, facility));
   // A refused file may be sent again.
   assertEquals("WAITING", s.send(sender, file(more)).get("state"));
+ }
+
+ /** V1950: the same workbook saved again has other bytes. Shipped: refused; where the hospital allows it, it is told and added. */
+ @Test @SuppressWarnings("unchecked") void aLineLoadedBeforeIsRefusedUnlessTheHospitalAllowsIt() {
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
+  var s = service();
+  setting("opening_stock_new_location_allowed", "1");
+  var sender = storekeeper(keeper);
+  s.decide(financeManager(), (String) s.send(sender, file(THREE_LINES)).get("importId"), yes());
+  String savedAgain = THREE_LINES + "\r\n";
+  var shipped = s.check(sender, new OpeningStockService.FileRequest("opening-stock.csv", base64(savedAgain)));
+  assertEquals(3L, ((Number) shipped.get("errorLines")).longValue(), "as shipped a line is loaded once");
+  setting("opening_stock_same_line_once", "0");
+  var told = s.check(sender, new OpeningStockService.FileRequest("opening-stock.csv", base64(savedAgain)));
+  assertNull(told.get("alreadySent"), "other bytes: the file itself is not known");
+  assertEquals(3, ((Number) told.get("linesLoadedBefore")).intValue()); assertEquals(0L, ((Number) told.get("errorLines")).longValue());
+  String waiting = (String) s.send(sender, file(savedAgain)).get("importId");
+  assertTrue(s.lines(financeManager(), waiting, 50, 0).stream().allMatch(l -> Boolean.TRUE.equals(l.get("loadedBefore"))), "the leader sees it before applying");
+
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND module_id='M22' AND setting_key='opening_stock_same_line_once'", cell, facility);
+  assertEquals("opening_stock_no_longer_valid", refusal(() -> s.decide(financeManager(), waiting, yes())));
+  var refused = s.check(sender, new OpeningStockService.FileRequest("opening-stock.csv", base64(savedAgain)));
+  assertEquals(3L, ((Number) refused.get("errorLines")).longValue());
+  assertEquals(List.of("already_loaded"), ((List<Map<String, Object>>) refused.get("rows")).getFirst().get("errors"));
+  assertEquals(170L, admin().queryForObject("SELECT sum(on_hand) FROM medicuria_operations.stock_balances WHERE cell_id=? AND facility_id=?", Long.class, cell, facility));
+  // Another location of the same batch is another line.
+  assertEquals(0L, ((Number) s.check(sender, new OpeningStockService.FileRequest("more.csv", base64(HEAD + "GLV-01;;;;;;MAIN-A3;L1;31/12/2030;10;2500;;;;;\r\n"))).get("errorLines")).longValue());
  }
 
  /** A wrong line is named with its line number, and a file with a wrong line is not kept. */

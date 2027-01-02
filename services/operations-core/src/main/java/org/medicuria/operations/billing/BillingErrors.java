@@ -13,13 +13,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Redacted M19 error mapping; database trigger codes (m19_*) become stable 409 codes, never SQL text. */
-@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class,ExpenseApi.class,InvoiceAdjustmentApi.class,LedgerReportApi.class,DepositApi.class,CorrectionRequestApi.class,ServicePaymentsApi.class,PharmacyBatchCostApi.class,PharmacyCoverApi.class})
+@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class,ExpenseApi.class,InvoiceAdjustmentApi.class,LedgerReportApi.class,DepositApi.class,CorrectionRequestApi.class,ServicePaymentsApi.class,PharmacyBatchCostApi.class,PharmacyCoverApi.class,CounterSaleApi.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BillingErrors {
  private static final Pattern CODE=Pattern.compile("(m19_[a-z_]+)");
  @ExceptionHandler(BillingException.class)
- public ResponseEntity<Map<String,String>> billing(BillingException ex){
-  return ResponseEntity.status(ex.status()).body(Map.of("error",ex.getMessage()));
+ public ResponseEntity<Map<String,Object>> billing(BillingException ex){
+  Map<String,Object> body=new java.util.LinkedHashMap<>(ex.details());body.put("error",ex.getMessage());
+  return ResponseEntity.status(ex.status()).body(body);
  }
  /** A rule the database refused: its own m19_* code when the message carries one, else a general conflict. Never the SQL text. */
  @ExceptionHandler(DataIntegrityViolationException.class)
@@ -37,10 +38,12 @@ public class BillingErrors {
    String m=t.getMessage();
    if(m!=null){Matcher x=CODE.matcher(m);if(x.find())return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",x.group(1)));}
   }
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
  }
  @ExceptionHandler(DataAccessException.class)
  public ResponseEntity<Map<String,String>> unavailable(DataAccessException ex){
+  org.medicuria.operations.api.FailureLog.logFailure(ex);
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
  }
 }

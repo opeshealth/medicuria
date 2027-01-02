@@ -184,12 +184,12 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   {showForm&&<form className={s.card} noValidate onSubmit={e=>e.preventDefault()} data-nurse-care-plan-card="">
    <h2 className={s.h2}><NotebookText aria-hidden="true"/>{selected?stateWord(doc?.status??""):t.newPlan}</h2>
    {docFailed&&<p className={s.g} role="alert">{t.failed}</p>}
-   {field("cp-problem",t.problem,<input className={s.in} id="cp-problem" maxLength={200} value={f.problem} aria-invalid={bad==="problem"||undefined} aria-required="true" onChange={e=>set("problem")(e.target.value)}/>,true)}
+   {field("cp-problem",t.problem,<input className={s.in} id="cp-problem" maxLength={200} value={f.problem} aria-invalid={bad==="problem"||undefined} aria-describedby={bad==="problem"?"cp-said":undefined} aria-required="true" onChange={e=>set("problem")(e.target.value)}/>,true)}
    <div className={s.row}>{area("cp-goal",t.goal,f.goal,v=>set("goal")(v))}{area("cp-acts",t.whatNursesDo,f.activities,v=>set("activities")(v))}</div>
    {field("cp-review",t.reviewOn,<DateInput className={s.in} id="cp-review" type="date" value={f.reviewOn} onChange={e=>set("reviewOn")(e.target.value)}/>)}
    <div className={s.field}><label className={s.label} htmlFor="cp-reason"><WordIcon words={t.reason}/>{t.reason}</label>
     <select className={s.in} id="cp-reason" value={reason} onChange={e=>setReason(e.target.value)}><option value="">{t.chooseReason}</option>{NURSING_REASONS.plan.map(r=><option key={r.code} value={r.code}>{L==="fr"?r.fr:r.en}</option>)}</select></div>
-   {msg&&<p className={s.g} role="status" aria-live="polite">{msg}</p>}
+   {msg&&<p id="cp-said" className={s.g} role="status" aria-live="polite">{msg}</p>}
    <div className={s.end}>
     {!selected&&<><button type="button" className={"button-primary "+s.btn} disabled={busy} aria-busy={busy||undefined} onClick={()=>void create(true)} data-nurse-care-plan-create-publish=""><Send aria-hidden="true"/>{busy?t.saving:t.approvePublish}</button>
      <button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>void create(false)} data-nurse-care-plan-create=""><Save aria-hidden="true"/>{t.createDraft}</button></>}

@@ -79,7 +79,7 @@ test("the printed log names people, says what it left out, and gives a record nu
   assert.equal(s.sections[0].rows.length,1,"only that kind");
   const all=activitySheet(log,people,new Map(),c,lang,{from:"2026-12-22",to:"2026-12-23",kind:""}),line=all.sections[0].rows[0];
   assert.equal(all.sections[0].rows.length,2);
-  assert.deepEqual([line[1],line[2],line[3]],["Ama Test","PH-01","Pharmacy"]);assert.match(line[5],/not available|non disponible/);assert.equal(all.notes.length,1);
+  assert.deepEqual([line[1],line[2],line[3]],["Ama Test","PH-01","Pharmacy"]);assert.match(line[5],/not available|non disponible/);assert.equal(all.alerts.length,1);
   assert.equal(all.facts[1][1],"Pharmacy");assert.equal(line.length,all.cols.length);
  }
 });

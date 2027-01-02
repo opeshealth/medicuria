@@ -144,6 +144,110 @@ final class M14CssdPgTest {
   assertEquals("QUARANTINE",e.set(set).get("state"));
   assertEquals(1,e.count("m14_outbox","event_type='m14.cssd_recall_case_affected'"));
  }
+ /** V1991: nothing starts and nothing is released after a failed biological test; the sets since the last passing one are listed, the used ones with their operation. */
+ @Test @SuppressWarnings("unchecked") void aFailedBiologicalTestStopsTheSteriliserAndListsTheSetsToCheckAgain(){
+  ready();var e=new Env();var told=new ArrayList<String>();UUID lead=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m14:configure'],true,now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",e.cell,e.fac,lead,UUID.randomUUID());
+  org.medicuria.operations.api.SystemMessages messages=(by,module,command,to,title,body,locale)->{if(lead.equals(to))told.add(body);return UUID.randomUUID();};
+  var s=new M14CssdService(e.store,e.jdbc,new M14Service(e.store,e.jdbc,e.json,messages),TEST_ZONE);
+  String m=e.machine(),before=e.packedSet(),used=e.packedSet(),shelf=e.packedSet(),waiting=e.packedSet(),next=e.packedSet();
+  String old=released(e,m,before);
+  s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","PASS"));
+  String load=released(e,m,used,shelf);
+  UUID caseId=e.book();
+  e.s.reserveSet(e.A(),caseId,cmd("setId",used,"expectedVersion",((Number)e.set(used).get("version")).longValue()));
+  admin().execute("DO $$ BEGIN SET LOCAL session_replication_role=replica; UPDATE medicuria_operations.m14_cases SET state='IN_PROCEDURE',room_code='R1',scheduled_start=now()-interval '1 hour',scheduled_end=now()+interval '1 hour' WHERE case_id='"+caseId+"'; END $$");
+  String open=e.startedCycle(m,waiting);
+  e.s.recordValues(e.A(),UUID.fromString(open),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));
+  assertEquals(List.of(),s.listSterilisers(e.A()).get("toCheckAgain"));
+
+  assertEquals(2,s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","FAIL")).get("setsToCheck"));
+  assertEquals(1,told.size());
+  assertTrue(told.getFirst().contains(String.valueOf(e.set(used).get("code")))&&!told.getFirst().contains(String.valueOf(e.set(shelf).get("code"))),told.getFirst());
+  assertFalse(told.getFirst().contains("ext-pt-cssd"),"no patient in the message");
+  var page=s.listSterilisers(e.A());
+  assertEquals(true,page.get("failedBiologicalTestStops"));
+  assertEquals("FAIL",((List<Map<String,Object>>)page.get("items")).getFirst().get("lastBiologicalTest"));
+  var check=(List<Map<String,Object>>)page.get("toCheckAgain");
+  assertEquals(Set.of(used,shelf),new HashSet<>(check.stream().map(x->x.get("setId")).toList()),"not the load before the last passing test, nor the one not released");
+  for(var x:check){
+   var operations=(List<Map<String,Object>>)x.get("operations");
+   if(used.equals(x.get("setId"))){assertEquals(caseId.toString(),operations.getFirst().get("caseId"));assertEquals(true,operations.getFirst().get("used"));}
+   else assertEquals(List.of(),operations);
+  }
+  assertEquals(true,e.set(shelf).get("checkAgain"));assertEquals(false,e.set(before).get("checkAgain"));
+
+  assertEquals("m14_cssd_biological_test_failed",code(()->e.s.decideCycle(e.B(),UUID.fromString(open),cmd("decision","RELEASE"))));
+  // PostgreSQL refuses the same, whatever the service asks: a release by the second person, and a new cycle.
+  String cycles="medicuria_operations.m14_cssd_cycles";
+  var release=assertThrows(Exception.class,()->admin().execute("DO $$ BEGIN PERFORM set_config('medicuria.m14_actor','"+e.p2+"',true); UPDATE "+cycles+" SET state='RELEASED',decided_by='"+e.p2+
+   "',decided_at=now(),shelf_life_days=30,version=version+1 WHERE cycle_id='"+open+"'; END $$"));
+  assertTrue(String.valueOf(release.getMessage()).contains("m14_cssd_cycle_biological_test"),release.getMessage());
+  var start=assertThrows(Exception.class,()->admin().update("INSERT INTO "+cycles+"(cell_id,facility_id,cycle_id,code,sterilizer_id,programme_code,started_by,biological_stop) VALUES(?,?,?,'C-DIRECT',?,'PREVAC_134',?,false)",
+   e.cell,e.fac,UUID.randomUUID(),UUID.fromString(m),e.p1));
+  assertTrue(String.valueOf(start.getMessage()).contains("m14_cssd_cycle_biological_test"),start.getMessage());
+  assertEquals("m14_cssd_biological_test_failed",code(()->e.startedCycle(m,next)));
+  assertEquals("PACKED",e.set(next).get("state"));
+
+  // A passing test frees the steriliser; the sets stay listed until their load is recalled.
+  s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","PASS"));
+  e.s.decideCycle(e.B(),UUID.fromString(open),cmd("decision","RELEASE"));
+  assertEquals("STERILE",e.set(waiting).get("state"));
+  assertEquals(2,((List<?>)s.listSterilisers(e.A()).get("toCheckAgain")).stream().filter(x->load.equals(((Map<?,?>)x).get("cycleId"))).count());
+  e.s.recallCycle(e.B(),UUID.fromString(load),cmd("reason","Biological test failed after this load"));
+  assertTrue(((List<?>)s.listSterilisers(e.A()).get("toCheckAgain")).stream().noneMatch(x->load.equals(((Map<?,?>)x).get("cycleId"))));
+  assertEquals("RELEASED",admin().queryForObject("SELECT state FROM "+cycles+" WHERE cycle_id=?",String.class,UUID.fromString(old)));
+ }
+ @Test void aFailedLoadCanAlwaysBeRefusedAndAHospitalMayChooseOnlyToBeWarned(){
+  ready();var e=new Env();String m=e.machine(),set=e.packedSet(),next=e.packedSet();String cycle=e.startedCycle(m,set);
+  e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));
+  e.s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","FAIL"));
+  e.s.decideCycle(e.B(),UUID.fromString(cycle),cmd("decision","FAIL","note","Biological test of the machine failed"));
+  assertEquals("DIRTY",e.set(set).get("state"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','cssd_failed_biological_test_stops_steriliser','0'::jsonb,?)",e.cell,e.fac,e.p2);
+  String warned=released(e,m,next);
+  assertEquals(1L,e.count("m14_cssd_cycles","cycle_id='"+warned+"' AND biological_failed AND NOT biological_stop"),"the stamp says the test had failed and the hospital only warns");
+ }
+ /** V1991: such a set goes to no case while the setting is on; the theatre lead alone issues it in an emergency, with a reason that stays on the case. */
+ @Test void aSetToCheckAgainIsNeitherReservedNorIssuedExceptInAnEmergencyWithAReason(){
+  ready();var e=new Env();String m=e.machine(),set=e.packedSet(),shelf=e.packedSet();String load=released(e,m,set,shelf);UUID caseId=e.book();
+  e.s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","FAIL"));
+  admin().execute("DO $$ BEGIN SET LOCAL session_replication_role=replica; UPDATE medicuria_operations.m14_cases SET state='BOOKED',room_code='R1',scheduled_start=now(),scheduled_end=now()+interval '1 hour' WHERE case_id='"+caseId+"'; END $$");
+  long v=((Number)e.set(set).get("version")).longValue();String why="Bleeding patient, no other set is sterile";
+  assertEquals("m14_cssd_set_to_check_again",code(()->e.s.reserveSet(e.A(),caseId,cmd("setId",set,"expectedVersion",v))));
+  assertEquals("m14_cssd_set_to_check_again",code(()->e.s.advanceSet(e.A(),UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v))));
+  var nurse=e.a(e.p2,Set.of("m14:read","m14:readiness"));
+  assertThrows(WorkflowViolation.class,()->e.s.advanceSet(nurse,UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason",why)));
+  assertThrows(WorkflowViolation.class,()->e.s.advanceSet(e.A(),UUID.fromString(set),cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason","short")));
+  // PostgreSQL refuses the same without a reason in the name of the signed-in person.
+  for(String change:List.of("reserved_case_id='"+caseId+"'","state='ISSUED'","state='ISSUED',emergency_reason='"+why+"',emergency_by='"+e.p1+"'")){
+   var refused=assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cssd_sets SET "+change+",version=version+1 WHERE set_id=?",UUID.fromString(set)));
+   assertTrue(String.valueOf(refused.getMessage()).contains("m14_cssd_set_to_check_again"),refused.getMessage());
+  }
+  assertEquals("STERILE",e.set(set).get("state"));
+  var lead=e.a(e.p2,Set.of("m14:read","m14:configure"));
+  var body=cmd("to","ISSUED","caseId",caseId.toString(),"expectedVersion",v,"emergencyReason",why);
+  e.s.advanceSet(lead,UUID.fromString(set),body);e.s.advanceSet(lead,UUID.fromString(set),body);
+  var shown=e.s.caseSets(e.A(),caseId).getFirst();
+  assertEquals(why,shown.get("emergencyReason"));assertEquals(e.p2.toString(),shown.get("emergencyBy"));assertEquals(true,shown.get("checkAgain"));
+  assertEquals(1L,e.count("m14_audit_events","action='CSSD_SET_ISSUED_IN_EMERGENCY' AND subject='set:"+set+"'"));
+  // Recalled, cleaned and sterilised again: an ordinary set, and the reason stays with the case it was for.
+  e.s.biologicalTest(e.A(),cmd("sterilizerId",m,"result","PASS"));
+  e.s.recallCycle(e.B(),UUID.fromString(load),cmd("reason","Biological test failed after this load"));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","DIRTY","expectedVersion",((Number)e.set(shelf).get("version")).longValue()));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","CLEAN","expectedVersion",((Number)e.set(shelf).get("version")).longValue(),"method","MANUAL","cleanDry",true));
+  e.s.advanceSet(e.A(),UUID.fromString(shelf),cmd("to","PACKED","expectedVersion",((Number)e.set(shelf).get("version")).longValue(),"countOk",true,"piecesCounted",12,"indicatorPlaced",true));
+  released(e,m,shelf);
+  e.s.reserveSet(e.A(),caseId,cmd("setId",shelf,"expectedVersion",((Number)e.set(shelf).get("version")).longValue()));
+  assertEquals(1L,e.count("m14_cssd_set_events","emergency_reason='"+why+"'"));
+ }
+ private String released(Env e,String machine,String...sets){
+  String cycle=e.startedCycle(machine,sets);
+  e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));
+  e.s.decideCycle(e.B(),UUID.fromString(cycle),cmd("decision","RELEASE"));
+  return cycle;
+ }
  @Test void otherFacilitiesSeeNothingAndReadersCannotRecord(){
   ready();var e=new Env();String set=e.packedSet();
   var other=new Actor(e.p1,e.cell,UUID.randomUUID(),TECH);
@@ -151,6 +255,11 @@ final class M14CssdPgTest {
   assertEquals(0,((List<?>)e.s.listSets(other,null,null).get("items")).size());
   var reader=e.a(e.p2,Set.of("m14:read"));
   assertEquals(1,((List<?>)e.s.listSets(reader,null,null).get("items")).size());
+  // The second page goes on after the first, so a set past the first page is never missing from a choice.
+  String next=e.packedSet();
+  assertEquals(1,((List<?>)e.s.listSets(reader,"PACKED",1,0).get("items")).size());
+  assertEquals(next,((Map<?,?>)((List<?>)e.s.listSets(reader,"PACKED",1,1).get("items")).getFirst()).get("setId"));
+  assertEquals("invalid_offset",code(()->e.s.listSets(reader,null,1,-1)));
   assertThrows(WorkflowViolation.class,()->e.s.createSet(reader,cmd("name","x","pieces",1)));
   assertThrows(WorkflowViolation.class,()->e.s.addSteriliser(e.a(e.p2,Set.of("m14:read","m14:readiness")),cmd("name","x","maintenanceDue",LocalDate.now().toString())));
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.m14_cssd_set_events WHERE set_id=?",UUID.fromString(set)));

@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs, and the weekly summary, owner request of 22 December 2026). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {Building2,CalendarPlus,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
+import {Building2,CalendarPlus,Camera,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -25,6 +25,7 @@ import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
 import {EditStaffDetails} from "./EditStaffDetails";
 import {RemoveStaffRecord} from "./RemoveStaffRecord";
+import {picksLeft} from "../../../lib/identity-and-access/picks-left";
 import {createSpec,mayCreate,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {StaffLeaving,startLeavingSpec} from "./Leaving";
 import {M24} from "../ui";
@@ -32,6 +33,7 @@ import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
 import {IssuedStaffCard} from "./IssuedStaffCard";
 import type {Contacts} from "../../profile/profile-ui";
+import {initialsOf,StaffFace,StaffPhotoEditor,useStaffPhoto} from "../../profile/StaffPhoto";
 import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {AccountCard,MonthClock,MonthRoster,OverviewFigures,overviewDays,PlaceOfWork,useStaffWork,WeekCard,WeeklySummary,type WorkRead} from "./StaffWork";
@@ -189,6 +191,9 @@ export function StaffFile({id}:{id:string}){
  const go=(k:string)=>router.replace(HR_PATH.file(id,k));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
  const [editing,setEditing]=useState(false);
+ // The own file answers through "me", so somebody who keeps no staff files can change the own photo here too.
+ const photo=useStaffPhoto(s?(own?null:s.id):undefined),[photoOpen,setPhotoOpen]=useState(false);
+ const photoWaits=!!photo.view?.waiting&&photo.view.mayDecide;
  const [left,setLeft]=useState(0); // reads the leaving card again after a leaving was started
  const reload=useCallback(()=>setTick(x=>x+1),[]);
  const staffAdmin=role==="officer"||role==="manager";
@@ -217,12 +222,12 @@ export function StaffFile({id}:{id:string}){
   title,fields,ok:t("Save and send","Enregistrer et envoyer"),note:extra,
   run:(v,key)=>call("POST",`staff/${s.id}/changes`,{key,body:{expectedVersion:s.version,kind,effectiveDate:v[dateKey],reason:reasonOf(v),toDepartmentId:kind==="TRANSFER"?v.dept:null,toPositionId:kind==="TRANSFER"?v.pos:null}}),onDone:reload});
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});
- const suspend=()=>p.openForm(changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from"));
+ const suspend=()=>p.openForm({noteRead:()=>picksLeft("staff",idOf(s),lang==="fr"),...changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from")});
  // Somebody new starts work once a second person has approved it; "Add staff member" sends this request too.
  const startWork=()=>p.openForm(changeSpec("ACTIVATE",t("Start work","Prise de service"),[date("from",t("Starts on","Commence le"))],()=>t("Start of work","Prise de service"),"from"));
  const reinstate=()=>p.openForm(changeSpec("REINSTATE",t("Reinstate","Réintégrer"),[date("from",t("From","À partir du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"from"));
  // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
- const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
+ const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,number:idOf(s),name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
  const transfer=()=>p.openForm(changeSpec("TRANSFER",t("Request a transfer","Demander un transfert"),[{k:"dept",label:t("New department","Nouveau service"),type:"dept",req:true},
   {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${jobTitle(x.title,lang)} · ${departmentName(org?.departments.find(d=>d.id===x.departmentId)?.name??"",lang)}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
  const proposal=gradeOpen.data?.proposed??null;
@@ -234,15 +239,19 @@ export function StaffFile({id}:{id:string}){
   {[[t("Staff ID","Matricule"),idOf(s)],[t("Name","Nom"),name],[t("Job","Poste"),job],[t("Department","Service"),deptName],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],[t("Status","Statut"),st.l[lang==="fr"?1:0]]].map(r=><tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td></tr>)}</tbody></table>});
  // Both letters certify the hire date: none is opened while that date is not known.
  const noLetter=certificateRefusal(s,lang==="fr");
- const letter=(kind:"cert"|"attest")=>noLetter?p.fail(noLetter):p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+idOf(s),
+ /** An attestation says that the person is employed now: none for somebody who left or has not started. A work certificate needs work that was done. */
+ const notEmployed=s.status==="TERMINATED"?t("This person has left: give a work certificate instead.","Cette personne est partie : remettez plutôt un certificat de travail."):s.status==="ONBOARDING"?t("This person has not started work yet.","Cette personne n’a pas encore pris son service."):null;
+ const refusal=(kind:"cert"|"attest")=>noLetter??(kind==="attest"||s.status==="ONBOARDING"?notEmployed:null);
+ const letter=(kind:"cert"|"attest")=>refusal(kind)?p.fail(refusal(kind)!):p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+idOf(s),
   title:kind==="cert"?t("WORK CERTIFICATE","CERTIFICAT DE TRAVAIL"):t("EMPLOYMENT ATTESTATION","ATTESTATION D’EMPLOI"),body:
-  <p>{kind==="cert"?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${job}, from ${fmtDate(s.hireDate,lang)}${s.terminationDate?" to "+fmtDate(s.terminationDate,lang):""}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${job}, du ${fmtDate(s.hireDate,lang)}${s.terminationDate?" au "+fmtDate(s.terminationDate,lang):""}.`)
+  <p>{kind==="cert"?s.terminationDate?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${job}, from ${fmtDate(s.hireDate,lang)} to ${fmtDate(s.terminationDate,lang)}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${job}, du ${fmtDate(s.hireDate,lang)} au ${fmtDate(s.terminationDate,lang)}.`)
+   :t(`We certify that ${name} (${idOf(s)}) has worked at this hospital as ${job} since ${fmtDate(s.hireDate,lang)}.`,`Nous certifions que ${name} (${idOf(s)}) travaille dans cet hôpital comme ${job} depuis le ${fmtDate(s.hireDate,lang)}.`)
    :t(`We certify that ${name} (${idOf(s)}) is employed at this hospital as ${job}, in ${deptName}, since ${fmtDate(s.hireDate,lang)}.`,`Nous attestons que ${name} (${idOf(s)}) est employé(e) dans cet hôpital comme ${job}, au service ${deptName}, depuis le ${fmtDate(s.hireDate,lang)}.`)}</p>});
 
  return <>
   <Crumb><a className="lnk" href={HR_PATH.staff}>{t("Staff register","Registre du personnel")}</a> / {idOf(s)}</Crumb>
   <div className="cx-card profile">
-   <span className="photo" aria-hidden="true">{(s.givenName[0]??"")+(s.familyName[0]??"")}</span>
+   <span className="photo"><StaffFace picture={photo.picture} name={name} initials={initialsOf(s.givenName,s.familyName)}/></span>
    <div className="who360"><h1>{name}</h1><p><b>{t("Staff ID","Matricule")} {idOf(s)}</b></p><p>{job} · {deptName}</p>
     <p>{contacts?.workPhone||contacts?.personalPhone||"—"} &nbsp; {contacts?.workEmail||contacts?.personalEmail||"—"}</p>
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
@@ -250,6 +259,7 @@ export function StaffFile({id}:{id:string}){
     {keeper&&<Btn kind="p" label={t("Edit details","Modifier les informations")} icon={Pencil} onClick={()=>setEditing(true)} disabled={profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
     {!keeper&&(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))} disabled={staffAdmin&&!own&&profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,own,onDone:reload}))}/>}
+    {(photo.view?.mayChange||photoWaits)&&<Btn label={photoWaits?t("Photo to confirm","Photo à confirmer"):t("Photo","Photo")} icon={Camera} onClick={()=>setPhotoOpen(x=>!x)}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
     {gradeDecider&&!own&&proposal&&<>
@@ -264,6 +274,7 @@ export function StaffFile({id}:{id:string}){
     {keeper&&<RemoveStaffRecord staffId={s.id} name={name} number={idOf(s)} onExit={s.status!=="TERMINATED"?exit:undefined} onChanged={reload}/>}
    </div>
   </div>
+  {photoOpen&&<div className="cx-card"><StaffPhotoEditor staffId={own?null:s.id} lang={lang} given={s.givenName} family={s.familyName}/></div>}
   {keeper&&editing&&<EditStaffDetails open onClose={()=>setEditing(false)} staff={s} profile={prof.data?.profile??null} credentials={prof.data?.credentials??[]}
    shown={{number:idOf(s),job,department:deptName,status:st.l[lang==="fr"?1:0],grade:s.grade?.grade??null}} onSaved={reload}/>}
   <div className="ptabs" role="tablist" aria-label={t("Staff file","Dossier")}>
@@ -354,7 +365,7 @@ function TabBody({profileLost,tab,s,id,own,contacts,credentials,work,deptName,en
     :<RecRows c={contracts} staffId={s.id} empty/>}
     {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
-   <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
+   <StaffLeaving key={left} staffId={s.id} number={idOf(s)} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}</>;
   case "time":return <>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>

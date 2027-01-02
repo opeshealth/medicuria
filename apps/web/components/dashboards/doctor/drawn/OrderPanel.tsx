@@ -26,6 +26,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {STEP_WORDS,askDepartment,fill,progressOf,type Desk,type Kind} from "../desk";
 import {holdReasons} from "./DoctorOrderForms";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang} from "./Kit";
+import {confirmEnding} from "../../../ui/confirm-ending";
 
 /** One row of the Orders list. `status` is the owner's state; `dispense` is the pharmacy's newest state of a prescription, when it could be read. */
 export type Order={key:string;kind:Kind;id:string;patientId:string;what:string|null;status:string;at:string|null;version?:number|null;by?:string|null;note?:string|null;/** An emergency blood request whose release nobody has signed. */toSign?:boolean;dispense?:string|null};
@@ -60,6 +61,8 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
   * or the service refuses it as another one. */
  const change=async(action:"CANCEL"|"HOLD")=>{
   if(kind!=="blood"&&!why){setErr(t.needReason);return;}
+  // The other orders ask for a reason first; a blood request has none, so the press itself is asked again.
+  if(kind==="blood"&&!await confirmEnding(lang,t.cancel,(who?.name??"—")+" · "+what,lang==="fr"?"La banque de sang ne prépare plus ce sang. Pour l’obtenir, il faut le demander de nouveau.":"The blood bank stops preparing this blood. To have it, it must be ordered again."))return;
   const intent=order.key+action+why,commandId=ids.current.id(intent),version=order.version??undefined;
   const effectiveAt=times.current.get(commandId)??new Date().toISOString();times.current.set(commandId,effectiveAt);
   setBusy(true);setErr("");setSaid("");

@@ -126,6 +126,19 @@ test("HAZ-17: without a time of sending in the answer read back, no time is clai
  await until(()=>/could not be read back/.test(s.host.textContent),"the sentence");assert.doesNotMatch(s.host.textContent,/Alert sent to the doctor at/);s.close();
 });
 
+test("an alert that has not arrived is never called sent: the nurse is told to call, at once and at the end",async()=>{
+ const later=globalThis.setTimeout;
+ try{
+  const s=await tell({escalatedAt:"2026-12-28T08:00:00Z",handoff:"PENDING"});
+  await until(()=>/If it is urgent, call the doctor now/.test(s.host.textContent),"the words while it is on its way");
+  assert.doesNotMatch(s.host.textContent,/Alert sent/);
+  globalThis.setTimeout=(f,ms,...a)=>later(f,Math.min(ms??0,20),...a);// only the later waits
+  await new Promise(r=>later(r,2500));
+  await until(()=>/has not reached the doctor yet. Call the doctor directly/.test(s.host.textContent),"the words at the end");
+  assert.doesNotMatch(s.host.textContent,/Alert sent/);s.close();
+ }finally{globalThis.setTimeout=later;}
+});
+
 const INTAKE="components/triage/EmergencyIntakeWorkbench.tsx";
 async function arrival(search,names=[200,{items:[{patientId:P,legalName:"Awa Synthetic",dateOfBirth:"1990-01-01"}]}]){
  const s=await show(INTAKE,"EmergencyIntakeWorkbench",{embedded:true},(url,init)=>url.includes("/proxy/search")?search():url.includes("/proxy/names")?names

@@ -626,7 +626,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Authorized response."
+      "description": "Authorized response: {gpsProvider, trips, registerTrips, vehicles}. trips: reserved and under way on the working screen and the phone. registerTrips: under way from the drawn register (source REGISTER, status DISPATCHED or ARRIVED, plate, crew); they are finished there, never through the trip steps of this API. A vehicle stands in at most one of the two: ASSIGN answers 409 vehicle_on_trip otherwise (V1994)."
      },
      "400": {
       "description": "Malformed request or invalid input."

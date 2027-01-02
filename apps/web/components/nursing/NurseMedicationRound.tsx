@@ -503,7 +503,10 @@ export function NurseMedicationRound(){
  /** Today: the time alone; another day: the date too. */
  const lastGiven=(v:string|null|undefined)=>v?(facilityDayOf(v)===facilityToday()?showTime(v,{part:"time"}):showTime(v)):dash;
  const siteName=(code:unknown)=>{const s=(pick.data?.administrationSites??[]).find(x=>x.code===code);return s?s[lang as Lang]:String(code??"");};
+ /** The entry of this dose was taken back: it proves neither that the medicine was given nor that it was not. */
+ const takenBack=(id:string)=>{const h=hist[id];return !!h&&h!=="failed"&&h.corrections.some(c=>c.kind==="ENTERED_IN_ERROR");};
  const stateOf=(id:string,overdue:boolean,status?:string,pharmacy?:boolean,givenLate?:boolean)=>{
+  if(takenBack(id))return pill("warn",<TriangleAlert aria-hidden="true"/>,t("kind_ENTERED_IN_ERROR"));
   if(givenLate)return pill("warn",<Check aria-hidden="true"/>,t("givenLate"));
   // Green is for a dose the patient received. A dose not given says which of the three it was.
   if(status&&status!=="ADMINISTERED"&&DONE.has(status))return pill("warn",<X aria-hidden="true"/>,t(status==="REFUSED"?"st_refused":status==="HELD"?"st_held":"notGiven"));
@@ -567,7 +570,7 @@ export function NurseMedicationRound(){
     </div>}
    </>;
   /** The policy asks for a message reference and a review time together. */
-  const reviewField=field("mr-rev",t("review"),<input className={css.in} id="mr-rev" type="time" value={form.rev} onChange={e=>up("rev")(e.target.value)}/>);
+  const reviewField=field("mr-rev",t("review"),<DateInput className={css.in} id="mr-rev" type="time" value={form.rev} onChange={e=>up("rev")(e.target.value)}/>);
   /** Drawn: after the question is sent the button becomes "asked at". */
   const askButton=(d:Dose,who:"pharmacy"|"doctor",primary?:boolean)=>asked[d.doseId]?pill("ok",<Check aria-hidden="true"/>,fill(t(who==="doctor"?"askedDoctor":"askedPharmacy"),{t:asked[d.doseId]}))
    :btn(t(who==="doctor"?"askDoctor":"askPharmacy"),()=>openAsk(d),{primary,icon:who==="doctor"?<Phone aria-hidden="true"/>:<Send aria-hidden="true"/>});
@@ -603,7 +606,7 @@ export function NurseMedicationRound(){
      {field("mr-why",t("why"),<select className={css.in} id="mr-why" value={form.why} onChange={e=>up("why")(e.target.value)}><option value="">{t("chooseReason")}</option>
       <optgroup label={t("laterGroup")}>{LATER.map(l=><option key={l} value={"later:"+l}>{t(l)}</option>)}</optgroup>
       <optgroup label={t("notGivenGroup")}>{groups.flatMap(([o,codes])=>codes.map(c=><option key={o+c} value={o+":"+c}>{labelOf(c)}</option>))}</optgroup></select>,pick.state==="ok"?undefined:rulesWhy)}
-     <div className={css.row}>{field("mr-later",t("tryAt"),<input className={css.in} id="mr-later" type="time" value={form.tryAt} onChange={e=>up("tryAt")(e.target.value)}/>)}</div>
+     <div className={css.row}>{field("mr-later",t("tryAt"),<DateInput className={css.in} id="mr-later" type="time" value={form.tryAt} onChange={e=>up("tryAt")(e.target.value)}/>)}</div>
      <div className={css.row}>{typed("mr-det",t("details"),"det",500)}</div>
      {(pick.data?.escalationRequiredOutcomes??[]).includes(outcome)&&<div className={css.row}>{typed("mr-esc",t("escalation"),"esc",256)}{reviewField}</div>}
      <div className={css.row}>{btn(t("cancel"),()=>setMode(""))}{btn(t("record"),()=>void notGiven(d,form.why,form.esc),{primary:true,icon:<Check aria-hidden="true"/>})}</div>
@@ -614,7 +617,7 @@ export function NurseMedicationRound(){
     {was&&<p className={css.line} role="status">{t("alreadyHint")}</p>}
     <div className={css.row}>
      {field("mr-amt",t("amount"),<input className={css.in} id="mr-amt" inputMode="decimal" autoComplete="off" value={form.amt} onChange={e=>up("amt")(e.target.value)} aria-describedby="mr-amt-h"/>,codeOf(d.unit)?`${t("unit")}: ${codeOf(d.unit)}`:t("unit"))}
-     {field("mr-tm",t("time"),<input className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>setGivenTime(e.target.value)}/>)}
+     {field("mr-tm",t("time"),<DateInput className={css.in} id="mr-tm" type="time" value={form.tm} onChange={e=>setGivenTime(e.target.value)}/>)}
      {field("mr-day",t("dayGiven"),<DateInput className={css.in} id="mr-day" type="date" lang={lang} max={facilityToday()} value={dayGiven(d)} onChange={e=>setForm(f=>({...f,day:e.target.value,dayMine:e.target.value?"1":""}))}/>,showDate(instantAt(dayGiven(d),"12:00"),lang as Lang))}
      {typed("mr-lot",t("lot")+(batchAsked?"":" "+t("optional")),"lot",64)}
      {typed("mr-exp",t("exp")+(batchAsked?"":" "+t("optional")),"exp",7,"06/2027")}
@@ -670,15 +673,16 @@ export function NurseMedicationRound(){
    return <>
     {facts([[t("result"),r.givenLate===true?t("givenLate"):out==="ADMINISTERED"?t("given"):t("notGiven")],[t(out==="ADMINISTERED"?"time":"timeNotGiven"),typeof r.occurredAt==="string"?lastGiven(r.occurredAt):"—"],[t("by"),staffName(r.actorId)],
      ...kept.filter(([,v])=>has(v)).map(([k,v])=>[k,String(v)] as [string,ReactNode])])}
+    {takenBack(d.doseId)&&<p className={css.note} role="note" data-m09-taken-back=""><TriangleAlert aria-hidden="true"/> {t("takenBack")}</p>}
     {missingWords(r,lang as Lang)&&<p className={css.note} role="note"><TriangleAlert aria-hidden="true"/> {missingWords(r,lang as Lang)}</p>}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
     {/* The pharmacy has not handed this medicine over: the dose came from the ward's stock, which goes down here. */}
-    {out==="ADMINISTERED"&&phOf(d)&&r.suppliedBy!=="FAMILY"&&d.orderId&&<WardStockUse doseId={d.doseId} orderId={d.orderId} lang={lang as Lang}/>}
+    {out==="ADMINISTERED"&&!takenBack(d.doseId)&&phOf(d)&&r.suppliedBy!=="FAMILY"&&d.orderId&&<WardStockUse doseId={d.doseId} orderId={d.orderId} lang={lang as Lang}/>}
     {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"} value={effPick[d.doseId]??""} onChange={e=>setEffPick(p=>({...p,[d.doseId]:e.target.value}))}><option value="">{t("choose")}</option><option value="HELPED">{t("effHelped")}</option><option value="NO_CHANGE">{t("effNoChange")}</option><option value="SIDE_EFFECT">{t("effSide")}</option></select>,effHint(d.doseId))}{btn(t("saveCheck"),()=>void saveEffect(d.doseId),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}
      {reasonSelect("mr-nt",t("noteField"),noteForm.reason,v=>setNoteForm(f=>({...f,reason:v})),pick.data?.reasonCodes.CORRECTION)}
-     {noteForm.kind==="AMEND"&&field("mr-ntm",t("amendTime"),<input className={css.in} id="mr-ntm" type="time" value={noteForm.tm} onChange={e=>setNoteForm(f=>({...f,tm:e.target.value}))}/>)}
+     {noteForm.kind==="AMEND"&&field("mr-ntm",t("amendTime"),<DateInput className={css.in} id="mr-ntm" type="time" value={noteForm.tm} onChange={e=>setNoteForm(f=>({...f,tm:e.target.value}))}/>)}
      {noteForm.kind==="AMEND"&&noteForm.tm&&field("mr-nday",t("dayGiven"),<DateInput className={css.in} id="mr-nday" type="date" lang={lang} max={facilityToday()} value={amendDay(d)} onChange={e=>setNoteForm(f=>({...f,day:e.target.value}))}/>,showDate(instantAt(amendDay(d),"12:00"),lang as Lang))}
      {btn(t("addNoteBtn"),()=>void addNote(d),{primary:true,icon:<Check aria-hidden="true"/>})}
     </div>:<div className={css.row}>{btn(t("addNote"),()=>{setNote(d.doseId);setNoteForm({kind:"",reason:"",tm:"",day:""});},{icon:<Pencil aria-hidden="true"/>})}</div>}

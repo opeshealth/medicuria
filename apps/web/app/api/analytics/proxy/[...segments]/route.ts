@@ -46,7 +46,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  let origin;
  try{origin=apiOrigin();}catch{return send("analytics_not_configured",503);}
  const staff=getM28StaffAuthorization();
- // Without the P03 runtime, only an explicitly synthetic deployment may use the service token exchange that the other BFFs use.
+ // Without the P03 runtime, only hospital mode or an explicitly synthetic deployment may use the service token exchange that the other BFFs use.
  const synthetic=!staff&&syntheticAnalyticsExchange(process.env);
  if(!staff&&!synthetic)return send("analytics_not_configured",503);
  const parts=(await context.params).segments;

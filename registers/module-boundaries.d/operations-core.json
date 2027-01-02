@@ -106,7 +106,7 @@
     "stock_request_*",
     "medicuria_operations.stock_request_*"
    ],
-   "dependsOn": []
+   "dependsOn": ["M27"]
   },
   {
    "code": "OPS-ARCHIVE",

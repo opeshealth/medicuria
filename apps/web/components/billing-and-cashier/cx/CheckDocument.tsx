@@ -10,7 +10,8 @@ import jsQR from "jsqr";
 import {Camera,CircleCheck,QrCode,ShieldCheck,TriangleAlert} from "./icons";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
-import {useBillingFlow} from "../ui";
+import {isCounterSale,patientRefOf,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
+import {useBilling,useBillingFlow} from "../ui";
 import {normalizeVerify,parseQrPayload} from "../VerifyPanel";
 import {Actions,Badge,Btn,Card,Form,Head,KV,Note,Page,Row,useToast} from "./Kit";
 import type {Act} from "./Kit";
@@ -31,7 +32,7 @@ const shortRef=(n:unknown)=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(str(n))?str(n).sli
 /** The number as the paper itself carries it: RC-10, DEP-4, or the plain number of an invoice or another paper. */
 const numberOf=(x:V)=>{const code=str(x.docCode);return code==="P11"||code==="DOC-M19-05"?receiptNo(x.docNumber):code==="DOC-M19-10"?receiptNo(x.docNumber,true):shortRef(x.docNumber);};
 export function CheckDocument(){
- const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
+ const w=useW();const {lang}=useBilling();const f=useFmt();const flow=useBillingFlow();const toast=useToast();
  const [found,setFound]=useState<V|"none"|null>(null);const [open,setOpen]=useState<string|null>(null);
  const recent=useGet<{recent?:unknown[]}>("verify",undefined,[found]);
  const check=async(doc:string,sig="")=>{const r=await call<Record<string,unknown>>("GET","verify",{query:{doc:doc.trim().toUpperCase(),sig:sig.trim().toUpperCase()||undefined}});
@@ -44,8 +45,10 @@ export function CheckDocument(){
   run:async v=>{if(!v.f&&!v.code)return w("Add a picture or a code");if(v.f){if(!qrDoc)return w("No QR code was found in the picture");const e=await check(qrDoc.doc,qrDoc.sig||v.code);return e||"";}
    const typed=(document.getElementById("f_no") as HTMLInputElement|null)?.value??"";if(!typed)return w("Fill in:")+" "+w("Number on the document, or scan its QR code");const e=await check(typed,v.code);return e||"";}}};
  const st=found&&found!=="none"?resultOf(found):"";const hit=found&&found!=="none"?found:null;
- const names=usePatientNames([hit?.patientRef]);
- const patient=hit?.patientName||(hit?.patientRef?names(hit.patientRef):"—");
+ // The paper of a counter sale names a customer: no patient is ever looked up for it.
+ const sale=isCounterSale(hit);const ref=patientRefOf(hit);
+ const names=usePatientNames([ref]);
+ const patient=sale?saleCustomer(hit,lang):hit?.patientName||(ref?names(ref):"—");
  const copy=(x:V)=>x.copyNo===undefined?"":x.duplicate||Number(x.copyNo)>1?w("Copy")+" "+x.copyNo:w("Original");
  const rec=listOf((recent.data as {recent?:unknown[]}|undefined)?.recent).map(x=>normalizeVerify(x as never)).filter((x):x is V=>x!==null);
  return <Page>
@@ -54,7 +57,7 @@ export function CheckDocument(){
    <Form d={chk} onCancel={()=>setFound(null)} onDone={()=>{}}/>
    {found==="none"&&<><Note tone="urg" icon={<TriangleAlert aria-hidden="true"/>}><b>{w("Not found")}</b></Note><KV rows={[[w("Patient"),"—"],[w("Amount"),"—"],[w("State"),w("Do not accept")]]}/></>}
    {hit&&<><Note tone={st==="Genuine"?"ok":"urg"} icon={st==="Genuine"?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}><b>{w(st==="Genuine"?KIND[str(hit.docCode)]??st:st)}</b></Note>
-    <KV rows={[[w("Document"),[numberOf(hit),copy(hit)].filter(Boolean).join(" · ")],[w("Patient"),patient],[w("Amount"),hit.amountMinor===undefined?"—":f.money(hit.amountMinor,hit.currency)],
+    <KV rows={[[w("Document"),[numberOf(hit),copy(hit)].filter(Boolean).join(" · ")],[w(sale?"Counter sale":"Patient"),patient],[w("Amount"),hit.amountMinor===undefined?"—":f.money(hit.amountMinor,hit.currency)],
      [w("State"),st!=="Genuine"?w("Do not accept"):hit.recordState?w(STANDS[hit.recordState]??hit.recordState):"—"]]}/>
     {!!hit.alternatives?.length&&<Row><small>{w("Also found with this number")}</small>{hit.alternatives.map(a=><Btn key={str(a.lookup)} icon={<ShieldCheck aria-hidden="true"/>}
      label={w(NAME[str(a.docCode)]??"Document")+" "+str(a.documentNumber)} onClick={()=>void check(str(a.lookup)).then(e=>{if(e)toast.fail(e);})}/>)}</Row>}</>}

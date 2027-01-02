@@ -26,7 +26,7 @@ test("a certificate is refused with a sentence that says who does what",()=>{
 });
 test("the staff file certifies no date that is not known, and the own profile says so",()=>{
  const file=read("apps/web/components/hr/people/StaffFile.tsx");
- assert.match(file,/const letter=\(kind:"cert"\|"attest"\)=>noLetter\?p\.fail\(noLetter\):p\.openPreview/);
+ assert.match(file,/const refusal=\(kind:"cert"\|"attest"\)=>noLetter\?\?/);assert.match(file,/const letter=\(kind:"cert"\|"attest"\)=>refusal\(kind\)\?p\.fail\(refusal\(kind\)!\):p\.openPreview/);
  assert.equal(file.match(/disabled=\{!!noLetter\}/g).length,2);
  assert.match(file.slice(file.indexOf("function TabBody(")),/const noLetter=certificateRefusal\(s,/);assert.match(file,/leaveFigure\(x\.balance,/);
  const letters=file.split("\n").filter(l=>l.includes("fmtDate(s.hireDate"));

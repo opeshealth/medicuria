@@ -13,6 +13,7 @@ import {errorKey,translate} from "../../../lib/hr/i18n";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {exitInstead,reasonProblem,workWords} from "../../../lib/hr/people/staff-edit";
 import {InFrontDialog} from "../../dashboards/kit";
+import {PicksLeft} from "../../identity-and-access/PicksLeft";
 import {DwField} from "../dw/Dw";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
@@ -67,6 +68,7 @@ export function RemoveStaffRecord({staffId,name,number,onExit,onChanged}:{staffI
    {p&&!p.own&&groups.length===0&&p.request&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <p><b>{t("The deletion of this record was proposed on ","La suppression de cette fiche a été proposée le ")}{fmtDate(p.request.requestedAt.slice(0,10),lang)}.</b> {t("Reason: ","Motif : ")}{p.request.reason}</p>
     {p.canDecide?<>
+     <PicksLeft kind="staff" of={number} lang={lang}/>
      <DwField label={t("Note (needed to refuse)","Note (nécessaire pour refuser)")}><textarea rows={2} maxLength={300} value={note} onChange={e=>{setNote(e.target.value);setFailure(null);}}/></DwField>
      {failure&&<p className={styles.err} role="alert">{words(failure)}</p>}
      <div className="cx-row"><button type="button" className="button-danger b" disabled={busy} onClick={()=>decide(true)}><Check aria-hidden="true"/><span>{t("Approve and delete","Approuver et supprimer")}</span></button>
@@ -75,6 +77,7 @@ export function RemoveStaffRecord({staffId,name,number,onExit,onChanged}:{staffI
    </form>}
    {p&&!p.own&&groups.length===0&&!p.request&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();if(!noReason)remove();}}>
     <p>{t(`Delete the record of ${name} (${number})? It leaves every list. Its staff ID is not given to anybody else, and its sign-in, if it has one, is closed.`,`Supprimer la fiche de ${name} (${number}) ? Elle quitte toutes les listes. Son matricule n’est donné à personne d’autre et son accès, s’il existe, est fermé.`)}</p>
+    <PicksLeft kind="staff" of={number} lang={lang}/>
     <DwField required label={t("Reason (for example: duplicate of another record)","Motif (par exemple : doublon d’une autre fiche)")}><textarea rows={3} maxLength={500} value={reason} onChange={e=>{setReason(e.target.value);setFailure(null);}}/></DwField>
     {p.secondPersonRequired&&<p className="fnote">{t("This hospital asks for a second person: your request is a proposal that another person approves.","Cet hôpital demande une seconde personne : votre demande est une proposition qu’une autre personne approuve.")}</p>}
     {failure&&<p className={styles.err} role="alert">{words(failure)}</p>}

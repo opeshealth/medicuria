@@ -930,7 +930,7 @@ public class BillingPrintService {
    ZoneId zone=zoneOf.getOrDefault(a.facility(),ZoneOffset.UTC);LocalDate today=LocalDate.now(zone);
    List<Object> args=new ArrayList<>(List.of(today.toString(),today.toString(),zone.equals(ZoneOffset.UTC)?"UTC":zone.getId(),a.cell(),a.facility()));
    if(one)args.add(currency.strip());
-   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT i.invoice_number,ac.patient_ref::text AS patient_ref,i.currency,?::date AS as_of,"+
+   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT i.invoice_number,CASE WHEN ac.account_kind='COUNTER_SALE' THEN COALESCE(ac.customer_name,'"+CounterSaleService.NO_NAME+"') ELSE ac.patient_ref::text END AS patient_ref,i.currency,?::date AS as_of,"+
     "(?::date-(i.issued_at AT TIME ZONE ?::text)::date) AS days,(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS patient_due_minor,"+
     "(i.payer_allocated_minor-i.payer_settled_minor) AS insurer_due_minor,i.issued_at::text AS issued_at "+
     "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
@@ -1214,7 +1214,8 @@ public class BillingPrintService {
   }else{
    String cur=String.valueOf(record.get("currency")).trim(),patient=String.valueOf(record.get("patient_ref"));
    out.put("docCode",k.docCode());out.put("amountMinor",record.get("amount_minor"));out.put("currency",cur);out.put("minorDigits",digits(a,cur));
-   out.put("patientRef",patient);String name=patientName(a,patient);if(name!=null)out.put("patientName",name);
+   out.put("patientRef",patient);customer(a,out);out.remove("customerPhone");
+   String name=out.get("patientRef")==null?null:patientName(a,patient);if(name!=null)out.put("patientName",name);
    String state=recordState(a,k.sourceType(),source);if(state!=null)out.put("recordState",state);
   }
   out.put("documentNumber",String.valueOf(number));out.put("lookup",k.prefix()+"-"+number);
@@ -1279,6 +1280,7 @@ public class BillingPrintService {
   try{
    Map<String,Object> s=core.decode(String.valueOf(snap));
    if(s.get("patientRef")!=null)row.put("patientRef",String.valueOf(s.get("patientRef")));
+   if(s.get("customerName")!=null){row.put("accountKind",s.get("accountKind"));row.put("customerName",s.get("customerName"));}
    for(String k:new String[]{"amountMinor","totalMinor","patientDueMinor","statementTotalMinor","statementDueMinor","netPayableMinor","authorizedAmount"})
     if(s.get(k) instanceof Number){row.put("amountMinor",s.get(k));break;}
    if(s.get("currency")!=null)row.put("currency",String.valueOf(s.get("currency")).trim());
@@ -1324,6 +1326,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   */
  private Map<String,Object> store(Cmd c,OperationWorkflow.Actor a,String docCode,String sourceType,UUID sourceId,String locale,Map<String,Object> t,Map<String,Object> snapshot,
    Timestamp from,Timestamp until,int digits,String currency){
+  customer(a,snapshot);
   Long prior=core.jdbc.queryForObject("SELECT GREATEST(count(*)+(SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE ?='P11' AND cell_id=? AND facility_id=? AND entity_type='RECEIPT' AND entity_id=? AND action='PRINTED'),COALESCE(max(copy_no),0)) "+
    "FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND doc_code=? AND source_type=? AND source_id=?",   // the former cashier counter is carried over (V169)
    Long.class,docCode,a.cell(),a.facility(),sourceId,a.cell(),a.facility(),docCode,sourceType,sourceId);
@@ -1349,6 +1352,20 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   out.put("contentDigest",digest);out.put("verificationCode",vcode);out.put("pages",PrintRender.approxPages(docCode,snapshot));if(bi)out.put("bilingual",true);
   out.put("html",html);
   return out;
+ }
+
+ /**
+  * The paper of a pharmacy counter sale names the customer, or says "Counter sale / Vente au comptoir", and never a patient (V1900): the snapshot carries the
+  * sale and the customer in place of the patient reference.
+  */
+ private void customer(OperationWorkflow.Actor a,Map<String,Object> snapshot){
+  UUID ref=snapshot.get("patientRef")==null?null:uuidOrNull(String.valueOf(snapshot.get("patientRef")));
+  if(ref==null)return;
+  List<Map<String,Object>> sale=core.jdbc.queryForList("SELECT customer_name,customer_phone FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND patient_ref=? AND account_kind='COUNTER_SALE'",a.cell(),a.facility(),ref);
+  if(sale.isEmpty())return;
+  snapshot.remove("patientRef");snapshot.put("accountKind",CounterSaleService.KIND);snapshot.put("saleId",ref.toString());
+  Object name=sale.getFirst().get("customer_name"),phone=sale.getFirst().get("customer_phone");
+  snapshot.put("customerName",name==null?CounterSaleService.NO_NAME:name);if(phone!=null)snapshot.put("customerPhone",phone);
  }
 
  /** Documents drawn on the 80 mm receipt roll and on A5; a hospital changes either list in its M19 settings. Everything else is A4. */
@@ -1418,7 +1435,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    put("notOfficial","NOT OFFICIAL - receipt template not approved","NON OFFICIEL - modèle de reçu non approuvé");
    put("duplicate","DUPLICATE","DUPLICATA");put("issuer","Issuer","Émetteur");put("taxId","Tax identifier","Identifiant fiscal");put("series","Series","Série");
    put("invoiceNo","Invoice number","Numéro de facture");put("receiptNo","Receipt number","Numéro de reçu");put("issuedAt","Issued","Émise");put("status","Status","Statut");
-   put("patient","Patient reference","Référence patient");put("encounter","Encounter reference","Référence de la rencontre");
+   put("patient","Patient reference","Référence patient");put("customer","Customer","Client");put("encounter","Encounter reference","Référence de la rencontre");
    put("charges","Charges","Prestations");put("desc","Description","Désignation");put("qty","Quantity","Quantité");put("unit","Unit price","Prix unitaire");
    put("discount","Discount","Remise");put("taxCode","Tax code","Code de taxe");put("taxRate","Tax rate (bp)","Taux de taxe (pb)");put("net","Net","Net");put("tax","Tax","Taxe");
    put("subtotal","Subtotal","Sous-total");put("total","Total","Total");put("paid","Paid","Payé");put("payerAllocated","Allocated to payer","Imputé au payeur");
@@ -1679,7 +1696,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    switch(code){
     case "P10"->{
      kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"issuedAt",s.get("issuedAt"));kv(h,l,"status",s.get("status"));
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
      for(String k:new String[]{"desc","qty","unit","discount","taxCode","taxRate","net","tax"})h.append("<th>").append(l.apply(k)).append("</th>");
      h.append("</tr></thead><tbody>");
@@ -1700,7 +1717,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     }
     case "P11"->{
      h.append("<section><h2>").append(l.apply("transaction")).append("</h2>");
-     kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"confirmed",s.get("confirmedAt"));h.append("</section>");
+     kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));who(h,l,s);kv(h,l,"confirmed",s.get("confirmedAt"));h.append("</section>");
      if(!rows(s.get("lines")).isEmpty()){
       h.append("<section><table><thead><tr>");
       for(String k:new String[]{"desc","qty","unit","amount"})h.append("<th>").append(l.apply(k)).append("</th>");
@@ -1770,7 +1787,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      }
     }
     case "DOC-M19-04"->{
-     kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"account",s.get("accountId"));who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
      for(String k:new String[]{"desc","qty","unit","discount","taxCode","taxRate","net","tax","source","sourceRef","status"})h.append("<th>").append(l.apply(k)).append("</th>");
      h.append("</tr></thead><tbody>");
@@ -1782,12 +1799,12 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table>");kv(h,l,"net",money(s.get("netMinor"),dg,cur));kv(h,l,"tax",money(s.get("taxMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));h.append("</section>");
     }
     case "DOC-M19-05"->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
+     who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"balanceAfter",money(s.get("balanceAfterMinor"),dg,cur));
      kv(h,l,"reference",s.get("reference"));kv(h,l,"confirmed",s.get("confirmedAt"));kv(h,l,"cashier",s.get("cashierRef"));
     }
     case "DOC-M19-06","DOC-M19-08"->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
+     who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
      h.append("<section><h2>").append(l.apply("originalPayment")).append("</h2>");
      kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"tenderKind",s.get("tenderKind"));h.append("</section>");
      h.append("<section><h2>").append(l.apply(code)).append("</h2>");
@@ -1826,7 +1843,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</section>");
     }
     case "DOC-M19-10"->{
-     kv(h,l,"receiptNo",numbered("DEP",s.get("receiptNumber")));kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"receiptNo",numbered("DEP",s.get("receiptNumber")));kv(h,l,"account",s.get("accountId"));who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"reference",s.get("reference"));kv(h,l,"note",s.get("note"));
      kv(h,l,"confirmed",s.get("confirmedAt"));
      h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
@@ -1834,7 +1851,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     }
     case "DOC-M19-11","DOC-M19-12","DOC-M19-15","DOC-M19-16"->{
      if(Boolean.TRUE.equals(s.get("notFinal")))h.append("<p data-not-final=\"true\" style=\"border:2px solid #000;padding:4px;text-align:center;font-weight:bold\">").append(l.apply("notFinal")).append("</p>");
-     kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"account",s.get("accountId"));who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      kv(h,l,"ward",s.get("wardName"));kv(h,l,"admittedAt",s.get("admittedAt"));kv(h,l,"releasedAt",s.get("releasedAt"));
      h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
      for(String k:new String[]{"desc","qty","unit","discount","net","tax","status"})h.append("<th>").append(l.apply(k)).append("</th>");
@@ -1887,7 +1904,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"settledBy",s.get("paidBy"));kv(h,l,"issuedAt",s.get("paidAt"));h.append("</section>");
     }
       case "DOC-M19-17","DOC-M19-18","DOC-M20-01"->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"account",s.get("accountId"));
+     who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"account",s.get("accountId"));
      kv(h,l,"status",s.get("status"));kv(h,l,"limit",money(s.get("limitMinor"),dg,cur));kv(h,l,"validUntil",s.get("validUntil"));
      kv(h,l,"reason",s.get("basisRef"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"outstanding",money(s.get("outstandingDebtMinor"),dg,cur));
     }
@@ -1959,7 +1976,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table></section>");
     }
     case "DOC-M20-02","DOC-M20-03"->{
-     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"claim",s.get("claimRef"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"payer",s.get("payerRef"));kv(h,l,"claim",s.get("claimRef"));who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));kv(h,l,"status",s.get("status"));
      h.append("<section><h2>").append(l.apply("charges")).append("</h2><table><thead><tr>");
      for(String k:new String[]{"desc","qty","unit","net","tax"})h.append("<th>").append(l.apply(k)).append("</th>");
@@ -1969,7 +1986,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table></section>");
     }
     default->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     who(h,l,s);kv(h,l,"encounter",s.get("encounterRef"));
      // The words of the labels are already escaped by l, and kv escapes its value: a period in words is written here.
      h.append("<p><span>").append(l.apply("period")).append("</span>: <span>").append(s.get("periodFrom")==null&&s.get("periodUntil")==null?l.apply("wholeAccount")
       :(s.get("periodFrom")==null?l.apply("periodStart"):esc(s.get("periodFrom")))+" / "+(s.get("periodUntil")==null?l.apply("periodToday"):esc(s.get("periodUntil")))).append("</span></p>");
@@ -2033,6 +2050,11 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   static Object tenderShown(Map<String,Object> s){
    Object code=s.get("tenderCode"),kind=s.get("tenderKind");
    return code==null||kind==null||String.valueOf(code).matches("[A-Z][A-Z0-9_]*")?code:kind;
+  }
+  /** Whose paper it is: the patient, or the customer of a pharmacy counter sale. */
+  private static void who(StringBuilder h,java.util.function.Function<String,String> l,Map<String,Object> s){
+   if(s.get("customerName")==null)kv(h,l,"patient",s.get("patientRef"));
+   else kv(h,l,"customer",s.get("customerPhone")==null?s.get("customerName"):s.get("customerName")+" · "+s.get("customerPhone"));
   }
   private static void kv(StringBuilder h,java.util.function.Function<String,String> l,String k,Object v){
    if(v==null||"".equals(v))return;   // a figure that does not apply (change on a mobile money payment) is left out, never printed blank

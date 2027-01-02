@@ -2,6 +2,7 @@
 import {uuidV4} from "../../lib/uuid";
 import {useRef,useState} from "react";
 import {LogIn} from "lucide-react";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {caseIdOf,commandIdOf} from "../../lib/triage/waiting-arrivals.mjs";
 import ps from "../registry/patient-search.module.css";
@@ -15,7 +16,7 @@ const TEXT={
   signIn:"Votre session a pris fin. Reconnectez-vous.",refused:"L'arrivée a été refusée. Vérifiez la file de triage avant de réessayer.",failed:"Arrivée non confirmée. Réessayez.",
   missing:"Ce patient n'est pas accessible pour vous dans cet établissement. Vérifiez qu'il y est enregistré, puis réessayez."}
 } as const;
-type Result=""|"done"|"denied"|"signIn"|"refused"|"failed"|"missing";
+type Result=""|"done"|"denied"|"signIn"|"refused"|"failed"|"missing"|"deceased";
 
 /** `arrivalId`: the patient's ticket of today. The case then takes its id, so a second press anywhere names the same case. */
 export function RecordArrival({patientId,lang,onRecorded,arrivalId}:{patientId:string;arrivalId?:string;lang:"en"|"fr";onRecorded?:()=>void}){
@@ -31,12 +32,13 @@ export function RecordArrival({patientId,lang,onRecorded,arrivalId}:{patientId:s
    const r=await fetch("/api/clinical/triage/intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
     body:JSON.stringify({patientId,...ids.current})});
    if(r.status===200){setResult("done");onRecorded?.();}
+   else if(r.status===409&&((await r.json().catch(()=>null)) as {code?:string}|null)?.code==="patient_deceased")setResult("deceased");
    else setResult(r.status===401?"signIn":r.status===403?"denied":r.status===404?"missing":r.status===409||r.status===422?"refused":"failed");
   }catch{setResult("failed");}
   finally{sending.current=false;setBusy(false);}
  }
  return <div>
   {result!=="done"&&<button type="button" className={ps.primary} disabled={busy} onClick={()=>void record()}><LogIn size={20} aria-hidden="true"/>{busy?t.busy:t.record}</button>}
-  {result&&<p role={result==="done"?"status":"alert"}>{t[result]}</p>}
+  {result&&<p role={result==="done"?"status":"alert"}>{result==="deceased"?serverMessage("patient_deceased",lang):t[result]}</p>}
  </div>;
 }

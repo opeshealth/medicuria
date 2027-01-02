@@ -108,6 +108,6 @@ public final class PractitionerRegistryHttpHandler implements HttpHandler {
     ClinicalResponse.send(x,r.replayed()||m.group(4)!=null?200:201,"{\"id\":\""+r.id()+"\",\"replay\":"+r.replayed()+"}",rid);
    }catch(PractitionerRegistryJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
-  }catch(RuntimeException e){refuse(x,503,"unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"unavailable",rid);}
  }
 }

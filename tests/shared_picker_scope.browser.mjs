@@ -256,7 +256,7 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
  responseMode = "denied";
  let requests = await changePatient(patientAlpha);
  await completeRequests(requests, patientAlpha);
- await page.getByText("Your role cannot list encounters, or the patient is outside your care scope.", {exact: true}).waitFor();
+ await page.getByText("Your job does not open the list of visits, or this is not one of your patients.", {exact: true}).waitFor();
  assert.equal(await page.locator("#encounter option").count(), 1);
  assert.deepEqual(callbacks.at(-1), []);
  assert.equal(await detailText(patientBeta).count(), 0);
@@ -268,7 +268,7 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
   requests = await changePatient(patientBeta);
   await completeRequests(requests, patientBeta);
   assert.equal(callbacks.length, callbacksBeforeDenial + 1, "new denial publishes its own empty callback");
-  await page.getByText(status === 401 ? "Hospital sign-in required." : "Your role cannot list encounters, or the patient is outside your care scope.", {exact: true}).waitFor();
+  await page.getByText(status === 401 ? "Hospital sign-in required." : "Your job does not open the list of visits, or this is not one of your patients.", {exact: true}).waitFor();
   assert.equal(await page.locator("#encounter").isDisabled(), true);
   assert.equal(await page.locator("#encounter option").count(), 1);
   assert.deepEqual(callbacks.at(-1), []);

@@ -1,0 +1,277 @@
+{
+ "title": "Billing and cashier",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "billing-take-payment",
+   "name": "Take a payment",
+   "who": "Cashier",
+   "accept": "The cashier finds the patient, takes the money and the service is released.",
+   "pages": [
+    "/workforce/billing",
+    "/workforce/revenue",
+    "/workforce/revenue/billing",
+    "/workforce/billing/cashier-payment",
+    "/workforce/billing/payments/record"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx",
+    "apps/web/components/dashboards/cashier",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/PaymentClearance.java"
+   ],
+   "tests": [
+    "tests/cashier_one_row_per_patient.test.mjs",
+    "tests/cashier_one_payment_several_bills.test.mjs",
+    "tests/cashier_payment_counted_once.test.mjs",
+    "tests/cashier_patient_search.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/PaymentOverBillsPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/MoneySafetyPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/PaymentClearancePgTest.java"
+   ],
+   "left": [
+    "Mobile money and the bank are not connected: the cashier types the transaction number",
+    "Two ways of paying are possible for one bill only, not for several bills together"
+   ]
+  },
+  {
+   "id": "billing-receipts",
+   "name": "Find a payment and print its receipt",
+   "who": "Cashier",
+   "accept": "The cashier finds any payment and prints the receipt again as a copy.",
+   "pages": [
+    "/workforce/billing/payment-receipt",
+    "/workforce/billing/payments",
+    "/workforce/billing/payments/[paymentId]"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java"
+   ],
+   "tests": [
+    "tests/m19_stored_print.test.mjs",
+    "tests/billing_stored_copy_paper.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/BillingPrintPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-refund",
+   "name": "Refund or reverse a payment",
+   "who": "Cashier, supervisor",
+   "accept": "A refund is asked, approved by another person and paid out.",
+   "pages": [
+    "/workforce/billing/refund-and-reversal"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx",
+    "apps/web/components/billing-and-cashier/cx/Approvals.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/CorrectionRequestService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/CancelledServices.java"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/CorrectionRequestPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/CancelledServicesPgTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
+   ],
+   "left": [
+    "The refund of a paid ticket removed at reception is asked for by itself only when the bill was settled by checked payments alone; with an insurer, a deposit or an unchecked transfer a person asks for it from the list of cancelled services"
+   ]
+  },
+  {
+   "id": "billing-shift",
+   "name": "Open, count and close a shift",
+   "who": "Cashier, supervisor",
+   "accept": "The cashier counts the cash at the end and the difference is shown and explained.",
+   "pages": [
+    "/workforce/billing/cashier-shift-reconciliation"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/MyShift.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java"
+   ],
+   "tests": [
+    "tests/settings_cash_denominations.test.mjs",
+    "tests/cashier_new_hospital.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/BillingPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-accounts",
+   "name": "Follow the account of a patient",
+   "who": "Cashier, accountant",
+   "accept": "Staff see what a patient owes, paid and was given, in one account.",
+   "pages": [
+    "/workforce/billing/billing-account",
+    "/workforce/billing/charge-capture"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/BillingWorkbench.tsx",
+    "apps/web/components/billing-and-cashier/cx/Accounts.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/ChargeCaptureService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingService.java"
+   ],
+   "tests": [
+    "tests/m19_billing_frontend.test.mjs",
+    "tests/service_charges_to_cashier.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/BillingPgTest.java"
+   ],
+   "left": [
+    "An account keeps no kind of visit and a charge keeps no department, so lists and charts by these stay empty"
+   ]
+  },
+  {
+   "id": "billing-invoices",
+   "name": "Make and issue a bill",
+   "who": "Cashier, accountant",
+   "accept": "Staff check the charges, issue the bill and print it.",
+   "pages": [
+    "/workforce/billing/invoice-review-and-issue",
+    "/workforce/billing/invoices",
+    "/workforce/billing/invoices/record",
+    "/workforce/billing/invoices/[invoiceId]"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Accounts.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/InvoiceAdjustmentService.java"
+   ],
+   "tests": [
+    "tests/m19_billing_frontend.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/InvoiceAdjustmentPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-deposits",
+   "name": "Take a deposit and use it",
+   "who": "Cashier",
+   "accept": "A patient leaves a deposit and it is taken off the bill.",
+   "pages": [],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Deposits.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/DepositService.java"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/DepositPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-prices",
+   "name": "Set prices and the consultation fee",
+   "who": "Administrator, accountant",
+   "accept": "An administrator sets each price and the consultation fee without a programmer.",
+   "pages": [
+    "/workforce/billing/prices-and-billing-setup"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/PriceListPage.tsx",
+    "apps/web/components/billing-and-cashier/cx/Setup.tsx",
+    "apps/web/components/billing-and-cashier/cx/ConsultationFee.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/PriceListService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingConfigService.java"
+   ],
+   "tests": [
+    "tests/consultation_fee_setup.test.mjs",
+    "tests/connect_billing_settings.test.mjs",
+    "tests/print_lists_billing.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/PriceListPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/ConsultationFeePgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-books",
+   "name": "Keep the books and expenses",
+   "who": "Accountant",
+   "accept": "The accountant records expenses, locks a month and prints the statements.",
+   "pages": [],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Books.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/LedgerReportService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/SyscohadaStatements.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/ExpenseService.java",
+    "apps/web/components/billing-and-cashier/cx/FinanceHandOffs.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/StoresJournalImportService.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/StoresJournalImportWorker.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/LedgerReportPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/ExpensePgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/StoresJournalImportPgTest.java",
+    "tests/finance_handoffs_reach_a_screen.test.mjs"
+   ],
+   "left": [
+    "Closing the year and the tax return file are not built",
+    "The account for recoverable tax is fixed in the code (445, LedgerReportService.java), not a setting",
+    "The worker that sends billing messages to other systems is off unless the installation switches it on"
+   ]
+  },
+  {
+   "id": "billing-reports",
+   "name": "Read the billing reports",
+   "who": "Accountant, director",
+   "accept": "The director sees income, debts and refunds of a period and prints them.",
+   "pages": [],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Reports.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/LedgerReportService.java"
+   ],
+   "tests": [
+    "tests/print_lists_billing.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/LedgerReportPgTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-check-paper",
+   "name": "Check that a paper is genuine",
+   "who": "Cashier",
+   "accept": "Staff enter the code of a receipt and see whether it is genuine.",
+   "pages": [],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/CheckDocument.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/BillingPrintPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-discharge-clearance",
+   "name": "Clear a patient before leaving",
+   "who": "Cashier",
+   "accept": "The cashier clears the account and the ward may free the bed.",
+   "pages": [],
+   "files": [
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/DischargeClearance.java",
+    "apps/web/components/billing-and-cashier/DischargesWaiting.tsx"
+   ],
+   "tests": [
+    "tests/discharge_waits_for_cashier.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/DischargeClearancePgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "billing-counter-sale",
+   "name": "Sell at the counter without a visit",
+   "who": "Cashier, pharmacist",
+   "accept": "A person without a file buys and pays at the counter.",
+   "pages": [],
+   "files": [
+    "services/operations-core/src/main/java/org/medicuria/operations/billing/CounterSaleService.java"
+   ],
+   "tests": [
+    "tests/counter_sale_right_for_edited_jobs.test.mjs",
+    "services/operations-core/src/test/java/org/medicuria/operations/billing/CounterSalePgTest.java"
+   ],
+   "left": []
+  }
+ ]
+}

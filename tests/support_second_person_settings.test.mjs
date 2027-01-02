@@ -56,6 +56,15 @@ test("every way to send a vehicle asks one check, and the way out of an emergenc
   assert.ok(words.includes(code),name+" "+code);assert.ok(words.includes(code+"_reason")||words.includes("_reason"),name+" "+code+"_reason");}
 });
 
+test("one vehicle has one open trip: every door asks, the database holds it, and the board shows the trips of the pages",()=>{
+ const sql=read("services/operations-core/db/migration/V1994__m25_one_vehicle_one_open_trip.sql");
+ assert.match(sql,/BEFORE INSERT ON medicuria_operations\.transport_register_cases/);assert.match(sql,/BEFORE INSERT ON medicuria_operations\.transport_assignments/);
+ assert.match(read(J+"TransportRegisterService.java"),/if\(leaves\)TransportVehicleDeparture\.free\(/);assert.match(read(J+"OperationsDomainEffects.java"),/TransportVehicleDeparture\.free\(/);
+ assert.match(read(J+"OperationsErrors.java"),/"m25_vehicle_on_trip","vehicle_on_trip"/);
+ for(const f of ["apps/web/components/drawn-support/register/text.ts","apps/web/lib/operations/refusals.mjs","apps/workforce-mobile/src/stores/codes.ts"])assert.match(read(f),/vehicle_on_trip:/,f);
+ const board=read("apps/web/components/transport/TransportBoardPanel.tsx");assert.match(board,/data\?\.registerTrips\?\?\[\]/);assert.match(board,/"ARRIVED"/);
+});
+
 test("the maintenance calendar looks as far ahead as the hospital plans, on the web and on the phone",()=>{
  assert.match(read("apps/web/components/maintenance/MaintenancePanel.tsx"),/useMaintenanceChoice\("planner_horizon_days"\)/);
  const phone=read("apps/workforce-mobile/src/drawn/wire/supply/maintenance.ts");

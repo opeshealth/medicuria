@@ -7,6 +7,7 @@
  */
 import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
 import type {LabViewer} from "../lab-drawn-route";
+import {readLabSettings} from "../lab-drawn-bits";
 
 const LAB_ONLY:LabViewer={office:false,next:[]};
 const ViewerContext=createContext<LabViewer>(LAB_ONLY);
@@ -19,11 +20,17 @@ function readRights():Promise<string[]|null>{
   rightsRead=asked;void asked.then(()=>setTimeout(()=>{rightsRead=null;},1000));}
  return rightsRead;
 }
-/** The person's laboratory rights: may("lab:verify") is false only when the service said so; while unread the service decides. */
-export function useLabRights():(right:string)=>boolean{
- const [rights,setRights]=useState<string[]|null>(null);
+/** What a job the hospital picked opens (lab.validatorJobs): the validating steps, and no other laboratory step. */
+const VALIDATING=["lab:verify","lab:release"];
+/**
+ * The person's laboratory rights: may("lab:verify") is false only when the service said so; while unread the service decides.
+ * validating: asked by the screens that validate, release or attach an outside result; there the holder of a picked job is offered these steps too.
+ */
+export function useLabRights(validating=false):(right:string)=>boolean{
+ const [rights,setRights]=useState<string[]|null>(null),[picked,setPicked]=useState(false);
  useEffect(()=>{let live=true;void readRights().then(r=>{if(live)setRights(r);});return()=>{live=false;};},[]);
- return right=>!rights||rights.includes(right);
+ useEffect(()=>{if(!validating)return;let live=true;void readLabSettings().then(r=>{if(live)setPicked(r?.readerIsPickedValidator===true);});return()=>{live=false;};},[validating]);
+ return right=>!rights||rights.includes(right)||picked&&VALIDATING.includes(right);
 }
 /**
  * May this person create or cancel a laboratory request (lab:order)? null while it is read. Unread afterwards: the laboratory, which normally

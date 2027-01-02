@@ -51,8 +51,9 @@ const facility="Hôpital \"Exemple\" <Douala> & annexe";
 const find=(rows,key,breakdown="")=>rows.find(r=>r.indicatorKey===key&&r.breakdown===breakdown);
 
 // ---------- areas ----------
-test("the registry maps sixteen endpoint areas to their service and one upstream path each",()=>{
- assert.equal(Object.keys(areas.ENDPOINT_AREAS).length,16);
+test("the registry maps seventeen endpoint areas to their service and one upstream path each",()=>{
+ assert.equal(Object.keys(areas.ENDPOINT_AREAS).length,17);
+ assert.equal(areas.upstreamPath("staff"),"/api/v1/hr/statistics/staff");
  assert.equal(areas.upstreamPath("inpatient"),"/api/v1/clinical/statistics/inpatient");
  assert.equal(areas.upstreamPath("quality"),"/api/v1/clinical/statistics/quality");
  assert.equal(areas.upstreamPath("blood"),"/api/v1/operations/statistics/blood");
@@ -180,10 +181,10 @@ test("a percentage carries its sign, an amount its currency, and French uses a d
  const rows=table.flatRows(sample(),facility,"en");
  assert.equal(table.displayValue(find(rows,"inpatient.bed_occupancy"),"en"),"72.5%");
  assert.equal(table.displayValue(find(rows,"inpatient.bed_occupancy"),"fr"),"72,5 %");
- assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"en"),"1,250");
- assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"fr"),"1 250");
- assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"en"),"1,500,000.50 XAF");
- assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"fr"),"1 500 000,50 XAF");
+ assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"en"),"1\u202f250");
+ assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"fr"),"1\u202f250");
+ assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"en"),"1\u202f500\u202f000.50 XAF");
+ assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"fr"),"1\u202f500\u202f000,50 XAF");
 });
 
 test("agreement finds a changed figure, a changed status, a missing row and an extra row",()=>{
@@ -384,7 +385,7 @@ test("the RMA shows figures where they were recorded and a status label, never z
  assert.equal(out.title,"Monthly activity report");
  assert.equal(out.official,false);
  const row=id=>out.sections[0].rows.find(r=>r.id===id);
- assert.deepEqual(row("adm").cells.map(c=>[c.value,c.raw,c.status]),[["1,250","1250","OBSERVED"],["12","12","OBSERVED"],["Missing","","MISSING"]]);
+ assert.deepEqual(row("adm").cells.map(c=>[c.value,c.raw,c.status]),[["1\u202f250","1250","OBSERVED"],["12","12","OBSERVED"],["Missing","","MISSING"]]);
  assert.deepEqual(row("adm").cells.map(c=>c.columnId),["total","med_f","sur"]);
  assert.deepEqual(row("deaths").cells.map(c=>[c.value,c.status]),[["0","OBSERVED"]]);
  assert.deepEqual(row("transfers").cells.map(c=>[c.value,c.status]),[["Not captured","NOT_CAPTURED"]]);
@@ -487,10 +488,10 @@ test("the files hold the words of the screen for status and note, in the languag
  assert.equal(table.noteWords("PARTIAL_WARDS","fr"),"Partiel : des unités n'ont pas encore transmis leurs totaux");
  assert.equal(table.noteWords("NEEDS_HOSPITAL_DEFINITION","en"),"Needs a list or rule approved by the hospital");
  // French figures: groups of thousands and the percent sign are held to the number by a no-break space, so a figure never breaks across lines.
- assert.equal(table.displayValue({status:"OBSERVED",value:"12345.5",unit:"COUNT",dims:{}},"fr"),"12 345,5");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"12345.5",unit:"COUNT",dims:{}},"fr"),"12\u202f345,5");
  assert.equal(table.displayValue({status:"OBSERVED",value:"72.5",unit:"PERCENT",dims:{}},"fr"),"72,5 %");
- assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"fr"),"1 500 XAF");
- assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"en"),"1,500 XAF");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"fr"),"1\u202f500 XAF");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"en"),"1\u202f500 XAF");
  // A file without a language is English; words that are no known label are kept as they are.
  assert.deepEqual(table.tableCells(rows),table.tableCells(rows,"en"));
  assert.equal(table.noteCode("Something a service wrote"),"Something a service wrote");
@@ -556,4 +557,38 @@ test("agreementReport: a source that is not given is named as skipped, and nothi
 test("a waiting time says its unit",()=>{
  const row={status:"OBSERVED",value:"21.5",unit:"MINUTES",dims:{}};
  assert.equal(table.displayValue(row,"en"),"21.5 min");assert.equal(table.displayValue(row,"fr"),"21,5 min");
+});
+
+// ---------- the draft layout reads figures that exist ----------
+test("every row of the monthly activity layout reads an indicator its service gives, or says by name that it is not captured",()=>{
+ const S="services/",src={clinical:["OutpatientArea","TriageArea","InpatientArea","MortalityArea","MaternityArea","LaboratoryArea","ImagingArea","ClinicalQualityArea"].map(n=>S+"clinical-core/src/main/java/org/medicuria/statistics/"+n+".java"),
+  other:[S+"operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",S+"pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",S+"programmes-core/src/main/java/org/medicuria/programmes/ProgrammeStatistics.java",
+   S+"referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java",S+"scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStatistics.java",S+"specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStatistics.java",S+"hr-payroll-core/src/main/java/org/medicuria/hr/StaffStatistics.java"]};
+ const java=[...src.clinical,...src.other].map(f=>readFileSync(new URL("../"+f,import.meta.url),"utf8")).join("\n");
+ // Keys are written whole, or after a prefix constant (P+"dispensing_events", A+"booked"); the waiting times are a name and its four endings.
+ const known=new Set([...java.matchAll(/"([a-z]+\.[a-z][a-z0-9_]*)"/g)].map(m=>m[1]));
+ for(const [,area,k] of java.matchAll(/\b([PA])\+"([a-z][a-z0-9_]*)"/g))known.add((area==="P"?"pharmacy.":"appointments.")+k);
+ if(known.has("triage.emergency_wait")&&/_median_minutes"/.test(java))known.add("triage.emergency_wait_median_minutes");
+ const lost=draft.sections.flatMap(s=>s.rows).filter(r=>r.source&&!known.has(r.source.indicator)).map(r=>r.id+" -> "+r.source.indicator);
+ assert.deepEqual(lost,[]);
+});
+test("amounts of the activity report are in the currency of the hospital's setting; no layout names one",()=>{
+ const first=JSON.parse(read("lib/statistics/rma-template.draft-0.1.json"));
+ for(const t of [draft,first])assert.doesNotMatch(JSON.stringify(t),/\b(XAF|XOF|EUR|USD|FCFA)\b/);
+ const finance=(...codes)=>({finance:{area:"finance",indicators:[{key:"finance.invoiced_amount",unit:"AMOUNT"}],notCaptured:[],quality:[],
+  rows:codes.map((currency,i)=>({indicator:"finance.invoiced_amount",breakdown:{currency},value:String(1000+i),status:"OBSERVED"}))}});
+ const billed=(responses,currency,lang="en")=>rma.buildRma(draft,responses,lang,currency).sections.flatMap(s=>s.rows).find(r=>r.id==="fin_billed");
+ // Two currencies in use: the setting decides. One alone: the figures decide, so a stored report survives a change of the setting.
+ assert.deepEqual([billed(finance("XTS","XXX"),"XXX").label,billed(finance("XTS","XXX"),"XXX").cells[0].raw],["Amount billed (XXX)","1001"]);
+ assert.deepEqual([billed(finance("XTS"),"XXX","fr").label,billed(finance("XTS"),"XXX").cells[0].raw],["Montant facturé (XTS)","1000"]);
+ // Not known: no code is guessed, the figure is missing and the label stays clean.
+ const none=billed(finance("XTS","XXX"),null);
+ assert.equal(none.label,"Amount billed");assert.equal(none.cells[0].status,"MISSING");
+ for(const f of ["PrepareReport.tsx","ReportView.tsx"])assert.match(read("components/statistics/"+f),/facilityCurrencyCode\(\)[\s\S]*rmaDocument\(rows,lang,[a-z]+\.layout,currency\)/);
+});
+test("a report prepared on the first draft is still drawn on it, and the new draft loses none of its rows",()=>{
+ const first=JSON.parse(read("lib/statistics/rma-template.draft-0.1.json")),ids=t=>t.sections.flatMap(s=>s.rows.map(r=>r.id));
+ assert.equal(rma.validateTemplate(first).ok,true);assert.equal(first.key,draft.key);assert.equal(first.version,"0.1");assert.notEqual(draft.version,first.version);
+ assert.deepEqual(ids(first).filter(x=>!ids(draft).includes(x)),[]);
+ assert.match(read("components/statistics/ReportView.tsx"),/reportLayout\(x,[^)]*draftOf\(x\)\)/);assert.match(read("components/statistics/documents.ts"),/version===draftFirst\.version\?draftFirst/);
 });

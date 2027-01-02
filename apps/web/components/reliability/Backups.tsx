@@ -1,6 +1,6 @@
 "use client";
 /** Backups and the checks that prove one can be restored. */
-import {MousePointerClick,RefreshCw,Search,ShieldCheck,DatabaseBackup,ListChecks} from "lucide-react";
+import {MousePointerClick,Printer,RefreshCw,Search,ShieldCheck,DatabaseBackup,ListChecks} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
@@ -8,6 +8,7 @@ import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 import {partWord} from "./state-words";
 import {BackupRuns} from "./BackupRuns";
+import {printBackups} from "./print-backups";
 import {Destinations} from "./Destinations";
 
 type Bk={id:string;kind:string;snapshotId:string;walStart:number;walEnd:number;sizeBytes:number;digest:string;keyRef:string;retentionUntil:string;status:string;version:number;expired:boolean;finishedAt:string;objectRefs:string[];
@@ -37,6 +38,7 @@ function Body(){
   setBusy(false);
   if(r.ok){setMsg(t("bk.verified"));list.reload();detail.reload();fulls.reload();}else setFail(r);
  };
+ const print=async()=>{setBusy(true);setFail(null);const f=await printBackups(lang,{kind,status});setBusy(false);if(f)setFail(f);};
  const walWhy=!base||!/^[0-9]{1,18}$/.test(target)?t("disabled.input"):null;
  const walCheck=async()=>{
   setBusy(true);setFail(null);setCont(null);
@@ -51,7 +53,9 @@ function Body(){
     <Field id="bk-k" label={t("bk.filterKind")}><select id="bk-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["FULL","INCREMENTAL","WAL_ARCHIVE"].map(x=><option key={x} value={x}>{enumLabel(lang,"kind",x)}</option>)}</select></Field>
     <Field id="bk-s" label={t("bk.filterStatus")}><select id="bk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["RECORDED","VERIFIED","VERIFICATION_FAILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"bk",x)}</option>)}</select></Field>
     <button type="button" className="button-secondary" onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
+    <button type="button" className="button-secondary" aria-haspopup="dialog" disabled={busy||!list.data?.total} onClick={()=>void print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la liste":"Print list"}</button>
    </div>
+   {!sel&&<ActionError failure={fail} onReload={list.reload}/>}
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="bk.none" hint={false}/>:<>
     <div className={styles.tableWrap}><table className={styles.table}>

@@ -17,32 +17,32 @@ const price={priceId:"p",chargeCode:"IMG-101",description:"Skull X-ray",descript
 test("examinations: by type, both names, price in the currency of the heading",()=>{
  const s=every(L.examSheet("en",f,exams,[price],XAF));
  assert.deepEqual(s.sections.map(x=>x.title),["X-ray","Ultrasound","Other examinations"]);
- assert.deepEqual(heads(s),["Examination","Name in French","Price (XAF)"]);
- assert.deepEqual(rows(s),[["Ankle",null,null],["Skull","Crâne","15,000"],["Abdomen","Écho abdominale",null],["Special","Spécial",null]]);
+ assert.deepEqual(heads(s),["Code","Examination","Name in French","Price (XAF)"]);
+ assert.deepEqual(rows(s),[["IMG-3","Ankle",null,"No price"],["IMG-1","Skull","Crâne","15\u202f000"],["IMG-2","Abdomen","Écho abdominale","No price"],["IMG-4","Special","Spécial","No price"]]);
  assert.equal(fact(s,"Number of examinations"),"4");assert.equal(fact(s,"State on"),"24/12/2026");
 });
 test("examinations in French; prices refused leaves the column out and says so",()=>{
  const s=every(L.examSheet("fr",f,exams,null,null));
  assert.deepEqual(s.sections.map(x=>x.title),["Radiographie","Échographie","Autres examens"]);
- assert.deepEqual(rows(s)[0],["Ankle",null]);assert.equal(s.cols.length,2);assert.match(s.notes[0],/prix/);
+ assert.deepEqual(rows(s)[0],["IMG-3","Ankle",null]);assert.equal(s.cols.length,3);assert.match(s.notes[0],/prix/);
 });
 test("an amount is never printed when the currency's decimals are not known",()=>{
- assert.equal(L.amount("en",15000,"XAF",[]),null);assert.equal(L.amount("en",15000,"XAF",XAF),"15,000");
- assert.equal(L.amount("fr",15000,"XAF",XAF),"15\u00a0000");assert.equal(L.amount("en",1250,"USD",[{code:"USD",minor_digits:2,status:"ACTIVE"}]),"12.50");
+ assert.equal(L.amount("en",15000,"XAF",[]),null);assert.equal(L.amount("en",15000,"XAF",XAF),"15\u202f000");
+ assert.equal(L.amount("fr",15000,"XAF",XAF),"15\u202f000");assert.equal(L.amount("en",1250,"USD",[{code:"USD",minor_digits:2,status:"ACTIVE"}]),"12.50");
 });
 test("price list: alphabetical, tax only when there is one, two currencies are written out",()=>{
  const second={...price,chargeCode:"IMG-102",description:"Abdomen",descriptionFr:"Abdomen",unitPriceMinor:9000};
  const s=every(L.imagingPriceSheet("fr",f,[price,second],XAF));
- assert.deepEqual(rows(s),[["IMG-102","Abdomen","9\u00a0000","01/12/2026"],["IMG-101","Radiographie du crâne","15\u00a0000","01/12/2026"]]);
+ assert.deepEqual(rows(s),[["IMG-102","Abdomen","9\u202f000","01/12/2026"],["IMG-101","Radiographie du crâne","15\u202f000","01/12/2026"]]);
  const t=every(L.imagingPriceSheet("en",f,[{...price,taxRateBp:1925},{...second,currency:"USD"}],[...XAF,{code:"USD",minor_digits:2,status:"ACTIVE"}]));
- assert.deepEqual(heads(t),["Code","Examination","Price","Tax","In force since"]);assert.deepEqual(rows(t)[1].slice(2,4),["15,000 XAF","19.25 %"]);
+ assert.deepEqual(heads(t),["Code","Examination","Price","Tax","In force since"]);assert.deepEqual(rows(t)[1].slice(2,4),["15\u202f000 XAF","19.25 %"]);
 });
 test("machines: by room, state in words, late service named, the 200 limit is said",()=>{
  const m={machineId:"x",code:"X1",name:"DR 1",room:"Room 1",modalityCode:"DX",model:null,serialNumber:"S9",aeTitle:null,stateCode:"IN_SERVICE",nextServiceDate:"2026-12-23",version:1};
  const s=every(L.machineSheet("en",f,[{...m,name:"Echo",room:"Room 2",modalityCode:"US",stateCode:"OUT_OF_SERVICE",nextServiceDate:null},m]));
  assert.deepEqual(s.sections.map(x=>x.title),["Room 1","Room 2"]);
- assert.deepEqual(rows(s)[0],["DR 1","X-ray",null,"S9","23/12/2026 (overdue)","In service"]);assert.deepEqual(rows(s)[1].slice(4),[null,"Out of service"]);assert.deepEqual(s.notes,[]);
- assert.equal(L.machineSheet("fr",f,Array(200).fill(m)).notes.length,1);assert.equal(rows(L.machineSheet("fr",f,[m]))[0][5],"En service");
+ assert.deepEqual(rows(s)[0],["DR 1","X-ray",null,"S9","23/12/2026 (overdue)","In service"]);assert.deepEqual(rows(s)[1].slice(4),[null,"Out of service"]);assert.deepEqual(s.alerts,[]);
+ assert.equal(L.machineSheet("fr",f,Array(200).fill(m)).alerts.length,1);assert.equal(rows(L.machineSheet("fr",f,[m]))[0][5],"En service");
 });
 test("safety questions: only the version in force",()=>{
  const q=(status,content,configKey="DX")=>({configId:"c",configKind:"SCREENING_PROTOCOL",configKey,version:1,status,content});
@@ -100,4 +100,7 @@ test("implants of a month of the hospital's calendar, corrected lines left out",
  const kept=L.implantsOf([i({implantId:"1"}),i({implantId:"2",corrected:true}),i({implantId:"3",recordedAt:"2026-11-30T23:30:00Z"}),i({implantId:"4",recordedAt:"2026-12-31T23:30:00Z"})],"2026-12",f);
  assert.deepEqual(kept.map(x=>x.implantId),["1","3"]);
  const s=every(L.implantSheet("fr",f,"2026-12",kept,list,null));assert.equal(rows(s)[0][0],"01/12/2026");assert.equal(fact(s,"Mois"),"décembre 2026");assert.equal(s.notes.length,1);
+});
+test("a price that cannot be written is not called missing",()=>{
+ const s=JSON.stringify(L.imagingPriceSheet("en",f,[price],[]));assert.match(s,/Price not read/);assert.doesNotMatch(s,/No price/);
 });

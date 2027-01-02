@@ -26,9 +26,9 @@ export function DayDoseBoxes({id,lang,one,values,onChange,problem,times}:{id:str
  return <fieldset className={styles.boxes} data-day-doses="" aria-describedby={id+"-hint"}>
   <legend>{t.legend(one)}</legend>
   <div className={styles.row}>{t.times.map((name,i)=><label key={name} htmlFor={id+"-"+i}>{name}
-   <input id={id+"-"+i} type="text" inputMode="decimal" autoComplete="off" maxLength={4} value={values[i]??""} aria-invalid={problem==="uneven"||problem==="invalid"||undefined}
+   <input id={id+"-"+i} type="text" inputMode="decimal" autoComplete="off" maxLength={4} value={values[i]??""} aria-invalid={problem==="uneven"||problem==="invalid"||undefined} aria-describedby={said?id+"-said":undefined}
     onChange={e=>onChange(values.map((v,k)=>k===i?e.target.value:v))}/></label>)}</div>
   <p id={id+"-hint"} className={styles.note}>{t.hint}</p>
-  {said&&<span className={"field-error "+styles.err} role="alert">{said}</span>}
+  {said&&<span id={id+"-said"} className={"field-error "+styles.err} role="alert">{said}</span>}
  </fieldset>;
 }

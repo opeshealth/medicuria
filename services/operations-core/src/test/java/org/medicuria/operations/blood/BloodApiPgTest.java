@@ -203,6 +203,11 @@ final class BloodApiPgTest {
   assertEquals(11L,audits(unit));
   var outbox=admin().queryForObject("SELECT string_agg(payload::text,' ') FROM medicuria_operations.blood_outbox WHERE unit_id=?",String.class,unit);
   assertFalse(outbox.contains(patient.toString()),"no patient reference in the outbox");
+  // A reaction seen after the bag was finished waits on the doctor's list like the others, until it is reviewed.
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",11),"reaction",Map.of("category","DELAYED_HAEMOLYTIC","severity","NON_SEVERE","onsetAt",Instant.now().minusSeconds(30).toString(),"transfusionStopped",false)),200,null);
+  as(physician,fac,PH);
+  mvc.perform(get("/api/v1/operations/M15/open-reactions")).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.unitId=='"+id+"')].category").value("DELAYED_HAEMOLYTIC"));
+  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",12),"review",Map.of("imputability","POSSIBLE")),200,null);
   roster(auditor,otherFac,"m15:read");as(auditor,otherFac,"m15:read");
   mvc.perform(get(U+"/"+id)).andExpect(status().isNotFound());
   var rt=new JdbcTemplate(runtime());

@@ -1,0 +1,125 @@
+{
+ "title": "Observations and vital signs",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "vitals-record",
+   "name": "Record vital signs",
+   "who": "Nurse",
+   "accept": "The nurse records all signs of a patient with one save and sees what is worrying.",
+   "pages": [
+    "/workforce/observations-team",
+    "/workforce/observations/observation-capture"
+   ],
+   "files": [
+    "apps/web/components/nursing/NurseVitalsRecord.tsx",
+    "apps/web/components/observations/ObservationCapture.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/VitalSignsSet.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/observation/ObservationAdmissionGuard.java"
+   ],
+   "tests": [
+    "tests/vital_signs_one_command.test.mjs",
+    "tests/launch_t1_impossible_vitals.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "vitals-device",
+   "name": "Take a reading from a device",
+   "who": "Nurse",
+   "accept": "A monitor sends its readings and a nurse accepts them.",
+   "pages": [],
+   "files": [
+    "apps/web/components/observations/ObservationGovernance.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/it/java/org/medicuria/observation/ObservationDeviceVerificationPgIntegrationTest.java"
+   ],
+   "left": [
+    "No bedside page or connection sends a device reading: every value is typed"
+   ]
+  },
+  {
+   "id": "vitals-verify",
+   "name": "Check readings that are held",
+   "who": "Nurse in charge",
+   "accept": "A second person accepts or refuses a held reading.",
+   "pages": [
+    "/workforce/observations/observation-verification-queue",
+    "/workforce/observations/observation-verification",
+    "/workforce/records/observations-to-verify"
+   ],
+   "files": [
+    "apps/web/components/observations/ObservationGovernance.tsx",
+    "apps/web/components/records/RecordsScreen.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java"
+   ],
+   "tests": [
+    "tests/m06_governance_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/observation/ObservationGovernancePgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "vitals-trend",
+   "name": "See how the signs change",
+   "who": "Nurse, doctor",
+   "accept": "Staff see the earlier signs of a patient as a curve and a table.",
+   "pages": [
+    "/workforce/observations/longitudinal-measurements"
+   ],
+   "files": [
+    "apps/web/components/observations/VitalsTrendChart.tsx",
+    "apps/web/components/observations/ObservationWorkspace.tsx"
+   ],
+   "tests": [
+    "tests/m06_vitals_trend.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "vitals-correct",
+   "name": "Correct a wrong reading",
+   "who": "Nurse",
+   "accept": "The nurse corrects a reading with a reason and the first value stays readable.",
+   "pages": [
+    "/workforce/observations/observation-correction",
+    "/workforce/records/observation-correction"
+   ],
+   "files": [
+    "apps/web/components/observations/ObservationLifecycle.tsx",
+    "apps/web/components/records/RecordsScreen.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/observation/ObservationReentryService.java"
+   ],
+   "tests": [
+    "tests/m06_lifecycle_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/observation/ObservationReentryPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "vitals-alerts",
+   "name": "Be warned of a dangerous value",
+   "who": "Nurse, doctor",
+   "accept": "A dangerous value is shown at once and somebody confirms having seen it.",
+   "pages": [],
+   "files": [
+    "apps/web/components/observations/ObservationGovernance.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/observation/ObservationAlertJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/observation/StandardVitalLimits.java",
+    "services/clinical-core/src/main/java/org/medicuria/observation/CriticalAlertRelay.java"
+   ],
+   "tests": [
+    "tests/m06_governance_web.test.mjs",
+    "services/clinical-core/src/test/java/org/medicuria/observation/StandardVitalLimitsTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/observation/ObservationGovernancePgIntegrationTest.java"
+   ],
+   "left": [
+    "No alert is raised until somebody has sent and approved the limits: the standard limits are only offered (StandardVitalLimits.java)"
+   ]
+  }
+ ]
+}

@@ -59,7 +59,7 @@ final class AskerNotice {
   String code=currency.toString().trim();
   List<Integer> digits=core.jdbc.queryForList("SELECT minor_digits FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=?",Integer.class,a.cell(),a.facility(),code);
   if(digits.isEmpty())return null;
-  return String.format("fr".equals(loc)?Locale.FRENCH:Locale.ENGLISH,"%,."+digits.getFirst()+"f",BigDecimal.valueOf(n.longValue(),digits.getFirst()))
+  return String.format("fr".equals(loc)?Locale.FRENCH:Locale.ENGLISH,"%,."+digits.getFirst()+"f",BigDecimal.valueOf(n.longValue(),digits.getFirst())).replace("fr".equals(loc)?'\u00a0':',','\u202f')
    +" "+BillingConfigService.currencyNames(core,a,loc).getOrDefault(code,code);
  }
 }

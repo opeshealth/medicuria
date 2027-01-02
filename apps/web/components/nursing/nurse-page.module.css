@@ -20,8 +20,8 @@
 .listCard>h2:has(>svg){display:flex;align-items:center;gap:10px}
 .listCard>small{display:block;font-size:13px;color:var(--muted);margin:0 0 0}
 .bar{display:flex;gap:12px;align-items:center;padding:4px 0 8px}
-.search{flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);font-size:13px;font-weight:700}
-.search:focus-within{outline:2px solid var(--navy)}
+.search{flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:13px;font-weight:700}
+.search:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .search svg{width:15px;height:15px;flex:none}
 .search.search input{border:0;outline:0;min-height:var(--control-height);width:100%;padding:0;font:inherit;font-size:14px;font-weight:400;background:none;color:var(--text)}
 .count{margin-left:auto;font-size:13px;color:var(--text)}

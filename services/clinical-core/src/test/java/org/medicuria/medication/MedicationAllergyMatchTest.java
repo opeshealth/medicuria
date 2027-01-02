@@ -28,6 +28,13 @@ class MedicationAllergyMatchTest {
   assertEquals("SAME_NAME",match("Paracétamol 500 mg comprimé","Paracetamol"));
   assertEquals("SAME_NAME",match("Phenobarbital 100 mg tablet","phénobarbital"));
  }
+ @Test void aUsualMisspellingInFreeWordsIsFound(){
+  assertEquals("SAME_NAME",match("Amoxicillin 500 mg capsule","allergic to amoxicilin"));
+  assertEquals("SAME_NAME",match("Erythromycine 500 mg","Eritromicine"));
+  assertEquals("SAME_NAME",match("Sulfadoxine-pyrimethamine","sulphadoxin"));
+  assertEquals("",match("Paracetamol 500 mg tablet","the red tablets"));
+  assertEquals("",match("Prednisolone 5 mg","Prednisone"));
+ }
  @Test void theSameFamilyIsFound(){
   assertEquals("SAME_FAMILY:BETA_LACTAM",match("Amoxicillin 500 mg","Penicillin"));
   assertEquals("SAME_FAMILY:BETA_LACTAM",match("Ceftriaxone 1 g injection","Pénicilline"));

@@ -241,10 +241,13 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const chartReady=phase==="ready"&&opened.current===visit.patient+"/"+visit.encounter;
  // The drawn consultation page (2-doctor.html) opens first; "Full record" and "Step view" switch it. Another patient or visit starts on it again.
  const consulting=screen==="M05-S01"&&chartReady;
+ /** The visit is being opened. Its chart and note are asked for at the same moment, out of sight: the server decides each read by itself, and nothing is
+  * shown before the visit itself is confirmed. A refusal, or another person signing in, takes them away. */
+ const opening=phase==="loading"&&uuid.test(visit.patient)&&uuid.test(visit.encounter);
  const [view,setView]=useState<ConsultView>("one"),[triageRead,setTriageRead]=useState<TriageRead|null>(null),[noteStop,setNoteStop]=useState<""|"kept"|"signed"|"right">("");
  const unsent=useRef<string[]>([]),[gateUnsent,setGateUnsent]=useState<string[]>([]),onUnsent=useCallback((names:string[])=>{unsent.current=names;},[]);
  useEffect(()=>{setView("one");setTriageRead(null);setNoteStop("");unsent.current=[];},[visit.patient,visit.encounter]);
- const note=useVisitNote(visit.patient,visit.encounter,consulting);
+ const note=useVisitNote(visit.patient,visit.encounter,consulting||(opening&&screen==="M05-S01"));
  /** true when nothing the doctor wrote is still unsaved: the consultation is never finished or paused over a note that did not arrive. */
  const noteKept=async()=>await note.flush()||!note.current().dirty;
  const [signNote,setSignNote]=useState(true),[onlyMine,setOnlyMine]=useState(false);
@@ -257,6 +260,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const router=useRouter();
  const who=usePatientIdentities(visit.patient?[visit.patient]:[]);
  const patientName=patientLabel(who[visit.patient],lang);
+ // The death mark comes with the name. Nothing is said while it is read; a name that could not be read leaves it undefined, and the note then reads it itself.
+ const deceased=who[visit.patient]?.loading?false:who[visit.patient]?.deceased;
  const [finish,setFinish]=useState<Finish>("idle");
  const [gateOpen,setGateOpen]=useState(false),[gateNoTests,setGateNoTests]=useState(false),[gateRetry,setGateRetry]=useState(0),[gateWarn,setGateWarn]=useState<FinishWarning[]>([]),[warnRead,setWarnRead]=useState(false);
  /** "Sign and finish" was pressed and the record is being checked: the list of points opens only when one of them needs the doctor. */
@@ -483,9 +488,9 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    </section>}
   {listing&&<ConsultationsPage lang={lang} own={own.own} ownMore={own.more} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
   {/* Changing patient and going back to the queue sit in the full record; that a patient has died is said on every view. */}
-  {consulting&&view!=="record"&&<DeceasedNote patient={visit.patient} lang={lang}/>}
+  {consulting&&view!=="record"&&<DeceasedNote patient={visit.patient} lang={lang} known={deceased}/>}
   {consult?.busy&&<StateMessage kind="loading" message={t.loading}/>}
-  {seeded&&!consult?.busy&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&!(consulting&&view!=="record")&&<PatientContextBar idPrefix="cw" lang={lang} disabled={stateBusy} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
+  {seeded&&!consult?.busy&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&!(consulting&&view!=="record")&&<PatientContextBar idPrefix="cw" lang={lang} disabled={stateBusy} compact={screen==="M05-S01"} deceased={deceased} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit auto={consult?.patient===visit.patient&&consult.fresh} patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
   {uuid.test(visit.patient)&&(phase==="ready"||phase==="denied"||phase==="unavailable")&&<CareConsentNotice patientId={visit.patient} lang={lang} source="CONSULTATION" onStop={setConsentStops} onSaved={again}/>}
@@ -502,14 +507,16 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
    {/* Hidden, never taken away, while Consult starts the visit: taking the busy panel away says "not busy", which brings it back, without end. */}
    {stage==="PLANNED"&&<div hidden={consult?.patient===visit.patient&&stateBusy}><EncounterStatePanel embedded initialContext={visit} onBusyChange={setStateBusy} onCommandComplete={again}/></div>}
+  </>}
+  {(chartReady||opening)&&<div hidden={!chartReady} style={{minWidth:0}}>
    <ConsultationOverview key={visit.patient+"/"+visit.encounter} patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}
-    visitStage={stage||undefined}
+    visitStage={chartReady&&stage||undefined}
     // On the patient page the visit's other ways in sit in the one action row, and finishing the consultation ends it (owner design 2026-12-12).
     extraActions={screen==="M05-S01"?<>
      <li className="cvw-step"><CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang} className="cvw-secondary"/></li>
      {sidebar.includes(screenPath("M31-S04"))&&<li className="cvw-step"><PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>{t.documents}</PatientTaskLink></li>}
     </>:undefined}
-    page={screen==="M05-S01"?{view,setView,triageRead,noTests:{on:gateNoTests,set:setGateNoTests},onUnsent,
+    page={screen==="M05-S01"?{opening:!chartReady,view,setView,triageRead,noTests:{on:gateNoTests,set:setGateNoTests},onUnsent,
      triage:triage&&triage.patient===visit.patient
       ?<QueueTriageRecord key={"ro"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang} part="rows" onRead={setTriageRead}/>
       :<QueueTriageRecord key={"rw"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang} part="rows" onRead={setTriageRead}/>,
@@ -527,6 +534,6 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
       ?<QueueTriageRecord key={"e"+triage.entry} entryId={triage.entry} patientId={visit.patient} lang={lang}/>
       :<QueueTriageRecord key={"v"+visit.encounter} encounterId={visit.encounter} patientId={visit.patient} lang={lang}/>}
     </section>}/>
-  </>}
+  </div>}
  </section></DrawnPage2>;
 }

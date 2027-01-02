@@ -13,6 +13,7 @@ import {PHARMACY_UNIT,askingUnits,failure,getRequestUnits,listRequests,medicineU
 import {DEPT_STATUS,DEPT_TABS,PRIORITY,refusalText} from "../../lib/stock-requests/labels";
 import {LoadProblem,NoUnit,PageHead,PriorityPill,StatusPill,css,cx,useDates,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
+import {StockListPreview} from "../stock-office/StockHeadActions";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 
@@ -86,6 +87,10 @@ export function StockRequestList(){
    {units.state==="ok"&&units.value.length>0&&!refused&&stockOn&&<Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/department-stock"} data-stock-department><Boxes aria-hidden="true"/>{lang==="fr"?"Stock du service":"Department stock"}</Link>}
    {/* Offered only while the service has not refused: a person who may not ask for stock is not sent into a form that cannot be saved. */}
    {units.state==="ok"&&askingUnits(units.value).length>0&&!refused&&stockOn&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
+   {rows.state==="ok"&&<StockListPreview label={lang==="fr"?"Imprimer la liste":"Print list"} title={t.stockRequests+" · "+subUnit} lang={lang} cols={[t.request,t.items,t.neededBy,t.priority,t.status]}
+    rows={shown.map(r=>({key:r.requestNo,cells:[<span key="r"><b>{r.requestNo}</b><small>{when(r.createdAt)} · {by(r)}</small></span>,
+     <span key="i">{r.lineCount===0?t.noItems:r.firstTitle??t.itemsCount(r.lineCount)}{r.firstTitle&&r.lineCount>1&&<small>{t.moreItems(r.lineCount-1)}</small>}{!unit&&units.state==="ok"&&units.value.length>1&&<small>{unitName(r.unitCode)}</small>}</span>,
+     day(r.neededBy),PRIORITY[lang][r.priority],DEPT_STATUS[lang][r.status]]}))}/>}
   </PageHead>
 
   {units.state==="ok"&&units.value.some(u=>u.requestsOff===true)&&<p className={css.note} role="status">{refusalText(lang,"laboratory_stock_requests_off")}</p>}

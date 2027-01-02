@@ -1,10 +1,10 @@
 /**
  * The triage worklist answer is read strictly: an extra field, another case, a wrong stage, revision or number refuses all of it.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {triageDecodeWorklist,triageClient,TriageTransportError}=require('../dist');
+const {triageDecodeWorklist,triageClient,TriageTransportError}=require('./from-source.cjs');
 const P='00000000-0000-0000-0000-000000000003';
 const C='00000000-0000-0000-0000-000000000006';
 const ST='00000000-0000-0000-0000-000000000005';

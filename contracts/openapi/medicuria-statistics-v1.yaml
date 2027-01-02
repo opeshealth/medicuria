@@ -357,6 +357,31 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/hr/statistics:
+    get:
+      operationId: listStaffStatisticsAreas
+      description: 'Area staff: numbers only, confidential staff files not counted. Requires m24:statistics_read.'
+      x-permission: m24:statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/hr/statistics/{area}:
+    get:
+      operationId: getStaffStatistics
+      description: Requires m24:statistics_read.
+      x-permission: m24:statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
 x-permissions:
-  aggregate: [statistics:read, ops:statistics_read, pharmacy.statistics_read, m02:statistics_read, m16:statistics_read, programmes:statistics:read, m17:statistics_read]
+  aggregate: [statistics:read, ops:statistics_read, pharmacy.statistics_read, m02:statistics_read, m16:statistics_read, programmes:statistics:read, m17:statistics_read, m24:statistics_read]
   patientDetail: [statistics:detail]

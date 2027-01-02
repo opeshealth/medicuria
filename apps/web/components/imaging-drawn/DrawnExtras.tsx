@@ -137,6 +137,7 @@ export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.workflow.scanAfterArrival",label:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],def:true},
  {key:"m12.workflow.arrivalQuestionsRequired",label:["No scan before the safety questions are asked at arrival","Pas d’examen avant les questions de sécurité à l’arrivée"],def:false},
  {key:"m12.acquisition.machineRequired",label:["The machine used is named when a scan is recorded","L’appareil utilisé est indiqué lors de l’enregistrement d’un examen"],def:false},
+ {key:"m12.workflow.mriImplantNoteRequired",label:["An implant or metal is cleared for an MRI only with a note that says why","Un implant ou du métal n’est accepté pour une IRM qu’avec une note qui dit pourquoi"],def:true},
 ];
 export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
  const [edit,setEdit]=useState(false),mayChange=useMayChange("imaging:config-approve"),mayPropose=useMayChange("propose:imaging:config-draft");

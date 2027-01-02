@@ -11,26 +11,37 @@ const clean=s=>{assert.doesNotMatch(JSON.stringify(s),/[0-9a-f]{8}-[0-9a-f]{4}-/
 
 test("departments with their posts",()=>{
  const s=a.departmentsSheet({departments:[{id:id(1),code:"D1",name:"Urgences"},{id:id(2),code:"D2",name:"Écho"}],positions:[{id:id(3),code:"P",title:"Nurse",departmentId:id(1)},{id:id(4),code:"P2",title:"Clerk",departmentId:id(1)}]},"fr",c);clean(s);
- assert.deepEqual(words(s),[[["Écho",0,null],["Urgences",2,"Clerk, Nurse"]]]);
+ assert.deepEqual(words(s),[[["Écho","Écho",0,null],["Urgences","Urgences",2,"Clerk, Infirmier ou infirmière"]]]);assert.equal(s.alerts.length,1);
+ const h=a.departmentsSheet({departments:[{id:id(1),code:"D1",name:"Emergency"},{id:id(2),code:"D2",name:"Eye care",nameFr:"Soins des yeux"},{id:id(3),code:"D3",name:"Annex"}],positions:[]},"en",c,[{id:id(1),headStaffId:id(8),headName:"Paul Zang",headCurrent:true},{id:id(2),headStaffId:null,headName:null,headCurrent:false}]);clean(h);
+ assert.deepEqual(words(h)[0].map(r=>r.slice(0,3)),[["Emergency","Urgences","Paul Zang"],["Eye care","Soins des yeux","No head named"],["Annex","Annex","Closed"]]);assert.equal(h.sections[0].rows[1][2].tone,"danger");
 });
 test("areas: grouped by kind, a refused link is left out and said",()=>{
  const area={code:"A1",kind:"OPD",nameEn:"Clinic",nameFr:"Consultations",active:true,wardIds:[id(1)],pointIds:[],departmentIds:[]};
  const s=a.areasSheet([area],{wards:new Map([[id(1),"Ward A"]]),points:null,departments:new Map()},"fr",c);clean(s);
- assert.deepEqual(words(s),[[["Consultations","Ward A",null]]]);assert.match(s.notes[0],/Salles de consultation/);
+ assert.deepEqual(words(s),[[["Consultations","Ward A",null]]]);assert.match(s.alerts[0],/Salles de consultation/);
 });
 test("rooms and places: state in words, the parent by name",()=>{
  const n=(key,x)=>({id:id(1),key,recordType:"CONFIGURATION",status:"PUBLISHED",title:"Block A",parentKey:null,...x});
- const s=a.placesSheet([n("a",{}),n("b",{title:"Room 1",parentKey:"a",status:"DRAFT"}),n("s",{recordType:"SERVICE",title:"Laundry",status:"SERVICE_PUBLISHED"})],true,"en",c);clean(s);
- assert.deepEqual(words(s),[[["Block A",null,"In use"],["Room 1","Block A","In preparation"]],[["Laundry",null,"In use"]]]);assert.match(s.notes[0],/not complete/);
+ const s=a.placesSheet([n("a",{}),n("b",{title:"Room 1|Salle 1",areaKind:"Counter",parentKey:"a",status:"DRAFT"}),n("s",{recordType:"SERVICE",title:"Laundry",status:"SERVICE_PUBLISHED"})],true,"en",c);clean(s);
+ assert.deepEqual(words(s),[[["Block A",null,null,"In use"],["Room 1","Counter","Block A","In preparation"]],[["Laundry",null,null,"In use"]]]);assert.match(s.alerts[0],/not complete/);
+});
+test("service points: every place the services know, what was not read is said in red",()=>{
+ const all={stations:{configured:true,stations:[{id:id(1),nameEn:"Triage 1",nameFr:"Triage 1"}]},points:[{pointId:id(2),nameEn:"Room 2",nameFr:"Salle 2",department:"",active:true}],doors:[{pointId:id(2),door:"4",floor:"1"}],
+  bookable:[{id:id(3),resource_code:"CL_EYE",resource_type:"CLINIC",status:"ACTIVE",name_en:"Eye clinic",name_fr:"Ophtalmologie"},{id:id(4),resource_code:"DR",resource_type:"PROVIDER",name_en:"Dr X"}],
+  plan:{truncated:false,nodes:[{key:"D",recordType:"CONFIGURATION",status:"PUBLISHED",title:"Finance",areaKind:"Department"},{key:"C",recordType:"CONFIGURATION",status:"PUBLISHED",title:"Cash desk 1|Caisse 1",areaKind:"Counter|Guichet",parentKey:"D"}]}};
+ const s=a.servicePointsSheet(all,"fr",c);clean(s);
+ assert.deepEqual(words(s),[[["Triage 1","Poste de triage",null,null,"En service"]],[["Salle 2","Consultation","Sans département","Porte 4, étage 1","En service"]],[["Ophtalmologie","Consultation sur rendez-vous",null,null,"En service"]],[["Caisse 1","Guichet",null,"Finance","En service"]]]);
+ assert.equal(s.alerts,undefined);assert.doesNotMatch(JSON.stringify(s),/CL_EYE|Dr X|CLINIC/);
+ const r=a.servicePointsSheet({...all,plan:null,bookable:null},"en",c);assert.match(r.alerts[0],/clinics with appointments, plan of the hospital/);
 });
 test("staff accounts: no secret, no reference, only jobs that still count",()=>{
  const job=(x)=>({code:"NURSE",name_en:"Nurse",name_fr:"Infirmier",department_id:id(1),department_head:false,status:"ACTIVE",...x});
  const list=[{account_id:id(9),user_ref:"REF",staff_id:"PPH-002",given_name:"Paul",family_name:"Zang",account_status:"ACTIVE",state:"active",sign_in_locked:true,one_time_password:"OTPX",jobs:[job(),job({name_fr:"Caissier",status:"ENDED"})]},
   {account_id:id(8),staff_id:"PPH-001",given_name:"Eve",family_name:"Éboa",state:"waiting_for_approval",sign_in_locked:false,jobs:[job({status:"PENDING",department_head:true,department_id:null})]}];
  const s=a.accountsSheet(list,500,new Map([[id(1),"Urgences"]]),"fr",c);clean(s);
- assert.deepEqual(words(s)[0],[["Éboa Eve","PPH-001","Infirmier (responsable) (en attente d’approbation)",null,"En attente d’approbation"],["Zang Paul","PPH-002","Infirmier","Urgences","Verrouillé"]]);
+ assert.deepEqual(words(s)[0],[["PPH-001","Éboa Eve","Infirmier (responsable) (en attente d’approbation)",null,"En attente d’approbation"],["PPH-002","Zang Paul","Infirmier","Urgences","Verrouillé"]]);
  assert.doesNotMatch(JSON.stringify(s),/OTPX|"REF"|Caissier/);
- const r=a.accountsSheet(list,2,null,"en",c);clean(r);assert.equal(r.cols.length,4);assert.equal(r.notes.length,2);
+ const r=a.accountsSheet(list,2,null,"en",c);clean(r);assert.equal(r.cols.length,4);assert.equal(r.alerts.length,2);
 });
 test("jobs: rights in plain words by the furthest step, unknown ones counted",()=>{
  assert.deepEqual(a.rightsByPart(["lab:read","lab:result_verify","patient:read","m19:cashier_write","encounter.read","zzz:read"],"en"),{levels:[["Clinical records","Patients"],["Billing and cash desk"],["Laboratory"]],other:1});
@@ -47,8 +58,8 @@ test("equipment: two reads joined, late maintenance in red, a cut list says so",
  assert.deepEqual(s.sections.map(x=>x.title),["Theatre 1","Emplacement non enregistré"]);
  assert.deepEqual(words(s)[0],[["Monitor","Philips MX","SN1","Élevé","En service","01/12/2026 – en retard"]]);
  assert.deepEqual(words(s)[1].map(r=>r[0]),["Bed lift","Pump"]);
- assert.match(s.notes[0],/pas complète/);assert.match(s.notes[1],/: 1\.$/);
- const r=a.equipmentSheet(items,null,null,null,"en",c);clean(r);assert.equal(r.cols.length,5);assert.ok(r.notes.some(n=>/could not be read/.test(n)));assert.ok(!r.notes.some(n=>/not complete/.test(n)));
+ assert.match(s.alerts[0],/pas complète/);assert.match(s.alerts[1],/: 1\.$/);
+ const r=a.equipmentSheet(items,null,null,null,"en",c);clean(r);assert.equal(r.cols.length,5);assert.ok(r.alerts.some(n=>/could not be read/.test(n)));assert.ok(!r.alerts.some(n=>/not complete/.test(n)));
 });
 test("vehicles: a passed date is said in words",()=>{
  const v=x=>({vehicleId:id(1),registration:"LT 2",kind:"AMBULANCE",insuranceUntil:"2026-12-01",nextServiceOn:null,status:"IN_SERVICE",statusNote:null,version:1,...x});
@@ -87,4 +98,7 @@ test("diagnoses: only the pages of the chapter are read, and a hospital without 
  assert.deepEqual(words(s)[0],[["E10","Diabète"],["E10.1","With coma"]]);assert.match(s.notes[0],/: 1\.$/);
  const none=a.diagnosesSheet(null,e,[],"en",c);assert.match(none.notes[0],/No ICD-10/);assert.equal(none.facts[2][1],"");
  assert.equal(a.CHAPTERS.length,22);
+});
+test("service points: doors that were not read are said in red",()=>{
+ const r=a.servicePointsSheet({stations:null,points:[],doors:null,bookable:[],plan:null},"en",c);assert.match(r.alerts[0],/doors and floors/);
 });

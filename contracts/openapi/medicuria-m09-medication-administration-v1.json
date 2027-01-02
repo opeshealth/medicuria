@@ -174,6 +174,10 @@
       "type": "boolean",
       "description": "The dose was given after the late limit of the policy (corrections of the time applied). False for a dose not given or entered in error."
      },
+     "enteredInError": {
+      "type": "boolean",
+      "description": "Administration record only: this entry was taken back by a correction ENTERED_IN_ERROR. The outcome stays as written, and the entry does not show that the dose was given."
+     },
      "lateReasonCode": {
       "type": [
        "string",

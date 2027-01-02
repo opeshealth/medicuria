@@ -57,6 +57,7 @@ export function DrawnList({lang,name,cols,rows,stateLabel,emptyText}:{lang:Lang;
     <label className="cx-search"><Search aria-hidden="true" className={css.ico}/><input id={uid+"q"} type="search" value={q} maxLength={80} placeholder={t.search} aria-label={t.searchLabel} onChange={e=>setQ(e.target.value)}/></label>
     <label className="fsel">{t.sort}<select value={sort} onChange={e=>setSort(e.target.value)}><option value="">{t.asListed}</option><option value="name">{t.byName}</option></select></label>
     <span className="cx-count">{shown.length} / {rows.length}</span>
+    <button type="button" className={"button-secondary b "+css.rowBtn} disabled={!shown.length} aria-haspopup="dialog" onClick={printList}><Printer aria-hidden="true" className={css.ico}/><span>{t.print}</span></button>
    </div>
    {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
     <thead><tr>{cols.map((c,i)=><th key={i} scope="col">{c}</th>)}</tr></thead>
@@ -65,7 +66,6 @@ export function DrawnList({lang,name,cols,rows,stateLabel,emptyText}:{lang:Lang;
   </div>
   <div className="listtools">
    <button type="button" className={"button-secondary b "+css.rowBtn} disabled={!shown.length} onClick={exportCsv}><Download aria-hidden="true" className={css.ico}/><span>{t.export}</span></button>
-   <button type="button" className={"button-secondary b "+css.rowBtn} disabled={!shown.length} aria-haspopup="dialog" onClick={printList}><Printer aria-hidden="true" className={css.ico}/><span>{t.print}</span></button>
   </div>
  </>;
 }

@@ -158,6 +158,16 @@ final class NursingTaskPgIntegrationTest {
   assertEquals("PERFORMED",f.str("SELECT status FROM nursing_tasks WHERE task_id=?",p3.taskId()));
   assertEquals(3L,(Long)settings.settings(admin).get("version"));
  }
+ /** V1660: who checks a finished task is a setting; the row says when one person did both. */
+ @Test void theHospitalMayLetTheNurseCheckTheirOwnTask()throws Exception{
+  var f=fixture();var st=f.admitted();var nurse=f.who();var tn=f.tasks(nurse);f.activate("SP-VERIFY",60,false,true,null);f.shifts.put(nurse.actorId());
+  var t=tn.create(nurse,UUID.randomUUID(),make(f,st,"SP-VERIFY",3600),f.now);var as=tn.assign(nurse,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now);
+  var pf=tn.perform(nurse,UUID.randomUUID(),t.taskId(),as.version(),null,f.now);
+  refused("independent_verification_required",()->tn.verify(nurse,UUID.randomUUID(),t.taskId(),pf.version(),f.now));
+  f.taskCheckedByAnother(false);
+  assertEquals("REVIEWED",tn.verify(nurse,UUID.randomUUID(),t.taskId(),pf.version(),f.now).status());
+  assertEquals("t",f.str("SELECT single_person_check FROM nursing_tasks WHERE task_id=?",t.taskId()));
+ }
  /** V1455: as installed, an empty or unreadable roster stops no task. The shift is recorded as soon as there is one. */
  @Test void withoutARosterANurseTakesAndFinishesATask()throws Exception{
   var f=fixture();var st=f.admitted();var nurse=f.who();var checker=f.who();var tn=f.tasks(nurse);
@@ -214,6 +224,16 @@ final class NursingTaskPgIntegrationTest {
   var h=f.handovers(nurse).submit(nurse,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),new NursingHandoverJdbc.Sbar("s","b","a","r"),List.of(next),f.now);
   assertEquals(List.of(next.toString()),f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now).transferredTaskIds());
   assertNull(f.str("SELECT assignment_shift_id::text FROM nursing_tasks WHERE task_id=?",next),"the sender's shift is not the receiver's");
+ }
+ /** One round that could not be done leaves the later rounds on the nurse's list; only "Stop repeating" and a cancelled task end them. */
+ @Test void aRoundThatCouldNotBeDoneDoesNotEndTheOthers()throws Exception{
+  var f=fixture();var st=f.admitted();var nurse=f.who();var tn=f.tasks(nurse);f.shifts.put(nurse.actorId());
+  f.activate("RS-2",60,false,false,null);
+  var t=tn.create(nurse,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("RS-2"),"synthetic","ROUTINE",f.now.plusSeconds(3600),null,null,nurse.actorId(),"DAILY",3),f.now);
+  UUID cmd=UUID.randomUUID();
+  assertEquals("NOT_DONE",tn.notDone(nurse,cmd,t.taskId(),t.version(),"PATIENT_UNAVAILABLE",null,f.now).status());
+  assertTrue(tn.notDone(nurse,cmd,t.taskId(),t.version(),"PATIENT_UNAVAILABLE",null,f.now).replayed());
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_tasks WHERE series_id=? AND repeat_index=2 AND status='ASSIGNED'",t.taskId()));
  }
  @Test void taskLifecycleAssignmentShiftAndOutcomeByTheAssigneeOnly()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var other=f.who();var checker=f.who();

@@ -15,7 +15,7 @@ export function helpPage(w:Director){
    <Btn icon={LifeBuoy} label={tr("Support","Assistance")} href={screenPath("G-S11")}/></Head>
   <Card title={tr("Common tasks","Tâches courantes")} id="dr-help">
    <Kv rows={[[tr("Decide a request","Décider"),tr("Approvals, open it, approve, refuse or ask for more.","Approbations, ouvrir, décider.")],
-    [tr("Be away","S’absenter"),tr("Delegation, name an acting director with dates.","Délégation, désigner un intérimaire.")],
+    [tr("Be away","S’absenter"),tr("Delegation, name a person, the days and the decisions.","Délégation, désigner une personne, les jours et les décisions.")],
     [tr("Large purchases","Gros achats"),tr("Two signatures above the limit.","Deux signatures au-delà du seuil.")]]}/>
   </Card>
  </>;

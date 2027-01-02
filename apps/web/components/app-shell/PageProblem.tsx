@@ -1,11 +1,12 @@
 "use client";
-/** The page shown when a screen breaks or an address does not exist (app/error.tsx, app/global-error.tsx, app/not-found.tsx). It calls no service and
- * never shows technical details. */
+/** The page shown when a screen breaks or an address does not exist (app/error.tsx, app/global-error.tsx, app/not-found.tsx). It never
+ * shows technical details; the failure is only told to our own web server, for the IT administrator. */
 import {useRouter} from "next/navigation";
 import {startTransition,useEffect,useState} from "react";
 import {FileQuestion,House,RotateCw,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {isOldPage,mayLoadAfresh} from "../../lib/app-shell/old-page.mjs";
+import {reportBrowserError} from "../../lib/browser-errors.mjs";
 import styles from "./page-problem.module.css";
 
 /* Fixed words only: an error message, digest, path or stack is never shown to the person using the screen. */
@@ -25,6 +26,7 @@ export function PageProblem({kind,home="/",reset,error}:{kind:"error"|"missing";
  const [lang]=useShellLanguage();
  // A page from before an update: it is loaded afresh by itself once, and if that does not help the button does the same.
  const old=kind==="error"&&isOldPage(error),[loading,setLoading]=useState(false);
+ useEffect(()=>{if(kind==="error")reportBrowserError(error);},[kind,error]);
  useEffect(()=>{
   if(!old)return;
   let store:Storage|null=null;try{store=window.sessionStorage;}catch{/* storage closed */}

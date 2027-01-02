@@ -99,7 +99,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]
 export function showMoney(s: string | number | null | undefined, lang: string): string {
  if (s === null || s === undefined) return "—";
  const [int, frac] = String(s).split(".");
- const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? " " : ",");
+ const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
  return frac && /[1-9]/.test(frac) ? `${grouped}${lang === "fr" ? "," : "."}${frac.replace(/0+$/, "")}` : grouped;
 }
 

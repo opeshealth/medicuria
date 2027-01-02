@@ -116,7 +116,7 @@ public final class ReceptionQueueHttpHandler {
    }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
-  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"service_unavailable",rid);}
  }
 
  /** Today's arrivals (hospital day) that reached the queue, joined to their live ticket. Only front-desk fields are copied out. */

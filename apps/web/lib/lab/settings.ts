@@ -71,7 +71,9 @@ export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):R
    if(v("appliesToSex")){if(v("appliesToSex")!=="MALE"&&v("appliesToSex")!=="FEMALE")return null;who.appliesToSex=v("appliesToSex");}
    for(const k of ["ageFromDays","ageToDays"])if(v(k)){if(!/^\d{1,5}$/.test(v(k))||Number(v(k))>55000)return null;who[k]=Number(v(k));}
    if(who.ageFromDays!==undefined&&who.ageToDays!==undefined&&Number(who.ageFromDays)>Number(who.ageToDays))return null;
-   return b&&Object.keys(bounds).length?{...b,...bounds,...who,sourceRef}:null;
+   // The value of a critical limit itself raises the alert ("or less", "or more"), only for a limit that is given.
+   const own=kind==="CRITICAL_LIMIT"?Object.fromEntries([["includesLower",bounds.lowerBound],["includesUpper",bounds.upperBound]].filter(([k,x])=>x&&v(k as string)==="true").map(([k])=>[k,true])):{};
+   return b&&Object.keys(bounds).length?{...b,...bounds,...who,...own,sourceRef}:null;
   }
   case "REJECTION_REASON":{const b=take(["reasonCode","display"]);return b?{...b,sourceRef}:null;}
   case "ESCALATION_TIMER":{

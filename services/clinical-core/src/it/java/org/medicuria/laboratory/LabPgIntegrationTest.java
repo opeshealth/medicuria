@@ -1771,6 +1771,181 @@ final class LabPgIntegrationTest {
   UUID after = enter(verifier, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5.0", "SYN-U");
   assertEquals("none", scalar("SELECT coalesce(manual_qc_setting,'none') FROM lab_results WHERE result_id=?", after));
  }
+ // ------------------------------------------------------------------ V1644: the jobs that may validate
+ private static final String SCIENTIST = "JOB_LABORATORY_SCIENTIST", DOCTOR = "JOB_MEDICAL_DIRECTOR";
+ /** A person with these jobs; without named rights every right of the laboratory. */
+ private TrustedAccessContext holding(UUID who, Set<String> jobs, String... caps) {
+  var a = fx.ctx(who, caps);
+  return new TrustedAccessContext(a.tenantId(), a.facilityId(), a.actorId(), a.capabilities(), a.permittedPatientIds(), jobs);
+ }
+ private LabSettingsService.Changed pick(TrustedAccessContext a, List<String> jobs) {
+  var s = new LabSettingsService(fx.kernel(a));
+  return s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, LabSettingsService.ResultSafety.UNCHANGED, jobs, "HOSPITAL_POLICY",
+   (Integer) s.view(a).get("version"), Instant.now());
+ }
+ private String verifyAs(TrustedAccessContext a, UUID result) {
+  return refusal(() -> new LabResultService(fx.kernel(a)).verify(a, UUID.randomUUID(), result, "VERIFIED", null, Instant.now()));
+ }
+ private String releaseAs(TrustedAccessContext a, UUID order) {
+  return refusal(() -> new LabReportService(fx.kernel(a)).release(a, UUID.randomUUID(), order, null, Instant.now()));
+ }
+ private static final String VERIFY_SQL = "INSERT INTO lab_result_verifications(tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,verified_at,as_supervisor,validator_job) VALUES (?,?,?,?,?,'VERIFIED',?,now(),true,?)";
+ /** lab.validatorJobs: nobody picked is the rule of before; a list lets its holders validate and release, without lab:verify, and nobody else. */
+ @Test void theJobsTheHospitalPicksValidateAndReleaseAndNobodyElse() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  UUID physician = UUID.randomUUID();
+  fx.qualifyVerifier(fx.fac, physician);
+  var doctor = holding(physician, Set.of(DOCTOR), "lab:read"); // no lab:verify, no lab:release
+  // The default: by rights, and a job alone opens nothing.
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID first = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
+  assertEquals(List.of(), new LabSettingsService(fx.kernel(doctor)).view(doctor).get("validatorJobs"));
+  assertEquals("permission_denied", verifyAs(doctor, first));
+  verify(verifier, first);
+  assertEquals("NO_REFUSAL", releaseAs(fx.ctx(verifier), r.order()));
+  assertEquals("none|none", scalar("SELECT coalesce(validator_job,'none')||'|'||coalesce(validator_jobs_in_force::text,'none') FROM lab_result_verifications WHERE result_id=?", first));
+
+  assertFalse(pick(fx.ctx(maker), List.of(DOCTOR)).waiting(), "one person picks, the rules for the validator stay");
+  var seen = new LabSettingsService(fx.kernel(doctor)).view(doctor);
+  assertEquals(List.of(DOCTOR), seen.get("validatorJobs"));
+  assertEquals(List.of(true, true), List.of(seen.get("readerMayRelease"), seen.get("readerIsPickedValidator")));
+  var r2 = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID second = enter(tech, r2, "SYN-A1", "5.0", "SYN-U");
+  // Not picked: refused with every right, with another job, and by the database on its own, whatever job the row claims.
+  assertEquals("validator_job_required", verifyAs(fx.ctx(verifier), second));
+  assertEquals("validator_job_required", verifyAs(holding(verifier, Set.of(SCIENTIST)), second));
+  assertEquals("permission_denied", verifyAs(holding(physician, Set.of(SCIENTIST), "lab:read"), second));
+  for (String claimed : new String[]{null, SCIENTIST}) {
+   String direct = attempt(fx.ctx(verifier), VERIFY_SQL, fx.tenant, fx.fac, UUID.randomUUID(), UUID.randomUUID(), second, verifier, claimed);
+   assertTrue(direct.startsWith("23514") && direct.contains("validator_job_required"), direct);
+  }
+  // Picked: validates and releases, and gains nothing else.
+  assertEquals("permission_denied", refusal(() -> new LabResultService(fx.kernel(doctor)).enter(doctor, UUID.randomUUID(), r2.specimen(), quantity("SYN-T1", "SYN-A1", "5", "SYN-U"), Instant.now())));
+  assertEquals("permission_denied", verifyAs(holding(physician, Set.of(DOCTOR), "patient:read"), second), "without the right to read the laboratory (a switched-off module) the job opens nothing");
+  assertEquals("NO_REFUSAL", verifyAs(doctor, second));
+  assertEquals("validator_job_required", releaseAs(fx.ctx(verifier), r2.order()));
+  assertEquals("NO_REFUSAL", releaseAs(doctor, r2.order()));
+  assertEquals(DOCTOR + "|{" + DOCTOR + "}", scalar("SELECT validator_job||'|'||validator_jobs_in_force::text FROM lab_result_verifications WHERE result_id=?", second));
+  assertEquals(DOCTOR, scalar("SELECT validator_job FROM lab_reports WHERE order_id=?", r2.order()));
+  // The qualification stays: a picked job without it does not validate.
+  var r3 = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID third = enter(tech, r3, "SYN-A1", "5.0", "SYN-U");
+  assertEquals("verifier_not_qualified", verifyAs(holding(unqualified, Set.of(DOCTOR), "lab:read"), third));
+  // The list takes the place of lab.resultReleaseRoles, and an empty list gives the old rule back.
+  // Whoever would validate again through it cannot empty the list: that is letting oneself in. Somebody without the right to validate can.
+  assertEquals("self_grant_refused", refusal(() -> pick(fx.ctx(maker), List.of())));
+  assertFalse(pick(fx.ctx(maker, "lab:config_propose", "lab:read"), List.of()).waiting());
+  assertEquals("permission_denied", verifyAs(doctor, third));
+  verify(verifier, third);
+ }
+ /** A picked job never validates its own entry unless the hospital allows it, and never a value typed after a failed control. */
+ @Test void aPickedJobKeepsTheSecondPerson() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  pick(fx.ctx(maker), List.of(SCIENTIST));
+  var own = holding(verifier, Set.of(SCIENTIST));
+  UUID mine = enter(verifier, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "5.0", "SYN-U");
+  assertEquals("separation_of_duties", verifyAs(own, mine));
+  resultSafety(true, null);
+  assertEquals("NO_REFUSAL", verifyAs(own, mine), "lab.ownResultValidationAllowed");
+  var ta = fx.ctx(tech);
+  new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now());
+  new LabQcService(fx.kernel(ta)).record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID typed = results(verifier).enter(fx.ctx(verifier), UUID.randomUUID(), r.specimen(), typed("SYN-A1", "synthetic reason"), Instant.now()).id();
+  assertEquals("separation_of_duties", verifyAs(own, typed), "the rule after a failed control stands above it");
+  assertEquals("NO_REFUSAL", verifyAs(holding(verifier2, Set.of(SCIENTIST)), typed));
+ }
+ /** The setting itself: a strict list, versioned, kept when not sent, and nobody lets themselves in. */
+ @Test void theJobsThatValidateAreChangedWithAVersionAndNeverForOneself() throws Exception {
+  ready();
+  var outsider = holding(maker, Set.of("JOB_IT_ADMINISTRATOR"), "lab:config_propose", "lab:read");
+  assertEquals("self_grant_refused", refusal(() -> pick(outsider, List.of("JOB_IT_ADMINISTRATOR", SCIENTIST))));
+  for (List<String> bad : List.of(List.of("lower_case"), List.of(SCIENTIST, SCIENTIST), List.of("JOB_A B")))
+   assertEquals("invalid_settings", refusal(() -> pick(outsider, bad)), bad.toString());
+  pick(outsider, List.of(SCIENTIST, DOCTOR));
+  assertEquals("false|{}", scalar("SELECT validator_changer_could::text||'|'||validator_changer_jobs::text FROM lab_settings_versions WHERE facility_id=? ORDER BY version DESC LIMIT 1", fx.fac));
+  // Another change of the same form keeps the list.
+  settingsChange(checker, true, "REFUSED");
+  assertEquals(List.of(SCIENTIST, DOCTOR).stream().sorted().toList(), new LabSettingsService(fx.kernel(outsider)).view(outsider).get("validatorJobs"));
+  // The same command again changes nothing; on an old version it is refused.
+  var s = new LabSettingsService(fx.kernel(outsider));
+  assertEquals("stale_version", refusal(() -> s.change(outsider, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, LabSettingsService.ResultSafety.UNCHANGED, List.of(), "HOSPITAL_POLICY", 1, Instant.now())));
+  // The database on its own refuses a list that lets its author in, and a change that does not say so.
+  String copy = "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,version,command_id,stat_turnaround_minutes,qc_stop_on_fail,reason_code,changed_by,changed_at,validator_jobs,validator_changer_jobs,validator_changer_could) "
+   + "SELECT tenant_id,facility_id,gen_random_uuid(),version+1,?,stat_turnaround_minutes,qc_stop_on_fail,reason_code,'" + maker + "'::uuid,now(),ARRAY['JOB_IT_ADMINISTRATOR'],ARRAY['JOB_IT_ADMINISTRATOR'],?::boolean FROM lab_settings_versions ORDER BY version DESC LIMIT 1";
+  String self = attempt(outsider, copy, UUID.randomUUID(), "false");
+  assertTrue(self.startsWith("23514") && self.contains("lab_settings_versions_validator_self_grant"), self);
+  assertTrue(attempt(outsider, copy, UUID.randomUUID(), null).startsWith("23514"));
+ }
+ /** Jobs nobody holds are not picked: the laboratory would have no validator. */
+ @Test void aListOfJobsNobodyHoldsIsRefusedWhereThatCanBeKnown() throws Exception {
+  ready();
+  var a = fx.ctx(maker, "lab:config_propose", "lab:read"); // may not validate, so neither a list nor its removal lets them in
+  var held = new java.util.concurrent.atomic.AtomicReference<Set<String>>(Set.of(SCIENTIST));
+  LabSettingsService.JobHolders holders = (who, jobs) -> { if (held.get() == null) throw new IllegalStateException("identity database down"); return jobs.stream().anyMatch(held.get()::contains); };
+  var s = new LabSettingsService(fx.kernel(a), holders);
+  assertEquals(true, s.view(a).get("validatorJobHoldersChecked"));
+  assertEquals(false, new LabSettingsService(fx.kernel(a)).view(a).get("validatorJobHoldersChecked"));
+  java.util.function.Function<List<String>, String> save = jobs -> refusal(() -> s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null,
+   LabSettingsService.OnePerson.UNCHANGED, LabSettingsService.ResultSafety.UNCHANGED, jobs, "HOSPITAL_POLICY", ((Number) s.view(a).get("version")).intValue(), Instant.now()));
+  assertEquals("validator_jobs_without_holder", save.apply(List.of(DOCTOR)));
+  assertEquals(List.of(), s.view(a).get("validatorJobs"));
+  assertEquals("NO_REFUSAL", save.apply(List.of(DOCTOR, SCIENTIST)), "one held job is enough");
+  // Nothing readable: nothing saved. The same list, or no job at all, asks nobody.
+  held.set(null);
+  assertEquals("unavailable", save.apply(List.of(DOCTOR)));
+  assertEquals("NO_REFUSAL", save.apply(List.of(DOCTOR, SCIENTIST)));
+  assertEquals("NO_REFUSAL", save.apply(List.of()));
+ }
+ /** Attaching the answer of an outside laboratory is a validation too. */
+ @Test void aPickedJobAttachesAnOutsideResultAndAnUnpickedOneDoesNot() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  pick(fx.ctx(maker), List.of(DOCTOR));
+  var ma = fx.ctx(maker);
+  var ca = fx.ctx(checker);
+  UUID lab = new LabSendoutService(fx.kernel(ma)).proposeLab(ma, UUID.randomUUID(), "Synthetic outside laboratory", "Synthetic tests", null, Instant.now()).id();
+  new LabSendoutService(fx.kernel(ca)).approveLab(ca, UUID.randomUUID(), lab, Instant.now());
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  var ta = fx.ctx(tech);
+  var bench = new LabSendoutService(fx.kernel(ta));
+  String due = java.time.LocalDate.now().plusDays(3).toString();
+  UUID sent = bench.create(ta, UUID.randomUUID(), r.order(), "SYN-T1", lab, "NOT_DONE_ON_SITE", due, null, Instant.now()).id();
+  bench.dispatch(ta, UUID.randomUUID(), sent, "Synthetic courier", "ROOM", 1, Instant.now());
+  bench.recordResult(ta, UUID.randomUUID(), sent, "5.0 SYN-U", "SYN-REPORT-1", Instant.now());
+  var va = fx.ctx(verifier);
+  assertEquals("validator_job_required", refusal(() -> new LabSendoutService(fx.kernel(va)).review(va, UUID.randomUUID(), sent, true, null, Instant.now())));
+  var doctor = holding(UUID.randomUUID(), Set.of(DOCTOR), "lab:read");
+  assertEquals("NO_REFUSAL", refusal(() -> new LabSendoutService(fx.kernel(doctor)).review(doctor, UUID.randomUUID(), sent, true, null, Instant.now())));
+  assertEquals(DOCTOR, scalar("SELECT validator_job FROM lab_sendout_events WHERE sendout_id=? AND event_kind='REVIEWED'", sent));
+ }
+ /** V1695: who typed the outside answer does not attach it, unless the hospital lets one person validate their own results. */
+ @Test void anOutsideResultIsAttachedByAnotherPerson() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ma = fx.ctx(maker);
+  var ca = fx.ctx(checker);
+  UUID lab = new LabSendoutService(fx.kernel(ma)).proposeLab(ma, UUID.randomUUID(), "Synthetic outside laboratory", "Synthetic tests", null, Instant.now()).id();
+  new LabSendoutService(fx.kernel(ca)).approveLab(ca, UUID.randomUUID(), lab, Instant.now());
+  var ta = fx.ctx(tech);
+  var bench = new LabSendoutService(fx.kernel(ta));
+  List<UUID> out = new ArrayList<>();
+  for (int i = 0; i < 2; i++) {
+   UUID sent = bench.create(ta, UUID.randomUUID(), fx.receivedSpecimen(clinician, tech, "SYN-T1").order(), "SYN-T1", lab, "NOT_DONE_ON_SITE", java.time.LocalDate.now().plusDays(3).toString(), null, Instant.now()).id();
+   bench.dispatch(ta, UUID.randomUUID(), sent, "Synthetic courier", "ROOM", 1, Instant.now());
+   bench.recordResult(ta, UUID.randomUUID(), sent, "5.0 SYN-U", "SYN-REPORT-" + i, Instant.now());
+   out.add(sent);
+  }
+  assertEquals("separation_of_duties", refusal(() -> bench.review(ta, UUID.randomUUID(), out.get(0), true, null, Instant.now())));
+  assertTrue(attempt(ta, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,report_matches,performed_by,performed_at) SELECT tenant_id,facility_id,gen_random_uuid(),gen_random_uuid(),sendout_id,'REVIEWED',true,performed_by,now() "
+   + "FROM lab_sendout_events WHERE sendout_id=? AND event_kind='RESULT_RECEIVED'", out.get(0)).startsWith("23514"));
+  var va = fx.ctx(verifier);
+  assertEquals("NO_REFUSAL", refusal(() -> new LabSendoutService(fx.kernel(va)).review(va, UUID.randomUUID(), out.get(0), true, null, Instant.now())));
+  // An answer sent back may be sent back by the person who typed it.
+  assertEquals("NO_REFUSAL", refusal(() -> bench.returnAnswer(ta, UUID.randomUUID(), out.get(1), "Synthetic other patient", Instant.now())));
+ }
  /** The setting lab.qcStopOnFail lifts the stop of the failed control only: an analyser also reported unusable stays refused. */
  @Test void withTheControlStopOffAnAnalyserReportedUnusableIsStillRefused() throws Exception {
   ready();
@@ -1789,6 +1964,85 @@ final class LabPgIntegrationTest {
   assertEquals("analyzer_out_of_service", use.get(), "the stop of the control is off, the fault is not");
   machines.returnToService(ta, UUID.randomUUID(), machine, null, Instant.now());
   assertEquals("NO_REFUSAL", use.get(), "with the fault repaired the hospital's choice lets the failed control pass");
+ }
+ /** V1691: one passing level does not put a machine back in use while another level fails; a level that is no longer used is retired with a reason. */
+ @Test void anAnalyserReturnsOnlyWhenEveryControlLevelPasses() throws Exception {
+  ready();
+  var ta = fx.ctx(tech);
+  var boss = fx.ctx(maker);
+  var qc = new LabQcService(fx.kernel(ta));
+  UUID machine = new LabEquipmentService(fx.kernel(ta)).register(ta, UUID.randomUUID(), "SYN-M1", "Synthetic analyser", null, null, Instant.now()).id();
+  qc.record(ta, UUID.randomUUID(), control("FAILED"), Instant.now());
+  qc.record(ta, UUID.randomUUID(), level("L2", "FAILED"), Instant.now());
+  qc.record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "level 2 still fails");
+  assertEquals("L2", new LabEquipmentService(fx.kernel(ta)).list(ta).get(0).get("failedControlLevels"));
+  // The database refuses the same whatever the application does.
+  String forced = scalar("SELECT coalesce(lab_qc_failed_levels(tenant_id,facility_id,analyzer_code),'none') FROM lab_analyzers WHERE analyzer_id=?", machine);
+  assertEquals("L2", forced);
+  attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "the machine stays stopped, and the passed control of a service of before is still recorded");
+  qc.record(ta, UUID.randomUUID(), level("L2", "WARNING"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a warning repairs nothing");
+  qc.record(ta, UUID.randomUUID(), level("L2", "PASSED"), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+
+  // A level that is not used any more: with the supervisor's reason it holds the machine no longer, but a control must pass afterwards.
+  qc.record(ta, UUID.randomUUID(), level("L3", "FAILED"), Instant.now());
+  var bossQc = new LabQcService(fx.kernel(boss));
+  assertEquals("invalid_qc", refusal(() -> bossQc.retireLevel(boss, UUID.randomUUID(), "SYN-M1", "L3", " ", Instant.now())));
+  assertEquals("invalid_qc", refusal(() -> bossQc.retireLevel(boss, UUID.randomUUID(), "SYN-M1", "L9", "synthetic reason", Instant.now())));
+  UUID command = UUID.randomUUID();
+  assertFalse(bossQc.retireLevel(boss, command, "SYN-M1", "L3", "synthetic reason", Instant.now()).replayed());
+  assertTrue(bossQc.retireLevel(boss, command, "SYN-M1", "L3", "synthetic reason", Instant.now()).replayed());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "retiring a level returns no machine by itself");
+  String early = attempt(ta, "UPDATE lab_analyzers SET qc_failed=false, status='ONLINE', version=version+1 WHERE analyzer_id=?", machine);
+  assertTrue(early.startsWith("23514") && early.contains("no control of this analyser passed"), early);
+  qc.record(ta, UUID.randomUUID(), control("PASSED"), Instant.now());
+  assertEquals("ONLINE|false", machine(machine));
+  qc.record(ta, UUID.randomUUID(), level("L3", "FAILED"), Instant.now());
+  assertEquals("OUT_OF_SERVICE|true", machine(machine), "a level that is run again counts again");
+ }
+ /** V1693: published limits are offered for the hospital's own tests, raise nothing until approved, and never touch a line the hospital filled itself. */
+ @Test void standardCriticalLimitsWaitForAPerson() throws Exception {
+  ready();
+  var boss = fx.ctx(maker);
+  for (String test : List.of("SYN-K", "SYN-NA")) fx.configure(maker, checker, "TEST", new LabConfigService.Proposal(test, null, null, null, "Synthetic " + test, "urn:synthetic:terminology", test, "SERUM", null, null, null, null, "SYNTHETIC-SOURCE-0001", List.of(test.substring(4))));
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", interval("SYN-K", "K", "3.5", "5.1"));
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", interval("SYN-NA", "NA", "135", "145"));
+  fx.configure(maker, checker, "CRITICAL_LIMIT", interval("SYN-NA", "NA", "110", "170"));
+  var limits = new LabStandardLimits(fx.kernel(boss));
+  var offered = offered(limits, boss);
+  assertEquals(3, offered.size(), "potassium for adults, infants and children; sodium has the hospital's own limit");
+  assertTrue(offered.stream().allMatch(m -> "SYN-K".equals(m.get("testCode")) && "mmol/L".equals(m.get("unit"))));
+  assertNull(critical("6.5", 12000), "a value that nobody confirmed raises nothing");
+  var adult = offered.stream().filter(m -> m.get("ageToDays") == null).findFirst().orElseThrow();
+  fx.configure(maker, checker, "CRITICAL_LIMIT", new LabConfigService.Proposal("SYN-K", "K", "mmol/L", null, null, null, null, null, (String) adult.get("lowerBound"), (String) adult.get("upperBound"), null, null,
+   (String) adult.get("sourceRef"), null, null, null, null, null, null, null, (Integer) adult.get("ageFromDays"), null, (Boolean) adult.get("includesLower"), (Boolean) adult.get("includesUpper")));
+  assertEquals("CRITICAL_HIGH", critical("6.5", 12000), "6.5 or more");
+  assertEquals("CRITICAL_LOW", critical("2.5", 12000), "2.5 or less");
+  assertNull(critical("6.4", 12000));
+  assertEquals(2, offered(limits, boss).size(), "the two lines for children still wait");
+  String edited = scalar("SELECT includes_upper::text FROM lab_config_versions WHERE config_kind='CRITICAL_LIMIT' AND test_code='SYN-K'");
+  assertEquals("true", edited);
+  assertTrue(attempt(boss, "UPDATE lab_config_versions SET includes_upper=false WHERE test_code=?", "SYN-K").matches("(23514|42501).*"));
+  assertEquals("invalid_config", refusal(() -> new LabConfigService(fx.kernel(boss)).propose(boss, UUID.randomUUID(), "CRITICAL_LIMIT", new LabConfigService.Proposal("SYN-K", "K", "mmol/L", null, null, null, null, null, "2", null, null, null,
+   "SYNTHETIC-SOURCE-0003", null, null, null, null, null, null, null, null, null, null, true), Instant.now())));
+ }
+ private static LabConfigService.Proposal interval(String test, String analyte, String low, String high) {
+  return new LabConfigService.Proposal(test, analyte, "mmol/L", null, null, null, null, null, low, high, null, null, "SYNTHETIC-SOURCE-0002", null);
+ }
+ @SuppressWarnings("unchecked") private static List<Map<String, Object>> offered(LabStandardLimits limits, TrustedAccessContext a) { return (List<Map<String, Object>>) limits.offer(a).get("limits"); }
+ /** The critical word for a potassium value at an age in days, or null. */
+ private String critical(String value, int ageDays) throws Exception {
+  var a = fx.ctx(tech);
+  return fx.kernel(a).tx(c -> {
+   String said = LabResultService.evaluate(c, new LabResultService.Entry("SYN-K", "K", "QUANTITY", value, "mmol/L", "SYN-METHOD", Instant.now()), null, ageDays).interpretation();
+   return LabResultService.critical(said) ? said : null;
+  });
+ }
+ private static LabQcService.Run level(String level, String outcome) {
+  return new LabQcService.Run("SYN-M1", level, null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);
  }
  private static LabQcService.Run control(String outcome) {
   return new LabQcService.Run("SYN-M1", "L1", null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);

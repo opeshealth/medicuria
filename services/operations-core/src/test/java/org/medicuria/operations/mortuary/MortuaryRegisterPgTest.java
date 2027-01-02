@@ -114,6 +114,35 @@ final class MortuaryRegisterPgTest {
   grant(UUID.randomUUID(),"m27:authorize");
   assertEquals("mortuary_head_doctor_authorises",code(()->s.step(dir,later.recordId(),step(2,"AUTHORISE",null))));
  }
+ private MortuaryRegisterStore.NewRecord cleared(String name,String clearance){
+  var f=new HashMap<String,String>(Map.of("name",name,"claimant","C","relationship","Son","claimantDocument","CNI","deathCertificateNumber","DC-7"));
+  if(clearance!=null)f.put("policeClearance",clearance);
+  return new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",f,null);
+ }
+ /** V1995: a police case is not asked for, not authorised and not handed over without the clearance; the hospital may make it optional. */
+ @Test void aPoliceCaseLeavesOnlyWithTheClearance(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);String need="mortuary_police_clearance_required";
+  var told=body(s,a,"Synthetic Twelve");s.step(a,told.recordId(),step(2,"POLICE_NOTIFIED","Synthetic station"));
+  assertEquals(need,code(()->s.create(a,cleared("Synthetic Twelve",null))));
+  assertEquals(need,code(()->s.create(a,cleared("Synthetic Twelve","Pending"))),"no clearance yet is not a clearance");
+  var r=s.create(a,cleared("Synthetic Twelve","Synthetic clearance 12/2027"));
+  s.step(c,r.recordId(),step(1,"CHECK",null));assertEquals("OK",s.step(dir,r.recordId(),step(2,"AUTHORISE",null)).status());
+  // The written cause of death alone.
+  var f=new HashMap<String,String>(Map.of("name","Synthetic Thirteen","identityEvidence","CNI 0000","sex","Male","from","Emergency","authorisingDocument","Death record","belongings","None","timeReceived","05:00","causeOfDeath","Accident de la voie publique"));
+  var in=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"INTAKE",f,null));s.step(a,in.recordId(),step(1,"RECEIVE",null));
+  assertEquals(need,code(()->s.create(a,cleared("Synthetic Thirteen",null))));
+  // Told to the police after the request, and after the authorisation.
+  var b1=body(s,a,"Synthetic Fourteen");var early=s.create(a,cleared("Synthetic Fourteen",null));s.step(c,early.recordId(),step(1,"CHECK",null));
+  var b2=body(s,a,"Synthetic Fifteen");var late=s.create(a,cleared("Synthetic Fifteen",null));s.step(c,late.recordId(),step(1,"CHECK",null));s.step(dir,late.recordId(),step(2,"AUTHORISE",null));
+  for(var b:List.of(b1,b2))s.step(a,b.recordId(),step(2,"POLICE_NOTIFIED",null));
+  assertEquals(need,code(()->s.step(dir,early.recordId(),step(2,"AUTHORISE",null))));
+  var hand=new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"HANDOVER",Map.of("name","Synthetic Fifteen","releaseReference",late.recordRef(),"recipient","C","belongingsReturned","None","witness","Nurse","time","14:00"),null);
+  assertEquals(need,code(()->s.create(a,hand)));
+  // The database refuses too.
+  assertTrue(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='OK',decided_by=?,version=version+1 WHERE record_id=?",director,early.recordId())).getMessage().contains(need));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M27','police_clearance_before_release','0'::jsonb,?)",cell,fac,director);
+  assertEquals("OK",s.step(dir,early.recordId(),step(2,"AUTHORISE",null)).status());assertNotNull(s.create(a,hand));
+ }
  private static final UUID KNOWN_DEATH=UUID.randomUUID();
  private OperationWorkflow.Actor as(UUID who,UUID facility,String...p){return new OperationWorkflow.Actor(who,cell,facility,Set.of(p));}
  private String code(Runnable r){try{r.run();return "NO_ERROR";}catch(WorkflowViolation v){return v.getMessage();}}

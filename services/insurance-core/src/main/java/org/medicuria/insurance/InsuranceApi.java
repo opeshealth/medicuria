@@ -44,6 +44,7 @@ public class InsuranceApi{
  public record ReviseRequest(long expectedVersion,List<UUID> authorizationIds,List<Evidence> evidence){}
  public record AdjudicationRequest(long expectedVersion,String outcome,Long approvedMinor,List<Map<String,Object>> deniedLines,String remittanceRef,String responseSha256){}
  public record ConfirmRequest(long expectedVersion,UUID claimId){}
+ public record AnswerRefusal(long expectedVersion,UUID claimId,String reason){}
  public record AppealRequest(long expectedVersion,UUID adjudicationId,String groundCode,List<Evidence> evidence){}
  public record AppealDecision(long expectedVersion,UUID claimId,String outcome,Long approvedMinor,String decisionRef,String decisionSha256){}
  public record SettleRequest(long expectedVersion,String paymentRef,Long amountMinor){}
@@ -117,7 +118,7 @@ public class InsuranceApi{
   return reply(store.closeAuthorization(a(jwt),key(key),id,r.expectedVersion(),action));
  }
  // claims (M20-S04, S05, S06)
- @GetMapping("/claims") public ResponseEntity<List<Map<String,Object>>> claims(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){return ok(store.claims(a(jwt),status,limit,offset));}
+ @GetMapping("/claims") public ResponseEntity<List<Map<String,Object>>> claims(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)UUID patientRef,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){return ok(store.claims(a(jwt),patientRef,status,limit,offset));}
  @GetMapping("/claims/{id}") public ResponseEntity<Map<String,Object>> claim(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.claim(a(jwt),id));}
  @GetMapping("/claims/{id}/history") public ResponseEntity<List<Map<String,Object>>> claimHistory(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.history(a(jwt),"CLAIM",id,limit));}
  @PostMapping("/claims") public ResponseEntity<Object> prepare(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ClaimRequest r){
@@ -140,6 +141,10 @@ public class InsuranceApi{
  }
  @PostMapping("/adjudications/{adjId}/confirm") public ResponseEntity<Object> confirm(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID adjId,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ConfirmRequest r){
   return reply(store.confirmAdjudication(a(jwt),key(key),adjId,r.claimId(),r.expectedVersion()));
+ }
+ /** An answer recorded wrongly is refused with a reason and kept; the claim then waits for the correct one. */
+ @PostMapping("/adjudications/{adjId}/refuse") public ResponseEntity<Object> refuseAnswer(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID adjId,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AnswerRefusal r){
+  return reply(store.refuseAdjudication(a(jwt),key(key),adjId,r.claimId(),r.expectedVersion(),r.reason()));
  }
  @PostMapping("/claims/{id}/appeals") public ResponseEntity<Object> appeal(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AppealRequest r){
   return reply(store.submitAppeal(a(jwt),key(key),id,r.expectedVersion(),r.adjudicationId(),r.groundCode(),r.evidence()));

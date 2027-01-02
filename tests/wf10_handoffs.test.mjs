@@ -69,8 +69,12 @@ test("one installation command starts the hospital's file set, sets the alert re
  const install=read("deploy/synthetic/install-hospital.sh"),check=read("deploy/synthetic/check-links.sh");
  for(const f of ["compose.e2e.yaml","compose.staff-signin.yaml","compose.identity.yaml","set-urgent-alert-receivers.sh --apply","check-links.sh"])assert.ok(install.includes(f),f);
  assert.ok(install.indexOf("medicuria_stack_has_data")<install.indexOf("up-e2e.sh"),"a machine with data is refused first");
- assert.doesNotMatch(check,/docker (rm|stop|restart|compose)|\b(insert into|delete from|update medicuria|alter|drop|create|truncate)\b/i,"the check only reads");
- const sessions=check.split("\n").filter(l=>/\bpsql\b/.test(l));
+ // "--cap-drop ALL" takes rights away from the container that asks; it is no command to a database.
+ assert.doesNotMatch(check.replaceAll(" --cap-drop ALL "," "),/docker (rm|stop|restart|compose)|\b(insert into|delete from|update medicuria|alter|drop|create|truncate)\b/i,"the check only reads");
+ const lines=check.split("\n"),within=l=>/^\s*exec psql /.test(l),sessions=lines.filter(l=>/\bpsql\b/.test(l)&&!within(l));
+ // The question of the pharmacy is put by a psql inside a shell of the container: that session is opened read-only too, and so is its transaction.
+ assert.equal(lines.filter(within).length,1);assert.match(check,/docker exec -i -e PGOPTIONS="\$READONLY" "\$pg" sh -c '[^']*\n\s*exec psql /);assert.match(check,/ask_jobs="BEGIN READ ONLY;/);
+ assert.ok(check.indexOf("READONLY='")<check.indexOf("\nanswers() {"),"set before it is used");
  assert.ok(sessions.length===2&&sessions.every(l=>l.includes('-e PGOPTIONS="$READONLY"'))&&check.includes("READONLY='-c default_transaction_read_only=on'"),"and its database sessions cannot write");
  assert.match(check,/notification_role_routes where status='ACTIVE'/,"receivers who do not work here are named");
  assert.match(read("deploy/synthetic/upgrade.sh"),/check-links\.sh/);

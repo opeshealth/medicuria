@@ -27,14 +27,16 @@ export async function readCurrencyNames(signal?:AbortSignal):Promise<void>{
  if(!currencyNamesNow().length)takeBillingSettings(await readExtra<unknown>("/api/billing-and-cashier/proxy/settings",signal));
 }
 /** The choices of a list printed with others: what the list says itself, else the first of each, today and this month. */
-async function choicesOf(def:PrintList,lang:Lang,signal:AbortSignal):Promise<Record<string,string>>{
- const out:Record<string,string>={};
+async function choicesOf(def:PrintList,lang:Lang,signal:AbortSignal):Promise<{param:Record<string,string>;named:string[]}>{
+ const out:Record<string,string>={},named:string[]=[];
  for(const p of def.params??[]){
   if(p.kind!=="choice"){out[p.key]=p.kind==="month"?facilityToday().slice(0,7):facilityToday();continue;}
   const all=await p.options?.({lang,signal})??[],wanted=def.together?.[p.key];
-  out[p.key]=(all.find(o=>o.value===wanted)??all[0])?.value??"";
+  const taken=all.find(o=>o.value===wanted)??all[0];out[p.key]=taken?.value??"";
+  // One ward, insurer or place out of several: the cover says which one, or the list would pass for the whole hospital.
+  if(taken&&all.length>1)named.push(p.label[lang==="fr"?1:0]+(lang==="fr"?" : ":": ")+taken.label);
  }
- return out;
+ return {param:out,named};
 }
 export type Wanted={def:PrintList;group:string;/** Known before reading: the job has no right, or the module is off. */refused?:"forbidden"|"off"};
 export async function readTogether(wanted:Wanted[],{lang,signal,at,onStep}:{lang:Lang;signal:AbortSignal;at:Date;onStep:(n:number,title:string)=>void}):Promise<Part[]>{
@@ -45,7 +47,7 @@ export async function readTogether(wanted:Wanted[],{lang,signal,at,onStep}:{lang
   const base={id:def.id,title:def.title[i],group,reference:referenceOf(def.ref,at),landscape:def.landscape};
   onStep(n+1,base.title);
   if(refused){parts.push({...base,reason:WHY[lang][refused]});continue;}
-  try{parts.push({...base,sheet:await def.load({lang,param:await choicesOf(def,lang,signal),signal})});}
+  try{const {param,named}=await choicesOf(def,lang,signal);parts.push({...base,...(named.length?{choice:named.join(" · ")}:{}),sheet:await def.load({lang,param,signal})});}
   catch(e){if(signal.aborted)break;parts.push({...base,reason:WHY[lang][problemOf(e)]});}
  }
  return parts;

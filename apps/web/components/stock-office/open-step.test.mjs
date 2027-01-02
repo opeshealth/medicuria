@@ -26,6 +26,14 @@ test("the receipt form knows the line, what is left, the bin and the number, nev
  const box=R.openLines({...doc,receipts:[]})[0];
  assert.deepEqual(R.receiptDefaults(box,{},[{itemId:"i1",purchaseUnit:"BOX",issueUnit:"PIECE",packFactor:"50",defaultBin:"A1"}]),{lineNo:"1",itemId:"i1",bin:"A1",purchaseUnits:"true"});
 });
+test("the service says what may still come: refused goods come again, and an order is closed by what was delivered",()=>{
+ const some={...doc,status:"ORDERED",toReceive:[{lineNo:1,quantity:1},{lineNo:2,quantity:3}]};
+ assert.deepEqual(R.openLines(some).map(l=>[l.lineNo,l.left]),[[1,1],[2,3]]);
+ const all={...some,receipts:[...doc.receipts,{receipt_ref:"GRN-PO-1-3",line_no:2,quantity_received:3}],toReceive:[{lineNo:1,quantity:1},{lineNo:2,quantity:0}]};
+ assert.deepEqual(R.openLines(all).map(l=>l.lineNo),[1]);
+ assert.equal(R.receiptToClose(all),"GRN-PO-1-3","everything ordered was delivered once");
+ assert.deepEqual(R.openLines({...all,toReceive:[]}),[]);
+});
 test("stock is not received without its batch and its bin",()=>{
  const v={order:"o",lineNo:"1",received:"5",accepted:"5",receiptRef:"G"};
  assert.deepEqual(R.receiptMissing(v,true),["lot","bin"]);assert.deepEqual(R.receiptMissing(v,false),[]);

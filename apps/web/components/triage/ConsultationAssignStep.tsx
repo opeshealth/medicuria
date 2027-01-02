@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import {BedDouble,CircleAlert,CircleCheck,FileText,MessagesSquare,RefreshCw,Send,TriangleAlert} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -71,10 +72,10 @@ const TEXT={
 const BASE="/api/clinical/triage/consultation";
 /** Longer than the web service waits for clinical-core, so its own answer normally arrives first. */
 const REPLY_WAIT_MS=20_000;
-type Sentence="queued"|"moved"|"already"|"heldPayment"|"heldVitals"|"heldTriage"|"held"|"inConsultation"|"alreadyConsulted"|"pointClosed"|"signin"|"denied"|"refused"|"unreachable";
+type Sentence="queued"|"moved"|"already"|"heldPayment"|"heldVitals"|"heldTriage"|"held"|"inConsultation"|"alreadyConsulted"|"deceased"|"pointClosed"|"signin"|"denied"|"refused"|"unreachable";
 /** ok: the patient is in the queue. warning: recorded, but the patient is not in the queue yet. error: nothing was done. */
 const TONE:Record<Sentence,"ok"|"warning"|"error">={queued:"ok",moved:"ok",already:"ok",heldPayment:"warning",heldVitals:"warning",heldTriage:"warning",held:"warning",
- inConsultation:"error",alreadyConsulted:"error",pointClosed:"error",signin:"error",denied:"error",refused:"error",unreachable:"error"};
+ inConsultation:"error",alreadyConsulted:"error",deceased:"error",pointClosed:"error",signin:"error",denied:"error",refused:"error",unreachable:"error"};
 /** The answer to one press, kept as the name of its sentence with the patient and the point it speaks of. */
 type Notice={key:Sentence;patientId:string;point:{nameEn:string;nameFr:string}};
 
@@ -212,7 +213,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   {/* The answer sits beside the button that asked for it and is announced once: a refusal as an alert, anything else as a status. */}
   {notice&&tone&&<p className={tone==="error"?styles.alert:tone==="warning"?styles.warn:styles.ok} role={tone==="error"?"alert":"status"} data-m03-move-answer={tone}>
    {tone==="error"?<CircleAlert aria-hidden="true"/>:tone==="warning"?<TriangleAlert aria-hidden="true"/>:<CircleCheck aria-hidden="true"/>}
-   {fill(t[notice.key],{patient:who[notice.patientId]?.name??t.thisPatient,point:name(notice.point)})}</p>}
+   {notice.key==="deceased"?serverMessage("patient_deceased",lang):fill(t[notice.key],{patient:who[notice.patientId]?.name??t.thisPatient,point:name(notice.point)})}</p>}
   {lastSent&&tone&&tone!=="error"&&(
    <nav className={styles.handoffBar} aria-label={t.title}>
     <Link className={styles.handoffLink} href={`${screenPath("M03-S05")}?${new URLSearchParams({patient:lastSent.patientId,case:lastSent.caseId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>

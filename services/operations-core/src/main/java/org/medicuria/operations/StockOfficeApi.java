@@ -304,6 +304,10 @@ public final class StockOfficeApi {
  public Map<String, Object> receiveTransfer(@PathVariable UUID transferId, @RequestBody StockControlService.ReceiveTransferRequest r, @AuthenticationPrincipal Jwt jwt) {
   return controlService.receiveTransfer(actor(jwt), transferId, r);
  }
+ @PostMapping("/transfers/{transferId}/return")
+ public Map<String, Object> returnTransfer(@PathVariable UUID transferId, @RequestBody StockControlService.ReceiveTransferRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return controlService.returnTransfer(actor(jwt), transferId, r);
+ }
  @GetMapping("/print-document")
  public Map<String, Object> printDocument(@RequestParam String kind, @RequestParam String key, @AuthenticationPrincipal Jwt jwt) {
   return service.printDocument(actor(jwt), kind, key);

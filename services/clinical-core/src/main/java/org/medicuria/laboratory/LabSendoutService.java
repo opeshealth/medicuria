@@ -143,18 +143,26 @@ public final class LabSendoutService {
  /** One step: checks the current status, appends the event, moves the status one version and writes outbox + audit. */
  private Result step(TrustedAccessContext a, UUID command, UUID sendoutId, String capability, String op, String kind, Set<String> from, String to,
                      String eventType, Object[] fields, String d, Instant now) {
-  String ref = k.guard(a, capability);
+  // Accepting or returning the outside answer is a validating step: the right, or a job the hospital picked (lab.validatorJobs).
+  boolean validating = "lab:verify".equals(capability);
+  String ref = validating ? LabSettingsService.guardValidator(k, a, capability) : k.guard(a, capability);
   return k.tx(c -> {
+   if (validating) LabSettingsService.requireValidator(c, a, capability);
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
    Object[] row = one(c, "SELECT status, version, order_id FROM lab_sendouts WHERE sendout_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class)}, sendoutId);
    if (row == null) throw new Refused("not_found");
    if (!from.contains((String) row[0])) throw new Refused("sendout_state");
+   // V1695: another person than the one who typed the outside answer attaches it, unless the hospital lets one person do both (lab.ownResultValidationAllowed). The database checks it too.
+   if ("REVIEWED".equals(kind) && !LabSettingsService.ownResultValidation(c) && a.actorId().equals(one(c,
+     "SELECT performed_by FROM lab_sendout_events WHERE sendout_id = ? AND event_kind = 'RESULT_RECEIVED' ORDER BY performed_at DESC, event_id DESC LIMIT 1", r -> r.getObject(1, UUID.class), sendoutId)))
+    throw new Refused("separation_of_duties");
    UUID id = UUID.randomUUID();
-   // Attaching an outside result to the record is a validation: lab.resultReleaseRoles applies to it as well (V1178).
-   boolean asSupervisor = "REVIEWED".equals(kind) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
-   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at,as_supervisor,report_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now, asSupervisor, fields.length > 7 ? fields[7] : null);
+   // Attaching an outside result to the record is a validation: lab.resultReleaseRoles and lab.validatorJobs apply to it as well (V1178, V1644).
+   var as = "REVIEWED".equals(kind) ? LabSettingsService.requireRelease(c, a)
+    : new LabSettingsService.Release(supervisor(a), validating ? LabSettingsService.pickedJob(a, LabSettingsService.validatorJobs(c)) : null);
+   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at,as_supervisor,report_document_id,validator_job) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now, as.supervisor(), fields.length > 7 ? fields[7] : null, as.job());
    exec(c, "UPDATE lab_sendouts SET status=?, version=version+1 WHERE sendout_id=?", to, sendoutId);
    k.outbox(c, a, "lab_sendout", sendoutId, (Integer) row[1] + 1L, eventType, command, Map.of("sendoutId", sendoutId.toString(), "eventId", id.toString()));
    // A reviewed outside result is part of the order (LabOrderService.orderDetail, outsideResults); the ordering doctor is told of it.
@@ -236,13 +244,13 @@ public final class LabSendoutService {
    new Object[]{null, null, null, null, null, null, why}, d, now);
  }
 
- /** Send-outs, newest first, each with its laboratory name and its events in order (the outside result included once recorded). */
+ /** Send-outs, those still to finish first and then the newest, so that an old one without its answer never falls off the list; each with its laboratory name and its events in order (the outside result included once recorded). */
  public List<Map<String, Object>> list(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    List<Map<String, Object>> rows = query(c,
     "SELECT s.sendout_id, s.sendout_no, s.order_id, s.patient_id, s.test_text, s.outside_lab_id, l.name, s.reason_code, s.result_due_on, s.quoted_price, s.status, s.requested_by, s.requested_at " +
-    "FROM lab_sendouts s JOIN lab_outside_laboratories l ON l.outside_lab_id = s.outside_lab_id ORDER BY s.requested_at DESC, s.sendout_no DESC LIMIT 300",
+    "FROM lab_sendouts s JOIN lab_outside_laboratories l ON l.outside_lab_id = s.outside_lab_id ORDER BY (s.status IN ('REVIEWED','CANCELLED')), s.requested_at DESC, s.sendout_no DESC LIMIT 300",
     LabRows.map("sendoutId", "sendoutNo", "orderId", "patientId", "testText", "outsideLabId", "outsideLabName", "reasonCode", "resultDueOn", "quotedPrice", "status", "requestedBy", "requestedAt"));
    for (var row : rows) {
     row.put("events", query(c, "SELECT event_id, event_kind, courier_name, transport_temperature, container_count, result_text, their_report_no, report_matches, note, performed_by, performed_at, report_document_id " +

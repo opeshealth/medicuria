@@ -115,7 +115,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","run_takes_stopped_debt","settlement_debts_changed","advance_person_left","payment_file_off","setting_not_approved","department_head_exists","department_assistant_exists","assistant_required","idempotency_collision","duplicate_record","invalid_transition","period_locked","run_already_live","attendance_overlap","payment_exists","own_pay_waiting","own_pay_unknown",
+    case "stale_version","named_in_one_step","run_takes_stopped_debt","settlement_debts_changed","advance_person_left","payment_file_off","setting_not_approved","department_head_exists","department_assistant_exists","assistant_required","idempotency_collision","duplicate_record","invalid_transition","period_locked","run_already_live","attendance_overlap","payment_exists","own_pay_waiting","own_pay_unknown",
      "double_payment","roster_conflict","coverage_gap","rest_violation","insufficient_leave","hire_date_to_confirm","effective_date_conflict","reversal_requires_correction",
      "evidence_mismatch","staff_record_not_linked","rules_not_approved","contract_missing","negative_net",
      "staff_has_recorded_work","leaving_steps_open","leaving_access_not_closed","leaving_employment_not_ended","leaving_shifts_remain","leaving_open_work_remains"->HttpStatus.CONFLICT;
@@ -152,12 +152,21 @@ public class Platform {
    if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
       ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
       ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
-   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   logFailure(e);
    return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error","details",List.of()));
   }
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String,Object>> unavailable(DataAccessException e){
+   logFailure(e);
    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","hr_unavailable","details",List.of()));
+  }
+  /** What the server log keeps of a failure. Of a database failure only its class and SQLSTATE: the message can hold the values of a row. */
+  static void logFailure(Exception e){
+   boolean database=e instanceof DataAccessException;String state="unknown";
+   for(Throwable t=e;t!=null;t=t.getCause())if(t instanceof java.sql.SQLException s){database=true;state=s.getSQLState();}
+   System.Logger log=System.getLogger(Errors.class.getName());
+   if(database)log.log(System.Logger.Level.ERROR,"database_failure "+e.getClass().getName()+" SQLSTATE "+state);
+   else log.log(System.Logger.Level.ERROR,"unhandled_exception",e);
   }
  }
 }

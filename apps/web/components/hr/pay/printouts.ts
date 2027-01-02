@@ -30,7 +30,7 @@ export function returnDoc(lang:Lang,d:ReturnData):PreviewContent{
  // The rates are those of the approved pay rules this run was worked out with. A rule that is not one plain percentage has no single rate to print.
  const elsewhere=L(lang,"see the pay rules","voir les règles de paie");
  const pct=(bp:number|null|undefined)=>bp===null||bp===undefined?elsewhere:`${bp/100} %`;
- return {title:`${title} · ${month(d.run.periodStart)}`,landscape:true,sections:[{heading:L(lang,"Employer","Employeur"),rows:[
+ return {title:`${title} · ${month(d.run.periodStart)}`,list:true,landscape:true,sections:[{heading:L(lang,"Employer","Employeur"),rows:[
    [L(lang,"Employer code","Code employeur"),d.run.employerCode],[L(lang,"Month","Mois"),month(d.run.periodStart)],[L(lang,"Staff","Effectif"),String(d.run.staffCount)],
    ...(r?[[L(lang,"Pension, employee / employer","Pension, salarié / employeur"),`${pct(r.pensionEmployeeBp)} / ${pct(r.pensionEmployerBp)}`],
     [L(lang,"Family allowances","Prestations familiales"),pct(r.familyEmployerBp)],[L(lang,"Work accident","Accidents du travail"),pct(r.accidentEmployerBp)],

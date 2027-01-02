@@ -95,7 +95,7 @@ public class MigrationService {
      if(!r.sourceDigest().equals(r.targetDigest()))throw new Violation("verification_failed");           // nothing is switched on a mismatch
      cellState(src,"MIGRATING","migration verified");set+=",source_digest=?,target_digest=?";args.add(r.sourceDigest());args.add(r.targetDigest());}
     case "SWITCH"->{
-     if(a.id().equals(g.get("plannedBy")))throw new Violation("approver_must_be_independent");
+     if(a.id().equals(g.get("plannedBy"))&&!FacilitySettings.onePersonAllowed(db,"installation_move_needs_second_person"))throw new Violation("approver_must_be_independent");
      Map<String,Object> rt=db.rows("SELECT * FROM medicuria_fleet.routes WHERE id=? FOR UPDATE",g.get("routeId")).getFirst();
      if(r.expectedEpoch()==null||r.expectedEpoch()!=((Number)rt.get("placementEpoch")).longValue())throw new Violation("stale_placement_epoch");
      long next=r.expectedEpoch()+1;
@@ -116,14 +116,14 @@ public class MigrationService {
    args.add(id);
    db.jdbc.update("UPDATE medicuria_fleet.migrations SET "+set+",version=version+1,updated_at=clock_timestamp() WHERE id=?",args.toArray());
    activate.run();
-   db.audit(a,cmd,"MIGRATION",id,r.step(),(String)g.get("state"),to,r.expectedVersion()+1,m());
+   db.audit(a,cmd,"MIGRATION",id,r.step()+("SWITCH".equals(r.step())&&a.id().equals(g.get("plannedBy"))?"_WITHOUT_SECOND_PERSON":""),(String)g.get("state"),to,r.expectedVersion()+1,m());
    return new Reply(200,view(id));
   });
  }
  static void need(String e){if(e==null||e.isBlank()||e.length()>160)throw new Violation("evidence_required");}
  static boolean validDigest(String d){return d!=null&&d.matches("[0-9a-f]{64}");}
 
- /** Rollback until the source is retired. After the switch it reverses the route with a new epoch and needs an independent approver; after RETIRE it is impossible. */
+ /** Rollback until the source is retired. After the switch it reverses the route with a new epoch and needs an independent approver, unless the hospital chose otherwise (V006); after RETIRE it is impossible. */
  public Reply rollback(Actor a,UUID cmd,UUID id,Rollback r){
   FleetService.req(r);
   if(r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
@@ -134,7 +134,8 @@ public class MigrationService {
    if(!Domain.rollbackPossible(state))throw new Violation("irreversible");
    boolean switched=Domain.rollbackNeedsApproval(state);
    a.require(switched?Perm.MIGRATION_APPROVE:Perm.MIGRATION_OPERATE);
-   if(switched&&a.id().equals(g.get("plannedBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=switched&&a.id().equals(g.get("plannedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"installation_move_needs_second_person"))throw new Violation("approver_must_be_independent");
    UUID src=(UUID)g.get("sourceCell"),tgt=(UUID)g.get("targetCell");
    Map<String,Object> s=cell(src);
    if(switched){
@@ -154,7 +155,7 @@ public class MigrationService {
     fences.issue(a,cmd,g,(String)rt.get("routeKey"),src,((Number)rt.get("placementEpoch")).longValue(),routing.directoryVersion(a),"ACTIVE");
    }
    db.jdbc.update("UPDATE medicuria_fleet.migrations SET state='ROLLED_BACK',rollback_reason=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",r.reason().trim(),id);
-   db.audit(a,cmd,"MIGRATION",id,"ROLLBACK",state,"ROLLED_BACK",r.expectedVersion()+1,m());
+   db.audit(a,cmd,"MIGRATION",id,alone?"ROLLBACK_WITHOUT_SECOND_PERSON":"ROLLBACK",state,"ROLLED_BACK",r.expectedVersion()+1,m());
    return new Reply(200,view(id));
   });
  }

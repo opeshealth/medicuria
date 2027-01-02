@@ -1,10 +1,10 @@
 /**
  * A triage command counts as done only with its stored fingerprint and a fresh read. Otherwise it is uncertain and is not repeated by
  * itself.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {TriageMutationRecovery,TriageTransportError}=require('../dist');
+const {TriageMutationRecovery,TriageTransportError}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const patient=U(1),caseId=U(2),commandId=U(3),scope={caseId,revision:1};
 const row=(rev=1)=>({caseId,stage:'WAITING',revision:rev,station:null,assignee:null,arrivedAt:'2026-10-31T00:00:00Z',paused:false,safetyHold:false,manualEscalation:false});

@@ -162,6 +162,19 @@ export async function listCriticalLimits(request,options={}){
  if(!b||Object.keys(b).join(",")!=="limits"||!Array.isArray(b.limits)||b.limits.length>200||!b.limits.every(l=>l&&keysWithoutAge(l)==="code,lower,unit,upper"&&ageSpan(l)&&CODE.test(l.code)&&typeof l.unit==="string"&&bound(l.lower)&&bound(l.upper)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,limits:b.limits});
 }
+/** Published critical limits the hospital has not taken over yet, each with its source. They judge nothing until they are sent and approved. */
+export async function listStandardLimits(request,options={}){
+ if([...new URL(request.url).searchParams.keys()].length)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation:policy_read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-critical-limits/standard",scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body,bound=v=>v===null||(typeof v==="string"&&/^-?\d+(\.\d+)?$/.test(v));
+ if(!b||Object.keys(b).sort().join(",")!=="limits,sources"||!Array.isArray(b.limits)||b.limits.length>200||!Array.isArray(b.sources)||b.sources.length>20
+  ||!b.sources.every(s=>s&&Object.keys(s).sort().join(",")==="sourceRef,title,url,year"&&[s.sourceRef,s.title,s.year].every(v=>plainText(v,300))&&typeof s.url==="string"&&/^https:\/\/[^\s"<>]{4,300}$/.test(s.url))
+  ||!b.limits.every(l=>l&&keysWithoutAge(l)==="code,lower,sourceRef,unit,upper"&&ageSpan(l)&&CODE.test(l.code)&&typeof l.unit==="string"&&bound(l.lower)&&bound(l.upper)&&b.sources.some(s=>s.sourceRef===l.sourceRef)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,limits:b.limits,sources:b.sources});
+}
 /** Re-enters a RELEASED quarantine once: only the case revision comes from the browser; the backend reads the reviewed sealed payload under its original command id. */
 export async function reenterQuarantine(request,quarantineId,options={}){
  if(!validUuid(quarantineId))return reject(400,"invalid_request");

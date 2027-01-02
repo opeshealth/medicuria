@@ -7,11 +7,15 @@ export const heldAtArrival=(outcome:string|null|undefined)=>outcome==="REVIEW"||
 
 export type SafetyAnswers={pregnancy:string;implant:string;kidney:string;contrast:string;drugs:string;latex:string;goAhead:string;note:string};
 export const NO_ANSWERS:SafetyAnswers={pregnancy:"",implant:"",kidney:"",contrast:"",drugs:"",latex:"",goAhead:"",note:""};
-/** The request body, or null while a question is open or an allergy is cleared without saying why it is safe. */
-export function arrivalAnswers(a:SafetyAnswers,version:number){
+/** A possible pregnancy is cleared with a reason, as the doctor gives one when asking: not for an ultrasound, and not when the doctor wrote it with the request. */
+export type ScanFacts={modalityCode?:string;doctorReason?:string|null;/** The hospital asks for a note when an implant or metal is cleared for an MRI (on as shipped). */implantNote?:boolean};
+/** The request body, or null while a question is open or an allergy, a possible pregnancy or an implant for an MRI is cleared without saying why it is safe. */
+export function arrivalAnswers(a:SafetyAnswers,version:number,scan:ScanFacts={}){
  if(!a.pregnancy||!a.implant||!a.kidney||!a.contrast||!a.drugs||!a.latex||!a.goAhead)return null;
  const allergy=[a.contrast,a.drugs,a.latex].includes("Yes"),note=a.note.trim().slice(0,500),clear=a.goAhead==="YES";
- if(clear&&allergy&&!note)return null;
+ const pregnant=a.pregnancy==="Yes"&&scan.modalityCode!=="US"&&!scan.doctorReason;
+ const implant=a.implant==="Yes"&&scan.modalityCode==="MR"&&scan.implantNote!==false;
+ if(clear&&(allergy||pregnant||implant)&&!note)return null;
  return {expectedVersion:version,answers:{PREGNANCY:a.pregnancy,IMPLANT_OR_METAL:a.implant,KIDNEY_FUNCTION_CHECKED:a.kidney},
   allergyContrast:a.contrast==="Yes",allergyDrugs:a.drugs==="Yes",allergyLatex:a.latex==="Yes",outcome:clear?"CLEARED":"REVIEW",...(note?{allergyNote:note}:{})};
 }

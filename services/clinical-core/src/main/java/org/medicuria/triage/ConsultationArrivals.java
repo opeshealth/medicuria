@@ -566,8 +566,12 @@ public final class ConsultationArrivals {
  }
  /** What the queue gate answered when the arrival was handed to it: the entry, or the reason it waits (AWAITING_TRIAGE, AWAITING_PAYMENT...). */
  public void admitted(TrustedAccessContext a,UUID arrivalId,String admission,UUID entryId,Instant now){
-  tx(c->SafetySql.exec(c,"UPDATE consultation_arrivals SET admission=?,entry_id=COALESCE(?::uuid,entry_id),revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=? AND state='REGISTERED'",
-   admission,entryId==null?null:entryId.toString(),a.actorId(),now,arrivalId));
+  tx(c->{
+   var changed=SafetySql.query(c,"UPDATE consultation_arrivals SET admission=?,entry_id=COALESCE(?::uuid,entry_id),revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=? AND state='REGISTERED' RETURNING patient_id",
+    r->r.getObject(1,UUID.class),admission,entryId==null?null:entryId.toString(),a.actorId(),now,arrivalId);
+   if(!changed.isEmpty())audit(c,a,arrivalId,changed.get(0),"arrival.admission",admission,now);
+   return null;
+  });
  }
  /** How far apart the emergency desk's case and reception's registration of one coming may lie, as on the triage screen (sameComing). */
  private static final int SAME_COMING_HOURS=12;

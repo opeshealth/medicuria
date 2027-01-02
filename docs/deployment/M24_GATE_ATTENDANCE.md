@@ -58,7 +58,7 @@ Record the HR build revision, handset model and app version, network used, gate,
 
 ## Engineering evidence
 
-Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision `ac05e92337a4e0651407a52e95d730c3fc24fb12` are on [PR #478](https://github.com/exerateanalytical/medicuria/pull/478). All test people and certificates were synthetic.
+All test people and certificates were synthetic. Results of November and December 2026; later changes need their own run.
 
 | Exercise | Observed result |
 | --- | --- |

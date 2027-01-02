@@ -29,7 +29,8 @@ async function readEquipment(signal?:AbortSignal):Promise<Item[]>{
 /** The planned visits between two moments. A window that fills one read is read again in halves, so none is left out. */
 async function readVisits(from:number,to:number,signal?:AbortSignal):Promise<Due[]|null>{
  const r=await readExtra<Due[]>(OPS+"M23/maintenance/calendar?limit="+EQUIPMENT_READ+"&from="+instant(from)+"&to="+instant(to),signal);
- if(!r||r.length<EQUIPMENT_READ||to-from<=60000)return r;
+ if(!r||r.length<EQUIPMENT_READ)return r;
+ if(to-from<=60000)return null; // more visits in one minute than one read holds: said as not read, never cut off in silence
  const half=from+Math.floor((to-from)/2),a=await readVisits(from,half,signal),b=await readVisits(half,to,signal);return a&&b?[...a,...b]:null;
 }
 /** The clinics and rooms appointments are booked in, every page; null when this job may not read them. */

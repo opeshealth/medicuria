@@ -234,10 +234,17 @@ export async function onVisit(ctx: Ctx, p: string, e: string, steps: Steps | ((v
 /** Lines "Label: value" of a form, in the person's language, without the empty ones. */
 export const lines = (ctx: Ctx, parts: [Bi, string | undefined][]) => parts.filter(([, v]) => v?.trim()).map(([l, v]) => `${say(l, ctx)}: ${v!.trim()}`).join('\n');
 export const NOTE_SAVED = 'Written in the patient’s visit as a draft note. Sign it in the visit.|Écrit dans la visite du patient, en note brouillon. Signez-la dans la visite.';
+/** The service keeps 8,000 characters of a note. A longer one is refused before anything is saved, never cut. */
+export const NOTE_MAX = 8000;
+export function wholeNote(ctx: Ctx, text: string): string {
+  const over = text.length - NOTE_MAX;
+  if (over > 0) refuse(ctx, `The note is ${over} characters too long. Shorten it or write a second note. Nothing was saved.|La note compte ${over} caractères de trop. Raccourcissez-la ou écrivez une seconde note. Rien n’a été enregistré.`);
+  return text;
+}
 /** A draft note in the visit; returns its id. */
 export async function writeNote(ctx: Ctx, p: string, e: string, text: string, key: string): Promise<string> {
-  const noteId = stepKey(key, 50).toLowerCase();
-  await onVisit(ctx, p, e, [['note.create_draft', { noteId }], ['note.write_draft', { noteId, body: text.slice(0, 8000) }]], key);
+  const noteId = stepKey(key, 50).toLowerCase(), body = wholeNote(ctx, text);
+  await onVisit(ctx, p, e, [['note.create_draft', { noteId }], ['note.write_draft', { noteId, body }]], key);
   return noteId;
 }
 

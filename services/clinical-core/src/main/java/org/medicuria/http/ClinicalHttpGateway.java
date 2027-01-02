@@ -44,6 +44,6 @@ public final class ClinicalHttpGateway implements HttpHandler {
    var verified=PatientDisclosureFence.release(actor,route.id(),result);
    if(verified.isEmpty()){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),correlationId);return;}
    ClinicalResponse.send(x,200,ClinicalPayload.patient(verified.get()),correlationId);
-  }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"service_unavailable"),correlationId);}
+  }catch(RuntimeException e){FailureLog.logFailure(e);ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"service_unavailable"),correlationId);}
  }
 }

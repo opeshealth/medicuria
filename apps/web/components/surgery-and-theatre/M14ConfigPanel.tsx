@@ -13,6 +13,8 @@ import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {fetchTwice} from "./theatre-data";
 import {LoadFence,CONFIG_CODE,CONFIG_PHASES,configKindLabel,errorText,intentKeys,missingConfig,type Locale,type ScreenId} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {codeFromName,standardToPropose} from "../../lib/surgery-and-theatre/standard-list";
+import {DateInput} from "../ui/DateInput";
+import {PrintListLink} from "../print-lists/PrintListLink";
 
 /**
  * Theatre configuration (W3-03): rooms, procedures, surgical safety checklist items, monitoring fields, counts, recovery
@@ -129,6 +131,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
   const label=(e:Entry)=>lang==="fr"?e.labelFr:e.labelEn;
   const head=<div className="cx-head"><div className="cx-title"><span className="cx-mark" aria-hidden="true"><Settings/></span><div><h2>{w("Theatre settings")}</h2><p>{t.intro}</p></div></div>
    <div className="cx-acts" data-head-actions="">{state==="ready"&&mayPropose&&kinds.length>0&&<button type="button" className="button-primary b" aria-haspopup="dialog" data-head-action="m14-config-add" onClick={()=>{setNotice(null);setTried(false);setAdding(true);}}><Plus aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button>}
+    {state==="ready"&&(sec.id==="rooms"||sec.id==="procs")&&<PrintListLink list={sec.id==="rooms"?"theatre-rooms":"theatre-procedures"} className="button-secondary b"/>}
     <button type="button" className="button-secondary b" onClick={()=>void load()}><RefreshCw aria-hidden="true"/><span>{t.refresh}</span></button></div></div>;
   if(state==="loading")return <>{head}<StateMessage kind="loading" message={t.loading}/></>;
   if(state==="denied")return <>{head}<StateMessage kind="denied" message={t.denied}/></>;
@@ -205,6 +208,8 @@ const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,stri
   {key:"theatre_consent_exception_confirm_hours",drawn:"Emergency consent exception confirmed within",unit:["hours","heures"]}],
  steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
   {key:"cssd_daily_test_required",drawn:"Daily test",choice:[["Yes","Oui"],["No","Non"]]},
+  // V1991: after a failed biological test nothing starts and nothing is released until a test passes (safety check, on by default).
+  {key:"cssd_failed_biological_test_stops_steriliser",drawn:"Biological test",choice:[["A failed test stops the steriliser","Un test non conforme arrête le stérilisateur"],["Warning only","Avertissement seulement"]]},
   // V1673: a hospital with one person in sterilisation may let the starter of a cycle release it.
   {key:"cssd_release_needs_second_person",drawn:"Release or fail",choice:[["By a second person","Par une seconde personne"],["No second person","Sans seconde personne"]]},
   {key:"recovery_handover_needs_second_person",drawn:"Hand over from recovery",choice:[["To a second person","À une seconde personne"],["No second person","Sans seconde personne"]]}],
@@ -254,7 +259,7 @@ function M14SettingRows({section,lang}:{section:string;lang:Locale}){
     <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(p,false)}><X aria-hidden="true"/><span>{w("Refuse")}</span></button></div>}</div>;})}
   {rows.map(r=>{const st=live(r.key);return <div key={r.key} className="su-row"><div><b>{w(r.drawn)}</b>{st&&<small>{r.time?(lang==="fr"?"Heure de début des programmes, chaque jour":"Time the theatre lists start each day"):plainLabel(lang==="fr"?st.labelFr:st.labelEn)}</small>}</div>
    <div className="su-in">{r.choice?<select aria-label={w(r.drawn)} disabled={!data.canEdit||!st} value={r.key in draft?draft[r.key]:shown(r)} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}>
-     {!st&&<option value="">—</option>}{r.choice.map((c,i)=><option key={i} value={i===0?"1":"0"}>{lang==="fr"?c[1]:c[0]}</option>)}</select>:<input aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
+     {!st&&<option value="">—</option>}{r.choice.map((c,i)=><option key={i} value={i===0?"1":"0"}>{lang==="fr"?c[1]:c[0]}</option>)}</select>:<DateInput aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
     min={r.time?undefined:st?.min} max={r.time?undefined:st?.max} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}/>}{r.unit&&<b>{lang==="fr"?r.unit[1]:r.unit[0]}</b>}</div></div>;})}
   {data.canEdit&&<div className="su-bar"><span>{dirty.length?(lang==="fr"?"Changements non enregistrés":"Unsaved changes"):w("Change something first.")}</span>
    <input placeholder={lang==="fr"?"Motif du changement":"Reason for the change"} aria-label={lang==="fr"?"Motif du changement":"Reason for the change"} value={why} onChange={e=>setWhy(e.target.value)}/>

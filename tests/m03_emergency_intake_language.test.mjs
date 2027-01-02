@@ -15,3 +15,10 @@ test("embedded arrival form sends no language; the full form sends the patient's
  assert.doesNotMatch(src,/language\s*:\s*embedded\s*\?\s*lang/,"the UI language is never sent as patient data");
  assert.match(src,/if\(!embedded\)out\.language=f\.lang;/,"only the full form, which has the patient-language field, sends it");
 });
+
+test("the doctor's intake form, which does not ask the patient's language, sends none",()=>{
+ const src=readFileSync(new URL("../apps/web/components/dashboards/doctor/drawn/DoctorTriageForms.tsx",import.meta.url),"utf8");
+ const body=src.match(/const body:Record<string,unknown>=(\{[^}]*birthInformation:"UNKNOWN"[^}]*\})/);
+ assert.ok(body,"the intake body is where it was");
+ assert.doesNotMatch(body[1],/language/);
+});

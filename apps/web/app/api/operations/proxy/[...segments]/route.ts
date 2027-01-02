@@ -570,17 +570,10 @@ const m14CaseRecordWrites=new RegExp(m14Case+"/(?:incidents|implants|times|preop
 extraGet.push(m14CaseRecordReads);
 extraPost.push(m14CaseRecordWrites);
 extraLimited.push(/^M14\/registers\/(?:incidents|implants)$/);
-// The sterilisation register pages cycles with offset (M14CssdService.listCycles, 0..1 000 000), checked before the state.
-extraQuery.push({test:p=>p==="M14/cssd/cycles",keys:["state","offset"],validate:(sp,url)=>{
+// The sterilisation register pages cycles and sets with offset (M14CssdService, 0..1 000 000), checked before the state.
+extraQuery.push({test:p=>p==="M14/cssd/cycles"||p==="M14/cssd/sets",keys:["state","offset"],validate:(sp,url)=>{
  const offset=sp.get("offset");
  if(offset!==null){if(!/^\d{1,7}$/.test(offset)||Number(offset)>1_000_000)return "invalid_offset";url.searchParams.set("offset",offset);}
- const state=sp.get("state");
- if(state===null)return null;
- if(!/^[A-Z_]{2,20}$/.test(state))return "invalid_state";
- url.searchParams.set("state",state);
- return null;
-}});
-extraQuery.push({test:p=>p==="M14/cssd/sets",keys:["state"],validate:(sp,url)=>{
  const state=sp.get("state");
  if(state===null)return null;
  if(!/^[A-Z_]{2,20}$/.test(state))return "invalid_state";
@@ -610,6 +603,9 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to","offset"],val
 // ===== proxy slot governance begin =====
 // Director governance (contracts/openapi/medicuria-director-governance-v1.yaml, V610): complaints, follow-up actions, budgets. The service checks gov:* permissions.
 extraGet.push(/^governance\/(?:complaints|actions|budgets)$/);
+// The open ones on their own, so that a long list of finished ones never hides them.
+extraQuery.push({test:p=>p==="governance/actions"||p==="governance/complaints",keys:["state"],validate:(sp,url)=>{const v=sp.get("state");
+ if(v!==null){if(!/^(?:OPEN|DONE|ASSIGNED|ANSWERED|CLOSED)$/.test(v))return "invalid_state";url.searchParams.set("state",v);}return null;}});
 extraPost.push(new RegExp("^governance/(?:complaints|actions|budgets)$|^governance/complaints/"+uuid+"/(?:assign|answer|close)$|^governance/actions/"+uuid+"/done$"));
 // Approvals policy (two-signature limit, read-only). The approvals inbox has its own route (/api/operations/approvals-inbox) because it also carries the HR token.
 extraGet.push(/^governance\/approvals-policy$/);
@@ -658,8 +654,8 @@ extraQuery.push({test:p=>p==="M14/cases/summary",keys:["from","to"],validate:(sp
 // ===== proxy slot M14 register paging end =====
 // ===== proxy slot M22 office record steps begin =====
 // Drawn stock-office record steps (StockOfficeApi POST, commandId-idempotent; the service checks the permission, facility, second person,
-// writes the audit record and the outbox): loan approve/return/cancel, complaint report/close, disposal decision/complete, transfer receive.
-extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|return|cancel)|complaints/"+uuid+"/(?:report|close)|disposals/"+uuid+"/(?:decision|complete)|transfers/"+uuid+"/receive)$"));
+// writes the audit record and the outbox): loan approve/return/cancel, complaint report/close, disposal decision/complete, transfer receive/return.
+extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|return|cancel)|complaints/"+uuid+"/(?:report|close)|disposals/"+uuid+"/(?:decision|complete)|transfers/"+uuid+"/(?:receive|return))$"));
 // ===== proxy slot M22 office record steps end =====
 // ===== proxy slot M22 office forms begin =====
 // Drawn stock-office forms register (StockOfficeFormsApi, V900): record a form, a second person signs or refuses it, the facility staff list
@@ -715,6 +711,8 @@ extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],
 // Notifications page and bell: mark own messages read (POST {itemIds}, never an acknowledgement) and read what happened to one own message.
 extraPost.push(/^connectors\/M37\/inbox\/read$/);
 extraGet.push(new RegExp("^connectors/M37/"+uuid+"/history$"));
+// Whether a message this person sent is in somebody's inbox yet (M37 reached).
+extraGet.push(new RegExp("^connectors/M37/reached/"+uuid+"$"));
 // ===== proxy slot M37 read state and history end =====
 // ===== proxy slot former records begin =====
 // Former system records: the lists and the pages of one list. Read only; the service decides which groups the person may read.

@@ -7,9 +7,9 @@ const reviewExport=new RegExp("^exports/"+uuid+"/review$");
 const provenance=new RegExp("^subjects/"+uuid+"/provenance$");
 const rescindHold=new RegExp("^retention/holds/"+uuid+"/rescind$");
 const reviewRetention=new RegExp("^retention/reviews/"+uuid+"/review$");
-const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings","activity","activity/export","health/sources","settings"];
+const getters=["events","exports","retention/holds","retention/reviews","provenance","record-openings","activity","activity/export","health/sources","settings","review-settings"];
 /** activity/people writes nothing: it is a POST so that the list of people stays out of the address. */
-const writers=["activity/people","exports","retention/reviews","retention/holds","settings"];
+const writers=["activity/people","exports","retention/reviews","retention/holds","settings","review-settings"];
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&
@@ -44,7 +44,7 @@ export const limitsOf=(route:string):{bytes:number;ms:number}=>route==="activity
 export function query(route:string,source:URLSearchParams):URLSearchParams|null{
  if(route==="activity")return strict(source,{...activityFilters,...pageFilters});
  if(route==="activity/export")return strict(source,activityFilters);
- if(route==="health/sources"||route==="settings")return strict(source,{});
+ if(route==="health/sources"||route==="settings"||route==="review-settings")return strict(source,{});
  const keys=[...source.keys()];
  if(new Set(keys).size!==keys.length||keys.some(k=>k!=="limit"&&k!=="offset"&&!(route==="record-openings"&&(k==="patient"||k==="staff"))))return null;
  const out=new URLSearchParams();

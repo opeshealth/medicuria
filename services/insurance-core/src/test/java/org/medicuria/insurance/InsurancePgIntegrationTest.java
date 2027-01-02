@@ -323,6 +323,63 @@ class InsurancePgIntegrationTest{
   assertEquals("answer_recorder_other_job",code(()->store.closeAuthorization(manager,key(),second,3,"expire")));
   assertEquals("not_yet_expired",code(()->store.closeAuthorization(officer,key(),second,3,"expire")));
  }
+ private UUID shared(int patientPercent){return coverage(activePayer(true,new InsuranceStore.PayerTerms(null,null,null,java.math.BigDecimal.valueOf(patientPercent),null,null)));}
+ private UUID recorded(UUID claim,String outcome,long approved,UUID by){
+  return id(store.recordAdjudication(who(by),key(),claim,3,outcome,approved,"PAID".equals(outcome)?List.of():List.of(Map.of("code","SCAN")),"REMIT-1",SHA));
+ }
+ /** An answer typed wrongly no longer blocks its claim: it is refused with a reason and kept, and the correct one takes its place (V1320). */
+ @Test void aWronglyRecordedAnswerIsRefusedAndTheCorrectOneIsRecorded(){
+  UUID enc=UUID.randomUUID(),cov=coverage(activePayer(true)),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  UUID wrong=recorded(claim,"PARTIAL",500,CLERK);
+  Actor otherRecorder=new Actor(PEER,CELL,FAC,Set.of("m20:read","m20:adjudicate")),reader=new Actor(PEER,CELL,FAC,Set.of("m20:read"));
+  assertEquals("permission_denied",code(()->store.refuseAdjudication(reader,key(),wrong,claim,3,"Wrong amount")));
+  assertEquals("permission_denied",code(()->store.refuseAdjudication(otherRecorder,key(),wrong,claim,3,"Wrong amount")));
+  assertEquals("reason_required",code(()->store.refuseAdjudication(who(CHECKER),key(),wrong,claim,3," ")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.adjudications SET status='REFUSED',refused_by=?,refused_at=clock_timestamp() WHERE id=?",CHECKER,wrong),"a refusal without a reason");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.adjudications SET status='REFUSED',refused_by=?,refused_at=clock_timestamp(),refusal_reason='x',approved_minor=5000 WHERE id=?",CHECKER,wrong),"the answer itself stays as written");
+  UUID once=key();
+  assertEquals("REFUSED",body(store.refuseAdjudication(who(CHECKER),once,wrong,claim,3,"Wrong amount")).get("status"));
+  assertEquals("REFUSED",body(store.refuseAdjudication(who(CHECKER),once,wrong,claim,3,"Wrong amount")).get("status"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='adjudication.refuse'",Integer.class,wrong));
+  assertEquals("invalid_transition",code(()->store.confirmAdjudication(who(CHECKER),key(),wrong,claim,3)));
+  assertEquals("SUBMITTED",store.claim(who(CLERK),claim).get("status"));
+  // The person who recorded an answer takes their own mistake back without the right to confirm.
+  UUID second=recorded(claim,"PARTIAL",600,PEER);
+  store.refuseAdjudication(otherRecorder,key(),second,claim,3,"Typed twice");
+  store.confirmAdjudication(who(CHECKER),key(),recorded(claim,"PARTIAL",5000,CLERK),claim,3);
+  assertEquals(5000L,((Number)store.claim(who(CLERK),claim).get("approved_minor")).longValue());
+  assertEquals(3,((List<?>)store.claim(who(CLERK),claim).get("adjudications")).size(),"nothing is deleted");
+ }
+ /** The patient pays 20 %: the insurer that pays its 16,000 of 20,000 has paid in full, and only that amount is settled. */
+ @Test void theInsurersWholePartIsPaidInFull(){
+  UUID enc=UUID.randomUUID(),cov=shared(20),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  assertEquals("invalid_adjudication_amount",code(()->recorded(claim,"PAID",15000,CLERK)));
+  store.confirmAdjudication(who(CHECKER),key(),recorded(claim,"PAID",16000,CLERK),claim,3);
+  assertEquals("SETTLED",body(store.settleClaim(who(CLERK),key(),claim,4,"PAY-1",16000L)).get("status"));
+  // The same after an appeal: the refusal is reversed when the insurer's whole part is granted.
+  UUID enc2=UUID.randomUUID(),refused=submittedClaim(cov,enc2,approvedAuth(eligible(cov),enc2)),adj=recorded(refused,"DENIED",0,CLERK);
+  store.confirmAdjudication(who(CHECKER),key(),adj,refused,3);
+  UUID appeal=id(store.submitAppeal(who(CLERK),key(),refused,4,adj,"MEDICAL_NECESSITY",List.of(new Evidence("LETTER-1",SHA))));
+  store.recordAppealDecision(who(PEER),key(),appeal,refused,5,"OVERTURNED",16000L,"DEC-1",SHA);
+  assertEquals(16000L,((Number)store.claim(who(CLERK),refused).get("approved_minor")).longValue());
+ }
+ /** Care of December claimed in January: the agreement and the cover are judged on the day of the care. */
+ @Test void aClaimMadeAfterTheAgreementAndTheCoverEndedIsJudgedOnTheDayOfTheCare(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID(),au=approvedAuth(eligible(cov),enc);LocalDate served=LocalDate.now().minusDays(3);
+  store.endCoverage(who(CLERK),key(),cov,1,LocalDate.now().minusDays(2));
+  InsuranceStore later=new InsuranceStore(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),
+   Clock.offset(Clock.systemUTC(),Duration.ofDays(20)),"medicuria_insurance_runtime",ledger,gateway);
+  later.closeAuthorization(who(PEER),key(),au,3,"expire");
+  List<Evidence> ev=List.of(new Evidence("EV-1",SHA));
+  assertEquals("coverage_not_active",code(()->later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev)));
+  assertEquals("invalid_service_date",code(()->later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev,LocalDate.now().minusDays(1))),"after the cover ended");
+  UUID claim=id(later.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),ev,served));
+  assertEquals("PASS",body(later.validateClaim(who(CHECKER),key(),claim,1)).get("outcome"));
+  // Without a date of service the agreement must still hold today.
+  UUID cov2=coverage(activePayer(true)),enc2=UUID.randomUUID(),au2=approvedAuth(eligible(cov2),enc2);
+  UUID undated=id(later.prepareClaim(who(CLERK),key(),enc2,cov2,List.of(au2),ev));
+  assertEquals("FAIL",body(later.validateClaim(who(CHECKER),key(),undated,1)).get("outcome"));
+ }
  private UUID sentAuth(UUID elig){
   UUID au=id(store.createAuthorization(who(CLERK),key(),elig,UUID.randomUUID(),LocalDate.now(),LocalDate.now().plusDays(1),List.of(new ServiceLine("LOCAL","SCAN",1,100)),"C",SHA,null));
   store.submitAuthorization(who(CLERK),key(),au,1);
@@ -358,11 +415,15 @@ class InsurancePgIntegrationTest{
   assertEquals("stale_version",code(()->store.setPayerStatus(who(CHECKER),key(),payer,1,"SUSPENDED")));
   Actor foreign=new Actor(ADMIN,CELL,UUID.randomUUID(),ALL);
   assertTrue(store.payers(foreign,50).isEmpty());
-  assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
+  UUID cov=coverage(payer),enc=UUID.randomUUID(),auth=approvedAuth(eligible(cov),enc),claim=submittedClaim(cov,enc,auth);
+  assertFalse(store.claims(who(ADMIN),null,50).isEmpty());assertNotNull(store.claim(who(ADMIN),claim));assertNotNull(store.authorization(who(ADMIN),auth));
+  assertTrue(store.claims(foreign,null,50).isEmpty());assertTrue(store.authorizations(foreign,null,50).isEmpty());
+  assertEquals("not_found",code(()->store.claim(foreign,claim)),"a claim of this hospital does not exist for another one");
+  assertEquals("not_found",code(()->store.authorization(foreign,auth)));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
   // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
-  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests, V1289 the insurer shares that wait.
-  assertEquals(27,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests, V1289 the insurer shares that wait, V1321 the payments of the register.
+  assertEquals(28,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_versions','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.audit_events','DELETE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.payers','DELETE')",Boolean.class));
@@ -374,6 +435,47 @@ class InsurancePgIntegrationTest{
   assertEquals("db_role_denied",code(()->asOwner.payers(who(ADMIN),5)));
  }
 
+ /** An agreement for SCAN with its own limits: the claim of these tests holds 2 scans, 15000. */
+ private UUID agreed(UUID cov,UUID enc,Long amount,Integer units){
+  UUID au=id(store.createAuthorization(who(CLERK),key(),eligible(cov),enc,LocalDate.now(),LocalDate.now().plusDays(5),List.of(new ServiceLine("LOCAL","SCAN",2,15000)),"CLIN-1",SHA,Instant.now().plusSeconds(86400)));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  store.recordAuthorizationDecision(who(PEER),key(),au,2,"APPROVED","AUTH-REF-1",SHA,amount,units,null,Instant.now().plusSeconds(86400));return au;
+ }
+ private void overRule(String choice){
+  admin.update("INSERT INTO medicuria_insurance.register_setting_changes(id,cell_id,facility_id,setting_key,text_value,reason,proposed_by,command_id,status,decided_by,decided_at) VALUES(?,?,?,'claim_over_agreement',?,'Synthetic decision',?,?,'APPROVED',?,clock_timestamp())",
+   UUID.randomUUID(),CELL,FAC,choice,ADMIN,UUID.randomUUID(),CHECKER);
+ }
+ private static List<?> kinds(Object found){return ((List<?>)found).stream().map(x->((Map<?,?>)x).get("kind")).toList();}
+ @Test void aClaimAboveWhatTheInsurerAgreedToIsToldRefusedOrNotComparedAsTheHospitalChose(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID();
+  UUID low=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(agreed(cov,enc,9000L,1)),List.of(new Evidence("EV-1",SHA))));
+  overRule("REFUSE");
+  var no=body(store.validateClaim(who(CHECKER),key(),low,1));
+  assertEquals("FAIL",no.get("outcome"));assertEquals(List.of("OVER_AGREED_AMOUNT","OVER_AGREED_QUANTITY"),kinds(no.get("findings")));
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id,over_agreement) VALUES(?,?,?,?,1,'PASS','[]',?,true)",
+   UUID.randomUUID(),CELL,FAC,low,CHECKER),"the database follows the same choice");
+  overRule("WARN");
+  var told=body(store.validateClaim(who(CHECKER),key(),low,1));
+  assertEquals("PASS",told.get("outcome"));assertEquals(List.of(),told.get("findings"));assertEquals(List.of("OVER_AGREED_AMOUNT","OVER_AGREED_QUANTITY"),kinds(told.get("warnings")));
+  assertEquals(15000L,((Number)((Map<?,?>)((List<?>)told.get("warnings")).getFirst()).get("claimed")).longValue());
+  overRule("OFF");UUID enc2=UUID.randomUUID();
+  UUID other=id(store.prepareClaim(who(CLERK),key(),enc2,cov,List.of(agreed(cov,enc2,9000L,1)),List.of(new Evidence("EV-1",SHA))));
+  assertEquals(List.of(),body(store.validateClaim(who(CHECKER),key(),other,1)).get("warnings"));
+  // Exactly what was agreed is not above it.
+  overRule("REFUSE");UUID enc3=UUID.randomUUID();
+  UUID exact=id(store.prepareClaim(who(CLERK),key(),enc3,cov,List.of(agreed(cov,enc3,15000L,2)),List.of(new Evidence("EV-1",SHA))));
+  assertEquals("PASS",body(store.validateClaim(who(CHECKER),key(),exact,1)).get("outcome"));
+ }
+ @Test void aRetryWithAnotherBankReferenceIsToldWhatHappened(){
+  UUID cov=coverage(activePayer(true)),enc=UUID.randomUUID(),claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  adjudicatedClaim(claim,"PAID",20000);
+  var knows=newStore(new BillingLedgerPort(){
+   @Override public EncounterCharges chargesForEncounter(UUID c,UUID f,UUID e){return ledger.chargesForEncounter(c,f,e);}
+   @Override public String postPayerSettlement(UUID c,UUID f,UUID x,long a,String cur,String ref,UUID cmd){if("FIRST".equals(ref))return "LEDGER-1";throw new Problem("billing_ledger_rejected:idempotency_collision");}
+  },gateway);
+  assertEquals("payment_already_in_billing",code(()->knows.settleClaim(who(CLERK),key(),claim,4,"SECOND",20000L)));
+  assertEquals("SETTLED",body(knows.settleClaim(who(CLERK),key(),claim,4,"FIRST",20000L)).get("status"),"the first reference finishes it");
+ }
  @Test void concurrentSettlementPostsToTheLedgerExactlyOnce()throws Exception{
   UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
   UUID claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
@@ -504,5 +606,8 @@ class InsurancePgIntegrationTest{
   assertEquals(all.stream().map(c->c.get("id")).toList(),java.util.stream.Stream.concat(first.stream(),next.stream()).map(c->c.get("id")).toList());
   assertEquals(0,store.claims(who(CLERK),null,2,3).size(),"past the end there is nothing");
   assertEquals(2,store.claims(who(CLERK),"DRAFT",2,-5).size(),"a part before the first row is the first rows");
+  assertEquals(3,store.claims(who(CLERK),PATIENT,null,100,0).size());assertEquals(3,store.claims(who(CLERK),PATIENT,"DRAFT",100,0).size());
+  assertEquals(0,store.claims(who(CLERK),PATIENT,"SETTLED",100,0).size());
+  assertEquals(0,store.claims(who(CLERK),UUID.randomUUID(),null,100,0).size(),"another patient's claims are not among them");
  }
 }

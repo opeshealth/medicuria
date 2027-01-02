@@ -48,6 +48,21 @@ test("each pharmacy paper keeps its size, its code, its reference and its record
  const early=pharmacyDoc("label",{...sample.pharmacyData,dispense:{...sample.pharmacyData.dispense,status:"AUTHORIZED"}},0);
  assert.match(early.sections[0].html,/NON REMIS · NOT YET HANDED OVER/,"a label before the hand-over says so first");
 });
+test("a destroyed medicine has its certificate with the witness's name, and nobody is named who was not there",()=>{
+ const {pharmacyDoc}=use(C+"pharmacy/drawn/prints-doc.ts"),{toDestroy}=use(C+"pharmacy/drawn/prints-data.ts");
+ const A="00000000-0000-4000-8000-0000000000a1",B="00000000-0000-4000-8000-0000000000b2",W="00000000-0000-4000-8000-0000000000c3";
+ const move={movementId:"00000000-0000-4000-8000-00000000000d",movementType:"ADJUST_OUT",reasonCode:"EXPIRED_WRITE_OFF",status:"APPROVED",productCode:"SYN",batchNo:"SYN-1",quantity:"4.0000",proposedBy:A,decidedBy:B};
+ const staff=id=>({[A]:"SYNTHETIC Writer",[B]:"SYNTHETIC Approver",[W]:"SYNTHETIC Witness"})[id]??"";
+ const paper=(m,controlled)=>pharmacyDoc("destroyed",{...sample.pharmacyData,staff,move:{...move,...m},controlled},0),fact=(doc,fr)=>doc.subject.find(([k])=>k.fr===fr)?.[1];
+ assert.match(fact(paper({}),"Témoin"),/Witness not recorded/,"who approved is not the witness");assert.match(fact(paper({}),"Approuvé par"),/SYNTHETIC Approver/);
+ assert.match(fact(paper({witnessId:W}),"Témoin"),/^SYNTHETIC Witness/);
+ assert.match(fact(paper({decidedBy:A}),"Témoin"),/Witness not recorded/,"one person alone is not their own witness");
+ assert.equal(fact(paper({},true),"Médicament contrôlé"),"Oui · Yes");assert.equal(fact(paper({}),"Médicament contrôlé"),undefined,"not read: not said");
+ assert.equal(paper({}).record.ref,move.movementId);assert.equal(paper({}).signs,"standard");
+ // Only what was approved to be destroyed has a certificate.
+ assert.deepEqual([{},{status:"PROPOSED"},{reasonCode:"LOST"},{movementType:"RETURN",returnOutcome:"DESTROY"},{movementType:"RETURN",returnOutcome:"BACK_TO_STOCK"}].map(x=>toDestroy({...move,...x})),[true,false,false,true,false]);
+ assert.match(read(C+"pharmacy/drawn/PharmacyDrawnPages.tsx"),/certificate=\{\(\)=>\{setGone\(m\);setDoc\("destroyed"\);\}\}/);
+});
 test("the laboratory report keeps every line, its flags, what was done and who signed, in both languages",()=>{
  const {resultReportDoc}=use(C+"lab/drawn/LabFlow.tsx"),doc=resultReportDoc(sample.labReport),said=JSON.stringify(doc);
  assert.equal(doc.bilingual,true);assert.deepEqual(doc.title,{en:"LABORATORY RESULT REPORT",fr:"COMPTE RENDU D’ANALYSES"});assert.equal(doc.number,"LABABCDEFGH23 · version 2");
@@ -98,6 +113,13 @@ test("an imaging paper says yes or no in words, never a cross that reads as chos
  assert.equal(of("request",{contrastRequired:false},false)["Contrast required"],"No");assert.equal(of("request",{contrastRequired:true},true)["Produit de contraste requis"],"Oui");
  assert.equal(of("consent",{contrastRequired:false,screeningAnswers:{"Kidney disease":false}},false)["Kidney disease"],"No");
  assert.equal(of("handover",{releasedAt:"2026-12-26T08:00:00Z",releaseIdentityChecked:true},false)["Identity checked"],"Yes");
+});
+
+test("the critical finding record names who was called, who was reached and who confirmed",()=>{
+ const {studyDocLines}=use(C+"imaging-drawn/ReportKit.tsx");
+ const alert={status:"Acknowledged",recipientName:"Dr Synthetic",raisedAt:"2026-12-26T08:00:00Z",acknowledgedBy:"Dr Other",acknowledgedAt:"2026-12-26T08:20:00Z",attempts:[{attemptedAt:"2026-12-26T08:05:00Z",methodCode:"Phone",outcomeCode:"Reached",attemptedBy:"R. Caller",reachedStaffId:"Dr Other"}]};
+ const got=Object.fromEntries(studyDocLines("critrec",{criticalAlerts:[alert]},false).map(l=>l.cells));
+ assert.equal(got["Doctor to be told"],"Dr Synthetic");assert.match(got["Call 1"],/Phone · Reached · by R\. Caller · reached: Dr Other/);assert.equal(got["Acknowledged by"],"Dr Other");
 });
 
 test("the doctor's report is made only when the doctor's own name is read",()=>{

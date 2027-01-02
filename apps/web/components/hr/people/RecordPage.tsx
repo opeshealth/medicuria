@@ -18,6 +18,7 @@ import {M24} from "../ui";
 import {usePeople} from "./Frame";
 import {Entries} from "./entries";
 import {icon} from "./icons";
+import {OvertimePayers} from "./OvertimePayers";
 import {cellValue,useOrg,useRows} from "./lists";
 
 /** The plain answers to a request. */
@@ -104,6 +105,7 @@ function Inner({c,id}:{c:Collection;id:string}){
      <Line>{row?(offers.length?offers.map(a=><Btn key={a.k} kind={a.primary?"p":"s"} label={pick(a.l,lang)} icon={icon(a.danger?"X":a.decide?"Check":"ArrowRight")}
        disabled={busy} onClick={()=>onePress(a)?void decide(a):p.openForm(specOf(a,row))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
       :c.actions.filter(a=>a.roles.includes(role)&&isWaitingAction(a)).map(a=><Btn key={a.k} label={pick(a.l,lang)} icon={icon(a.decide?"Check":"ArrowRight")} disabled title={t("Not connected: no record is open.","Non connecté : aucune fiche n’est ouverte.")}/>)}</Line>
+     {c.key==="overtime"&&row?.status==="WORKED"&&<OvertimePayers id={row.id} lang={lang==="fr"?"fr":"en"}/>}
     </DwCard>
     <DwCard title={t("Details","Détails")}>
      {/* the person stands in the Employee card beside this one */}

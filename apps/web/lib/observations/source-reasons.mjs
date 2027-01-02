@@ -1,5 +1,6 @@
 /** M06 refusal codes that staff may see, with their text. The BFF passes on these codes only; anything else from the clinical service stays a plain refusal. */
 export const OBSERVATION_REASONS=Object.freeze({
+ impossible_value:{en:"No living person can have this value. Correct it.",fr:"Aucune personne vivante ne peut avoir cette valeur. Corrigez-la."},
  unknown_code:{en:"This observation code is not in the reviewed terminology.",fr:"Ce code d’observation n’est pas dans la terminologie validée."},
  unknown_unit:{en:"This unit is not reviewed for this observation code.",fr:"Cette unité n’est pas validée pour ce code d’observation."},
  unregistered_device:{en:"This device is not registered and active. Record the value as a manual entry.",fr:"Cet appareil n’est pas enregistré et actif. Enregistrez la valeur en saisie manuelle."},

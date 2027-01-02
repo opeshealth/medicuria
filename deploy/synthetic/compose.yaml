@@ -81,7 +81,9 @@ services:
       "-c", "shared_preload_libraries=pg_stat_statements",
       "-c", "pg_stat_statements.track=top",
       "-c", "track_io_timing=on",
-      "-c", "log_min_duration_statement=${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}"]
+      "-c", "log_min_duration_statement=${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}",
+      # No patient data in the server log: a slow statement without its values, a refused row without its content.
+      "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0", "-c", "log_error_verbosity=terse"]
     shm_size: ${MEDICURIA_PG_SHM_SIZE:-1536m}
     environment:
       POSTGRES_PASSWORD_FILE: /run/medicuria/postgres_password
@@ -212,10 +214,11 @@ services:
       MEDICURIA_TEST_ISSUER_KID: synthetic-test-issuer-1
       MEDICURIA_TEST_DATA_KEY_ID: synthetic-test-key-1
       MEDICURIA_TEST_ROSTER_FILE: /run/medicuria/roster.txt
+      # Without an option: an earlier clinical-core refuses one and could not be put back. The service adds logServerErrorDetail=false itself.
       MEDICURIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
       MEDICURIA_TEST_DB_USER: medicuria_clinical_runtime
       # The bed projection worker starts with clinical-core. Its password arrives in service.env.
-      MEDICURIA_OUTBOX_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+      MEDICURIA_OUTBOX_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false
       MEDICURIA_OUTBOX_DB_USER: medicuria_outbox_dispatcher
       MEDICURIA_TEST_BIND: clinical-core
       MEDICURIA_TEST_PORT: "8480"
@@ -245,7 +248,7 @@ services:
     build: { context: ../../services/analytics-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/analytics-core
     environment:
-      MEDICURIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test
+      MEDICURIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test?logServerErrorDetail=false
       MEDICURIA_ANALYTICS_DB_USERNAME: medicuria_analytics_runtime
       MEDICURIA_ANALYTICS_OIDC_ISSUER: *issuer
       MEDICURIA_ANALYTICS_OIDC_AUDIENCE: medicuria-synthetic-analytics
@@ -258,7 +261,7 @@ services:
     build: { context: ../../services/audit-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/audit-core
     environment:
-      MEDICURIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test
+      MEDICURIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test?logServerErrorDetail=false
       MEDICURIA_AUDIT_DB_USERNAME: medicuria_audit_runtime
       MEDICURIA_AUDIT_OIDC_ISSUER: *issuer
       MEDICURIA_AUDIT_OIDC_AUDIENCE: medicuria-synthetic-audit
@@ -272,7 +275,7 @@ services:
     build: { context: ../../services/cell-lifecycle-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/cell-lifecycle-core
     environment:
-      MEDICURIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test
+      MEDICURIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test?logServerErrorDetail=false
       MEDICURIA_FLEET_DB_USERNAME: medicuria_fleet_runtime
       MEDICURIA_FLEET_OIDC_ISSUER: *issuer
       MEDICURIA_FLEET_OIDC_AUDIENCE: medicuria-synthetic-fleet
@@ -285,7 +288,7 @@ services:
     image: medicuria-synthetic/clinical-content-core
     environment:
       MEDICURIA_CONTENT_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
-      MEDICURIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
+      MEDICURIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test?logServerErrorDetail=false
       MEDICURIA_CONTENT_DB_USERNAME: medicuria_content_runtime
       MEDICURIA_CONTENT_OIDC_ISSUER: *issuer
       MEDICURIA_CONTENT_OIDC_AUDIENCE: medicuria-synthetic-content
@@ -299,7 +302,7 @@ services:
     build: { context: ../../services/hr-payroll-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/hr-payroll-core
     environment:
-      MEDICURIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test
+      MEDICURIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test?logServerErrorDetail=false
       MEDICURIA_HR_DB_USERNAME: medicuria_hr_runtime
       MEDICURIA_HR_OIDC_ISSUER: *issuer
       MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
@@ -313,7 +316,7 @@ services:
     build: { context: ../../services, dockerfile: nutrition-core/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/nutrition-core
     environment:
-      MEDICURIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
+      MEDICURIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test?logServerErrorDetail=false
       MEDICURIA_NUTRITION_DB_USERNAME: medicuria_nutrition_runtime
       MEDICURIA_NUTRITION_OIDC_ISSUER: *issuer
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
@@ -328,7 +331,7 @@ services:
     build: { context: ../../services/integration-management-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/integration-management-core
     environment:
-      MEDICURIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test
+      MEDICURIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test?logServerErrorDetail=false
       MEDICURIA_INTEGRATION_MANAGEMENT_DB_USERNAME: medicuria_integration_runtime
       MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_ISSUER: *issuer
       MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: medicuria-synthetic-integration
@@ -340,7 +343,7 @@ services:
     build: { context: ../../services/offline-sync-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/offline-sync-core
     environment:
-      MEDICURIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test
+      MEDICURIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test?logServerErrorDetail=false
       MEDICURIA_OFFLINE_DB_USERNAME: medicuria_offline_runtime
       MEDICURIA_OFFLINE_OIDC_ISSUER: *issuer
       MEDICURIA_OFFLINE_OIDC_AUDIENCE: medicuria-synthetic-offline
@@ -353,7 +356,7 @@ services:
     image: medicuria-synthetic/programmes-core
     environment:
       MEDICURIA_PROGRAMMES_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
-      MEDICURIA_PROGRAMMES_JDBC_URL: jdbc:postgresql://postgres:5432/programmes_synthetic_test
+      MEDICURIA_PROGRAMMES_JDBC_URL: jdbc:postgresql://postgres:5432/programmes_synthetic_test?logServerErrorDetail=false
       MEDICURIA_PROGRAMMES_DB_USERNAME: medicuria_programmes_runtime
       MEDICURIA_PROGRAMMES_OIDC_ISSUER: *issuer
       MEDICURIA_PROGRAMMES_OIDC_AUDIENCE: medicuria-synthetic-programmes
@@ -377,12 +380,12 @@ services:
       MEDICURIA_STAFF_APP_URL: ${MEDICURIA_STAFF_APP_URL:-}
       MEDICURIA_PRIVACY_NOTICE_EN: ${MEDICURIA_PRIVACY_NOTICE_EN:-}
       MEDICURIA_PRIVACY_NOTICE_FR: ${MEDICURIA_PRIVACY_NOTICE_FR:-}
-      MEDICURIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      MEDICURIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test?logServerErrorDetail=false
       MEDICURIA_OPS_DB_USERNAME: medicuria_operations_runtime
       MEDICURIA_OPS_OIDC_ISSUER: *issuer
       MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
       # Dedicated least-privilege login (db/runtime-authority/R001); password arrives in service.env.
-      MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test?logServerErrorDetail=false
       MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME: medicuria_operations_evidence_issuer
       # M37 escalation sweep: unanswered messages are escalated without a person pressing a button. Default on; false turns it off.
       MEDICURIA_OPS_M37_SWEEP_ENABLED: "true"
@@ -391,8 +394,8 @@ services:
       # M19 automatic charge capture (ChargeCaptureWorker). Read-only login medicuria_m19_capture_reader (db-init creates it; grants from
       # services/operations-core/db/source-authority). Cell, tenant, facility, start time and password arrive in service.env, so a stack
       # whose secrets pre-date this setting must receive them first (they are all required once the first address is set).
-      MEDICURIA_M19_CAPTURE_CLINICAL_JDBC_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
-      MEDICURIA_M19_CAPTURE_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      MEDICURIA_M19_CAPTURE_CLINICAL_JDBC_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false
+      MEDICURIA_M19_CAPTURE_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test?logServerErrorDetail=false
       MEDICURIA_M19_CAPTURE_DB_USERNAME: medicuria_m19_capture_reader
       # Document store (V1140, owner decision 19 Dec 2026): images and attachments are kept on the hospital backup drive or server.
       MEDICURIA_DOCUMENT_STORE_ROOT: /mnt/medicuria-documents
@@ -411,7 +414,7 @@ services:
     build: { context: ../../services/pharmacy-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/pharmacy-core
     environment:
-      MEDICURIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      MEDICURIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test?logServerErrorDetail=false
       MEDICURIA_PHARMACY_DB_USERNAME: medicuria_pharmacy_runtime
       MEDICURIA_PHARMACY_OIDC_ISSUER: *issuer
       MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
@@ -439,7 +442,7 @@ services:
     image: medicuria-synthetic/portal-core
     environment:
       MEDICURIA_PORTAL_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
-      MEDICURIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
+      MEDICURIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test?logServerErrorDetail=false
       MEDICURIA_PORTAL_DB_USERNAME: medicuria_portal_runtime
       MEDICURIA_PORTAL_OIDC_ISSUER: *issuer
       MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
@@ -458,7 +461,7 @@ services:
     build: { context: ../../services/privacy-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/privacy-core
     environment:
-      MEDICURIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test
+      MEDICURIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test?logServerErrorDetail=false
       MEDICURIA_PRIVACY_DB_USERNAME: medicuria_privacy_runtime
       MEDICURIA_PRIVACY_OIDC_ISSUER: *issuer
       MEDICURIA_PRIVACY_OIDC_AUDIENCE: medicuria-synthetic-privacy
@@ -472,7 +475,7 @@ services:
     build: { context: ../../services, dockerfile: referrals-core/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/referrals-core
     environment:
-      MEDICURIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test
+      MEDICURIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test?logServerErrorDetail=false
       MEDICURIA_REFERRAL_DB_USERNAME: medicuria_referral_runtime
       MEDICURIA_REFERRAL_OIDC_ISSUER: *issuer
       MEDICURIA_REFERRAL_OIDC_AUDIENCE: medicuria-synthetic-referrals
@@ -484,7 +487,7 @@ services:
     build: { context: ../../services/reliability-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/reliability-core
     environment:
-      MEDICURIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test
+      MEDICURIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test?logServerErrorDetail=false
       MEDICURIA_RELIABILITY_DB_USERNAME: medicuria_reliability_runtime
       MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
@@ -501,6 +504,8 @@ services:
       - { type: volume, source: backup-archive, target: /var/lib/medicuria/backups }
       # IT-chosen backup copy destination on the host (server-health.yml). Network share and offsite are mounted here when the hospital has them.
       - { type: bind, source: "${MEDICURIA_BACKUP_HOST_DIR:-C:/MedicuriaBackups}", target: /mnt/backup-host-disk }
+      # What backup-nightly.sh says about last night, and nothing else: readable also when the backup folder itself is closed to this service.
+      - { type: bind, source: "${MEDICURIA_BACKUP_HOST_DIR:-C:/MedicuriaBackups}/status", target: /mnt/backup-status, read_only: true, bind: { create_host_path: true } }
       - { type: bind, source: ./backup, target: /etc/medicuria/backup, read_only: true }
       # Restores build each target schema from its own migrations, never from the archive.
       - { type: bind, source: ../../services, target: /services, read_only: true }
@@ -510,7 +515,7 @@ services:
     build: { context: ../../services/scheduling-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/scheduling-core
     environment:
-      MEDICURIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
+      MEDICURIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test?logServerErrorDetail=false
       MEDICURIA_SCHEDULING_DB_USERNAME: medicuria_schedule_runtime
       MEDICURIA_SCHEDULING_OIDC_ISSUER: *issuer
       MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
@@ -525,7 +530,7 @@ services:
     image: medicuria-synthetic/insurance-core
     environment:
       MEDICURIA_INSURANCE_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
-      MEDICURIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
+      MEDICURIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test?logServerErrorDetail=false
       MEDICURIA_INSURANCE_DB_USERNAME: medicuria_insurance_runtime
       MEDICURIA_INSURANCE_OIDC_ISSUER: *issuer
       MEDICURIA_INSURANCE_OIDC_AUDIENCE: medicuria-synthetic-insurance
@@ -540,7 +545,7 @@ services:
     image: medicuria-synthetic/specialty-core
     environment:
       MEDICURIA_SPECIALTY_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
-      MEDICURIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
+      MEDICURIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test?logServerErrorDetail=false
       MEDICURIA_SPECIALTY_DB_USERNAME: medicuria_specialty_runtime
       MEDICURIA_SPECIALTY_OIDC_ISSUER: *issuer
       MEDICURIA_SPECIALTY_OIDC_AUDIENCE: medicuria-synthetic-specialty

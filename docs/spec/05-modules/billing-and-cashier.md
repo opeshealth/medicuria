@@ -40,11 +40,15 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 - The cashier closes the day by payment way. A second person for the count is a setting (`shift_close_second_person`, off).
 - Payments and ledger entries are only ever added to. A correction is a reversal or a credit note.
 - A supplier bill can be refused with a reason; it is then never paid. Above the hospital's limit it needs two signatures (`two_signatures_above_minor`, the same setting as for purchases, off).
+- The hospital picks the jobs that decide refunds and corrections, discounts, credit, and the check of transfers (`BY_RIGHT`: whoever holds the right, as before). The service and PostgreSQL (V1940) read it. Written, not checked.
 - Who pays an approved supplier bill is picked among the jobs (`supplier_bill_payer`: cashier and finance manager). The payer is not the person who recorded, signed or approved the bill (`supplier_bill_payer_separate`, on). Cash leaves only the payer's own open shift, so a leader without a drawer pays by bank or mobile money; the pick gives nobody a drawer.
 - Who carries cash to the bank or moves money between accounts is picked the same way (`cash_banking_by`: cashier and finance manager). The counted cash of a closed shift is banked once, by its cashier or by a person who approves shifts, and never more than was counted.
 - A month of the books is locked by a picked job (`month_lock_by`: finance manager); another picked person confirms the lock (`month_lock_second_person`, on). A locked month is opened again only with a reason and a second person; no setting lifts that. What was posted and the statements already issued stay as they are.
+- **Counter sale of the pharmacy.** A customer who is not a patient buys medicines at the pharmacy. The pharmacy sends the sale, and its bill waits at the cashier like any other: same price list as the prescriptions, same payment, receipt, refund, shift, daily totals and ledger. The lists and papers show the customer's name, or "Counter sale / Vente au comptoir". It is never a patient's debt, and no insurer, credit or deposit can be put on it. An unpaid sale is cancelled by a picked job (`counter_sale_cancel_by`: whoever sells at the counter); `counter_sale_cancel_second_person`, off, makes it a request that another person decides; once money was taken it is a refund, and from the approval of a refund nothing may be handed over on it. The pharmacy reads a whole page of sales in one question. Discounts on it are off (`counter_sale_discounts_allowed`). The hospital can refuse counter sales (`counter_sales_accepted`, on).
 - A price change is decided by another person (`price_needs_second_person`, on). A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
 - The ledger gives SYSCOHADA statements.
+- What a patient paid in the hospital's former system (payments and deposits with lines, number, time, cashier, amount and discount) can be loaded once and is then read on the patient's record (Bills & payments) and on the account at the cashier (V1992). It needs the right that opens a bill, and each opening is recorded. It is history: it is in no account, total, debt or ledger. Written; the table and the loading were tried on a local database, the screens were not.
+- The unpaid list, the patient debt list and the trial balance are each worked out in one pass over the open charges (V1993). The open Cashier desk asks every 4 seconds for a short mark of the bills (`worklists/unpaid/mark`) and reads the list again when it changed, and every 30 seconds in any case. Written, compared with the earlier queries on invented data, not yet checked on the demo.
 - Printed here: invoice, payment receipt, refund slip, shift report, daily cashier report and the other billing papers. A receipt without an approved template prints and is marked "not official". Every other paper is refused until its template is approved.
 
 ## Before the first patient
@@ -103,9 +107,18 @@ From the settings register.
 | `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
 | `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 | `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `credit_decision_jobs` | Jobs that decide credit and exemptions | `BY_RIGHT` | on a page |
+| `discount_decision_jobs` | Jobs that decide discounts | `BY_RIGHT` | on a page |
+| `money_back_decision_jobs` | Jobs that decide refunds, cancelled invoices, corrections and supplier bills | `BY_RIGHT` | on a page |
 | `month_lock_by` | Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `FINANCE_MANAGER` | on a page |
+| `counter_sales_accepted` | The pharmacy may send counter sales, to customers who are not patients, to the cashier (1 = yes, 0 = no) | `1` | on a page |
+| `counter_sale_discounts_allowed` | A discount may be given on a counter sale (1 = yes, 0 = no) | `0` | on a page |
+| `counter_sale_cancel_second_person` | The cancellation of an unpaid counter sale is asked by one person and decided by another (1 = yes, 0 = no: one person cancels it) | `0` | on a page |
+| `counter_sale_cancel_by` | Jobs that may cancel the unpaid bill of a counter sale (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `COUNTER_SALE` | on a page |
 | `month_lock_second_person` | The lock of a month waits until another person confirms it (1 = yes, 0 = no: one person locks). Opening a month again always takes two people | `1` | on a page |
+| `price_and_setup_decision_jobs` | Jobs that approve prices and the billing setup | `BY_RIGHT` | on a page |
 | `services_accept_unverified_transfer` | The laboratory, imaging, the pharmacy and the procedures accept a transfer or mobile payment before a second person has checked it (1 = yes, 0 = no: they show "Not paid" until the check is done) | `1` | on a page |
+| `shift_approval_jobs` | Jobs that close the shift of another cashier | `BY_RIGHT` | on a page |
 | `supplier_bill_payer` | Jobs that may pay an approved supplier bill (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas) | `CASHIER,FINANCE_MANAGER` | on a page |
 | `supplier_bill_payer_separate` | A supplier bill is paid by another person than those who recorded, signed or approved it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `transaction_number_min_length` | Shortest transaction number accepted for a payment that is not cash | `6` | on a page |
@@ -181,6 +194,7 @@ From the settings register.
 | `cashier_may_change_settings` | A cashier may change the billing settings (1 = yes, 0 = no) | `0` | on a page |
 | `refund_needs_second_person` | A refund is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `invoice_cancellation_needs_second_person` | The cancellation of an invoice is decided by another person than the one who asked for it (1 = yes, 0 = no: the same person may) | `1` | on a page |
+| `transfer_check_jobs` | Jobs that check transfers and mobile payments | `BY_RIGHT` | on a page |
 | `transfer_check_needs_second_person` | A payment that did not come in cash is checked by another person than the one who recorded it (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `credit_exemption_needs_second_person` | Credit and exemptions are decided by another person than the one who asked for them (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `dispute_needs_second_person` | A disputed invoice is answered by another person than the one who recorded the dispute (1 = yes, 0 = no: the same person may) | `1` | on a page |
@@ -200,7 +214,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - Service: operations-core. Contracts: 3 files.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (61, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
+- Tables (65, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
 - Sends: own outbox with a relay (RelayService); no receiver is shipped.
 - Receives: clinical and pharmacy work to charge, read by ChargeCaptureWorker; specialty sessions from M17; insurer shares from M20.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
@@ -212,14 +226,16 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- Reports (2 January 2027, not opened in a browser): the account or the invoice of a printed paper is searched among all of them, no longer picked from the newest 100; the list “Not invoiced” says when only the first 200 are shown.
 - Billing setup starts empty (see "Before the first patient"). The cashier desk warns when the currency or the way to pay is missing. A missing "patients owing" account is only said when the cashier takes the money.
 - A patient whose consultation fee has no price goes on without paying (`missing_consultation_fee_holds_patient`, off).
-- A paid ticket that reception removes from the queue does not reach the cashier's list of cancelled services: billing only hears of an arrival that was cancelled. Reception is told to send the patient to the cashier; the cashier's refund is then asked by hand.
-- Paying back a refund or a deposit in cash does not check that the drawer holds enough. A supplier bill paid in cash is checked.
+- Written on 2 January 2027, not checked: a paid ticket that reception removes is on the cashier's list of cancelled services and its refund is asked for by itself, once, in the name of the person who removed it; the usual rules decide and pay it. A bill with an insurer's share, a deposit or an unchecked transfer stays on the list for a person. The refund figures of the reports are added up by the service over the whole chosen period (`GET refunds/totals`).
+- Written on 2 January 2027, not yet run with a real database (`MoneySafetyPgTest`, migration V1970): a used deposit is taken off its bill by an added entry, and a bill that still holds one is not cancelled; cash refunds never pass what the drawer holds; an entry written by hand stands on its own day; a payment not confirmed yet counts when a credit note or an insurer's share is asked for; the takings of an open shift leave out money that never arrived. The ledger lists the bills cancelled before with a deposit on them, and the older entries that stand on another day. Nothing old is changed by itself.
 - The accounts for recoverable VAT are read by their number (445) in the code. This is not a setting yet.
 - No mobile-money or bank provider is connected: the cashier types the transaction number.
 - One payment for several bills (`POST payments/bills`, migration V1860) is written, not checked: its tests with a real database pass (2 January 2027), and nobody has seen the form or the receipt in a browser. The order in which a part payment fills the bills is the order of the list; it is not a setting. A second person who checks a mobile money payment over three bills checks three payments with the same number. The shift report counts one receipt per bill, although the patient holds one paper.
 - Who pays, who banks and the lock of a month (migration V1880, settings `supplier_bill_payer`, `supplier_bill_payer_separate`, `cash_banking_by`, `month_lock_by`, `month_lock_second_person`) are written, not checked: the tests with a real database pass (2 January 2027: `ExpensePgTest`, `LedgerReportPgTest`), and nobody has seen the pages in a browser. There is no chief cashier job, so the picks offer cashier, finance manager and director. The billing officer holds the cashier's right and counts as a cashier for these picks. The database cannot tell a job, so the pick itself is checked by the service only; once-per-shift, the counted amount, the payer rule and the two people of a month are also checked by the database. After V1880 the earlier service can no longer lock a month.
+- The bill of a pharmacy counter sale (`counter-sales`, migration V1900) is written, not checked: its tests (`CounterSalePgTest`) have not run yet and nobody has seen it in a browser. Whole units only. The database cannot tell a job, so who may cancel is checked by the service only.
 - Also written, not checked (same day): the price list item with its French name and the change of an item's name, category and unit by two people (V1890, `PriceListPgTest`); `verify` and the claims list read in parts; the reports tab "By cashier" and the tables with Print and CSV under "By service" and "By way of paying"; the finance manager's menu in four groups (Finance, Billing, Insurance, Books); Approvals in the billing officer's menu (rights unchanged); Expenses in the menu of a cashier or billing officer only while their job is picked to pay.
 - Most operations in the contract do not describe their answer.
 - Automatic tests use fictional data; they are not hospital approval.

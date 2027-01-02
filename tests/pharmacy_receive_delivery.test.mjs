@@ -39,7 +39,8 @@ test("a pharmacist on a stack built before the right existed is given it",()=>{
  const java="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",people=read(java+"SecondPersonService.java"),sql=read("services/pharmacy-core/db/migration/V1582__m13_second_person_is_a_setting.sql");
  assert.match(read(java+"StockService.java"),/people\.check\(a,ask,mv\.get\("proposedBy"\),"approver_must_be_independent",\(\)->List\.of\(Db\.uuid\(mv\.get\("batchId"\)\)\)\)/);
  assert.match(people,/if\(!ask\.alone\(\)\|\|required\(a,ask\.rule\(\)\)\)throw new Violation\(refusal\);[\s\S]*?neverControlled\(a,ask,products\);\s*return true;/);
- assert.match(people,/ever_controlled\([^\n]*throw new Violation\("controlled_needs_two_people"\)/);
+ assert.match(people,/private void neverControlled\(Actor a,Ask ask,Set<String> products\)\{neverControlled\(a,ask\.list\(\),products,"controlled_needs_two_people"\);\}/);
+ assert.match(people,/if\(list==null\)throw new Violation\("medicines_list_unavailable"\);[\s\S]*?ever_controlled\([^\n]*throw new Violation\(refusal,/);
  assert.match(sql,/ORDER BY s\.version DESC LIMIT 1\),true\)/,"without a decision of the hospital: two people");
  assert.match(sql,/NEW\.single_person_allowed := NOT controlled AND NOT medicuria_pharmacy\.second_person_required\(/);
  assert.equal(JSON.parse(read("registers/facility-settings.d/pharmacy-second-person.json")).find(s=>s.key==="m13.secondPerson.stock").default,true);

@@ -185,18 +185,22 @@ test("a refresh while locked shows the lock page alone and keeps the session; wi
   if(name.endsWith("workforce-routes.mjs"))return {canonicalRedirect:()=>null};
   if(name.endsWith("public-page-routes.mjs"))return {publicPageRedirect:()=>null};
   if(name.endsWith("display-language"))return {queryLanguage:()=>null,LANGUAGE_HEADER:"x"};
-  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:secret})};
+  if(name.endsWith("operations-auth"))return {OPS_COOKIE:{token:"token",csrf:"form"},opsConfig:()=>({issuer:"i",clientId:"c",clientSecret:secret})};
   if(name.endsWith("verified-oidc-session.mjs"))return {fetchIssuerJwks:async()=>({})};
   if(name.endsWith("verified-claims.mjs"))return {verifiedClaims:token=>token==="good"?{}:null};
   if(name.endsWith("screen-lock.mjs"))return {LOCKED_MARKER};
   if(name.endsWith("session-renewal.mjs"))return {sessionRefused:async token=>token==="good"&&refused};
+  if(name.endsWith("resting-session.mjs"))return {RESUME_ROUTE:"/api/operations/auth/resume"};
   if(name.endsWith("modules-off.mjs"))return {modulesOff:async()=>({version:null,off:[]}),switchedOffModule:()=>null};
   if(name.endsWith("return-page.mjs"))return {LAST_PERSON_COOKIE:"person",RETURN_PAGE_COOKIE:"return",RETURN_PAGE_SECONDS:3600,returnAddress:()=>null};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
  const ask=(address,cookies)=>mod.exports.proxy({method:"GET",url:"https://h.test"+address,headers:new Headers(),nextUrl:new URL("https://h.test"+address),cookies:{get:n=>n in cookies?{value:cookies[n]}:undefined}});
+ // The device slept: a page opened by a person asks the issuer first and comes back to the same address.
+ const rested=await ask("/workforce/patients?tab=all",{form:"f"});
+ assert.equal(rested.status,307);assert.equal(rested.headers.get("Location"),"https://h.test/api/operations/auth/resume?to=%2Fworkforce%2Fpatients%3Ftab%3Dall");
  for(const address of ["/workforce/patients","/platform","/documents/x"]){
-  const locked=await ask(address,{[LOCKED_MARKER]:"1"});
+  const locked=await ask(address,{[LOCKED_MARKER]:"1",form:"f"});
   assert.equal(locked.kind,"rewrite");assert.equal(new URL(locked.to).pathname,"/locked");assert.match(locked.headers.get("Cache-Control"),/no-store/);
  }
  const out=await ask("/workforce",{});assert.equal(out.status,307);assert.match(out.headers.get("Location"),/\/login$/);

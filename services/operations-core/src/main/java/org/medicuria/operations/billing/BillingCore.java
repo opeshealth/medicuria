@@ -132,10 +132,22 @@ public class BillingCore {
   return "(medicuria_operations.hospital_setting("+row+".cell_id,"+row+".facility_id,'M19','"+setting+"',1)=0) AS \"ownDecisionAllowed\",";
  }
 
- /** Who opened a bill (V1392). Call inside the transaction of the read: without the line the bill is not shown. */
+ /** May the person who asked for a cancellation decide it too? The bill of a counter sale has its own second person beside the one of every invoice (V1900). */
+ static String cancelAlone(String row){
+  return "medicuria_operations.hospital_setting("+row+".cell_id,"+row+".facility_id,'M19','invoice_cancellation_needs_second_person',1)=0 AND NOT(medicuria_operations.hospital_setting("+row+".cell_id,"+row+".facility_id,'M19','"+CounterSaleService.CANCEL_SECOND+"',0)=1 "+
+   "AND EXISTS(SELECT 1 FROM medicuria_operations.m19_accounts cs WHERE cs.cell_id="+row+".cell_id AND cs.facility_id="+row+".facility_id AND cs.account_id="+row+".account_id AND cs.account_kind='COUNTER_SALE'))";
+ }
+ /** The customer of a pharmacy counter sale on account {@code alias}: both null for a patient's bill, whose name is the patient's (V1900). */
+ static String customer(String alias){return alias+".account_kind AS \"accountKind\","+alias+".customer_name AS \"customerName\","+alias+".customer_phone AS \"customerPhone\",";}
+ /** The same for a row that only names the reference of its account. */
+ static String kindOf(String reference){return "CASE WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_accounts ck WHERE ck.account_kind='COUNTER_SALE' AND ck.patient_ref="+reference+") THEN 'COUNTER_SALE' ELSE 'PATIENT' END AS \"accountKind\",";}
+
+ /** Who opened a bill (V1392). Call inside the transaction of the read: without the line the bill is not shown. The bill of a counter sale has no patient (V1900). */
  void opened(OperationWorkflow.Actor a,String what,UUID record,Object patient){
-  jdbc.update("INSERT INTO medicuria_operations.m19_bill_reads(cell_id,facility_id,opened,record_id,patient_ref,actor_id) VALUES(?,?,?,?,?::uuid,?)",
-   a.cell(),a.facility(),what,record,patient==null?null:patient.toString(),a.actor());
+  jdbc.update("INSERT INTO medicuria_operations.m19_bill_reads(cell_id,facility_id,opened,record_id,patient_ref,actor_id) "+
+   "SELECT ?,?,?,?,CASE WHEN NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_accounts k WHERE k.cell_id=p.cell AND k.facility_id=p.facility AND k.patient_ref=p.patient AND k.account_kind='COUNTER_SALE') THEN p.patient END,? "+
+   "FROM (SELECT ?::uuid AS patient,?::uuid AS cell,?::uuid AS facility) p",
+   a.cell(),a.facility(),what,record,a.actor(),patient==null?null:patient.toString(),a.cell(),a.facility());
  }
 
  /** Next gap-free number of a series (receipt, credit note, ...). The counter row stays locked until commit, and a rollback gives the number back. */
@@ -164,13 +176,15 @@ public class BillingCore {
  }
 
  /** Writes one balanced journal (checked again by deferred database triggers). */
- UUID post(OperationWorkflow.Actor a,String kind,String sourceType,UUID sourceId,String currency,UUID reverses,List<Line> lines){
+ UUID post(OperationWorkflow.Actor a,String kind,String sourceType,UUID sourceId,String currency,UUID reverses,List<Line> lines){return post(a,kind,sourceType,sourceId,currency,reverses,lines,null);}
+ /** As above, standing in the books at an earlier moment: only for an entry written by hand (V1970). Without {@code at} it stands now. */
+ UUID post(OperationWorkflow.Actor a,String kind,String sourceType,UUID sourceId,String currency,UUID reverses,List<Line> lines,java.time.Instant at){
   long d=0,cr=0;
   for(Line l:lines){d+=l.debit();cr+=l.credit();}
   if(lines.size()<2||d!=cr||d<=0)throw BillingException.conflict("journal_unbalanced");
   UUID id=UUID.randomUUID();
-  jdbc.update("INSERT INTO medicuria_operations.m19_journals(cell_id,facility_id,journal_id,kind,source_type,source_id,currency,reverses_journal_id,posted_by) "+
-   "VALUES(?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,kind,sourceType,sourceId,currency,reverses,a.actor());
+  jdbc.update("INSERT INTO medicuria_operations.m19_journals(cell_id,facility_id,journal_id,kind,source_type,source_id,currency,reverses_journal_id,posted_by,posted_at) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,COALESCE(?::timestamptz,now()))",a.cell(),a.facility(),id,kind,sourceType,sourceId,currency,reverses,a.actor(),at==null?null:at.toString());
   int n=1;
   for(Line l:lines)jdbc.update("INSERT INTO medicuria_operations.m19_journal_lines(cell_id,facility_id,journal_id,line_no,account_code,debit_minor,credit_minor) VALUES(?,?,?,?,?,?,?)",
    a.cell(),a.facility(),id,n++,l.account(),l.debit(),l.credit());

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {nativeTextSafety,nativeBottomDestinationCount,MobilePrivacyLatch,mobileScopeDisclosure}=require('../dist');
+const {nativeTextSafety,nativeBottomDestinationCount,MobilePrivacyLatch,mobileScopeDisclosure}=require('./from-source.cjs');
 test('P02-B0059 dynamic type critical fields wrap at 200–300% without ellipsis',()=>{
  for(const kind of ['body','heading','critical','label']){const v=nativeTextSafety(kind);assert.equal(v.allowFontScaling,true);assert.equal(v.maxFontSizeMultiplier,3);assert.equal(v.numberOfLines,undefined);assert.equal(v.style.flexWrap,'wrap');assert.equal(v.style.flexShrink,1);}
  assert.equal(nativeTextSafety('critical').minTouchTarget,48);

@@ -39,7 +39,8 @@ export function moduleStatus(module,env,session,exchange,switchedOff=[]){
 // Every staff member may hold their own workday grants (m24:self_*, for example self_gate_scan and self_workday_read). Those
 // open the personal workday screens only, so they never count as access to the HR module unless a prefix names them itself.
 // The right to read the activity log (m34:activity_*) opens that one page, for heads of department and IT too: it is not access to the audit module.
-const SELF_SERVICE=/^m24:self_|^m34:activity_/;
+// Counting staff for the hospital's statistics (m24:statistics_read) opens no page of Human Resources either.
+const SELF_SERVICE=/^m24:self_|^m24:statistics_read$|^m34:activity_/;
 const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)&&(!SELF_SERVICE.test(p)||SELF_SERVICE.test(prefix))));
 
 /**

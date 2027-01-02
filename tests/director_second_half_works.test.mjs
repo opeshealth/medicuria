@@ -10,7 +10,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");
 const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/workforce/analytics/director",pretendToBeVisual:true});
-for(const k of ["document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLTextAreaElement","HTMLSelectElement","HTMLAnchorElement","sessionStorage","localStorage"])globalThis[k]=dom.window[k];
+for(const k of ["document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLTextAreaElement","HTMLSelectElement","HTMLAnchorElement","MutationObserver","sessionStorage","localStorage"])globalThis[k]=dom.window[k];
 globalThis.window=dom.window;dom.window.scrollTo=()=>{};for(const k of ["addEventListener","removeEventListener","dispatchEvent"])globalThis[k]=dom.window[k].bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
 dom.window.HTMLDialogElement&&Object.assign(dom.window.HTMLDialogElement.prototype,{showModal(){this.open=true;},close(){this.open=false;}});
@@ -168,20 +168,34 @@ test("announcements: the hospital's groups with their people, a group with nobod
  page=await open("?view=announce");await click(button(page.host,"New announcement"));
  assert.ok([...field("to").options].some(o=>o.value==="OPD"),"an older service: the groups of the drawing");await page.done();
 });
-test("delegation: a later period is said to start, the days are checked, and the page says that no right changes",async()=>{
- const one={delegationId:id(1),delegateId:id(90),startsOn:"2027-01-02",endsOn:"2027-01-09",reason:"Leave",state:"UPCOMING",version:1};
- ANSWERS={"governance/delegations":{items:[one]}};
- let page=await open("?view=delegation");
- assert.match(page.host.textContent,/Starts on 02\/01\/2027/);assert.match(page.host.textContent,/Without that account it changes no right/);
+test("delegation: one form and one list; one naming for every service, earlier records beside it, and the letter",async()=>{
+ const named={id:id(1),person_id:id(91),name:"Synthetic Person",starts_on:"2027-01-02",ends_on:"2027-01-09",decisions:["LEAVE"],reason:"Synthetic absence",named_by:"Synthetic Director",version:1,state:"UPCOMING",may_decide:false};
+ const board={items:[named],may_name:true,may_set:true,settings:{version:0,namers:["DIRECTOR","ADMINISTRATOR"],max_days:10,decisions:["LEAVE","PURCHASES"],second_person:false},
+  decisions:[{code:"LEAVE",en:"Leave",fr:"Congés"},{code:"PURCHASES",en:"Purchases",fr:"Achats"}],people:[{person_id:id(91),name:"Synthetic Person",staff_id:"SYN-1"}]};
+ const before={delegationId:id(2),delegateId:id(90),startsOn:"2026-12-20",endsOn:"2027-01-20",reason:"Leave",state:"ACTIVE",version:1};
+ ANSWERS={"workforce/director-stand-ins":board,"hr/proxy/director-stand-ins":{items:[],total:0},"governance/delegations":{items:[before]}};
+ let page=await open("?view=delegation");await wait();
+ assert.match(page.host.textContent,/Starts on 02\/01\/2027/);assert.match(page.host.textContent,/acting director account only/);assert.match(page.host.textContent,/in every service/);
+ assert.equal(page.host.querySelectorAll("table").length,1,"one list");
  await click(button(page.host,"Letter"));
- assert.match(document.body.textContent,/assure l’intérim de la direction du 02\/01\/2027 au 09\/01\/2027/);assert.match(document.body.textContent,/acts as director from/);assert.match(document.body.textContent,/Directeur · Director/);
+ assert.match(document.body.textContent,/assure l’intérim de la direction du 02\/01\/2027 au 09\/01\/2027/);assert.match(document.body.textContent,/acts as director from/);
  await page.done();
- page=await open("?view=delegation");await click(button(page.host,"Name an acting director"));
- await fill(field("who"),id(90));await fill(field("from"),"2027-01-09");await fill(field("to"),"2027-01-02");await submit();await wait();
- assert.equal(sent.length,0,"the end before the start");
- await fill(field("to"),"2027-01-12");await submit();await wait();
- assert.equal(sent.length,1);assert.deepEqual([sent[0].body.delegateId,sent[0].body.startsOn,sent[0].body.endsOn],[id(90),"2027-01-09","2027-01-12"]);
- assert.ok(!("reason" in sent[0].body));await page.done();
+ // the one form: who, the last day, the decisions and the reason go to the sign-in service, and the period has the hospital's limit
+ ANSWERS={"workforce/director-stand-ins":board,"hr/proxy/director-stand-ins":{items:[],total:0},"governance/delegations":{items:[]}};
+ page=await open("?view=delegation");await wait();await click(button(page.host,"Name a person"));
+ const form=()=>[...document.querySelectorAll("form.form-stack")].find(f=>f.querySelector("select")),send=()=>act(async()=>{form().dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));});
+ const dates=()=>form().querySelectorAll('input[type="date"]');
+ await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/Choose a person/);
+ await fill(form().querySelector("select"),id(91));await fill(form().querySelector('input[maxlength="300"]'),"Synthetic absence");
+ await fill(dates()[1],"2027-01-20");await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/At most 10 days/);
+ // No decision is ticked beforehand: what is handed over is chosen, and a naming without any is refused.
+ await fill(dates()[1],"2026-12-28");assert.equal([...form().querySelectorAll('input[type="checkbox"]')].filter(x=>x.checked).length,0);
+ await send();await wait();assert.equal(sent.length,0);assert.match(form().textContent,/Tick at least one/);
+ await click(form().querySelector('input[value="LEAVE"]'));await send();await wait();
+ assert.equal(sent.length,1);assert.match(sent[0].at,/identity-and-access\/workforce\/director-stand-ins$/);
+ const {commandId,...named1}=sent[0].body;assert.match(commandId,/^[0-9a-f-]{36}$/);
+ assert.deepEqual(named1,{personId:id(91),startsOn:"2026-12-23",endsOn:"2026-12-28",decisions:["LEAVE"],reason:"Synthetic absence"});
+ await page.done();
 });
 test("reports: a monthly report that waits is opened where its figures stand; an approved one is marked sent",async()=>{
  const stat=(n,status)=>({id:id(n),reportType:"MONTHLY",periodStart:"2026-11-01",periodEnd:"2026-11-30",status,preparedBy:id(90),version:1});

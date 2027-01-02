@@ -177,6 +177,8 @@ export function rosterSheet(e:Env,d:{days:string[];view:"month"|"week";rosters:(
  for(const r of rostersFor(d.rosters,d.days) as (Roster&{shifts:Shift[]})[])used.set(r.departmentCode,[...(used.get(r.departmentCode)??[]),r]);
  const person=new Map((d.staff??[]).map(x=>[x.id,x])),onLeave=(id:string,day:string)=>(d.leave??[]).some(l=>l.staffId===id&&l.status==="APPROVED"&&l.fromDate<=day&&l.toDate>=day);
  let planned=0,vacant=0,draft=false;const met=new Map<string,Shift>(),revisions=new Set<string>();let leaveSeen=false,offSeen=false;
+ // Somebody who works that day in another department is not off.
+ const elsewhere=new Set([...used.values()].flat().flatMap(r=>r.shifts).filter(s=>s.staffId).map(s=>s.staffId+dayOf(e,s.startsAt)));
  const build:{title:string;lines:{name:Cell;id:Cell;cells:(Shift[]|"leave"|"off")[]}[]}[]=[];
  for(const rosters of used.values()){
   // Each day belongs to one state: a draft never adds shifts to a day that a published roster covers.
@@ -197,8 +199,8 @@ export function rosterSheet(e:Env,d:{days:string[];view:"month"|"week";rosters:(
   const lines:(typeof build)[number]["lines"]=[...ids].sort((a,b)=>order(e)(a[1].name,b[1].name)).map(([id,p])=>({name:p.name,id:p.id,cells:d.days.map(day=>{
    const own=all.filter(s=>s.staffId===id&&dayOf(e,s.startsAt)===day);
    if(!own.length&&onLeave(id,day)){leaveSeen=true;return "leave" as const;}
-   // A free day is only said of somebody who is on this roster, on a day it covers.
-   if(!month&&!own.length&&cover.has(day)&&all.some(s=>s.staffId===id)){offSeen=true;return "off" as const;}
+   // A free day is only said when leave could be read, of somebody who is on this roster, on a day it covers.
+   if(!month&&d.leave&&!own.length&&cover.has(day)&&!elsewhere.has(id+day)&&all.some(s=>s.staffId===id)){offSeen=true;return "off" as const;}
    return own;})}));
   if(all.some(s=>!s.staffId))lines.push({name:{text:say(e,"Nobody yet","À pourvoir"),tone:"high"},id:null,cells:d.days.map(day=>all.filter(s=>!s.staffId&&dayOf(e,s.startsAt)===day))});
   build.push({title:place(e,rosters[0].departmentName),lines});

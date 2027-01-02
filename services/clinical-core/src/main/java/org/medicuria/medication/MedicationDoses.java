@@ -229,14 +229,14 @@ public final class MedicationDoses extends MedicationSupport {
     +"(SELECT max(medication_dose_given_at(r.tenant_id,r.dose_id)) FROM medication_dose_records r JOIN medication_order_doses d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.dose_id=r.dose_id WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND r.outcome='ADMINISTERED'),"
     +"(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED'),v.duration_value,v.duration_unit_code"
     +" FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version"+GIVEN
-    +" WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND COALESCE(o.category,'INPATIENT')='INPATIENT' AND (? OR o.patient_id=ANY(?)) AND "+org.medicuria.facility.api.StayReads.inBed("o")+LIVING
+    +" WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND COALESCE(o.category,'INPATIENT')='INPATIENT' AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",patients==null?Set.of():patients)+") AND "+org.medicuria.facility.api.StayReads.inBed("o")+LIVING
     +" AND (v.as_needed OR NOT EXISTS (SELECT 1 FROM medication_order_doses d WHERE d.tenant_id=o.tenant_id AND d.order_id=o.order_id AND d.scheduled_at>=?)) ORDER BY o.updated_at,o.order_id LIMIT ?",
    r->{
     Timestamp last=r.getTimestamp(12),given=r.getTimestamp(13),start=r.getTimestamp(14);boolean prn=r.getBoolean(11);
     var order=new RoundOrder(r.getObject(1,UUID.class),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getString(6),r.getBigDecimal(7),r.getString(8),r.getString(9),r.getString(10),
      prn?"AS_NEEDED":last==null?"NO_TIMES":"TIMES_ENDED",given==null?null:given.toInstant(),prn&&given!=null?againFrom(r.getString(10),given.toInstant()):null);
     return new Row(order,prn,last==null?null:last.toInstant(),start==null?now:start.toInstant(),r.getBigDecimal(15),r.getString(16));
-   },a.tenantId(),a.facilityId(),patients==null,c.createArrayOf("uuid",patients==null?new UUID[0]:patients.toArray()),Timestamp.from(now),limit);
+   },a.tenantId(),a.facilityId(),patients==null,org.medicuria.registration.api.PatientScopeSql.listed(c,patients==null?Set.of():patients),Timestamp.from(now),limit);
   List<RoundOrder> out=new ArrayList<>();
   for(Row x:rows){
    if(!x.asNeeded()&&x.last()!=null){
@@ -294,7 +294,7 @@ public final class MedicationDoses extends MedicationSupport {
    +" AND NOT EXISTS (SELECT 1 FROM medication_dose_records r WHERE r.tenant_id=d.tenant_id AND r.facility_id=d.facility_id AND r.dose_id=d.dose_id) AND NOT "+CLOSED;
   if(patients==null)return SafetySql.query(c,"SELECT "+COLS+FROM+where+" ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),limit);
   if(patients.isEmpty())return List.of();
-  return SafetySql.query(c,"SELECT "+COLS+FROM+where+" AND d.patient_id=ANY(?) ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),c.createArrayOf("uuid",patients.toArray()),limit);
+  return SafetySql.query(c,"SELECT "+COLS+FROM+where+" AND "+org.medicuria.registration.api.PatientScopeSql.permitted("d.patient_id",patients)+" ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),org.medicuria.registration.api.PatientScopeSql.listed(c,patients),limit);
  }
  /** For a dose with the status STOPPED_BY_DEATH, on the caller's transaction after lockDose: the last moment at which it can have been given. Empty for every other dose. */
  public Optional<Instant> stoppedByDeathAt(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {

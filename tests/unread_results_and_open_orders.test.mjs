@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {canMarkCritical,criticalGap} from "../apps/web/lib/lab/critical-check.mjs";
 import {parseOpenOrders,openOrderLines} from "../apps/web/lib/clinical/open-orders.mjs";
-import {MOST_PAGES,allReadings,comesInPages,everyPage,latestReading,vitalsLine} from "../apps/web/lib/clinical/vitals-line.mjs";
+import {MOST_PAGES,allReadings,comesInPages,everyPage,latestReading,readingsOfCodes,vitalsLine} from "../apps/web/lib/clinical/vitals-line.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const P="11111111-1111-4111-8111-111111111111",E="22222222-2222-4222-8222-222222222222",O="33333333-3333-4333-8333-333333333333";
 
@@ -19,6 +19,15 @@ test("a result in words, or in another unit, is said to be not evaluated, in Eng
  assert.match(criticalGap(unit,"en").words,/mg\/dL/);
  assert.equal(criticalGap(unit,"en").warn,true,"another unit is a warning even when the value is inside its normal range");
  assert.equal(criticalGap({...unit,criticalCheckReason:"NO_LIMIT"},"en").warn,false);
+});
+test("without a critical limit the laboratory is told to judge and phone itself, and a value outside its range is always marked",()=>{
+ const low={valueKind:"QUANTITY",valueNumeric:3.1,unit:"g/dL",interpretation:"OUTSIDE_REFERENCE",criticalCheck:"NOT_EVALUATED",criticalCheckReason:"NO_LIMIT"};
+ const en=criticalGap(low,"en",true),fr=criticalGap(low,"fr",true);
+ assert.match(en.words,/no critical limit is set for this test\. Judge the value and phone the doctor yourself\./);assert.equal(en.warn,true);
+ assert.match(fr.words,/aucune limite critique .* Jugez la valeur et téléphonez vous-même au médecin\./);
+ assert.doesNotMatch(criticalGap(low,"en").words,/phone the doctor/,"the doctor who reads it is not told to phone the doctor");
+ const flow=read("apps/web/components/lab/drawn/LabFlow.tsx");
+ assert.match(flow,/criticalGap\(r,lang,true\)/);assert.match(flow,/data-outside-range=\{letter\}/);assert.match(flow,/data-no-range=""/);
 });
 test("a checked result, and a test that was not done, say nothing",()=>{
  assert.equal(criticalGap({valueKind:"QUANTITY",criticalCheck:"CHECKED",criticalCheckReason:null},"en"),null);
@@ -142,9 +151,25 @@ test("a list is read to its end, or it is not read: never its first page as the 
  assert.equal(asked[1],V+"/audit?limit=100&afterRevision=100");
  assert.equal(comesInPages(V+"/notes/"+O),false);assert.equal(comesInPages("/api/blood-bank/proxy/audit?limit=100"),false);
 });
+test("several codes are read together; only a longer code is asked again, an older service code by code, and a failure is never an absence",async()=>{
+ const V="/api/clinical/longitudinal/p/v";
+ const row=(id,code)=>({id,code,value:"1"}),asked=[];
+ const service=over=>async a=>{asked.push(a);return over(a);};
+ const lists=[{code:"A",observations:[row(1,"A")],nextCursor:"n1"},{code:"B",observations:[],nextCursor:null}];
+ const page2=a=>/afterId=n1/.test(a)?{status:200,body:{data:{observations:[row(2,"A")],nextCursor:null}}}:{status:503,body:null};
+ let r=await readingsOfCodes(V,["A","B"],service(a=>/observation-lists/.test(a)?{status:200,body:{data:{lists}}}:page2(a)));
+ assert.deepEqual(r,{A:[row(1,"A"),row(2,"A")],B:[]});
+ assert.deepEqual(asked,[V+"/observation-lists?codes=A,B&limit=100",V+"/observations?code=A&limit=100&afterId=n1"]);
+ r=await readingsOfCodes(V,["A","B"],service(a=>/observation-lists/.test(a)?{status:200,body:{data:{lists}}}:{status:503,body:null}));
+ assert.deepEqual(r,{A:null,B:[]},"a further page that failed: that code is not read");
+ r=await readingsOfCodes(V,["A","B","C"],service(()=>({status:200,body:{data:{lists:[lists[1]]}}})));assert.deepEqual(r,{A:null,B:[],C:null});
+ asked.length=0;r=await readingsOfCodes(V,["A","B"],service(a=>/observation-lists/.test(a)?{status:404,body:null}:{status:200,body:{data:{observations:[],nextCursor:null}}}));
+ assert.deepEqual(r,{A:[],B:[]});assert.equal(asked.length,3);
+ for(const status of [0,401,403,503]){asked.length=0;r=await readingsOfCodes(V,["A","B"],service(()=>({status,body:null})));assert.deepEqual(r,{A:null,B:null});assert.equal(asked.length,1);}
+});
 test("the pages that show or use the latest reading go through the shared page reader",()=>{
  const src=f=>read("apps/web/components/"+f+".tsx");
- for(const [f,call] of [["dashboards/doctor/drawn/OrderForPatient","latestReading("],["consultation/ConsultationOverview","allReadings("],["dashboards/doctor/drawn/DoctorIncidents","allReadings("],["care-chart/PatientCareChart","allReadings("],["observations/ObservationLifecycle","allReadings("]])assert.ok(src(f).includes(call),f);
+ for(const [f,call] of [["dashboards/doctor/drawn/OrderForPatient","latestReading("],["consultation/ConsultationOverview","readingsOfCodes("],["dashboards/doctor/drawn/DoctorIncidents","allReadings("],["care-chart/PatientCareChart","allReadings("],["observations/ObservationLifecycle","allReadings("]])assert.ok(src(f).includes(call),f);
  assert.match(read("apps/web/components/encounters/record-data.ts"),/everyPage\(u,/);
  assert.match(src("consultation/ConsultationDrawers"),/patient\.weightUnread\?/);
  for(const code of ["SPO2_ROOM_AIR","SPO2_ON_OXYGEN"]){assert.ok(src("dashboards/doctor/drawn/DoctorIncidents").includes(code),code);assert.ok(read("apps/web/components/encounters/record-data.ts").includes(code),code);}

@@ -29,6 +29,13 @@ export function cardProblem(v:Record<string,string>,l:Lang):string|null{
   return say(l,["Haemoglobin goes from "+HAEMOGLOBIN_MIN+" to "+HAEMOGLOBIN_MAX+" g/dL, with one decimal at most. Nothing was saved.","L'hémoglobine va de "+HAEMOGLOBIN_MIN+" à "+HAEMOGLOBIN_MAX+" g/dL, avec une décimale au plus. Rien n'a été enregistré."]);
  return null;
 }
+/** What the midwife is asked to look at after the tests of a visit. The service compared them with the hospital's limits; these words name no illness. */
+export function cardPrompts(x:{lowHaemoglobin?:boolean|null;proteinFound?:boolean|null},l:Lang):string[]{
+ const out:string[]=[];
+ if(x.lowHaemoglobin===true)out.push(say(l,["Haemoglobin below the hospital's limit: check it and decide what follows","Hémoglobine sous la limite de l’hôpital : vérifiez-la et décidez de la suite"]));
+ if(x.proteinFound===true)out.push(say(l,["Protein in the urine: check the blood pressure and decide what follows","Protéines dans les urines : vérifiez la pression artérielle et décidez de la suite"]));
+ return out;
+}
 /** What was tested and given at a visit, as one short line for the list of visits; empty when nothing was recorded. */
 export function cardLine(x:CardFields,l:Lang):string{
  const out:string[]=[];

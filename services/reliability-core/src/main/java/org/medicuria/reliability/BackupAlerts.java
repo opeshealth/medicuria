@@ -91,7 +91,7 @@ public final class BackupAlerts {
     if(!sent)LOG.warn("backup notice refused by M37: HTTP {}",answer.statusCode());
     return sent;
    }catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
-   catch(IOException|RuntimeException e){LOG.warn("backup notice not sent: {}",e.getMessage());return false;}
+   catch(IOException|RuntimeException e){LOG.warn("backup notice not sent: {}",FailureWords.of(e));return false;}
   }
  }
 }

@@ -18,6 +18,7 @@ import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekF
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {SidePanel} from "./SidePanel";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {LabHeadMore,LabMore,type LabMoreItem} from "./LabMore";
 import {useLabRights} from "./LabViewer";
 
@@ -173,6 +174,7 @@ export function QualityControl({t}:{t:LabPageText}){
    // Not drawn: the plan is what "Controls run today" counts against. Only the person the service lets change it (canChangePlan) is offered it.
    ...(plan?.canChangePlan===true&&analyzers.length?[{key:"plan",icon:CalendarCheck,label:PLAN_WORDS[lang==="fr"?"fr":"en"].title,onClick:()=>{setPlanSaved(false);planAgain();setPlanning(true);}}]:[])]}/>
   {planning&&<QcPlanPanel t={t} plan={rows(plan?.plan)} analyzers={analyzers} onClose={()=>setPlanning(false)} onFailed={planAgain} onSaved={()=>{setPlanning(false);setSaved(false);setPlanSaved(true);}}/>}
+  <div className={css.bar}><span className={css.spacer}/><PrintListLink list="lab-controls" className={css.chip} label={["Print quality controls","Imprimer les contrôles"]}/><PrintListLink list="lab-control-plan" className={css.chip} label={["Print control plan","Imprimer le plan des contrôles"]}/></div>
   <Tiles values={tiles}/>
   {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);
@@ -233,6 +235,31 @@ export function QualityControl({t}:{t:LabPageText}){
 const MACHINE_ICONS:[RegExp,typeof Monitor][]=[[/microscop/i,Microscope],[/pcr|genexpert|mol[eé]cul/i,Dna],[/fridge|refrig|r[eé]frig|freez|cong[eé]l/i,Refrigerator],[/immuno/i,TestTube],[/bioch|chem|chim/i,FlaskConical]];
 function MachineIcon({name}:{name:string}){const Icon=MACHINE_ICONS.find(([re])=>re.test(name))?.[1]??Monitor;return <Icon aria-hidden="true"/>;}
 type EqAction={kind:"fault"|"service"|"return";analyzer:Row}|null;
+/** A machine stopped by a control returns when the latest control of every level passes: which levels are missing, and the way out for a level that is not used any more. */
+const LEVEL_WORDS={
+ en:{still:"The control still fails on",repeat:"Repeat every one of these levels. The analyser returns to use when all of them pass.",pass:"Run a control again: the analyser returns to use when it passes.",unused:"No longer used",title:"Control level no longer used",reason:"Why is this level no longer used?",
+  note:"The analyser does not return to use by this alone: a control must pass afterwards.",save:"Save",saved:"Saved. Now run a control: the analyser returns to use when it passes."},
+ fr:{still:"Le contrôle échoue encore au",repeat:"Repassez chacun de ces niveaux. L’analyseur reprend le service quand tous sont conformes.",pass:"Repassez un contrôle : l’analyseur reprend le service quand il est conforme.",unused:"N’est plus utilisé",title:"Niveau de contrôle qui n’est plus utilisé",reason:"Pourquoi ce niveau n’est-il plus utilisé ?",
+  note:"Cela seul ne remet pas l’analyseur en service : un contrôle doit ensuite être conforme.",save:"Enregistrer",saved:"Enregistré. Passez maintenant un contrôle : l’analyseur reprend le service quand il est conforme."}};
+function FailedLevels({a,t,may,onDone}:{a:Row;t:LabPageText;may:boolean;onDone:()=>void}){
+ const {lang,post,busy,notSavedText}=useLab(),w=LEVEL_WORDS[lang==="fr"?"fr":"en"];
+ const [level,setLevel]=useState(""),[reason,setReason]=useState(""),[err,setErr]=useState(""),[done,setDone]=useState(false);
+ const levels=s(a.failedControlLevels).split(",").filter(Boolean),nameOf=(l:string)=>l==="LEVEL_1"?t.qcLevel1:l==="LEVEL_2"?t.qcLevel2:plainCode(l,lang);
+ const save=async()=>{
+  if(reason.trim().length<3){setErr(w.reason);return;}
+  setErr("");
+  if(await post("qc-levels/retire",{analyzerCode:s(a.analyzerCode),controlLevel:level,reason:reason.trim()})){setLevel("");setReason("");setDone(true);onDone();}else setErr(notSavedText());
+ };
+ return <div className={css.formBox}>
+  <p role="status">{done?w.saved:levels.length?<><b>{w.still} {levels.map(nameOf).join(", ")}.</b> {w.repeat}</>:w.pass}</p>
+  {may&&!level&&levels.length>0&&<div className={css.bar}>{levels.map(l=><button key={l} type="button" className={css.chip} disabled={busy} onClick={()=>{setLevel(l);setErr("");setDone(false);}}><ClipboardList aria-hidden="true"/>{nameOf(l)} : {w.unused}</button>)}</div>}
+  {level&&<><h3 className={css.secTitle}>{w.title} — {nameOf(level)}</h3>
+   <label htmlFor="eq-level-reason">{w.reason}</label><input id="eq-level-reason" className={css.input} autoComplete="off" maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/>
+   <p className={css.hint}>{w.note}</p>{err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={css.bar}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><ClipboardCheck aria-hidden="true"/>{w.save}</button>
+    <button type="button" className={css.chip} disabled={busy} onClick={()=>setLevel("")}>{t.cancel}</button></div></>}
+ </div>;
+}
 export function Equipment({t}:{t:LabPageText}){
  // The service asks lab:config_propose to add an analyser and lab:result_enter for a fault, a service or a return.
  const may=useLabRights(),mayAdd=may("lab:config_propose"),mayLog=may("lab:result_enter");
@@ -299,8 +326,8 @@ export function Equipment({t}:{t:LabPageText}){
  return <div className={css.page}>
   {showRegister||!mayAdd?null:<LabHeadMore items={[{key:"register",icon:Plus,label:t.eqRegister,disabled:busy,onClick:register}]}/>}
   <Tiles values={tiles}/>
-  {showRegister&&<div className={css.bar}><span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button></div>}
+  <div className={css.bar}><span className={css.spacer}/><PrintListLink list="lab-analysers" className={css.chip} label={["Print analysers","Imprimer les automates"]}/>
+   {showRegister&&<button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button>}</div>
   {registering&&<div className={css.formBox} aria-label={t.eqRegister}>
    <h3 className={css.secTitle}>{t.eqRegister}</h3>
    <div className={css.formGrid}>
@@ -334,6 +361,7 @@ export function Equipment({t}:{t:LabPageText}){
        {plain.map(({key,icon:Icon,label,onClick})=><button key={key} type="button" className={css.chip} disabled={busy} onClick={onClick}><Icon aria-hidden="true"/>{label}</button>)}
        {more.length>0&&<LabMore items={more} of={s(a.display)}/>}
       </span>]}/>
+     {a.qcFailed===true&&<FailedLevels a={a} t={t} may={mayAdd} onDone={()=>void load()}/>}
      {logFor===id&&<div className={css.formBox} aria-label={t.eqEvents+" — "+s(a.display)}>
       <h3 className={css.secTitle}>{t.eqEvents} — {s(a.display)}</h3>
       {rows(a.events).length?rows(a.events).map(e=><div key={s(e.eventId)} className={css.m}>

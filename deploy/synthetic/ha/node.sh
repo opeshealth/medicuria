@@ -56,6 +56,10 @@ postgresql:
     pg_stat_statements.track: top
     track_io_timing: "on"
     log_min_duration_statement: "${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}"
+    # No patient data in the server log. A slow statement is logged without its values, and a refused row without the line that prints its content.
+    log_parameter_max_length: "0"
+    log_parameter_max_length_on_error: "0"
+    log_error_verbosity: terse
   authentication:
     superuser: { username: postgres, password: "$PW" }
     replication: { username: replicator, password: "$REPL" }

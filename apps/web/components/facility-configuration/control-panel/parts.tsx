@@ -67,8 +67,8 @@ export function WhyDialog({open,title,locale,icon,children,min=5,danger=false,co
  return <InFrontDialog open={open} onClose={close} title={title} icon={icon as never} lang={locale}>
   <form className={styles.why} onSubmit={e=>{e.preventDefault();void submit();}}>
    {children}
-   {min>0&&<label className={styles.fl}>{tr("Reason","Motif")}<textarea rows={2} maxLength={300} required value={reason} aria-invalid={!!error} onChange={e=>setReason(e.target.value)}/></label>}
-   <p className={styles.err} role="alert">{error}</p>
+   {min>0&&<label className={styles.fl}>{tr("Reason","Motif")}<textarea rows={2} maxLength={300} required value={reason} aria-invalid={!!error} aria-describedby={error?"cp-why-said":undefined} onChange={e=>setReason(e.target.value)}/></label>}
+   <p id="cp-why-said" className={styles.err} role="alert">{error}</p>
    <div className={styles.whyRow}><button type="button" className="button-secondary" onClick={close}>{tr("Cancel","Annuler")}</button>
     <button type="submit" className={danger?"button-danger":"button-primary"} disabled={busy}>{busy?tr("One moment…","Un instant…"):confirm}</button></div>
   </form></InFrontDialog>;

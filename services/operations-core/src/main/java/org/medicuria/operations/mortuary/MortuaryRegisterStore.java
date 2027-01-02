@@ -232,11 +232,12 @@ public final class MortuaryRegisterStore {
        a.cell(),a.facility(),release).isEmpty())throw new WorkflowViolation("mortuary_handover_exists");
      // Two releases may name the same body: it leaves once.
      if(leftAlready(a,release))throw new WorkflowViolation("mortuary_handover_exists");
+     policeCleared(a,release);
     }
     default->{}
    }
    UUID intake=Set.of("MOVE","RELEASE").contains(kind)?intakeOf(a,fields.get("name")):null;
-   if("RELEASE".equals(kind))releasable(a,intake,fields.get("unidentifiedReason"));
+   if("RELEASE".equals(kind)){releasable(a,intake,fields.get("unidentifiedReason"));policeCleared(a,intake,fields.get("policeClearance"));}
    UUID id=UUID.randomUUID();
    String ref=PREFIX.get(kind)+"-"+id.toString().substring(0,8).toUpperCase(Locale.ROOT);
    jdbc.update("INSERT INTO medicuria_operations.mortuary_register_records(record_id,cell_id,facility_id,kind,record_ref,fields,status,identification,release_record_id,"
@@ -305,6 +306,7 @@ public final class MortuaryRegisterStore {
      alone=a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy());
      if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
      releasable(a,r.intakeRecordId(),(String)r.fields().get("unidentifiedReason"));
+     policeCleared(a,r.intakeRecordId(),(String)r.fields().get("policeClearance"));
      sql="status='OK',decided_by=?,authorised_as_director=?";args=new Object[]{a.actor(),director};
     }
     case "RELEASE:REFUSE"->{
@@ -314,7 +316,7 @@ public final class MortuaryRegisterStore {
      if(alone&&releaseNeedsSecondPerson(a))throw new WorkflowViolation("second_person_required");
      sql="status='REJECTED',decided_by=?,decision_reason=?,authorised_as_director=?";args=new Object[]{a.actor(),text(s.reason(),3,500),director};
     }
-    case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
+    case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");policeCleared(a,r.releaseRecordId());sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
     default->throw new WorkflowViolation("invalid_mortuary_action");
    }
    var all=new ArrayList<Object>(Arrays.asList(args));
@@ -347,6 +349,18 @@ public final class MortuaryRegisterStore {
   boolean known="IDENTIFIED".equals(jdbc.queryForObject("SELECT identification FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND record_id=?",
    String.class,a.cell(),a.facility(),intake));
   if(!known&&unidentifiedReason==null)throw new WorkflowViolation("mortuary_identity_required");
+ }
+ /**
+  * A body of a police case leaves only with the clearance of the police or the court written on its release (setting police_clearance_before_release). What a
+  * police case is stands in PostgreSQL alone (V1995): the police notice on the intake, or a written cause of death that is unknown or violent.
+  */
+ private void policeCleared(OperationWorkflow.Actor a,UUID intake,String clearance){
+  if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.m27_police_clearance_missing(?,?,?,?)",Boolean.class,a.cell(),a.facility(),intake,clearance)))
+   throw new WorkflowViolation("mortuary_police_clearance_required");
+ }
+ /** The same at the handover: the police may have been told after the release was authorised. */
+ private void policeCleared(OperationWorkflow.Actor a,UUID release){
+  var r=one(a,release);policeCleared(a,r.intakeRecordId(),(String)r.fields().get("policeClearance"));
  }
  private boolean leftAlready(OperationWorkflow.Actor a,UUID release){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records x JOIN medicuria_operations.mortuary_register_records r"

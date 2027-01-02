@@ -1,0 +1,22 @@
+[
+ {
+  "key": "m12.workflow.mriImplantNoteRequired",
+  "labelEn": "An implant or metal is cleared for an MRI only with a note that says why",
+  "labelFr": "Un implant ou du métal n’est accepté pour une IRM qu’avec une note qui dit pourquoi",
+  "findEn": "mri implant metal pacemaker safety note",
+  "findFr": "irm implant métal stimulateur note sécurité",
+  "helpEn": "On (default): when the patient has an implant or metal in the body, the person who clears the MRI writes why it is safe, or asks the radiologist. Off: the answer yes is accepted without a note. Other machines are not concerned.",
+  "helpFr": "Activé (défaut) : si le patient porte un implant ou du métal, la personne qui accepte l’IRM écrit pourquoi elle est sans danger, ou demande au radiologue. Désactivé : la réponse oui est acceptée sans note. Les autres appareils ne sont pas concernés.",
+  "default": true,
+  "basis": "On as shipped: an MRI scanner pulls and heats metal, and an implant is scanned only when it is known to be safe. The note is the written reason; the database checks it as the service does (V1694).",
+  "module": "M12",
+  "type": "boolean",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/settings",
+  "writeApi": "POST /api/v1/imaging/settings",
+  "screenId": "M12-S05",
+  "permission": "imaging:config-approve",
+  "effect": "immediate"
+ }
+]

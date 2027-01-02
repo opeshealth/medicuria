@@ -50,7 +50,7 @@ public class FleetService {
  static final String PROV="SELECT id,tenant_id,request_key,tenant_key,tenant_name,region,tier,capacity_units,service_profile,storage_isolation,residency_policy,rollback_metadata,status,failure_code,requested_by,approved_by,version,created_at FROM medicuria_fleet.provisioning_requests";
  Map<String,Object> provisioning(UUID id){return db.one(PROV+" WHERE id=?",id);}
  /**
-  * Approves or rejects a request for a new installation. Needs the approve right for the whole platform and never the person who asked; a rejection
+  * Approves or rejects a request for a new installation. Needs the approve right for the whole platform; another person than the one who asked, unless the hospital chose otherwise (V006); a rejection
   * needs a reason.
   */
  public Reply decideProvisioning(Actor a,UUID cmd,UUID id,Decision d){
@@ -59,10 +59,11 @@ public class FleetService {
   return db.command(a,cmd,"PROVISION_DECIDE|"+id,d,()->{
    Map<String,Object> p=lockProv(id,d.expectedVersion());
    if(!"REQUESTED".equals(p.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(p.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(p.get("requestedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"installation_request_needs_second_person"))throw new Violation("approver_must_be_independent");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_fleet.provisioning_requests SET status=?,approved_by=?,failure_code=?,version=version+1 WHERE id=?",to,a.id(),d.approve()?null:"rejected",id);
-   db.audit(a,cmd,"PROVISIONING",id,d.approve()?"APPROVE":"REJECT","REQUESTED",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"PROVISIONING",id,(d.approve()?"APPROVE":"REJECT")+(alone?"_WITHOUT_SECOND_PERSON":""),"REQUESTED",to,d.expectedVersion()+1,m());
    return new Reply(200,provisioning(id));
   });
  }
@@ -208,7 +209,7 @@ public class FleetService {
   });
  }
  /**
-  * Closes the checks of a new installation. Every check must be recorded, and the person who opened them cannot close them. One failed check fails the
+  * Closes the checks of a new installation. Every check must be recorded, and the person who opened them cannot close them unless the hospital chose otherwise (V006). One failed check fails the
   * installation.
   */
  public Reply completeQualification(Actor a,UUID cmd,UUID qid,Complete c){
@@ -218,7 +219,8 @@ public class FleetService {
    a.requireTenant((UUID)q.get("tenantId"));
    if(((Number)q.get("version")).longValue()!=c.expectedVersion())throw new Violation("stale_version");
    if(!"OPEN".equals(q.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(q.get("startedBy")))throw new Violation("completer_must_be_independent");
+   boolean alone=a.id().equals(q.get("startedBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"installation_check_needs_second_person"))throw new Violation("completer_must_be_independent");
    Map<String,String> results=new HashMap<>();
    for(Map<String,Object> r:db.rows("SELECT check_key,result FROM medicuria_fleet.qualification_checks WHERE qualification_id=?",qid))results.put((String)r.get("checkKey"),(String)r.get("result"));
    List<String> missing=Domain.QUALIFICATION_CHECKS.stream().filter(k->!results.containsKey(k)).toList();
@@ -228,7 +230,7 @@ public class FleetService {
    db.jdbc.update("UPDATE medicuria_fleet.qualifications SET status=?,completed_by=?,completed_at=clock_timestamp(),version=version+1 WHERE id=?",pass?"PASSED":"FAILED",a.id(),qid);
    Map<String,Object> cell=db.rows("SELECT state FROM medicuria_fleet.cells WHERE id=? FOR UPDATE",cellRow).getFirst();
    if("PROVISIONING".equals(cell.get("state")))db.jdbc.update("UPDATE medicuria_fleet.cells SET state=?,state_reason=?,version=version+1 WHERE id=?",pass?"QUALIFIED":"FAILED",pass?"qualified":"qualification_failed",cellRow);
-   db.audit(a,cmd,"QUALIFICATION",qid,pass?"PASS":"FAIL","OPEN",pass?"PASSED":"FAILED",c.expectedVersion()+1,m());
+   db.audit(a,cmd,"QUALIFICATION",qid,(pass?"PASS":"FAIL")+(alone?"_WITHOUT_SECOND_PERSON":""),"OPEN",pass?"PASSED":"FAILED",c.expectedVersion()+1,m());
    return new Reply(200,qualification(qid));
   });
  }
@@ -302,7 +304,7 @@ public class FleetService {
    return insertConfig(a,cmd,cellRow,cfg,r.toVersionNo(),r.reason());
   });
  }
- /** Approves or rejects a draft configuration. Never by its author. An approval replaces the one in force. */
+ /** Approves or rejects a draft configuration. Not by its author, unless the hospital chose otherwise (V006). An approval replaces the one in force. */
  public Reply decideConfig(Actor a,UUID cmd,UUID id,ConfigDecision d){
   a.require(Perm.CONFIG_APPROVE);req(d);
   if(!d.approve()&&(d.reason()==null||d.reason().trim().length()<5))throw new Violation("reason_required");
@@ -310,7 +312,8 @@ public class FleetService {
    Map<String,Object> x=db.rows("SELECT * FROM medicuria_fleet.cell_configs WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(x.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"installation_config_needs_second_person"))throw new Violation("approver_must_be_independent");
    configurableCell((UUID)x.get("targetCell"));
    if(d.approve())
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_fleet.cell_configs WHERE target_cell=? AND status='APPROVED' FOR UPDATE",x.get("targetCell"))){
@@ -319,7 +322,7 @@ public class FleetService {
     }
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_fleet.cell_configs SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
-   db.audit(a,cmd,"CELL_CONFIG",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"CELL_CONFIG",id,(d.approve()?"APPROVE":"REJECT")+(alone?"_WITHOUT_SECOND_PERSON":""),"DRAFT",to,d.expectedVersion()+1,m());
    return new Reply(200,config(id));
   });
  }

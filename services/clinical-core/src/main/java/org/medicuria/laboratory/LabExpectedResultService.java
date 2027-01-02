@@ -52,11 +52,11 @@ public final class LabExpectedResultService {
     ORDER BY h.revision DESC LIMIT 1
    ) chase ON TRUE
    WHERE
-   """ + OPEN + " AND (" + OWNER + "=? OR s.offered_to=?) AND (? OR o.patient_id = ANY(?)) "
+   """ + OPEN + " AND (" + OWNER + "=? OR s.offered_to=?) AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",a.permittedPatientIds())+") "
     + "AND (NOT ? OR "+OWNER+"=?) AND (NOT ? OR s.offered_to=?) AND (NOT ? OR s.due_at<=?) AND (?::uuid IS NULL OR i.item_id>?) ORDER BY i.item_id LIMIT 100",
    LabRows.map("itemId","orderId","patientId","encounterId","testCode","orderingClinicianId","ownerId","offeredTo",
     "dueAt","policyRef","revision","timing","lastChaseOutcome","lastChasedAt","relationship","enteredWaiting"),
-   now,a.actorId(),a.actorId(),a.actorId(),facilityWide(a),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),
+   now,a.actorId(),a.actorId(),a.actorId(),facilityWide(a),org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()),
    view==View.ASSIGNED,a.actorId(),view==View.OFFERED,a.actorId(),view==View.OVERDUE,now,after,after));
  }
 

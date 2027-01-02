@@ -121,7 +121,9 @@ public final class StockLifecycleService {
    kits = count("SELECT count(DISTINCT kit_id) FROM " + S + "stock_kit_lines WHERE cell_id=? AND facility_id=? AND item_id=? AND active", a, s.item());
   }
   out.put("openRequests", requests); out.put("openPurchases", purchases); out.put("parLevels", parLevels); out.put("kits", kits);
-  String moving = switch (s.kind()) { case "ITEM" -> "b.item_id=?::uuid"; case "BIN" -> "upper(btrim(b.to_bin))=?"; default -> S + "m22_store_of_bin(b.cell_id,b.facility_id,b.to_bin)=?"; };
+  String moving = switch (s.kind()) { case "ITEM" -> "b.item_id=?::uuid"; case "BIN" -> "? IN(upper(btrim(b.to_bin)),upper(btrim(b.from_bin)))";
+   // What does not arrive goes back to the place it left (V1952), so that place stays in use too.
+   default -> "? IN(" + S + "m22_store_of_bin(b.cell_id,b.facility_id,b.to_bin)," + S + "m22_store_of_bin(b.cell_id,b.facility_id,b.from_bin))"; };
   out.put("transfersOnTheWay", jdbc.queryForObject("SELECT count(*) FROM " + S + "stock_transfers b WHERE b.cell_id=? AND b.facility_id=? AND b.state='IN_TRANSIT' AND " + moving,
     Long.class, a.cell(), a.facility(), s.key()));
   return out;

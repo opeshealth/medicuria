@@ -120,6 +120,6 @@ public final class RestrictedRecordsHttpHandler {
     out.put("recorded",tx(a,c->RestrictedRecords.reason(c,a,command,patient,why,note)));send(x,200,out,rid);
    }catch(RestrictedRecords.Refused r){int st=statusFor(r.code());refuse(x,st,r.code(),rid);}
     catch(IllegalArgumentException|IndexOutOfBoundsException e){refuse(x,400,"invalid_request",rid);}
-  }catch(SQLException|RuntimeException e){refuse(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"unavailable",rid);}
  }
 }

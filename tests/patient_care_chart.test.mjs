@@ -80,6 +80,7 @@ test("medication administration records keep what was recorded: dose, unit, rout
  assert.equal(held.status,"held");assert.equal(held.reason,"NIL_BY_MOUTH");assert.equal(held.amount,"");
  const missed=rows.find(r=>r.key==="med:"+D3);
  assert.deepEqual([missed.status,missed.timeKind,missed.at,missed.amount,missed.actor],["missed","scheduled","2026-12-07T10:00:00Z","5000 [iU]",null]);
+ assert.equal(lib.medicationEntries({patientId:P,doses:[{...mar.doses[1],record:{...mar.doses[1].record,outcome:"ADMINISTERED",enteredInError:true}}]},P)[0].status,"taken_back","an entry taken back is never shown as given");
  assert.equal(lib.medicationEntries({patientId:E1,doses:mar.doses},P),null,"an answer about another patient is refused");
  assert.equal(lib.medicationEntries({patientId:P},P),null);
  for(const [outcome,status] of [["REFUSED","refused"],["OMITTED","omitted"]])

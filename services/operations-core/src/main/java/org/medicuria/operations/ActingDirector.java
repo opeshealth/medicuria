@@ -8,6 +8,9 @@ import org.medicuria.operations.domain.OperationWorkflow.Actor;
 /**
  * An acting director decides only on the days they are named for (gov_delegations). Their account always carries the director's rights, so the
  * check is here, at every request: a delegation that ends takes the decisions away at once. On the other days they read.
+ *
+ * <p>Whoever stands in for the director by the one step for every service (services/identity/db/director_stand_in_v1.sql) does not carry
+ * {@link #ACTS}: the sign-in gives them the picked decisions for the named days only, so nothing is taken away here.
  */
 public final class ActingDirector {
  /** Marks an account whose decision rights depend on a delegation. */

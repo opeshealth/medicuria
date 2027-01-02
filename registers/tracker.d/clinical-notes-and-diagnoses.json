@@ -1,0 +1,229 @@
+{
+ "title": "Clinical notes and diagnoses",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "notes-doctor-home",
+   "name": "See the doctor’s work of the day",
+   "who": "Doctor",
+   "accept": "The doctor sees patients waiting, results and unfinished notes on one page.",
+   "pages": [
+    "/workforce/doctor",
+    "/workforce/clinical"
+   ],
+   "files": [
+    "apps/web/components/dashboards/doctor/DoctorDashboard.tsx"
+   ],
+   "tests": [
+    "tests/doctor_single_patient_workflow.test.mjs"
+   ],
+   "left": [
+    "DoctorStockRequests.tsx in apps/web/components/dashboards/doctor/drawn is used by no page"
+   ]
+  },
+  {
+   "id": "notes-consultation",
+   "name": "Do a whole consultation on one page",
+   "who": "Doctor",
+   "accept": "The doctor examines, orders, prescribes and finishes without leaving the page.",
+   "pages": [
+    "/workforce/clinical-notes/clinical-workspace"
+   ],
+   "files": [
+    "apps/web/components/consultation/ConsultationOnePage.tsx",
+    "apps/web/components/consultation/ConsultationOverview.tsx",
+    "apps/web/components/consultation/ConsultationDrawers.tsx",
+    "apps/web/components/encounters/EncounterOverview.tsx"
+   ],
+   "tests": [
+    "tests/consultation_one_page.test.mjs",
+    "tests/doctor_single_patient_workflow.test.mjs",
+    "tests/one_press_doctor.test.mjs"
+   ],
+   "left": [
+    "A blood request is not made in the consultation: it opens another form",
+    "The patient handed from one page to the next is forgotten after 2 minutes",
+    "The faster opening of 2 January 2027 is not proven: the shared lock on a real database, the page in a browser, the time on the demo and on the hospital server"
+   ]
+  },
+  {
+   "id": "notes-write",
+   "name": "Write a note",
+   "who": "Doctor, nurse",
+   "accept": "The doctor writes a note, leaves, and finds the draft again.",
+   "pages": [
+    "/workforce/clinical-notes/note-editor"
+   ],
+   "files": [
+    "apps/web/components/notes/NoteWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalJdbcPersistence.java"
+   ],
+   "tests": [
+    "tests/m05_note_commands_web.test.mjs",
+    "tests/m05_note_editor_persistence.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+   ],
+   "left": [
+    "A note cannot be written while the connection is down"
+   ]
+  },
+  {
+   "id": "notes-diagnosis",
+   "name": "Record diagnoses and problems",
+   "who": "Doctor",
+   "accept": "The doctor finds a diagnosis by words, records it and closes it later.",
+   "pages": [
+    "/workforce/clinical-notes/diagnosis-and-problem-list"
+   ],
+   "files": [
+    "apps/web/components/diagnoses/DiagnosisWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/DiagnosisJdbc.java"
+   ],
+   "tests": [
+    "tests/m05_diagnoses_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/facility/DiagnosisPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-sign",
+   "name": "Sign a note",
+   "who": "Doctor",
+   "accept": "The doctor signs a note alone, or with a second person when the hospital asks for it.",
+   "pages": [
+    "/workforce/clinical-notes/note-signing-review"
+   ],
+   "files": [
+    "apps/web/components/notes/NoteWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteSigningPolicy.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java"
+   ],
+   "tests": [
+    "tests/note_signed_alone.test.mjs",
+    "tests/note_sign_fewer_round_trips.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-amend",
+   "name": "Correct a signed note",
+   "who": "Doctor",
+   "accept": "The doctor adds a correction and the signed text stays readable.",
+   "pages": [
+    "/workforce/clinical-notes/signed-note-and-amendments"
+   ],
+   "files": [
+    "apps/web/components/notes/NoteWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java"
+   ],
+   "tests": [
+    "tests/m05_note_commands_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-results",
+   "name": "Read results and sign that they were seen",
+   "who": "Doctor",
+   "accept": "Each result reaches the doctor who asked, who marks it as seen.",
+   "pages": [],
+   "files": [
+    "apps/web/components/dashboards/doctor/ResultsInbox.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/DoctorResultReviews.java"
+   ],
+   "tests": [
+    "tests/results_reach_doctor.test.mjs",
+    "tests/doctor_result_report.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-patient-record",
+   "name": "Read the whole record of a patient",
+   "who": "Doctor, nurse",
+   "accept": "The doctor reads visits, results, medicines and documents of a patient in one place.",
+   "pages": [
+    "/workforce/patients/record"
+   ],
+   "files": [
+    "apps/web/components/encounters/PatientRecord.tsx",
+    "apps/web/components/encounters/PatientRecordPage.tsx"
+   ],
+   "tests": [
+    "tests/doctor_single_patient_workflow.test.mjs"
+   ],
+   "left": [
+    "The tab Bills and payments shows payments of the former system only, not the bills made here"
+   ]
+  },
+  {
+   "id": "notes-care-chart",
+   "name": "Read the care chart",
+   "who": "Nurse, doctor",
+   "accept": "Staff read signs, medicines given and care of a period on one chart.",
+   "pages": [
+    "/workforce/patients/care-chart"
+   ],
+   "files": [
+    "apps/web/components/care-chart/PatientCareChart.tsx"
+   ],
+   "tests": [
+    "tests/patient_care_chart.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-former-records",
+   "name": "Read records of the former system",
+   "who": "Doctor, records",
+   "accept": "Staff find the former record of a patient and read it.",
+   "pages": [
+    "/workforce/former-records"
+   ],
+   "files": [
+    "apps/web/components/former-records/FormerRecords.tsx",
+    "apps/web/components/former-records/FormerPatientRecords.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/FormerRecords.java"
+   ],
+   "tests": [
+    "tests/former_records.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/FormerRecordsPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "notes-consultation-paper",
+   "name": "Print the consultation and other papers",
+   "who": "Doctor",
+   "accept": "The doctor prints the consultation record, a certificate or a letter.",
+   "pages": [],
+   "files": [
+    "apps/web/components/encounters/ConsultationRecord.tsx",
+    "apps/web/components/clinical-documents/DoctorDocuments.tsx"
+   ],
+   "tests": [
+    "tests/consultation_paper_and_record.test.mjs"
+   ],
+   "left": [
+    "The printed consultation record has no code with which another person can check it"
+   ]
+  },
+  {
+   "id": "notes-old-classes",
+   "name": "Remove the notes code nobody uses",
+   "who": "Programmers",
+   "accept": "The package holds only code that runs.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops"
+   ],
+   "tests": [],
+   "left": [
+    "The folder services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops and the LongitudinalInbox classes beside it are used by nothing that runs"
+   ]
+  }
+ ]
+}

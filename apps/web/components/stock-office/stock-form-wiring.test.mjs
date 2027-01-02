@@ -48,7 +48,7 @@ test("a transition carries the item's current version and refuses without one",(
 test("the web proxy lets every wired path through and nothing wider",()=>{
  assert.match(route,/loans\/"\+uuid\+"\/\(\?:approve\|return\|cancel\)/);
  assert.match(route,/complaints\/"\+uuid\+"\/\(\?:report\|close\)/);
- assert.match(route,/transfers\/"\+uuid\+"\/receive/);
+ assert.match(route,/transfers\/"\+uuid\+"\/\(\?:receive\|return\)\)\$/);
 });
 
 test("a count is signed off by the count id from the service, with the reason code",()=>{

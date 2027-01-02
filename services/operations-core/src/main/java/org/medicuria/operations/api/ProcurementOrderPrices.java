@@ -19,7 +19,7 @@ public final class ProcurementOrderPrices {
   int n=Math.max(1,Math.min(limit,200));
   return jdbc.query(
    "SELECT o.purchase_ref,o.supplier_ref,o.ordered_at::text AS ordered_at,l.description,l.quantity,l.unit,l.unit_price_minor,o.currency,"
-   +"COALESCE((SELECT sum(rl.quantity_accepted) FROM medicuria_operations.procurement_receipt_lines rl WHERE rl.cell_id=l.cell_id"
+   +"COALESCE((SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)) FROM medicuria_operations.procurement_receipt_lines rl WHERE rl.cell_id=l.cell_id"
    +" AND rl.facility_id=l.facility_id AND rl.item_id=l.item_id AND rl.line_no=l.line_no),0) AS accepted,"
    +"v.invoice_ref,v.amount_minor AS invoice_minor "
    +"FROM medicuria_operations.procurement_lines l "

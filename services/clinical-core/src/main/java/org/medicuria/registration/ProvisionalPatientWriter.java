@@ -5,6 +5,8 @@ import java.sql.*;import java.time.*;import java.util.*;
  * Shared by RegistrationJdbc (M01 registration) and the M03 emergency intake composition so identity creation is never duplicated. Does not commit. */
 public final class ProvisionalPatientWriter {
  private ProvisionalPatientWriter(){}
+ /** Only used for its steps on a caller-owned connection; it never opens one. */
+ private static final PatientIdentityJdbc IDENTITY=new PatientIdentityJdbc(()->{throw new SQLException("the caller owns the transaction");});
  private static int exec(Connection c,String sql,Object... binds) throws SQLException {
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(5);
@@ -32,5 +34,16 @@ public final class ProvisionalPatientWriter {
     if(exec(c,auditSql,t,f,UUID.randomUUID(),actor.actorId(),p,corr,now)!=1)throw new SQLException("audit failed");
     if(exec(c,outboxSql,t,f,UUID.randomUUID(),p,corr)!=1)throw new SQLException("outbox failed");
     if(exec(c,claimSql,t,f,id,p,command.fingerprintHmac())!=1)throw new SQLException("claim failed");
+ }
+ /**
+  * For a new patient nobody could name: records the reason UNIDENTIFIED with its event, in the caller's transaction. The list of provisional
+  * identities shows only records with a reason, so without it reception never learns that this person is still to be identified.
+  */
+ public static void unidentified(Connection c,TrustedAccessContext actor,UUID command,UUID patient,Instant now) throws SQLException {
+  if(c==null||c.getAutoCommit())throw new SQLException("explicit transaction required");
+  if(exec(c,"INSERT INTO patient_provisional_reasons(tenant_id,facility_id,patient_id,reason,mother_patient_id,note_ref,recorded_by,recorded_at) VALUES(?,?,?,'UNIDENTIFIED',NULL,NULL,?,?)",
+   actor.tenantId(),actor.facilityId(),patient,actor.actorId(),now)!=1)throw new SQLException("provisional reason failed");
+  IDENTITY.event(c,actor,command,patient,1,"PROVISIONAL_REASON_RECORDED","UNIDENTIFIED",null,null,now);
+  IDENTITY.outbox(c,actor,patient,1,"patient.provisional.reason_recorded",command);
  }
 }

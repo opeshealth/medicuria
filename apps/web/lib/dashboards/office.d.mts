@@ -3,7 +3,7 @@
 export type Lang="en"|"fr";
 export type Text={en:string;fr:string};
 export type Tone="urgent"|"warning"|"good"|"info";
-export type OfficeCtx={lang:Lang;now:Date;digits:Record<string,number>;when?:(v:string,kind:"time"|"day"|"date"|"datetime")=>string};
+export type OfficeCtx={lang:Lang;now:Date;digits:Record<string,number>;named?:(code:string)=>string;when?:(v:string,kind:"time"|"day"|"date"|"datetime")=>string};
 export type SourceState={phase:"loading"|"login"|"denied"|"unavailable"}|{phase:"ready";body:any};
 export type Loaded=Record<string,SourceState>;
 export type Data=Record<string,any>;

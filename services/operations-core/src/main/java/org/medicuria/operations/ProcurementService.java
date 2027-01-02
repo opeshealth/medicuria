@@ -222,7 +222,9 @@ public final class ProcurementService {
      throw new WorkflowViolation("receipt_ref_conflict");
     return summary(actor,itemId);
    }
-   if(!"ORDERED".equals(req.status()))throw new WorkflowViolation("order_not_open_for_receipt");
+   // Goods refused on a closed order may still be replaced (replacement_of_rejected_goods_allowed); each line is checked below.
+   boolean closedOrder=!"ORDERED".equals(req.status());
+   if(closedOrder&&!Set.of("RECEIVED","MATCHED","CLOSED").contains(req.status()))throw new WorkflowViolation("order_not_open_for_receipt");
    // 07-H10: an order the approver refused, or that was cancelled, can never be received into stock.
    // The decision is recorded as a procurement office form, so it is read here in the same scoped transaction.
    Long refused=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? "
@@ -248,13 +250,11 @@ public final class ProcurementService {
     var ordered=jdbc.queryForList("SELECT quantity,unit_price_minor,stock_item_id,unit FROM medicuria_operations.procurement_lines "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",actor.cell(),actor.facility(),itemId,l.lineNo());
     if(ordered.size()!=1)throw new WorkflowViolation("receipt_line_unknown");
-    long orderedQty=((Number)ordered.getFirst().get("quantity")).longValue();
     long linePrice=((Number)ordered.getFirst().get("unit_price_minor")).longValue();
     UUID lineStockItem=(UUID)ordered.getFirst().get("stock_item_id");
-    Long already=jdbc.queryForObject("SELECT coalesce(sum(quantity_received),0) FROM medicuria_operations.procurement_receipt_lines "+
-     "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",Long.class,
-     actor.cell(),actor.facility(),itemId,l.lineNo());
-    if(already+l.quantityReceived()>orderedQty)throw new WorkflowViolation("over_receipt");
+    // What may still arrive: the ordered quantity less what was accepted, or less what was delivered where refused goods are not replaced (V1953).
+    Long open=jdbc.queryForObject("SELECT medicuria_operations.m21_line_to_receive(?,?,?,?)",Long.class,actor.cell(),actor.facility(),itemId,l.lineNo());
+    if(open==null||l.quantityReceived()>open)throw new WorkflowViolation(closedOrder&&(open==null||open<=0)?"order_not_open_for_receipt":"over_receipt");
     UUID stockItemId=l.stockItemId()!=null?l.stockItemId():lineStockItem;
     boolean createsStock=l.quantityAccepted()>0&&stockItemId!=null;
     if(createsStock){
@@ -340,16 +340,9 @@ public final class ProcurementService {
   long stockQty=accepted.longValueExact();
   BigDecimal unitCost=BigDecimal.valueOf(linePriceMinor).divide(factor,4,java.math.RoundingMode.HALF_UP);
   long unitCostMinor=unitCost.setScale(0,java.math.RoundingMode.HALF_UP).longValue();
-  // Weighted average before this receipt (all bins of the item).
-  Long onHandBefore=jdbc.queryForObject("SELECT coalesce(sum(on_hand),0)::bigint FROM medicuria_operations.stock_balances "
-   +"WHERE cell_id=? AND facility_id=? AND item_id=?",Long.class,actor.cell(),actor.facility(),stockItemId);
-  long before=onHandBefore==null?0:onHandBefore;
-  var wacRows=jdbc.queryForList("SELECT weighted_avg_minor FROM medicuria_operations.stock_item_costs "
-   +"WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),stockItemId);
-  BigDecimal oldWac=wacRows.isEmpty()?BigDecimal.ZERO:new BigDecimal(String.valueOf(wacRows.getFirst().get("weighted_avg_minor")));
-  BigDecimal newWac=before+stockQty==0?unitCost
-   :oldWac.multiply(BigDecimal.valueOf(before)).add(unitCost.multiply(BigDecimal.valueOf(stockQty)))
-    .divide(BigDecimal.valueOf(before+stockQty),4,java.math.RoundingMode.HALF_UP);
+  // The average cost counts accepted goods only: goods that wait for the inspection enter it at their release (StockOfficeService.decideIntake, V1954).
+  if(quarantined)AverageCost.firstSeen(jdbc,actor.cell(),actor.facility(),stockItemId,unitCost,currency);
+  else AverageCost.add(jdbc,actor.cell(),actor.facility(),stockItemId,stockQty,BigDecimal.valueOf(linePriceMinor).multiply(BigDecimal.valueOf(l.quantityAccepted())),currency);
   // Lot metadata is set once; a different expiry for the same lot is refused, never rewritten.
   jdbc.update("INSERT INTO medicuria_operations.stock_lots (cell_id,facility_id,item_id,lot_code,expiry_date,supplier_ref,"
    +"recorded_by,unit_cost_minor,currency) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (cell_id,facility_id,item_id,lot_code) DO NOTHING",
@@ -358,7 +351,8 @@ public final class ProcurementService {
   var lotRow=jdbc.queryForList("SELECT expiry_date::text AS exp FROM medicuria_operations.stock_lots "
    +"WHERE item_id=? AND lot_code=?",stockItemId,l.lot());
   String storedExpiry=lotRow.isEmpty()?null:lotRow.getFirst().get("exp")==null?null:String.valueOf(lotRow.getFirst().get("exp"));
-  if(expiry!=null&&storedExpiry!=null&&!expiry.toString().equals(storedExpiry))
+  // Also when the batch is known without a date (loaded so, or an earlier delivery): keeping it undated would silence every expiry check.
+  if(expiry!=null&&!expiry.toString().equals(storedExpiry))
    throw new WorkflowViolation("lot_metadata_immutable");
   jdbc.update("INSERT INTO medicuria_operations.stock_balances (cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "
    +"VALUES (?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",
@@ -382,13 +376,9 @@ public final class ProcurementService {
    request.receiptRef(),unitCostMinor);
   // One hold per receipt line (UNIQUE receipt_id,line_no in V524); a repeated receipt is answered before this point.
   if(quarantined)jdbc.update("INSERT INTO medicuria_operations.stock_intake_holds (hold_id,cell_id,facility_id,receipt_id,"
-   +"line_no,stock_item_id,lot_code,bin_code,quantity,received_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
+   +"line_no,stock_item_id,lot_code,bin_code,quantity,received_by,cost_counted) VALUES (?,?,?,?,?,?,?,?,?,?,false)",
    UUID.randomUUID(),actor.cell(),actor.facility(),receiptId,l.lineNo(),stockItemId,l.lot(),l.bin(),stockQty,
    actor.actor());
-  jdbc.update("INSERT INTO medicuria_operations.stock_item_costs (cell_id,facility_id,item_id,weighted_avg_minor,currency,updated_at) "
-   +"VALUES (?,?,?,?,?,clock_timestamp()) ON CONFLICT (cell_id,facility_id,item_id) DO UPDATE SET "
-   +"weighted_avg_minor=EXCLUDED.weighted_avg_minor,currency=EXCLUDED.currency,updated_at=clock_timestamp()",
-   actor.cell(),actor.facility(),stockItemId,newWac,currency);
  }
 
  /** Supplier invoice entry (procurement officer); one invoice per order, invoice numbers unique per facility. */
@@ -449,6 +439,9 @@ public final class ProcurementService {
   out.put("aggregateVersion",item.get("version"));
   var lines=lines(actor,itemId);
   out.put("lines",lines);
+  // What may still arrive of each line, replacements of refused goods included: the receipt form asks for exactly this.
+  out.put("toReceive",jdbc.queryForList("SELECT line_no AS \"lineNo\",medicuria_operations.m21_line_to_receive(cell_id,facility_id,item_id,line_no) AS quantity "
+   +"FROM medicuria_operations.procurement_lines WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY line_no",actor.cell(),actor.facility(),itemId));
   BigDecimal ordered=BigDecimal.ZERO;
   for(var l:lines)ordered=ordered.add(BigDecimal.valueOf(l.quantity()).multiply(BigDecimal.valueOf(l.unitPriceMinor())));
   out.put("orderedMinor",ordered.toPlainString());
@@ -463,7 +456,7 @@ public final class ProcurementService {
    +"LEFT JOIN medicuria_operations.stock_intake_holds ih ON ih.receipt_id=r.receipt_id AND ih.line_no=l.line_no "
    +"WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? ORDER BY r.received_at,r.receipt_ref,l.line_no",
    actor.cell(),actor.facility(),itemId));
-  BigDecimal accepted=jdbc.queryForObject("SELECT coalesce(sum(r.quantity_accepted::numeric*l.unit_price_minor),0) "+
+  BigDecimal accepted=jdbc.queryForObject("SELECT coalesce(sum(medicuria_operations.m21_receipt_line_accepted(r.cell_id,r.facility_id,r.receipt_id,r.line_no,r.quantity_accepted)::numeric*l.unit_price_minor),0) "+
    "FROM medicuria_operations.procurement_receipt_lines r JOIN medicuria_operations.procurement_lines l "+
    "ON l.cell_id=r.cell_id AND l.facility_id=r.facility_id AND l.item_id=r.item_id AND l.line_no=r.line_no "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=?",BigDecimal.class,actor.cell(),actor.facility(),itemId);
@@ -598,7 +591,7 @@ public final class ProcurementService {
    +"COALESCE((SELECT sum(rl.quantity_received) FROM medicuria_operations.procurement_receipt_lines rl "
    +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rl.cell_id AND o2.facility_id=rl.facility_id AND o2.item_id=rl.item_id "
    +" WHERE rl.cell_id=o.cell_id AND rl.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref),0) AS received,"
-   +"COALESCE((SELECT sum(rl.quantity_accepted) FROM medicuria_operations.procurement_receipt_lines rl "
+   +"COALESCE((SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)) FROM medicuria_operations.procurement_receipt_lines rl "
    +" JOIN medicuria_operations.procurement_orders o2 ON o2.cell_id=rl.cell_id AND o2.facility_id=rl.facility_id AND o2.item_id=rl.item_id "
    +" WHERE rl.cell_id=o.cell_id AND rl.facility_id=o.facility_id AND o2.supplier_ref=o.supplier_ref),0) AS accepted,"
    +"COALESCE((SELECT count(*) FROM medicuria_operations.procurement_receipt_lines rl "

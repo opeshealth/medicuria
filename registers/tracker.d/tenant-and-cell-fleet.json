@@ -1,0 +1,124 @@
+{
+  "title": "Tenant and cell fleet",
+  "needed": "later",
+  "features": [
+    {
+      "id": "tenant-and-cell-fleet-installations",
+      "name": "Keep the list of installations",
+      "who": "IT administrator",
+      "accept": "The administrator finds the hospital's installation with the version that really runs on the server",
+      "pages": [
+        "/workforce/fleet/tenant-and-cell-fleet",
+        "/workforce/fleet",
+        "/workforce/fleet-management"
+      ],
+      "files": [
+        "apps/web/components/fleet/Fleet.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FleetService.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java",
+        "tests/m39_fleet_frontend.test.mjs"
+      ],
+      "left": [
+        "The version shown is typed by a person; it is not read from the running server"
+      ]
+    },
+    {
+      "id": "tenant-and-cell-fleet-new-installation",
+      "name": "Ask for a new installation and have it approved",
+      "who": "IT administrator, hospital director",
+      "accept": "An installation is asked for, approved by another person, and its result is entered",
+      "pages": [
+        "/workforce/fleet/tenant-provisioning"
+      ],
+      "files": [
+        "apps/web/components/fleet/Provisioning.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FleetService.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java"
+      ],
+      "left": [
+        "The page installs nothing; the installation is a command on the server",
+        "On the administrator's drawn page a new request and sending for approval cannot be done; the button says \"Write a note\""
+      ]
+    },
+    {
+      "id": "tenant-and-cell-fleet-checks",
+      "name": "Record the checks before an installation is switched on",
+      "who": "IT administrator",
+      "accept": "An installation with a failed check cannot be switched on",
+      "pages": [
+        "/workforce/fleet/cell-qualification"
+      ],
+      "files": [
+        "apps/web/components/fleet/Qualification.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/IsolationReportService.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java",
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/DomainRulesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "tenant-and-cell-fleet-release",
+      "name": "Approve a release and follow it",
+      "who": "IT administrator",
+      "accept": "A release is approved by another person, and one that fails is shown as stopped",
+      "pages": [
+        "/workforce/fleet/fleet-release-rollout"
+      ],
+      "files": [
+        "apps/web/components/fleet/Releases.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/ReleaseService.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java"
+      ],
+      "left": [
+        "The page updates nothing and does not see an update made on the server",
+        "On the administrator's drawn page a release cannot be started; the button says \"Write a note\""
+      ]
+    },
+    {
+      "id": "tenant-and-cell-fleet-move",
+      "name": "Move an installation to another server",
+      "who": "IT administrator",
+      "accept": "The old place is closed before the new one opens, and there is never more than one active place",
+      "pages": [
+        "/workforce/fleet/cell-migration-and-routing"
+      ],
+      "files": [
+        "apps/web/components/fleet/Migration.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/MigrationService.java",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/RoutingService.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java",
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/domain/RoutingDecisionGateTest.java"
+      ],
+      "left": [
+        "The data of the installation is not copied by this page; that is done on the server"
+      ]
+    },
+    {
+      "id": "tenant-and-cell-fleet-settings",
+      "name": "Decide which of these steps need a second person",
+      "who": "IT administrator",
+      "accept": "Switching off a second person takes two people",
+      "pages": [
+        "/workforce/fleet/configuration"
+      ],
+      "files": [
+        "apps/web/components/fleet/Configuration.tsx",
+        "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FacilitySettings.java"
+      ],
+      "tests": [
+        "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

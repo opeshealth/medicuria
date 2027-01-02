@@ -29,7 +29,7 @@
 .cols.cols{display:flex;align-items:stretch;gap:6px;block-size:180px;overflow-x:auto}
 .cols.cols>div{display:flex;flex:1 0 26px;flex-direction:column;justify-content:end;align-items:center;gap:3px;font-size:11px;min-block-size:0}
 /* A month of days always fits its card: nothing of the period is hidden behind a scroll. */
-.cols.cols[data-many]{gap:2px;overflow:visible}.cols.cols[data-many]>div{flex:1 1 0;min-inline-size:0;font-size:10px}
+.cols.cols[data-many]{gap:2px;overflow:visible}.cols.cols[data-many]>div{flex:1 1 0;min-inline-size:0;font-size:12px}
 .cols.cols[data-many]>div:not(:nth-child(5n+1))>span{visibility:hidden}
 .cols.cols em{font-style:normal;font-weight:700;min-block-size:1.3em;font-variant-numeric:tabular-nums}
 /* The column is a share of the room left between its number and its day. */

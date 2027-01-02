@@ -74,6 +74,14 @@ fi
 # Live is one database and its own time zone setting: these two files belong to the demo.
 if [ "$TARGET" = live ]; then case " ${FILES[*]} ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-} " in
   *compose.ha.yaml*|*compose.tz-m02.yaml*) die "compose.ha.yaml and compose.tz-m02.yaml are never used on live" ;; esac; fi
+# Hospital mode (real patients, docs/spec/09-operations.md): its compose file comes after the others, and a test switch beside it stops here.
+# shellcheck source=/dev/null
+. "$STACK/hospital-guard.sh"
+HOSPITAL=0
+if medicuria_hospital_guard; then
+  [ "$TARGET" = live ] || die "the demo never runs in hospital mode"
+  HOSPITAL=1; FILES=("${FILES[@]/compose.images.yaml/compose.hospital.yaml}" compose.images.yaml)
+fi
 # Two optional files that follow from the machine itself: the named database volume once the database was moved to it (never with the failover
 # set), and the second backup place when the hospital has one.
 case " ${FILES[*]} " in *" compose.ha.yaml "*) ;; *)
@@ -94,7 +102,8 @@ if [ "$REHEARSE" = 1 ]; then
   export MEDICURIA_PG_SHARED_BUFFERS=256MB MEDICURIA_PG_EFFECTIVE_CACHE_SIZE=512MB MEDICURIA_PG_SHM_SIZE=256m
   printf 'services:\n  postgres: { restart: "no", mem_limit: %s, cpus: 1.0 }\n' "${MEDICURIA_DEPLOY_REHEARSAL_MEMORY:-1g}" > "$WORK/small.yaml"
   FILES=(compose.yaml compose.e2e.yaml); [ "$TARGET" = demo ] || FILES+=(compose.live.yaml)
-  FILES+=(compose.staff-signin.yaml compose.identity.yaml compose.images.yaml compose.pgdata.yaml "$WORK/small.yaml")
+  FILES+=(compose.staff-signin.yaml compose.identity.yaml); [ "$HOSPITAL" = 0 ] || FILES+=(compose.hospital.yaml)
+  FILES+=(compose.images.yaml compose.pgdata.yaml "$WORK/small.yaml")
 fi
 export MEDICURIA_SYNTHETIC_PROJECT=$PROJECT
 PROFILES=(--profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
@@ -325,6 +334,16 @@ prove_baseline() { # <database> <service>
     $3=="MISSING"{print "  " $2 ": MISSING " substr($4,1,400); bad=1; exit} END{exit bad}' <<<"$out" \
     || die "the file above is not in $1, so nothing is taken as applied. Apply it, or name the release that really runs in MEDICURIA_BASELINE_SERVICES"
 }
+# Every table of every service has forced row-level security, or is on the written list of exceptions (init/force-rls-allowlist.txt).
+rls_check() {
+  local line db svc bad=0
+  for line in "${DBS[@]}"; do
+    db=${line%% *}; svc=$(dir_for "$db") || die "unknown database $db"
+    "${DC[@]}" run --rm --no-deps -T -e MEDICURIA_FORCE_RLS_ENFORCE=strict --entrypoint sh db-init -c \
+      'PGPASSWORD=$(cat /run/medicuria/postgres_password) PGHOST=postgres PGUSER=postgres exec sh /init/force-rls-check.sh "$1" "$2"' sh "$svc" "$db" </dev/null || bad=1
+  done
+  [ "$bad" = 0 ] || die "a table without forced row-level security (see above): not in hospital mode"
+}
 # A page that answers 200 does not prove that a signed-in person can work: the services themselves are asked, with tokens of the issuer that runs now.
 token_check() {
   local net web s only="" pay=${1:-0}
@@ -425,6 +444,7 @@ if [ -n "${MEDICURIA_BACKUP_PASSPHRASE_FILE:-}" ]; then
   SEAL_EXT=.enc
   seal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -pass env:MEDICURIA_BACKUP_PASSPHRASE; }
   unseal() { MEDICURIA_BACKUP_PASSPHRASE="$PASS" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:MEDICURIA_BACKUP_PASSPHRASE <"$1"; }
+elif [ "$HOSPITAL" = 1 ]; then die "MEDICURIA_BACKUP_PASSPHRASE_FILE is not set: in hospital mode no unencrypted backup is written"
 else
   echo "note: MEDICURIA_BACKUP_PASSPHRASE_FILE is not set, so this backup is not encrypted"
 fi
@@ -513,8 +533,10 @@ if [ "$LOCAL" = 1 ]; then
 fi
 echo "images: $(( ${#IMAGES[@]} - ${#missing[@]} )) of ${#IMAGES[@]} $([ "$LOCAL" = 1 ] && echo "on this machine, made from this release" || echo published)${missing[*]:+; missing: ${missing[*]}}"
 [ -d "$BACKUP_DIR" ] || die "backup dir $BACKUP_DIR does not exist (created at install, never by this script)"
-if [ "$TARGET" = live ] && [ "$(stat -c %u "$MEDICURIA_BACKUP_HOST_DIR" 2>/dev/null)" != 10001 ]; then
-  echo "WARNING: $MEDICURIA_BACKUP_HOST_DIR does not belong to user 10001: the backup screen may not read it, so a failed backup may not be reported"; fi
+if [ "$TARGET" = live ]; then
+  nightly=$(sed -n 's/^last-result=//p' "$MEDICURIA_BACKUP_HOST_DIR/status/medicuria-server.status" 2>/dev/null || true)
+  case "$nightly" in OK) ;; FAILED) echo "WARNING: the last nightly backup of this server FAILED; see medicuria-backup.log in the backup folder" ;;
+    *) echo "WARNING: no nightly backup of this server has reported yet: it is not scheduled (deploy/synthetic/backup-schedule.sh) or did not run since this release" ;; esac; fi
 free_kb() { df -Pk "$1" | awk 'NR==2{print $4}'; }
 need=${MEDICURIA_DEPLOY_MIN_FREE_GB:-10}
 [ "$(free_kb "$BACKUP_DIR")" -ge $((need*1024*1024)) ] || die "less than ${need} GB free at $BACKUP_DIR"
@@ -527,9 +549,12 @@ mapfile -t DBS < <("${DC[@]}" run --rm --no-deps -T --entrypoint sh db-init -c "
 [ "${#DBS[@]}" -gt 0 ] || die "no service databases listed in the secrets volume"
 PREV_SERVICES=${MEDICURIA_BASELINE_SERVICES:-}
 if [ -z "$PREV_SERVICES" ] && [ "$TARGET" = live ]; then PREV_SERVICES=${MEDICURIA_LIVE_ROOT:-/opt/medicuria}/current/services; fi
+# A release keeps the mode the installation is in. In a rehearsal the keys are those of the backup, which may be older than the switch.
+if [ "$TARGET" = live ]; then medicuria_mode_agrees "$("${DC[@]}" run --rm --no-deps -T --entrypoint bash secrets-init /init/hospital-mode.sh mode </dev/null)" || die "the mode of the settings and of the keys differ"; fi
 check_places
 check_changed
 settings_check before
+[ "$HOSPITAL" = 0 ] || rls_check
 make_plan
 SIGNIN_PLAN=$(signin_waiting)
 echo "to apply, each file once:"
@@ -549,6 +574,13 @@ if [ "$DRY" = 1 ]; then
 fi
 prev_stack=""
 if [ "$REHEARSE" = 0 ]; then   # up to the end of step 3
+# Two releases at once would migrate and swap through each other. The lock ends with this process, whatever way it ends.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$BACKUP_DIR/.release-$TARGET.lock" && flock -n 9 || die "another release is running on this machine; nothing was changed"
+fi
+# The one folder the platform reads about the nightly backup (backup-nightly.sh writes it). Made here so that it belongs to the user of these scripts.
+if [ -d "$MEDICURIA_BACKUP_HOST_DIR" ]; then
+  { mkdir -p "$MEDICURIA_BACKUP_HOST_DIR/status" && chmod 755 "$MEDICURIA_BACKUP_HOST_DIR/status"; } 2>/dev/null || echo "WARNING: $MEDICURIA_BACKUP_HOST_DIR/status could not be prepared"; fi
 # Previous state, for rollback: the image each running service uses now.
 # After an attempt that changed something and did not finish, this is the state before THAT attempt, with the services it kept: what runs now is a mix.
 FIRST=$(ls -1t "$BACKUP_DIR"/release-previous-*.env 2>/dev/null | head -n1 || true)
@@ -571,6 +603,7 @@ else echo "PREVIOUS_MODE=local" >> "$PREV_STATE"; fi
 prev_stack=$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=web" --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -n1)
 prev_stack=$(cd "$prev_stack" 2>/dev/null && [ -f compose.yaml ] && pwd -P || true)   # the real folder: the "current" link moves later
 if [ -n "$prev_stack" ]; then echo "PREVIOUS_STACK=$prev_stack" >> "$PREV_STATE"; fi
+[ "$HOSPITAL" = 0 ] || echo "PREVIOUS_PROFILE=hospital" >> "$PREV_STATE"   # rollback.sh never leaves hospital mode
 else prev_stack=$(sed -n 's/^PREVIOUS_STACK=//p' "$FIRST" | tail -n1); fi
 echo "ATTEMPT=open" >> "$PREV_STATE"
 echo "previous state: $PREV_STATE"
@@ -698,7 +731,8 @@ if [ "$REHEARSE" = 0 ] && [ "${MEDICURIA_DEPLOY_REHEARSAL:-1}" = 1 ] && [ -s "$P
   REHEARSAL=$name
   docker run -d --name "$name" --network "$net" --memory "${MEDICURIA_DEPLOY_REHEARSAL_MEMORY:-1g}" -e POSTGRES_PASSWORD_FILE=/run/medicuria/postgres_password \
     --mount "type=volume,source=${PROJECT}_secrets,target=/run/medicuria,readonly,volume-subpath=db" --user postgres \
-    postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 postgres -c fsync=off -c shared_buffers=256MB >/dev/null
+    postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 postgres -c fsync=off -c shared_buffers=256MB \
+    -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c log_error_verbosity=terse >/dev/null
   up=0; for _ in $(seq 60); do if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres </dev/null; then up=1; break; fi; sleep 2; done
   [ "$up" = 1 ] || die "the rehearsal server did not start"
   # The dump also makes the login "postgres", which the new server already has: the one error that is expected.
@@ -778,6 +812,16 @@ swap() { # <services>: those that run now and whose image, settings or rights ch
     bash ./readiness.sh --wait 600 "$s" || die "$s did not become ready"
   done
 }
+# Settings are read at start. A service whose settings file has another value than the process that runs (an earlier attempt wrote it and stopped) is
+# swapped too, although neither its image nor its rights changed in this run. Compared inside the container; nothing is printed.
+settings_read() { # <service> <setting>...
+  local id s=$1 v; shift
+  id=$("${DC[@]}" ps -q --status running "$s" | head -n1); [ -n "$id" ] || return 0
+  for v in "$@"; do
+    docker exec "$id" sh -c '. /run/medicuria/service.env; eval "now=\${$1:-}"; [ -z "$now" ] || tr "\0" "\n" </proc/1/environ | grep -qxF -- "$1=$now"' sh "$v" </dev/null >/dev/null 2>&1 ||
+      { echo "$s started before its setting $v was written: it is started again"; REDO+="$s "; return 0; }
+  done
+}
 signin_check() { # the page staff sign in on, from outside; a swap may need a moment
   local code n
   for n in $(seq 12); do
@@ -826,10 +870,23 @@ fi
 HRLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/hr-signin-link.sh </dev/null)
 echo "$HRLINK"
 case "$HRLINK" in *"link: changed"*) REDO+="staff-signin hr-payroll-core " ;; esac
+settings_read staff-signin MEDICURIA_SIGNIN_LEAVING_SECRET
+settings_read hr-payroll-core MEDICURIA_HR_SIGNIN_LEAVING_SECRET
+settings_read operations-core MEDICURIA_M22_PHARMACY_CLIENT_SECRET
 # The read-only secret with which the patient portal asks whether its module is switched off.
 PORTALLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/portal-signin-link.sh </dev/null)
 echo "$PORTALLINK"
 case "$PORTALLINK" in *"link: changed"*) REDO+="staff-signin portal-core " ;; esac
+# The secret with which the audit service asks who holds the jobs that review the audit record.
+AUDITLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/audit-signin-link.sh </dev/null)
+echo "$AUDITLINK"
+case "$AUDITLINK" in *"link: changed"*) REDO+="staff-signin audit-core " ;; esac
+# The secret with which the health programmes, clinical content and offline work ask whether a job picked for the second person is held.
+JOBSLINK=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/second-jobs-link.sh </dev/null)
+echo "$JOBSLINK"
+case "$JOBSLINK" in *"link: changed"*) REDO+="staff-signin programmes-core clinical-content-core offline-sync-core " ;; esac
+if [ "$HOSPITAL" = 1 ]; then   # the service logins this release added, for the clinical service
+  "${DC[@]}" run --rm --no-deps -T --entrypoint bash secrets-init /init/hospital-mode.sh refresh </dev/null || die "the list of service logins was not written"; fi
 WITNESS=$("${DC[@]}" run --rm --no-deps -T --entrypoint sh staff-signin-init /init/witness-keys.sh </dev/null)
 echo "$WITNESS"
 case "$WITNESS" in *"keys: changed"*) REDO+="clinical-core pharmacy-core " ;; esac
@@ -852,12 +909,16 @@ swap privacy-core
 # installs the jobs from the refreshed accounts; the grant sync and each person's next request then rebuild the grants. job_roles_document_kinds_v1.sql
 # is for a hospital commissioned with identity_db_apply.sh: here the same rights come from pilot-roles.catalog, and it must not be applied by hand.
 identity_step
+# It wrote with which login the pharmacy asks who holds a job.
+settings_read pharmacy-core MEDICURIA_M13_STAFF_IDENTITY_DB_PASSWORD MEDICURIA_M13_STAFF_IDENTITY_DB_URL
 REDO+="m33-grant-sync "
 swap m33-grant-sync
 # Before the clinical service, which reads there who may not work, and before the issuer, whose tokens carry a right the earlier HR service does not know.
 migrate hr_synthetic_test
 swap hr-payroll-core
 signin_check
+# It stays: after V1592 an earlier one cannot run Cameroon pay, taxes an untaxed allowance and forgets one that repeats.
+echo "KEEP_SERVICE=hr-payroll-core" >> "$PREV_STATE"
 
 step "5/8 patient portal"
 # The new portal cannot answer a patient without V562. The login with which it hands a patient's choices on to the chart and the message service: after the
@@ -970,7 +1031,10 @@ for s in operations-core clinical-core pharmacy-core; do
   said=$("${DC[@]}" logs --no-log-prefix --tail 5000 "$s" 2>/dev/null | grep -o 'payment question:.*' | tail -n1 || true)
   case "$said" in *answered*|*"address found"*) echo "$s: $said" ;; *) echo "WARNING: $s: ${said:-payment question: nothing in the log}. Unpaid services may not be held" ;; esac
 done
+# Medicines received by departments, and who holds a job: both must answer, or the release goes back.
+bash ./check-links.sh must || die "a link this release needs does not answer (see above)"
 left_check
+[ "$HOSPITAL" = 0 ] || rls_check
 stack_ready || die "the whole stack is not ready (see above)"
 
 # ---------------------------------------------------------------- 8. done

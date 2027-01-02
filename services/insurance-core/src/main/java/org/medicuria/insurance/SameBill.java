@@ -20,9 +20,10 @@ final class SameBill{
   return out;
  }
  /** The note of an answer starts with the amount paid ("500 · Part only"); without one, nothing was paid. */
- private static boolean paid(Earlier e){
-  if(e.paidMinor()!=null&&e.paidMinor()>0)return true;
-  Matcher m=PAID.matcher(e.note()==null?"":e.note());
+ private static boolean paid(Earlier e){return e.paidMinor()!=null&&e.paidMinor()>0||paidIn(e.note());}
+ /** Do these words of an answer start with money that was paid? */
+ static boolean paidIn(String note){
+  Matcher m=PAID.matcher(note==null?"":note);
   return m.find()&&m.group(1).chars().anyMatch(c->c>='1'&&c<='9');
  }
  private static boolean holds(Earlier e){return !"ALERT".equals(e.answer())||paid(e)||e.appealed();}

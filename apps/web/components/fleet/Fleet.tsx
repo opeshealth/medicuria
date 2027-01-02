@@ -2,6 +2,7 @@
 /** Installations and their state: tenants, cells, release and health. */
 import {useState} from "react";
 import {ArrowRightLeft,MousePointerClick,RefreshCw} from "lucide-react";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {stateWord} from "../reliability/state-words";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
 import {call} from "../../lib/fleet/client";
@@ -93,6 +94,7 @@ function Body(){
    <ActionError failure={fail} onReload={()=>{cells.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
+  <ModuleSettingsPanel base="/api/fleet/proxy/facility-settings" lang={lang}/>
  </>;
 }
 export default function Fleet(){return <FlFrame active="fleet" intro="fl.intro"><Body/></FlFrame>;}

@@ -31,6 +31,10 @@ public class Api {
  private static <T> ResponseEntity<T> ok(T b){return ResponseEntity.ok().header("Cache-Control","no-store").body(b);}
  private static <T> T req(T b){if(b==null)throw new Violation("malformed_request");return b;}
 
+ @org.springframework.beans.factory.annotation.Autowired private SecondJobs secondJobs;
+ /** Which jobs may be the second person. BY_RIGHT: everybody who holds the right. */
+ @GetMapping("/second-jobs") public ResponseEntity<Map<String,Object>> secondJobsView(@AuthenticationPrincipal Jwt j){return ok(secondJobs.settings(actor(j)));}
+ @PostMapping("/second-jobs") public ResponseEntity<Object> secondJobsChoose(@RequestHeader(value=K,required=false)String k,@RequestBody SecondJobs.SecondJobsChange b,@AuthenticationPrincipal Jwt j){return out(secondJobs.choose(actor(j),key(k),b));}
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
  @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
  /** Who changed which setting, from which value to which, and why; newest first. */

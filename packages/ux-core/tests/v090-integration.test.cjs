@@ -1,9 +1,9 @@
 /**
  * Limits on answer size, clearing of data before another patient, and the gate of clinical tasks on the phone.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {ClinicalApiClient,createSensitiveStateClear,PatientSwitchCoordinator,mobileTaskDecision,clinicalSidebar,safeClinicalDeepLink}=require('../dist');
+const {ClinicalApiClient,createSensitiveStateClear,PatientSwitchCoordinator,mobileTaskDecision,clinicalSidebar,safeClinicalDeepLink}=require('./from-source.cjs');
 const ID='123e4567-e89b-42d3-a456-426614174000',TOKEN='MEDICURIA_MOCK_BEARER_TOKEN';
 test('P01-B0019 bounded HTTP streaming rejects oversized content without content-length',async()=>{
  const payload=JSON.stringify({patientId:ID,identityStatus:'verified',revision:1});

@@ -163,8 +163,11 @@ test("a drawn referral form prints the summary and the treatment written on it",
 const {INSURANCE}=await import("../apps/web/components/drawn-support/register/connect-insurance.ts");
 const {preparedClaims}=await import("../apps/web/lib/insurance/prepared-claims.ts");
 Object.defineProperty(globalThis,"navigator",{value:{onLine:true},configurable:true});
+// The insurer's money goes to billing with the hospital's currency (V1321).
+const {adoptFacilityProfile}=await import("../apps/web/lib/facility-profile.ts"),{NEUTRAL_PROFILE}=await import("../apps/web/lib/facility-configuration/facility-settings.ts");
+const withCurrency=async run=>{adoptFacilityProfile({...NEUTRAL_PROFILE,values:{...NEUTRAL_PROFILE.values,defaultCurrency:"XAF"}});try{await run();}finally{adoptFacilityProfile(NEUTRAL_PROFILE);}};
 const CLM="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",CLN="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-test("Record the answer asks approved or refused, and sends the outcome with the step",async()=>{
+test("Record the answer asks approved or refused, and sends the outcome with the step",()=>withCurrency(async()=>{
  const track=row({...request,screen:"tracking"});
  assert.deepEqual(INSURANCE.tracking.actFields(track,"a1").map(f=>[f.l.en,f.r]),[["Answer",true],["Approved limit",false]]);
  assert.equal(INSURANCE.tracking.actFields(track,"a0").length,0);assert.equal(INSURANCE.tracking.actFields({...track,raw:{id:"x"}},"a1").length,0);
@@ -173,14 +176,14 @@ test("Record the answer asks approved or refused, and sends the outcome with the
  sent=[];assert.equal((await INSURANCE.tracking.act.a1(track,{outcome:"REFUSED",limit:"100",why:"x"},null)).ok,false);
  assert.equal(sent.length,0,"a refusal with a limit is not sent");
  await INSURANCE.submissions.act.a1(row({...request,screen:"submissions"}),{paid:"3000",why:"Short"},null);
- assert.equal(sent[0].body.note,"3000 · Short");
-});
-test("the amount the insurer paid goes into the note as a plain figure, and one with a point for thousands is refused",async()=>{
+ assert.equal(sent[0].body.note,"3000 · Short");assert.equal(sent[0].body.amountMinor,3000);assert.equal(sent[0].body.currency,"XAF");
+}));
+test("the amount the insurer paid goes into the note as a plain figure, and one with a point for thousands is refused",()=>withCurrency(async()=>{
  const sub=row({...request,screen:"submissions"});
  for(const paid of ["25.000","25,000","2 5"]){sent=[];assert.equal((await INSURANCE.submissions.act.a1(sub,{paid,why:"Short"},null)).error,"invalid_amount",paid);assert.equal(sent.length,0);}
  sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"25 000",why:"Short"},null);assert.equal(sent[0].body.note,"25000 · Short");
- sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"",why:"Not covered"},null);assert.equal(sent[0].body.note,"Not covered");
-});
+ sent=[];await INSURANCE.submissions.act.a1(sub,{paid:"",why:"Not covered"},null);assert.equal(sent[0].body.note,"Not covered");assert.ok(!("amountMinor" in sent[0].body));
+}));
 test("every amount of the insurance and trip forms is typed in a text box, so a value the browser does not understand is never left out in silence",async()=>{
  const {SPEC17}=await import("../apps/web/components/drawn-support/register/spec17.ts");
  for(const s of SPEC17.screens){const money=s.f.filter(f=>f.l.en.includes("{currency}")).map(f=>f.k),c=INSURANCE[s.id]??TRANSPORT[s.id];for(const k of money)assert.ok(c?.money?.includes(k),s.id+" "+k);}
@@ -240,7 +243,7 @@ test("each transport step names the right its service asks for",()=>{
 });
 test("a refused dispatch says what to do in both languages, not a support code",async()=>{
  const {refusedWords}=await import("../apps/web/components/drawn-support/register/text.ts");
- for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
+ for(const code of ["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_on_trip","vehicle_not_registered","vehicle_already_registered","cost_already_recorded","decider_must_be_independent"]){
   assert.ok(refusedWords(code,"en"),code);assert.ok(refusedWords(code,"fr"),code);assert.notEqual(refusedWords(code,"en"),refusedWords(code,"fr"));
  }
  assert.equal(refusedWords("something_else","en"),null);

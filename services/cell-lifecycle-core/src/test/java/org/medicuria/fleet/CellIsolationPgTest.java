@@ -93,6 +93,9 @@ class CellIsolationPgTest {
   ok(releases.startRollout(ops,k(),new ReleaseService.RolloutRequest(id(m),List.of(List.of(src[1])))));
   Map<String,Object> cfg=body(ok(fleet.createConfig(cm,k(),src[1],new FleetService.ConfigRequest(Map.of("log_level","info"),"initial config"))));
   ok(fleet.decideConfig(cc,k(),id(cfg),new FleetService.ConfigDecision(ver(cfg),true,null)));
+  // A second-person rule switched off by two people: the setting, its history and the request each get a row.
+  var settings=new FacilitySettings(db);var off=new FacilitySettings.Change(0,0L,"One technician on site");
+  ok(settings.change(cm,k(),"release_needs_second_person",off));ok(settings.change(cc,k(),"release_needs_second_person",off));
  }
  record Rel(String name,String kind,boolean rls,boolean force,boolean ownedByRuntime,List<String> cols,List<String> pk){}
  List<Rel> relations(){
@@ -189,6 +192,8 @@ class CellIsolationPgTest {
    assertTrue(contained(hijack),r.name()+" A moves its own rows into B must fail, got "+hijack);
    StringBuilder patch=new StringBuilder("jsonb_build_object('cell_id','"+cellB+"','facility_id','"+facB+"'");
    for(String pk:r.pk())if(!pk.equals("cell_id")&&!pk.equals("facility_id"))patch.append(",'").append(pk).append("',gen_random_uuid()");
+   // The rule is switched on in this row, so the two-person rule has nothing to refuse and only the isolation can.
+   if(r.name().equals("facility_settings"))patch.append(",'value',1");
    patch.append(")");
    String insB="INSERT INTO "+t+" SELECT (jsonb_populate_record(NULL::"+t+",to_jsonb(r)||"+patch+")).* FROM "+t+" r";
    String res=probe(cellA,facA,"*",insB);

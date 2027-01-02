@@ -1,0 +1,339 @@
+{
+  "title": "Human resources and payroll",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "hr-staff-file",
+      "name": "Create a staff file, correct it, and find a colleague",
+      "who": "HR officer",
+      "accept": "An HR officer creates one staff file with photo, corrects a telephone number, and finds both again after closing the page",
+      "pages": [
+        "/workforce/hr",
+        "/workforce/hr/staff",
+        "/workforce/hr/directory",
+        "/workforce/hr/employment",
+        "/workforce/human-resources-manager",
+        "/workforce/human-resources/staff-directory",
+        "/workforce/human-resources/employment-record"
+      ],
+      "files": [
+        "apps/web/components/hr/people/StaffRegister.tsx",
+        "apps/web/components/hr/people/StaffFile.tsx",
+        "apps/web/components/hr/people/EditStaffDetails.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRecordService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffPhotoService.java"
+      ],
+      "tests": [
+        "tests/hr_staff_file_360.test.mjs",
+        "tests/hr_staff_edit_and_removal.test.mjs",
+        "tests/hr_staff_photo.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffPhotoPgIntegrationTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/hr/Directory.tsx",
+        "An older version is still in the code: apps/web/components/hr/Employment.tsx"
+      ]
+    },
+    {
+      "id": "hr-remove-record",
+      "name": "Remove a staff record made by mistake",
+      "who": "HR officer",
+      "accept": "A record without any work disappears from the lists with a reason; one with recorded work is refused and the page says why",
+      "pages": [
+        "/workforce/hr/staff"
+      ],
+      "files": [
+        "apps/web/components/hr/people/RemoveStaffRecord.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+        "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql"
+      ],
+      "tests": [
+        "tests/hr_staff_edit_and_removal.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/StaffRemovalPgIntegrationTest.java"
+      ],
+      "left": [
+        "No page lists the removed records, and a removed record cannot be brought back from a page"
+      ]
+    },
+    {
+      "id": "hr-account",
+      "name": "Ask for and approve a staff account",
+      "who": "HR officer",
+      "accept": "HR approves one account request and the new colleague signs in with the one-time password",
+      "pages": [
+        "/workforce/hr/accounts"
+      ],
+      "files": [
+        "apps/web/components/hr/people/AccountRequests.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccountLinkWorker.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccessOrders.java"
+      ],
+      "tests": [
+        "tests/hr_and_accounts_one_press.test.mjs",
+        "tests/hr_signin_link.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/AccountLinkWorkerTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-home",
+      "name": "See the HR work of the day and decide what waits",
+      "who": "HR officer",
+      "accept": "Everything that waits for this person stands in one list, and each line is decided from it",
+      "pages": [
+        "/workforce/hr/work",
+        "/workforce/hr/waiting",
+        "/workforce/hr/approval"
+      ],
+      "files": [
+        "apps/web/components/hr/people/Home.tsx",
+        "apps/web/components/hr/people/Decisions.tsx",
+        "apps/web/components/hr/people/LeaderDecisions.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionRules.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PendingDecisionsApi.java"
+      ],
+      "tests": [
+        "tests/hr_waiting_batches.test.mjs",
+        "tests/hr_second_person_and_limits.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-records",
+      "name": "Keep contracts, recruitment, training, conduct and letters",
+      "who": "HR officer",
+      "accept": "An HR officer records one contract and one vacancy, another person approves them, and both are found again",
+      "pages": [
+        "/workforce/hr/area/contracts",
+        "/workforce/hr/area/recruit",
+        "/workforce/hr/area/develop",
+        "/workforce/hr/area/conduct",
+        "/workforce/hr/area/health",
+        "/workforce/hr/area/people",
+        "/workforce/hr/area/access"
+      ],
+      "files": [
+        "apps/web/components/hr/people/ListPage.tsx",
+        "apps/web/components/hr/people/RecordPage.tsx",
+        "apps/web/lib/hr/people/catalogue.ts",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRecordService.java"
+      ],
+      "tests": [
+        "tests/m24_hr_forms.test.mjs",
+        "tests/hr_forms_follow_settings.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-roster",
+      "name": "Plan, approve and publish a ward roster, and swap shifts",
+      "who": "Ward manager",
+      "accept": "A head prepares one roster, the approver publishes it, and the ward sees who is on duty",
+      "pages": [
+        "/workforce/hr/roster",
+        "/workforce/hr/area/time",
+        "/workforce/human-resources/staff-roster"
+      ],
+      "files": [
+        "apps/web/components/hr/Roster.tsx",
+        "apps/web/components/hr/Swaps.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java"
+      ],
+      "tests": [
+        "tests/m24_hr_frontend.test.mjs",
+        "tests/m24_hr_forms.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-attendance",
+      "name": "Record arrivals at the gate and review attendance",
+      "who": "Gate attendant",
+      "accept": "The gate scans one staff card in and out, and HR sees the hours and any lateness",
+      "pages": [
+        "/workforce/gate",
+        "/workforce/hr/attendance",
+        "/workforce/human-resources/attendance-and-leave-review"
+      ],
+      "files": [
+        "apps/web/components/gate",
+        "apps/web/components/hr/Attendance.tsx",
+        "apps/web/components/hr/GateAttendance.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/VisitorService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/gate/GateWitness.java"
+      ],
+      "tests": [
+        "tests/hr_day_round.test.mjs",
+        "tests/test_m24_gate_witness.py",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/VisitorRulesTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-leave",
+      "name": "Ask for leave and decide it",
+      "who": "Any member of staff",
+      "accept": "A nurse asks for leave, the head decides, and the nurse reads the answer; nobody decides their own leave",
+      "pages": [
+        "/workforce/hr/area/leave",
+        "/workforce/my-profile"
+      ],
+      "files": [
+        "apps/web/components/hr/MyLeave.tsx",
+        "apps/web/components/profile/MyLeaveRecord.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/SelfRequestService.java"
+      ],
+      "tests": [
+        "tests/staff_own_pages_and_pay_file.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-my-profile",
+      "name": "See own shifts, pay and documents, and send own requests",
+      "who": "Any member of staff",
+      "accept": "A person finds their own shifts and payslip and sends one overtime request without help",
+      "pages": [
+        "/workforce/my-profile"
+      ],
+      "files": [
+        "apps/web/components/profile/MyProfile.tsx",
+        "apps/web/components/profile/MyOwnRequests.tsx",
+        "apps/web/components/profile/MyPay.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/ProfileService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/SelfRequestService.java"
+      ],
+      "tests": [
+        "tests/staff_own_pages_and_pay_file.test.mjs",
+        "tests/own_staff_id_everywhere.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-leaving",
+      "name": "Let somebody leave and close their access",
+      "who": "HR officer",
+      "accept": "One person leaves, every step is confirmed, and the sign-in stops on the last day",
+      "pages": [
+        "/workforce/hr/area/exit"
+      ],
+      "files": [
+        "apps/web/components/hr/people/Leaving.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingWorker.java"
+      ],
+      "tests": [
+        "tests/staff_offboarding_keeps_work.test.mjs",
+        "tests/leaver_open_work.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/LeavingPgIntegrationTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/LeavingWorkerTest.java"
+      ],
+      "left": [
+        "Open work of the person cannot be given to somebody else from the leaving page: each task is moved on its own page",
+        "Appointments, imaging results and approvals that wait for the person are not counted in the list of open work"
+      ]
+    },
+    {
+      "id": "hr-payroll-run",
+      "name": "Calculate, approve and pay one month",
+      "who": "Payroll officer",
+      "accept": "The officer calculates one month beside the present payroll, the totals agree, and another person approves it",
+      "pages": [
+        "/workforce/hr/payroll",
+        "/workforce/hr/payroll/runs",
+        "/workforce/hr/payroll/approvals",
+        "/workforce/hr/payroll/payments",
+        "/workforce/hr/preparation",
+        "/workforce/human-resources/payroll-preparation",
+        "/workforce/human-resources/payroll-approval-and-payment-reconciliation"
+      ],
+      "files": [
+        "apps/web/components/hr/pay/Runs.tsx",
+        "apps/web/components/hr/pay/PayApprovals.tsx",
+        "apps/web/components/hr/pay/Payments.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayCalendar.java"
+      ],
+      "tests": [
+        "tests/first_payroll_and_pin_reset.test.mjs",
+        "tests/pay_allowances_old_rates_and_pay_day.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/PayRecoveryTest.java"
+      ],
+      "left": [
+        "The service still takes a pay change after the last day for changes: only the form proposes the next month",
+        "Somebody who leaves before the month of the 13th month gets no share of it by the pay run: it is added by hand"
+      ]
+    },
+    {
+      "id": "hr-pay-records",
+      "name": "Keep salary grades, allowances, overtime, advances and settlements",
+      "who": "Payroll officer",
+      "accept": "One allowance and one advance are entered, approved by another person, and stand on the payslip",
+      "pages": [
+        "/workforce/hr/area/pay",
+        "/workforce/hr/payroll/structures",
+        "/workforce/hr/payroll/allowances",
+        "/workforce/hr/payroll/overtime",
+        "/workforce/hr/payroll/advances",
+        "/workforce/hr/payroll/deductions",
+        "/workforce/hr/payroll/changes",
+        "/workforce/hr/payroll/accounts",
+        "/workforce/hr/payroll/part-month",
+        "/workforce/hr/payroll/settlement",
+        "/workforce/hr/payroll/bank-layouts"
+      ],
+      "files": [
+        "apps/web/components/hr/pay/PayRegistersLive.tsx",
+        "apps/web/components/hr/pay/RegisterLive.tsx",
+        "apps/web/components/hr/pay/Changes.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayRegisterService.java",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayCatalogService.java"
+      ],
+      "tests": [
+        "tests/hr_overtime_who_pays.test.mjs",
+        "tests/pay_allowances_old_rates_and_pay_day.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/PayRegistersPgIntegrationTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/PayRegisterRulesTest.java",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/OvertimeBandsTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "hr-payslips",
+      "name": "Print payslips, declarations and HR reports",
+      "who": "Payroll officer",
+      "accept": "One payslip and the payment list are printed in French and in English and agree with the run",
+      "pages": [
+        "/workforce/hr/payroll/payslips",
+        "/workforce/hr/payroll/declarations",
+        "/workforce/hr/payroll/reports",
+        "/workforce/hr/payroll/questions",
+        "/workforce/hr/reports"
+      ],
+      "files": [
+        "apps/web/components/hr/pay/Misc.tsx",
+        "apps/web/components/hr/pay/printouts.ts",
+        "apps/web/components/hr/people/Reports.tsx",
+        "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java"
+      ],
+      "tests": [
+        "tests/staff_own_pages_and_pay_file.test.mjs",
+        "services/hr-payroll-core/src/test/java/org/medicuria/hr/PayRegistersPgIntegrationTest.java"
+      ],
+      "left": [
+        "Declarations and payment files are downloaded and handed in by hand: nothing is sent to a bank or to social security"
+      ]
+    }
+  ]
+}

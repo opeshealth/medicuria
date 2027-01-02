@@ -26,11 +26,12 @@ public class ActivationService {
  private Candidate assess(Actor a,String type,UUID id){
   Instant now=db.clock.instant();
   List<String> blockers=new ArrayList<>();
+  boolean alone;
   String key;UUID author;Map<String,Object> detail=new LinkedHashMap<>();
   switch(type){
    case "RULE_PACKAGE"->{
     Map<String,Object> p=db.one("SELECT * FROM medicuria_content.rule_packages WHERE id=?",id);
-    key=(String)p.get("packageKey");author=(UUID)p.get("authorId");
+    key=(String)p.get("packageKey");author=(UUID)p.get("authorId");alone=Boolean.TRUE.equals(p.get("singlePersonAllowed"));
     detail.put("versionNo",p.get("versionNo"));detail.put("definitionHash",p.get("definitionHash"));
     if(!"APPROVED".equals(p.get("status")))blockers.add("NOT_APPROVED");
     if(Instant.parse((String)p.get("effectiveFrom")).isAfter(now))blockers.add("NOT_YET_EFFECTIVE");
@@ -53,18 +54,18 @@ public class ActivationService {
    }
    case "FORMULARY"->{
     Map<String,Object> f=db.one("SELECT * FROM medicuria_content.formulary_entries WHERE id=?",id);
-    key=(String)f.get("entryKey");author=(UUID)f.get("authorId");detail.put("versionNo",f.get("versionNo"));
+    key=(String)f.get("entryKey");author=(UUID)f.get("authorId");alone=Boolean.TRUE.equals(f.get("singlePersonAllowed"));detail.put("versionNo",f.get("versionNo"));
     if(!"APPROVED".equals(f.get("status")))blockers.add("NOT_APPROVED");
    }
    case "CODE_SYSTEM"->{
     Map<String,Object> v=db.one("SELECT v.*,cs.system_uri,cs.licensing_class,cs.license_ref FROM medicuria_content.code_system_versions v JOIN medicuria_content.code_systems cs ON cs.id=v.code_system_id WHERE v.id=?",id);
-    key=(String)v.get("systemUri");author=(UUID)v.get("importedBy");detail.put("versionLabel",v.get("versionLabel"));
+    key=(String)v.get("systemUri");author=(UUID)v.get("importedBy");alone=Boolean.TRUE.equals(v.get("singlePersonAllowed"));detail.put("versionLabel",v.get("versionLabel"));
     if(!"PUBLISHED".equals(v.get("status")))blockers.add("NOT_PUBLISHED");
     if("LICENSED_RESTRICTED".equals(v.get("licensingClass"))&&v.get("licenseRef")==null)blockers.add("LICENSE_MISSING");
    }
    default->throw new Violation("invalid_subject_type");
   }
-  if(a.id().equals(author))blockers.add("ACTIVATOR_IS_AUTHOR");
+  if(a.id().equals(author)&&!alone)blockers.add("ACTIVATOR_IS_AUTHOR");
   List<Map<String,Object>> cur=db.rows("SELECT id,subject_id,version FROM medicuria_content.activations WHERE subject_type=? AND subject_key=? AND status='ACTIVE'",type,key);
   return new Candidate(type,key,id,author,cur.isEmpty()?null:cur.getFirst(),blockers,detail);
  }
@@ -106,8 +107,10 @@ public class ActivationService {
    c=assess(a,r.subjectType(),r.subjectId());
    UUID currentId=c.current()==null?null:(UUID)c.current().get("id");
    if(!Objects.equals(currentId,r.expectedActiveId()))throw new Violation("activation_conflict");
+   if(c.blockers().contains("ACTIVATOR_IS_AUTHOR"))throw new Violation("activator_must_be_independent",c.blockers());
+   // Only the first time something is put in use is the decision of a second person (V564); an update back to what was in use before never waits for a job.
+   if(db.rows("SELECT 1 AS one FROM medicuria_content.activations WHERE subject_type=? AND subject_id=? LIMIT 1",c.type(),c.id()).isEmpty())SecondJobs.require(db,a);
    if(!c.blockers().isEmpty()){
-    if(c.blockers().contains("ACTIVATOR_IS_AUTHOR"))throw new Violation("activator_must_be_independent",c.blockers());
     String first=c.blockers().getFirst();
     if(first.startsWith("APPROVAL")||first.equals("NOT_APPROVED"))throw new Violation(first.equals("APPROVAL_EXPIRED")?"approval_expired":"approvals_incomplete",c.blockers());
     if(first.startsWith("DEPENDENCY"))throw new Violation("dependency_not_active",c.blockers());

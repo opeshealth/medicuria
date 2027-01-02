@@ -1,7 +1,7 @@
 /** Routes of /api/v1/programmes that a signed-in browser may call. Events of owner modules are posted by their relay, never by the browser. */
 const id="[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}",code="[A-Za-z0-9_.:-]{1,80}",whole="\\d{1,5}",instant="\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,3})?Z";
 const reads:Record<string,Record<string,string>>={
- "facility-settings":{},"facility-settings/proposals":{},"facility-settings/history":{from:instant,to:instant,staff:id,offset:whole,limit:"\\d{1,3}"},connection:{},policies:{},mappings:{},["mappings/"+id]:{},
+ "facility-settings":{},"second-jobs":{},"facility-settings/proposals":{},"facility-settings/history":{from:instant,to:instant,staff:id,offset:whole,limit:"\\d{1,3}"},connection:{},policies:{},mappings:{},["mappings/"+id]:{},
  outbox:{from:instant,to:instant,dataset:code,state:code,correlation:id,page:whole,size:whole},["outbox/"+id]:{},
  exceptions:{status:code,page:whole,size:whole},inbox:{state:code,dataset:code,page:whole,size:whole},["inbox/"+id]:{},
  reconciliations:{dataset:code},"report-routes":{},"identity-links":{patient:id},
@@ -14,7 +14,7 @@ reads["identity-links/counts"]={}; // counts only: reception "Health ID link" ch
 reads["identity/health-id-links"]={patientRef:id+"(?:,"+id+"){0,99}"}; // issued OHN Health IDs for reception lists (comma list, 1..100)
 reads["mal/outcomes"]={status:"PROPOSED|REVIEWED|REJECTED|SUPERSEDED"}; // drawn outcome registers (programmes part B)
 reads["mal/overview/breakdown"]={months:"[1-9]|1[0-9]|2[0-4]"};reads["sur/weekly"]={};reads["uhc/preauthorisations"]={}; // programmes part B
-const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","facility-settings/proposals/"+id+"/decision","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop|resume)",
+const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","second-jobs","facility-settings/proposals/"+id+"/decision","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop|resume)",
  "mappings","mappings/"+id+"/(?:test|decision|revision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision",
  "sur/conditions","sur/conditions/shipped-list","sur/conditions/"+id+"/decision","sur/signals","sur/signals/"+id+"/review","sur/cases/"+id+"/(?:revision|notification)","sur/reports/(?:roster|drafts)","sur/reports/"+id+"/decision",
  "health-ids/(?:lookup|match|links|requests)","code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review",

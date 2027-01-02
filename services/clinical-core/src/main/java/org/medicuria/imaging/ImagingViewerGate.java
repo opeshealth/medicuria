@@ -44,7 +44,7 @@ public final class ImagingViewerGate implements HttpHandler {
  /** Empty unless the launch settings are complete and valid; the route then answers 503 like every unconfigured seam. */
  public static HttpHandler configured(Function<String,String> env,ImagingHttpHandler.ScopedConnections connections,ImagingModuleGate module,UUID tenant,Clock clock){
   try{return new ImagingViewerGate(env,connections,module,tenant,clock);}
-  catch(IllegalArgumentException e){return x->ClinicalResponse.send(x,503,ClinicalResponse.problem(503,module.open()?"pacs_adapter_not_configured":ImagingModuleGate.REFUSAL));}
+  catch(IllegalArgumentException e){org.medicuria.http.FailureLog.logFailure(e);return x->ClinicalResponse.send(x,503,ClinicalResponse.problem(503,module.open()?"pacs_adapter_not_configured":ImagingModuleGate.REFUSAL));}
  }
  public static boolean handles(String path){return path!=null&&path.startsWith(PATH);}
 
@@ -181,7 +181,7 @@ public final class ImagingViewerGate implements HttpHandler {
     }
     default->ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));
    }
-  }catch(SQLException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"));}
+  }catch(SQLException e){org.medicuria.http.FailureLog.logFailure(e);ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"));}
   catch(IOException|GeneralSecurityException|RuntimeException e){ClinicalResponse.send(x,403,ClinicalResponse.problem(403,"viewer_session_refused"));}
  }
 }

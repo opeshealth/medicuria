@@ -1,0 +1,146 @@
+[
+ {
+  "key": "counter_sales_accepted",
+  "module": "M19",
+  "labelEn": "The cashier receives the counter sales of the pharmacy",
+  "labelFr": "La caisse reçoit les ventes au comptoir de la pharmacie",
+  "helpEn": "1: the pharmacy can sell medicines to a customer who is not a patient, and the bill waits at the cashier like any other. 0: billing refuses new counter sales; bills already made are still paid, cancelled and refunded.",
+  "helpFr": "1 : la pharmacie peut vendre des médicaments à un client qui n’est pas un patient, et la facture attend à la caisse comme toute autre. 0 : la facturation refuse les nouvelles ventes au comptoir ; les factures déjà faites peuvent encore être payées, annulées et remboursées.",
+  "findEn": "counter sale pharmacy customer walk in not a patient",
+  "findFr": "vente au comptoir pharmacie client passage non patient",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Hospital pharmacies in Cameroon sell over the counter, so it ships on. Read by billing.CounterSaleService and checked by PostgreSQL when the account of the sale is made (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sales_accepted.value"
+  }
+ },
+ {
+  "key": "counter_sale_discounts_allowed",
+  "module": "M19",
+  "labelEn": "A discount may be given on a counter sale",
+  "labelFr": "Une remise peut être accordée sur une vente au comptoir",
+  "helpEn": "0: a counter sale is paid at the listed price. A credit note is accepted only for money given back, money that never arrived, or the cancellation of the sale. 1: the people who may give a discount or a credit note may also do so on a counter sale, with the same approvals.",
+  "helpFr": "0 : une vente au comptoir se paie au prix affiché. Un avoir n’est accepté que pour l’argent rendu, l’argent jamais arrivé ou l’annulation de la vente. 1 : les personnes qui peuvent accorder une remise ou un avoir peuvent aussi le faire sur une vente au comptoir, avec les mêmes approbations.",
+  "findEn": "discount counter sale credit note price reduction",
+  "findFr": "remise vente au comptoir avoir réduction prix",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Retail practice: the listed price is the price, and a reduction given at the counter is the usual way money disappears, so it ships off. Checked by PostgreSQL on m19_charges and m19_credit_notes (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_discounts_allowed.value"
+  }
+ },
+ {
+  "key": "counter_sale_cancel_second_person",
+  "module": "M19",
+  "labelEn": "Cancelling an unpaid counter sale takes two people",
+  "labelFr": "L’annulation d’une vente au comptoir impayée demande deux personnes",
+  "helpEn": "0: one person of the picked jobs cancels the unpaid bill at once. 1: that person asks for the cancellation with a reason, and another person who decides refunds and cancellations approves or refuses it; the person who asked never decides. The sale stays open until then.",
+  "helpFr": "0 : une seule personne des postes choisis annule tout de suite la facture impayée. 1 : cette personne demande l’annulation avec un motif, et une autre personne qui décide des remboursements et des annulations l’approuve ou la refuse ; la personne qui a demandé ne décide jamais. La vente reste ouverte jusque-là.",
+  "findEn": "cancel counter sale second person two people approval request",
+  "findFr": "annuler vente au comptoir seconde personne deux personnes approbation demande",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 = yes, 0 = no",
+  "allowedFr": "1 = oui, 0 = non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Shortest real path: nobody has paid and no medicine has left, so it ships off. The settings of the other invoices (invoice_cancellation_needs_request, charge_reversal_needs_second_person) do not apply to an unpaid counter sale; this one does. Read by billing.CounterSaleService; PostgreSQL stamps the rule on the cancelled bill and checks it (V1900).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_cancel_second_person.value"
+  }
+ },
+ {
+  "key": "counter_sale_cancel_by",
+  "module": "M19",
+  "labelEn": "Jobs that may cancel the unpaid bill of a counter sale",
+  "labelFr": "Postes pouvant annuler la facture impayée d’une vente au comptoir",
+  "helpEn": "Who cancels the bill of a counter sale before it is paid. Tick one or more: whoever sells at the pharmacy counter, the cashier (whoever holds a drawer), the finance manager, the hospital director. Once money was taken, nobody cancels: the money is given back by a refund first. Whether a second person decides is the setting beside this one; then these jobs ask.",
+  "helpFr": "Qui annule la facture d’une vente au comptoir avant son paiement. Cochez un ou plusieurs postes : toute personne qui vend au comptoir de la pharmacie, le caissier (toute personne qui tient une caisse), le responsable financier, le directeur de l’hôpital. Une fois l’argent reçu, personne n’annule : l’argent est d’abord rendu par un remboursement. Le paramètre voisin dit si une seconde personne décide ; ces postes font alors la demande.",
+  "findEn": "cancel counter sale unpaid bill who pharmacy",
+  "findFr": "annuler vente au comptoir facture impayée qui pharmacie",
+  "type": "TEXT",
+  "default": "COUNTER_SALE",
+  "min": 7,
+  "max": 50,
+  "allowed": "One or more of whoever sells at the counter, the cashier, the finance manager and the hospital director",
+  "allowedFr": "Un ou plusieurs parmi toute personne qui vend au comptoir, le caissier, le responsable financier et le directeur de l’hôpital",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "basis": "Owner rule of 28 December 2026: who may is picked in the control panel, never an on/off switch. The person who wrote the sale corrects it while nobody has paid. A job is told by the right only that job holds, read from the verified grant (m19:counter_sale for the counter). Read by billing.MoneyHands; the database cannot tell a job.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=counter_sale_cancel_by.value"
+  },
+  "tick": [
+   "COUNTER_SALE",
+   "CASHIER",
+   "FINANCE_MANAGER",
+   "DIRECTOR"
+  ],
+  "optionLabels": {
+   "COUNTER_SALE": [
+    "Whoever sells at the pharmacy counter",
+    "Toute personne qui vend au comptoir de la pharmacie"
+   ],
+   "CASHIER": [
+    "Cashier (whoever holds a drawer)",
+    "Caissier (toute personne qui tient une caisse)"
+   ],
+   "FINANCE_MANAGER": [
+    "Finance manager",
+    "Responsable financier"
+   ],
+   "DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ]
+  }
+ }
+]

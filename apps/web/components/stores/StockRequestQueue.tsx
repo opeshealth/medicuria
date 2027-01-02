@@ -22,6 +22,7 @@ import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {useCapabilities} from "../ui/ActionButton";
 import {StockShell} from "../stock-office/StockShell";
+import {StockListPreview} from "../stock-office/StockHeadActions";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {stepHref} from "../stock-office/open-step";
 import {staleWords} from "../stock-office/stock-start";
@@ -119,9 +120,13 @@ export function StockRequestQueue({view}:{view:QueueView}){
     ?[c,{key:"HEAD_APPROVAL",label:OFFICE_STATUS[lang].HEAD_APPROVAL,count:rows.state==="ok"?base.filter(r=>r.status==="HEAD_APPROVAL").length:undefined}]:[c]);
  const cols=view==="picking"?w.pickCols:w.cols;
 
+ const printed=<StockListPreview label={lang==="fr"?"Imprimer la liste":"Print list"} title={title} lang={lang} cols={cols.filter(c=>c!=="")} rows={shown.map(r=>({key:r.requestNo,cells:[
+  <span key="r"><b>{r.requestNo}</b><small>{view==="picking"?linesWords(r.lineCount,lang)+" · ":""}{r.requestedByName??t.unknownPerson} · {when(r.submittedAt??r.createdAt)}</small></span>,
+  <span key="d">{unitLabel(r.unitCode)} <OfficePriorityTag priority={r.priority} lang={lang}/></span>,day(r.neededBy),view==="picking"?waited(r):r.lineCount,
+  <span key="s">{r.partReceived?w.partReceived:OFFICE_STATUS[lang][r.status]}{r.backOrderQuantity>0&&<small>{t.backOrderQty(r.backOrderQuantity)}</small>}</span>]}))}/>;
  return <StockShell>
   <Head variant="stock" icon={icon} title={title} sub={sub||undefined}
-   actions={view==="mine"?ownUnits!==0&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><CirclePlus aria-hidden="true"/>{w.newRequest}</Link>:view==="request"?<UrgentIssue lang={lang}/>:undefined}/>
+   actions={<>{view==="mine"?ownUnits!==0&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"}><CirclePlus aria-hidden="true"/>{w.newRequest}</Link>:view==="request"?<UrgentIssue lang={lang}/>:undefined}{printed}</>}/>
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
   {!office&&ownUnits===0?<NoUnit lang={lang} t={t} onRetry={()=>{loadUnits();load();}}/>:rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
   <div className={cx(css.card,css.flush)}>

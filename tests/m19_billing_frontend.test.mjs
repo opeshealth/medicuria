@@ -176,7 +176,7 @@ test("every proxy route is served by a billing controller (no screen can call a 
  const matches = (method, path) => mapped.some(([m, p]) => m === method && new RegExp("^" + p.replace(/^\//, "").replace(/\{[^}]+\}/g, "[^/]+") + "$").test(path));
  const samples = {
   GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", "payments/totals", `payments/${U}`,
-   "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals",
+   "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "refunds/totals", "ledger/trial-balance", "ledger/journals",
    "ledger/statements", "ledger/aging", "expenses", `expenses/${U}`, "reconciliations"],
   POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
    `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,

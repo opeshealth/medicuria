@@ -22,7 +22,7 @@ Registers each patient once, finds them again, keeps their identifiers and merge
 - Record the names, birth date, sex, phone and an identity document, and the consent for care at the desk. Sex is male or female. It may stay empty only in an emergency or a mass-casualty registration; it is then shown as "Not recorded".
 - The database gives every patient a hospital number such as `SPH-0000123`. Prefix and length are settings. The number is unique, never reused and never changed; a repeated registration gives the same number. Search accepts it without zeros or dash.
 - Identity is proved and kept for a set time (`m01.identityProof.verifiedDays`, 90 days). By default the person who registered may prove it alone (`m01.identityProof.registrarMayProve`).
-- An emergency patient without a name is registered at once and identified later. A child can be linked to a parent.
+- An emergency patient without a name is registered at once and identified later, from the list of provisional identities. The button "Add emergency patients without a name" puts those registered before the list existed on it, each with its own event. A child can be linked to a parent.
 - Two records of one person are merged after a review, by another person unless the hospital allows one person to do both (`workflowRules.registration.merge_second_person`). Both histories stay, the other number still finds the patient, and the chart shows both.
 - Before a merge the page shows how much appointments, billing, insurance and pharmacy still hold under the record that will be closed. A service that does not answer is shown as "Not read".
 - A patient may check in by phone with the QR code of a check-in point and gets a queue number.
@@ -125,7 +125,10 @@ How settings work: [configuration](../04-configuration.md).
 - OHN is not connected, so no real Health ID has been linked.
 - QR self check-in answers only when the installation gives it an account and a facility. These are installation values, not settings on a page.
 - The registration form does not check the phone number: letters are kept as typed.
-- The check for a similar patient runs only when Save is pressed.
+- A registration brought over from the hospital's former system keeps its original time and says in the audit which export it came from and when it was loaded (V1698). The service itself can never write that. Written, not yet checked.
+- A phone number and an old file number are found among any number of patients through a keyed token (V1696). Written, not yet checked. Numbers saved before V1696 have no token and are still opened one by one, the newest 20,000 phones and 50,000 file numbers.
+- The search by name compares a form of the name without accents, case and punctuation that the database keeps beside the name (V1699), and the start of a record reference is looked up in the key. The results are the same as before. Written, compared on 58,130 invented patients, not yet checked on the demo.
+- Similar patients are shown while reception fills in the form, once the name stands with a birth date or a phone, and are checked again at Save. Written, not checked. The older form of the other jobs (`RegistrationForm.tsx`) still has its own button for it.
 - Automatic tests use invented patients; they are not hospital approval.
 - Launch test repairs of 28 December 2026, written and not yet checked on the demo: the date of birth on the reception forms adds its separators while typing; removing a paid ticket warns and asks for a tick (a refund task to the cashier is not built); a linked walk-in shows the record's name and number; form errors sit above the buttons.
 

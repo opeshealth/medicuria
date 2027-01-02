@@ -21,9 +21,13 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {PaymentWait} from "./PaymentWait";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {isDischargeWait,stayPaymentWords,type DischargeWaitCode,type StayPayment} from "../../lib/beds/discharge-payment.mjs";
 import {DetailPanel} from "../ui/DetailPanel";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {currencyDigits} from "../../lib/currency-words";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
@@ -77,6 +81,7 @@ export function CensusPanel({lang}:{lang:Locale}){
  useAutoRefresh(load,state==="ready");
  return <div className="cx-card">
   <div className="cx-row between"><h2>{t.census}</h2>
+   {state==="ready"&&<><PrintListLink list="wards" label={["Print wards","Imprimer les services"]}/><PrintListLink list="ward-activity" label={["Print activity","Imprimer l’activité"]}/></>}
    <label className={"fsel "+bb.fselControl} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
   <p className="cx-note warn" role="note">{t.note}</p>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
@@ -214,6 +219,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
   if(await run("consent/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),decision:f.decision,basis:f.basis,evidenceRef:f.evidence.trim()})){setF(s=>({...s,evidence:""}));await readConsent(f.encounter);}
  };
  return <div className="cx-card"><div className="cx-row between"><h2>{t.disposition}</h2>
+  <PrintRowsButton lang={lang} disabled={!pending?.items.length} make={()=>({title:t.pending,warnings:[pending?.truncated&&t.more],cols:[t.patient,t.outcome,t.reason,t.proposedAt],
+   rows:(pending?.items??[]).map(p=>[{text:patientLabel(who[p.patientId],lang),strong:true},{text:stateLabel(p.outcome,lang),note:stayPaymentWords(p.payment,lang)||null},p.reason,showTime(p.proposedAt)])})}/>
   <button type="button" className="button-secondary" data-open-outcome="" aria-haspopup="dialog" onClick={()=>setFormOpen(true)}><ClipboardPen aria-hidden="true"/>{t.recordOutcome}</button></div>
   <p className="cx-note warn" role="note">{t.makerChecker}</p>
   <h3>{t.pending}</h3>
@@ -237,7 +244,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    {current?.clearance&&uuid.test(f.patient)&&<div className={"cx-note "+(current.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
-     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(current.clearance.netPayableMinor)} ${currencyName(current.clearance.currency)}`}</strong>
+     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${formatMinor(current.clearance.netPayableMinor,currencyDigits(current.clearance.currency),currencyName(current.clearance.currency),lang)}`}</strong>
     </div>
     {billingOn&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
    </div>}

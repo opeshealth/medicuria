@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {NativePrivacyCurtain,nativeAccessStatus,nativeStaffScope,nativeProxyGrantStatus,nativePrivacyAnnouncement}=require('../dist');
+const {NativePrivacyCurtain,nativeAccessStatus,nativeStaffScope,nativeProxyGrantStatus,nativePrivacyAnnouncement}=require('./from-source.cjs');
 test('P02-B0068: background covers private display and stale re-entry cannot unlock',()=>{
  const c=new NativePrivacyCurtain();assert.equal(c.isCovered,true);
  const initial=c.epoch;assert.equal(c.confirm(initial,true),false);

@@ -1,6 +1,6 @@
 # Start here
 
-For a person or an agent who comes to Medicuria for the first time. Read the pages in this order. Checked against the code on 24 December 2026.
+For a person or an agent who comes to Medicuria for the first time. Read the pages in this order.
 
 Medicuria is the information system of a hospital: patients, care, laboratory, pharmacy, money, stock, staff. It is installed on the hospital's own server, in English and French. The first hospital is Padre Pio Hospital in Douala.
 
@@ -32,6 +32,6 @@ Medicuria is the information system of a hospital: patients, care, laboratory, p
 
 ## Where are we now?
 
-**The goal, the plan and the checklist are on one page: [the goal for 30 December](../GOAL-2026-12-30.md).** It is the only list of open work. What the program cannot do yet, and what nobody has seen working, is in [not built, not proven](12-not-built-not-proven.md).
+**What comes first, and when: [the goal](../GOAL.md). How far each feature is, and what is left: [the tracker](TRACKER.md).** There is no other list of work. What the program cannot do yet, and what nobody has seen working, is in [not built, not proven](12-not-built-not-proven.md).
 
 The rules for everyone who works here are in [AGENTS.md](../../AGENTS.md). They win over these pages, and the owner's own words win over everything. Nothing here is a clinical, legal or production approval.

@@ -93,4 +93,11 @@ class PharmacyGateTest {
   assertThrows(Violation.class,()->ConfigService.validate("MOVEMENT_REASONS",Map.of("codes",java.util.List.of())));
   assertThrows(Violation.class,()->ConfigService.validate("RELEASE_TIMING",Map.of("unconfirmedExceptionSeconds",0,"escalationSeconds",1)));
  }
+ /** In hospital mode a value that only fills the place opens nothing; elsewhere nothing changes. */
+ @org.junit.jupiter.api.Test void aPlaceholderIsNoReferenceInHospitalMode(){
+  for(String profile:new String[]{"hospital","test-deployment"})for(String ref:new String[]{"SYNTHETIC-CI-NOT-AUTHORIZED","TEST-2027-001","changeme","HPL/DIR/2027-003"}){
+   var env=java.util.Map.of("MEDICURIA_PROFILE",profile,PharmacyModuleGate.ENABLED_ENV,"true",PharmacyModuleGate.AUTHORIZATION_REF_ENV,ref);
+   org.junit.jupiter.api.Assertions.assertEquals(profile.equals("test-deployment")||ref.startsWith("HPL"),new PharmacyModuleGate(env::get).authorizationRef().isPresent(),profile+" "+ref);
+  }
+ }
 }

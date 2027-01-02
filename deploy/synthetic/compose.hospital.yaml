@@ -1,0 +1,173 @@
+# Hospital mode: the installation holds the records of real patients. An overlay, used after compose.identity.yaml and before compose.images.yaml.
+# The scripts add it when the settings say MEDICURIA_PROFILE=hospital (hospital-guard.sh); deploy/live/hospital-mode.sh makes the switch. Without that
+# setting nothing here is read. What the hospital authorises, and who: docs/spec/09-operations.md, "Hospital mode".
+# It empties every setting of test mode (empty counts as absent everywhere; Docker Compose 5.7 forgets "!reset null" on a single variable when more than
+# two files are combined) and puts nothing in its place that opens more. Names such as "synthetic" that stay are the names of
+# databases, logins and addresses this installation already has; the clinical service accepts exactly the three listed below.
+x-hospital: &hospital
+  MEDICURIA_PROFILE: hospital
+  MEDICURIA_HOSPITAL_AUTHORIZATION_REF: ${MEDICURIA_HOSPITAL_AUTHORIZATION_REF:?the reference of the written authorisation of the hospital}
+  MEDICURIA_HOSPITAL_AUTHORIZATION_DATE: ${MEDICURIA_HOSPITAL_AUTHORIZATION_DATE:?the day of the authorisation, YYYY-MM-DD}
+  MEDICURIA_HOSPITAL_AUTHORIZATION_JOB: ${MEDICURIA_HOSPITAL_AUTHORIZATION_JOB:?the job of the person who authorised it}
+x-no-test-data: &no-test-data
+  entrypoint: ["sh", "-c", "echo 'hospital mode: no test data and no test accounts are added'"]
+
+services:
+  # A table without forced row-level security stops the step.
+  db-init:
+    environment:
+      MEDICURIA_FORCE_RLS_ENFORCE: strict
+
+  staff-signin-init:
+    environment:
+      MEDICURIA_SYNTHETIC_DEMO_PERSONAS: "0"
+
+  oidc-issuer:
+    environment:
+      <<: *hospital
+      MEDICURIA_DEMO_LOGIN_FOR: ""
+
+  clinical-core:
+    environment:
+      <<: *hospital
+      MEDICURIA_TEST_DEPLOYMENT: ""
+      MEDICURIA_SYNTHETIC_DATA_ACK: ""
+      MEDICURIA_SYNTHETIC_WEB_HOST: ""
+      MEDICURIA_TEST_ISSUER: ""
+      MEDICURIA_TEST_AUDIENCE: ""
+      MEDICURIA_TEST_ISSUER_KID: ""
+      MEDICURIA_TEST_DATA_KEY_ID: ""
+      MEDICURIA_TEST_ROSTER_FILE: ""
+      MEDICURIA_TEST_DB_URL: ""
+      MEDICURIA_TEST_DB_USER: ""
+      MEDICURIA_TEST_BIND: ""
+      MEDICURIA_TEST_PORT: ""
+      # The data key file, the signing key's public half, the passwords and the identity database arrive in service.env (init/hospital-mode.sh).
+      MEDICURIA_HOSPITAL_WEB_ADDRESS: ${MEDICURIA_HOSPITAL_WEB_ADDRESS:-https://${MEDICURIA_SYNTHETIC_WEB_HOST}}
+      MEDICURIA_HOSPITAL_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:?the public address of the sign-in service}
+      MEDICURIA_HOSPITAL_AUDIENCE: medicuria-synthetic-clinical
+      MEDICURIA_HOSPITAL_DATA_KEY_ID: synthetic-test-key-1
+      # After a change of the data key: the earlier keys (id=/file,...) and the id of the key the search was made with.
+      MEDICURIA_HOSPITAL_RETIRED_DATA_KEYS: ${MEDICURIA_HOSPITAL_RETIRED_DATA_KEYS:-}
+      MEDICURIA_HOSPITAL_SEARCH_KEY_ID: ${MEDICURIA_HOSPITAL_SEARCH_KEY_ID:-}
+      MEDICURIA_HOSPITAL_SERVICE_ROSTER_FILE: /run/medicuria/service-roster.txt
+      MEDICURIA_HOSPITAL_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false
+      MEDICURIA_HOSPITAL_DB_USER: medicuria_clinical_runtime
+      MEDICURIA_HOSPITAL_ADOPTED_NAMES: clinical_synthetic_test,medicuria-synthetic-clinical,synthetic-test-key-1
+      MEDICURIA_HOSPITAL_SIGN_IN_FACTORS: ${MEDICURIA_HOSPITAL_SIGN_IN_FACTORS:-1}
+      MEDICURIA_HOSPITAL_BIND: clinical-core
+      MEDICURIA_HOSPITAL_PORT: "8480"
+      MEDICURIA_M01_PROGRAMMES_SYNTHETIC: "false"
+      MEDICURIA_M07_ENABLED: ${MEDICURIA_M07_ENABLED:-false}
+      MEDICURIA_M07_AUTHORIZATION_REF: ${MEDICURIA_M07_AUTHORIZATION_REF:-}
+      MEDICURIA_M08_ENABLED: ${MEDICURIA_M08_ENABLED:-false}
+      MEDICURIA_M08_AUTHORIZATION_REF: ${MEDICURIA_M08_AUTHORIZATION_REF:-}
+      MEDICURIA_M09_ENABLED: ${MEDICURIA_M09_ENABLED:-false}
+      MEDICURIA_M09_AUTHORIZATION_REF: ${MEDICURIA_M09_AUTHORIZATION_REF:-}
+      MEDICURIA_M10_ENABLED: ${MEDICURIA_M10_ENABLED:-false}
+      MEDICURIA_M10_AUTHORIZATION_REF: ${MEDICURIA_M10_AUTHORIZATION_REF:-}
+      MEDICURIA_M11_ENABLED: ${MEDICURIA_M11_ENABLED:-false}
+      MEDICURIA_M11_AUTHORIZATION_REF: ${MEDICURIA_M11_AUTHORIZATION_REF:-}
+      MEDICURIA_M12_ENABLED: ${MEDICURIA_M12_ENABLED:-false}
+      MEDICURIA_M12_AUTHORIZATION_REF: ${MEDICURIA_M12_AUTHORIZATION_REF:-}
+
+  insurance-core:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_M20_ENABLED: ${MEDICURIA_M20_ENABLED:-false}
+      MEDICURIA_M20_AUTHORIZATION_REF: ${MEDICURIA_M20_AUTHORIZATION_REF:-}
+
+  operations-core:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_TEST_DEPLOYMENT: ""
+      MEDICURIA_SYNTHETIC_DATA_ACK: ""
+      MEDICURIA_OPS_MORTUARY_DEATH_GATE_MODE: deny
+      MEDICURIA_M14_ENABLED: ${MEDICURIA_M14_ENABLED:-false}
+      MEDICURIA_M14_AUTHORIZATION_REF: ${MEDICURIA_M14_AUTHORIZATION_REF:-}
+      MEDICURIA_M15_ENABLED: ${MEDICURIA_M15_ENABLED:-false}
+      MEDICURIA_M15_AUTHORIZATION_REF: ${MEDICURIA_M15_AUTHORIZATION_REF:-}
+      MEDICURIA_M19_ENABLED: ${MEDICURIA_M19_ENABLED:-false}
+      MEDICURIA_M19_AUTHORIZATION_REF: ${MEDICURIA_M19_AUTHORIZATION_REF:-}
+      MEDICURIA_M36_ENABLED: ${MEDICURIA_M36_ENABLED:-false}
+      MEDICURIA_M36_AUTHORIZATION_REF: ${MEDICURIA_M36_AUTHORIZATION_REF:-}
+
+  pharmacy-core:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-false}
+      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
+
+  m13-feed-relay:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-false}
+      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
+
+  specialty-core:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_M17_ENABLED: ${MEDICURIA_M17_ENABLED:-false}
+      MEDICURIA_M17_AUTHORIZATION_REF: ${MEDICURIA_M17_AUTHORIZATION_REF:-}
+
+  portal-core:
+    environment:
+      MEDICURIA_PROFILE: hospital
+      MEDICURIA_M18_ENABLED: ${MEDICURIA_M18_ENABLED:-false}
+      MEDICURIA_M18_AUTHORIZATION_REF: ${MEDICURIA_M18_AUTHORIZATION_REF:-}
+
+  web:
+    environment:
+      <<: *hospital
+      MEDICURIA_SYNTHETIC_DATA_ACK: ""
+      MEDICURIA_DEMO_LOGIN: ""
+      MEDICURIA_DEMO_LOGIN_FOR: ""
+      MEDICURIA_ANALYTICS_BFF_MODE: service-exchange
+      MEDICURIA_M07_ENABLED: ${MEDICURIA_M07_ENABLED:-false}
+      MEDICURIA_M07_AUTHORIZATION_REF: ${MEDICURIA_M07_AUTHORIZATION_REF:-}
+      MEDICURIA_M08_ENABLED: ${MEDICURIA_M08_ENABLED:-false}
+      MEDICURIA_M08_AUTHORIZATION_REF: ${MEDICURIA_M08_AUTHORIZATION_REF:-}
+      MEDICURIA_M09_ENABLED: ${MEDICURIA_M09_ENABLED:-false}
+      MEDICURIA_M09_AUTHORIZATION_REF: ${MEDICURIA_M09_AUTHORIZATION_REF:-}
+      MEDICURIA_M10_ENABLED: ${MEDICURIA_M10_ENABLED:-false}
+      MEDICURIA_M10_AUTHORIZATION_REF: ${MEDICURIA_M10_AUTHORIZATION_REF:-}
+      MEDICURIA_M11_ENABLED: ${MEDICURIA_M11_ENABLED:-false}
+      MEDICURIA_M11_AUTHORIZATION_REF: ${MEDICURIA_M11_AUTHORIZATION_REF:-}
+      MEDICURIA_M12_ENABLED: ${MEDICURIA_M12_ENABLED:-false}
+      MEDICURIA_M12_AUTHORIZATION_REF: ${MEDICURIA_M12_AUTHORIZATION_REF:-}
+      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-false}
+      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
+      MEDICURIA_M14_ENABLED: ${MEDICURIA_M14_ENABLED:-false}
+      MEDICURIA_M14_AUTHORIZATION_REF: ${MEDICURIA_M14_AUTHORIZATION_REF:-}
+      MEDICURIA_M15_ENABLED: ${MEDICURIA_M15_ENABLED:-false}
+      MEDICURIA_M15_AUTHORIZATION_REF: ${MEDICURIA_M15_AUTHORIZATION_REF:-}
+      MEDICURIA_M17_ENABLED: ${MEDICURIA_M17_ENABLED:-false}
+      MEDICURIA_M17_AUTHORIZATION_REF: ${MEDICURIA_M17_AUTHORIZATION_REF:-}
+      MEDICURIA_M18_ENABLED: ${MEDICURIA_M18_ENABLED:-false}
+      MEDICURIA_M18_AUTHORIZATION_REF: ${MEDICURIA_M18_AUTHORIZATION_REF:-}
+      MEDICURIA_M19_ENABLED: ${MEDICURIA_M19_ENABLED:-false}
+      MEDICURIA_M19_AUTHORIZATION_REF: ${MEDICURIA_M19_AUTHORIZATION_REF:-}
+      MEDICURIA_M20_ENABLED: ${MEDICURIA_M20_ENABLED:-false}
+      MEDICURIA_M20_AUTHORIZATION_REF: ${MEDICURIA_M20_AUTHORIZATION_REF:-}
+      MEDICURIA_M36_ENABLED: ${MEDICURIA_M36_ENABLED:-false}
+      MEDICURIA_M36_AUTHORIZATION_REF: ${MEDICURIA_M36_AUTHORIZATION_REF:-}
+
+  # The list of one-time passwords is shown once and then emptied.
+  staff-signin-handout:
+    entrypoint: ["sh", "-c", "f=/run/medicuria/demo_accounts.txt; cat $$f && : > $$f"]
+    volumes: !override
+      - { type: volume, source: secrets, target: /run/medicuria, volume: { subpath: staff-signin } }
+
+  # What puts test data or job accounts in.
+  staff-signin-seed:
+    <<: *no-test-data
+  job-clinicians-init:
+    <<: *no-test-data
+  seed:
+    <<: *no-test-data
+  m37-seed:
+    <<: *no-test-data
+  clinical-seed:
+    <<: *no-test-data
+  clinical-probe:
+    entrypoint: ["sh", "-c", "echo 'hospital mode: nobody signs in the place of a person, so there is no probe' >&2; exit 1"]

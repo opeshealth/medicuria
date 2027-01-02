@@ -59,8 +59,7 @@ class MedicineOpeningPgIntegrationTest {
   idA=k().toString().toUpperCase(Locale.ROOT);idB=k().toString().toUpperCase(Locale.ROOT);
   medicines.list=List.of(new Entry(idA,"SYN-A",A,"Tablet","ORAL",true,true,"Synthetic medicine A","M\u00e9dicament synth\u00e9tique A"),
    new Entry(idB,"SYN-B",B,"Ampoule","IV",true,true,"Synthetic medicine B","M\u00e9dicament synth\u00e9tique B"));
-  // The pharmacy's own rule: a receipt carries a reason of the hospital's list. The opening stock is one of them.
-  active("MOVEMENT_REASONS","RECEIPT",Map.of("codes",List.of("SUPPLIER_DELIVERY","OPENING_STOCK")));
+  // No hospital list of receipt reasons at all: the reason of an opening stock file is built in (V1584).
  }
  Actor actor(Set<String> grants){return new Actor(k(),cell,fac,grants);}
  static UUID k(){return UUID.randomUUID();}
@@ -119,7 +118,7 @@ class MedicineOpeningPgIntegrationTest {
   assertEquals(0,new BigDecimal("20").compareTo(onHand(idA,"LOT-1","WARD-1")));
   assertEquals(0,new BigDecimal("12.5").compareTo(onHand(idB,"LOT-7","MAIN")));
   // The register: one receipt for each line, asked by the sender and approved by the head pharmacist, each with its ledger entry.
-  assertEquals(3,count("movement_requests","movement_type='RECEIPT' AND status='APPROVED' AND proposed_by=? AND decided_by=? AND reason_code='OPENING_STOCK' AND source_ref LIKE 'OPENING MED-%'",sender.id(),head.id()));
+  assertEquals(3,count("movement_requests","movement_type='RECEIPT' AND status='APPROVED' AND proposed_by=? AND decided_by=? AND reason_code='OPENING_STOCK' AND reason_config_id IS NULL AND source_ref LIKE 'OPENING MED-%'",sender.id(),head.id()));
   assertEquals(3,count("stock_ledger","entry_type='RECEIPT' AND actor_id=? AND movement_id IS NOT NULL",head.id()));
   assertEquals(1,count("audit_events","aggregate_type='OPENING_STOCK' AND action='SENT' AND aggregate_id=?",id));
   assertEquals(1,count("audit_events","aggregate_type='OPENING_STOCK' AND action='APPLIED' AND aggregate_id=?",id));
@@ -127,8 +126,9 @@ class MedicineOpeningPgIntegrationTest {
 
   // A second file adds to a batch the pharmacy holds, and refuses the same lot under another date.
   Map<String,Object> more=opening.check(sender,file("second.csv",A+";;TABLET;LOT-1;31/12/2099;5;;MAIN;\r\n"+A+";;TABLET;LOT-1;30/11/2099;5;;WARD-2;\r\n"));
-  assertEquals(1,more.get("errorLines"));assertEquals(List.of("batch_exists_other_expiry"),rows(more).get(0).get("errors"));
-  assertEquals("ADD_TO_BATCH",rows(more).get(1).get("action"));
+  assertEquals(2,more.get("errorLines"));assertEquals(List.of("loaded_before"),rows(more).get(0).get("errors"),"the same batch and place came with the first file");
+  assertEquals(List.of("batch_exists_other_expiry"),rows(more).get(1).get("errors"));assertEquals("ADD_TO_BATCH",rows(more).get(0).get("action"));
+  assertEquals(0,opening.check(sender,file("third.csv",A+";;TABLET;LOT-1;31/12/2099;5;;WARD-9;\r\n")).get("errorLines"),"another place of the batch is a new line");
 
   // Another hospital sees nothing of it.
   Actor elsewhere=new Actor(k(),cell,k(),HEAD_PHARMACIST);
@@ -190,10 +190,45 @@ class MedicineOpeningPgIntegrationTest {
   UUID first=id(opening.send(sender,k(),again),"importId");
   assertEquals("REFUSED",body(opening.decide(sender,k(),first,new MedicineOpeningService.OpeningDecision("REFUSE",null))).get("state"));
   assertNotEquals(first,id(opening.send(sender,k(),again),"importId"));
-  // Without the reason in the hospital's list of receipt reasons nothing is sent in: the register takes no reason the hospital did not approve.
+  // A list without the reason changes nothing for a file, and the built-in reason is nobody else's: the database takes it only for the lines of a file.
   active("MOVEMENT_REASONS","RECEIPT",Map.of("codes",List.of("SUPPLIER_DELIVERY")));
-  assertEquals(Boolean.FALSE,opening.check(sender,file("later.csv",A+";;TABLET;LOT-6;31/12/2099;1;;MAIN;\r\n")).get("reasonConfigured"));
-  assertEquals("opening_reason_not_configured",refused(()->opening.send(sender,k(),file("later.csv",A+";;TABLET;LOT-6;31/12/2099;1;;MAIN;\r\n"))));
+  assertEquals("WAITING",body(opening.send(sender,k(),file("later.csv",A+";;TABLET;LOT-6;31/12/2099;1;;MAIN;\r\n"))).get("state"));
+  UUID batch=admin().queryForObject("SELECT batch_id FROM "+P+"batches WHERE cell_id=? AND facility_id=? AND batch_no='LOT-1'",UUID.class,cell,fac);
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("INSERT INTO "+P+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by) "
+   +"VALUES (?,?,?,'RECEIPT',?,'MAIN',5,'by hand','OPENING_STOCK',NULL,'PROPOSED',?)",k(),cell,fac,batch,sender.id()));
+ }
+
+ @Test void theSameListSavedAgainNeverCountsTheStockTwice(){
+  String line=A+";;TABLET;LOT-1;31/12/2099;100;;MAIN;\r\n";
+  opening.decide(head,k(),id(opening.send(sender,k(),file("first.csv",line)),"importId"),apply());
+  // Other bytes, the same batch and place.
+  var again=file("saved-again.csv",A+";;TABLET;LOT-1;31/12/2099;100;;MAIN;saved again\r\n");
+  assertEquals("opening_file_has_errors",refused(()->opening.send(sender,k(),again)));
+  active("DISPENSING",MedicineOpeningService.SAME_LINE_ONCE,Map.of("required",false));
+  Map<String,Object> warned=opening.check(sender,again);
+  assertEquals(0,warned.get("errorLines"));assertEquals(1,warned.get("linesLoadedBefore"),"allowed here, and still said");
+  UUID waits=id(opening.send(sender,k(),again),"importId");
+  active("DISPENSING",MedicineOpeningService.SAME_LINE_ONCE,Map.of("required",true));
+  assertEquals("opening_stock_loaded_before",refused(()->opening.decide(head,k(),waits,apply())),"it waited while the rule changed");
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("UPDATE "+P+"opening_imports SET state='APPLIED',decided_by=?,decided_at=now(),decided_as='HEAD_PHARMACIST' WHERE import_id=?",head.id(),waits),"the database refuses it too");
+  assertEquals(0,new BigDecimal("100").compareTo(onHand(idA,"LOT-1","MAIN")));
+  active("DISPENSING",MedicineOpeningService.SAME_LINE_ONCE,Map.of("required",false));
+  assertEquals("APPLIED",body(opening.decide(head,k(),waits,apply())).get("state"));
+  assertEquals(0,new BigDecimal("200").compareTo(onHand(idA,"LOT-1","MAIN")),"this hospital lets a later file add");
+ }
+
+ @Test void aPersonWithoutAnyRightIsRefusedAndNotAnsweredWithAnError(){
+  assertEquals("permission_denied",refused(()->opening.list(new Actor(k(),cell,fac,Set.of(Perm.DISPENSE)))));
+ }
+
+ @Test void anyJobOfTheCatalogueCanBePickedAndIsReadFromTheToken(){
+  active("DISPENSING",MedicineOpeningService.APPROVERS,Map.of("codes",List.of("JOB_FINANCE_MANAGER")));
+  UUID id=id(opening.send(sender,k(),file("jobs.csv",A+";;TABLET;LOT-1;31/12/2099;100;;MAIN;\r\n")),"importId");
+  Actor finance=new Actor(k(),cell,fac,Set.of(Perm.STATISTICS_READ),null,null,Set.of("JOB_FINANCE_MANAGER"));
+  Actor other=new Actor(k(),cell,fac,Set.of(Perm.READ,Perm.STOCK_APPROVE),null,null,Set.of("JOB_CASHIER"));
+  assertEquals("permission_denied",refused(()->opening.decide(other,k(),id,apply())));
+  assertEquals("APPLIED",body(opening.decide(finance,k(),id,apply())).get("state"));
+  assertEquals("JOB_FINANCE_MANAGER",admin().queryForObject("SELECT decided_as FROM "+P+"opening_imports WHERE import_id=?",String.class,id));
  }
 
  /**

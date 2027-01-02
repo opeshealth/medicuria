@@ -1,5 +1,7 @@
 # Pages 1 and 2: sources
 
+> **Before a reprint, check every claim again.** Written in December 2026. Some sources named here were removed since: the first specification (`docs/authority/`), `docs/program/STATUS.md`, `docs/certification/STANDARDS_MAP.md`, `docs/deployment-manager/USER_SPECIFICATION.md` and the old laboratory, theatre and blood bank workbenches. A count of screens from the first specification must not be used.
+
 Files: `index.en.html`, `index.fr.html` (same markup, one language each). The HTML also carries a source comment next to each fact.
 
 ## Facts used

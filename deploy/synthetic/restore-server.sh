@@ -38,12 +38,19 @@ if [ -n "$SETTINGS" ] && [ ! -f "$MEDICURIA_SETTINGS_FILE" ]; then
   say "settings of the old server written to $MEDICURIA_SETTINGS_FILE"
 fi
 medicuria_load_settings
+# The set says in which mode the hospital worked: its signing key has the name of that mode. The settings must say the same.
+. ./hospital-guard.sh
+medicuria_hospital_guard || true
+kid="$(plain "$SECRETS" | tar -xzOf - secrets/issuer/jwk_kid 2>/dev/null)"
+case "$kid" in hospital-issuer-*) kid=hospital ;; *) kid=test ;; esac
+medicuria_mode_agrees "$kid" || die "give the settings of the old server to this command"
 export MEDICURIA_SYNTHETIC_PGDATA=1 MEDICURIA_E2E_BFF_BACKENDS=1
 PROJECT="$MEDICURIA_GUARD_PROJECT"
 EXTRAS="${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-compose.staff-signin.yaml,compose.identity.yaml}"
 for need in compose.staff-signin.yaml compose.identity.yaml; do case ",${EXTRAS// /,}," in *",$need,"*) ;; *) EXTRAS="$EXTRAS,$need" ;; esac; done
 DC=(docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml)
 for f in ${EXTRAS//,/ }; do [ -f "$f" ] || die "$f is not here"; DC+=(-f "$f"); done
+! medicuria_hospital_mode || DC+=(-f compose.hospital.yaml)
 [ -z "${MEDICURIA_IMAGE_TAG:-}" ] || DC+=(-f compose.images.yaml)
 DC+=(-f compose.pgdata.yaml --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 DOCS="${MEDICURIA_DOCUMENT_STORE_HOST_DIR:-}"
@@ -135,5 +142,5 @@ bash ./check-links.sh || say "WARNING: links between services are missing (see a
 echo "RESTORED from the set $STAMP (UTC). Before staff use it:"
 echo "  1. sign in as the administrator, open a patient, a result and an attachment;"
 echo "  2. bash renew-certificates.sh        shows when the certificates of the old server end"
-echo "  3. bash backup-schedule.sh --install and bash restart-unhealthy.sh --install   (the schedules stay on the old server)"
+echo "  3. bash backup-schedule.sh --install and bash restart-unhealthy.sh --install and bash error-watch.sh --install   (the schedules stay on the old server)"
 echo "  4. enter from paper what was done after the set was made."

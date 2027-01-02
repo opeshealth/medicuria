@@ -54,9 +54,16 @@ const hospital=p=>/patientOrders/.test(p)?[200,{items:RX}]
  :/note-index/.test(p)?[200,{data:{notes:[]}}]:/lineage|diagnoses\/proxy\/patient/.test(p)?[200,{diagnoses:[]}]
  :/config\/TEST/.test(p)?[200,{versions:[]}]:/practitioners\/all/.test(p)?[200,{practitioners:[]}]
  :/lab\/proxy\/patients/.test(p)?[200,{orders:[]}]:/names\?ids/.test(p)?[200,{items:[{patientId:P,legalName:"SYNTHETIC One",dateOfBirth:"1990-01-01"}]}]:[200,{items:[]}];
+/** The joint read of the vital signs, put together from the answer for each code; a code without readings is an empty list, as the service says it. */
+const together=async(p,answer)=>{
+ const lists=[];
+ for(const code of new URL(p,"https://hospital.test").searchParams.get("codes").split(",")){
+  const rows=(await answer(p.split("/observation-lists")[0]+"/observations?code="+code+"&limit=100"))[1].data?.observations??[];lists.push({code,observations:rows,nextCursor:null});}
+ return [200,{data:{lists}}];
+};
 /** The consultation page as the doctor opens it: `show` changes the view. */
 async function openChart(answer=hospital,locale="en"){
- serve(async p=>answer(p));
+ serve(async p=>/observation-lists/.test(p)&&!answer.joint?together(p,answer):answer(p));
  const Chart=load("apps/web/components/consultation/ConsultationOverview.tsx").default;
  const host=document.createElement("div");document.body.append(host);const at=createRoot(host);
  const show=view=>act(async()=>{at.render(h(Chart,{patientId:P,encounterId:V,locale,page:{view,setView(){},triage:null,triageRead:null,noTests:{on:false,set(){}},onUnsent(){}}}));});
@@ -71,7 +78,8 @@ test("the drawn page does not ask for what only the full record shows; safety re
  for(const list of LATER)assert.ok(!asked.some(p=>list.test(p)),list+" waits for the full record");
  assert.deepEqual(dispensed(),["/api/pharmacy/proxy/orders/"+RX[0].orderId+"/dispenses"],"only the prescription of this visit");
  for(const now of [/allergies\/proxy\/summary/,/lab\/proxy\/patients/,/imaging\/proxy\/patients\/[^/]+\/results/,/diagnoses\/proxy\/patient\//,/patientOrders/,/names\?ids/])assert.ok(asked.some(p=>now.test(p)),now+" is read at once");
- assert.equal(asked.filter(p=>/observations\?code=/.test(p)).length,12,"every vital sign");
+ const signs=asked.filter(p=>/observation/.test(p));assert.equal(signs.length,1,"every vital sign in one read");
+ assert.equal(new URL(signs[0],"https://hospital.test").searchParams.get("codes").split(",").length,12);
  assert.match(chart.host.textContent,/Given to patient/,"the page still says that the medicine was given");
  await chart.close();
 });
@@ -81,7 +89,7 @@ test("the full record reads the rest when it opens, and again when it is opened 
  await chart.show("record");await wait(150);
  for(const list of LATER)assert.equal(asked.filter(p=>list.test(p)).length,1,String(list));
  assert.equal(dispensed().length,4,"the medicines of every visit");
- assert.ok(!asked.some(p=>/observations\?code=|allergies|patientOrders/.test(p)),"what is on screen is not asked again");
+ assert.ok(!asked.some(p=>/observation|allergies|patientOrders/.test(p)),"what is on screen is not asked again");
  await chart.show("one");asked=[];await chart.show("record");await wait(100);
  for(const list of LATER)assert.equal(asked.filter(p=>list.test(p)).length,1,"again: "+list);
  await chart.close();
@@ -95,6 +103,15 @@ test("the printed summary waits for the referrals and appointments",async()=>{
  const print=()=>[...document.querySelectorAll("button")].find(b=>/Print \/ Export PDF/.test(b.textContent));
  assert.ok(print(),"the summary is open");assert.equal(print().disabled,true,"not printed with a list still on its way");
  release();await wait(150);assert.equal(print().disabled,false);
+ await chart.close();
+});
+
+test("vital signs that were not read say so, each of them, and are never shown as absent",async()=>{
+ const answer=p=>/observation-lists/.test(p)?[503,{}]:hospital(p);answer.joint=true;
+ const chart=await openChart(answer);await wait(1500);
+ assert.ok(!asked.some(p=>/observations\?code=/.test(p)),"a failure is not turned into twelve more reads");
+ const tiles=[...chart.host.querySelectorAll(".cv1-vitals li")];assert.equal(tiles.length,6);
+ for(const tile of tiles)assert.equal(tile.querySelector("b").textContent,"Not read");
  await chart.close();
 });
 

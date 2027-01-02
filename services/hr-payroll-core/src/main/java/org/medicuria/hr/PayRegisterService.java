@@ -118,6 +118,7 @@ public class PayRegisterService {
    db.jdbc.update("INSERT INTO medicuria_hr.pay_advances(id,cell_id,facility_id,staff_id,kind,total_amount,monthly_amount,first_month,reference,reason,base_amount,max_months,max_percent,status,requested_by,version) "+
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'REQUESTED',?,1)",id,a.cell(),a.facility(),r.staffId(),r.kind(),total,monthly,Date.valueOf(first),ref,reason,base,(int)maxMonths,(int)maxPct,a.id());
    db.audit(a,cmd,"PAYADVANCE",id,"REQUEST",null,"REQUESTED",1,m("staffId",r.staffId().toString(),"kind",r.kind()));
+   DecisionNotices.ask(db,a,cmd,ADVANCE_WAITS,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR),DecisionNotices.PAYROLL);
    return new Reply(201,advance(id));
  }
  /** Another person approves or refuses it; never the one who asked and never the person it is about. A refusal needs a reason. */
@@ -301,7 +302,7 @@ public class PayRegisterService {
  // ---------------------------------------------------------------- final settlement (V528)
  private static final String FS_COLS="f.id,f.staff_id,f.end_reason,f.last_day,f.monthly_salary,f.days_unpaid,f.leave_days_owed,f.notice_months,f.service_years,f.rules,"+
   "f.unpaid_pay,f.leave_pay,f.notice_pay,f.end_of_service_pay,f.advances_owed,(f.rules->>'debtsNotPaidOut')::numeric AS advances_not_paid_out,f.total_before_tax,f.corrects_id,f.correction_reason,f.status,f.entered_by,f.checked_by,f.checked_at,"+
-  "f.approved_by,f.approved_at,f.decision_note,f.version,f.created_at,s.staff_number,s.given_name,s.family_name,fp.amount AS paid_amount,fp.paid_on,fp.reference AS payment_reference";
+  "f.approved_by,f.approved_at,f.sent_back_at,(SELECT b.given_name||' '||b.family_name FROM medicuria_hr.staff b WHERE b.user_ref=f.sent_back_by LIMIT 1) AS sent_back_by_name,f.decision_note,f.version,f.created_at,s.staff_number,s.given_name,s.family_name,fp.amount AS paid_amount,fp.paid_on,fp.reference AS payment_reference";
  private static final String FS_FROM=" FROM medicuria_hr.final_settlements f JOIN medicuria_hr.staff s ON s.id=f.staff_id LEFT JOIN medicuria_hr.final_settlement_payments fp ON fp.settlement_id=f.id";
  private static final String[] FS_MONEY={"monthlySalary","daysUnpaid","leaveDaysOwed","noticeMonths","serviceYears","unpaidPay","leavePay","noticePay","endOfServicePay","advancesOwed","advancesNotPaidOut","totalBeforeTax","paidAmount"};
  private Map<String,Object> settlement(UUID id){return money(db.one("SELECT "+FS_COLS+FS_FROM+" WHERE f.id=?",id),FS_MONEY);}
@@ -395,6 +396,7 @@ public class PayRegisterService {
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status=?,checked_by=?,checked_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
    db.audit(a,cmd,"SETTLEMENT",id,d.approve()?"CHECK":"SEND_BACK","ENTERED",to,d.expectedVersion()+1,m());
+   if(d.approve())DecisionNotices.ask(db,a,cmd,SETTLEMENT_WAITS,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR),DecisionNotices.PAYROLL);
    return new Reply(200,settlement(id));
   });
  }
@@ -461,6 +463,9 @@ public class PayRegisterService {
  }
 
  // ---------------------------------------------------------------- pay questions (V529)
+ /** The director is told, as for a payroll run: an advance and a checked settlement were only seen by whoever opened the payroll page. */
+ private static final DecisionNotices.Matter ADVANCE_WAITS=new DecisionNotices.Matter("Salary advance or deduction","Avance ou retenue sur salaire",true),
+  SETTLEMENT_WAITS=new DecisionNotices.Matter("Final settlement","Solde de tout compte",false);
  private static final String Q_COLS="q.id,q.staff_id,q.pay_month,q.question,q.status,q.asked_by,q.answer,q.answered_by,q.answered_at,q.version,q.created_at,s.staff_number,s.given_name,s.family_name";
  private static final String Q_FROM=" FROM medicuria_hr.pay_questions q JOIN medicuria_hr.staff s ON s.id=q.staff_id";
  /** Nobody checks, approves or stops a pay record about themselves (drawing 11: "Nobody approves their own request."), even when

@@ -2,6 +2,7 @@
 // and the form body sent there. The person and facility come from the verified session only; a body naming them is refused.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
+const staffId = /^[A-Z]{2,6}-[0-9]{6}-[0-9]$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
 const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit", "erjobs"];
@@ -13,10 +14,16 @@ export function target(method, segments) {
   const [a, b, c] = segments;
   // Drawing 15 Settings page (V434): read the values, the change waiting and the history.
   // Staff accounts (owner order, 22 December 2026): the jobs that can be given, the accounts made on screen, one account.
-  if (method === "GET" && segments.length === 1 && ["staff-jobs", "staff-accounts", "people", "sign-ins"].includes(a)) return `/internal/workforce/${a}`;
+  if (method === "GET" && segments.length === 1 && ["staff-jobs", "staff-accounts", "people", "sign-ins", "director-stand-ins"].includes(a)) return `/internal/workforce/${a}`;
   if (method === "GET" && segments.length === 2 && a === "staff-accounts" && uuid.test(b)) return `/internal/workforce/staff-accounts/${b}`;
+  // Which decisions are left without anybody once this account, this person (staff ID) or this one job ends.
+  if (method === "GET" && segments.length === 3 && a === "staff-picks" && (["account", "job"].includes(b) ? uuid.test(c) : b === "staff" && staffId.test(c))) return `/internal/workforce/staff-picks/${b}/${c}`;
   if (method === "GET") return segments.length === 1 && (a === "lifecycle" || a === "settings") ? `/internal/workforce/${a}` : null;
   if (method !== "POST") return null;
+  // Who stands in for the hospital director, for every service: name, confirm or refuse, end, and the hospital's rules for it.
+  if (a === "director-stand-ins" && segments.length === 1) return "/internal/workforce/director-stand-ins";
+  if (a === "director-stand-ins" && b === "settings" && segments.length === 2) return "/internal/workforce/director-stand-ins/settings";
+  if (a === "director-stand-ins" && uuid.test(b ?? "") && ["decision", "end"].includes(c)) return `/internal/workforce/director-stand-ins/${b}/${c}`;
   // Settings: propose a change; a second person approves or refuses it.
   if (a === "settings" && b === "proposals" && segments.length === 2) return "/internal/workforce/settings/proposals";
   if (a === "settings-proposals" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/settings/proposals/${b}/decision`;
@@ -34,6 +41,30 @@ export function target(method, segments) {
   return null;
 }
 
+/** The fields of one stand-in step. Which decisions, people and days are allowed is checked by the service; here only the shape. */
+function standInFields(path, body, f) {
+  const codes = (list, name) => Array.isArray(list) && list.length >= 1 && list.length <= 30 && list.every(v => typeof v === "string" && /^[A-Z][A-Z_]{1,39}$/.test(v)) && (list.forEach(v => f.append(name, v)), true);
+  const whole = (v, name) => Number.isInteger(v) && v >= 0 && v < 1e9 && (f.set(name, String(v)), true);
+  if (path.endsWith("/decision")) {
+    if (typeof body.approve !== "boolean" || (body.note != null && (typeof body.note !== "string" || body.note.length > 300))) return "invalid_request";
+    f.set("approve", String(body.approve));
+    if (body.note) f.set("note", body.note);
+    return null;
+  }
+  if (path.endsWith("/end")) return whole(body.version, "version") ? null : "invalid_request";
+  if (!goodReason(body.reason)) return "reason_required";
+  f.set("reason", body.reason);
+  if (path.endsWith("/settings")) {
+    if (typeof body.secondPerson !== "boolean") return "invalid_request";
+    f.set("second_person", String(body.secondPerson));
+    return whole(body.version, "version") && whole(body.maxDays, "max_days") && codes(body.namers, "namer") && codes(body.decisions, "decision") ? null : "invalid_request";
+  }
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (typeof body.personId !== "string" || !uuid.test(body.personId) || ![body.startsOn, body.endsOn].every(v => typeof v === "string" && day.test(v))) return "invalid_request";
+  f.set("person_id", body.personId); f.set("starts_on", body.startsOn); f.set("ends_on", body.endsOn);
+  return codes(body.decisions, "decision") ? null : "invalid_request";
+}
+
 const goodReason = v => typeof v === "string" && v.trim().length >= 5 && v.length <= 300;
 
 /** The form body for staff-signin, or an error code. Only the fields the step takes are passed on. */
@@ -45,7 +76,10 @@ export function formBody(path, body, identity) {
   f.set("actor_ref", identity.adminId); f.set("facility_id", identity.facility); f.set("command_id", body.commandId);
   const text = (k, max) => { const v = body[k]; if (v == null || v === "") return true; if (typeof v !== "string" || v.length > max) return false; f.set(k === "roleCode" ? "role_code" : k, v); return true; };
   let ok = true;
-  if (path === "/internal/workforce/settings/proposals") {
+  if (path.startsWith("/internal/workforce/director-stand-ins")) {
+    const error = standInFields(path, body, f);
+    if (error) return { error };
+  } else if (path === "/internal/workforce/settings/proposals") {
     // Only the drawing's keys, each a short string checked again by the service; the reason is required (5 to 300 characters).
     if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > 300) return { error: "invalid_request" };
     f.set("reason", body.reason);

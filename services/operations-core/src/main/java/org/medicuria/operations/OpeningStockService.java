@@ -36,7 +36,7 @@ public final class OpeningStockService {
  // The name of the first ends in second_person, so switching it off takes two people, in the service and in PostgreSQL (V1666).
  static final String SECOND_PERSON = "opening_stock_second_person", APPROVERS = "opening_stock_approvers", MAX_ROWS = "opening_stock_max_rows",
    MAX_KB = "opening_stock_max_file_kb", EXPIRED_ALLOWED = "opening_stock_expired_batch_allowed", NEW_LOCATION = "opening_stock_new_location_allowed",
-   CURRENCY = "opening_stock_currency";
+   CURRENCY = "opening_stock_currency", SAME_LINE_ONCE = "opening_stock_same_line_once";
  /** The leader jobs a hospital may pick from, and the form of the setting: one to four of them, separated by commas. V1870 reads the same form. */
  static final List<String> LEADER_JOBS = List.of("STORES_MANAGER", "FINANCE_MANAGER", "HOSPITAL_DIRECTOR", "ADMINISTRATOR");
  static final String APPROVERS_FORM = "(STORES_MANAGER|FINANCE_MANAGER|HOSPITAL_DIRECTOR|ADMINISTRATOR)(,(STORES_MANAGER|FINANCE_MANAGER|HOSPITAL_DIRECTOR|ADMINISTRATOR)){0,3}";
@@ -84,7 +84,7 @@ public final class OpeningStockService {
   */
  static Set<String> leaderJobs(OperationWorkflow.Actor a) {
   Set<String> p = a.permissions(), out = new LinkedHashSet<>();
-  if (p.contains("m22:approve") && p.contains("m22:receive")) out.add("STORES_MANAGER");
+  if (org.medicuria.operations.api.DecisionJobs.ownRight(p, "m22:approve") && p.contains("m22:receive")) out.add("STORES_MANAGER");
   if (p.contains("m22:adjust")) out.add("FINANCE_MANAGER");
   if (p.contains("m22:disposal_approve")) out.add("HOSPITAL_DIRECTOR");
   if (p.contains("m22:settings_manage")) out.add("ADMINISTRATOR");
@@ -172,7 +172,7 @@ public final class OpeningStockService {
    String lot, LocalDate expiry, Long quantity, Long unitCostMinor, Long reorderLevel, Long minimum, Long maximum, boolean controlled, String note,
    List<String> errors) {}
  /** The whole file, checked. */
- record Checked(String fileName, String sha, OpeningStockFile.Kind kind, List<Line> lines, String currency, Map<String, Object> already) {
+ record Checked(String fileName, String sha, OpeningStockFile.Kind kind, List<Line> lines, String currency, Map<String, Object> already, Set<Integer> loadedBefore) {
   long errorLines() { return lines.stream().filter(l -> !l.errors().isEmpty()).count(); }
  }
  /** What a stock item of the stores is, for the check. */
@@ -215,6 +215,12 @@ public final class OpeningStockService {
   Map<String, String> lotExpiry = new HashMap<>();
   for (var l : jdbc.queryForList("SELECT item_id::text AS item,lot_code,expiry_date::text AS exp FROM " + M + "stock_lots WHERE cell_id=? AND facility_id=?", a.cell(), a.facility()))
    lotExpiry.put(l.get("item") + "|" + l.get("lot_code"), (String) l.get("exp"));
+  // What an earlier file already loaded: the same workbook saved again has other bytes, so the SHA-256 does not know it (V1950).
+  Set<String> loaded = new HashSet<>();
+  for (var m : jdbc.queryForList("SELECT DISTINCT item_id::text AS item,lot_code,bin_code FROM " + M + "stock_movements WHERE cell_id=? AND facility_id=? AND movement='"
+    + StockLedger.Movement.OPENING_BALANCE.name() + "'", a.cell(), a.facility())) loaded.add(m.get("item") + "|" + m.get("lot_code") + "|" + m.get("bin_code"));
+  boolean once = sameLineOnce(a);
+  Set<Integer> loadedBefore = new HashSet<>();
   Map<String, String> classes = new HashMap<>();
   for (String[] c : CLASS_WORDS) { classes.put(OpeningStockFile.plainText(c[0]), c[0]); classes.put(OpeningStockFile.plainText(c[0].replace('_', ' ')), c[0]);
    classes.put(OpeningStockFile.plainText(c[1]), c[0]); classes.put(OpeningStockFile.plainText(c[2]), c[0]); }
@@ -306,12 +312,18 @@ public final class OpeningStockService {
    }
    Integer before = seen.putIfAbsent(sku + "|" + lot + "|" + bin, row.line());
    if (before != null && !sku.isEmpty()) e.add("duplicate_line");
+   if (known != null && loaded.contains(known.id() + "|" + lot + "|" + bin)) { loadedBefore.add(row.line()); if (once) e.add("already_loaded"); }
    UUID itemId = known != null ? known.id() : UUID.nameUUIDFromBytes((fileId + ":" + sku).getBytes(StandardCharsets.UTF_8));
    out.add(new Line(row.line(), known == null ? "CREATE_ITEM" : "ADD_STOCK", itemId, sku, title, titleFr.isEmpty() ? null : titleFr, cls, unit, pack, bin, lot, expiry,
      quantity, cost, levels[1], levels[0], levels[2], controlled, note.isEmpty() ? null : note, List.copyOf(e)));
   }
   var same = jdbc.queryForList(VIEW + "AND file_sha256=? AND state<>'REFUSED'", a.cell(), a.facility(), sha);
-  return new Checked(name, sha, sheet.kind(), out, currency, same.isEmpty() ? null : same.getFirst());
+  return new Checked(name, sha, sheet.kind(), out, currency, same.isEmpty() ? null : same.getFirst(), loadedBefore);
+ }
+ /** Whether an item, batch and location loaded by one opening file may not be loaded by another. Read as PostgreSQL reads it (V1950). */
+ private boolean sameLineOnce(OperationWorkflow.Actor a) {
+  Long v = jdbc.queryForObject("SELECT " + M + "hospital_setting(?,?,'M22',?,1)", Long.class, a.cell(), a.facility(), SAME_LINE_ONCE);
+  return v != null && v == 1;
  }
  /** Whether a location, or its store, was taken out of use (the rule of m22_refuse_retired_bin, V1316). */
  private boolean retiredPlace(OperationWorkflow.Actor a, String bin) {
@@ -333,6 +345,7 @@ public final class OpeningStockService {
   out.put("fileName", c.fileName()); out.put("fileSha256", c.sha()); out.put("fileKind", c.kind().name()); out.put("currency", c.currency());
   out.putAll(totals(c));
   out.put("errorLines", c.errorLines());
+  out.put("linesLoadedBefore", c.loadedBefore().size());
   out.put("secondPersonRequired", secondPersonRequired(a)); out.put("approverJobs", approvers(a));
   out.put("alreadySent", c.already());
   List<Map<String, Object>> rows = new ArrayList<>();
@@ -481,6 +494,9 @@ public final class OpeningStockService {
     + " OR EXISTS(SELECT 1 FROM " + M + "stock_recalls r WHERE r.cell_id=l.cell_id AND r.facility_id=l.facility_id AND r.lot_code=l.lot_code AND r.status='OPEN')"
     + " OR EXISTS(SELECT 1 FROM " + M + "stock_lots s WHERE s.cell_id=l.cell_id AND s.facility_id=l.facility_id AND s.item_id=l.item_id AND s.lot_code=l.lot_code"
     + "  AND l.expiry_date IS NOT NULL AND s.expiry_date IS DISTINCT FROM l.expiry_date))", Long.class, a.cell(), a.facility(), id, expiredAllowed);
+  // Another file loaded the same item, batch and location while this one waited.
+  if (sameLineOnce(a) && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM " + lines + " AND " + LOADED_BEFORE + ")", Boolean.class, a.cell(), a.facility(), id)))
+   throw new WorkflowViolation("opening_stock_no_longer_valid");
   if (stale != null && stale > 0) throw new WorkflowViolation("opening_stock_no_longer_valid");
   // The items the file creates: the first line of each code says what the item is. Open for use at once, as an item made by hand.
   String first = " FROM " + lines + " AND l.action='CREATE_ITEM' ORDER BY l.item_id,l.line_no";
@@ -506,7 +522,7 @@ public final class OpeningStockService {
     + "SELECT x.cell_id,x.facility_id,x.item_id,round(CASE WHEN c.weighted_avg_minor IS NULL OR x.held<=0 THEN x.worth/x.qty "
     + "ELSE (c.weighted_avg_minor*x.held+x.worth)/(x.held+x.qty) END,4),?::char(3),clock_timestamp() FROM ("
     + "SELECT l.cell_id,l.facility_id,l.item_id,sum(l.quantity)::numeric AS qty,sum(l.quantity::numeric*l.unit_cost_minor) AS worth,"
-    + "COALESCE((SELECT sum(b.on_hand) FROM " + M + "stock_balances b WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.item_id=l.item_id),0)::numeric AS held "
+    + "" + AverageCost.COUNTED.formatted("l") + "::numeric AS held "
     + "FROM " + lines + " AND l.unit_cost_minor IS NOT NULL GROUP BY l.cell_id,l.facility_id,l.item_id) x "
     + "LEFT JOIN " + M + "stock_item_costs c ON c.cell_id=x.cell_id AND c.facility_id=x.facility_id AND c.item_id=x.item_id "
     + "ON CONFLICT (cell_id,facility_id,item_id) DO UPDATE SET weighted_avg_minor=EXCLUDED.weighted_avg_minor,currency=EXCLUDED.currency,updated_at=clock_timestamp()",
@@ -538,6 +554,10 @@ public final class OpeningStockService {
  }
  /** The reference of the movements of one file in the ledger: OPEN- and the first eight characters of its id. */
  static String reference(UUID id) { return "OPEN-" + id.toString().substring(0, 8).toUpperCase(Locale.ROOT); }
+
+ /** True for a line l of a file whose item, batch and location another file already loaded. */
+ private static final String LOADED_BEFORE = "EXISTS(SELECT 1 FROM " + M + "stock_movements m WHERE m.cell_id=l.cell_id AND m.facility_id=l.facility_id AND m.item_id=l.item_id "
+   + "AND m.lot_code=l.lot_code AND m.bin_code=l.bin_code AND m.movement='OPENING_BALANCE' AND m.opening_import_id<>l.import_id)";
 
  // ---------------------------------------------------------------- reading
  private Map<String, Object> view(OperationWorkflow.Actor a, UUID id, boolean alreadySent) {
@@ -584,8 +604,8 @@ public final class OpeningStockService {
     throw new WorkflowViolation("not_found");
    return jdbc.queryForList("SELECT line_no AS line,action,sku AS code,title AS name,title_fr AS \"nameFr\",stock_class AS category,unit,pack_size AS \"packSize\","
      + "bin_code AS location,NULLIF(lot_code,'" + NO_BATCH + "') AS batch,expiry_date::text AS \"expiryDate\",quantity,unit_cost_minor AS \"unitCostMinor\","
-     + "quantity*unit_cost_minor AS \"valueMinor\",reorder_level AS \"reorderLevel\",minimum_level AS minimum,maximum_level AS maximum,controlled,note "
-     + "FROM " + M + "stock_opening_import_lines WHERE cell_id=? AND facility_id=? AND import_id=? ORDER BY line_no LIMIT ? OFFSET ?",
+     + "quantity*unit_cost_minor AS \"valueMinor\",reorder_level AS \"reorderLevel\",minimum_level AS minimum,maximum_level AS maximum,controlled,note,"
+     + "(EXISTS(SELECT 1 FROM " + M + "stock_opening_imports w WHERE w.import_id=l.import_id AND w.state='WAITING') AND " + LOADED_BEFORE + ") AS \"loadedBefore\" FROM " + M + "stock_opening_import_lines l WHERE cell_id=? AND facility_id=? AND import_id=? ORDER BY line_no LIMIT ? OFFSET ?",
      a.cell(), a.facility(), id, limit, offset);
   });
  }

@@ -19,7 +19,10 @@ test("the age in months comes from the birth date, else from the years",()=>{
  assert.equal(ageInMonths({age:3},now),36);assert.equal(ageInMonths({},now),null);assert.equal(ageInMonths({dob:"2027-01-01"},now),null);
 });
 test("a newborn's pulse and pressure are not judged by a child's range, and fast breathing follows the age",()=>{
- assert.deepEqual(judgeVitals({hr:"140",rr:"45",sys:"70"},0),{outside:[],unset:["sys","hr"]});
+ assert.deepEqual(judgeVitals({hr:"140",rr:"45",sys:"70"},0),{outside:[],unset:["sys"]},"no range of blood pressure under 2 years is claimed");
+ // Pulse under 2 years: 100 to 160 in the first year, 90 to 150 after it (WHO Emergency Unit Form reference card).
+ assert.deepEqual(judgeVitals({hr:"95"},11),{outside:["hr"],unset:[]});assert.deepEqual(judgeVitals({hr:"95"},12),{outside:[],unset:[]});
+ assert.deepEqual(judgeVitals({hr:"155"},11),{outside:[],unset:[]});assert.deepEqual(judgeVitals({hr:"155"},23),{outside:["hr"],unset:[]});
  assert.deepEqual(judgeVitals({rr:"60"},1).outside,["rr"]);assert.deepEqual(judgeVitals({rr:"50"},6).outside,["rr"]);assert.deepEqual(judgeVitals({rr:"49"},6).outside,[]);
  assert.deepEqual(judgeVitals({rr:"40"},30).outside,["rr"]);
  assert.deepEqual(usualRange("hr",60),[70,120]);assert.deepEqual(usualRange("hr",null),[60,100],"as drawn when the age is not recorded");

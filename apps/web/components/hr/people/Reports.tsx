@@ -33,12 +33,14 @@ export function Reports(){
  const byDept=count(active.map(s=>dept(s.departmentCode))),byJob=count(active.map(s=>jobTitle(s.positionTitle,lang))).slice(0,10);
  const lc=col("leave")!;
  const byLeave=count(leave.rows.map(r=>statusOf(lc,r.status).l[lang==="fr"?1:0]));
+ /** Under every register: how many lines it has, and that it is not the whole list when the service gave only a part. */
+ const foot=(n:number,total=n)=><p>{n<total?t(`This register is not complete: the first ${n} of ${total} are printed.`,`Ce registre n’est pas complet : les ${n} premiers sur ${total} sont imprimés.`):t(`Total: ${n}`,`Total : ${n}`)}</p>;
  const staffDoc=()=>p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+facilityToday().slice(0,4),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
-  <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th></tr></thead>
-   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{idOf(s)}</td><td>{s.familyName} {s.givenName}</td><td>{jobTitle(s.positionTitle,lang)}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td></tr>)}</tbody></table>});
+  <><table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th><th>{t("State","État")}</th></tr></thead>
+   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{idOf(s)}</td><td>{s.familyName} {s.givenName}</td><td>{jobTitle(s.positionTitle,lang)}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td><td>{s.status==="TERMINATED"?t("Left","Parti"):s.status==="SUSPENDED"?t("Suspended","Suspendu"):s.status==="ONBOARDING"?t("Joining","En cours d’arrivée"):t("In post","En poste")}</td></tr>)}</tbody></table>{foot(staff?.rows.length??0)}</>});
  const leaveDoc=()=>p.openPreview({name:t("Leave register","Registre des congés"),no:"LV-"+facilityToday().slice(0,4),title:t("LEAVE REGISTER","REGISTRE DES CONGÉS"),body:
-  <table><thead><tr><th>{t("Employee","Employé")}</th><th>{t("First day","Premier jour")}</th><th>{t("Last day","Dernier jour")}</th><th>{t("Status","Statut")}</th></tr></thead>
-   <tbody>{leave.rows.map(r=><tr key={r.id}><td>{r.staffName??"—"}</td><td>{cellValue(lc.fields.find(f=>f.k==="from")!,r.f.from,lang,org)}</td><td>{cellValue(lc.fields.find(f=>f.k==="to")!,r.f.to,lang,org)}</td><td>{statusOf(lc,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>});
+  <><table><thead><tr><th>{t("Employee","Employé")}</th><th>{t("First day","Premier jour")}</th><th>{t("Last day","Dernier jour")}</th><th>{t("Status","Statut")}</th></tr></thead>
+   <tbody>{leave.rows.map(r=><tr key={r.id}><td>{r.staffName??"—"}</td><td>{cellValue(lc.fields.find(f=>f.k==="from")!,r.f.from,lang,org)}</td><td>{cellValue(lc.fields.find(f=>f.k==="to")!,r.f.to,lang,org)}</td><td>{statusOf(lc,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>{foot(leave.rows.length,leave.total)}</>});
  const deptOf=useMemo(()=>new Map((staff?.rows??[]).map(s=>[s.id,s.departmentCode])),[staff]);
  const inDept=(x:{staffId?:string;f:Record<string,string>})=>{const code=(x.staffId&&deptOf.get(x.staffId))||x.f.dept;return code?dept(code):t("Department not given","Service non indiqué");};
  const year=facilityToday().slice(0,4),moved=movedThisYear((staff?.rows??[]).filter(hireDateKnown).map(s=>s.hireDate),exits.rows.filter(x=>x.status==="CLOSED").map(x=>x.f.last),year);
@@ -50,7 +52,7 @@ export function Reports(){
   overtime:overtime.rows.filter(x=>!["REJECTED","CANCELLED"].includes(x.status)).map(x=>({dept:inDept(x),day:x.f.date||null,n:Number(x.f.hours)||0}))}),[staff,exits.rows,leave.rows,absences.rows,overtime.rows,org,lang]); // eslint-disable-line react-hooks/exhaustive-deps
  const read=(st:RowsState):ListState=>st.phase==="loading"?"loading":st.phase!=="ready"?"none":st.capped?"cut":"ready";
  const cost=pay&&typeof pay==="object"?staffCost(pay):null;
- const money=(n:number)=>new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(n);
+ const money=(n:number)=>new Intl.NumberFormat("fr-FR").format(n);// thousands by a narrow space in both languages, as on every bill
  /** A chart of one list, or why it cannot be drawn. */
  const chart=(st:RowsState,rows:[string,number][])=>st.phase==="loading"?<DwEmpty>{t("Loading…","Chargement…")}</DwEmpty>
   :st.phase!=="ready"?<DwEmpty>{st.failure?.kind==="forbidden"?t("Your job does not include this list.","Votre poste ne donne pas accès à cette liste."):t("This list could not be read. This does not mean it is empty.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.")}</DwEmpty>
@@ -60,8 +62,8 @@ export function Reports(){
  const states=(key:string,st:RowsState)=>count(st.rows.map(r=>statusOf(col(key)!,r.status).l[lang==="fr"?1:0]));
  /** The printable register of one list: its drawn columns and its status. */
  const register=(key:string,st:RowsState,no:string,name:[string,string])=>()=>{const c=col(key)!,cols=c.fields.filter(f=>f.col&&f.k!=="staff"),named=c.fields.some(f=>f.k==="staff");
-  p.openPreview({name:t(name[0],name[1]),no:no+"-"+year,title:t(name[0],name[1]).toUpperCase(),body:<table><thead><tr>{named&&<th>{t("Employee","Employé")}</th>}{cols.map(f=><th key={f.k}>{pick(f.l,lang)}</th>)}<th>{t("Status","Statut")}</th></tr></thead>
-   <tbody>{st.rows.map(r=><tr key={r.id}>{named&&<td>{r.staffName??"—"}</td>}{cols.map(f=><td key={f.k}>{cellValue(f,r.f[f.k],lang,org)}</td>)}<td>{statusOf(c,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>});};
+  p.openPreview({name:t(name[0],name[1]),no:no+"-"+year,title:t(name[0],name[1]).toUpperCase(),body:<><table><thead><tr>{named&&<th>{t("Employee","Employé")}</th>}{cols.map(f=><th key={f.k}>{pick(f.l,lang)}</th>)}<th>{t("Status","Statut")}</th></tr></thead>
+   <tbody>{st.rows.map(r=><tr key={r.id}>{named&&<td>{r.staffName??"—"}</td>}{cols.map(f=><td key={f.k}>{cellValue(f,r.f[f.k],lang,org)}</td>)}<td>{statusOf(c,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>{foot(st.rows.length,st.total)}</>});};
  const exportStaff=()=>exportCsv("staff-figures",[[t("Department","Service"),t("Staff","Personnel")],...byDept.map(x=>[x[0],String(x[1])])]);
  return <>
   <DwHead title={t("Reports","Rapports")} sub={t("Documents first, then charts.","Les documents d’abord, puis les graphiques.")} icon={icon("ChartColumn")}/>

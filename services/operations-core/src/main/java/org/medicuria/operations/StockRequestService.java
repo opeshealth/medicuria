@@ -268,6 +268,13 @@ public final class StockRequestService {
   jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,"
     + "event_version,payload) VALUES (?,?,?,?,'M22',?,?,?::jsonb)", ev, a.cell(), a.facility(), subject, action, v, payload);
  }
+ /** The audit row and an outbox row with its own contents, for an event another service is told (MedicineSupplyRelay). */
+ void auditWithBody(OperationWorkflow.Actor a, String event, UUID command, String requestNo, Map<String, Object> body) {
+  String json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body);
+  UUID ev = auditRow(a, event, null, event, command, requestNo, json);
+  jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES (?,?,?,?,'M22',?,1,?::jsonb)",
+    ev, a.cell(), a.facility(), registerSubject(a), event, json);
+ }
  // ---------------------------------------------------------------- view
  private Map<String, Object> view(OperationWorkflow.Actor a, String no, boolean office) {
   var r = jdbc.queryForMap("SELECT request_id::text AS \"requestId\",request_no AS \"requestNo\",unit_code AS \"unitCode\",status,"
@@ -805,6 +812,46 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /** Governed M22 settings (V1955): 1 = a part written on a repair asks the stores for it; the department the stores give it to. */
+ static final String PART_ASKS = "work_order_part_asks_stores", PART_UNIT = "work_order_part_unit";
+ /**
+  * A part written on a work order, in the transaction of that line: who may write it is checked there (m23:pm_record). The part is a stock item when its code
+  * or its name is the one written, and it is the only such item. What the maintenance department already holds is used from its own book; the rest is an
+  * ordinary request, with the approvals of every request, and the stores' stock goes down once, when they issue it. A part of a unit goes out as a whole.
+  * Answers ASKED (with requestNo), FROM_DEPARTMENT, NOT_A_STOCK_ITEM or OFF.
+  */
+ Map<String, Object> partOfRepair(OperationWorkflow.Actor a, UUID workOrder, String repair, UUID usage, String part, java.math.BigDecimal quantity, UUID command) {
+  if (!settingOn(a, PART_ASKS)) return Map.of("stores", "OFF");
+  var found = jdbc.queryForList("SELECT id FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M22' AND record_type='STOCK_ITEM' "
+    + "AND COALESCE(NULLIF(fields->>'stockClass',''),'GENERAL_SUPPLIES') IN (" + CLASSES_SQL + ") AND COALESCE(fields->>'medication','')<>'true' "
+    + "AND " + plain("?::text") + " IN (" + plain("fields->>'sku'") + "," + plain("fields->>'title'") + ") LIMIT 2", UUID.class, a.cell(), a.facility(), part);
+  if (found.size() != 1) return Map.of("stores", "NOT_A_STOCK_ITEM");
+  UUID item = found.getFirst();
+  long whole = quantity.setScale(0, java.math.RoundingMode.CEILING).longValueExact();
+  var names = FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", PART_UNIT);
+  String unit = names.isEmpty() ? "MAINTENANCE" : unitCode(new TreeSet<>(names).getFirst());
+  ensureUnits(a);
+  jdbc.update("INSERT INTO medicuria_operations.stock_request_units (cell_id,facility_id,unit_code,name_en,name_fr,active) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING",
+    a.cell(), a.facility(), unit, "MAINTENANCE".equals(unit) ? "Maintenance" : unit, "MAINTENANCE".equals(unit) ? "Maintenance" : unit);
+  if (DepartmentStockService.usedOnRepair(jdbc, a, unit, item, whole, repair, false)) return Map.of("stores", "FROM_DEPARTMENT", "quantity", whole);
+  UUID step = StockOfficeFormsService.stepCommand(command, "part-of-repair"), request = UUID.randomUUID();
+  List<LineInput> lines = List.of(new LineInput(item, whole));
+  var items = guardLines(lines);
+  boolean head = settingOn(a, SETTING_HEAD), office = settingOn(a, SETTING_OFFICE);
+  String status = route(head, office, false), no = nextRequestNo(a), why = "Part for the repair: " + repair, hash = sha("part-of-repair|" + usage + "|" + linesHash(lines));
+  jdbc.update("INSERT INTO medicuria_operations.stock_requests (request_id,cell_id,facility_id,request_no,unit_code,status,priority,needed_by,reason,"
+    + "approval_required,head_approval_required,receipt_by_other_required,requested_by,submitted_at,version,work_order_ref,part_usage_ref) "
+    + "VALUES (?,?,?,?,?,?,'ROUTINE',?,?,?,?,?,?,CASE WHEN ?='HEAD_APPROVAL' THEN NULL ELSE clock_timestamp() END,1,?,?)",
+    request, a.cell(), a.facility(), no, unit, status, java.sql.Date.valueOf(today()), why.length() > 500 ? why.substring(0, 500) : why,
+    office, head, settingOn(a, SETTING_RECEIPT_OTHER), a.actor(), status, workOrder, usage);
+  insertLines(a, request, lines, items);
+  if ("APPROVED".equals(status)) approveAllLines(request);
+  event(a, request, "CREATED", null, status, "Part of a repair", step);
+  audit(a, "STOCK_REQUEST_CREATED", null, status, step, no, hash);
+  return Map.of("stores", "ASKED", "requestNo", no, "quantity", whole);
+ }
+ /** A code or a name as it is compared: capitals, and one dash for anything that is not a letter or a digit (the maintenance page writes it so). */
+ private static String plain(String sql) { return "btrim(upper(regexp_replace(" + sql + ",'[^[:alnum:]]+','-','g')),'-')"; }
  /** Replaces the content of a draft. Needs m22:request; only its author may do it. */
  public Map<String, Object> saveDraft(OperationWorkflow.Actor a, String requestNo, DraftRequest req) {
   a.require("m22:request");
@@ -998,6 +1045,8 @@ public final class StockRequestService {
     // par level is that quantity, and PostgreSQL keeps the two equal. A receipt is final, so it counts once.
     if (got > 0) DepartmentStockService.receivedItem(jdbc, a, (String) r.get("unit_code"), (UUID) l.get("stock_item_id"), (String) l.get("title"),
       (String) l.get("unit"), got, no);
+    // The part of a repair was written there as used: it enters the book and leaves it, so it does not stay on paper in a cupboard (V1955).
+    if (got > 0 && r.get("work_order_ref") != null) DepartmentStockService.usedOnRepair(jdbc, a, (String) r.get("unit_code"), (UUID) l.get("stock_item_id"), got, no, true);
    }
    for (Long lineNo : wanted.keySet()) {
     Boolean known = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_request_lines "

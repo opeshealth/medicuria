@@ -20,3 +20,8 @@
 .rdHead .rdTitle h1{font-size:28px;line-height:1.2;margin:0;color:var(--navy)}
 .rdMark{width:46px;height:46px;flex:none;border-radius:var(--radius-card);background:var(--selected-bg);color:var(--navy);display:flex;align-items:center;justify-content:center}
 .rdMark svg{width:24px;height:24px}
+/* In a row of a list the action is 32px high with a 14px icon (docs/spec/styling.md section 5). */
+@media screen and (min-width:768px){
+ :global(table:is(.list-rows,.list-look)) tbody td .primary{min-height:var(--control-height-row);padding:0 var(--space-3);white-space:nowrap}
+ :global(table:is(.list-rows,.list-look)) tbody td .primary svg{width:var(--icon-button-row);height:var(--icon-button-row)}
+}

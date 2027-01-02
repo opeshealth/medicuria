@@ -1,10 +1,10 @@
 /**
  * The separate triage tasks (observations, queue, stations): each needs its right and a valid shift, and draws no clinical conclusion.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {TriageAuthorizedTasks,TriageObservationDesk,TriageQueueDesk,TriageHandoverDesk,
- TriageEscalationDesk,TriageSafetyDesk,TriageTransportError}=require('../dist');
+ TriageEscalationDesk,TriageSafetyDesk,TriageTransportError}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={tenantId:U(1),facilityId:U(2),actorId:U(3),shiftId:U(4),epoch:'signed-session-epoch-1'};
 const row=(revision=1)=>({caseId:U(7),stage:'WAITING',revision,station:null,assignee:null,

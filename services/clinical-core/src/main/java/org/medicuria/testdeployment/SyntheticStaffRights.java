@@ -44,6 +44,48 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
   }catch(SQLException|RuntimeException e){return Set.of();}
  }
 
+ /** As WorkforceGrantRoster.noteValidatorJobs. */
+ void noteValidatorJobs(UUID facility,List<String> jobs){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(Statement s=c.createStatement()){s.execute("SET LOCAL ROLE medicuria_identity_grant_feed_reader");s.execute("SET LOCAL statement_timeout='5000ms'");}
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.cell',?,true)")){p.setString(1,cell.toString());p.executeQuery().close();}
+    org.medicuria.laboratory.PickedJobsCopy.write(c,cell,facility,jobs);c.commit();
+   }catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }catch(SQLException e){throw new org.medicuria.security.AdmissionUnavailable("picked jobs",e);}
+ }
+
+ /** Does anybody with an active account hold one of these jobs now (services/identity/db/staff_current_jobs_v1.sql)? Not readable: thrown, never "nobody". */
+ boolean anyoneHolds(UUID facility,List<String> jobs){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(Statement s=c.createStatement()){s.execute("SET LOCAL ROLE medicuria_identity_grant_feed_reader");s.execute("SET LOCAL statement_timeout='5000ms'");}
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)")){p.setString(1,cell.toString());p.setString(2,facility.toString());p.executeQuery().close();}
+    try(PreparedStatement p=c.prepareStatement("SELECT medicuria_identity.any_job_held(?,?,?)")){
+     p.setObject(1,cell);p.setObject(2,facility);p.setArray(3,c.createArrayOf("text",jobs.toArray(String[]::new)));
+     try(ResultSet r=p.executeQuery()){r.next();return r.getBoolean(1);}
+    }
+   }finally{c.rollback();}
+  }catch(SQLException|RuntimeException e){throw new org.medicuria.security.AdmissionUnavailable("job holders",e);}
+ }
+
+ /** Did this identity ever hold a job here (services/identity/db/staff_job_holders_feed_v1.sql)? Ended and suspended jobs count. Not readable: thrown, never "no". */
+ boolean everHeldAJob(UUID actor,UUID facility){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(Statement s=c.createStatement()){s.execute("SET LOCAL ROLE medicuria_identity_grant_feed_reader");s.execute("SET LOCAL statement_timeout='5000ms'");}
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)")){p.setString(1,cell.toString());p.setString(2,facility.toString());p.executeQuery().close();}
+    try(PreparedStatement p=c.prepareStatement("SELECT EXISTS(SELECT 1 FROM medicuria_identity.staff_assignments WHERE cell_id=? AND facility_id=? AND actor_id=?)")){
+     p.setObject(1,cell);p.setObject(2,facility);p.setObject(3,actor);
+     try(ResultSet r=p.executeQuery()){r.next();return r.getBoolean(1);}
+    }
+   }finally{c.rollback();}
+  }catch(SQLException|RuntimeException e){throw new org.medicuria.security.AdmissionUnavailable("staff jobs",e);}
+ }
+
  /** The rights of one person now. Empty when they have none; a database that cannot be read is thrown (HTTP 503). */
  @Override public Optional<SyntheticRoster.Held> of(UUID actor,UUID tenant,UUID facility){
   try(Connection c=source.getConnection()){

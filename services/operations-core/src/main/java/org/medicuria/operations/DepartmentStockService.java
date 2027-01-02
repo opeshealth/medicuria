@@ -91,6 +91,29 @@ public final class DepartmentStockService {
   String name = cut(title, 240);
   write(jdbc, a, UUID.randomUUID(), unit, "ITEM:" + item, item, null, name == null ? item.toString() : name, cut(itemUnit, 40), "RECEIVED", quantity, requestNo, null, null, null);
  }
+ /**
+  * The stores gave an item to a department by a voucher, without a request (the custody of an ISSUE movement): it enters the department's book in the same
+  * transaction, so what left the shelf stands somewhere. Nothing for a place that is not a department of the list. The issue of a department request writes
+  * its own custody and enters the book when the department confirms what arrived ({@link #receivedItem}), so nothing is counted twice.
+  */
+ static void issuedItem(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, UUID item, long quantity, String reference) {
+  if (jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND unit_code=?", a.cell(), a.facility(), unit).isEmpty()) return;
+  var i = jdbc.queryForMap("SELECT COALESCE(NULLIF(btrim(fields->>'title'),''),NULLIF(btrim(fields->>'sku'),''),id::text) AS title,"
+    + "fields->>'unit' AS unit FROM medicuria_operations.items WHERE id=?", item);
+  receivedItem(jdbc, a, unit, item, (String) i.get("title"), (String) i.get("unit"), quantity, cut(reference, 40));
+ }
+ /**
+  * A part put in on a repair leaves the book of the department. Right after its receipt (arrived) it always does; before a request is made, only when the
+  * department holds enough of it. False when nothing was written. Runs in the transaction of the repair or the receipt.
+  */
+ static boolean usedOnRepair(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, UUID item, long quantity, String reference, boolean arrived) {
+  String key = "ITEM:" + item;
+  if (held(jdbc, a, unit, key) < quantity) { if (arrived) throw new WorkflowViolation("insufficient_department_stock"); return false; }
+  var b = jdbc.queryForMap("SELECT item_name,unit FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_key=?",
+    a.cell(), a.facility(), unit, key);
+  write(jdbc, a, UUID.randomUUID(), unit, key, item, null, (String) b.get("item_name"), (String) b.get("unit"), "USED", -quantity, cut(reference, 40), null, null, null);
+  return true;
+ }
  /** A medicine the department confirmed as arrived (the receipt of a medicine request). Runs in the transaction of the receipt. */
  static void receivedMedicine(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, String code, String name, String itemUnit, long quantity, String requestNo) {
   write(jdbc, a, UUID.randomUUID(), unit, medicineKey(code, name), null, code, cut(name, 240), cut(itemUnit, 40), "RECEIVED", quantity, requestNo, null, null, null);
@@ -102,6 +125,46 @@ public final class DepartmentStockService {
   String key = "ITEM:" + item;
   write(jdbc, a, UUID.randomUUID(), unit, key, item, null, cut((String) i.get("title"), 240), cut((String) i.get("unit"), 40), "ADJUSTED",
     counted - held(jdbc, a, unit, key), null, null, null, null);
+ }
+
+ /**
+  * The stores received goods back from a department (the custody of a RETURN movement): its book gives them up in the same transaction, so they are never
+  * in both places. Nothing when the department wrote the return itself (the form of {@link #tellStores} is then the reference), or when its book does
+  * not hold the item; never more than it holds.
+  */
+ static void returnedItem(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, UUID item, long quantity, String reference) {
+  if (!jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_office_forms WHERE cell_id=? AND facility_id=? AND form_kind='RETURN' AND 'RET-'||form_id=? "
+    + "AND fields->>'fromBook' IS NOT NULL", a.cell(), a.facility(), reference).isEmpty()) return;
+  String key = "ITEM:" + item;
+  long taken = Math.min(held(jdbc, a, unit, key), quantity);
+  if (taken <= 0) return;
+  var b = jdbc.queryForMap("SELECT item_name,unit FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_key=?",
+    a.cell(), a.facility(), unit, key);
+  write(jdbc, a, UUID.randomUUID(), unit, key, item, null, (String) b.get("item_name"), (String) b.get("unit"), "RETURNED", -taken, cut(reference, 40), null, null, null);
+ }
+ /**
+  * A department sends a stock item back: the return waits in the stores' list of returns (a RETURN form), in the transaction of the line, until the
+  * storekeeper receives the goods. Batch and bin are those of the last issue to this department; without one the stores are not told, because a batch is
+  * never invented, and the answer says so (storesTold false).
+  */
+ private void tellStores(OperationWorkflow.Actor a, String unit, UUID item, long quantity, String note, UUID line, UUID command) {
+  if (item == null || quantity > 999_999) return;
+  var from = jdbc.queryForList("SELECT m.lot_code,m.bin_code FROM medicuria_operations.stock_movements m JOIN medicuria_operations.stock_custody_records c "
+    + "ON c.movement_id=m.movement_id WHERE m.cell_id=? AND m.facility_id=? AND m.item_id=? AND m.movement='ISSUE' AND c.unit_ref=? "
+    + "ORDER BY m.occurred_at DESC,m.movement_id LIMIT 1", a.cell(), a.facility(), item, unit);
+  if (from.isEmpty()) return;
+  jdbc.update("INSERT INTO medicuria_operations.stock_office_forms(form_id,cell_id,facility_id,form_kind,page_code,subject_ref,fields,needs_sign,"
+    + "single_person_allowed,state,recorded_by,command_id) VALUES(?,?,?,'RETURN','department-stock',?,jsonb_build_object('itemId',?::text,'bin',?::text,"
+    + "'dept',?::text,'q',?::text,'why',?::text,'fromBook',?::text),false,false,'RECORDED',?,?)", UUID.randomUUID(), a.cell(), a.facility(),
+    from.getFirst().get("lot_code"), item.toString(), from.getFirst().get("bin_code"), unit, Long.toString(quantity), note, line.toString(), a.actor(),
+    StockOfficeFormsService.stepCommand(command, "department-return"));
+ }
+ /** One line as the page shows it; for a return, storesTold says whether it waits in the stores' list of returns. */
+ private Map<String, Object> line(OperationWorkflow.Actor a, UUID id) {
+  Map<String, Object> out = new LinkedHashMap<>(jdbc.queryForMap(LINE + "AND movement_id=?", a.cell(), a.facility(), id));
+  if ("RETURNED".equals(out.get("kind"))) out.put("storesTold", !jdbc.queryForList("SELECT 1 FROM medicuria_operations.stock_office_forms "
+    + "WHERE cell_id=? AND facility_id=? AND form_kind='RETURN' AND fields->>'fromBook'=?", a.cell(), a.facility(), id.toString()).isEmpty());
+  return out;
  }
 
  /** What one department holds now: every article it ever received, with the par level where the stores set one. low: nothing left, or below the par level. */
@@ -161,7 +224,7 @@ public final class DepartmentStockService {
      + "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?", a.cell(), a.facility(), a.actor(), req.commandId());
    if (!done.isEmpty()) {
     if (!hash.equals(String.valueOf(done.getFirst().get("request_hash")).strip())) throw new WorkflowViolation("idempotency_collision");
-    return jdbc.queryForMap(LINE + "AND movement_id=?::uuid", a.cell(), a.facility(), done.getFirst().get("id"));
+    return line(a, UUID.fromString((String) done.getFirst().get("id")));
    }
    var rows = jdbc.queryForList("SELECT item_id,medicine_code,item_name,unit,quantity FROM medicuria_operations.department_stock_balances "
      + "WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_key=? FOR UPDATE", a.cell(), a.facility(), code, req.itemKey());
@@ -175,8 +238,12 @@ public final class DepartmentStockService {
    UUID id = UUID.randomUUID();
    write(jdbc, a, id, code, req.itemKey(), (UUID) b.get("item_id"), (String) b.get("medicine_code"), (String) b.get("item_name"), (String) b.get("unit"),
      req.kind(), change, null, note, req.commandId(), hash);
+   // A medicine goes back to the pharmacy, anything else to the stores.
+   if ("RETURNED".equals(req.kind()) && b.get("item_id") == null) MedicineSupplyRelay.sentBack(jdbc, a, requests, code, (String) b.get("medicine_code"),
+     (String) b.get("item_name"), (String) b.get("unit"), req.quantity(), req.commandId());
+   if ("RETURNED".equals(req.kind())) tellStores(a, code, (UUID) b.get("item_id"), req.quantity(), note, id, req.commandId());
    requests.audit(a, "DEPARTMENT_STOCK_" + req.kind(), null, req.kind(), req.commandId(), null, hash + "|" + id);
-   return jdbc.queryForMap(LINE + "AND movement_id=?", a.cell(), a.facility(), id);
+   return line(a, id);
   });
  }
 

@@ -130,9 +130,13 @@ test("Request access asks the identity service for the rights of one job for som
   assert.deepEqual(await app({...lists, "my-authorities": {}}).B.requests.create.load(), {code: "not_supported"});
 });
 
-test("a drawn form with no service says Record only", () => {
+test("a drawn form with no service is a note; a template and a competency are made on their own page, never as a note", () => {
   const {B} = app();
-  assert.equal(B.templates.create.recordOnly, true);
+  assert.equal(B.messages.create.recordOnly, true);
+  for (const page of ["templates", "competency"]) { assert.equal(B[page].create, undefined, page); assert.match(B[page].makeAt, /^\/workforce\/.*\?forms=open/, page); }
+  const ui = readFileSync(path.join(web, "components/identity-and-access/admin-it/Register.tsx"), "utf8");
+  assert.match(ui, /if\(binding\?\.makeAt\)\{router\.push\(binding\.makeAt\);return;\}/);
+  assert.match(readFileSync(path.join(web, "components/content/Governance.tsx"), "utf8"), /id="competency-form"/);
   for (const page of ["requests", "facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
 });
 
@@ -341,4 +345,50 @@ test("a held message whose planned tries ran out of time before the first one is
   assert.equal(await offered({delivery_schedules: plan("PENDING"), delivery_attempts: none}), false);
   assert.equal(await offered({delivery_schedules: plan("EXPIRED"), delivery_attempts: {items: [{id: "t1", replay_id: "q1"}]}}), false);
   assert.equal(await offered({delivery_schedules: plan("EXPIRED")}), false, "attempts that could not be read free nothing");
+});
+
+test("Suspend and Resume of a partner and Revoke of an application are done by the service, and the reason is kept", async () => {
+  const {B, sent} = app({});
+  const p = B.partners.map({id: "p1", partner_code: "LAB", status: "ENABLED", version: 4}, ctx);
+  assert.equal(B.partners.acts.off.recordOnly, undefined);
+  assert.equal(B.partners.acts.off.check({why: "no"}, ctx), "reason");
+  assert.deepEqual(await B.partners.acts.off.run(p, {why: "contract\nended"}, ctx), {ok: true, text: "Partner suspended."});
+  const back = B.partners.map({id: "p1", partner_code: "LAB", status: "SUSPENDED", version: 5}, ctx);
+  assert.equal((await B.partners.acts.on.run(back, {why: "contract renewed"}, {...ctx, lang: "fr"})).text, "Partenaire réactivé.");
+  await B.apps.acts.revoke.run(B.apps.map({id: "a1", status: "APPROVED", version: 2}, ctx), {why: "key was lost"}, ctx);
+  assert.deepEqual(sent.map(x => [x.path, x.body.expectedVersion, x.body.reason]), [
+    ["partners/p1/suspend", 4, undefined], ["admin-registers/partners/p1/steps", undefined, "contract ended"],
+    ["partners/p1/enable", 5, undefined], ["admin-registers/partners/p1/steps", undefined, "contract renewed"],
+    ["developer_apps/a1/suspend", 2, undefined], ["admin-registers/apps/a1/steps", undefined, "key was lost"]]);
+});
+
+test("a refused suspension writes nothing; a reason that could not be kept is said", async () => {
+  const row = B => B.partners.map({id: "p1", status: "ENABLED", version: 4}, ctx);
+  const no = app({"POST partners/p1/suspend": {ok: false, status: 409, error: "version_conflict"}});
+  assert.deepEqual(await no.B.partners.acts.off.run(row(no.B), {why: "contract ended"}, ctx), {ok: false, code: "version_conflict"});
+  assert.equal(no.sent.length, 1);
+  const half = app({"POST admin-registers/partners/p1/steps": {refused: "permission_denied"}});
+  assert.equal((await half.B.partners.acts.off.run(row(half.B), {why: "contract ended"}, ctx)).text, "Partner suspended. The reason could not be kept.");
+});
+
+test("a step that was only a note is called a note in the history, in both languages", async () => {
+  const noted = [{stepId: "s", recordRef: "c1", step: "no", fromState: "SUBMITTED", toState: "REJECTED", values: {}, reason: "not ready", actorId: "a", recordedAt: "2026-12-20T10:00:00Z"}];
+  const {B} = app({"M29/items?limit=100": [item("c1", "CONFIGURATION", "REVIEWED", {title: "Hours"})]}, noted);
+  const line = async lang => (await rows(B.publications, {...ctx, lang}))[0];
+  assert.deepEqual([(await line("en")).log[0].what, (await line("fr")).log[0].what, (await line("en")).st], ["Note (Refuse)", "Note (Refuser)", "SUBMITTED"]);
+});
+
+test("a button that opens a working form opens it at the record, and every such page marks its records", () => {
+  const src = p => readFileSync(path.join(web, "components", p), "utf8");
+  assert.match(src("identity-and-access/admin-it/Register.tsx"), /opens\(a\.id,row\)!\(a\.id,row\.key\)/);
+  for (const p of ["integrations/IntegrationWorkbench.tsx", "offline/Conflicts.tsx", "reliability/Recovery.tsx", "devices-and-gateways/M36Workbench.tsx"]) assert.match(src(p), /data-record-id=\{/, p);
+  assert.match(src("facility-configuration/M29Impact.tsx"), /addEventListener\(OPEN_RECORD,open\)/);
+  assert.match(src("identity-and-access/GrantAdminWorkbench.tsx"), /data-older-form="role"/);
+});
+
+test("the recovery page says in both languages that the restore is a command on the server", () => {
+  const ui = readFileSync(path.join(web, "components/identity-and-access/admin-it/Register.tsx"), "utf8");
+  assert.match(ui, /Restoring a server is a command run on the server itself/);
+  assert.match(ui, /La restauration d’un serveur est une commande lancée sur le serveur/);
+  assert.equal(ui.match(/page==="recovery"&&<RestoreNotice/g).length, 2, "on the list and on the record");
 });

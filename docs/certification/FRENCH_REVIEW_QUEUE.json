@@ -2882,8 +2882,8 @@
   },
   {
    "key": "asset.recordsAReferenceOnlyStores",
-   "en": "Records a reference only; stores inventory is not decremented",
-   "fr": "Enregistre une référence seulement ; le stock n'est pas décrémenté",
+   "en": "A part with the code or the name of a stock item is asked from the stores. Their stock goes down when they issue it.",
+   "fr": "Une pièce qui porte le code ou le nom d’un article en stock est demandée au magasin. Son stock diminue quand il la délivre.",
    "source": [
     "apps/web/components/maintenance/AssetDetailScreens.tsx"
    ],
@@ -17928,7 +17928,7 @@
   },
   {
    "key": "print.bound.notFound",
-   "en": "This record was not found in your facility scope.",
+   "en": "This record was not found in this hospital.",
    "fr": "Ce dossier est introuvable dans votre établissement.",
    "source": [
     "apps/web/lib/print-bound/bindings.ts"
@@ -17961,8 +17961,8 @@
   },
   {
    "key": "print.bound.dark",
-   "en": "This module is not authorized at this deployment.",
-   "fr": "Ce module n'est pas autorisé sur ce déploiement.",
+   "en": "This part of Medicuria is switched off in this hospital.",
+   "fr": "Cette partie de Medicuria est désactivée dans cet hôpital.",
    "source": [
     "apps/web/lib/print-bound/bindings.ts"
    ],
@@ -25189,7 +25189,7 @@
   {
    "key": "print.Tenant and facility",
    "en": "Tenant and facility",
-   "fr": "Locataire et établissement",
+   "fr": "Organisation et établissement",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -25596,7 +25596,7 @@
   {
    "key": "print.Tenant and purpose",
    "en": "Tenant and purpose",
-   "fr": "Locataire et objectif",
+   "fr": "Organisation et objectif",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -26003,7 +26003,7 @@
   {
    "key": "print.Data categories and tenant scope",
    "en": "Data categories and tenant scope",
-   "fr": "Catégories de données et périmètre du locataire",
+   "fr": "Catégories de données et établissement concerné",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -42756,7 +42756,7 @@
   {
    "key": "print.Tenant and data categories",
    "en": "Tenant and data categories",
-   "fr": "Locataire et catégories de données",
+   "fr": "Organisation et catégories de données",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -43097,7 +43097,7 @@
   {
    "key": "print.Tenant and release version",
    "en": "Tenant and release version",
-   "fr": "Locataire et version de livraison",
+   "fr": "Organisation et version installée",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],

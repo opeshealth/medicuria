@@ -159,7 +159,7 @@ const tripcost:Connector={classic,
  },
  reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 
-const VEHICLE_REFUSALS=["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started"];
+const VEHICLE_REFUSALS=["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started","vehicle_on_trip"];
 /** Drawn register cases (V920): what the drawn forms record when the trip workflow needs a trip identifier and coded values. */
 async function caseCall(path:string,payload?:Record<string,unknown>):Promise<CaseAnswer>{
  try{

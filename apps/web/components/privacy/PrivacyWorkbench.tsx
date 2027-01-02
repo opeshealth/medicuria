@@ -22,6 +22,7 @@ import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {BreachRecord} from "./BreachRecord";
 import {RestrictedRecords,restrictedTab} from "../restricted-records/RestrictedRecords";
 import {toCode,usePatientLabel} from "./people";
@@ -338,6 +339,10 @@ function PrivacyContent({screen}:{screen:Screen}){
     {screen==="M32-S02"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("directive");}}><Plus aria-hidden="true"/>{t.newRecord}</button>}
     {status==="ready"&&screen==="M32-S04"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("disclosure");}}><Send aria-hidden="true"/>{t.disclosure}</button>}
     {status==="ready"&&screen==="M32-S05"&&<button type="button" className="button-primary" aria-haspopup="dialog" data-open-create="" onClick={()=>{setNotice(null);setFront("case");}}><FolderPlus aria-hidden="true"/>{t.open}</button>}
+    {/* The patient stands in a button on this list, so the rows are given to the paper in words. */}
+    {status==="ready"&&<PrintRowsButton lang={lang} disabled={!filtered.length} make={()=>({title:screenLabel(screen,lang),filters:[activeTab!=="all"&&codeLabel(activeTab,lang),searchedFor(search,lang)],
+     cols:columns.map(c=>c.label),rows:filtered.map(r=>columns.map(c=>c.key==="patient"?{text:name(r.subject_ref),strong:true}:c.key==="details"?about(r):c.key==="status"?codeLabel(r.status,lang)
+      :c.key==="expiry"?when(r.expires_at):c.key==="due"?(late(r)?{text:when(r.due_at),tone:"critical" as const,note:t.overdue}:when(r.due_at)):when(r.created_at)))})}/>}
     {status==="ready"&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
    </div>}
   </div>

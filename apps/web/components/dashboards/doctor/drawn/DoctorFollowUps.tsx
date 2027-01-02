@@ -27,6 +27,7 @@ import {takeActivePatient} from "../../../../lib/patient-context/active-patient"
 import {useHomeRules} from "../../../../lib/consultation/home-rules";
 import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
+import {PrintRowsButton,searchedFor} from "../../../drawn-support/PrintRowsButton";
 import {api as schedulingApi,uuid as uuidRe} from "../../../../lib/scheduling/client";
 import {CALL_OUTCOMES,addDays,callWord,dayBegins,parseDiary,refusalWords,todayDiaryUrl} from "../../../../lib/scheduling/diary";
 import {useClinics,useWholeList} from "../../../../lib/scheduling/hooks";
@@ -157,7 +158,9 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const dueWords=(w:Wait)=>{const at=stepAt(w)>0?w.followUp?.appointmentAt:null,d=due(w);return at?showTime(at):d?dayWords(d,lang):"—";};
  const chosen=all.find(w=>w.id===openId)??null;
  return <Page data-drawn-doctor="follow-ups">
-  <Head icon={CalendarDays} title={t.title} line={t.line} id="fu-title" actions={<><Btn icon={LogOut} onClick={()=>setSub(1)}>{t.planning}</Btn><Btn icon={LogOut} onClick={()=>setSub(2)}>{t.authorisation}</Btn>
+  <Head icon={CalendarDays} title={t.title} line={t.line} id="fu-title" actions={<><PrintRowsButton lang={lang} className={cx.sm} disabled={!ready||!list.length} make={()=>({title:titles[tab],filters:[searchedFor(q,lang)],warnings:[(read.more||fus.more)&&t.tooMany],
+    cols:[t.patient,t.why,t.due,t.stands],rows:list.map(w=>[{text:name(w),strong:true},w.followUp?.reason??null,dueWords(w),wordOf(w,t,now)])})}/>
+   <Btn icon={LogOut} onClick={()=>setSub(1)}>{t.planning}</Btn><Btn icon={LogOut} onClick={()=>setSub(2)}>{t.authorisation}</Btn>
    <Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn></>}/>
   {toast}
   <Tiles label={t.tiles} items={[
@@ -296,7 +299,7 @@ function BookFollowUp({lang,zone,patient,onClose,onListed,onDone}:{lang:Lang;zon
    {!askClinic&&clinicField}
    <Field id="bf-pri" label={t.priority}><select id="bf-pri" className={cx.in} value={priority} onChange={e=>setPriority(e.target.value)}>
     {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}</select></Field>
-   <Field id="bf-from" label={t.fromT}><input id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
+   <Field id="bf-from" label={t.fromT}><DateInput id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
    <Field id="bf-until" label={t.untilW}><DateInput id="bf-until" type="date" className={cx.in} min={date||today} value={until} onChange={e=>setUntil(e.target.value)}/></Field>
    <Field id="bf-ph" label={t.phone}><PhoneInput id="bf-ph" className={cx.in} maxLength={32} value={phone} onValueChange={setPhone}/></Field>
   </details>

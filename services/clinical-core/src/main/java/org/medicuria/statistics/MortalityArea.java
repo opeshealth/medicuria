@@ -24,6 +24,14 @@ public final class MortalityArea implements StatArea {
  static final String BROUGHT_IN_DEAD=DeathReads.broughtInDead(EmergencyDeathReads.confirmed("DEAD_ON_ARRIVAL"),DEATHS);
  private static final String EXITS=DeathReads.exits(DEATHS);
  private static final String SIGNED=DeathReads.SIGNED;
+ /** SQL scalar: the ward of the last bed of the stay of row alias o; null without one. */
+ private static final String LAST_WARD="(SELECT w.ward_code FROM bed_assignments b JOIN ward_beds wb ON wb.tenant_id=b.tenant_id AND wb.facility_id=b.facility_id AND wb.bed_id=b.bed_id"
+  +" JOIN ward_units w ON w.tenant_id=wb.tenant_id AND w.facility_id=wb.facility_id AND w.ward_id=wb.ward_id WHERE b.tenant_id=o.tenant_id AND b.facility_id=o.facility_id"
+  +" AND b.encounter_id=o.encounter_id AND b.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' ORDER BY b.assigned_at DESC,b.assignment_id LIMIT 1)";
+ private final StatisticsAreas.Settings settings;
+
+ public MortalityArea(){this(StatisticsAreas.DEFAULTS);}
+ public MortalityArea(StatisticsAreas.Settings settings){this.settings=Objects.requireNonNull(settings,"settings");}
 
  @Override public String key(){return "mortality";}
 
@@ -43,6 +51,10 @@ public final class MortalityArea implements StatArea {
   r.indicator("mortality.diagnoses_by_certainty","Diagnoses recorded, by certainty","Diagnostics enregistrés, par degré de certitude","COUNT","ITEMS");
   r.indicator("mortality.deaths_on_emergency_visits","Deaths confirmed on an emergency visit that was never admitted to a bed","Décès confirmés lors d'une visite urgente sans hospitalisation","COUNT","PEOPLE");
   r.indicator("mortality.diagnoses_by_classification","Diagnoses recorded, by the classification used for coding","Diagnostics enregistrés, selon la classification utilisée pour le codage","COUNT","ITEMS");
+  // The hospital mortality report (Print lists) is made from these four: the same people as mortality.deaths, so each of them adds up to it.
+  r.indicator("mortality.deaths_by_place_age_and_sex","Deaths by ward of the last bed (category OTHER: never in a bed), age group and sex","Décès par service du dernier lit (catégorie OTHER : jamais dans un lit), tranche d'âge et sexe","COUNT","PEOPLE");
+  r.indicator("mortality.deaths_by_time_since_admission","Deaths of admitted patients, by time from the first bed to the death","Décès de patients hospitalisés, selon le délai entre le premier lit et le décès","COUNT","PEOPLE");
+  r.indicator("mortality.deaths_by_coded_cause","Deaths with a coded cause on the medical certificate (underlying cause; failing that the cause it was due to, then the direct one)","Décès dont une cause est codée sur le certificat médical (cause initiale ; à défaut la cause dont elle découle, puis la cause directe)","COUNT","PEOPLE");
   r.indicator("mortality.institutional_death_rate","Institutional death rate (deaths among inpatient exits)","Taux de mortalité hospitalière (décès parmi les sorties d'hospitalisation)","PERCENT","VISITS");
   Timestamp from=ts(p.start()),to=ts(p.endExclusive());
 
@@ -78,6 +90,12 @@ public final class MortalityArea implements StatArea {
     +" AND o.confirmed_at>=? AND o.confirmed_at<? AND"+bed("o"))){
    s.setQueryTimeout(TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
    try(ResultSet q=s.executeQuery()){q.next();r.rate("mortality.institutional_death_rate",Map.of(),BigDecimal.valueOf(q.getLong(1)),BigDecimal.valueOf(q.getLong(2)),2,true);}
+  }
+  // The same rate for each ward a stay ended in: the numerators and the denominators add up to those of the hospital.
+  try(PreparedStatement s=c.prepareStatement("SELECT x.ward,count(*) FILTER (WHERE x.outcome='DECEASED'),count(*) FROM (SELECT o.outcome,COALESCE("+LAST_WARD+",'unknown') AS ward FROM "+EXITS+" o WHERE o.status='CONFIRMED'"
+    +" AND o.confirmed_at>=? AND o.confirmed_at<? AND"+bed("o")+") x GROUP BY x.ward ORDER BY x.ward")){
+   s.setQueryTimeout(TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
+   try(ResultSet q=s.executeQuery()){while(q.next())r.rate("mortality.institutional_death_rate",StatDims.of("ward",q.getString(1)),BigDecimal.valueOf(q.getLong(2)),BigDecimal.valueOf(q.getLong(3)),2,true);}
   }
 
   r.quality("mortality.deaths_without_primary_diagnosis","Deaths whose encounter has no primary diagnosis","Décès dont le séjour n'a pas de diagnostic principal",
@@ -121,13 +139,18 @@ public final class MortalityArea implements StatArea {
  }
 
  /** Deaths count PEOPLE: one row per patient even if a data error left two confirmed death outcomes. Age is the age on the local date of confirmation. */
- private static void deaths(Connection c,StatPeriod p,StatResult r,Timestamp from,Timestamp to)throws SQLException{
+ private void deaths(Connection c,StatPeriod p,StatResult r,Timestamp from,Timestamp to)throws SQLException{
+  int early=settings.earlyDeathHours(),late=settings.lateDeathHours();
+  String[] groups={"UNDER_"+early+"H",early+"H_TO_"+late+"H",late+"H_OR_MORE"};
+  Map<Map<String,String>,Long> detail=new LinkedHashMap<>(),delay=new LinkedHashMap<>(),cause=new LinkedHashMap<>();
+  detail.put(Map.of(),0L);delay.put(Map.of(),0L);for(String g:groups)delay.put(StatDims.of("category",g),0L);cause.put(Map.of(),0L);
   Map<String,Long> category=new LinkedHashMap<>(),age=new LinkedHashMap<>(),sex=new LinkedHashMap<>(),ward=new TreeMap<>();long total=0,noSex=0;
   category.put("INPATIENT",0L);category.put("OTHER",0L);for(String b:AGE_BANDS)age.put(b,0L);for(String x:SEXES)sex.put(x,0L);
   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (o.patient_id) o.confirmed_at,g.date_of_birth,g.estimated_age_years,g.administrative_sex,"+bed("o")+"AS inpatient,"
-    +"(SELECT w.ward_code FROM bed_assignments b JOIN ward_beds wb ON wb.tenant_id=b.tenant_id AND wb.facility_id=b.facility_id AND wb.bed_id=b.bed_id"
-    +" JOIN ward_units w ON w.tenant_id=wb.tenant_id AND w.facility_id=wb.facility_id AND w.ward_id=wb.ward_id WHERE b.tenant_id=o.tenant_id AND b.facility_id=o.facility_id"
-    +" AND b.encounter_id=o.encounter_id AND b.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' ORDER BY b.assigned_at DESC,b.assignment_id LIMIT 1) AS last_ward FROM "+DEATHS+" o"
+    +LAST_WARD+" AS last_ward,"
+    +"(SELECT min(b.assigned_at) FROM bed_assignments b WHERE b.tenant_id=o.tenant_id AND b.facility_id=o.facility_id AND b.encounter_id=o.encounter_id AND b.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR') AS first_bed_at,"
+    +"COALESCE(v.code_underlying,v.code_due_to,v.code_direct) AS cause_code FROM "+DEATHS+" o"
+    +" LEFT JOIN "+SIGNED+" v ON v.tenant_id=o.tenant_id AND v.facility_id=o.facility_id AND v.patient_id=o.patient_id"
     +" LEFT JOIN patient_registration_demographics g ON g.tenant_id=o.tenant_id AND g.patient_id=o.patient_id WHERE"+CONFIRMED_DEATH+"ORDER BY o.patient_id,o.confirmed_at")){
    s.setQueryTimeout(TIMEOUT);s.setTimestamp(1,from);s.setTimestamp(2,to);
    try(ResultSet q=s.executeQuery()){while(q.next()){
@@ -138,6 +161,18 @@ public final class MortalityArea implements StatArea {
     age.merge(StatDims.ageBand(dob,estimated,on),1L,Long::sum);
     noSex+=OutpatientArea.sexRow(sex,sx,1L);
     String lastWard=q.getString(6);if(lastWard!=null)ward.merge(lastWard,1L,Long::sum);
+    boolean inpatient=q.getBoolean(5);String band=StatDims.ageBand(dob,estimated,on),known=StatDims.sex(sx);
+    String by=inpatient?"ward":"category",place=!inpatient?"OTHER":lastWard==null?"unknown":lastWard;
+    detail.merge(Map.of(),1L,Long::sum);detail.merge(StatDims.of(by,place,"ageBand",band),1L,Long::sum);
+    if(known!=null)detail.merge(StatDims.of(by,place,"ageBand",band,"sex",known),1L,Long::sum);
+    Timestamp firstBed=q.getTimestamp(7);
+    if(inpatient&&firstBed!=null){
+     long hours=Duration.between(firstBed.toInstant(),q.getTimestamp(1).toInstant()).toHours();
+     String g=groups[hours<early?0:hours<late?1:2];
+     delay.merge(Map.of(),1L,Long::sum);delay.merge(StatDims.of("category",g),1L,Long::sum);delay.merge(StatDims.of("ward",place,"category",g),1L,Long::sum);
+    }
+    String code=q.getString(8);
+    if(code!=null){cause.merge(Map.of(),1L,Long::sum);cause.merge(StatDims.of("code",code),1L,Long::sum);cause.merge(StatDims.of(by,place,"code",code),1L,Long::sum);}
    }}
   }
   r.count("mortality.deaths",Map.of(),total);
@@ -145,6 +180,10 @@ public final class MortalityArea implements StatArea {
   for(var e:age.entrySet())r.count("mortality.deaths",StatDims.of("ageBand",e.getKey()),e.getValue());
   for(var e:sex.entrySet())r.count("mortality.deaths",StatDims.of("sex",e.getKey()),e.getValue());
   OutpatientArea.sexNotRecorded(r,"mortality.deaths",noSex);
+  for(var e:detail.entrySet())r.count("mortality.deaths_by_place_age_and_sex",e.getKey(),e.getValue());
+  OutpatientArea.sexNotRecorded(r,"mortality.deaths_by_place_age_and_sex",noSex);
+  for(var e:delay.entrySet())r.count("mortality.deaths_by_time_since_admission",e.getKey(),e.getValue());
+  for(var e:cause.entrySet())r.count("mortality.deaths_by_coded_cause",e.getKey(),e.getValue());
   // Inpatient deaths by the ward of the last bed of the stay; only wards with a death are written, and they add up to category INPATIENT.
   for(var e:ward.entrySet())r.count("mortality.deaths",StatDims.of("ward",e.getKey()),e.getValue());
  }

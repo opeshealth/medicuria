@@ -109,7 +109,7 @@ const rules: Record<string, Record<string, (v: string) => boolean>> = {
   diary: {from: instantOk, to: instantOk, resourceId: (v) => re(UUID).test(v)},
   roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},
   history: {limit: limitOk},
-  followUps: {limit: limitOk, from: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), to: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v)},
+  followUps: {limit: limitOk, patient: (v) => re(UUID).test(v), from: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), to: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v)},
   none: {},
 };
 const required: Record<string, string[]> = {availability:["from","to"],day:["from","to"],diary:["from","to"],roster:["resourceId","from","to"]};

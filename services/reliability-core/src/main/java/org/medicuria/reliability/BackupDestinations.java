@@ -37,7 +37,11 @@ public class BackupDestinations {
  @org.springframework.beans.factory.annotation.Autowired
  public BackupDestinations(Db db,BackupConfig cfg,Environment env){
   this(db,cfg,Binder.get(env).bind("medicuria.reliability.backup.destinations",Bindable.listOf(Destination.class)).orElse(List.of()));
+  String dir=env.getProperty("medicuria.reliability.backup.server-status-dir","");
+  if(!dir.isBlank())statusDir=Path.of(dir);
  }
+ /** The folder in which the server says how its own nightly backup ended. It holds nothing else, so the backup folder itself may stay closed. Null when not configured. */
+ Path statusDir;
  public BackupDestinations(Db db,BackupConfig cfg,List<Destination> list){
   this.db=db;this.cfg=cfg;
   Set<String> keys=new HashSet<>();
@@ -84,8 +88,22 @@ public class BackupDestinations {
 
  /** The newest set of backup-nightly.sh, the backup the server makes of itself: its name without identifiers and when it was finished. */
  record NightlySet(String name,Instant at){}
- /** Newest checksum file of backup-nightly.sh in the backup folder, written only for a complete set; at EPOCH when there is none, null when the folder cannot be read. */
+ /**
+  * The newest complete set of backup-nightly.sh, from its status file or from the checksum files in the backup folder, whichever knows the newer one;
+  * at EPOCH when there is none, null when neither can be read.
+  */
  NightlySet newestNightlySet(){
+  NightlySet seen=nightlySetInFolder();
+  Map<String,String> s=serverStatus();
+  if(!s.containsKey("last-result"))return seen;
+  Instant at=time(s.get("last-good"));String name=s.get("last-good-set");
+  NightlySet said=at==null||name==null||!name.matches("medicuria-[0-9]{8}T[0-9]{6}Z")?new NightlySet(null,Instant.EPOCH):new NightlySet(name,at);
+  return seen==null||said.at().isAfter(seen.at())?said:seen;
+ }
+ static Instant time(String s){try{return s==null?null:Instant.parse(s);}catch(java.time.format.DateTimeParseException e){return null;}}
+ /** False when this installation names no folder in which a nightly backup of the server could be seen. */
+ boolean looksForNightly(){return statusDir!=null||destinations.stream().anyMatch(d->"LOCAL_DISK".equals(d.kind()));}
+ private NightlySet nightlySetInFolder(){
   NightlySet newest=null;
   for(var d:destinations){
    if(!"LOCAL_DISK".equals(d.kind()))continue;
@@ -101,21 +119,36 @@ public class BackupDestinations {
  /** What backup-nightly.sh wrote down about things only the server itself can see. Empty when it never ran or the folder cannot be read. */
  Map<String,String> serverStatus(){
   Map<String,String> out=new HashMap<>();
-  for(var d:destinations){
-   if(!"LOCAL_DISK".equals(d.kind()))continue;
-   Path file=root(d).resolve("medicuria-server.status");
+  for(Path place:statusPlaces()){
+   Path file=place.resolve("medicuria-server.status");
    if(!Files.isReadable(file))continue;
-   try{for(String line:Files.readAllLines(file,java.nio.charset.StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}}
-   catch(IOException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("server status not read: {}",e.getMessage());}
+   try{for(String line:Files.readAllLines(file,java.nio.charset.StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}return out;}
+   catch(IOException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("server status not read: {}",FailureWords.of(e));}
   }
   return out;
  }
+ /** The folders in which the scripts of the server leave word for the platform. */
+ private List<Path> statusPlaces(){
+  List<Path> places=new ArrayList<>();
+  if(statusDir!=null)places.add(statusDir);
+  // Scripts from before January 2027 wrote it into the backup folder itself.
+  for(var d:destinations)if("LOCAL_DISK".equals(d.kind())){places.add(root(d).resolve("status"));places.add(root(d));}
+  return places;
+ }
+ /** The failures of the services as error-watch.sh wrote them down; null when it was never installed here. */
+ ServerErrors.Seen serverErrors(){return ServerErrors.read(statusPlaces());}
  static final Set<String> OUTSIDE=Set.of("OK","FAILED","NONE","NOT_WANTED");
- /** The server's own nightly backup as far as it can be seen: FOUND, NONE, or UNKNOWN when its folder cannot be read. An outside copy nobody wrote down is null. */
+ static final Set<String> RESULTS=Set.of("OK","FAILED");
+ /**
+  * The server's own nightly backup as far as it can be seen: FOUND, NONE, or UNKNOWN when neither its status nor its folder can be read. How the last
+  * run ended and whether a copy left the server are null when nobody wrote it down.
+  */
  Map<String,Object> nightly(){
-  NightlySet set=newestNightlySet();String outside=serverStatus().get("outside-copy");
+  NightlySet set=newestNightlySet();Map<String,String> said=serverStatus();String outside=said.get("outside-copy"),result=said.get("last-result");
+  Instant tried=time(said.get("last-attempt"));
   boolean found=set!=null&&set.name()!=null;
-  return m("state",set==null?"UNKNOWN":found?"FOUND":"NONE","set",found?set.name():null,"at",found?set.at().toString():null,"outsideCopy",outside!=null&&OUTSIDE.contains(outside)?outside:null);
+  return m("state",set==null?"UNKNOWN":found?"FOUND":"NONE","set",found?set.name():null,"at",found?set.at().toString():null,"outsideCopy",outside!=null&&OUTSIDE.contains(outside)?outside:null,
+   "lastResult",result!=null&&RESULTS.contains(result)?result:null,"lastAttemptAt",tried==null?null:tried.toString());
  }
  static FileStore store(Path p){try{return p==null||!Files.isDirectory(p)?null:Files.getFileStore(p);}catch(IOException e){return null;}}
  static void space(Map<String,Object> row,FileStore fs){
@@ -160,7 +193,7 @@ public class BackupDestinations {
   if(prev!=null){
    long hours=1;
    try{hours=db.scoped(copier,()->FacilitySettings.number(FacilitySettings.current(db),"backup_copy_every_hours"));}
-   catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("the hours between two copies were not read, one hour is used: {}",e.getMessage());}
+   catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("the hours between two copies were not read, one hour is used: {}",FailureWords.of(e));}
    if(now.isBefore(prev.plus(Duration.ofHours(hours))))return;
   }
   lastAuto.put(copier.facility(),now);
@@ -171,7 +204,7 @@ public class BackupDestinations {
     UUID cmd=UUID.nameUUIDFromBytes(("auto-copy|"+copier.facility()+"|"+d.key()+"|"+now).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     if(!connected(d)){db.scoped(copier,()->{db.audit(copier,cmd,"BACKUP_DEST",aggregate(d.key()),"COPY_REFUSED",null,"UNAVAILABLE",1,m("destination",d.key()));return 0;});continue;}
     db.scoped(copier,()->copy(copier,cmd,d));
-   }catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("automatic copy to {} failed: {}",d.key(),e.getMessage());}
+   }catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("automatic copy to {} failed: {}",d.key(),FailureWords.of(e));}
   }
  }
 

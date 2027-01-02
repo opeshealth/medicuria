@@ -10,7 +10,7 @@ import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
 import {parseObservationCommand,writeObservationCommand,OBSERVATION_COMMANDS} from "../apps/web/lib/longitudinal-observation-commands.mjs";
-import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine,listAlerts,changeAlert,parseAlertChange,facilitySettings,parseSettings,deviceVerification,parseDeviceVerification,parseDeviceApprovalMode} from "../apps/web/lib/observation-governance.mjs";
+import {listStandardLimits,parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine,listAlerts,changeAlert,parseAlertChange,facilitySettings,parseSettings,deviceVerification,parseDeviceVerification,parseDeviceApprovalMode} from "../apps/web/lib/observation-governance.mjs";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
@@ -303,4 +303,16 @@ test("the proposals that wait are read without knowing a code; two questions at 
  assert.equal(wrong.status,503);
  const ui=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8");
  assert.match(ui,/policies\?status=PROPOSED/);assert.match(ui,/table\(x\.waiting,waiting\)/);
+});
+/** Published limits are offered with their source and never as limits in force; every offered line is one the proposal form accepts. */
+test("standard vital limits: read with the right to read rules, and a line without a known source is refused",async()=>{
+ const file=JSON.parse(readFileSync(new URL("../services/clinical-core/src/main/resources/observation/standard-vital-limits.json",import.meta.url),"utf8"));
+ const refs=Object.fromEntries(file.sources.map(s=>[s.id,s.sourceRef])),sources=file.sources.map(({id:_,...s})=>s),limits=file.limits.map(({source,...l})=>({...l,sourceRef:refs[source]}));
+ const ask=(body,caps=["observation:policy_read"],calls=[])=>listStandardLimits(mk(web+"/api/clinical/observation-governance/critical-limits/standard",{method:"GET",caps}),{env,now:stamp,fetcher:upstream(calls,async()=>json(body))});
+ const r=await ask({limits,sources});assert.equal(r.status,200);assert.equal((await r.json()).limits.length,limits.length);
+ assert.equal((await ask({limits,sources},["observation.read"])).status,404,"without the right the page says: not found");
+ assert.equal((await ask({limits:[{...limits[0],sourceRef:"Nobody"}],sources})).status,503);
+ for(const l of limits)assert.ok(parsePolicyProposal({commandId:cmdId,kind:"CRITICAL",code:l.code,unit:l.unit,sourceRef:l.sourceRef,...(l.lower===null?{}:{lower:l.lower}),...(l.upper===null?{}:{upper:l.upper}),...(l.ageFromMonths===null?{}:{ageFromMonths:l.ageFromMonths,ageToMonths:l.ageToMonths})}),l.code);
+ const page=readFileSync(new URL("../apps/web/components/observations/ObservationGovernance.tsx",import.meta.url),"utf8");
+ assert.match(page,/Not in force: no alert is raised with them yet/);assert.match(page,/Pas en vigueur/);
 });

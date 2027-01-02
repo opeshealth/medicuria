@@ -78,3 +78,35 @@ test("vehicle names come from the vehicles, laboratory reasons from the full cou
  const lab=read("components/lab/drawn/LabReagentsReports.tsx");assert.match(lab,/rows:pairs\(rows\(data\.rejectedReasons\)/);assert.match(lab,/note:cutNote\|\|undefined/);
  assert.match(read("components/surgery-and-theatre/TheatreRegisters.tsx"),/unreadOf\(opsRead\)\?\?unreadOf\(cancelRead\)/);
 });
+test("a register printed from a part of a list says so, and a destruction names its witness",async()=>{
+ const {readFileSync}=await import("node:fs"),src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const hr=src("apps/web/components/hr/people/Reports.tsx");
+ assert.match(hr,/foot\(leave\.rows\.length,leave\.total\)/);assert.match(hr,/foot\(st\.rows\.length,st\.total\)/);assert.match(hr,/This register is not complete/);
+ assert.match(src("apps/web/components/hr/people/ListPage.tsx"),/data\.capped\?t\(`This list is not complete/);
+ const desk=src("apps/web/components/dashboards/office/ReceptionPages.tsx");
+ assert.match(desk,/day\.day\.truncated\?\{note:/);assert.equal(desk.match(/registerSheet\(todaysArrivals\(ctx\.day\),[a-z.]+,ctx\.day\)/g)?.length,2);
+ const money=src("apps/web/components/billing-and-cashier/cx/Reports.tsx");
+ assert.match(money,/type:"find" as const,find:findAccount/);assert.match(money,/type:"find" as const,find:findInvoice/);assert.match(money,/Only the first 200 are shown\./);
+ assert.match(src("services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java"),/f\.form_kind='DESTRUCTION' AND f\.subject_id=d\.disposal_id/);
+ assert.match(src("apps/web/components/stock-office/StockDetailPages.tsx"),/nameOf\(lines\[0\]\.witnessId\)/);
+});
+test("letters say only what is true, claims are asked for one patient, and an export carries the hospital's date",async()=>{
+ const {readFileSync}=await import("node:fs"),src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const file=src("apps/web/components/hr/people/StaffFile.tsx");
+ assert.match(file,/const notEmployed=s\.status==="TERMINATED"\?/);assert.match(file,/refusal\(kind\)\?p\.fail\(refusal\(kind\)!\)/);assert.match(file,/has worked at this hospital as \$\{job\} since/);
+ assert.match(src("apps/web/components/billing-and-cashier/cx/Accounts.tsx"),/useIns\(patientRefOf\(d\)\?"claims":null,\{limit:100,patientRef:str\(d\.patientRef\)\}\)/);
+ assert.match(src("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java"),/medicuria_insurance\.claims WHERE cell_id=\? AND facility_id=\? AND patient_ref=\?/);
+ const books=src("apps/web/components/billing-and-cashier/cx/Books.tsx");
+ assert.match(books,/"ledger-export-"\+facilityToday\(\)/);assert.doesNotMatch(books,/download=[^;]*toISOString/);
+ assert.match(src("apps/web/components/print/print-release.ts"),/kind\+"-"\+facilityToday\(\)/);
+ const stock=src("apps/web/components/stock-office/StockReportTabs.tsx");
+ assert.match(stock,/Number\(lost\.movementsWithoutCost\?\?0\)>0/);assert.match(stock,/uncosted>0&&/);
+ assert.match(src("apps/web/components/hr/pay/docs.ts"),/m\(lang,run\.totalNet,c\)\]\]:\[\]/);
+});
+test("a register report prints the rows of the chosen period only, and says which period",()=>{
+ const card=read("components/drawn-support/register/RegisterPages.tsx").split("function ReportCard(")[1].split("\n}\n")[0];
+ assert.match(card,/inside=state\.rows\.filter\(x=>rowInPeriod\(x\.at,range\)\)/);
+ assert.match(card,/rows:inside\.map\(x=>\[x\.id,/,"the paper has the rows counted on the card");assert.doesNotMatch(card,/rows:state\.rows\.map\(x=>\[x\.id/);
+ assert.match(card,/filters:\[periodWords\(range,lang\)\]/);assert.match(card,/warnings:\[cut&&OW\[lang\]\.cutList\]/);
+ assert.match(card,/disabled=\{state\.phase!=="ready"\|\|!inside\.length\}/,"no empty paper");
+});

@@ -142,6 +142,6 @@ public final class OrderSearchHttpHandler {
    }
    out.append("],\"truncated\":").append(lines.size()>limit).append(",\"unavailable\":").append(unavailable).append("]}");
    ClinicalResponse.send(x,200,out.toString(),rid);
-  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 }

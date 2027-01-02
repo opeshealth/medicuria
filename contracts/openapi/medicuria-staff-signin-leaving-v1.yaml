@@ -82,6 +82,26 @@ paths:
           content:
             application/json:
               schema: {type: object, required: [error], properties: {error: {type: string}}}
+  /internal/workforce/job-held:
+    get:
+      operationId: jobHeld
+      summary: Whether anybody else than the named people holds one of these jobs today; no name, no reference
+      parameters:
+      - {name: cell_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: jobs, in: query, required: true, description: One to ten job codes separated by commas, schema: {type: string}}
+      - {name: except, in: query, description: At most ten person references separated by commas, schema: {type: string}}
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, required: [held], properties: {held: {type: boolean}}}
+        default:
+          description: Not read; `error` is a code (unauthorized, invalid_request, scope_denied, not_configured, unavailable)
+          content:
+            application/json:
+              schema: {type: object, required: [error], properties: {error: {type: string}}}
   /internal/workforce/sign-in-use:
     get:
       operationId: signInUse

@@ -27,7 +27,9 @@ import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit"
 import p from "./profile.module.css";
 import type {MyPayslip,MyPayslips} from "../../../../lib/hr/my-payslips";
 import {StaffIdCardFaces,printStaffCard} from "../../../profile/StaffIdCard";
+import {StaffPhotoEditor} from "../../../profile/StaffPhoto";
 import {printDocument} from "../../../print/PrintPreview";
+import {confirmEnding} from "../../../ui/confirm-ending";
 
 const T={
  en:{cardTitle:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
@@ -92,6 +94,7 @@ export function DrawnIdCard({lang,employment,profile,credentials}:{lang:Lang;emp
  const print=()=>printStaffCard(card.current,employment.staffId??employment.staffNumber,lang);
  return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={print}>{t.print}</Btn>}>
   <div ref={card}><StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/></div>
+  <StaffPhotoEditor staffId={null} lang={lang} given={employment.givenName} family={employment.familyName}/>
  </Sheet>;
 }
 
@@ -269,7 +272,7 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
     {[c.number,c.issuer].filter(Boolean).join(" · ")}{c.expiresOn?" · "+t.expiresOn+" "+day(c.expiresOn):""}{" "}
     {noOriginal(c)?<Pill tone="warn">{lang==="fr"?"Accepté, aucun original enregistré":"Accepted, no original on file"}</Pill>:<Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>}{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
     {c.decisionNote&&<small className={p.small}>{c.decisionNote}</small>}
-    {" "}<Btn icon={Trash2} busy={withdraw.busy} onClick={()=>void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""))}>{t.withdraw}</Btn>
+    {" "}<Btn icon={Trash2} busy={withdraw.busy} onClick={()=>void confirmEnding(lang,t.withdraw,c.title+(c.number?" · "+c.number:""),lang==="fr"?"Elle quitte votre dossier. L’ajouter de nouveau demande un nouveau contrôle.":"It leaves your file. Adding it again needs a new check.").then(yes=>{if(yes)void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""));})}>{t.withdraw}</Btn>
    </>] as [string,ReactNode])}/>}
    {withdraw.failure&&<p role="alert" className={p.note}>{errorText(withdraw.failure,lang)}</p>}
    <small className={p.small}>{t.credNote}</small>

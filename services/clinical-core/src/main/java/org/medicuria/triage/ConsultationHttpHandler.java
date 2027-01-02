@@ -262,7 +262,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
    catch(TriagePatientDeceased e){refuse(x,409,TriagePatientDeceased.CODE,rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
-  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"service_unavailable",rid);}
  }
  private static boolean mine(TrustedAccessContext a,ConsultationJdbc.Point p){return p.staff().stream().anyMatch(s->s.staffId().equals(a.actorId()));}
 
@@ -292,7 +292,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   visible.sort(Comparator.comparing((ConsultationJdbc.Entry e)->!e.emergency()).thenComparingInt(e->label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(Integer.MAX_VALUE))
     .thenComparing(ConsultationJdbc.Entry::queuedAt).thenComparing(ConsultationJdbc.Entry::entryId));
   boolean truncated=visible.size()>100;
-  send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated),rid);
+  send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated,"standardPriorities",policy!=null&&policy.standard()),rid);
  }
  /** The rows of a queue as JSON. Numbers and notes are read once for the whole list, not per patient. */
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
@@ -331,7 +331,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
   Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label=e->policy==null||e.priorityCode()==null?Optional.empty():policy.label(e.priorityCode());
   long assigned=db.points().stream().filter(p->mine(a,p)).count();
-  send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated),rid);
+  send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated,"standardPriorities",policy!=null&&policy.standard()),rid);
  }
  /**
   * My work, tabs "Awaiting investigations" and "Completed": the caller's own patients whose tests or scans have no result yet, one line per

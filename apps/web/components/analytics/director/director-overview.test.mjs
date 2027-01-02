@@ -49,7 +49,8 @@ const migration=read("../../../../../services/operations-core/db/migration/V1220
 
 test("the new lists are read only on their own page, so no other view fetches them",()=>{
  assert.match(ws,/governance\/announcements",view==="announce"/);
- assert.match(ws,/governance\/delegations",view==="delegation"/);
+ // The stand-in page reads the one list of HR (StandIns); only somebody who is acting reads the delegations, for the days of their own.
+ assert.match(ws,/governance\/delegations",role==="acting",listOf,tick\)/);assert.match(ws,/<StandIns\b/);
  // The home reads the account too, for a job whose menu has it: an entry that waits for a second person is named there.
  assert.match(ws,/governance\/account-entries"\+\(acSkip[^\n]*\n\s+view==="account"\|\|view==="home"&&MENUS\[role\]\.includes\("account"\)/);
 });

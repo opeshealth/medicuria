@@ -2100,6 +2100,10 @@
           "minimum": 1,
           "maximum": 30,
           "description": "V1620: days beyond unreportedAlertMinutes a scan without a report is still told; an older one is left alone (default 1). Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "mriImplantNoteRequired": {
+          "type": "boolean",
+          "description": "V1694: an implant or metal in the body is cleared for an MRI scan only with a note that says why it is safe (default true); otherwise 422 implant_reason_required. Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false
@@ -2342,7 +2346,7 @@
   "/api/v1/imaging/requests/{requestId}/check-in": {
    "post": {
     "operationId": "checkInImagingRequest",
-    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT). V1249: while payment before the scan is on, billing's own state counts: 409 payment_required (not paid) or payment_price_missing (no price yet) unless the examination is settled or covered, the patient is admitted or an emergency, the order is URGENT, ASAP or STAT, or billing does not answer; a receipt number or paymentOverrideReason lets the patient in and is recorded. An examination without a booking: 409 walk_in_not_allowed while the hospital does not take walk-ins (orderFlow.imagingWalkIn), and 409 vetting_required while vetting is required and the order is not vetted.",
+    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT). V1249: while payment before the scan is on, billing's own state counts: 409 payment_required (not paid) or payment_price_missing (no price yet) unless the examination is settled or covered, the patient is admitted or an emergency, the order is URGENT, ASAP or STAT, or billing does not answer; a receipt number or paymentOverrideReason lets the patient in and is recorded. An examination without a booking: 409 walk_in_not_allowed while the hospital does not take walk-ins (orderFlow.imagingWalkIn), and 409 vetting_required while vetting is required and the order is not vetted. 409 patient_merged when the order stands on a record joined to another one: cancel it and ask again on the record in use.",
     "security": [
      {
       "bearerAuth": []
@@ -2519,7 +2523,7 @@
   "/api/v1/imaging/requests/{requestId}/release": {
    "post": {
     "operationId": "releaseImagingResult",
-    "summary": "Release a verified result to the ordering doctor and optionally to the patient or representative (V509): identity of the collector is checked and named. Refused while a critical finding of this request is unacknowledged.",
+    "summary": "Release a verified result to the ordering doctor and optionally to the patient or representative (V509): identity of the collector is checked and named. Refused while a critical finding of this request is unacknowledged. Each handover is recorded with the report version given out (V1692): after a correction the report in force is given out again, and a report first released to the doctor alone can be given to the patient later. The same version twice is 409 already_released. GET requests/{requestId} lists handovers and returns patientReportVersion and currentReportVersion; the list requests returns the two versions; patientReportVersion below currentReportVersion means that the patient holds an older report.",
     "security": [
      {
       "bearerAuth": []
@@ -3404,7 +3408,7 @@
   "/api/v1/imaging/requests/{requestId}/arrival-screening": {
    "post": {
     "operationId": "recordArrivalScreening",
-    "summary": "Safety screening asked again when the patient arrives (V1187): answers, allergies (contrast, drugs, latex) and the staff member's outcome. CLEARED lets the scan go ahead; REVIEW sends the request to the screening review queue and the scan is refused until a reviewer clears it. A CLEARED outcome with an allergy marked needs allergyNote. Append-only; ledger event ARRIVAL_SCREENED and outbox imaging.arrival_screened in the same transaction. Requires imaging:acquire.",
+    "summary": "Safety screening asked again when the patient arrives (V1187): answers, allergies (contrast, drugs, latex) and the staff member's outcome. CLEARED lets the scan go ahead; REVIEW sends the request to the screening review queue and the scan is refused until a reviewer clears it. A CLEARED outcome with an allergy marked needs allergyNote; so does a possible pregnancy (422 screening_reason_required), except for an ultrasound or when the doctor wrote screeningConfirmReason with the request. Answers held for review or declined are cleared by the review only: 409 arrival_screening_not_cleared (V1690). Append-only; ledger event ARRIVAL_SCREENED and outbox imaging.arrival_screened in the same transaction. Requires imaging:acquire. 422 implant_reason_required: an implant or metal (answer other than no) cleared for modality MR without a note, while the setting mriImplantNoteRequired is on (V1694, default true).",
     "security": [
      {
       "bearerAuth": []

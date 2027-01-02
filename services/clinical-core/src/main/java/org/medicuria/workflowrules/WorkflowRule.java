@@ -84,6 +84,8 @@ public enum WorkflowRule {
  OBSERVATION_ALERT_SECOND_PERSON("observation.alert_second_person",false),
  /** Somebody else approves a critical limit or another measurement rule that a person proposed (V1220). */
  OBSERVATION_POLICY_SECOND_PERSON("observation.policy_second_person",false),
+ /** Somebody else approves a published critical limit for a vital sign that a person sent (V1671). On by default. */
+ OBSERVATION_STANDARD_LIMIT_SECOND_PERSON("observation.standard_limit_second_person",true),
  /** Somebody else confirms an allergy reconciliation. */
  ALLERGY_RECONCILIATION_SECOND_PERSON("allergy.reconciliation_second_person",false),
  /** Somebody else confirms a medicines reconciliation. */
@@ -103,12 +105,16 @@ public enum WorkflowRule {
  IMAGING_LISTS_SECOND_PERSON("imaging.lists_second_person",true),
  /** Somebody else decides about the triage priorities a person proposed (V1542). On by default. */
  TRIAGE_PRIORITY_POLICY_SECOND_PERSON("triage.priority_policy_second_person",true),
+ /** M03 (V1670): while the hospital has confirmed no triage priorities, the standard five levels are offered, marked as not confirmed. Off: no priority can be given until then. */
+ TRIAGE_STANDARD_LEVELS_UNTIL_CONFIRMED("triage.standard_levels_until_confirmed",true),
  /** M04 (V1571): somebody else confirms the hours between rounds that a person proposed for a ward. On by default. */
  WARD_ROUND_HOURS_SECOND_PERSON("ward.round_hours_second_person",true),
  /** M04 (V1571): somebody else approves the ward settings a person proposed (rounds, warning limits, bed rules). On by default. */
  WARD_LIMITS_SECOND_PERSON("ward.limits_second_person",true),
  /** M10 (V1571): somebody else decides about a nursing task rule a person proposed. On by default. */
  NURSING_TASK_RULES_SECOND_PERSON("nursing.task_rules_second_person",true),
+ /** M10 (V1660): somebody other than the person who did a task checks it, where the task rule asks for a check. Protected. On by default. */
+ NURSING_TASK_VERIFICATION_SECOND_PERSON("nursing.task_verification_second_person",true),
  /** Somebody other than the registrar verifies the identity of a patient (V1543). On by default. */
  REGISTRATION_IDENTITY_SECOND_PERSON("registration.identity_second_person",true),
  // V1590: the last checks by a second person that were fixed in code. All on by default. Like every rule that asks for a second person, only a

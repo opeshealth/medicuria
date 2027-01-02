@@ -8,6 +8,7 @@ import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {debtOf,notInvoiced} from "../../../lib/billing-and-cashier/debt";
+import {patientRefOf,saleCustomer} from "../../../lib/billing-and-cashier/counter-sale";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {TEXT,atLeast,navigable,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
@@ -33,7 +34,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[],coverages=rows(src.coverages)??[];
  const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r})),
   ...(rows(src.depositRefunds)??[]).map(r=>({kind:"depositRefund" as const,r})),...(rows(src.cancellations)??[]).map(r=>({kind:"cancellation" as const,r})),...(rows(src.corrections)??[]).map(r=>({kind:"correction" as const,r}))];
- const patientName=usePatientNames(waiting.slice(0,6).map(x=>str(x.r.patientRef)));
+ const names=usePatientNames(waiting.slice(0,6).map(x=>patientRefOf(x.r)));
+ // A counter sale has a customer and no patient: nobody is looked up for it.
+ const patientName=(r:Row)=>saleCustomer(r,lang)||names(str(r.patientRef));
  const debt=debtOf(src.debt?.phase==="ready"?src.debt.data:null);
  // "Still owed" opens Reports on its "Money owed" figures and the list of everyone who owes; "Received today" opens the first figures.
  const reportsHref=billingHref(statuses,"reports"),owedHref=reportsHref&&reportsHref+(reportsHref.includes("?")?"&":"?")+"view=owed";
@@ -82,13 +85,13 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    <Card id="decision" title={t.decision} href={approvals} t={t}>
     <ReadState phase={joined(src.refunds,src.discounts)} t={t} onRetry={refresh}/>
     {joined(src.refunds,src.discounts)==="ready"&&<Rows caption={t.decision} empty={others?fill(t.othersWait,others):t.allDone} cols={[{key:"r",label:t.request},{key:"p",label:t.patient},{key:"a",label:t.amount},{key:"b",label:t.askedBy}]}
-     rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
+     rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(r)||"—"}</span>,
        <b key="a">{money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
-      :kind==="depositRefund"||kind==="cancellation"||kind==="correction"?{key:kind+str(r.refundId??r.requestId),cells:[<span key="r"><b>{t[kind]}</b><small>{str(r.refundId??r.requestId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))||"—"}</span>,
+      :kind==="depositRefund"||kind==="cancellation"||kind==="correction"?{key:kind+str(r.refundId??r.requestId),cells:[<span key="r"><b>{t[kind]}</b><small>{str(r.refundId??r.requestId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(r)||"—"}</span>,
        <b key="a">{r.amountMinor==null?"—":money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
-      :kind==="coverage"?{key:"c"+str(r.coverageId),cells:[<span key="r"><b>{r.kind==="EXEMPTION"?t.exemption:t.credit}</b><small>{str(r.coverageId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
+      :kind==="coverage"?{key:"c"+str(r.coverageId),cells:[<span key="r"><b>{r.kind==="EXEMPTION"?t.exemption:t.credit}</b><small>{str(r.coverageId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(r)}</span>,
        <b key="a">{r.limitMinor==null?"—":money.one(r.limitMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]}
-      :{key:"d"+str(r.chargeId),cells:[<span key="r"><b>{t.discount}</b><small>{str(r.chargeCode)}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
+      :{key:"d"+str(r.chargeId),cells:[<span key="r"><b>{t.discount}</b><small>{str(r.chargeCode)}</small></span>,<span key="p">{patientName(r)}</span>,
        <b key="a">{money.one(r.discountRequestedMinor,r.currency)}</b>,<span key="b">{asker(r)}</span>]})}/>}
    </Card>
    <div>

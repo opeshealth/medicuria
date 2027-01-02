@@ -122,15 +122,21 @@ public class FollowUpStore {
   });
  }
  /** Follow-ups by due day. A person without m02:read sees only the ones they asked for. */
- public List<Map<String,Object>> list(Actor a,LocalDate from,LocalDate to,int limit,LocalDate today){
-  boolean all=a.grants().contains("m02:read");
+ public List<Map<String,Object>> list(Actor a,LocalDate from,LocalDate to,int limit,LocalDate today){return list(a,from,to,limit,today,null);}
+ /**
+  * Same list; with patient only that patient's. Whoever may read a patient's appointments (m02:read_patient) then sees the follow-ups every
+  * doctor asked for, and those nobody has booked come first, the longest overdue at the top, so the limit never cuts one of them for a closed one.
+  */
+ public List<Map<String,Object>> list(Actor a,LocalDate from,LocalDate to,int limit,LocalDate today,UUID patient){
+  boolean all=a.grants().contains("m02:read")||patient!=null&&a.grants().contains("m02:read_patient");
   if(!all)a.require("m02:waitlist");
   if(limit<1||limit>200)throw new Denied("invalid_limit");
   if(from!=null&&to!=null&&to.isBefore(from))throw new Denied("invalid_range");
-  return store.scoped(a,()->jdbc.queryForList(SELECT+"WHERE f.cell_id=? AND f.facility_id=? AND (? OR f.requested_by=?) "+
-   "AND (?::date IS NULL OR f.due_on>=?::date) AND (?::date IS NULL OR f.due_on<=?::date) ORDER BY f.due_on,f.id LIMIT ?",
-   a.cell(),a.facility(),all,a.id(),from==null?null:java.sql.Date.valueOf(from),from==null?null:java.sql.Date.valueOf(from),
-   to==null?null:java.sql.Date.valueOf(to),to==null?null:java.sql.Date.valueOf(to),limit).stream().map(r->view(a,r,today)).toList());
+  return store.scoped(a,()->jdbc.queryForList(SELECT+"WHERE f.cell_id=? AND f.facility_id=? AND (? OR f.requested_by=?) AND (?::uuid IS NULL OR f.patient_ref=?::uuid) "+
+   "AND (?::date IS NULL OR f.due_on>=?::date) AND (?::date IS NULL OR f.due_on<=?::date) "+
+   "ORDER BY CASE WHEN ?::uuid IS NULL OR f.status='OPEN' AND (a.status IS NULL OR a.status IN ('CANCELLED','NO_SHOW')) THEN 0 ELSE 1 END,f.due_on,f.id LIMIT ?",
+   a.cell(),a.facility(),all,a.id(),patient,patient,from==null?null:java.sql.Date.valueOf(from),from==null?null:java.sql.Date.valueOf(from),
+   to==null?null:java.sql.Date.valueOf(to),to==null?null:java.sql.Date.valueOf(to),patient,limit).stream().map(r->view(a,r,today)).toList());
  }
  /** Takes the waiting-list entry of a follow-up that is booked, closed or cancelled off the list; an entry that already ended is left as it is. */
  private void closeWait(Actor a,UUID key,Map<String,Object> wait,String reasonCode){

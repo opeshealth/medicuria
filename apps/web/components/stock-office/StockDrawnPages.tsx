@@ -16,7 +16,7 @@
 import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,Truck,X,type LucideIcon} from "lucide-react";
+import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,PackageCheck,Plus,Printer,SlidersHorizontal,Thermometer,Truck,Undo2,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {numberAnswers} from "../settings/ModuleSettingsPanel";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
@@ -65,6 +65,7 @@ import {itemName} from "./stock-item-search";
 import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
 import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
 import {jobTitle} from "../../lib/service-names";
+import {confirmEnding} from "../ui/confirm-ending";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -117,6 +118,8 @@ type Cfg = {
 };
 const rk = (r: Row, i: number) => str(r.itemId) + str(r.requestNo) + str(r.receiptRef) + str(r.invoiceRef) + str(r.donationId) + str(r.loanId) + str(r.complaintId) + str(r.inspectionId) + str(r.disposalId) + str(r.recallId) + str(r.parId) + str(r.kitId) + str(r.movementId) + str(r.countId) + str(r.purchaseRef) + str(r.contractRef) + str(r.returnRef) + i;
 const pill = (text: string, tone: "ok" | "warn" | "urg" | "crit" | "" = "") => <span className={pillClass(tone === "ok" ? "done" : tone === "warn" ? "waiting" : tone === "urg" ? "urgent" : tone === "crit" ? "critical" : "info")}>{text}</span>;
+/** A quantity in stock: one below zero is marked, so the paper prints it in red. */
+const stockQty = (v: unknown): ReactNode => { const n = num(v); return n != null && n < 0 ? <span data-critical="">{n}</span> : n ?? "—"; };
 /** A state sent as a code, shown as a word in the reader's language (stock-words.ts). */
 const codePill = (code: unknown, good: boolean | null, lang: Lang) => statePill(codeWord(code, lang), good);
 /** What an audit line is about. The registers have a technical title of their own ("… (audit subject)") that tells staff nothing. */
@@ -150,14 +153,14 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    // S318: category name in the chosen language, never the raw class code.
    (lang === "fr" ? str(r.categoryNameFr) : str(r.categoryNameEn)) || str(r.categoryName) || "—",
    <span key="u">{str(r.unit) || "—"}{str(r.packFactor) && str(r.purchaseUnit) ? <small className={css.sub}>1 {str(r.purchaseUnit)} = {num(r.packFactor)} {str(r.issueUnit) || str(r.unit)}</small> : null}</span>,
-   num(r.available) ?? "—", stockWord(r, lang)],
+   stockQty(r.available), stockWord(r, lang)],
   detailHref: r => "/workforce/stores/items/" + str(r.itemId)},
  "stores-and-bins": {path: OFFICE + "stores-bins?limit=100",
   cells: (r, w, lang) => [<span key="b"><b>{str(r.bin)}</b><small className={css.sub}>{[str(r.store), r.retired === true || r.storeRetired === true ? (lang === "fr" ? "Inactif" : "Inactive") : ""].filter(Boolean).join(" · ")}</small></span>, num(r.batches) ?? "—", num(r.items) ?? "—"]},
  "cold-chain": {path: OFFICE + "temperature?limit=100",
   cells: (r, w, lang) => [dayOf(r.recordedAt, lang), str(r.unitCode), (str(r.temperatureCelsius) || "—") + " °C", str(r.personName) || "—",
    codePill(str(r.result), str(r.result) === "OK" ? true : false, lang)],
-  secondList: {path: OFFICE + "items-overview?limit=100", cells: (r, w, lang) => [<span key="t">{str(r.title) || str(r.sku)}<small className={css.sub}>{str(r.sku)}</small></span>, str(r.lot) || "—", num(r.available) ?? "—", stockWord(r, lang)],
+  secondList: {path: OFFICE + "items-overview?limit=100", cells: (r, w, lang) => [<span key="t">{str(r.title) || str(r.sku)}<small className={css.sub}>{str(r.sku)}</small></span>, str(r.lot) || "—", stockQty(r.available), stockWord(r, lang)],
    // S314: drawn columns Item, Batch, Quantity, Status; the batch that expires first comes first.
    cols: lang => lang === "fr" ? ["Article", "Lot", "Quantité", "Statut"] : ["Item", "Batch", "Quantity", "Status"]}},
  kits: {path: OFFICE + "kits?limit=100",
@@ -167,7 +170,8 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
   chipOf: r => [str(r.state) === "IN_TRANSIT" ? 1 : 2],
   cells: (r, w, lang) => [str(r.referenceCode), <span key="i">{str(r.title)}<small className={css.sub}>{str(r.lot)}</small></span>,
    (str(r.fromBin) + " → " + str(r.toBin)), num(r.quantity) ?? "—",
-   str(r.state) === "IN_TRANSIT" ? pill(lang === "fr" ? "En transit" : "In transit", "warn") : pill(lang === "fr" ? "Reçu" : "Received", "ok")],
+   str(r.state) === "IN_TRANSIT" ? pill(lang === "fr" ? "En transit" : "In transit", "warn") : str(r.state) === "RETURNED" ? pill(lang === "fr" ? "Renvoyé au départ" : "Sent back", "warn")
+   : num(r.receivedQuantity) !== null && num(r.receivedQuantity) !== num(r.quantity) ? pill(lang === "fr" ? `Reçu ${num(r.receivedQuantity)} sur ${num(r.quantity)}` : `Received ${num(r.receivedQuantity)} of ${num(r.quantity)}`, "warn") : pill(lang === "fr" ? "Reçu" : "Received", "ok")],
   knownChips: [0, 1, 2]},
  returns: {path: "M22/stores/reports/returns-review?limit=100",
   chipOf: r => [str(r.conditionCode) || r.waiting === true ? -1 : 1, (num(r.heldQuantity) ?? 0) > 0 ? 3 : -1],
@@ -242,13 +246,13 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    rows.filter(r => (num(r.onHand) ?? 0) !== (num(r.available) ?? 0)).length, 0],
   chipOf: r => [(num(r.onHand) ?? 0) !== (num(r.available) ?? 0) ? 1 : 3],
   cells: (r, w) => [<span key="t"><b>{str(r.title) || "—"}</b></span>, str(r.sku) || "—",
-   num(r.onHand) ?? "—", num(r.available) ?? "—", (num(r.onHand) ?? 0) - (num(r.available) ?? 0),
+   stockQty(r.onHand), stockQty(r.available), (num(r.onHand) ?? 0) - (num(r.available) ?? 0),
    statePill((num(r.onHand) ?? 0) === (num(r.available) ?? 0) ? w.balanced : w.difference, (num(r.onHand) ?? 0) === (num(r.available) ?? 0))]},
  "stock-ledger": {path: OFFICE + "ledger?limit=100",
   chipOf: r => [str(r.movement) === "ISSUE" ? 2 : str(r.movement) === "RECEIVE" ? 3 : str(r.movement) === "TRANSFER_OUT" ? 4 : -1],
   knownChips: [0, 2, 3, 4],
   cells: (r, w, lang) => [dayOf(r.occurredAt, lang), <span key="t"><b>{str(r.title) || "—"}</b><small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
-   pill(codeWord(r.movement, lang)), num(r.quantity) ?? "—", num(r.balance) ?? "—",
+   pill(codeWord(r.movement, lang)), num(r.quantity) ?? "—", stockQty(r.balance),
    <span key="ref">{str(r.referenceCode)}<small className={css.sub}>{str(r.personName)}</small></span>]},
  "ward-par-levels": {path: OFFICE + "par-levels?limit=100",
   chipOf: r => [(num(r.toTopUp) ?? 0) > 0 ? 1 : 2],
@@ -725,7 +729,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    (num(r.issued) ?? 0) - (num(r.received) ?? 0), statePill((num(r.issued) ?? 0) === (num(r.received) ?? 0) ? w.balanced : w.difference, null)];
   return cfg ? cfg.cells(r, w, lang) : [];
  };
- const preview = (label: string) => <StockListPreview label={label} title={spec.title} lang={lang} cols={cols.slice(0, dataColCount)} rows={shown.map((r, i) => ({key: rk(r, i), cells: cellsFor(r)}))}/>;
+ const preview = (label: string) => <StockListPreview label={label} title={spec.title} lang={lang} cols={cols.slice(0, dataColCount)} rows={shown.map((r, i) => ({key: rk(r, i), cells: cellsFor(r)}))}
+  note={[more ? lang === "fr" ? `Seules les ${rows.length} lignes les plus récentes ont été lues ; cette liste n’est pas complète.` : `Only the latest ${rows.length} lines were read; this list is not complete.` : "", data.state === "ok" && data.gap ? data.gap[lang === "fr" ? 1 : 0] : ""].filter(Boolean).join(" ") || undefined}/>;
+ /** Every page with a list prints it from the head; these three kinds already have their own print button there. */
+ const headPrint = (cfg?.path || deptPage) && dataColCount > 0 && page !== "items" && !(page === "suppliers" && spec.actions?.length) && !(RECONCILIATION_PAGES.includes(page) && spec.actions?.length === 2) ? preview(lang === "fr" ? "Imprimer la liste" : "Print list") : null;
  const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
  // S289/S290: the drawn head buttons are real buttons; on pages with a create form they open it in the drawn pop-up
  // (same request as before). Pages without a form keep the words as plain text rather than a dead button.
@@ -745,7 +752,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
   : FORM_BUTTON[page] ? !mayHead ? undefined : <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : page === "suppliers" && headMay.can(HEAD_RIGHT[page]) === true ? (lang === "fr" ? "Enregistrer, approuver et suivre les fournisseurs" : "Register, approve and monitor suppliers") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : page === "suppliers" && headMay.can(HEAD_RIGHT[page]) === true ? (lang === "fr" ? "Enregistrer, approuver et suivre les fournisseurs" : "Register, approve and monitor suppliers") : spec.sub) || undefined} actions={page === "stock-ledger" ? <><FinancePostingButton lang={lang} inHead/>{headPrint}</> : headPrint ? <>{actionButtons}{headPrint}</> : actionButtons}/>
   {saved && !formOpen && <p className={css.line} role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {page === "cold-chain" && data.state === "ok" && <ColdChainChart rows={rows} lang={lang}/>}
@@ -795,7 +802,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    {page === "disposal" && <DisposalActions key={str(sel.disposalId)} row={sel} lang={lang} onDone={status => { if (status) setSel(o => o && {...o, status}); setTick(t => t + 1); }}/>}
    {page === "ward-par-levels" && str(sel.parId) && <><CupboardAction parId={str(sel.parId)} lang={lang} onDone={() => setTick(t => t + 1)}/>
     {(num(sel.toTopUp) ?? 0) > 0 && <TopUpRequestAction row={sel} lang={lang}/>}</>}
-   {page === "transfers" && str(sel.state) === "IN_TRANSIT" && str(sel.transferId) && <ReceiveTransferAction transferId={str(sel.transferId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "transfers" && str(sel.state) === "IN_TRANSIT" && str(sel.transferId) && <ReceiveTransferAction key={str(sel.transferId)} sent={num(sel.quantity) ?? 0} from={str(sel.fromBin)} transferId={str(sel.transferId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "supplier-returns" && str(sel.creditState) === "EXPECTED" && str(sel.returnId) && <CreditAction returnId={str(sel.returnId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "items" && str(sel.itemId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/items/" + str(sel.itemId) + "/stock-card"}>{lang === "fr" ? "Fiche de stock" : "Stock card"}<ArrowRight aria-hidden="true"/></Link></p>}
    {page === "transfers" && str(sel.transferId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/transfers/" + str(sel.transferId) + "/print"}>{lang === "fr" ? "Bon de transfert (imprimer)" : "Transfer note (print)"}<ArrowRight aria-hidden="true"/></Link></p>}
@@ -899,6 +906,7 @@ function RestOfBatch({lot, lang}: {lot: string; lang: Lang}) {
   return () => { live = false; };
  }, [lot]);
  async function free() {
+  if (!await confirmEnding(lang, fr ? "Libérer le reste du lot" : "Free the rest of the batch", lot + " · " + str(hold!.heldQuantity) + (str(hold!.reason) ? " · " + str(hold!.reason) : ""), fr ? "La quantité bloquée retourne en rayon et peut de nouveau être servie." : "The held quantity goes back on the shelf and can be issued again.")) return;
   setBusy(true); setProblem(null);
   try { await post(OFFICE + "recalls/" + str(hold!.recallId) + "/close", {commandId: uuidV4()}); setFreed(true); }
   catch (e) { const code = e instanceof OperationsError ? e.message : "operations_unavailable";
@@ -1062,7 +1070,7 @@ function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => voi
    : <><Table caption={monthsTitle} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
      rows={periods.rows.map((r, i) => ({key: str(r.month) + i, cells: [<button key="m" type="button" className={css.link} aria-pressed={selMonth === str(r.month)} onClick={() => setSelMonth(str(r.month))}>{monthName(str(r.month))}</button>, pill(codeWord(r.state, lang), str(r.state) === "CLOSED" && str(r.signedBy) ? "ok" : str(r.state) === "CLOSED" ? "warn" : ""), who(r.closedBy), who(r.signedBy),
       noMonth && (str(r.state) === "OPEN" || !r.signedBy) ? <small key="n" className={css.sub}>{notYours}</small>
-      : str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()})}>{L.close}</button>
+      : str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void confirmEnding(lang, L.close, monthName(str(r.month)), lang === "fr" ? "Aucun bouton ne rouvre un mois clôturé." : "No button opens a closed month again.").then(yes => { if (yes) void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()}); })}>{L.close}</button>
        : !r.signedBy ? r.ownDecisionAllowed !== true && !!me && str(r.closedBy).toLowerCase() === me.toLowerCase() ? L.other : <button key="s" type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/sign", {month: str(r.month), commandId: uuidV4()})}>{r.ownDecisionAllowed === true ? L.signOwn : L.sign}</button> : "—"]}))}/>
     {selMonth && <div className={css.bar}><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void exportPeriod(selMonth)}>{L.exportCsv}</button></div>}
    </>}
@@ -1230,14 +1238,26 @@ function TopUpRequestAction({row, lang}: {row: Row; lang: Lang}) {
    : <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go()}>{lang === "fr" ? "Demander le complément" : "Request top-up"}</button>}</div>;
 }
 /** The receiving store confirms a transfer; until then the goods are in transit. */
-function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; lang: Lang; onDone: () => void}) {
+/** What arrived is counted; what did not arrive, or goods sent back, stand again in the place they left. */
+function ReceiveTransferAction({transferId, sent, from, lang, onDone}: {transferId: string; sent: number; from: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
+ const [came, setCame] = useState(String(sent)); const [why, setWhy] = useState(""); const fr = lang === "fr";
+ const count = /^\d+$/.test(came.trim()) ? Number(came.trim()) : NaN, whole = count === sent, reason = why.trim().length >= 5;
+ const send = async (step: "receive" | "return") => {
+  setBusy(true); setProblem(null);
+  try { await post(OFFICE + "transfers/" + transferId + "/" + step, {commandId: uuidV4(), note: why.trim() || null, ...(step === "receive" ? {quantity: count} : {})}); onDone(); }
+  catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
+ };
  return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={async () => {
-   setBusy(true); setProblem(null);
-   try { await post(OFFICE + "transfers/" + transferId + "/receive", {commandId: uuidV4()}); onDone(); }
-   catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
-  }}>{lang === "fr" ? "Confirmer la réception" : "Confirm receipt"}</button></div>;
+  <div className={css.bar}>
+   <label className={css.filter}>{fr ? `Quantité arrivée (envoyée : ${sent})` : `Quantity that arrived (sent: ${sent})`}<input className={css.select} inputMode="numeric" value={came} onChange={e => setCame(e.target.value)}/></label>
+   <label className={css.filter}>{fr ? "Motif (s’il en manque, ou pour renvoyer)" : "Reason (when some is missing, or to send back)"}<input className={css.select} value={why} maxLength={500} onChange={e => setWhy(e.target.value)}/></label>
+  </div>
+  {!whole && count > 0 && count < sent && <p className={css.line} role="status">{fr ? `Les ${sent - count} manquants reviennent dans le stock de ${from}, où ils sont recherchés ou passés en perte.` : `The ${sent - count} missing go back to the stock of ${from}, where they are found or written off.`}</p>}
+  <div className={css.bar}>
+   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy || !(count >= 1 && count <= sent) || (!whole && !reason)} onClick={() => void send("receive")}><PackageCheck aria-hidden="true"/>{fr ? "Confirmer la réception" : "Confirm receipt"}</button>
+   <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy || !reason} onClick={() => void send("return")}><Undo2 aria-hidden="true"/>{fr ? `Tout renvoyer à ${from}` : `Send all back to ${from}`}</button>
+  </div></div>;
 }
 /** Records the supplier's credit note for returned goods. */
 function CreditAction({returnId, lang, onDone}: {returnId: string; lang: Lang; onDone: () => void}) {
@@ -1272,7 +1292,8 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  useEffect(() => {
   void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
-  void readRows(BUY + "orders?limit=100").then(r => { const waiting = r.state === "ok" ? r.rows.filter(isOpenOrder) : []; if (r.state === "ok") setOrders(waiting); setGaps({"open-orders": r.state !== "ok" ? "failed" : waiting.length ? undefined : "empty"}); });
+  void readRows(BUY + "orders?limit=100").then(r => { // A closed order with refused goods still waits for their replacement.
+   const waiting = r.state === "ok" ? [...r.rows.filter(isOpenOrder), ...r.rows.filter(x => !isOpenOrder(x) && (num(x.replacementLeft) ?? 0) > 0)] : []; if (r.state === "ok") setOrders(waiting); setGaps({"open-orders": r.state !== "ok" ? "failed" : waiting.length ? undefined : "empty"}); });
  }, []);
  const me = useCurrentStaff(), directory = useStaffDirectory(); const [rules, setRules] = useState<{key?: string; value?: unknown}[] | null>(null); const [people, setPeople] = useState<Row[] | "failed" | null>(null);
  // Short-dated goods need a reason, and who accepts them is a setting: the hospital's limits, its rule and the people who may be named.
@@ -1578,7 +1599,7 @@ function RecallsPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
       <label className={css.filter}>{L.decision}<input className={css.select} value={decisions[str(r.recallId)] ?? ""} onChange={e => setDecisions(o => ({...o, [str(r.recallId)]: e.target.value}))}/></label>
       <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!(decisions[str(r.recallId)] ?? "").trim()} onClick={() => void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/excursion-decision", {decision: (decisions[str(r.recallId)] ?? "").trim(), commandId: uuidV4()}); })}>{L.decide}</button></>}
      {mine(r) ? <p className={css.line}>{str(r.kind) === "EXCURSION" ? (fr ? "Vous avez bloqué ce lot : une autre personne décide et le clôture." : "You held this batch: another person decides and closes it.") : fr ? "Vous avez ouvert ce dossier : une autre personne le clôture." : "You opened this record: another person closes it."}</p>
-      : <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/close", {commandId: uuidV4()}); })}>{L.close}</button>}
+      : <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void confirmEnding(lang, L.close, str(r.lot) + (str(r.reason) ? " · " + str(r.reason) : ""), fr ? "La quantité bloquée retourne en rayon et peut de nouveau être servie." : "The held quantity goes back on the shelf and can be issued again.").then(yes => { if (yes) void act(async () => { await post(OFFICE + "recalls/" + str(r.recallId) + "/close", {commandId: uuidV4()}); }); })}>{L.close}</button>}
      <Link className={cx("button-secondary", css.rowBtn)} href={"/workforce/stores/recall-and-quarantine/" + str(r.recallId) + "/print"}><Printer aria-hidden="true"/>{L.print}</Link>
     </div>}
    </div>)}

@@ -11,7 +11,8 @@ import {itemsRead,itemState,type Item} from "./facility-reads";
 
 const changeCode=(v:{what?:unknown;at?:unknown})=>"change-"+s(v.at)+"-"+codeFrom(v.what).slice(0,40);
 
-export const PUBLICATIONS:Binding={
+/* Roll back opens the change on the page below, where it is withdrawn or the earlier version is put in force again. */
+export const PUBLICATIONS:Binding={working:["rollback"],
  read:async()=>{const r=await itemsRead();return r.ok?{ok:true,items:r.items}:r;},
  map:(r,ctx)=>{const i=r as unknown as Item;const f=i.fields||{};const t=titleIn(plain(f.title),ctx.lang)||word(ctx.lang,i.recordType);
   remember(i.id,{status:i.status,recordType:i.recordType,version:i.version,key:s(f.serviceCode||f.locationRef),fields:f});

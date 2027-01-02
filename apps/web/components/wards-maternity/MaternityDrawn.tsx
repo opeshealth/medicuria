@@ -47,7 +47,7 @@ import {Card,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,tileGridClass} from ".
 import {FormDialog,Kv,pick} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {maternityForm,type MaternityFormKey} from "./maternity-forms";
-import {cardBody,cardLine,cardProblem} from "../../lib/maternity/antenatal-card";
+import {cardBody,cardLine,cardProblem,cardPrompts} from "../../lib/maternity/antenatal-card";
 import {maternity,readRefusal,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type Page,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
@@ -99,7 +99,7 @@ const T={
 } as const;
 
 type WardRow={wardId:string;ward:string;name?:string;specialty?:string;wardNumber?:string;floor?:string;wing?:string;roundingHours?:number|null};
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null;waitsForCleaning?:boolean};
 type MatWard={ward:WardRow;beds:BedRow[]};
 type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
 /** The reads under one open record. A failed one is said on its card: an empty list would read as "nothing was done". */
@@ -210,8 +210,10 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(labourNow.current===labour)setReadings(r.data.items??[]);else return;
   mark(undefined,"readings");
  },[mark]);
+ // The beds too: one taken meanwhile is no longer offered. A timed read without an answer keeps the beds already shown.
+ const bedsAgain=useRef<()=>Promise<void>|null>(()=>null);
  // The labour ward and the births change under many hands: read again on the common beat, never under an open form.
- useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null]);},mayMat);
+ useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null,bedsAgain.current()]);},mayMat);
 
  const loadAnc=useCallback(async()=>{
   if(!mayRead("specialty")){setAncPhase("denied");return;}
@@ -220,15 +222,17 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(r.ok){setEpisodes(Array.isArray(r.data)?r.data:[]);setAncPhase("ready");return;}
   setAncPhase(r.status===401?stayOpen("ready","unauth"):r.status===403?"denied":r.status===503&&r.error==="module_not_authorized"?"dark":"unavailable");
  },[]);
- const loadBeds=useCallback(async(lang:"en"|"fr")=>{
-  setBedsFailed(false);setBedsDenied(false);
+ const loadBeds=useCallback(async(lang:"en"|"fr",quiet=false)=>{
+  if(!quiet){setBedsFailed(false);setBedsDenied(false);}
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
-  if(!occ.ok){setBedsFailed(true);setBedsDenied(occ.status===403);setMatWards([]);return;}
+  if(!occ.ok){if(quiet&&occ.status!==401&&occ.status!==403)return;setBedsFailed(true);setBedsDenied(occ.status===403);setMatWards([]);return;}
   const mats=(occ.data.wards??[]).filter(w=>resolveWardInfo(w,lang).specialty==="MATERNITY");
   const boards=await readBoards(mats.map(w=>w.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
-  if(boards.some(b=>b===null))setBedsFailed(true);
+  if(quiet&&boards.some(b=>b===null))return;
+  setBedsFailed(boards.some(b=>b===null));setBedsDenied(false);
   setMatWards(mats.map((w,i)=>({ward:w,beds:boards[i]??[]})));
  },[]);
+ bedsAgain.current=()=>loadBeds(locale,true);
  useEffect(()=>{void loadAnc();},[loadAnc]);
  useEffect(()=>{void loadBeds(locale);},[loadBeds,locale]);
  useEffect(()=>{void loadMat(locale);},[loadMat,locale]);
@@ -324,7 +328,7 @@ const w=(s:string)=>w14(locale,s);
   const localDate=(iso:string)=>facilityDayOf(iso)??"",localTime=(iso:string)=>facilityClock(iso);
   const instantOf=(day:string,clock:string)=>facilityInstant(day,clock)??new Date(day+"T"+clock).toISOString();
   /** The beds a woman in labour can be given on this page: in service, free and clean, or already held by a woman of the pregnancy list. */
-  const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):(b.meta?.evs??"CLEAN")==="CLEAN"))
+  const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):!(b.waitsForCleaning??((b.meta?.evs??"CLEAN")!=="CLEAN"))))
    .map(b=>({key:b.bedId,wardId:m.ward.wardId,label:(((matWards??[]).length>1?(m.ward.ward+" "):"")+b.bed).slice(0,40),patientId:b.patientId})));
   const sel=(name:string,label:string,opts:[string,string][]):FieldSpec=>({name,label,type:"select",required:true,options:opts,
    // The row that was pressed, else the only possible answer, is chosen already; the list stays to change it.
@@ -491,7 +495,7 @@ const w=(s:string)=>w14(locale,s);
    const midwife={label:why("Midwife","Sage-femme")},sexOf=(b:Birth)=>w(b.babySex==="F"?"Female":"Male"),facts=(rows:[string,Cell][])=>({type:"facts" as const,rows});
    if(doc==="anc"&&ancPreg)return printNurse({title,subject:[[w("Woman"),{text:matWho(ancPreg.patientId),strong:true}],["G / P",ancPreg.gravida+" / "+ancPreg.para]],signs:[midwife],
     sections:[facts([[w("Due date"),ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded],[w("Blood group"),groupOf(ancPreg).text],[w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):null],[w("Risk"),ancPreg.risk]]),
-     paperTable([w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note")],visits.map(x=>[showTime(x.visitedAt),x.gestationWeeks,x.bloodPressure,x.weightKg,x.fundalHeightCm,x.fetalHeartRate,cardLine(x,locale),x.note]),why("Visits","Consultations"))]},locale);
+     paperTable([w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note")],visits.map(x=>[showTime(x.visitedAt),x.gestationWeeks,x.bloodPressure,x.weightKg,x.fundalHeightCm,x.fetalHeartRate,[cardLine(x,locale),...cardPrompts(x,locale)].filter(Boolean).join(" · "),x.note]),why("Visits","Consultations"))]},locale);
    if(doc==="parto"&&labourSelected){const inOrder=[...readings].sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt));
     return printNurse({title,subject:[[w("Woman"),{text:matWho(labourSelected.patientId),strong:true}],[w("Bed"),labourSelected.bed]],signs:[midwife],
      sections:[facts([[w("Since"),showTime(labourSelected.startedAt)],[w("Membranes"),stateLabel(labourSelected.membranes,locale)]]),
@@ -582,6 +586,7 @@ const w=(s:string)=>w14(locale,s);
     {savedNote}
     {ancHigh&&ancPreg&&<CriticalAlerts label={checkVisit}><CriticalAlert id={"visit-"+ancPreg.pregnancyId} title={checkVisit}
      detail={matWho(ancPreg.patientId)+(lastVisit?" · "+showTime(lastVisit.visitedAt)+" · "+readingWords(lastVisit.fetalHeartRate,lastVisit.bloodPressure):"")}/></CriticalAlerts>}
+    {ancPreg&&!ancPreg.delivered&&!ancPreg.closedAt&&lastVisit&&cardPrompts(lastVisit,locale).map(p=><p key={p} role="note" data-visit-prompt=""><TriangleAlert className="icon-md" aria-hidden="true"/> {p} ({showTime(lastVisit.visitedAt)}, {cardLine(lastVisit,locale)})</p>)}
     <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:notInList?undefined:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,ReactNode][]:[]),
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),groupCell(ancPreg)],
@@ -593,7 +598,7 @@ const w=(s:string)=>w14(locale,s);
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{ancPreg&&!ancPreg.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),why("Tests and prevention","Examens et prévention"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
-      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),cardLine(x,locale)||"—",x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
+      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),<span key="c">{cardLine(x,locale)||"—"}{cardPrompts(x,locale).map(p=><span key={p} style={{display:"block"}}><span className="pill warn">{p}</span></span>)}</span>,x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
      {!reads.visits&&visits.length===0&&!notInList&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>
@@ -646,7 +651,7 @@ const w=(s:string)=>w14(locale,s);
        return <div key={m.ward.wardId}><h3>{info.Icon&&<info.Icon aria-hidden="true"/>}{m.ward.name||m.ward.ward}</h3>
         {m.beds.length===0?<Empty>{t.noBeds}</Empty>:<div className="tiles">{m.beds.map(b=>{const occ=!!b.assignmentId;
          return <div key={b.bedId} className={cx("tile",b.status==="OUT_OF_SERVICE"&&"od")} data-kind={occ?"occupied":"free"}><BedDouble aria-hidden="true"/><b>{t.bed} {b.bed}</b>
-          <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
+          <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):b.waitsForCleaning?why("Free, still to clean","Libre, à nettoyer"):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
           {occ&&<small>{bedWho(b.patientId)}</small>}</div>;})}</div>}</div>;})}</>}
     </Card>
    </>}

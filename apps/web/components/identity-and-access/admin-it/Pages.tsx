@@ -31,6 +31,7 @@ import {FieldHelp} from "../../facility-configuration/Explain";
 import {RegisterReport,rowInPeriod,useOfficePeriod} from "../../office-reports/OfficeReports";
 import {OW} from "../../office-reports/words";
 import css from "./admin-it.module.css";
+import {DateInput} from "../../ui/DateInput";
 
 /** My work: only what this person can really do, for every part of the job (`profile`), and the way to each record. `job` is the job's own title; without it the drawing's words stand. */
 export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null;profile?:string|null;job?:readonly [string,string]|null}){
@@ -283,7 +284,7 @@ export function SettingsPage({role,only,keyOf={}}:{role:RoleKey;only?:string;/**
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
       :r.type==="toggle"?<span className={cx("pill",css.off)}>{fr?"Pas encore disponible":"Not available yet"}</span>
       :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
-      :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} step={r.k==="off"?"any":undefined} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
+      :<div className="su-in"><DateInput type={r.type==="number"?"number":r.type==="time"?"time":"text"} step={r.k==="off"?"any":undefined} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
   </section>
   {stored&&(stored.log.length>0)&&<section className="cx-card su-log"><h2>{fr?"Historique des changements":"Changes to these settings"}</h2>

@@ -51,3 +51,24 @@ test("a decimal comma, as typed in French, is sent as a point; words are refused
  assert.equal(labSettingBody("REFERENCE_INTERVAL",{...range,lowerBound:"low"}),null);
  assert.equal(labSettingBody("REFERENCE_INTERVAL",{...range,lowerBound:"9",upperBound:"5"}),null,"lower above upper");
 });
+test("a critical limit says when its own value is critical, and only for a limit that is given",async()=>{
+ const {criticalText}=await import("./test-list.ts");
+ const k={testCode:"K",analyteCode:"K",unit:"mmol/L",lowerBound:"2.5",upperBound:"6.5",includesLower:"true",includesUpper:"true",sourceRef:"S"};
+ const body=labSettingBody("CRITICAL_LIMIT",k);
+ assert.deepEqual([body.includesLower,body.includesUpper],[true,true]);assert.equal(criticalText(body,"or"),"≤2.5 or ≥6.5");
+ assert.equal("includesLower" in labSettingBody("CRITICAL_LIMIT",{...k,lowerBound:""}),false);
+ assert.equal("includesUpper" in labSettingBody("REFERENCE_INTERVAL",k),false);
+ assert.equal(criticalText({lowerBound:"2.5",upperBound:"6.5"},"or"),"<2.5 or >6.5","limits from before keep their meaning");
+});
+test("every standard critical limit names a published source, has a limit, and no two lines of a test and unit overlap in age",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const file=JSON.parse(readFileSync(new URL("../../../../services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",import.meta.url),"utf8")),ids=new Set(file.sources.map(x=>x.id));
+ for(const s of file.sources){assert.match(s.url,/^https:\/\//);assert.match(s.year,/^20\d\d$/);assert.ok(s.sourceRef.length<=300);}
+ const bands=new Map();
+ for(const l of file.limits){
+  assert.ok(ids.has(l.source));assert.ok(l.lower||l.upper);assert.ok(!l.includesLower||l.lower);assert.ok(!l.includesUpper||l.upper);
+  if(l.lower&&l.upper)assert.ok(Number(l.lower)<Number(l.upper));
+  const key=l.analytes[0],from=l.ageFromDays??0,to=l.ageToDays??55000;assert.ok(from<=to);
+  for(const u of l.units)for(const a of l.analytes){const k=a+"|"+u;for(const [f,t] of bands.get(k)??[])assert.ok(to<f||from>t,key+" "+u);bands.set(k,[...(bands.get(k)??[]),[from,to]]);}
+ }
+});

@@ -28,6 +28,7 @@ import {bff,csrfHeader} from "../../../lib/clinical-bff";
 import {medicationCall} from "../../../lib/medication/client";
 import {listIncidents} from "../../../lib/nursing/incidents";
 import {NurseSheetButton,printNurseList} from "../../nursing/NursePrintSheet";
+import {PrintRowsButton,searchedFor} from "../../drawn-support/PrintRowsButton";
 import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalEntry} from "../../../lib/observations/bedside-capture";
 import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {heldWords} from "../../../lib/observations/vital-set.mjs";
@@ -80,6 +81,7 @@ import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans,useStayReasons} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
+import {impossible} from "../../../lib/triage-vitals.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {ReportChart} from "../../reports/ReportParts";
 import {dayWord} from "../../reports/report-model";
@@ -1219,7 +1221,12 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     <p className="g" role="status" aria-live="polite" data-nurse-team-said="">{teamSaid}</p>
     <div id="nurse-team-panel" role="tabpanel" aria-labelledby={"nurse-team-"+teamTab}>
      <MoreCard icon={Users} title={teamTab==="on"?w.onDutyNow:teamTab==="week"?weekTitle():teamTab==="all"?w.allStaff:h.mySwaps} id="nurse-team-list" data-nurse-team=""
-      actions={teamTab==="week"&&weekStaff.length?<NurseSheetButton label={h.printRoster} make={rosterPaper} lang={lang} doc="nurse-week-roster" documentRef={"nurse-week-roster-"+week[0]}/>:undefined}>{panel}</MoreCard>
+      actions={teamTab==="week"&&weekStaff.length?<NurseSheetButton label={h.printRoster} make={rosterPaper} lang={lang} doc="nurse-week-roster" documentRef={"nurse-week-roster-"+week[0]}/>
+       :teamTab==="on"||teamTab==="all"?<PrintRowsButton lang={lang} disabled={!(teamTab==="on"?onShown:staffShown).length} make={()=>{
+        const phoneText=(x:unknown)=>(x as {phone?:string})?.phone??(x as {workPhone?:string})?.workPhone??null;
+        return {title:teamTab==="on"?w.onDutyNow:w.allStaff,filters:[searchedFor(teamQuery,lang)],cols:[w.staff,w.area,w.shiftToday,w.phone],
+         rows:teamTab==="on"?onShown.map(x=>[{text:nameOfShift(x),strong:true,note:jobOf(personOf(x)?.role)||x.staffNumber||null},areaWords(x),shiftWords(x),phoneText(personOf(x))])
+          :staffShown.map(x=>[{text:x.displayName,strong:true,note:jobOf(x.role)||null},departmentName(x.department,lang)||null,todayShifts(x.id)||null,phoneText(x)])};}}/>:undefined}>{panel}</MoreCard>
     </div>
     <ChartGrid data-nurse-team-charts=""><ChartCard title={w.byArea}>{staffState?<p className="g">{staffState.message}</p>:<Ring rows={areaRows} label={w.staffLabel} empty={w.noOnDuty}/>}</ChartCard></ChartGrid>
    </>;
@@ -1313,6 +1320,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   const body=page==="vitals"?<>
    {viewHead(HeartPulse,h.vitalsTitle,h.vitalsSub,id)}
    <section className="cx-card" aria-labelledby={id} data-nurse-vitals>
+    {!inpatientsState&&vitalsRows.length>0&&<div className="cx-row end"><PrintRowsButton lang={lang} disabled={!vitalsShown.length} make={()=>({title:h.vitalsTitle,filters:[wardName,vitalsChip!=="all"&&vitalsChips.find(c=>c.id===vitalsChip)?.label,searchedFor(vitalsQuery,lang)],cols:[t.patient,h.where,h.dueCol,h.state],
+     rows:vitalsShown.map(({r,late,done})=>[{text:nameOnly(r.patientId),strong:true,note:patientRef(r.patientId)||null},[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · "),clock(r.nextRoundDueAt??null),
+      done?{text:h.done,note:[showTime(done.at,{part:"time"}),done.readings].filter(Boolean).join(" · ")||null}:late?{text:h.overdue,tone:"urgent" as const}:r.nextRoundDueAt?h.dueNow:h.vitalsNoTime])})}/></div>}
     {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
     :!vitalsRows.length?<p className="g" role="status">{home.wards.length?h.vitalsNone:t.noWards}</p>
     :<><ListTools lang={lang} query={vitalsQuery} onQuery={setVitalsQuery} shown={vitalsShown.length} total={vitalsRows.length} chips={vitalsChips} chip={vitalsChip} onChip={setVitalsChip} label={h.vitalsTitle}/>
@@ -1386,6 +1396,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  <p className="g" role="status" aria-live="polite" data-nurse-row-task-said="">{taskSaid}</p>
  <section className="cx-card" aria-labelledby="nurse-inpatients-list" data-nurse-inpatients>
   <h2 id="nurse-inpatients-list" className="visually-hidden">{h.inpatientsTitle}</h2>
+  {!inpatientsState&&inRows.length>0&&<div className="cx-row end"><PrintRowsButton lang={lang} disabled={!inShown.length} make={()=>({title:h.inpatientsTitle,filters:[wardName,chipNow!=="all"&&inChips.find(c=>c.id===chipNow)?.label,searchedFor(inQuery,lang)],cols:[h.wardAndBed,t.patient,h.inFor,h.warningScore,h.doctorsOrders],
+   rows:inShown.map(r=>[[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · "),{text:nameOnly(r.patientId),strong:true,note:patientRef(r.patientId)||null},inFor(r)||null,
+    typeof r.lastNews2==="number"?scoreTone(r.lastNews2)==="urg"?{text:r.lastNews2+" · "+h.actNow,tone:"critical" as const}:r.lastNews2:h.noReadings,ordersFor(r)?.join("; ")||null])})}/></div>}
   {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
    :!inRows.length?<p className="g" role="status">{h.inpatientsEmpty}</p>
    :<><ListTools lang={lang} query={inQuery} onQuery={setInQuery} shown={inShown.length} total={inRows.length} chips={inChips} chip={chipNow} onChip={setInChip} label={h.inpatientsTitle}/>
@@ -2049,6 +2062,9 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   * meanwhile nothing is sent, and the nurse is asked to look at the chart first. */
  const saveToObservations=async()=>{
   if(!target||!complete||review||writing.current)return;
+  // The one rule of every vital-sign form (lib/triage-vitals.mjs): a value no living person can have is never sent.
+  if(([["respRate",rr],["spo2",spo2],["systolic",sbp],["heartRate",hr],["temperature",temp]] as const).some(([key,value])=>impossible(key,value))){
+   setSaveMsg({kind:"err",text:lang==="fr"?"Une de ces valeurs est impossible chez une personne vivante. Corrigez-la.":"No living person can have one of these values. Correct it."});return;}
   const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;

@@ -528,6 +528,33 @@ final class M14SurgeryPgTest {
   assertEquals(1L,e.count("m14_audit_events","action='THEATRE_REQUEST_CLOSED'"));
   assertEquals("capability_denied",code(()->links.withdrawRequest(theatre,cmd("source","MATERNITY","sourceRef",call))));
  }
+ /** At night nobody of theatre may be on shift: an emergency call and its withdrawal then reach everybody who holds the right, and only those on shift otherwise. */
+ @Test void anEmergencyCallReachesTheHoldersOfTheRightWhenNobodyIsOnShift(){
+  ready();var e=new Env();
+  var jdbc=new JdbcTemplate(shared);var json=JsonMapper.builder().build();var store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
+  List<UUID> told=new ArrayList<>();
+  var links=new M14WardLinkService(store,jdbc,new M14Service(store,jdbc,json,(by,module,command,person,title,body,locale)->{told.add(person);return UUID.randomUUID();}));
+  UUID nurse=UUID.randomUUID(),here=UUID.randomUUID(),away=UUID.randomUUID();Actor ward=e.a(e.p1,"m14:request");
+  e.roster(nurse,-1,1,"m14:intraop");e.roster(here,5,9,"m14:anaesthesia");e.roster(away,6,9,"m14:anaesthesia");
+  String call=UUID.randomUUID().toString();
+  links.request(ward,cmd("source","MATERNITY","sourceRef",call,"patientRef","ext-pt-1","reason","synthetic"));
+  assertEquals(Set.of(nurse,here,away),Set.copyOf(told));assertEquals(3,told.size(),"each person once");
+  told.clear();links.withdrawRequest(ward,cmd("source","MATERNITY","sourceRef",call));
+  assertEquals(Set.of(nurse,here,away),Set.copyOf(told));
+  told.clear();e.roster(here,-1,1,"m14:anaesthesia");
+  links.request(ward,cmd("source","EMERGENCY","sourceRef",UUID.randomUUID().toString(),"patientRef","ext-pt-1","reason","synthetic"));
+  assertEquals(Set.of(nurse,here),Set.copyOf(told),"somebody is on shift for each right");
+ }
+ /** An operation booked under a record that was merged later stays on the ward's page of the record that was kept. */
+ @Test @SuppressWarnings("unchecked") void theWardSeesAnOperationBookedUnderAMergedRecord(){
+  ready();var e=new Env();e.fullConfig();UUID old=UUID.randomUUID(),kept=UUID.randomUUID();
+  var jdbc=new JdbcTemplate(shared);var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
+  var links=new M14WardLinkService(store,jdbc,e.s);Actor ward=e.a(e.p1,"m14:read");
+  var booked=e.s.submitBooking(e.A(),cmd("patientRef",old.toString(),"procedureCode","PROC2","laterality","NOT_APPLICABLE","surgeonId",e.p3.toString(),"priority","ELECTIVE")).get("caseId");
+  assertEquals(List.of(),links.patientCases(ward,kept.toString()).get("items"));
+  admin().update("INSERT INTO medicuria_operations.patient_facts(event_id,cell_id,facility_id,patient_ref,kind,kept_ref,revision,received_by) VALUES(?,?,?,?,'MERGED',?,1,?)",UUID.randomUUID(),e.cell,e.fac,old,kept,UUID.randomUUID());
+  assertEquals(List.of(booked),((List<Map<String,Object>>)links.patientCases(ward,kept.toString()).get("items")).stream().map(c->c.get("caseId")).toList());
+ }
  /** The clinical service reads the newest change of each case, so it can tell the ward; a first booking is no change, and theatre staff have no use for it. */
  @Test @SuppressWarnings("unchecked") void movedAndCancelledOperationsAreListedForTheWard(){
   ready();var e=new Env();e.fullConfig();
@@ -535,14 +562,20 @@ final class M14SurgeryPgTest {
   var links=new M14WardLinkService(store,jdbc,e.s);Actor reader=e.a(UUID.randomUUID(),"m14:request");
   UUID id=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");Instant day=Instant.now().plus(1,ChronoUnit.DAYS);
   e.sched(id,"R1",day,1);
-  assertEquals(List.of(),links.wardChanges(reader).get("items"));
+  assertEquals(List.of(),links.wardChanges(reader,null).get("items"));
   e.sched(id,"R2",day,2);
-  var moved=((List<Map<String,Object>>)links.wardChanges(reader).get("items")).getFirst();
+  var moved=((List<Map<String,Object>>)links.wardChanges(reader,null).get("items")).getFirst();
   assertEquals("MOVED",moved.get("kind"));assertEquals("ext-pt-1",moved.get("patientRef"));assertEquals(e.p3.toString(),moved.get("surgeonId"));
   e.s.cancel(e.A(),id,cmd("reason","synthetic","expectedVersion",3));
-  var items=(List<Map<String,Object>>)links.wardChanges(reader).get("items");
+  var items=(List<Map<String,Object>>)links.wardChanges(reader,null).get("items");
   assertEquals(1,items.size(),"the newest change of the case only");assertEquals("CANCELLED",items.getFirst().get("kind"));assertNotEquals(moved.get("changeId"),items.getFirst().get("changeId"));
-  assertEquals("capability_denied",code(()->links.wardChanges(e.a(e.p2,"m14:read"))));
+  assertEquals(day.truncatedTo(ChronoUnit.MILLIS),Instant.parse(String.valueOf(items.getFirst().get("operationAt"))).truncatedTo(ChronoUnit.MILLIS),"the time it had");
+  // After an outage the reader asks from its last reading on; what was read before is not read again.
+  var answer=links.wardChanges(reader,Instant.now().minus(3,ChronoUnit.DAYS).toString());
+  assertEquals(1,((List<?>)answer.get("items")).size());assertEquals(false,answer.get("more"));
+  assertEquals(List.of(),links.wardChanges(reader,String.valueOf(answer.get("readThrough"))).get("items"));
+  assertEquals("invalid_since",code(()->links.wardChanges(reader,"yesterday")));
+  assertEquals("capability_denied",code(()->links.wardChanges(e.a(e.p2,"m14:read"),null)));
  }
  /** A stay ends with an operation still booked: it is listed, theatre is asked once, and only a holder of m14:cancel takes it off the list. */
  @Test @SuppressWarnings("unchecked") void aStayThatEndsAsksTheatreToCancelAndCancelsNothingItself(){
@@ -623,6 +656,16 @@ final class M14SurgeryPgTest {
   assertEquals("capability_denied",code(()->e.s.closeCase(e.a(e.p2,"m14:read","m14:recovery"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic","expectedVersion",v))));
   assertEquals("COMPLETED",e.s.closeCase(e.a(e.p3,"m14:perform"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic, ventilated","expectedVersion",v)).get("state"));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_case_closures SET note='changed' WHERE case_id=?",icu));
+  // V1990: a wrong line of the medicines given is still corrected, once; a new medicine is not added when the operation is over.
+  var jdbc=new JdbcTemplate(shared);var periop=new M14PeriopService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime"),jdbc,e.s);
+  var g=new Env();g.fullConfig();UUID done=g.toRecovery();var gives=g.a(g.p2,"m14:read","m14:anaesthesia");String at=java.time.Instant.now().minusSeconds(60).toString();
+  var line=periop.recordMedication(gives,done,cmd("kind","FLUID","name","Synthetic fluid","dose","500 mL","route","IV","givenAt",at,"givenBy",g.p2.toString()));
+  g.s.closeCase(g.a(g.p3,"m14:perform"),done,cmd("outcome","INTENSIVE_CARE","note","synthetic, ventilated","expectedVersion",g.version(done)));
+  assertEquals("m14_periop_wrong_case_state",code(()->periop.recordMedication(gives,done,cmd("kind","FLUID","name","Another fluid","dose","500 mL","route","IV","givenAt",at,"givenBy",g.p2.toString()))));
+  java.util.function.Supplier<Map<String,Object>> right=()->cmd("kind","FLUID","name","Synthetic fluid","dose","250 mL","route","IV","givenAt",at,"givenBy",g.p2.toString(),"correctsId",line.get("entryId"),"correctionReason","synthetic wrong volume");
+  periop.recordMedication(gives,done,right.get());
+  assertEquals("m14_periop_already_corrected",code(()->periop.recordMedication(gives,done,right.get())));
+  assertEquals(2,((java.util.List<?>)periop.medications(gives,done).get("items")).size());
   var f=new Env();f.fullConfig();
   UUID table=f.toPreOp();f.check(table,"TIME_OUT","TO1");f.teamAndFirstCount(table);
   f.s.startProcedure(f.A(),table,cmd("expectedVersion",3));

@@ -8,24 +8,25 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import * as renewal from "../apps/web/lib/session-renewal.mjs";
 import {createKeeper,nextLook,oneAtATime,sessionNotice} from "../apps/web/components/app-shell/session-keeper.mjs";
+import * as resting from "../apps/web/lib/app-shell/resting-session.mjs";
 import {workspaceScopeKey} from "../apps/web/lib/app-shell/scope-key.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=p=>readFileSync(path.join(root,p),"utf8");
 const ts=createRequire(path.join(root,"apps/web/package.json"))("typescript");
-const TOKEN="__Host-synq_ops_access",CSRF="__Host-synq_ops_csrf",HELD="__Secure-medicuria_screen_lock",MARKER="medicuria_screen_locked",LOCK="/api/operations/auth/screen-lock";
+const TOKEN="__Host-synq_ops_access",CSRF="__Host-synq_ops_csrf",HELD="__Secure-medicuria_screen_lock",REST="__Secure-medicuria_resting",MARKER="medicuria_screen_locked",LOCK="/api/operations/auth/screen-lock";
 const now=()=>Math.floor(Date.now()/1000);
 const reply=(status,body)=>({status,ok:status===200,json:async()=>body});
 
 /** Loads a route with small stand-ins; tokens are names of claims in `known`. */
-function route(file,{known,answer,ended=[],channel=null,issuer=true}){
+function route(file,{known,answer,ended=[],channel=null,issuer=true,refused=false}){
  const js=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  class Reply{constructor(body,status){this.body=body;this.status=status;this.set={};this.cookies={set:(name,value,options)=>{this.set[name]={value,...options};}};}
   static json(body,init={}){return new Reply(body,init.status??200);} static redirect(to,status){return new Reply(String(to),status);}}
  const calls=[],mod={exports:{}};
  const ops={OPS_COOKIE:{token:TOKEN,csrf:CSRF,state:"s",verifier:"v",reviewer:"r",demoRole:"d"},opsConfig:()=>({issuer:"i",clientId:"web",clientSecret:"secret"}),opsCheckOrigin:()=>true,opsCheckCsrf:()=>true,
   opsCookieOptions:(extra={})=>({httpOnly:true,path:"/",sameSite:"lax",...extra}),opsDiscovery:async()=>{if(!issuer)throw new Error("unreachable");return {token_endpoint:"https://issuer.test/token"};}};
- const clear=response=>{response.cookies.set(HELD,"",{maxAge:0});response.cookies.set(MARKER,"",{maxAge:0});};
+ const clear=response=>{response.cookies.set(HELD,"",{maxAge:0});response.cookies.set(MARKER,"",{maxAge:0});response.cookies.set(REST,"",{maxAge:0});};
  new Function("require","module","exports",js)(name=>{
   if(name==="next/server")return {NextResponse:Reply};
   if(name.endsWith("operations-auth"))return ops;
@@ -35,6 +36,9 @@ function route(file,{known,answer,ended=[],channel=null,issuer=true}){
   if(name.endsWith("scope-key.mjs"))return {sessionTag:(sub,at)=>sub+":"+(at??"")};
   if(name.endsWith("return-page.mjs"))return {clearReturnPage:response=>{for(const n of ["return","person"])response.cookies.set(n,"",{maxAge:0});}};
   if(name.endsWith("session-renewal.mjs"))return {...renewal,signinChannel:()=>channel,reportSignOut:async claims=>{ended.push(claims?.sid??null);return true;},renewToken:async token=>{calls.push(token);return answer;}};
+  if(name.endsWith("resting-session.mjs"))return resting;
+  if(name.endsWith("resume-session"))return {resumeSession:request=>resting.resume(request.cookies.get(REST)?.value,{refused:async()=>refused,
+   renew:async token=>{if(!issuer)throw new Error("unreachable");calls.push(token);return answer;},verify:async token=>known[token]&&known[token].exp>now()?known[token]:null})};
   throw new Error("unexpected "+name);
  },mod,mod.exports);
  const ask=(cookies,body)=>mod.exports.POST({cookies:{get:name=>name in cookies?{value:cookies[name]}:undefined},json:async()=>body});
@@ -78,6 +82,48 @@ test("a refused account loses the session at once; no answer changes nothing",as
  assert.deepEqual([away.body.state,away.body.person],["waiting","person-a"],"the issuer cannot be reached: the answer still names the person, so their other tabs open");assert.deepEqual(away.set,{});
  const gone=await route(LOCK_FILE,{known:{old:session(-1)},answer:{state:"renewed",token:"old"}}).ask({[TOKEN]:"old",[CSRF]:"f"},{action:"renew"});
  assert.equal(gone.body.state,"ended","a session that has run out is never revived");
+});
+
+/** A token as it lies in the browser: only its middle part is read there, and nothing is opened with it. */
+const slept=(more={})=>"h."+Buffer.from(JSON.stringify(session(-3000,more))).toString("base64url")+".s";
+
+test("after the device slept the sign-in goes on with a new short token; only the issuer says so, for the same person and sign-in",async()=>{
+ const token=slept(),known={next:session(900,{session_end:now()+7200})};
+ const {ask,calls}=route(LOCK_FILE,{known,answer:{state:"renewed",token:"next"}});
+ const res=await ask({[REST]:token,[CSRF]:"form-token"},{action:"renew"});
+ assert.deepEqual(calls,[token]);assert.equal(res.body.state,"active");assert.equal(res.body.resumed,true);assert.equal(res.body.person,"person-a");
+ assert.equal(res.set[TOKEN].value,"next");assert.ok(res.set[TOKEN].maxAge<=900,"the session cookie stays short");
+ assert.equal(res.set[REST].value,"next");assert.equal(res.set[REST].path,"/api/operations/auth","no page and no proxy receives it");assert.ok(res.set[REST].httpOnly&&res.set[REST].sameSite==="strict"&&res.set[REST].maxAge>7100&&res.set[REST].maxAge<=7200);
+ assert.equal(res.set[CSRF].value,"form-token");assert.ok(res.set[CSRF].maxAge>7100);
+ for(const other of [{sub:"person-b"},{sid:"another-sign-in-2"}]){
+  const wrong=await route(LOCK_FILE,{known:{next:session(900,other)},answer:{state:"renewed",token:"next"}}).ask({[REST]:token,[CSRF]:"f"},{action:"renew"});
+  assert.equal(wrong.body.state,"waiting");assert.deepEqual(wrong.set,{});}
+ const late=await route(LOCK_FILE,{known,answer:{state:"ended"}}).ask({[REST]:token,[CSRF]:"f"},{action:"renew"});
+ assert.equal(late.body.state,"ended");assert.equal(late.set[REST].maxAge,0);assert.equal(late.set[TOKEN],undefined);
+ const away=await route(LOCK_FILE,{known,issuer:false}).ask({[REST]:token,[CSRF]:"f"},{action:"renew"});
+ assert.equal(away.body.state,"waiting");assert.deepEqual(away.set,{},"no answer changes nothing");
+});
+
+test("a resting sign-in is never a way around the lock or a sign-out",async()=>{
+ const token=slept(),known={old:session(500),next:session(900)},answer={state:"renewed",token:"next"};
+ const gone=route(LOCK_FILE,{known,answer,refused:true}),no=await gone.ask({[REST]:token,[CSRF]:"f"},{action:"renew"});
+ assert.equal(no.body.state,"ended");assert.deepEqual(gone.calls,[],"locked or signed out elsewhere: the issuer is not even asked");
+ const behind=route(LOCK_FILE,{known,answer}),held=await behind.ask({[REST]:token,[MARKER]:"1",[CSRF]:"f"},{action:"renew"});
+ assert.equal(held.body.state,"ended");assert.deepEqual(behind.calls,[]);
+ const env={MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"http://signin.test",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"x".repeat(32)},channel=renewal.signinChannel(env);
+ const lock=await route(LOCK_FILE,{known,answer,channel}).ask({[TOKEN]:"old",[REST]:token,[CSRF]:"f"},{action:"lock"});
+ assert.equal(lock.set[REST].maxAge,0,"the lock leaves no resting copy");
+ const woke=await route(LOCK_FILE,{known,answer,channel}).ask({[REST]:token,[CSRF]:"f"},{action:"lock"});
+ assert.equal(woke.body.locked,true);assert.equal(woke.set[HELD].value,"next");assert.equal(woke.set[REST].maxAge,0);renewal.markUnlocked(session(1));
+ const out=route("apps/web/app/api/operations/auth/logout/route.ts",{known,answer}),bye=await out.ask({[REST]:token,[CSRF]:"f"},{});
+ assert.deepEqual(out.ended,["sign-in-one-0001"],"signing out after a rest ends it for good");assert.equal(bye.set[REST].maxAge,0);
+});
+
+test("only a staff page of this site is opened after a rest",()=>{
+ for(const ok of ["/workforce","/workforce/billing/billing-account?tab=prices","/platform/x"])assert.equal(resting.resumeTarget(ok),ok);
+ for(const bad of [null,"","/login","//evil.test/workforce","https://evil.test/workforce","/workforce//evil.test","/workforce\\evil","/workforcex","/api/x"])assert.equal(resting.resumeTarget(bad),null,String(bad));
+ const proxy=read("apps/web/proxy.ts");assert.match(proxy,/next-router-prefetch/,"a page fetched ahead is no use of the screen");
+ assert.ok(proxy.indexOf('LOCKED_MARKER)?.value==="1"')<proxy.indexOf("new URL(RESUME_ROUTE"),"the lock comes first");
 });
 
 test("a renewal never changes the person or the sign-in",async()=>{

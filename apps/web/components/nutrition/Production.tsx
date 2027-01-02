@@ -15,6 +15,7 @@ import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {Check,CookingPot,Play,Plus,Printer,Repeat,ShieldCheck,X} from "lucide-react";
 import {facilityInputToIso,FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
+import {confirmEnding} from "../ui/confirm-ending";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
 const today=()=>facilityToday();
@@ -146,7 +147,7 @@ function Inner(){
      <ActionButton icon={Play} label={t("pr.release")} need={M26.planRelease} onClick={()=>void step("release")} reason={need(["DRAFT"])} busy={busy}/>
      <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" need={M26.prepRecord} onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
      <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" need={M26.dispatchApprove} onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
-     <ActionButton icon={X} label={t("pr.cancel")} tone="danger" need={M26.planManage} onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
+     <ActionButton icon={X} label={t("pr.cancel")} tone="danger" need={M26.planManage} onClick={()=>void confirmEnding(lang,t("pr.cancel"),b.wardCode+" · "+enumLabel(lang,"meal",b.mealType)+" · "+b.mealDate,lang==="fr"?"Ces repas ne seront ni préparés ni envoyés aux services.":"These meals will be neither prepared nor sent to the wards.").then(yes=>{if(yes)void step("cancel");})} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-haspopup="dialog" onClick={()=>printKitchenSheet(b)}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
     </div>
     {b.status==="PREPARED"&&<p className={styles.actionNote}>{t("pr.independent")}</p>}

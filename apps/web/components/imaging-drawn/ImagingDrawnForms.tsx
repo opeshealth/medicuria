@@ -29,7 +29,8 @@ import {formatMinor as amountWords} from "../../lib/billing-and-cashier/format";
 import {currencyNameNow,takeBillingSettings} from "../../lib/currency-words";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
-import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
+import {useImagingSettings} from "../../lib/imaging/department-settings";
+import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers,type ScanFacts} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import {EXAM_TYPES,modalityWord,type ImagingText} from "./imaging-drawn-text";
 import {MoreDetails} from "../lab/MoreDetails";
@@ -153,8 +154,8 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
  </form>;
 }
 /** The safety questions, asked again when the patient is here. "Ask the radiologist" holds the patient: nobody scans before the answer. */
-export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,onDone}:{requestId:string;patientId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
- const known=usePatientAllergyStatus(patientId,lang),[medicines,setMedicines]=useState("");
+export function SafetyQuestionsForm({requestId,patientId,scan,expectedVersion,lang,t,onDone}:{requestId:string;patientId:string;/** The kind of scan, and why the doctor let it go ahead. */scan?:ScanFacts;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
+ const known=usePatientAllergyStatus(patientId,lang),{mriImplantNoteRequired}=useImagingSettings(),[medicines,setMedicines]=useState("");
  const post=useImagingPost(),[a,setA]=useState<SafetyAnswers>(NO_ANSWERS),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const fr=lang==="fr",no=["No",fr?"Non":"No"],yes=["Yes",fr?"Oui":"Yes"];
  const questions:[Exclude<keyof SafetyAnswers,"note">,string,string[][]][]=[
@@ -167,8 +168,8 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   ["goAhead",fr?"L’examen peut-il se faire ?":"Can the examination go ahead?",[["YES",fr?"Oui":"Yes"],["ASK",fr?"Demander au radiologue":"Ask the radiologist"]]]];
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
-  const body=arrivalAnswers(a,expectedVersion);
-  if(!body){setNotice({kind:"err",text:fr?"Répondez à chaque question. En cas d’allergie, écrivez pourquoi c’est sans danger ou demandez au radiologue.":"Answer every question. With an allergy, write why it is safe or ask the radiologist."});return;}
+  const body=arrivalAnswers(a,expectedVersion,{...scan,implantNote:mriImplantNoteRequired});
+  if(!body){setNotice({kind:"err",text:fr?"Répondez à chaque question. En cas d’allergie, de grossesse possible ou d’implant pour une IRM, écrivez pourquoi l’examen peut se faire ou demandez au radiologue.":"Answer every question. With an allergy, a possible pregnancy or an implant for an MRI, write why the examination may go ahead or ask the radiologist."});return;}
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/arrival-screening",body);
   setBusy(false);
@@ -185,7 +186,7 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   {questions.map(([k,label,options])=><Field key={k} label={label}><select className={fcss.input} value={a[k]} onChange={e=>setA({...a,[k]:e.target.value})} required>
    <option value="">{fr?"Choisir":"Choose"}</option>{options.map(([v,w])=><option key={v} value={v}>{w}</option>)}</select></Field>)}
   {a.drugs==="Yes"&&<Field label={fr?"À quel médicament ?":"Which medicine?"} hint={fr?"Séparez plusieurs noms par une virgule. Ils vont dans le dossier d’allergies.":"Separate several names with a comma. They go to the allergy record."}><input className={fcss.input} value={medicines} maxLength={300} onChange={e=>setMedicines(e.target.value)}/></Field>}
-  <Field label={fr?"Note (en cas d’allergie, pourquoi c’est sans danger)":"Note (with an allergy, why it is safe)"}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
+  <Field label={fr?"Note (en cas d’allergie, de grossesse possible ou d’implant pour une IRM, pourquoi l’examen peut se faire)":"Note (with an allergy, a possible pregnancy or an implant for an MRI, why the examination may go ahead)"} hint={scan?.doctorReason?(fr?"Motif écrit par le médecin : ":"Reason written by the doctor: ")+scan.doctorReason:undefined}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{fr?"Enregistrer les réponses":"Save the answers"}</button>
  </form>;
@@ -211,8 +212,9 @@ export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:
  </form>;
 }
 /** Hands over a verified report. The receiver's identity must be checked, and anybody other than the ordering doctor is named. */
-export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
- const post=useImagingPost(),[to,setTo]=useState("ORDERING_DOCTOR"),[collector,setCollector]=useState(""),[idOk,setIdOk]=useState(false),
+/** With `again`, the report was released before: the sentence says why, and the patient is offered first. */
+export function ReleaseForm({requestId,expectedVersion,again,lang,t,onDone}:{requestId:string;expectedVersion:number;again?:string;lang:Lang;t:ImagingText;onDone:()=>void}){
+ const post=useImagingPost(),[to,setTo]=useState(again===undefined?"ORDERING_DOCTOR":"ORDERING_DOCTOR_AND_PATIENT"),[collector,setCollector]=useState(""),[idOk,setIdOk]=useState(false),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const needsName=to!=="ORDERING_DOCTOR";
  const submit=async(e:FormEvent)=>{
@@ -226,6 +228,7 @@ export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{t.releaseTitle}</h3>
+  {again&&<p className={fcss.notice} role="note">{again}</p>}
   <p className={fcss.hint}>{t.cdNote}</p>
   <Field label={t.releasedTo}><select className={fcss.input} value={to} onChange={e=>setTo(e.target.value)}>
    <option value="ORDERING_DOCTOR">{t.toDoctor}</option><option value="ORDERING_DOCTOR_AND_PATIENT">{t.toDoctorPatient}</option>
@@ -552,8 +555,8 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
 /** Imaging workflow settings in force (V509), changed with a reason. */
 export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null;/** The department's date format (V1350); empty follows the hospital and the reader's language. */dateLocale?:string;/** V1535: minutes before the doctor is told that images have no report; 0 never. */unreportedAlertMinutes?:number;/** V1620: days back an older scan is still told. */unreportedLookBackDays?:number}&Partial<WorkflowRuleValues>;
 /** The four drawn workflow rules (V870), stored on the same settings version. */
-export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean;machineRequired:boolean};
-export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired"] as const;
+export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean;machineRequired:boolean;mriImplantNoteRequired:boolean};
+export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired","mriImplantNoteRequired"] as const;
 /** Said above the rules to a reader who may not change them. */
 const RULES_READ_ONLY:Record<Lang,string>={en:"Your job reads these rules. The head of radiology or an administrator changes them.",fr:"Votre poste lit ces règles. Le responsable de l’imagerie ou un administrateur les modifie."};
 /** Date formats offered: each is shown with today's date. */
@@ -565,7 +568,8 @@ const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
  sonographerPreliminaryReports:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],
  scanAfterArrival:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],
  arrivalQuestionsRequired:["No scan before the safety questions are asked at arrival (off: the screen warns)","Pas d’examen avant les questions de sécurité à l’arrivée (sinon l’écran avertit)"],
- machineRequired:["The machine used must be named when a scan is recorded","L’appareil utilisé doit être indiqué lors de l’enregistrement d’un examen"]};
+ machineRequired:["The machine used must be named when a scan is recorded","L’appareil utilisé doit être indiqué lors de l’enregistrement d’un examen"],
+ mriImplantNoteRequired:["An implant or metal is cleared for an MRI only with a note that says why","Un implant ou du métal n’est accepté pour une IRM qu’avec une note qui dit pourquoi"]};
 /** The right that saves the imaging rules (registers/facility-settings.d/imaging-workflow.json). */
 export const IMAGING_RULES_RIGHT="imaging:config-approve";
 /** Imaging rules of the hospital, saved with a reason. Who may not change them reads the same values, with the reason, and no Save button. Rules the service did not send are left out, so that nothing is reset by a save. */
@@ -575,7 +579,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
  // The service returns the rules from V870 on; an older service without them keeps them out of the save so nothing is reset.
  const shown=WORKFLOW_RULE_KEYS.filter(k=>typeof initial[k]==="boolean"),hasRules=shown.length>=4;
  const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
-  paymentBeforeScan:initial.paymentBeforeScan??true,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false,machineRequired:initial.machineRequired??false}),
+  paymentBeforeScan:initial.paymentBeforeScan??true,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false,machineRequired:initial.machineRequired??false,mriImplantNoteRequired:initial.mriImplantNoteRequired??true}),
   [dateLocale,setDateLocale]=useState(initial.dateLocale??""),[unreported,setUnreported]=useState(String(initial.unreportedAlertMinutes??60)),[back,setBack]=useState(String(initial.unreportedLookBackDays??1));
  const code=reasonCode(words),mayChange=useMayChange(IMAGING_RULES_RIGHT);
  const submit=async(e:FormEvent)=>{

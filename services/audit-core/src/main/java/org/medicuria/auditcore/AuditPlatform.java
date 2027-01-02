@@ -46,7 +46,15 @@ public class AuditPlatform{
   if(kept.isEmpty())throw new Problem("grant_denied");
   return kept;
  }
- private static final int MAX_GRANTS=512;
+ private static final int MAX_GRANTS=512,MAX_JOBS=20;
+ /** The jobs the sign-in issuer names (claim medicuria_jobs). No claim: no named job. Any other shape than the issuer writes refuses the token. */
+ private static Set<String> jobs(Object claim){
+  if(claim==null)return Set.of();
+  if(!(claim instanceof List<?> l)||l.size()>MAX_JOBS)throw new IllegalArgumentException("medicuria_jobs");
+  Set<String> out=new java.util.HashSet<>();
+  for(Object o:l)if(!(o instanceof String s)||!s.matches("[A-Z][A-Z0-9_]{2,47}")||!out.add(s))throw new IllegalArgumentException("medicuria_jobs");
+  return out;
+ }
 
  /**
   * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
@@ -64,7 +72,7 @@ public class AuditPlatform{
    long n=now.getEpochSecond();
    if(expires==null||expires.longValue()<=n||expires.longValue()>n+900)
     throw new Problem("grant_expired");
-   return new Actor(actor,cell,facility,distinct);
+   return new Actor(actor,cell,facility,distinct,jobs(jwt.getClaim("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Problem("identity_denied");}
  }
  @Configuration(proxyBeanMethods=false) @EnableWebSecurity
@@ -107,12 +115,12 @@ public class AuditPlatform{
   ResponseEntity<Map<String,String>> problem(Problem e){
    HttpStatus status=switch(e.code()){
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "grant_denied","permission_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
+    case "grant_denied","permission_denied","independent_checker_required","review_job_required","own_access_forbidden"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "idempotency_collision","stale_version","invalid_transition","stale_source_sequence",
        "audit_attestation_required","audit_chain_invalid","active_legal_hold",
        "export_expired","export_range_incomplete"->HttpStatus.CONFLICT;
-    case "db_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied",ReviewHolders.UNREAD->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",e.code()));
@@ -130,14 +138,23 @@ public class AuditPlatform{
    if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
       ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
       ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
-   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   logFailure(e);
    return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error"));
   }
   @ExceptionHandler(DataAccessException.class)
   ResponseEntity<Map<String,String>> unavailable(DataAccessException e){
+   if(!(e instanceof DataIntegrityViolationException))logFailure(e);
    boolean conflict=e instanceof DataIntegrityViolationException;
    return ResponseEntity.status(conflict?HttpStatus.CONFLICT:HttpStatus.SERVICE_UNAVAILABLE)
     .header("Cache-Control","no-store").body(Map.of("error",conflict?"integrity_violation":"audit_database_unavailable"));
+  }
+  /** What the server log keeps of a failure. Of a database failure only its class and SQLSTATE: the message can hold the values of a row. */
+  static void logFailure(Exception e){
+   boolean database=e instanceof DataAccessException;String state="unknown";
+   for(Throwable t=e;t!=null;t=t.getCause())if(t instanceof java.sql.SQLException s){database=true;state=s.getSQLState();}
+   System.Logger log=System.getLogger(Errors.class.getName());
+   if(database)log.log(System.Logger.Level.ERROR,"database_failure "+e.getClass().getName()+" SQLSTATE "+state);
+   else log.log(System.Logger.Level.ERROR,"unhandled_exception",e);
   }
  }
 }

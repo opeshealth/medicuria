@@ -546,5 +546,290 @@
     ]
    }
   }
+ },
+ {
+  "key": "maternity.antenatal.haemoglobin_low_g_l",
+  "module": "M10",
+  "labelEn": "Antenatal visit: haemoglobin below this prompts the midwife (g/L)",
+  "labelFr": "Consultation prénatale : hémoglobine sous laquelle la sage-femme est avertie (g/L)",
+  "type": "integer",
+  "default": 110,
+  "allowed": "60 to 150",
+  "allowedFr": "60 à 150",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO guideline on haemoglobin cutoffs to define anaemia in individuals and populations (2024): in pregnancy below 110 g/L in the first and third trimester, below 105 g/L in the second. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "The visit is marked and the midwife decides what follows. The midwife types g/dL: 110 g/L is 11.0 g/dL.",
+  "helpFr": "La consultation est signalée et la sage-femme décide de la suite. La sage-femme saisit en g/dL : 110 g/L = 11,0 g/dL.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "haemoglobinLowGl",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.antenatal.haemoglobin_low_second_trimester_g_l",
+  "module": "M10",
+  "labelEn": "Antenatal visit, weeks 14 to 27: haemoglobin below this prompts the midwife (g/L)",
+  "labelFr": "Consultation prénatale, semaines 14 à 27 : hémoglobine sous laquelle la sage-femme est avertie (g/L)",
+  "type": "integer",
+  "default": 105,
+  "allowed": "60 to 150",
+  "allowedFr": "60 à 150",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO guideline on haemoglobin cutoffs to define anaemia in individuals and populations (2024): in pregnancy below 110 g/L in the first and third trimester, below 105 g/L in the second. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "Used when the due date is known; otherwise the general limit is used.",
+  "helpFr": "Utilisée quand la date prévue est connue ; sinon la limite générale s’applique.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "haemoglobinLowSecondTrimesterGl",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.antenatal.urine_protein_from",
+  "module": "M10",
+  "labelEn": "Antenatal visit: protein on the urine strip prompts the midwife from",
+  "labelFr": "Consultation prénatale : protéines à la bandelette, avertir la sage-femme à partir de",
+  "type": "select",
+  "default": "PLUS_1",
+  "allowed": "TRACE, PLUS_1, PLUS_2 or PLUS_3",
+  "allowedFr": "TRACE, PLUS_1, PLUS_2 ou PLUS_3",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/antenatal-test-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/antenatal-test-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_visit",
+  "table": "maternity_antenatal_test_settings (V1702)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "NICE guideline NG133, Hypertension in pregnancy: a urine strip of 1+ or more is followed by a measurement of the protein. The hospital's maternity lead compares the value with the source. Defaults live in V1702; the version in force is stamped on each visit and the database sets the mark. It is a prompt to the midwife, not a diagnosis.",
+  "helpEn": "The visit is marked and the midwife decides what follows.",
+  "helpFr": "La consultation est signalée et la sage-femme décide de la suite.",
+  "web": {
+   "read": "/api/maternity/proxy/antenatal-test-settings",
+   "valuePath": "urineProteinFrom",
+   "write": {
+    "path": "/api/maternity/proxy/antenatal-test-settings",
+    "secondPerson": false,
+    "command": true,
+    "fields": [
+     {
+      "name": "haemoglobinLowGl",
+      "labelEn": "Haemoglobin below this prompts the midwife (60 to 150 g/L; 110 g/L is 11.0 g/dL)",
+      "labelFr": "Hémoglobine sous cette valeur : la sage-femme est avertie (60 à 150 g/L ; 110 g/L = 11,0 g/dL)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "haemoglobinLowSecondTrimesterGl",
+      "labelEn": "The same in the second trimester, weeks 14 to 27 (60 to 150 g/L)",
+      "labelFr": "De même au deuxième trimestre, semaines 14 à 27 (60 à 150 g/L)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 150
+     },
+     {
+      "name": "urineProteinFrom",
+      "labelEn": "Protein on the urine strip prompts from",
+      "labelFr": "Protéines à la bandelette : avertir à partir de",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRACE",
+       "PLUS_1",
+       "PLUS_2",
+       "PLUS_3"
+      ],
+      "optionLabels": {
+       "TRACE": [
+        "Trace",
+        "Traces"
+       ],
+       "PLUS_1": [
+        "+",
+        "+"
+       ],
+       "PLUS_2": [
+        "++",
+        "++"
+       ],
+       "PLUS_3": [
+        "+++",
+        "+++"
+       ]
+      }
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

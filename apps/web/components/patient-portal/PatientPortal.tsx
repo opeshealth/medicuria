@@ -306,8 +306,8 @@ function S03({c}:{c:Ctx}){
    <DrawnForm okLabel={x.save} busy={c.busy} disabled={c.offline} onSubmit={()=>void submit()} intro={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
     <CodeSelect c={c} label={x.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
     <FormField label={x.day} required error={errors.day}><DateInput type="date" value={f.day} onChange={e=>{setSelectedSlotIso("");set("day")(e.target.value);}}/></FormField>
-    <FormField label={x.time} required error={errors.from}><input type="time" value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></FormField>
-    <FormField label={x.latest} required error={errors.to}><input type="time" value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></FormField>
+    <FormField label={x.time} required error={errors.from}><DateInput type="time" value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></FormField>
+    <FormField label={x.latest} required error={errors.to}><DateInput type="time" value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></FormField>
     <FormField label={x.telephone}><input type="tel" disabled aria-describedby="pp-book-nc"/></FormField>
     <FormField label={x.reason}><textarea rows={3} disabled aria-describedby="pp-book-nc"/></FormField>
     <p id="pp-book-nc" className="fnote">{x.bookingNote}</p>

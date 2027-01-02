@@ -91,11 +91,16 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   <Btn icon={MoreHorizontal} onClick={()=>{setShowTriage(false);setDna({busy:false,said:null,kept:null});setMore({patient,entryId,encounterId:encounter,entry});}} label={t.more}>{t.more}</Btn></span>;
  const state=(x:string)=>x==="WAITING"?<Pill tone="warn">{t.waitingW}</Pill>:x==="CALLED"?<Pill tone="rou">{t.calledW}</Pill>:x==="IN_CONSULTATION"?<Pill tone="ok">{t.withDoctor}</Pill>
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
+ /** The same rows for paper: the patient with the record number, and the state in words. */
+ const onPaper=(id:string)=>({text:patientLabel(who[id]?{...who[id],age:null}:undefined,lang),strong:true,note:who[id]?.number||null});
+ const stateWord=(x:string)=>({WAITING:t.waitingW,CALLED:t.calledW,IN_CONSULTATION:t.withDoctor,ACTIVE:t.active,DISCHARGE_PLANNED:t.planned} as Record<string,string>)[x]??null;
  const wired={
-  1:(q:string)=>({phase:queue.phase,what:t.queueWhat,rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
+  1:(q:string)=>({phase:queue.phase,what:t.queueWhat,
+   paper:()=>({rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=>[onPaper(e.patientId),e.startedBy?staff.find(e.startedBy)?.displayName??null:null,null,stateWord(e.state)])}),rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
    <td><PatientWho who={who[e.patientId]} lang={lang}/><SameNameNote is={sameQueue.get(e.patientId)} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
    <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId,e)}</td></tr>)}),
-  2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
+  2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,
+   paper:()=>({rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=>[onPaper(v.patientId),KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??null,v.startedAt?showTime(v.startedAt):null,stateWord(v.stage)])}),rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
    <td><PatientWho who={who[v.patientId]} lang={lang}/><SameNameNote is={sameVisits.get(v.patientId)} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
  return <Page data-drawn-doctor="patient-queue">

@@ -1,0 +1,22 @@
+[
+ {
+  "key": "opening_stock_same_line_once",
+  "labelEn": "An opening stock file may not load again an item, batch and location that an earlier file loaded (1 = refused, 0 = the quantity is added)",
+  "labelFr": "Un fichier de stock d’ouverture ne peut pas charger de nouveau un article, un lot et un emplacement déjà chargés par un fichier précédent (1 = refusé, 0 = la quantité s’ajoute)",
+  "helpEn": "On: such a line is refused, so the same list saved again cannot count the stock twice; correct a figure by a count or an adjustment. Off: the quantity is added, and the page says how many lines were loaded before.",
+  "helpFr": "Activé : une telle ligne est refusée, la même liste enregistrée de nouveau ne peut donc pas compter le stock deux fois ; corrigez un chiffre par un comptage ou un ajustement. Désactivé : la quantité s’ajoute, et la page indique combien de lignes ont déjà été chargées.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "A file is known by its bytes (SHA-256, operations V1870); the same workbook saved again has other bytes. Shipped 1 (2 January 2027): a list is loaded at the opening, once; a hospital that loads one place in several files sets 0. Read by OpeningStockService and by the trigger stock_opening_movement_evidence (operations V1950).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ }
+]

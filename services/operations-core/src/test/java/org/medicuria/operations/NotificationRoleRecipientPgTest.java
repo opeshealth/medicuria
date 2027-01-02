@@ -382,11 +382,48 @@ final class NotificationRoleRecipientPgTest {
  }
 
  @Test void aRefusedAlertStillReachesManagementAndAPersonsMessageIsNotCopied(){
-  var s=service();grant(director);holds(director,"JOB_HOSPITAL_DIRECTOR","30 days"); // no template: M37 refuses the alert itself
-  UUID id=alert(doctor.toString());s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  var s=service();grant(director);holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");
+  UUID id=alert("nobody-known"); // an address no inbox belongs to: M37 refuses the alert itself
+  s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
   assertEquals("DEAD_LETTERED",state(id));assertEquals(List.of(director),recipients(copies().getFirst()));
   message(doctor.toString());s.dispatchBatch(worker(),10);
   assertEquals(1,copies().size(),"a message a person wrote is not copied");
+ }
+
+ @Test void anAlertWithoutATemplateIsDeliveredAndItsSenderLearnsWhenItArrived(){
+  var s=service();route(s,"M06_ON_DUTY_TEAM",List.of(ward),"staff:"+unrostered);shifts.set(Map.of());
+  var relay=new OperationWorkflow.Actor(service,cell,facility,Set.of("m37:create"));UUID command=UUID.randomUUID();
+  UUID id=s.compose(relay,command,"role:M06_ON_DUTY_TEAM","Synthetic","Synthetic","CRITICAL","en").id();
+  admin().update("UPDATE medicuria_operations.notification_jobs SET template_ref='NO_SUCH_TEMPLATE' WHERE item_id=?",id);
+  s.dispatchBatch(worker(),10);
+  assertEquals(false,s.reached(relay,command).get("reached"),"taken by M37, in nobody's inbox");
+  shifts.set(Map.of(ward,Set.of(nurse)));due(id);s.dispatchBatch(worker(),10);
+  assertEquals("DELIVERED",state(id));assertEquals(List.of(nurse),recipients(id));
+  assertEquals(true,s.reached(relay,command).get("reached"));assertEquals(id,s.reached(relay,command).get("itemId"));
+  refused("not_found",()->s.reached(as(maker,"m37:create"),command));
+  refused("capability_denied",()->s.reached(as(maker,"m37:inbox"),command));
+ }
+
+ @Test void remindersOfOneObservationStandOnceInTheInboxAndReachManagementOnce(){
+  var s=service();template(s);grant(director);holds(director,"JOB_HOSPITAL_DIRECTOR","30 days");
+  UUID first=alert(doctor.toString()),second=alert(doctor.toString()),other=alert(doctor.toString());
+  for(UUID id:List.of(first,second))admin().update("UPDATE medicuria_operations.items SET fields=jsonb_set(fields,'{escalationRef}','\"m06:same/event/observation\"') WHERE id=?",id);
+  admin().update("UPDATE medicuria_operations.items SET fields=jsonb_set(fields,'{escalationRef}','\"m06:another/event/observation\"') WHERE id=?",other);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET created_at=created_at-interval '1 minute' WHERE item_id=?",first);
+  s.dispatchBatch(worker(),10);s.dispatchBatch(worker(),10);
+  var all=ids(s.inbox(as(doctor,"m37:inbox"),null,null,50));
+  assertEquals(2,all.size());assertTrue(all.containsAll(List.of(second,other)),"the newest message of each event");
+  assertEquals(2,s.inbox(as(doctor,"m37:inbox"),null,null,2).size(),"a page is filled up");
+  // Page by page, an older reminder never comes back on a later page (found by the review).
+  List<UUID> paged=new ArrayList<>();String at=null;UUID last=null;
+  for(var page=s.inbox(as(doctor,"m37:inbox"),null,null,1);!page.isEmpty();page=s.inbox(as(doctor,"m37:inbox"),at,last,1)){
+   var row=page.getFirst();last=(UUID)row.get("item_id");paged.add(last);
+   at=((java.sql.Timestamp)row.get("created_at")).toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString();
+   assertTrue(paged.size()<5);
+  }
+  assertEquals(2,paged.size());assertFalse(paged.contains(first));
+  assertEquals(1,s.inbox(as(doctor,"m37:inbox"),null,null,1,first).size(),"its own address still opens it");
+  assertEquals(2,copies().size(),"one copy for each event");
  }
 
  @Test void theReceivingJobsAreAnAuditedSettingAndTheBuiltInRoleHasNoRoute(){

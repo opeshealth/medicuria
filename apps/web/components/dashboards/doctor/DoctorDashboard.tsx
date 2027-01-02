@@ -7,6 +7,7 @@ import {useRouter} from "next/navigation";
 import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import {RulesInForceLink} from "../../facility-configuration/FirstDayLink";
+import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -451,6 +452,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    <LargeActions data={data} lang={lang} t={t} statuses={state.statuses}/>
   </div>
   <RulesInForceLink lang={lang}/>
+  {/* Calls for this doctor: a nurse's worry, a critical observation. Critical laboratory results have their own alert below. */}
+  <HomeUrgentAlerts lang={lang} href={screenPath("M37-S02")} shownElsewhere={ref=>!!ref&&ref.startsWith("M11_CRITICAL")}/>
 
   {/* One critical alert: unacknowledged critical results. A failed read behind it says so; it never reads as "nothing critical". */}
   {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>

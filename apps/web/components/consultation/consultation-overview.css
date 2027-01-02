@@ -259,7 +259,7 @@
 .cv1-vitals li{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;background:var(--surface-hover);color:var(--text)}
 .cv1-vitals li[data-abnormal]{background:var(--danger-bg);color:var(--danger)}
 .cvw .cv1-vitals svg{width:19px;height:19px}
-.cv1-vitals li>span{font-size:11px;line-height:1.25}
+.cv1-vitals li>span{font-size:12px;line-height:1.25}
 .cv1-vitals b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .cv1-safety{display:grid;gap:6px;justify-items:start;font-size:13px;line-height:1.45}
 .cv1-safety p{margin:0}
@@ -345,4 +345,12 @@
  .cvw .cv1-pick input,.cvw .cv1-area.cv1-area,.cvw .cv1-dx select{font-size:16px}
  .cvw .cv1-bar :is(.cvw-primary,.cvw-secondary){min-height:var(--control-height-touch);max-width:100%;padding:0 14px;font-size:14px;white-space:normal}
  .cv1-bar .cvw-actions{justify-content:flex-start}
+}
+/* The tables of the chart are lists: on a desktop they take the one list look (table.list-look, globals.css). The last row keeps its edge, and the
+   row actions are filled and 32px high like every row action. Narrower, and on paper, the rules above stay. */
+@media screen and (min-width:768px){
+ .cvw-table.list-look tbody tr:last-child>td{border-bottom:1px solid var(--navy)}
+ .cvw-table.list-look .cvw-row-actions>:is(.cvw-primary,.cvw-secondary)[class][class]{min-block-size:var(--control-height-row);padding:0 var(--space-3);background:var(--action);border:1px solid var(--action);color:var(--on-action)}
+ .cvw-table.list-look .cvw-row-actions>:is(.cvw-primary,.cvw-secondary)[class][class]:hover{background:var(--action-hover);border-color:var(--action-hover)}
+ .cvw-table.list-look .cvw-row-actions>:is(.cvw-primary,.cvw-secondary)[class][class] svg{inline-size:var(--icon-button-row);block-size:var(--icon-button-row)}
 }

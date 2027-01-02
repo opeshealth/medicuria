@@ -33,7 +33,7 @@ function Additions({w,id}:{w:Director;id:string}){
  * the others read here that another person reviews.
  */
 function EmergencyAccess({w}:{w:Director}){
- const {tr,emergency,personName,people}=w;
+ const {tr,emergency,personName,people,printList}=w;
  const held=useRead(SCREENS+"my-authorities",true,b=>{const l=(b as {emergencyAccess?:unknown}|null)?.emergencyAccess;return Array.isArray(l)?l as string[]:null;});
  const reviewer=Array.isArray(held)&&held.includes("REVIEW");
  /** Each line says whether this person reviews it (never their own access); an older service leaves it to the authority above. */
@@ -49,7 +49,10 @@ function EmergencyAccess({w}:{w:Director}){
   <p className="fnote" data-emergency-reviewer-only="">{tr("The hospital chose your job to review emergency accesses. They are listed on the review page.","L’hôpital a choisi votre poste pour revoir les accès d’urgence. Ils sont listés sur la page de revue.")}</p>
   <Btn icon={Eye} label={tr("Review","Revoir")} href={screenPath("M33-S07")}/>
  </Card>:null;
- return <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc">
+ const actor=(x:DRow)=>typeof x.actorName==="string"&&x.actorName?x.actorName:who(x.actorRef);
+ const reviewWord=(x:DRow)=>x.reviewStatus==="ACCEPTED"?tr("Accepted","Acceptée"):x.reviewStatus==="ESCALATED"?tr("Escalated","Escaladée"):x.overdue===true?tr("Overdue","En retard"):tr("To review","À revoir");
+ return <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc" extra={emergency!==null&&emergency!=="unavailable"&&printList(tr("Emergency access to records","Accès d’urgence aux dossiers"),
+  cols.slice(0,4),emergency.items.map(x=>[actor(x),showTime(String(x.grantedAt??"")),x.resourceRef==null?"—":tr("Patient record","Dossier de patient"),reviewWord(x)]))}>
   {emergency===null?<Busy/>
    :emergency==="unavailable"
    ?<NcTable cols={cols} why={tr("The emergency accesses could not be read.","Les accès d’urgence n’ont pas pu être lus.")}/>
@@ -57,10 +60,9 @@ function EmergencyAccess({w}:{w:Director}){
    :<><Table cols={cols}
     rows={emergency.items.map((x,i)=>{const open=x.reviewStatus!=="ACCEPTED"&&x.reviewStatus!=="ESCALATED";
      return {key:String(x.grantId??i),urgent:x.overdue===true,
-      cells:[typeof x.actorName==="string"&&x.actorName?x.actorName:who(x.actorRef),<span key="t">{showTime(String(x.grantedAt??""))}</span>,x.resourceRef==null?"—":tr("Patient record","Dossier de patient"),
+      cells:[actor(x),<span key="t">{showTime(String(x.grantedAt??""))}</span>,x.resourceRef==null?"—":tr("Patient record","Dossier de patient"),
        <Pill key="s" tone={x.reviewStatus==="ESCALATED"||x.overdue===true?"crit":open?"warn":"ok"} icon={open?Clock:Check}>
-        {x.reviewStatus==="ACCEPTED"?tr("Accepted","Acceptée")
-         :x.reviewStatus==="ESCALATED"?tr("Escalated","Escaladée"):x.overdue===true?tr("Overdue","En retard"):tr("To review","À revoir")}
+        {reviewWord(x)}
        </Pill>,
        open&&mayReview(x)?<Btn key="r" icon={Eye} label={tr("Review","Revoir")} href={screenPath("M33-S07")}/>:""]};})}/>
     {Array.isArray(held)&&!reviewer&&!emergency.items.some(mayReview)&&<p className="fnote">{tr("You read these here. A person named as reviewer decides on each one.","Vous les lisez ici. Une personne désignée pour la revue décide de chacun.")}</p>}</>}
@@ -213,7 +215,7 @@ export function qualityPage(w:Director){
     </p>
     <Row><Btn icon={ArrowRight} label={tr("Open the activity log","Ouvrir le journal d’activité")} href="/workforce/activity-log"/></Row></Card>}
    <Card title={tr("Audit log, latest","Journal d’audit")} id="qu-aud">
-    <AuditLatest audit={audit} lang={L} personName={personName}/>
+    <AuditLatest audit={audit} lang={L} personName={personName} print={w.printList}/>
    </Card>
   </>;
 }

@@ -38,6 +38,11 @@ public class InsuranceStore{
   this.jdbc=jdbc;this.json=json;this.clock=clock;this.expectedRole=role;this.ledger=ledger;this.gateway=gateway;
   this.transaction=new TransactionTemplate(manager);
  }
+ /** The hospital's time zone; the register store, which reads it from the scheduling service, hands it over at the start. UTC until then. */
+ private volatile FacilityZones zones=FacilityZones.fixed("");
+ void zones(FacilityZones z){zones=z;}
+ /** Ask it before a transaction: the answer may come from another service. */
+ private ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElse(ZoneId.of("UTC"));}
  // ---------------------------------------------------------------- infrastructure
  public static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
@@ -221,8 +226,13 @@ public class InsuranceStore{
   * amount; null when the hospital recorded no percentage for the insurer. */
  public List<Map<String,Object>> claims(Actor a,String status,int lim){return claims(a,status,lim,0);}
  /** Claims, newest first, {@code lim} rows (at most 100) from row {@code off}: a reader takes every claim in parts. Two claims of one moment keep one order (id). */
- public List<Map<String,Object>> claims(Actor a,String status,int lim,int off){
-  var out=list(a,"claims","status",status,lim,off,"created_at DESC,id");
+ public List<Map<String,Object>> claims(Actor a,String status,int lim,int off){return claims(a,null,status,lim,off);}
+ /** The same, for one patient only when {@code patient} is given: whoever works on a bill finds the claims of that patient, however many the hospital has. */
+ public List<Map<String,Object>> claims(Actor a,UUID patient,String status,int lim,int off){
+  a.require("m20:read");
+  var out=patient==null?list(a,"claims","status",status,lim,off,"created_at DESC,id")
+   :scoped(a,()->rows("SELECT * FROM medicuria_insurance.claims WHERE cell_id=? AND facility_id=? AND patient_ref=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     a.cell(),a.facility(),patient,status,status,limit(lim),Math.max(0,Math.min(off,MAX_OFFSET))));
   Set<String> waiting=scoped(a,()->new HashSet<>(jdbc.queryForList("SELECT claim_id::text FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING'",String.class,a.cell(),a.facility())));
   Map<String,java.math.BigDecimal> percents=new HashMap<>();
   scoped(a,()->jdbc.queryForList("SELECT id::text AS id,patient_share_percent AS percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND patient_share_percent IS NOT NULL",a.cell(),a.facility()))
@@ -530,6 +540,9 @@ public class InsuranceStore{
    if(el.isEmpty())throw new Problem("not_found");
    var e=el.get(0);
    requireUsableEligibility(e,from,to);
+   // A cover may have ended after the insurer's eligibility answer: no care after that day is asked for.
+   java.sql.Date coverEnd=(java.sql.Date)lock(a,"coverages",(UUID)e.get("coverage_id")).get("coverage_to");
+   if(coverEnd!=null&&from.isAfter(coverEnd.toLocalDate()))throw new Problem("outside_confirmed_coverage");
    UUID payer=(UUID)e.get("payer_id");payerActive(a,payer);
    long estimate=0;Set<String> seen=new HashSet<>();
    for(ServiceLine s:services){
@@ -738,16 +751,20 @@ public class InsuranceStore{
   a.require("m20:claim_prepare");id(encounter);id(coverage);
   Map<String,Object> payload=new LinkedHashMap<>();payload.put("n",encounter);payload.put("c",coverage);payload.put("a",authIds);payload.put("e",evidence);
   if(serviceDate!=null)payload.put("d",serviceDate.toString());
+  LocalDate today=LocalDate.ofInstant(clock.instant(),zone(a));
   return command(a,key,"claim.prepare",payload,()->{
    var cov=lock(a,"coverages",coverage);
-   if(!"ACTIVE".equals(cov.get("status")))throw new Problem("coverage_not_active");
+   // A cover that ended after the care still pays for it: the claim then needs the date of service, which must lie within the cover.
+   if(!"ACTIVE".equals(cov.get("status"))&&serviceDate==null)throw new Problem("coverage_not_active");
+   java.sql.Date coverEnd=(java.sql.Date)cov.get("coverage_to");
+   if(serviceDate!=null&&(serviceDate.isAfter(today)||serviceDate.isBefore(((java.sql.Date)cov.get("coverage_from")).toLocalDate())
+     ||coverEnd!=null&&serviceDate.isAfter(coverEnd.toLocalDate())))throw new Problem("invalid_service_date");
    UUID payer=(UUID)cov.get("payer_id");payerActive(a,payer);
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,20))",encounter.toString()+coverage);
    Long open=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.claims WHERE cell_id=? AND facility_id=? AND encounter_ref=? AND coverage_id=? AND status<>'CANCELLED'",Long.class,a.cell(),a.facility(),encounter,coverage);
    if(open!=null&&open>0)throw new Problem("duplicate_entry");
    List<UUID> auths=checkAuths(a,coverage,encounter,authIds);List<Evidence> ev=checkEvidence(evidence);
    Built b=buildLines(a,encounter);UUID id=UUID.randomUUID();
-   if(serviceDate!=null&&(serviceDate.isAfter(LocalDate.now(clock))||serviceDate.isBefore(((java.sql.Date)cov.get("coverage_from")).toLocalDate())))throw new Problem("invalid_service_date");
    jdbc.update("INSERT INTO medicuria_insurance.claims(id,cell_id,facility_id,patient_ref,encounter_ref,coverage_id,payer_id,currency,total_minor,prepared_by,service_date) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),cov.get("patient_ref"),encounter,coverage,payer,b.currency(),b.total(),a.id(),serviceDate==null?null:java.sql.Date.valueOf(serviceDate));
    insertVersion(a,id,1,b,auths,ev);
@@ -776,7 +793,7 @@ public class InsuranceStore{
   * failures are recorded (insert-only) and the claim stays DRAFT. A PASS comes from someone other than the preparer unless the hospital decided otherwise.
   */
  public Reply validateClaim(Actor a,UUID key,UUID claimId,long expected){
-  a.require("m20:claim_validate");
+  a.require("m20:claim_validate");ZoneId zone=zone(a);
   return command(a,key,"claim.validate",Map.of("id",id(claimId),"v",expected),()->{
    var c=lock(a,"claims",claimId);expect(c,expected);
    if(!"DRAFT".equals(c.get("status")))throw new Problem("invalid_transition");
@@ -788,7 +805,10 @@ public class InsuranceStore{
    @SuppressWarnings("unchecked")List<Map<String,Object>> lines=(List<Map<String,Object>>)ver.get("lines");
    @SuppressWarnings("unchecked")List<String> authIds=(List<String>)ver.get("authorization_ids");
    List<Map<String,Object>> findings=new ArrayList<>();
-   Instant now=clock.instant();
+   // An agreement has to hold on the day of the care, not on the day the claim is checked: a claim of December is often checked in January, when the
+   // agreement has run out. Without a recorded date of service it has to hold today, as before.
+   java.sql.Date served=(java.sql.Date)c.get("service_date");
+   Instant held=served==null?clock.instant():served.toLocalDate().atStartOfDay(zone).toInstant();
    for(var l:lines){
     String sys=(String)l.get("codeSystem"),code=(String)l.get("code");
     if(!rule(a,payer,"CODE",sys,code))findings.add(finding("CODE_NOT_CONFIGURED",sys,code));
@@ -796,23 +816,29 @@ public class InsuranceStore{
      boolean covered=false;
      for(String au:authIds){
       var r=jdbc.queryForList("SELECT 1 FROM medicuria_insurance.authorizations x JOIN medicuria_insurance.authorization_services s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.authorization_id=x.id "+
-       "WHERE x.cell_id=? AND x.facility_id=? AND x.id=?::uuid AND x.status='APPROVED' AND x.valid_until>? AND s.code_system=? AND s.service_code=?",
-       a.cell(),a.facility(),au,Timestamp.from(now),sys,code);
+       "WHERE x.cell_id=? AND x.facility_id=? AND x.id=?::uuid AND (x.status='APPROVED' OR x.status='EXPIRED' AND ?) AND x.valid_until>? AND s.code_system=? AND s.service_code=?",
+       a.cell(),a.facility(),au,served!=null,Timestamp.from(held),sys,code);
       if(!r.isEmpty()){covered=true;break;}
      }
      if(!covered)findings.add(finding("AUTHORIZATION_REQUIRED",sys,code));
     }
    }
+   // More than the insurer agreed to: the hospital chose whether the person is told, or the claim is stopped.
+   String rule=overRule(a);
+   List<Map<String,Object>> warnings="OFF".equals(rule)?List.of():overAgreement(a,lines,authIds,((String)c.get("currency")).trim(),served!=null,Timestamp.from(held));
+   boolean over=!warnings.isEmpty();
+   if("REFUSE".equals(rule)){findings.addAll(warnings);warnings=List.of();}
    String outcome=findings.isEmpty()?"PASS":"FAIL";
-   jdbc.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id) VALUES(?,?,?,?,?,?,?::jsonb,?)",
-    UUID.randomUUID(),a.cell(),a.facility(),claimId,cv,outcome,encode(findings),a.id());
+   List<Map<String,Object>> kept=new ArrayList<>(findings);kept.addAll(warnings);
+   jdbc.update("INSERT INTO medicuria_insurance.claim_validations(id,cell_id,facility_id,claim_id,claim_version,outcome,findings,validator_id,over_agreement) VALUES(?,?,?,?,?,?,?::jsonb,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),claimId,cv,outcome,encode(kept),a.id(),over);
    long v=expected;String state="DRAFT";
    if("PASS".equals(outcome)){
     v=expected+1;state="VALIDATED";
     jdbc.update("UPDATE medicuria_insurance.claims SET status='VALIDATED',version=?,validated_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,a.id(),claimId,a.cell(),a.facility());
    }
    event(a,key,"CLAIM",claimId,"DRAFT",state,v,"PASS".equals(outcome)?"validated":"validation_failed");if(alone)decidedAlone(a,key,"CLAIM",claimId,v);
-   Map<String,Object> body=new LinkedHashMap<>();body.put("id",claimId.toString());body.put("status",state);body.put("version",v);body.put("outcome",outcome);body.put("findings",findings);
+   Map<String,Object> body=new LinkedHashMap<>();body.put("id",claimId.toString());body.put("status",state);body.put("version",v);body.put("outcome",outcome);body.put("findings",findings);body.put("warnings",warnings);
    return new Reply(200,body);
   });
  }
@@ -838,6 +864,12 @@ public class InsuranceStore{
  /** The insurer's part of a claim, rounded down to a whole smallest unit: the patient bears the rest. One rule for the bill and for the list of claims. */
  static long insurerPart(long totalMinor,java.math.BigDecimal patientPercent){
   return java.math.BigDecimal.valueOf(totalMinor).multiply(java.math.BigDecimal.valueOf(100).subtract(patientPercent)).divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.DOWN).longValueExact();
+ }
+ /** The insurer's part of this claim with the percentage recorded for that insurer, or the whole claim when none is. */
+ private long insurerPartOf(Actor a,Map<String,Object> c){
+  long total=((Number)c.get("total_minor")).longValue();
+  var percent=jdbc.queryForObject("SELECT patient_share_percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND id=?",java.math.BigDecimal.class,a.cell(),a.facility(),c.get("payer_id"));
+  return percent==null?total:insurerPart(total,percent);
  }
  private static String cut(String code){return code.length()>120?code.substring(0,120):code;}
  /** The same command id every time, so billing puts the share on the bill once however often it is asked. */
@@ -925,7 +957,8 @@ public class InsuranceStore{
    var c=lock(a,"claims",id(claimId));expect(c,expected);
    if(!"SUBMITTED".equals(c.get("status")))throw new Problem("invalid_transition");
    long total=((Number)c.get("total_minor")).longValue();
-   boolean amountOk=switch(outcome){case "PAID"->approvedMinor==total;case "DENIED"->approvedMinor==0;default->approvedMinor>0&&approvedMinor<total;};
+   // "Paid in full" is the whole claim, or the whole of the insurer's own part when the patient pays a percentage: nothing was refused then.
+   boolean amountOk=switch(outcome){case "PAID"->approvedMinor==total||approvedMinor>0&&approvedMinor==insurerPartOf(a,c);case "DENIED"->approvedMinor==0;default->approvedMinor>0&&approvedMinor<total;};
    if(!amountOk)throw new Problem("invalid_adjudication_amount");
    if("DENIED".equals(outcome)&&denied.isEmpty())throw new Problem("denied_lines_required");
    Long pending=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.adjudications WHERE cell_id=? AND facility_id=? AND claim_id=? AND status='RECORDED'",Long.class,a.cell(),a.facility(),claimId);
@@ -954,6 +987,24 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"SUBMITTED","ADJUDICATED",v,"adjudicated");return ok(200,claimId,"ADJUDICATED",v);
   });
  }
+ /**
+  * Refuses an answer that was recorded wrongly, with the reason. The claim stays as sent and a correct answer is recorded anew; the wrong one is kept (V1320).
+  * Done by the person who confirms answers, or by the person who recorded it: it accepts no money, so it needs no second person.
+  */
+ public Reply refuseAdjudication(Actor a,UUID key,UUID adjId,UUID claimId,long expected,String reasonText){
+  if(!a.permissions().contains("m20:adjudicate"))a.require("m20:adjudicate_confirm");
+  if(reasonText==null||reasonText.isBlank())throw new Problem("reason_required");
+  if(reasonText.trim().length()>240)throw new Problem("invalid_reason");
+  String note=reasonText.trim();
+  return command(a,key,"adjudication.refuse",Map.of("a",id(adjId),"c",id(claimId),"v",expected,"why",note),()->{
+   var c=lock(a,"claims",claimId);expect(c,expected);
+   var adj=lock(a,"adjudications",adjId);
+   if(!"RECORDED".equals(adj.get("status"))||!claimId.equals(adj.get("claim_id"))||!"SUBMITTED".equals(c.get("status")))throw new Problem("invalid_transition");
+   if(!a.permissions().contains("m20:adjudicate_confirm")&&!a.id().equals(adj.get("recorded_by")))throw new Problem("permission_denied");
+   jdbc.update("UPDATE medicuria_insurance.adjudications SET status='REFUSED',refused_by=?,refused_at=clock_timestamp(),refusal_reason=? WHERE id=? AND cell_id=? AND facility_id=?",a.id(),note,adjId,a.cell(),a.facility());
+   UUID ev=event(a,key,"ADJUDICATION",adjId,"RECORDED","REFUSED",2,"refuse");reason(a,adjId,ev,note);return ok(200,adjId,"REFUSED",2);
+  });
+ }
  /** Appeals an answer that did not pay in full. Needs m20:appeal, at least one piece of evidence and a ground configured for that insurer. */
  public Reply submitAppeal(Actor a,UUID key,UUID claimId,long expected,UUID adjId,String ground,List<Evidence> evidence){
   a.require("m20:appeal");
@@ -980,7 +1031,7 @@ public class InsuranceStore{
  }
  /**
   * Records the insurer's answer to an appeal. Needs m20:appeal_record and another person than the one who sent the appeal, unless the hospital lets one person do both. The amount must fit the outcome:
-  * unchanged when upheld, the full claim when overturned, in between when partial.
+  * unchanged when upheld, the full claim (or the whole of the insurer's own part) when overturned, in between when partial.
   */
  public Reply recordAppealDecision(Actor a,UUID key,UUID appealId,UUID claimId,long expected,String outcome,Long approvedMinor,String decisionRef,String decisionSha){
   a.require("m20:appeal_record");
@@ -993,7 +1044,7 @@ public class InsuranceStore{
    if(!"APPEALED".equals(c.get("status"))||!"SUBMITTED".equals(ap.get("status"))||!claimId.equals(ap.get("claim_id")))throw new Problem("invalid_transition");
    boolean alone=alone(a,PAYMENT_ANSWER,ap.get("submitted_by"));
    long total=((Number)c.get("total_minor")).longValue(),current=((Number)c.get("approved_minor")).longValue();
-   boolean amountOk=switch(outcome){case "UPHELD"->approvedMinor==current;case "OVERTURNED"->approvedMinor==total;default->approvedMinor>current&&approvedMinor<total;};
+   boolean amountOk=switch(outcome){case "UPHELD"->approvedMinor==current;case "OVERTURNED"->approvedMinor>current&&(approvedMinor==total||approvedMinor==insurerPartOf(a,c));default->approvedMinor>current&&approvedMinor<total;};
    if(!amountOk)throw new Problem("invalid_adjudication_amount");
    jdbc.update("UPDATE medicuria_insurance.appeals SET status='DECIDED',outcome=?,approved_minor=?,decision_ref=?,decision_sha256=?,decided_by=?,decided_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     outcome,approvedMinor,decisionRef,decisionSha,a.id(),appealId,a.cell(),a.facility());
@@ -1017,7 +1068,7 @@ public class InsuranceStore{
    // Billing answers before this transaction is committed. The id sent to it belongs to the claim, not to this attempt: when the save fails after
    // billing answered, the next attempt (by anybody) gets the same posting back instead of a second one. A claim settles only once.
    UUID posted=UUID.nameUUIDFromBytes(("m20.settle|"+a.cell()+"|"+a.facility()+"|"+claimId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-   String posting=req(ledger.settleClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),approved,((String)c.get("currency")).trim(),paymentRef,posted),160,"billing_ledger_unavailable");
+   String posting=posted(()->ledger.settleClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),approved,((String)c.get("currency")).trim(),paymentRef,posted));
    jdbc.update("INSERT INTO medicuria_insurance.settlements(id,cell_id,facility_id,claim_id,amount_minor,currency,payment_ref,ledger_posting_ref,settled_by) VALUES(?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),claimId,approved,((String)c.get("currency")).trim(),paymentRef,posting,a.id());
    long v=expected+1;
@@ -1025,6 +1076,61 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"ADJUDICATED","SETTLED",v,"settle");return ok(200,claimId,"SETTLED",v);
   });
  }
+
+ /**
+  * Asks billing to post a payment. A key that billing knows with other content means the payment is already in billing, with another reference or amount, and only
+  * the save here is missing: the person is told that, and not that something collided.
+  */
+ private static String posted(java.util.function.Supplier<String> billing){
+  try{return req(billing.get(),160,"billing_ledger_unavailable");}
+  catch(Problem e){throw "billing_ledger_rejected:idempotency_collision".equals(e.code)?new Problem("payment_already_in_billing"):e;}
+ }
+ /** The insurer paid a claim of the insurance desk: the same posting in billing as the Claims page makes. Needs m20:settle. Returns billing's reference. */
+ String settleDeskClaim(Actor a,UUID claimCase,UUID patient,String visit,UUID payer,long amount,String currency,String paymentRef,UUID command){
+  a.require("m20:settle");
+  try{return posted(()->ledger.settleVisit(a.cell(),a.facility(),claimCase,patient,visit,payer.toString(),amount,currency,paymentRef,command));}
+  catch(Problem e){
+   throw switch(e.code){
+    case "billing_ledger_rejected:claim_visit_not_found"->new Problem("claim_visit_not_found");
+    // Billing has less left to pay on this bill than the insurer paid: settled before, paid by the patient, or not issued yet.
+    case "billing_ledger_rejected:settlement_amount_mismatch","billing_ledger_rejected:claim_allocation_not_found"->new Problem("insurer_share_not_on_bill");
+    default->e;
+   };
+  }
+ }
+ /** What happens when a claim asks for more than the insurer agreed to. WARN is the shipped choice (V1321). */
+ static final String OVER_KEY="claim_over_agreement";
+ static final List<String> OVER_CHOICES=List.of("WARN","REFUSE","OFF");
+ String overRule(Actor a){return jdbc.queryForObject("SELECT medicuria_insurance.claim_over_agreement(?,?)",String.class,a.cell(),a.facility());}
+ /**
+  * Compares the lines that the named, valid authorisations cover with what the insurer agreed to: the total amount and the total quantity. Several
+  * authorisations count together. One without a limit, or in another currency, sets none.
+  */
+ private List<Map<String,Object>> overAgreement(Actor a,List<Map<String,Object>> lines,List<String> authorizations,String currency,boolean served,Timestamp held){
+  Map<String,Map<String,Object>> agreed=new LinkedHashMap<>();long amount=0,units=0;
+  for(var l:lines){
+   boolean covered=false;
+   for(String au:new LinkedHashSet<>(authorizations)){
+    var r=jdbc.queryForList("SELECT x.approved_minor,x.limit_units,x.currency FROM medicuria_insurance.authorizations x JOIN medicuria_insurance.authorization_services s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.authorization_id=x.id "+
+     "WHERE x.cell_id=? AND x.facility_id=? AND x.id=?::uuid AND (x.status='APPROVED' OR x.status='EXPIRED' AND ?) AND x.valid_until>? AND s.code_system=? AND s.service_code=?",
+     a.cell(),a.facility(),au,served,held,l.get("codeSystem"),l.get("code"));
+    if(!r.isEmpty()){covered=true;agreed.put(au,r.getFirst());}
+   }
+   if(covered){amount=Math.addExact(amount,((Number)l.get("totalMinor")).longValue());units=Math.addExact(units,((Number)l.get("quantity")).longValue());}
+  }
+  List<Map<String,Object>> out=new ArrayList<>();
+  if(agreed.isEmpty())return out;
+  if(agreed.values().stream().allMatch(x->x.get("approved_minor")!=null&&currency.equals(String.valueOf(x.get("currency")).trim()))){
+   long limit=agreed.values().stream().mapToLong(x->((Number)x.get("approved_minor")).longValue()).sum();
+   if(amount>limit)out.add(over("OVER_AGREED_AMOUNT",amount,limit));
+  }
+  if(agreed.values().stream().allMatch(x->x.get("limit_units")!=null)){
+   long limit=agreed.values().stream().mapToLong(x->((Number)x.get("limit_units")).longValue()).sum();
+   if(units>limit)out.add(over("OVER_AGREED_QUANTITY",units,limit));
+  }
+  return out;
+ }
+ private static Map<String,Object> over(String kind,long claimed,long agreed){Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("claimed",claimed);m.put("agreed",agreed);return m;}
 
  // ---------------------------------------------------------------- write-off of a refused claim (V1286)
  /**

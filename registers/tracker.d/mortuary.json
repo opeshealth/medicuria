@@ -1,0 +1,132 @@
+{
+  "title": "Mortuary",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "mortuary-intake",
+      "name": "Receive a body",
+      "who": "Mortuary attendant",
+      "accept": "A death signed on the ward is seen by the mortuary, and the attendant receives the body with place and belongings",
+      "pages": [
+        "/workforce/mortuary/mortuary-intake"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryRegisterStore.java",
+        "services/operations-core/db/migration/V940__m27_mortuary_drawn_registers.sql"
+      ],
+      "tests": [
+        "tests/mortuary_intake_death_fields.test.mjs",
+        "tests/mortuary_known_values.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryIntakeFieldsTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRegisterPgTest.java"
+      ],
+      "left": [
+        "The day, time and cause of death are not copied from the record of the ward: they are typed again or stay empty",
+        "A patient of the hospital cannot be chosen on the form of a new intake: the name is typed",
+        "A body received in the staff phone app goes into the earlier case file and can be finished only there, not in the register of the computer pages"
+      ]
+    },
+    {
+      "id": "mortuary-register",
+      "name": "See who is here and record who the body is",
+      "who": "Mortuary attendant",
+      "accept": "Every body still here stands at the top with its place, and its identity is recorded with the proof",
+      "pages": [
+        "/workforce/mortuary",
+        "/workforce/mortuary-team",
+        "/workforce/mortuary/mortuary-register",
+        "/workforce/mortuary/cases/record"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryRegisterStore.java"
+      ],
+      "tests": [
+        "tests/ward_theatre_mortuary_lists_stay_true.test.mjs",
+        "tests/mortuary_known_values.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRegisterPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/MortuaryWorkbench.tsx",
+        "Two kinds of record stand in one list; those of the earlier kind cannot be worked on there"
+      ]
+    },
+    {
+      "id": "mortuary-move",
+      "name": "Move a body and confirm the move",
+      "who": "Mortuary attendant",
+      "accept": "A move from one place to another is recorded, confirmed, and the register shows the new place",
+      "pages": [
+        "/workforce/mortuary/storage-and-custody-transfer"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryRegisterStore.java"
+      ],
+      "tests": [
+        "tests/mortuary_known_values.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRegisterPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "mortuary-release",
+      "name": "Check and authorise a release",
+      "who": "Medical records officer",
+      "accept": "The person who asked is refused when authorising; another person authorises it, and the fee is shown",
+      "pages": [
+        "/workforce/mortuary/decedent-release-review"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryRegisterStore.java",
+        "services/operations-core/db/migration/V1760__m27_body_release_by_one_person_is_a_setting.sql"
+      ],
+      "tests": [
+        "tests/mortuary_known_values.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryReleaseGatePgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRegisterPgTest.java"
+      ],
+      "left": [
+        "The storage fee does not reach the bill: the cashier adds it by hand, and a release does not check that it is paid",
+        "The release of a police case without a clearance is not stopped: the person who authorises must read the paper"
+      ]
+    },
+    {
+      "id": "mortuary-handover",
+      "name": "Hand the body to the family",
+      "who": "Mortuary attendant",
+      "accept": "The handover is signed and printed with the right name and recipient; the same body cannot leave twice",
+      "pages": [
+        "/workforce/mortuary/decedent-handover-record"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryRegisterStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRegisterPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryConcurrencyPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "mortuary-reports",
+      "name": "Print the mortuary registers",
+      "who": "Medical records officer",
+      "accept": "The register of one month is printed and agrees with the paper register",
+      "pages": [
+        "/workforce/mortuary/reports"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-mortuary.ts",
+        "apps/web/components/drawn-support/register/RegisterPages.tsx"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryRecordAndReportPgTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

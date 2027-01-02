@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {registrationFieldStructure,intakeNavigation,registrationSubmissionLocked,mobileRegistrationAccessibility}=require('../dist/index.js');
+const {registrationFieldStructure,intakeNavigation,registrationSubmissionLocked,mobileRegistrationAccessibility}=require('./from-source.cjs');
 test('P02-B0033 registration fields are bilingual, unique, and avoid invented identifying values',()=>{
  const en=registrationFieldStructure('en'),fr=registrationFieldStructure('fr');
  assert.equal(en.length,5);assert.equal(fr.length,5);

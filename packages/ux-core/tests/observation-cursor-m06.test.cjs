@@ -1,10 +1,10 @@
 /**
  * Reading observations page by page: the next page starts after the last row received, and no other mark is accepted.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {longitudinalClient,clinicalObservationView}=require('../dist');
+const {longitudinalClient,clinicalObservationView}=require('./from-source.cjs');
 const U=n=>`10000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const row=(n,t)=>({id:U(n),code:'local:pulse',value:'80',unit:'/min',measuredAt:t,status:'VERIFIED'});
 const response=(value,status=200)=>({status,headers:{get:k=>k==='Cache-Control'?'no-store, private':k==='Content-Type'?'application/json; charset=utf-8':null},json:async()=>value});

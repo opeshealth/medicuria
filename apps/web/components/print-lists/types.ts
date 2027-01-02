@@ -10,7 +10,7 @@ export type Lang="en"|"fr";
 export type Bi=[string,string];
 /** The colours of a printed value. Each also carries a word or a letter, never the colour alone. */
 export type Tone="low"|"normal"|"high"|"danger"|"muted"|"critical";
-export type Cell=string|number|null|undefined|{text:string;tone?:Tone;bold?:boolean};
+export type Cell=string|number|null|undefined|{text:string;tone?:Tone;bold?:boolean;/** Not recorded: an empty box to write in on the verification copy. */write?:boolean};
 export type Col={label:Bi;align?:"right"|"center";/** Share of the width, e.g. "12%". */width?:string;/** Kept in one line (codes, dates, amounts). */nowrap?:boolean};
 export type Section={title?:string;rows:Cell[][]};
 export type Sheet={cols:Col[];sections:Section[];/** The box above the table: what the list covers, totals. Label and value, in the asked language. */facts?:[string,string][];

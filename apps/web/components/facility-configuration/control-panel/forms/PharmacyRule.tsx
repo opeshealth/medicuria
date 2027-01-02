@@ -20,7 +20,7 @@ function saying(rule:Rule,value:unknown,locale:Locale):string{
  if(rule.kind==="count")return Number(value).toLocaleString(locale==="fr"?"fr-FR":"en-GB")+(rule.unit?" "+tr(...rule.unit):"");
  if(rule.kind==="choice")return name(String(value));
  const list=(value??[]) as string[];
- return list.length?list.map(name).join(", "):tr("None","Aucun");
+ return list.length?list.map(name).join(", "):rule.empty?tr(...rule.empty):tr("None","Aucun");
 }
 export function PharmacyRule({s,locale,onSaved}:FormProps){
  const {answer,load}=useRead<Stored[]>(LIST),rule=PHARMACY_RULES[s.key];
@@ -49,7 +49,7 @@ function RuleForm({rule,name,rows,now,locale,io}:{rule:Rule;name:string;rows:Sto
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    {rule.kind==="codes"||rule.kind==="places"?<Entries legend={name} locale={locale} value={list} onChange={setValue} exact={rule.kind==="places"} say={c=>saying({...rule,kind:"codes"},[c],locale)}
      note={rule.kind==="places"?tr("The code of each shelf, as it stands in the pharmacy’s stock.","Le code de chaque étagère, tel qu’il figure dans le stock de la pharmacie."):undefined}/>
-    :rule.kind==="ticks"?<Ticks legend={name} options={rule.words??{}} value={list} onChange={setValue} locale={locale}/>
+    :rule.kind==="ticks"?<><Ticks legend={name} options={rule.words??{}} value={list} onChange={setValue} locale={locale}/>{rule.pick&&rule.empty&&<p className="form-note">{tr("No box ticked","Aucune case cochée")+(locale==="fr"?" : ":": ")+tr(...rule.empty)+"."}</p>}</>
     :<FormSection legend={name}>{rule.kind==="switch"?<Switch name={name} on={value===true} locale={locale} disabled={busy} onChange={()=>setValue(value!==true)}/>
      :rule.kind==="days"?<Field lang={locale} label={tr("Days","Jours")} required hint={tr("1 to 730. A batch on its last day is expired, not expiring.","De 1 à 730. Un lot à son dernier jour est périmé.")}><input inputMode="numeric" value={String(value)} maxLength={3} autoComplete="off" onChange={e=>setValue(e.target.value)}/></Field>
      :rule.kind==="count"?<Field lang={locale} label={rule.unit?tr(rule.unit[0][0].toUpperCase()+rule.unit[0].slice(1),rule.unit[1][0].toUpperCase()+rule.unit[1].slice(1)):tr("Number","Nombre")} required hint={tr(`${rule.range?.[0]} to ${rule.range?.[1]}`,`De ${rule.range?.[0]} à ${rule.range?.[1]}`)}><input inputMode="numeric" value={String(value)} maxLength={5} autoComplete="off" onChange={e=>setValue(e.target.value)}/></Field>

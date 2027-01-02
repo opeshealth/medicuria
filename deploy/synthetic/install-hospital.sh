@@ -89,6 +89,8 @@ mkdir -p "$MEDICURIA_DOCUMENT_STORE_HOST_DIR" "$MEDICURIA_BACKUP_HOST_DIR" || { 
 # The services write there as user 10001. The backup folder is among them: the backup screen looks there for last night's set and warns when it is missing.
 [ "$windows" = 1 ] || chown 10001:10001 "$MEDICURIA_DOCUMENT_STORE_HOST_DIR" "$MEDICURIA_BACKUP_HOST_DIR" 2>/dev/null \
   || echo "WARNING: run as an administrator: chown 10001:10001 $MEDICURIA_DOCUMENT_STORE_HOST_DIR $MEDICURIA_BACKUP_HOST_DIR   (or attachments cannot be saved)"
+# The one folder the platform reads about the nightly backup. Made before the services start, or Docker makes it as the administrator of the machine.
+mkdir -p "$MEDICURIA_BACKUP_HOST_DIR/status" && chmod 755 "$MEDICURIA_BACKUP_HOST_DIR/status"
 new_passphrase=0
 if [ ! -e "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ]; then
   mkdir -p "$(dirname "$MEDICURIA_BACKUP_PASSPHRASE_FILE")" && ( umask 077; od -An -N24 -tx1 /dev/urandom | tr -d ' \n' | sed 's/.\{8\}/&-/g; s/-$//' > "$MEDICURIA_BACKUP_PASSPHRASE_FILE" ) \
@@ -120,6 +122,7 @@ if [ "$windows" = 1 ]; then echo "Windows: the backup runs from your own daily t
 else
   bash ./backup-schedule.sh --install || { echo "STOPPED: the nightly backup is not scheduled."; exit 1; }
   bash ./restart-unhealthy.sh --install || echo "WARNING: a service that hangs is not restarted by itself. Run: bash restart-unhealthy.sh --install"
+  bash ./error-watch.sh --install || echo "WARNING: failures of the services are not shown to the administrator. Run: bash error-watch.sh --install"
 fi
 echo "== 4/6 who receives urgent alerts, and the texts of the messages"
 bash ./set-urgent-alert-receivers.sh --apply || { echo "STOPPED: urgent alerts have no receivers. Repair the reason above and run: bash set-urgent-alert-receivers.sh --apply && bash check-links.sh"; exit 1; }

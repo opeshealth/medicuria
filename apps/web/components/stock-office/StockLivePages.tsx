@@ -115,6 +115,8 @@ const KNOWN:Record<LivePage,number[]>={reorder:[0,1,2],"batches-and-expiry":[0,1
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={/** The hospital's own words for its reasons. */reasonOf:(code:string)=>string|undefined;/** A recount is worth it, and this person did not count it themselves: a counter never learns of a difference here. */recount:(r:Row)=>boolean;useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;/** Another person's adjustment, and a job that decides on them: only then Approve and Reject are offered. */mayDecide:(r:Row)=>boolean;/** The hospital currency: a recorded price in another one is not proposed. */currency:string;reqSaved:()=>void;/** The row whose form another page asked to open. */startId:string;busy:boolean;quick?:boolean};
+/** A quantity in stock: one below zero is marked, so the paper prints it in red. */
+const stockQty=(v:unknown):ReactNode=>{const n=num(v);return n!=null&&n<0?<span data-critical="">{n}</span>:n??"—";};
 /** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  // "Open" leads to the record of the row: the batch, or the item to order. The other lists open their page.
@@ -126,11 +128,11 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
   case "reorder":{const start=acts.startId!==""&&acts.startId===str(r.itemId);
    // One press opens the requisition of this item, filled in: item, packs to buy, recorded price, reason. Saving sends it to its approver.
    const known:Row={...r,reorderWhy:w.reqWhy(r.reorderPoint??"—"),...(str(r.currency)&&str(r.currency)!==acts.currency?{suggestedValueMinor:null}:{})};
-   return [<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{r.beingBought===true&&<small className={css.sub}>{w.beingBought}</small>}</span>,num(r.usableAvailable)??"—",num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
+   return [<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{r.beingBought===true&&<small className={css.sub}>{w.beingBought}</small>}</span>,stockQty(r.usableAvailable),num(r.reorderPoint)??"—",num(r.onOrder)??"—",num(r.suggestedQuantity)??"—",
    <span key="a" className={css.actions}>{open}<StockFormButton key={"req"+start} start={start} page="purchase-requisitions" id="newpr" lang={acts.lang} label={w.createReq} primary={r.beingBought!==true} row={known} onSaved={acts.reqSaved}/></span>];}
   case "batches-and-expiry":{const d=num(r.daysToExpiry);const st=str(r.status);
    return [item,<span key="b">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,<span key="e">{stockDay(r.expiryDate,acts.lang,facilityDayOf)}{d!==null&&<small className={css.sub}>{w.days(d)}</small>}</span>,
-    num(r.onHand)??"—",<span key="s"><span className={cx(css.opill,st==="EXPIRED"||str(r.hold)==="RECALLED"?css.urg:st==="AVAILABLE"&&!str(r.hold)?css.ok:css.warn)}>{str(r.hold)?codeWord(r.hold,acts.lang):w.status[st as "EXPIRED"]??st}</span>
+    stockQty(r.onHand),<span key="s"><span className={cx(css.opill,st==="EXPIRED"||str(r.hold)==="RECALLED"?css.urg:st==="AVAILABLE"&&!str(r.hold)?css.ok:css.warn)}>{str(r.hold)?codeWord(r.hold,acts.lang):w.status[st as "EXPIRED"]??st}</span>
      {/* Held and near its end at once: both are said. */}{str(r.hold)&&<small className={css.sub}>{[acts.lang==="fr"?`${num(r.held)??0} bloqué(s)`:`${num(r.held)??0} held`,st!=="AVAILABLE"?w.status[st as "EXPIRED"]??"":""].filter(Boolean).join(" · ")}</small>}</span>,
     <span key="a" className={css.actions}>{open}{acts.quick!==false&&r.useFirst!==true&&!str(r.hold)&&<button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.useFirst(r)}><Flag aria-hidden="true"/>{w.useFirst}</button>}
      {acts.quick!==false&&<Link className={cx("button-secondary",css.rowBtn)} href={stepHref("/workforce/stores/disposal","new",[str(r.itemId),str(r.bin),str(r.lot)].join("|"))}><Trash2 aria-hidden="true"/>{w.dispose}</Link>}</span>];}
@@ -238,9 +240,10 @@ export function StockLivePage({page}:{page:LivePage}){
  const sub=page==="adjustments"&&alone?(lang==="fr"?"Dommages, pertes et articles retrouvés. Rien ne change avant l’approbation":"Damage, loss and found stock. Nothing changes until it is approved")
   :page==="stock-counts"&&alone?(lang==="fr"?"Les compteurs ne voient pas le chiffre du système. La différence est approuvée ensuite":"Counters never see the system figure. The difference is approved afterwards")
   :page!=="batches-and-expiry"?spec.sub:warnDays!==null?spec.sub?.replace(/\d+/,String(warnDays)):lang==="fr"?"L’alerte commence avant péremption (réglage)":"Warning starts before expiry (setting)";
+ const preview=(label:string)=><StockListPreview label={label} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={(page==="batches-and-expiry"&&chip===0?shown.filter(r=>str(r.status)!=="AVAILABLE")/* the expiry list on paper */:shown).map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/></>
-   :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={(page==="batches-and-expiry"&&chip===0?shown.filter(r=>str(r.status)!=="AVAILABLE")/* the expiry list on paper */:shown).map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/>{preview(lang==="fr"?"Imprimer la liste":"Print list")}</>
+   :preview(spec.actions[0]):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {done&&<p className={css.line} role="status">{done}</p>}
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}

@@ -80,6 +80,7 @@ final class QueueCallsPgIntegrationTest {
   var first=calls.triage(staff,command,triageCase,patient,"CALLED",start);
   var again=calls.triage(staff,command,triageCase,patient,"CALLED",start.plusSeconds(5));
   assertEquals(first.callId(),again.callId());
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='triage.call_recorded' AND actor_id=?",first.callId(),staff.actorId()),"one audit record, in the same transaction");
   // Assigned as doctor only: no nurse or triage point, so no door is assumed.
   assertNull(first.pointId());assertNull(first.door());
   try(Connection c=SafetyPgFixture.admin()){

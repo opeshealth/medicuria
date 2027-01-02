@@ -8,6 +8,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {KINDS,MAX_AREAS,codeFromName,firstProblem,readSettings,type Area,type AreaKind} from "../../lib/hospital-areas/areas.mjs";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {DetailPanel} from "../ui/DetailPanel";
 import {AREAS_PATH,SETTINGS_PATH,getJson,readDepartments,readPoints,readWards,type Option} from "./data";
 import {TEXT,type Lang,type Text} from "./text";
@@ -86,7 +87,7 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
  };
  const message=status.kind==="saved"?t.saved:status.kind==="stale"?t.stale:status.kind==="refused"?(status.problem?t[status.problem as keyof Text]:t.refused)+(status.index!==undefined&&status.index<draft.length?" ("+t.areaN+" "+(status.index+1)+")":""):status.kind==="failed"?serverMessage(status.said,locale):status.kind==="saving"?t.saving:"";
  return <section className={styles.editor} aria-labelledby="areas-editor">
-  <div className={styles.blockHead}><h3 id="areas-editor"><MapPin aria-hidden="true"/>{t.editorTitle}</h3>{dirty&&<Badge tone="warning">{t.unsaved}</Badge>}</div>
+  <div className={styles.blockHead}><h3 id="areas-editor"><MapPin aria-hidden="true"/>{t.editorTitle}</h3>{dirty&&<Badge tone="warning">{t.unsaved}</Badge>}{loaded.saved.size>0&&<PrintListLink list="hospital-areas"/>}</div>
   <p className={styles.note}>{t.editorNote}</p>
   {!canEdit&&<StateMessage kind="denied" lang={locale} message={t.cannotEdit}/>}
   {draft.length===0&&<StateMessage kind="empty" lang={locale} message={t.empty}/>}

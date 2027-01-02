@@ -91,8 +91,8 @@ public final class LabResultService {
   String interp = null;
   if (crit != null) {
    BigDecimal lo = (BigDecimal) crit[1], hi = (BigDecimal) crit[2];
-   if (lo != null && v.compareTo(lo) < 0) interp = "CRITICAL_LOW";
-   else if (hi != null && v.compareTo(hi) > 0) interp = "CRITICAL_HIGH";
+   if (lo != null && v.compareTo(lo) < ((boolean) crit[3] ? 1 : 0)) interp = "CRITICAL_LOW";
+   else if (hi != null && v.compareTo(hi) > ((boolean) crit[4] ? -1 : 0)) interp = "CRITICAL_HIGH";
   }
   if (interp == null && ref != null) {
    BigDecimal lo = (BigDecimal) ref[1], hi = (BigDecimal) ref[2];
@@ -303,13 +303,14 @@ public final class LabResultService {
 
  /** Second step. decision VERIFIED or RETURNED (return needs a note and sends the result back for re-entry). */
  public Result verify(TrustedAccessContext a, UUID command, UUID resultId, String decision, String note, Instant now) {
-  String ref = k.guard(a, "lab:verify");
+  String ref = LabSettingsService.guardValidator(k, a, "lab:verify"); // the right, or a job the hospital picked (lab.validatorJobs)
   if (!"VERIFIED".equals(decision) && !"RETURNED".equals(decision)) throw new Refused("invalid_decision");
   if ((note != null && (note.isBlank() || note.length() > 300)) || ("RETURNED".equals(decision) && note == null)) throw new Refused("invalid_decision");
   String op = "lab.result." + decision.toLowerCase(Locale.ROOT);
   String d = digest(op, resultId.toString(), String.valueOf(note));
   Instant at = now.truncatedTo(ChronoUnit.MICROS);
   return k.tx(c -> {
+   LabSettingsService.requireValidator(c, a, "lab:verify");
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
    Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id, source, manual_qc_setting FROM lab_results WHERE result_id = ?",
@@ -330,11 +331,11 @@ public final class LabResultService {
     if (a.actorId().equals(accepter) && !mayOwn) throw new Refused("separation_of_duties");
     if (accepter == null && LabSettingsService.current(c).analyserSecondPerson()) throw new Refused("acceptance_required");
    }
-   // lab.resultReleaseRoles: a return for re-entry is not a validation, so only VERIFIED asks for the supervisor.
-   boolean asSupervisor = "VERIFIED".equals(decision) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
+   // lab.resultReleaseRoles and lab.validatorJobs: a return for re-entry is not a validation, so only VERIFIED asks for the supervisor or the picked job.
+   var as = "VERIFIED".equals(decision) ? LabSettingsService.requireRelease(c, a) : new LabSettingsService.Release(supervisor(a), LabSettingsService.pickedJob(a, LabSettingsService.validatorJobs(c)));
    // the database re-checks separation of duties and the LAB_RESULT_VERIFIER qualification in this insert; a concurrent second decision hits the unique key
-   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at,as_supervisor) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at, asSupervisor);
+   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at,as_supervisor,validator_job) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at, as.supervisor(), as.job());
    if ("VERIFIED".equals(decision)) {
     if (exec(c, "UPDATE lab_results SET status='VERIFIED', verified_by=?, verified_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), at, resultId) != 1) throw new Refused("result_state");
     if (r[5] != null && exec(c, "UPDATE lab_results SET status='AMENDED', closed_by=?, closed_at=? WHERE result_id=? AND status='VERIFIED'", a.actorId(), at, r[5]) != 1) throw new Refused("result_state");
@@ -387,13 +388,13 @@ public final class LabResultService {
   */
  public List<Map<String, Object>> pending(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> { var patients = c.createArrayOf("uuid", a.permittedPatientIds().toArray());
+  return k.tx(c -> { var patients = org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds());
    // The late results are found first, so the release rule of the database is asked for those few only.
    var rows = query(c, "WITH late AS MATERIALIZED (SELECT v.tenant_id,v.facility_id,v.result_id,v.order_id,v.amends_result_id FROM lab_reports rp "
-    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR v.patient_id = ANY(?)) "
+    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("v.patient_id",a.permittedPatientIds())+") "
     + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
     + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=v.result_id)), "
-    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR e.patient_id = ANY(?)) "
+    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("e.patient_id",a.permittedPatientIds())+") "
     + "UNION ALL SELECT l.tenant_id,l.facility_id,l.result_id FROM late l WHERE l.amends_result_id IS NOT NULL OR lab_order_reportable(l.tenant_id,l.facility_id,l.order_id,true)) "
     + "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
     + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
@@ -436,11 +437,11 @@ public final class LabResultService {
     + "(r.status = 'AMENDED' OR EXISTS (SELECT 1 FROM lab_results n WHERE n.tenant_id=r.tenant_id AND n.facility_id=r.facility_id AND n.amends_result_id=r.result_id AND n.status IN ('ENTERED','VERIFIED'))) "
     + "FROM lab_results r LEFT JOIN LATERAL (SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id ORDER BY rp.report_version DESC LIMIT 1) lr ON true "
     + "LEFT JOIN lab_report_results rr ON rr.tenant_id=r.tenant_id AND rr.facility_id=r.facility_id AND rr.report_id=lr.report_id AND rr.result_id=r.result_id "
-    + "WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) "
+    + "WHERE r.order_id = ANY(?) AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("r.patient_id",a.permittedPatientIds())+") "
     + "ORDER BY r.order_id, (CASE WHEN rr.result_id IS NOT NULL THEN 0 WHEN r.status='VERIFIED' THEN 1 WHEN r.status='ENTERED' THEN 2 ELSE 3 END), "
     + "(SELECT min(f.entered_at) FROM lab_results f WHERE f.tenant_id=r.tenant_id AND f.facility_id=r.facility_id AND f.order_id=r.order_id AND f.test_code=r.test_code AND f.analyte_code=r.analyte_code), r.entered_at DESC, r.result_id",
    LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status", "beingCorrected"),
-   c.createArrayOf("uuid", ids.toArray()), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+   c.createArrayOf("uuid", ids.toArray()), facilityWide(a), org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds())));
  }
 
  /**

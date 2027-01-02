@@ -73,6 +73,24 @@ final class ObservationGovernanceHttpPgIntegrationTest {
    assertEquals(403,call("GET",url,tok("MAKER"),null).statusCode(),"needs observation.read");
   }finally{server.stop(0);}
  }
+ /** Published limits: offered with a source, one line less once it was sent, never approved by the person who sent it, never with other numbers. */
+ @Test void aPublishedLimitIsInForceOnlyOnceAnotherPersonApprovedIt()throws Exception{
+  ready();start();try{
+   String offer="/api/v1/clinical/observation-critical-limits/standard",policies="/api/v1/clinical/observation-policies";
+   var line=StandardVitalLimits.LIST.stream().filter(l->l.code().equals("BODY_TEMPERATURE")).findFirst().orElseThrow();
+   String body="{\"commandId\":\"%s\",\"kind\":\"CRITICAL\",\"code\":\"BODY_TEMPERATURE\",\"unit\":\""+line.unit()+"\",\"lower\":\"%s\",\"upper\":\""+line.upper()+"\",\"sourceRef\":\""+line.sourceRef()+"\"}";
+   var open=call("GET",offer,tok("ELSE"),null);assertEquals(200,open.statusCode(),open.body());assertTrue(open.body().contains("BODY_TEMPERATURE"),open.body());
+   assertEquals(422,call("POST",policies,tok("ELSE"),body.formatted(UUID.randomUUID(),"34")).statusCode(),"another number may not carry the name of the sheet");
+   var sent=call("POST",policies,tok("ELSE"),body.formatted(UUID.randomUUID(),line.lower()));assertEquals(201,sent.statusCode(),sent.body());
+   assertFalse(call("GET",offer,tok("ELSE"),null).body().contains("BODY_TEMPERATURE"),"sent: not offered again");
+   var own=call("POST",policies+"/"+field(sent.body(),"policyId")+"/activate",tok("ELSE"),"{}");assertEquals(409,own.statusCode(),"the sender has both rights and still does not approve: "+own.body());
+   // The database refuses the same, whatever the service does.
+   assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"UPDATE observation_policy_versions SET status='ACTIVE',reviewed_by=proposed_by,reviewed_at=now() WHERE policy_id=?",UUID.fromString(field(sent.body(),"policyId")));}});
+   var other=call("POST",policies,tok("MAKER"),body.formatted(UUID.randomUUID(),line.lower()));assertEquals(201,other.statusCode(),other.body());
+   assertEquals(200,call("POST",policies+"/"+field(other.body(),"policyId")+"/activate",tok("CHECKER"),"{}").statusCode());
+   assertTrue(call("GET","/api/v1/clinical/observation-critical-limits",tok("VIEW"),null).body().contains("BODY_TEMPERATURE"));
+  }finally{server.stop(0);}
+ }
  @Test void proposeReviewHistoryAndRetireOverRealHttpAndPostgres()throws Exception{
   ready();start();try{
    String code="code-"+UUID.randomUUID().toString().substring(0,8);UUID cmd=UUID.randomUUID();

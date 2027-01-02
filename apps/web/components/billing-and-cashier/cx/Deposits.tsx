@@ -6,11 +6,13 @@
  */
 import {Banknote,PiggyBank,Send,Undo2} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
+import {Fragment,useState} from "react";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import type {DecimalsMap} from "../../../lib/billing-and-cashier/amount";
+import {Actions,Line,Note} from "./Kit";
 import type {Act} from "./Kit";
-import {listOf,numv,receiptNo,str} from "./data";
+import {listOf,numv,receiptNo,str,useGet} from "./data";
 import type {Row as R} from "./data";
 import {moneyRefusal,refusal} from "./CashierDesk";
 
@@ -53,6 +55,23 @@ export function depositToBillAct({w,money,digits,can,deposits,bills,done,issue}:
     // The invoice was issued and the deposit was not taken off it: nothing is lost, the bill stays on the desk and the same button works again.
     if(!r.ok)return depositRefusal(w,r.code)+(i.toIssue===true?" "+w("The bill is issued and still owed, and the deposit is untouched. Press again, or take the payment."):"");
     done();return "";}}};
+}
+/** "Take the deposit off this bill": an added entry; the bill is owed again and the deposit is free. Nothing is paid out. */
+export function releaseDepositAct({w,can,applicationId,done}:{w:Words;can:Can;applicationId:string;done:()=>void}):Act{
+ return {id:"release-"+applicationId,label:w("Take the deposit off this bill"),icon:<Undo2 aria-hidden="true"/>,disabled:can("m19:cashier")?undefined:w("The cashier takes a deposit off a bill."),
+  form:{title:w("Take the deposit off this bill"),ok:w("Take it off"),icon:<Undo2 aria-hidden="true"/>,info:w("The bill is owed again and the deposit is free: use it on another bill, or ask for a refund. The entry is added, nothing is erased."),
+   fields:[{k:"why",label:w("Why"),type:"text"}],
+   run:async v=>{const why=v.why.trim();if(!why)return w("Fill in:")+" "+w("Why");
+    const r=await call("POST","deposit-applications/"+applicationId+"/release",{body:{reason:why}});if(!r.ok)return depositRefusal(w,r.code);done();return "";}}};
+}
+/** The bills one deposit was used on, each with the step that takes it off again. */
+export function DepositUses({w,money,can,depositId,done}:{w:Words;money:Money;can:Can;depositId:string;done:()=>void}){
+ const g=useGet<unknown>("deposits/"+depositId+"/applications");const [open,setOpen]=useState<string|null>(null);
+ if(g.failure)return <Note tone="warn">{w("The bills this deposit was used on could not be read. Reload the page.")}</Note>;
+ return <>{listOf(g.data).map(u=><Fragment key={str(u.applicationId)}>
+  <Line a={w("Bill")+" "+(str(u.invoiceNumber)||str(u.invoiceId).slice(0,8).toUpperCase())+(u.releasedAt?" · "+w("Taken off again"):"")} b={money(u.amountMinor,u.currency)}/>
+  {!u.releasedAt&&<Actions items={[releaseDepositAct({w,can,applicationId:str(u.applicationId),done})]} open={open} setOpen={setOpen} onDone={done}/>}
+ </Fragment>)}</>;
 }
 /** "Ask for a refund" of what is left of one deposit: a request, decided on Approvals by another person. */
 export function askDepositRefundAct({w,money,digits,can,deposit,done}:{w:Words;money:Money;digits:DecimalsMap;can:Can;deposit:R;done:()=>void}):Act{

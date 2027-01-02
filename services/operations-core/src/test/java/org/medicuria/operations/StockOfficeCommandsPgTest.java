@@ -57,6 +57,32 @@ final class StockOfficeCommandsPgTest {
     UUID.randomUUID(), cell, facility, item, movement, qty, keeper, UUID.randomUUID(), "REF-" + movement, at, direction, unitCost, costCentre);
  }
 
+ /** Found by the review: two deliveries of one item at the same moment both started from the old average, and one of them was lost. */
+ @Test void twoDeliveriesAtTheSameMomentBothCountInTheAverageCost() throws Exception {
+  ready();
+  UUID item = stockItem("AVG-1");
+  admin().update("INSERT INTO medicuria_operations.stock_item_costs(cell_id,facility_id,item_id,weighted_avg_minor,currency) VALUES(?,?,?,100,'XAF')", cell, facility, item);
+  var started = new java.util.concurrent.CountDownLatch(1);
+  try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+   var first = pool.submit(() -> delivery(item, 1500, () -> { started.countDown(); Thread.sleep(900); return null; }));
+   assertTrue(started.await(20, java.util.concurrent.TimeUnit.SECONDS));
+   var second = pool.submit(() -> delivery(item, 2000, () -> null));
+   first.get(); second.get();
+  }
+  // 5 at 100, 5 for 1,500 and 5 for 2,000: 4,000 for 15.
+  assertEquals(0, new java.math.BigDecimal("266.6667").compareTo(admin().queryForObject(
+    "SELECT weighted_avg_minor FROM medicuria_operations.stock_item_costs WHERE item_id=?", java.math.BigDecimal.class, item)));
+ }
+ private Object delivery(UUID item, long worth, java.util.concurrent.Callable<?> beforeCommit) {
+  var jdbc = new JdbcTemplate(admin().getDataSource());
+  return new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).execute(t -> {
+   AverageCost.add(jdbc, cell, facility, item, 5, java.math.BigDecimal.valueOf(worth), "XAF");
+   jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand+5,version=version+1 WHERE item_id=?", item);
+   try { beforeCommit.call(); } catch (Exception e) { throw new IllegalStateException(e); }
+   return null;
+  });
+ }
+
  @Test @SuppressWarnings("unchecked") void storesJournalIsPostedOnceAfterTheSignedCloseWithItsOutboxEvent() {
   ready(); var c = commands();
   String month = "2026-10-01", at = "2026-10-15T12:00:00+01:00";

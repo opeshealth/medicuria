@@ -21,10 +21,13 @@ Captures vital signs and other measurements with units, time and source, flags i
 ## How the work goes
 
 - The nurse enters the values at triage, on the ward or from a paper sheet filled during a power cut.
-- A value beyond the limits of what is possible is held back, once the hospital has entered those limits. Somebody else then releases or discards it (`workflowRules.observation.held_second_person`, on).
-- A critical value raises an alert that somebody must acknowledge, once the hospital has entered its critical limits. They can differ by age. None are supplied.
+- A value no living person has (a temperature of 50 °C) is refused on every form, and by the service whatever sent it (`impossible_value`). One rule holds these bounds, `PossibleVitals`; they are fixed and wide, and separate from the limits of the hospital below. In the ward round, a value that is possible but unusual asks for a second press of Save. Written on 2 January 2027, not yet checked on the demo.
+- A value beyond the limits the hospital has entered is held back, once the hospital has entered those limits. Somebody else then releases or discards it (`workflowRules.observation.held_second_person`, on).
+- A critical value raises an alert that somebody must acknowledge, once the hospital has entered its critical limits. They can differ by age. None is in force until the hospital approves it.
+- Published limits are offered on the page of the measurement rules, with their source: pulse and breathing for adults (12 years and over) and for children under 1, 1 to 4 and 5 to 11 years, temperature and oxygen for every age. One person sends the chosen lines and another one activates them (`workflowRules.observation.standard_limit_second_person`, on). A measurement the hospital has, or had, its own limit for is not offered.
+- Source, read on 2 January 2027: World Health Organization, International Committee of the Red Cross and Médecins Sans Frontières, Interagency Integrated Triage Tool, sheets "age 12 and over" and "under 12 years", files of December 2023, both linked from https://www.who.int/tools/triage. They are signs for a first triage, not limits made for a ward, and the page says so. The sheet for children gives the upper numbers, and the lower numbers for breathing, without a sign; they are read like the adult sheet: critical above the upper and below the lower number. Blood pressure is not offered: the sheets give none as a general vital sign.
 - A correction keeps the first value and says who changed it.
-- A second person for checking or for limits is off by default (`workflowRules.observation.verification_second_person`, `workflowRules.observation.policy_second_person`).
+- A second person for checking, or for limits the hospital enters itself, is off by default (`workflowRules.observation.verification_second_person`, `workflowRules.observation.policy_second_person`).
 - Trends are shown as charts in the patient's record.
 
 ## Screens
@@ -41,7 +44,7 @@ Main pages:
 
 ## Settings
 
-12 settings, from the settings register.
+13 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -56,13 +59,14 @@ Main pages:
 | `workflowRules.observation.alert_second_person` | Another person must acknowledge a critical measurement | off | on a page |
 | `workflowRules.observation.held_second_person` | Another person decides about a measurement that was held back | on | on a page |
 | `workflowRules.observation.policy_second_person` | Another person must approve a critical limit | off | on a page |
+| `workflowRules.observation.standard_limit_second_person` | Another person must approve a standard critical limit for a vital sign | on | on a page |
 | `workflowRules.observation.verification_second_person` | Another person must verify a measurement | off | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: clinical-core. Contract: 2 files, 28 operations.
+- Service: clinical-core. Contract: 2 files, 29 operations.
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (7, in the database of clinical-core, schema `public`): `observation*`. The main table of visits, notes and vital signs is shared: `medicuria_longitudinal_cases_quarantine`.
 - Sends: `observation.alert.raised`, `observation.alert.escalated` to M37.
@@ -75,7 +79,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The medical director must enter the critical limits. Until then no measurement raises an alert.
+- The medical director must put critical limits in force, their own or the published ones offered. Until then no measurement raises an alert.
 - A device reading can be held until it is verified (`observation.device_readings_must_be_verified`, off). The service supports this, but the bedside and device screens do not send the device yet (`BLK-M06-DEVICE-HOLD-AT-CAPTURE` in `registers/blockers.json`).
 - No real monitor has been connected.
 
@@ -100,4 +104,5 @@ How settings work: [configuration](../04-configuration.md).
 | Contracts (`contracts/openapi/`) | `medicuria-m040506-restricted-v1.json`, `medicuria-m06-observation-governance-v1.json` |
 | Screens | M06-S01, M06-S02, M06-S03, M06-S04, M06-S05 |
 
+- 2 January 2027 (written, not checked): several measurements of one visit can be read together (`observation-lists`, up to 24 codes, one read record). The consultation page uses it; the other pages still ask code by code.
 - 28 December 2026 (written, not checked): the observation lists use the one list look (`table.list-rows`).

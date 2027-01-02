@@ -1,5 +1,5 @@
 const test=require('node:test'); const assert=require('node:assert/strict');
-const {messages,selectLocale,translate,workspaceLabel,workspaces,resolveWorkspaceRoot,shellForPath,allowedMobileTabs}=require('../dist');
+const {messages,selectLocale,translate,workspaceLabel,workspaces,resolveWorkspaceRoot,shellForPath,allowedMobileTabs}=require('./from-source.cjs');
 test('EN/FR dictionary is complete and does not return missing interface copy',()=>{
  const ek=Object.keys(messages.en).sort();assert.deepEqual(ek,Object.keys(messages.fr).sort());
  for(const key of ek){assert.ok(messages.en[key].trim());assert.ok(messages.fr[key].trim());}

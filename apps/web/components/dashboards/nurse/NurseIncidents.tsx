@@ -24,6 +24,7 @@ import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
+import {PrintRowsButton} from "../../drawn-support/PrintRowsButton";
 
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
@@ -97,16 +98,16 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   <button type="button" className="button-primary" aria-expanded={open} onClick={()=>toggle(!open)} data-nurse-report-incident="">
    <CircleAlert aria-hidden="true"/>{t.report}</button>
   {open&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
-   <div className="cx-fields">{field("inc-kind",t.kind,<select className="in" id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
+   <div className="cx-fields">{field("inc-kind",t.kind,<select className="in" id="inc-kind" aria-labelledby="inc-kind-l" aria-invalid={bad==="kind"||undefined} aria-describedby={bad==="kind"?"inc-said":undefined} aria-required="true" value={kind} onChange={e=>setKind(e.target.value)}>
     <option value="">{t.kind}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
    <>
     {field("inc-when",t.when,<DateInput className="in" id="inc-when" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>)}
     {/* The place is written by the reporter and never chosen for them: a list with a first place already chosen put a wrong place on the report. */}
     {field("inc-where",t.where,<input className="in" id="inc-where" aria-labelledby="inc-where-l" maxLength={120} autoComplete="off" value={where} onChange={e=>setWhere(e.target.value)}/>)}
    </>
-   {field("inc-harm",t.harm,<select className="in" id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
+   {field("inc-harm",t.harm,<select className="in" id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-describedby={bad==="harm"?"inc-said":undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
     <option value="">{t.harm}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
-   {field("inc-what",t.what,<textarea className="in" id="inc-what" rows={4} maxLength={INCIDENT_DESCRIPTION_MAX} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
+   {field("inc-what",t.what,<textarea className="in" id="inc-what" rows={4} maxLength={INCIDENT_DESCRIPTION_MAX} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-describedby={bad==="what"?"inc-said":undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
    {field("inc-did",t.did,<textarea className="in" id="inc-did" rows={3} maxLength={1000} aria-labelledby="inc-did-l" value={did} onChange={e=>setDid(e.target.value)}/>)}
    {field("inc-why",t.why,<textarea className="in" id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
     {field("inc-witness",t.witness,<input className="in" id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
@@ -116,7 +117,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    <label className="c w"><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
    </div>
     <p className="cx-note" role="note" data-incident-attach-after-send=""><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
-   <p role="status" aria-live="polite">{msg}</p>
+   <p id="inc-said" role="status" aria-live="polite">{msg}</p>
    <div className="cx-row end">
     <button type="button" className="button-secondary" disabled={busy} onClick={()=>toggle(false)}><X aria-hidden="true"/>{t.cancel}</button>
     <button type="button" className="button-secondary" disabled={busy} data-nurse-incident-draft="" onClick={()=>{keptDraft={kind,harm,when,where,what,did,why,witness,hideName,details};setBad("");setMsg(t.draftKept);}}><Save aria-hidden="true"/>{t.draft}</button>
@@ -149,7 +150,11 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
  if(!read.rows.length)return <p role="status">{t.none}</p>;
  const sel=read.rows.find(r=>r.id===openId)??null;
  const timelineOf=(r:IncidentRow):[string,string|null][]=>[[t.occurred,r.occurredAt??r.createdAt],[t.reported,r.createdAt],[t.reviewDue,r.reviewDueAt]];
- return <><div className="list-rows-wrap"><table className={listClass}>
+ const fr=lang==="fr",printed=read.rows,title=scope==="open"?(fr?"Incidents ouverts":"Open incident reports"):scope==="mine"?(fr?"Incidents que j’ai signalés":"Incidents reported by me"):(fr?"Incidents clos":"Closed incident reports");
+ return <><div className="cx-row"><PrintRowsButton lang={lang} make={()=>({title,cols:[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review],
+  rows:printed.map(r=>[incidentNo(r),{text:word(r.category,INCIDENT_CATEGORIES),strong:true,note:r.description},r.patientId?who[r.patientId.toLowerCase()]?.name??null:null,
+   {text:r.occurredAt??r.createdAt?showTime((r.occurredAt??r.createdAt) as string):null,note:r.place||null},word(r.severity,INCIDENT_SEVERITIES),stateLabel(r.status,lang)])})}/></div>
+ <div className="list-rows-wrap"><table className={listClass}>
   <thead><tr>{[t.number,t.what,t.patient,t.whereWhen,t.harm,t.review,t.action].map(c=><th scope="col" key={c}><WordIcon words={c}/>{c}</th>)}</tr></thead>
   <tbody>{read.rows.map(r=><tr key={r.id} data-incident-id={r.id}>
    <td data-label={t.number}>{incidentNo(r)}</td>

@@ -112,9 +112,13 @@ public class DischargeClearance {
    "VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,check_ref) DO NOTHING",cell,facility,n.check(),n.encounter(),n.patient(),Timestamp.from(n.at()),n.by(),n.reason(),n.state(),named));
  }
 
+ /** Who stands in for the hospital director for exactly this decision (services/identity/db/director_stand_in_v1.sql). It counts only where the hospital gave the release to its director. */
+ static final String DIRECTOR="JOB_HOSPITAL_DIRECTOR",STAND_IN="JOB_STAND_IN_RELEASE_UNPAID";
  /** The caller's job that may release a patient who cannot pay, if there is one. Call inside the scoped transaction. */
  private Optional<String> releaseJob(OperationWorkflow.Actor a){
-  for(String job:new TreeSet<>(FolioService.codesSetting(core,a,JOBS_SETTING)))
+  Set<String> jobs=new TreeSet<>(FolioService.codesSetting(core,a,JOBS_SETTING));
+  if(jobs.contains(DIRECTOR))jobs.add(STAND_IN);
+  for(String job:jobs)
    if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT "+T+"m19_holds_job(?,?,?,?)",Boolean.class,a.cell(),a.facility(),a.actor(),job)))return Optional.of(job);
   return Optional.empty();
  }

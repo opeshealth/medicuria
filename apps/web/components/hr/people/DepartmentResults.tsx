@@ -17,10 +17,11 @@ import type {MyDepartment,RosterRow} from "../../../lib/hr/my-department";
 import type {DepartmentTask} from "../../../lib/nursing/department-tasks";
 import {nursingCall as nursingOnce} from "../../../lib/nursing/client";
 import {isModuleDisabled,loadArea} from "../../../lib/statistics/client";
+import {departmentName} from "../../../lib/service-names";
 import {readTwice} from "../../../lib/read-again.mjs";
 import type {StatArea} from "../../../lib/statistics/types";
-import {DwCard,DwEmpty,DwNote,DwTable} from "../dw/Dw";
-import {Btn,Kpis} from "./blocks";
+import {DwCard,DwEmpty,DwNote,DwTable,DwTools} from "../dw/Dw";
+import {Btn,Kpis,PrintTable} from "./blocks";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
 
@@ -117,7 +118,7 @@ function Tile({icon:Icon,label,value,tone}:{icon:LucideIcon;label:string;value:R
 }
 
 export function DepartmentResults({d}:{d:MyDepartment}){
- const {t}=usePeople();
+ const {t,lang}=usePeople();
  const access=useContext(ViewerAccess),{timeZone}=useFacilityProfile();
  const [state,setState]=useState<{id:string;data:Results|null}>({id:d.id,data:null});const [tick,setTick]=useState(0);
  useEffect(()=>{
@@ -126,17 +127,28 @@ export function DepartmentResults({d}:{d:MyDepartment}){
   return()=>c.abort();
  },[d.id,tick,timeZone]);// eslint-disable-line react-hooks/exhaustive-deps
  const r=state.id===d.id?state.data:null;
- return r?<ResultsView r={r} again={()=>setTick(n=>n+1)}/>:<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
+ return r?<ResultsView r={r} name={departmentName(d.name,lang)} again={()=>setTick(n=>n+1)}/>:<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
 }
 /** What was read, in words and tables. */
-export function ResultsView({r,again}:{r:Results;again:()=>void}){
+export function ResultsView({r,again,name=""}:{r:Results;again:()=>void;/** The department, for the paper. */name?:string}){
  const {t,lang}=usePeople();
  const number=(v:string|number|null)=>v===null?"—":Number.isFinite(Number(v))?Number(v).toLocaleString(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:1}):String(v);
  const least=(n:number,more:boolean)=>more?t("at least ","au moins ")+number(n):number(n);
  const day=t("Today","Aujourd’hui"),week=t("Last 7 days","7 derniers jours");
  const nobodyPlanned=!r.days.some(x=>x.planned>0||x.open!==null),k=r.tasks;
  const work=(rows:Figure[],label:string)=><DwTable label={label} cols={[t("Figure","Chiffre"),day,week]} keys={rows.map(f=>f.key)} rows={rows.map(f=>[lang==="fr"?f.fr:f.en,number(f.today),number(f.week)])}/>;
+ // The paper shows the tables of this page: the team, and every figure in one table.
+ const word=(x:{fr:string;en:string})=>lang==="fr"?x.fr:x.en,all=t("Whole hospital","Tout l’hôpital"),own=t("Department","Service");
+ const figures:string[][]=[
+  ...(k&&(k.open||k.week.done)?[[t("Tasks open now","Tâches ouvertes"),own,number(k.open),"—"],[t("Tasks late now","Tâches en retard"),own,number(k.overdue),"—"],[t("Tasks finished","Tâches terminées"),own,least(k.today.done,k.atLeast),least(k.week.done,k.atLeast)],[t("Tasks finished after the due time","Tâches terminées après l’échéance"),own,least(k.today.late,k.atLeast),least(k.week.late,k.atLeast)]]:[]),
+  ...r.waiting.map(x=>[`${word(x)} (${t("now","maintenant")})`,all,least(x.count,x.atLeast),"—"]),
+  ...r.own.map(f=>[word(f),own,number(f.today),number(f.week)]),...r.hospital.map(f=>[word(f),all,number(f.today),number(f.week)]),
+  ...r.money.map(x=>[t("Money received","Encaissements"),all,...[x.today,x.week].map(n=>formatMinor(n,x.digits,x.names[lang==="fr"?"fr":"en"],lang==="fr"?"fr":"en"))])];
  return <>
+  <DwTools><PrintTable label={t("Print the results","Imprimer les résultats")} name={t("Results of the department","Résultats du service")} no={[name,fmtDate(facilityToday(),lang)].filter(Boolean).join(" · ")} tables={[
+   {title:t("The team, last 7 days","L’équipe, 7 derniers jours"),cols:[t("Day","Jour"),t("On the roster","Au planning"),t("On leave","En congé"),t("Shifts nobody has","Vacations sans personne"),t("Shifts below the minimum","Vacations sous le minimum")],rows:nobodyPlanned?[]:[...r.days].reverse().map(x=>[fmtDate(x.day,lang),number(x.planned),number(x.onLeave),number(x.open),number(x.short)])},
+   {title:t("Figures","Chiffres"),cols:[t("Figure","Chiffre"),t("Counted for","Compté pour"),day,week],rows:figures}]}
+   note={r.failed?t("Some figures could not be read, so this report is not complete.","Certains chiffres n’ont pas pu être lus ; ce rapport n’est pas complet."):undefined}/></DwTools>
   {r.failed&&<DwNote tone="warn"><p>{t("Some figures could not be read just now, so this page is not complete.","Certains chiffres n’ont pas pu être lus ; cette page n’est pas complète.")}</p>
    <Btn label={t("Try again","Réessayer")} icon={RefreshCw} onClick={again}/></DwNote>}
   {r.notSetUp&&<DwNote><p>{t("The statistics of this department are not switched on in this hospital yet, so its work figures are not shown. The administrator switches them on.","Les statistiques de ce service ne sont pas encore activées dans cet hôpital : ses chiffres d’activité ne s’affichent pas. L’administrateur les active.")}</p></DwNote>}

@@ -24,6 +24,7 @@ Shows the doses due on the ward, checks patient and medicine at the bedside, and
 - A controlled medicine always needs a witness. This is not a setting.
 - Without a scanner the nurse checks by hand; a second person confirms such a dose (`workflowRules.medication.manual_dose_second_person`, on).
 - A correction is added to the record. The first entry stays.
+- An entry taken back ("recorded in error") is never shown or counted as given. The dose does not come back on the round: the nurse reads that the doctor must enter a new time when the patient still needs it.
 - Printed here: medication administration record.
 
 ## Screens

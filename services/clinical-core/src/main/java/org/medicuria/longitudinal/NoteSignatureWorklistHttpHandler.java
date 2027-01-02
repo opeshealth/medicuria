@@ -79,12 +79,12 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
    var zone=org.medicuria.safety.HospitalDay.zone(actor);
    var dayStart=java.time.OffsetDateTime.ofInstant(clock.instant().atZone(zone).toLocalDate().atStartOfDay(zone).toInstant(),java.time.ZoneOffset.UTC);
    String where=signedToday
-    ?" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND patient_id=ANY(?) AND signed_at>=?"
-    :" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND awaiting_actor=? AND patient_id=ANY(?)";
+    ?" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND "+org.medicuria.registration.api.PatientScopeSql.permitted("note_signature_worklist_index.patient_id",actor.permittedPatientIds())+" AND signed_at>=?"
+    :" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND awaiting_actor=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("note_signature_worklist_index.patient_id",actor.permittedPatientIds());
    var items=new StringBuilder();long total;
    var visits=new ArrayList<UUID>();var rows=new ArrayList<String>();
    try(Connection c=connections.forActor(actor).open()){
-    Array scope=c.createArrayOf("uuid",actor.permittedPatientIds().toArray());
+    Array scope=org.medicuria.registration.api.PatientScopeSql.listed(c,actor.permittedPatientIds());
     try(PreparedStatement p=c.prepareStatement("SELECT count(*)"+where)){
      p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setArray(4,scope);if(signedToday)p.setObject(5,dayStart);
      try(ResultSet r=p.executeQuery()){r.next();total=r.getLong(1);}
@@ -111,7 +111,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
     c.rollback();
    }
    ClinicalResponse.send(x,200,page(items,page,size,total),rid);
-  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 
  /** The parameters of the two V1177 lists: each at most once, each well formed; anything else is null and answered 400. */
@@ -146,7 +146,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
   if(!mine){UUID one=UUID.fromString(q.get("patient"));patients=patients.contains(one)?Set.of(one):Set.of();}
   // A row older than V1177 has no author until its case is written again: until then its signer is the person who can be proven.
   List<Object> more=new ArrayList<>();
-  String base=" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)";
+  String base=" FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("note_signature_worklist_index.patient_id",patients);
   if(mine){
    base+=" AND (author_id=? OR (author_id IS NULL AND signer_id=?))";more.add(actor.actorId());more.add(actor.actorId());
    if(q.containsKey("from")){base+=" AND "+WRITTEN+">=?";more.add(Timestamp.from(Instant.parse(q.get("from"))));}
@@ -156,7 +156,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
   String state=wanted.equals("draft")?" AND "+STATE+" IN "+DRAFTS:wanted.equals("signed")?" AND "+STATE+" IN "+SIGNED:"";
   long all=0,draft=0,signed=0;var items=new StringBuilder();
   if(!patients.isEmpty())try(Connection c=connections.forActor(actor).open()){
-   Array scope=c.createArrayOf("uuid",patients.toArray());
+   Array scope=org.medicuria.registration.api.PatientScopeSql.listed(c,patients);
    try(PreparedStatement p=c.prepareStatement("SELECT count(*),count(*) FILTER (WHERE "+STATE+" IN "+DRAFTS+"),count(*) FILTER (WHERE "+STATE+" IN "+SIGNED+")"+base)){
     bind(p,actor.tenantId(),actor.facilityId(),scope,more);
     try(ResultSet r=p.executeQuery()){r.next();all=r.getLong(1);draft=r.getLong(2);signed=r.getLong(3);}

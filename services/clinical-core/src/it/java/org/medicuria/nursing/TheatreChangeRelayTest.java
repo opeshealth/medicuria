@@ -37,6 +37,31 @@ class TheatreChangeRelayTest {
   inbox.away=Integer.MAX_VALUE;relay.publish(e);
   assertEquals(inbox.sent.get(0).get("commandId"),inbox.sent.get(1).get("commandId"));
  }
+ /** News that waited through an outage says when the change was made, and a time that has passed is never announced as new. */
+ @Test void lateNewsSaysWhenItHappenedAndThatTheTimeHasPassed(){
+  var said=new TreeMap<String,Object>(Map.of("kind","CANCELLED","bed","SYN-B1","recipientIds",List.of(NURSE.toString()),"changedAt","01/01/2027 20:00","operationAt","02/01/2027 08:00","passed",true));
+  var late=TheatreChangeRelay.requests(new ClinicalOutboxDispatcher.Event(T,F,E,TheatreChangeRelay.AGGREGATE,E,1,TheatreChangeRelay.CHANGED,1,E,ContentJson.canonical(said),1)).getFirst();
+  assertTrue(String.valueOf(late.get("title")).startsWith("Late news: "));
+  for(String part:List.of("01/01/2027 20:00","02/01/2027 08:00","That time has passed","Cette heure est passée"))assertTrue(String.valueOf(late.get("body")).contains(part),part);
+  said.put("passed",false);
+  var ahead=TheatreChangeRelay.requests(new ClinicalOutboxDispatcher.Event(T,F,E,TheatreChangeRelay.AGGREGATE,E,1,TheatreChangeRelay.CHANGED,1,E,ContentJson.canonical(said),1)).getFirst();
+  assertEquals("Operation cancelled / Opération annulée",ahead.get("title"));assertTrue(String.valueOf(ahead.get("body")).contains("Changed on 01/01/2027 20:00"));
+ }
+ /** Real PostgreSQL: after an outage theatre is asked from the last reading on, page after page, and the place only moves forward. */
+ @Test void afterAnOutageTheReadingGoesOnWhereItEnded()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));
+  var f=new NursingFixture();var a=f.who(f.tenant,f.fac,Set.of());Instant now=Instant.parse("2027-01-10T12:00:00Z"),ended=Instant.parse("2027-01-05T12:00:00Z"),page=Instant.parse("2027-01-08T12:00:00Z");
+  var connections=f.scoped(a);
+  NursingDb.<Void>tx(connections,c->{TheatreChangeRelay.readUpTo(c,a,ended);return null;});
+  List<String> asked=new ArrayList<>();
+  ServiceReader theatre=(who,path)->{asked.add(path);boolean first=asked.size()==1;
+   return Optional.of(Map.of("items",List.of(),"more",first,"readThrough",(first?page:now).toString()));};
+  assertEquals(1,TheatreChangeRelay.round(List.of(a),theatre,x->connections,NursingFixture.AUTH,java.time.Clock.fixed(now,java.time.ZoneOffset.UTC)));
+  assertEquals(List.of(TheatreChangeRelay.PATH+"?since="+ended,TheatreChangeRelay.PATH+"?since="+page),asked);
+  assertEquals(now,NursingDb.<Instant>tx(connections,c->TheatreChangeRelay.readThrough(c,a)));
+  NursingDb.<Void>tx(connections,c->{TheatreChangeRelay.readUpTo(c,a,ended);return null;});
+  assertEquals(now,NursingDb.<Instant>tx(connections,c->TheatreChangeRelay.readThrough(c,a)),"never back");
+ }
  @Test void anEventThatCannotBeReadIsNeverMarkedDelivered(){
   var relay=new TheatreChangeRelay(new Inbox());
   assertThrows(IllegalStateException.class,()->relay.publish(event(TheatreChangeRelay.CHANGED,"MOVED")));
@@ -45,9 +70,9 @@ class TheatreChangeRelayTest {
  }
  @Test void theatresAnswerIsReadAndAForeignPatientReferenceIsLeftOut(){
   UUID change=UUID.randomUUID(),patient=UUID.randomUUID();
-  var mine=Map.<String,Object>of("changeId",change.toString(),"patientRef",patient.toString(),"kind","WAITING","surgeonId",DOCTOR.toString());
+  var mine=Map.<String,Object>of("changeId",change.toString(),"patientRef",patient.toString(),"kind","WAITING","surgeonId",DOCTOR.toString(),"changedAt","2027-01-02T08:00:00Z");
   var other=Map.<String,Object>of("changeId",UUID.randomUUID().toString(),"patientRef","ext-pt-1","kind","MOVED","surgeonId",DOCTOR.toString());
-  assertEquals(List.of(new TheatreChangeRelay.Change(change,patient,"WAITING",DOCTOR)),TheatreChangeRelay.changes(Map.of("items",List.of(mine,other))));
+  assertEquals(List.of(new TheatreChangeRelay.Change(change,patient,"WAITING",DOCTOR,Instant.parse("2027-01-02T08:00:00Z"),null)),TheatreChangeRelay.changes(Map.of("items",List.of(mine,other))));
   assertThrows(SafetyRefused.class,()->TheatreChangeRelay.changes(Map.of("error","x")));
  }
  /** Real PostgreSQL: the event is written once with its audit row, and only for a patient in a bed. */
@@ -64,15 +89,15 @@ class TheatreChangeRelayTest {
    f.exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,encounter_id,patient_id,responsible_clinician,stage,revision,updated_at) VALUES(?,?,?,?,?,'ACTIVE',1,now())",f.tenant,f.fac,encounter,patient,DOCTOR);
    c.commit();
   }
-  var x=new TheatreChangeRelay.Change(UUID.randomUUID(),patient,"CANCELLED",null);
+  var x=new TheatreChangeRelay.Change(UUID.randomUUID(),patient,"CANCELLED",null,Instant.now(),null);
   var connections=f.scoped(a);
   assertTrue(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,x,NursingFixture.AUTH,Instant.now())));
   assertFalse(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,x,NursingFixture.AUTH,Instant.now())),"read again, not told again");
   assertEquals(1,f.count("SELECT count(*) FROM clinical_outbox WHERE event_id=? AND payload->>'bed'='SYN-B1' AND payload->'recipientIds'->>0=?",x.id(),DOCTOR.toString()));
   assertEquals(1,f.count("SELECT count(*) FROM nursing_audit_chain WHERE aggregate_id=? AND operation='nursing_theatre.case_changed'",x.id()));
-  var surgeon=new TheatreChangeRelay.Change(UUID.randomUUID(),patient,"MOVED",DOCTOR);
+  var surgeon=new TheatreChangeRelay.Change(UUID.randomUUID(),patient,"MOVED",DOCTOR,Instant.now(),null);
   assertFalse(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,surgeon,NursingFixture.AUTH,Instant.now())),"the surgeon has theatre's own message");
-  var elsewhere=new TheatreChangeRelay.Change(UUID.randomUUID(),UUID.randomUUID(),"MOVED",null);
+  var elsewhere=new TheatreChangeRelay.Change(UUID.randomUUID(),UUID.randomUUID(),"MOVED",null,Instant.now(),null);
   assertFalse(NursingDb.<Boolean>tx(connections,c->TheatreChangeRelay.keep(c,a,elsewhere,NursingFixture.AUTH,Instant.now())));
   // This stay belongs to no registered patient, and other tests read every stay: it goes again.
   try(var c=NursingFixture.admin()){c.setAutoCommit(false);try(var s=c.createStatement()){s.execute("SET LOCAL session_replication_role=replica");}

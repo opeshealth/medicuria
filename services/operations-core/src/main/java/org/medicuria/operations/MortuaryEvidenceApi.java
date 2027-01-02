@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.mortuary.api.MortuaryPaperReads;
 import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.operations.AuthorityEvidenceIssuer.*;
 
@@ -37,15 +38,21 @@ public class MortuaryEvidenceApi {
    throw refuse("invalid_evidence_request");
   long version=((Number)m.get("expected_version")).longValue();
   if(caseId==null?!(version==0&&"RECEIVE".equals(action)):(version<1||"RECEIVE".equals(action)))throw refuse("invalid_evidence_request");
+  boolean stale=false,bodyHere=false;
   if(caseId!=null){
-   var rows=jdbc.queryForList("SELECT decedent_ref,version FROM medicuria_operations.mortuary_cases WHERE case_id=?",caseId);
+   var rows=jdbc.queryForList("SELECT decedent_ref,version,released_at FROM medicuria_operations.mortuary_cases WHERE case_id=?",caseId);
    if(rows.size()!=1||!decedent.equals(rows.getFirst().get("decedent_ref")))throw refuse("not_found");
-   if(((Number)rows.getFirst().get("version")).longValue()!=version)throw refuse("stale_version");
+   // The identification belongs to version 1 for good, and every release step asks that it is valid today. While the body is here it can be issued
+   // again (by two people, like the first); without this a body whose paper expired could never leave.
+   boolean renewed="IDENTIFY".equals(action)&&"IDENTITY_VERIFIED".equals(kind)&&version==1&&rows.getFirst().get("released_at")==null;
+   stale=((Number)rows.getFirst().get("version")).longValue()!=version&&!renewed;
+   bodyHere=rows.getFirst().get("released_at")==null;
   }
   UUID receiver=optionalUuid(m,"receiving_staff_id"),witness=optionalUuid(m,"witness_staff_id");
   if(who.id().equals(receiver)||who.id().equals(witness))throw refuse("independent_checker_required");
   String external=text(m,"external_ref",REF),issuer=text(m,"authority_issuer",CODE),digest=text(m,"digest_sha256","[a-f0-9]{64}");
   String storage=optionalText(m,"storage_code",REF),recipient=optionalText(m,"recipient_ref",REF);
+  if(stale&&!(bodyHere&&releasePaperRenewed(jdbc,decedent,caseId,action,kind,version,external,recipient)))throw refuse("stale_version");
   var from=instant(m,"valid_from");var until=instant(m,"valid_until");
   Map<String,Object> c=new TreeMap<>();
   c.put("decedent_ref",decedent.toString());c.put("case_id",caseId==null?null:caseId.toString());c.put("for_action",action);
@@ -54,6 +61,15 @@ public class MortuaryEvidenceApi {
   c.put("receiving_staff_id",receiver==null?null:receiver.toString());c.put("witness_staff_id",witness==null?null:witness.toString());
   c.put("recipient_ref",recipient);
   return new Claim(kind,decedent,issuer,from,until,c);
+ }
+ /**
+  * The legal release and the release authorization are asked for again at the authorization and at the handover, at the version they were issued for.
+  * While the body is here such a paper can be issued again (by two people), but only as a repeat of one that was issued: same case, same person, same
+  * step, same version, same reference and same recipient. A paper of any other kind, or one never issued, stays refused.
+  */
+ private static boolean releasePaperRenewed(JdbcTemplate jdbc,UUID decedent,UUID caseId,String action,String kind,long version,String external,String recipient){
+  if(!("REVIEW_RELEASE".equals(action)&&"LEGAL_RELEASE".equals(kind))&&!("AUTHORIZE_RELEASE".equals(action)&&"RELEASE_AUTHORIZATION".equals(kind)))return false;
+  return MortuaryPaperReads.issuedBefore(jdbc,caseId,decedent,action,kind,version,external,recipient);
  }
  /**
   * The mortuary audit and outbox. Each case version already has exactly one audit row (its own transition), and intake evidence precedes its case,

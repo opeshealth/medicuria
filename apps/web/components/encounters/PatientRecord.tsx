@@ -11,7 +11,7 @@
  */
 import {Fragment,useEffect,useMemo,useRef,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
 import {BedMark} from "../ui/BedMark";
-import {Activity,BedDouble,CalendarDays,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,ReceiptText as Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck,Plus,Send,FilePen,FileBadge,ScanLine,Droplet,AlertTriangle,ShieldCheck} from "lucide-react";
+import {Activity,Archive,BedDouble,CalendarDays,CircleDashed,ClipboardList,FileText,FlaskConical,HeartPulse,History,LayoutDashboard,Pill,Printer,ReceiptText as Receipt,ShieldAlert,Stethoscope,StickyNote,Eye,ArrowRightLeft,ClipboardCheck,Plus,Send,FilePen,FileBadge,ScanLine,Droplet,AlertTriangle,ShieldCheck} from "lucide-react";
 import qrcode from "qrcode-generator";
 import {Dw2} from "../drawn/Dw2";
 import {Acts,Btn,Detail,Drawer,Pill as Tag,cx} from "../dashboards/doctor/drawn/Kit";
@@ -32,6 +32,8 @@ import {sectionsOf} from "../print/print-page";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {ConsultationRecord} from "./ConsultationRecord";
+import {FormerPatientRecords,useFormerCounts} from "../former-records/FormerPatientRecords";
+import {FormerPayments} from "../former-records/FormerPayments";
 import {RecordTimeline} from "./RecordTimeline";
 import {
  UUID,codeWords,listOf,moreNotes,parseDiagnoses,parseDosage,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,parseVisits,str,timeOf,useParsed,useReads,VISIT_VITALS,vitalRows,type NoteRef,type Row
@@ -51,14 +53,16 @@ import {CONSULTATION_GROUPS} from "./ConsultationsPage";
 
 type Lang="en"|"fr";
 type Icon=ComponentType<SVGProps<SVGSVGElement>>;
-type TabKey="summary"|"timeline"|"triage"|"consultations"|"vitals"|"results"|"orders"|"problems"|"notes"|"visits"|"documents"|"admission"|"bills";
+type TabKey="summary"|"timeline"|"triage"|"consultations"|"vitals"|"results"|"orders"|"problems"|"notes"|"visits"|"documents"|"admission"|"bills"|"former";
 const TABS:{key:TabKey;icon:Icon}[]=[
  {key:"summary",icon:LayoutDashboard},{key:"timeline",icon:History},{key:"triage",icon:ClipboardList},{key:"consultations",icon:Stethoscope},{key:"vitals",icon:HeartPulse},{key:"results",icon:FlaskConical},
  {key:"orders",icon:Pill},{key:"problems",icon:ShieldAlert},{key:"notes",icon:StickyNote},{key:"visits",icon:CalendarDays},{key:"documents",icon:FileText},{key:"admission",icon:BedDouble},{key:"bills",icon:Receipt},
 ];
+/** Only for a patient the hospital's former system knew (clinical-core V1697). */
+const FORMER_TAB:{key:TabKey;icon:Icon}={key:"former",icon:Archive};
 const T={
  en:{tabs:{summary:"Summary",timeline:"Timeline",triage:"Triage",consultations:"Consultations",vitals:"Vitals",results:"Results",orders:"Orders & prescriptions",problems:"Problems & allergies",notes:"Notes",
-   visits:"Visits",documents:"Documents & referrals",admission:"Admission",bills:"Bills & payments"},
+   visits:"Visits",documents:"Documents & referrals",admission:"Admission",bills:"Bills & payments",former:"Former system"},
   visitStarted:"Visit started",record:"Patient record",tablist:"Patient record sections",print:"Print summary",view:"View",consult:"Consult",wardRound:"Ward round",transfer:"Transfer",
   reading:"Reading…",denied:"Your role cannot read this.",failed:"Could not be read. This does not mean there is nothing.",none:"Nothing recorded.",nc:"Not connected: {r}",
   date:"Date",stage:"State",time:"Time",temp:"Temp °C",bp:"Blood pressure",pulse:"Pulse",spo2:"SpO₂",weight:"Weight",test:"Test",status:"State",requested:"Requested",study:"Study",
@@ -75,7 +79,7 @@ const T={
   allergyUnnamed:"Allergies recorded: open the allergy record",critical:"Critical finding",reportReady:"Report ready",openReport:"Open report",openResult:"Open result",
   valueUnread:"Not read",readMore:"Read {n} more",moreNotes:"This visit has more notes than are listed here. Open the notes to see them all.",noteHidden:"This note could not be read, or your role cannot read it.",noResult:"No result yet",mrn:"MRN {m}",printOne:"Print",flag:"Flag",text:"Text"},
  fr:{tabs:{summary:"Résumé",timeline:"Chronologie",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et ordonnances",problems:"Problèmes et allergies",notes:"Notes",
-   visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
+   visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements",former:"Ancien système"},
   visitStarted:"Début de la visite",record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le dossier",view:"Voir",consult:"Consulter",wardRound:"Tour de salle",transfer:"Transfert",
   reading:"Lecture…",denied:"Votre rôle ne peut pas lire ceci.",failed:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",none:"Rien d’enregistré.",nc:"Pas encore relié : {r}",
   date:"Date",stage:"État",time:"Heure",temp:"Temp °C",bp:"Tension artérielle",pulse:"Pouls",spo2:"SpO₂",weight:"Poids",test:"Analyse",status:"État",requested:"Demandé",study:"Examen",
@@ -116,6 +120,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const t=T[lang],p=patientId.toLowerCase();
  const [tab,setTab]=useState<TabKey>(initialTab);
  const [detail,setDetail]=useState<string|null>(null);
+ const former=useFormerCounts(patientId),tabs=former?[...TABS,FORMER_TAB]:TABS;
  const identity=usePatientIdentities([patientId])[patientId];
  const VIS=`/api/beds/proxy/encounter-worklist-chart/${p}`,MED=`/api/medication/proxy/patientOrders/${p}`,LAB=`/api/lab/proxy/patients/${p}/orders`,REF=`/api/referrals/proxy/page?limit=100&patient=${p}`,PDX=`/api/diagnoses/proxy/patient/${p}`;
  const IR=`/api/imaging/proxy/patients/${p}/requests`,IS=`/api/imaging/proxy/patients/${p}/results`;
@@ -123,7 +128,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const SPE=useMayRead("specialty")?`/api/specialty/proxy/list?limit=100&patient=${p}`:null;
  // The documents written for this patient, over every visit: numbers and states here, the titles only once the tab is opened.
  const DOC=`${OWN_DOCUMENTS_API}?scope=numbers&patient=${p}&page=0&size=100`;
- const mayChild=useMayRead("maternity");
+ const mayChild=useMayRead("maternity"),mayBills=useMayRead("billing");
  const mayFollowUp=useMayRead("programmeFollowUp"),mayRestricted=useMayRead("restrictedSpecialty");
  const base1=useReads([VIS,MED,LAB,REF,IR,IS,PDX,SPE,DOC]);
  const clinics=useParsed(base1,SPE,b=>Array.isArray(b)?(b as Row[]).filter(x=>str(x.patient_ref).toLowerCase()===p):null);
@@ -303,8 +308,9 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <PatientTaskLink {...go("M04-S03")} className="sm"><ArrowRightLeft size={14} aria-hidden="true"/>{t.transfer}</PatientTaskLink>
    </div></>,
   bills:()=>nc(t.billsWhy),
+  former:()=>former?<FormerPatientRecords patientId={patientId} counts={former} lang={lang}/>:<p className={r.state}>{t.reading}</p>,
  };
- const move=(i:number)=>{const k=TABS[(i+TABS.length)%TABS.length].key;setTab(k);document.getElementById("pr-tab-"+k)?.focus();};
+ const move=(i:number)=>{const k=tabs[(i+tabs.length)%tabs.length].key;setTab(k);document.getElementById("pr-tab-"+k)?.focus();};
 
  // The same code as the wristband and the patient card: an identifier only, never a name.
  const qr=useMemo(()=>{const payload=patientQrPayload(patientId);if(!payload)return null;const c=qrcode(0,"M");c.addData(payload);c.make();return c.createDataURL(3,0);},[patientId]);
@@ -329,10 +335,11 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <PatientTaskLink {...go("M04-S03")} className="sm"><BedDouble size={16} aria-hidden="true"/>{t.admit}</PatientTaskLink>
     <button type="button" className="sm" onClick={print}><Printer size={16} aria-hidden="true"/>{t.print}</button></div>
   </div>
-  <div role="tablist" aria-label={t.tablist} className={r.tabs}>{TABS.map(({key,icon:I},i)=><button key={key} id={"pr-tab-"+key} type="button" role="tab" aria-selected={tab===key} aria-controls="pr-panel"
+  <div role="tablist" aria-label={t.tablist} className={r.tabs}>{tabs.map(({key,icon:I},i)=><button key={key} id={"pr-tab-"+key} type="button" role="tab" aria-selected={tab===key} aria-controls="pr-panel"
    tabIndex={tab===key?0:-1} className={r.tab} onClick={()=>setTab(key)} onKeyDown={ev=>{if(ev.key==="ArrowRight"){ev.preventDefault();move(i+1);}else if(ev.key==="ArrowLeft"){ev.preventDefault();move(i-1);}}}><I aria-hidden="true"/>{t.tabs[key]}</button>)}</div>
   <section id="pr-panel" role="tabpanel" aria-labelledby={"pr-tab-"+tab} className={r.box}>{content[tab]()}
    {/* Vaccines and growth of a child, with the right of the maternity records; on the screen only, it has its own printout. */}
+   {tab==="bills"&&mayBills&&former&&<FormerPayments patientId={p} lang={lang}/>}
    {tab==="vitals"&&mayChild&&<details className={m.more}><summary>{lang==="fr"?"Vaccins et croissance de l’enfant":"Child vaccines and growth"}</summary><ChildHealth patientId={p} lang={lang}/></details>}</section>
   <div ref={sheet} className={r.sheet+" "+r.off} aria-hidden="true">
    <h2 data-no-print="">{t.completeRecord}</h2><p data-no-print="">{name}{facts?" · "+facts:""} · {showDate(Date.now(),lang)}</p>

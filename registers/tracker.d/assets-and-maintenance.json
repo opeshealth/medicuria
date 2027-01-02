@@ -1,0 +1,133 @@
+{
+  "title": "Assets and maintenance",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "maintenance-equipment",
+      "name": "Keep the list of equipment",
+      "who": "Biomedical and facilities technician",
+      "accept": "The technician enters one machine and finds it again with its history",
+      "pages": [
+        "/workforce/facilities",
+        "/workforce/maintenance/equipment-register",
+        "/workforce/maintenance/asset-register"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java"
+      ],
+      "tests": [
+        "tests/drawn_support_clinics_records.test.mjs",
+        "tests/m23_maintenance_frontend.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/MaintenancePgIntegrationTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/OperationsWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "maintenance-commission",
+      "name": "Put a new machine into service",
+      "who": "Biomedical and facilities technician",
+      "accept": "The first tests are recorded and the machine is then shown as in service",
+      "pages": [
+        "/workforce/maintenance/commissioning",
+        "/workforce/maintenance/asset-detail-and-commissioning"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "apps/web/components/maintenance/AssetDetailScreens.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceGuards.java"
+      ],
+      "tests": [
+        "tests/m23_detail_screens.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/MaintenanceGuardsTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "maintenance-report-fault",
+      "name": "Report a fault",
+      "who": "Nurse",
+      "accept": "A nurse reports a broken machine and a leaking tap, and both stand in the list of the technician",
+      "pages": [
+        "/workforce/maintenance/work-orders"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java"
+      ],
+      "tests": [
+        "tests/fault_without_asset.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/domain/M23FacilitiesDisposalTest.java"
+      ],
+      "left": [
+        "A fault reported on the phone goes to the list of incidents and not to the technician",
+        "Jobs without the right, such as reception and cashier, cannot report a fault on the computer"
+      ]
+    },
+    {
+      "id": "maintenance-repair",
+      "name": "Do a repair and have it checked",
+      "who": "Biomedical and facilities technician",
+      "accept": "The technician writes work and parts, and another person closes the repair",
+      "pages": [
+        "/workforce/maintenance/maintenance-work-orders",
+        "/workforce/maintenance/maintenance-records",
+        "/workforce/maintenance/maintenance-execution"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java",
+        "services/operations-core/db/migration/V1955__m22_part_of_a_repair_asked_from_the_stores.sql"
+      ],
+      "tests": [
+        "tests/m23_no_duplicate_transitions.test.mjs",
+        "tests/diet_kitchen_equipment_words.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/domain/MaintenanceRulesTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/MaintenancePgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "maintenance-return",
+      "name": "Hold an unsafe machine, return it to service or retire it",
+      "who": "Biomedical and facilities technician",
+      "accept": "An unsafe machine is blocked and returns only after a passed inspection",
+      "pages": [
+        "/workforce/maintenance/return-to-service",
+        "/workforce/maintenance/asset-return-to-service-or-retirement"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceGuards.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/MaintenanceGuardsTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/domain/M23SupportDrawingStepsTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "maintenance-plan",
+      "name": "Plan preventive maintenance",
+      "who": "Biomedical and facilities technician",
+      "accept": "A plan shows its next date, and late work is shown as late",
+      "pages": [
+        "/workforce/maintenance/asset-register"
+      ],
+      "files": [
+        "apps/web/components/maintenance/MaintenancePlans.tsx",
+        "apps/web/components/maintenance/MaintenancePanel.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java"
+      ],
+      "tests": [
+        "tests/m23_maintenance_frontend.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/MaintenancePgIntegrationTest.java"
+      ],
+      "left": [
+        "Plans are on the second tab of the earlier equipment page only; the new equipment pages have no way to write one"
+      ]
+    }
+  ]
+}

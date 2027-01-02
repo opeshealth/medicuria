@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {emptyPatientContext,transitionPatientContext:move}=require('../dist');
+const {emptyPatientContext,transitionPatientContext:move}=require('./from-source.cjs');
 const A='patient__demo_001',B='patient__demo_002';
 test('a new target clears old context and enters reauthorization',()=>{
  let s=move(emptyPatientContext,{type:'request-switch',targetId:A});

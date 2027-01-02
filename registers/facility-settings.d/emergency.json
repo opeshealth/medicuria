@@ -90,8 +90,8 @@
   "table": "emergency_settings (V844)",
   "labelEn": "Longest ambulance pre-alert delay (minutes)",
   "labelFr": "Délai maximal d’une pré-alerte ambulance (minutes)",
-  "helpEn": "A pre-alert announcing a later arrival is refused. Stamped on each pre-alert (V843) so the database checks the same rule.",
-  "helpFr": "Une pré-alerte annonçant une arrivée plus tardive est refusée. Inscrit sur chaque pré-alerte (V843) pour que la base vérifie la même règle.",
+  "helpEn": "A pre-alert announcing a later arrival is refused. A change counts for new pre-alerts.",
+  "helpFr": "Une pré-alerte annonçant une arrivée plus tardive est refusée. Un changement compte pour les nouvelles pré-alertes.",
   "default": 600,
   "basis": "Ten hours covers inter-regional transfers by road in Cameroon; a hospital shortens it (1-1440)."
  },

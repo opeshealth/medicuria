@@ -75,7 +75,22 @@ final class SyntheticRootParityTest {
    assertTrue(relays>=4,root+": relays found: "+relays);
   }
  }
+ /** The hospital mode wires no module of its own: it starts the assembly compared above, so what holds for one holds for both. */
+ @Test void theHospitalModeStartsTheSameAssembly()throws Exception{
+  String start=code(MAIN.resolve("hospital/HospitalClinicalCoreApplication.java"));
+  assertTrue(start.contains("SyntheticTestCompositionRoot.assembleAndStartWorkers(cfg,")&&start.contains("SyntheticTestCompositionRoot.serve(HospitalClinicalCoreApplication.class,cfg,assembly)"));
+  try(Stream<Path> files=Files.walk(MAIN.resolve("hospital"))){
+   for(Path p:files.filter(f->f.toString().endsWith(".java")).toList()){
+    String text=code(p);
+    for(String own:List.of("routes","HttpHandler(","Relay","Worker.configured","Jdbc","new PrefixRouter"))assertFalse(text.contains(own),p+" wires "+own+" itself: put it in the shared assembly");
+   }
+  }
+  String assembly=code(MAIN.resolve("testdeployment/SyntheticTestCompositionRoot.java"));
+  assertEquals(1,Pattern.compile("new Assembly\\(").matcher(assembly).results().count(),"one assembly");
+  assertEquals(1,Pattern.compile("cfg\\.testSupportRoutes\\(\\)").matcher(assembly).results().count(),"the test support route is the only route one mode has and the other has not");
+ }
  @Test void theImageStillStartsThisRoot()throws Exception{
   assertTrue(Files.readString(Path.of("Dockerfile")).contains("org.medicuria.testdeployment.SyntheticTestCompositionRoot\"]"),"when the image starts another root, compare with that one");
+  assertTrue(Files.readString(Path.of("Dockerfile")).contains("if [ \\\"$MEDICURIA_PROFILE\\\" = hospital ]; then exec java $JAVA_OPTS -cp '/app/app.jar:/app/lib/*' org.medicuria.hospital.HospitalClinicalCoreApplication; fi;"),"only the exact profile starts the hospital mode");
  }
 }

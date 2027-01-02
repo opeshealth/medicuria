@@ -52,6 +52,6 @@ The person in charge fills this in. One line per sheet.
 |---|---|---|---|---|---|---|
 | | | | | | | |
 
-- Rate 1 is corrected first, then 2. Any rate 1 still open on 26 December is put to the owner before the hospital starts.
+- Rate 1 is corrected first, then 2. Any rate 1 still open is put to the owner before the hospital starts.
 - The person who found the problem tries it again. Only then is it closed.
 - If someone may have seen what they must not see, tell the owner directly. Do not put it in a public place, GitHub included.

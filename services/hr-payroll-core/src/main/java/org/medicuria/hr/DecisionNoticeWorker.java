@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name="medicuria.hr.decision-notice-worker.enabled",havingValue="true",matchIfMissing=true)
 public class DecisionNoticeWorker implements SmartLifecycle {
  private static final System.Logger LOG=System.getLogger(DecisionNoticeWorker.class.getName());
- /** One of recipient (a person) and job (everybody who holds it) is given. */
+ /** One of recipient (a person) and job (everybody who holds it, and for the director whoever stands in for the decision asked for) is given. */
  record Notice(UUID id,UUID facility,UUID recipient,String job,String title,String body,String link){}
  enum Answer{DELIVERED,REFUSED,UNREACHABLE}
  interface Channel{ Answer send(Notice n)throws InterruptedException; }
@@ -58,6 +58,12 @@ public class DecisionNoticeWorker implements SmartLifecycle {
   catch(Exception e){LOG.log(System.Logger.Level.WARNING,"decision notices are off: settings unreadable ("+e.getClass().getSimpleName()+")");return null;}
  }
 
+ /**
+  * The address at the notification service. JOB_STAND_IN_ and a decision is the hospital director together with whoever stands in for that decision
+  * (operations NotificationDeliveryService.resolveRole); the director alone is the job itself.
+  */
+ static String address(String job,String decision){return decision==null?job:"JOB_STAND_IN_"+decision;}
+
  /** One pass; the number of messages delivered. */
  public int runOnce()throws InterruptedException{
   if(channel==null)return 0;
@@ -68,10 +74,10 @@ public class DecisionNoticeWorker implements SmartLifecycle {
   for(Due d:due){
    // taken for one try, with the time of the next one set first, so two running services do not send it at once
    List<Map<String,Object>> taken=db.scoped(d.actor(),()->db.rows("UPDATE medicuria_hr.decision_notices SET attempts=attempts+1,next_attempt_at=clock_timestamp()+least(interval '15 minutes',interval '1 minute'*power(2,least(attempts,4))) "+
-    "WHERE id=? AND state='WAITING' AND next_attempt_at<=clock_timestamp() RETURNING recipient,recipient_job,title,body,link",d.id()));
+    "WHERE id=? AND state='WAITING' AND next_attempt_at<=clock_timestamp() RETURNING recipient,recipient_job,decision,title,body,link",d.id()));
    if(taken.isEmpty())continue;
    Map<String,Object> x=taken.getFirst();
-   Answer a=channel.send(new Notice(d.id(),d.actor().facility(),(UUID)x.get("recipient"),(String)x.get("recipientJob"),(String)x.get("title"),(String)x.get("body"),(String)x.get("link")));
+   Answer a=channel.send(new Notice(d.id(),d.actor().facility(),(UUID)x.get("recipient"),address((String)x.get("recipientJob"),(String)x.get("decision")),(String)x.get("title"),(String)x.get("body"),(String)x.get("link")));
    if(a==Answer.DELIVERED)sent++;
    db.scoped(d.actor(),()->a==Answer.UNREACHABLE?db.jdbc.update("UPDATE medicuria_hr.decision_notices SET last_error='UNREACHABLE' WHERE id=? AND state='WAITING'",d.id())
     :db.jdbc.update("UPDATE medicuria_hr.decision_notices SET state=?,closed_at=clock_timestamp(),last_error=NULL WHERE id=? AND state='WAITING'",a==Answer.DELIVERED?"SENT":"REFUSED",d.id()));
@@ -135,6 +141,11 @@ public class DecisionNoticeWorker implements SmartLifecycle {
    catch(InterruptedException e){Thread.currentThread().interrupt();}
    catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"decision notices not sent this time: "+e.getClass().getSimpleName());}
   },pollMillis,pollMillis,TimeUnit.MILLISECONDS);
+  // the reminder of the pay day is written like any other notice and sent by the pass above
+  exec.scheduleWithFixedDelay(()->{
+   try{PayCalendar.remind(db);}
+   catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"pay day reminder not written this time: "+e.getClass().getSimpleName());}
+  },1,60,TimeUnit.MINUTES);
  }
  @Override public synchronized void stop(){
   running=false;

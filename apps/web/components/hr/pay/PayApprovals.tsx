@@ -5,6 +5,7 @@ import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {allowanceMarks,allowanceMonths} from "../../../lib/hr/pay-items";
 import {runState} from "../../../lib/hr/run-steps";
 import {DwCard,DwEmpty,DwPill,DwTable,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
@@ -63,7 +64,7 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
  const heldRows:Row[]=(approvedRuns.data?.items??[]).filter(r=>r.heldPayWaiting===true).map(r=>({key:r.id,who:<b>{runPeriod(r)}</b>,what:<>{t("run.heldShort")}</>,by:who(r.approvedBy)??"—",
   acts:<Acts><PayBtn kind="p" label={t("approvals.review")} icon={Eye} href={payHref("runs",r.id)}/></Acts>}));
  const pendAdj=adj.items.filter(a=>a.status==="REQUESTED");
- const adjRow=(a:typeof pendAdj[number]):Row=>({key:a.id,who:<DwWho name={a.familyName??"—"} sub={a.staffNumber}/>,what:<>{enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}<small>{a.reason}</small></>,
+ const adjRow=(a:typeof pendAdj[number]):Row=>({key:a.id,who:<DwWho name={a.familyName??"—"} sub={a.staffNumber}/>,what:<>{enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}<small>{a.reason}</small>{a.kind==="ALLOWANCE"&&<small>{allowanceMonths(lang,a)} · {allowanceMarks(lang,{taxable:a.taxable,cnps:a.cnpsCounted})}</small>}</>,
   by:who(a.requestedBy)??"—",acts:buttons("adj",a.id,a.version,`${a.familyName??""} · ${enumLabel(lang,"adj",a.kind)} · ${showMoney(a.amount,lang)}`,true)});
  // An allowance is a change of the month of its own kind: it waits under Allowances, the others under Changes.
  const allowanceRows=pendAdj.filter(a=>a.kind==="ALLOWANCE").map(adjRow),adjRows=pendAdj.filter(a=>a.kind!=="ALLOWANCE").map(adjRow);

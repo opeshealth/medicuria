@@ -108,6 +108,8 @@ No new backend in another language, and no new business rule or SQL in the web a
 
 ## 2a. Target shape and enforcement (owner decision, 13 December 2026)
 
+**Two forms, one software (2 January 2027, not started).** A hospital will be installed as Simple, with few programs and one database, or as Enterprise, with separate programs and databases as today: [decision](../architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md). The table below is the plan for which modules belong together.
+
 [Decision record](../architecture/decisions/ADR-backend-shape-2026-12-13.md). The services above will become **six Spring Boot programs**, each a modular monolith:
 
 | | Today | Target |
@@ -129,7 +131,7 @@ No new backend in another language, and no new business rule or SQL in the web a
 In force today:
 
 - Every module, package and table has one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module uses another only through its `api` package or through events, never its tables.
-- CI (`architecture-boundaries.yml`) runs `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py`. A new breach fails. A repaired one must leave its baseline in the same change, so the lists only shrink.
+- `python tools/check.py` and the workflow `architecture-boundaries.yml` run `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py`. A new breach fails. A repaired one must leave its baseline in the same change, so the lists only shrink.
 - The baseline still holds 239 breaches of module boundaries (`registers/module-boundaries-baseline.json`).
 - ArchUnit is allowed for tests only; no service uses it yet.
 
@@ -239,7 +241,7 @@ sequenceDiagram
   W->>I: Renew while the person works (12 hours by default)
 ```
 
-- The web app renews the token, and the account is checked again each time. After 12 hours (a setting, 1 to 24) the person signs in again. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
+- The web app renews the token, and the account is checked again each time. After a sleep of the device, or a closed browser, the sign-in goes on within the hospital's minutes without use (`m33.screenLock.idleMinutes`); a locked screen still needs the PIN. After 12 hours (a setting, 1 to 24) the person signs in again. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
 - A person works in one or more jobs, and where and for whom is given by the assignment. Permissions are checked on the server; the web only hides what the server would refuse.
 - A dashboard never shows or fetches a panel, count or record its viewer may not see.
 - Consent and refusals are recorded in privacy-core. Whether a missing consent closes the record is a setting, off by default. The check itself is done on the server, never on the screen.
@@ -259,9 +261,9 @@ sequenceDiagram
 ## 9. Deployment
 
 - **One installation per hospital**, on the hospital's own server, with docker compose. Files: `deploy/synthetic/`. The word "synthetic" is an old name; the same files install a real hospital.
-- Images are normally built once by GitHub and downloaded by the server. A server can also make them itself, one at a time, from the same commit (`deploy/live/build-images.sh`).
+- One image per service and commit. GitHub can build them and the server then downloads them; while the workflows on GitHub do not run, the server makes them itself, one at a time, from the same commit (`deploy/live/build-images.sh`).
 - Optional parts: a second database copy with failover (`compose.ha.yaml`), two copies of the busiest services (`compose.scale.yaml`), a local picture archive (`deploy/pacs`).
-- A Helm chart exists (`deploy/production/chart`). It is checked in CI and has not run a hospital.
+- A Helm chart exists (`deploy/production/chart`). A workflow checks it; it has not run a hospital.
 - Managing several sites (tenant and cell fleet module) is an option, not the default.
 - How to install, update, go back, back up and restore: [09-operations.md](09-operations.md).
 

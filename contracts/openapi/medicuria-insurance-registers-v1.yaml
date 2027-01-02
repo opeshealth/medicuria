@@ -67,7 +67,7 @@ paths:
       operationId: insProposeRegisterSetting
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, claim_second_person_required or one of the five settings of the insurer and claim pages, value (boolean) is required. With key payer_chase_days, number (1-365) is required. With key insurer_answer_recorder, choice is required: the job that records the insurer''s answer. A person who would gain that step themselves is refused (403 own_access_forbidden), as proposer and as approver.', properties: {key: {type: string, enum: [register_single_person_allowed, claim_second_person_required, insurer_setup_second_person, insurer_agreement_second_person, claim_check_second_person, claim_payment_answer_second_person, claim_write_off_second_person, payer_chase_days, insurer_answer_recorder]}, choice: {type: string, enum: [FINANCE_MANAGER, INSURANCE_OFFICER, EITHER], default: FINANCE_MANAGER}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 365}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, claim_second_person_required or one of the five settings of the insurer and claim pages, value (boolean) is required. With key payer_chase_days, number (1-365) is required. With key insurer_answer_recorder, choice is required: the job that records the insurer''s answer. A person who would gain that step themselves is refused (403 own_access_forbidden), as proposer and as approver.', properties: {key: {type: string, enum: [register_single_person_allowed, claim_second_person_required, insurer_setup_second_person, insurer_agreement_second_person, claim_check_second_person, claim_payment_answer_second_person, claim_write_off_second_person, payer_chase_days, insurer_answer_recorder, claim_over_agreement]}, choice: {type: string, enum: [FINANCE_MANAGER, INSURANCE_OFFICER, EITHER, WARN, REFUSE, 'OFF'], description: 'insurer_answer_recorder: FINANCE_MANAGER (shipped), INSURANCE_OFFICER or EITHER. claim_over_agreement: WARN (shipped), REFUSE or OFF.'}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 365}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
       responses:
         '201': {description: Proposed, content: {application/json: {schema: {type: object}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -113,7 +113,8 @@ components:
         step: {type: string, pattern: '^a[0-9]$'}
         note: {type: [string, 'null'], maxLength: 500}
         outcome: {type: [string, 'null'], enum: [APPROVED, REFUSED, null], description: 'Only with Record the answer (a1) of tracking. The request it follows is answered in the same transaction; an answer that contradicts the one already recorded is 409 invalid_transition.'}
-        amountMinor: {type: [integer, 'null'], minimum: 0, description: 'The limit the payer approved. Only with a1 of tracking or a1 of preauth; written once, on the tracking record.'}
+        amountMinor: {type: [integer, 'null'], minimum: 0, description: 'The limit the payer approved (a1 of tracking or of preauth; written once, on the tracking record), or the money the insurer paid (a0 and a1 of submissions). On submissions the money is posted to billing on the bill of the patient before the answer is kept; a0 without an amount pays what is left of the claim. Needs m20:settle. 422 claim_not_joined, claim_visit_not_found, claim_is_on_claims_page, insurer_share_not_on_bill, paid_more_than_claimed, payment_already_in_billing; 503 billing_ledger_unavailable. Nothing is kept on a refusal.'}
+        paymentRef: {type: [string, 'null'], maxLength: 160, description: 'The bank reference of the money paid. Only with a0 and a1 of submissions; without it billing keeps the number of the claim.'}
         currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$', description: Required with amountMinor.}
     Case:
       type: object
@@ -128,6 +129,7 @@ components:
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}
         source: {type: string, const: REGISTER}
+        settled_minor: {type: [integer, 'null'], description: 'Submissions only: the money of this record that was posted to billing. Null for a payment written down before this existed.'}
         answer_note: {type: [string, 'null'], description: 'Submissions only: the insurer''s last answer as written on its step (Paid in full, or Partly paid or refused, with the amount paid first). Empty again after Correct and send again.'}
     Step:
       type: object

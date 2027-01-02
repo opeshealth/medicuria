@@ -54,7 +54,7 @@ test("three groups: every table is stamped, checked and undone; what is one's ow
  for(const [f,key,start] of [["hr-staff-leaving","leaving_second_person_required",1],["hr-department-head","department_head_two_person",0]]){
   const s=JSON.parse(read(`registers/facility-settings.d/${f}.json`)).find(x=>x.key===key);assert.equal(s.approval,"two-person");assert.equal(s.default,start);}
  const calls=["StaffService","PayCatalogService","PayRegisters","PayrollService","TimeService"].map(f=>read(java+f+".java")).join("");
- assert.equal(calls.match(/HrLimits\.alone\(db,a,/g).length,9);
+ assert.equal(calls.match(/HrLimits\.alone\(db,a,/g).length,10); // the tenth: a swap of shifts (V1580)
 });
 test("switching off the check of declarations needs a second person, in the service and the database",()=>{
  const V67=read(db+"migration/V1567__m24_switching_a_check_off_needs_two.sql"),s=JSON.parse(read("registers/facility-settings.d/payroll-printouts.json")).find(x=>x.key==="declaration_filing_two_person");
@@ -68,8 +68,8 @@ test("who asks for leave reads the hospital's notice; without one nothing is sai
  for(const none of [0,undefined,null])assert.equal(leaveNotice(none,false),null);
  for(const p of ["hr/MyLeave.tsx","dashboards/doctor/drawn/ProfileTabs.tsx","hr/people/forms.ts"])assert.match(read("apps/web/components/"+p),/leaveNotice\(/);
 });
-test("a pay setting that no calculation reads says so on the control panel",()=>{
+test("the last day for changes is used and the payroll has no second currency",()=>{
  const all=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
- for(const key of ["pay_day_of_month","payroll_cutoff_day","thirteenth_month_enabled","pay_hours_per_month","pay_currency"]){
-  const s=all.find(x=>x.key===key);assert.match(s.helpEn,/not used? .*yet|not used yet/i);assert.match(s.helpFr,/pas (?:\S+ )?encore/i);assert.match(s.labelEn,/not in use yet/);}
+ assert.doesNotMatch(all.find(x=>x.key==="payroll_cutoff_day").labelEn,/not in use yet/);
+ assert.equal(all.find(x=>x.key==="pay_currency"),undefined);assert.equal(all.find(x=>x.key==="min_rest_hours").default,11);
 });

@@ -53,7 +53,7 @@ public class Db {
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
-    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)",actor.cell().toString(),actor.facility().toString());
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.jobs',?,true)",actor.cell().toString(),actor.facility().toString(),String.join(",",actor.jobs()));
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    return op.get();

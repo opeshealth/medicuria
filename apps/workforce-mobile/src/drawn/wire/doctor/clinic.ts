@@ -8,7 +8,7 @@ import { VITAL_CODES, type Reading } from '../../../vitalsFix/api';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime, showSex, showTime, stepKey } from '../util';
-import { ageOf, by, doc, int, myVisits, numbersOf, onVisit, openVisit, opens, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, status, str, told, visitPath, words, type Raw } from './common';
+import { ageOf, by, doc, int, myVisits, numbersOf, onVisit, openVisit, opens, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, status, str, told, visitPath, wholeNote, words, type Raw } from './common';
 
 // ---------------------------------------------------------------- patients in line
 
@@ -302,8 +302,8 @@ const followScreen = {
       when: (row: WireRow) => stillOpen(row) && rawOf(row).viewerMayClose !== false,
       note: 'This closes the follow-up. The note is written in the patient’s open visit.|Ceci termine le suivi. La note est écrite dans la visite ouverte du patient.',
       async submit(a) {
-        const p = str(rawOf(a.row).patientRef), e = await openVisit(p, a.ctx), noteId = stepKey(a.key, 50).toLowerCase();
-        await onVisit(a.ctx, p, e, [['note.create_draft', { noteId }], ['note.write_draft', { noteId, body: a.values[0].trim().slice(0, 8000) }]], a.key);
+        const body = wholeNote(a.ctx, a.values[0].trim()), p = str(rawOf(a.row).patientRef), e = await openVisit(p, a.ctx), noteId = stepKey(a.key, 50).toLowerCase();
+        await onVisit(a.ctx, p, e, [['note.create_draft', { noteId }], ['note.write_draft', { noteId, body }]], a.key);
         return followStep(() => ({ action: 'DONE' }), 'Follow-up done. Your note is a draft in the visit: sign it there.|Suivi terminé. Votre note est un brouillon dans la visite : signez-la.')({ ...a, key: stepKey(a.key, 5) });
       },
     } satisfies FormWire & { when: (r: WireRow) => boolean },

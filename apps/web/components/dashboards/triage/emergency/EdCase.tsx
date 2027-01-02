@@ -368,7 +368,7 @@ export function CaseView({caseId}:{caseId:string}){
   history:<Card title={tr("Timeline","Chronologie")} id="cs-tl"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[...[...(evs??[])].reverse().map(e=>({key:e.eventId,
      what:evWord(EV_WORDS,e.kind,fr)+(e.code?" · "+(e.kind==="STAGE"?evWord(STAGE_WORDS,e.code,fr):e.kind==="OUTCOME"?evWord(OUTCOME_WORDS,e.code,fr):e.kind==="ARRIVAL_MODE"?evWord(MODE_WORDS,e.code,fr):codeSaid(e)):""),
      meta:showTime(e.recordedAt)+" · "+staff(e.recordedBy),note:e.note??undefined})),{key:"a",what:tr("Arrival registered","Arrivée enregistrée"),meta:showTime(row.arrivedAt)}]}/>
-   {evDown?nc(evWhy):events.value&&typeof events.value==="object"&&events.value.eventsNotShown>0?<Fnote>{events.value.eventsNotShown+" "+tr("steps are outside your care scope.","étapes hors de votre périmètre.")}</Fnote>:null}</Card>,
+   {evDown?nc(evWhy):events.value&&typeof events.value==="object"&&events.value.eventsNotShown>0?<Fnote>{events.value.eventsNotShown+" "+tr("steps are not shown: your job does not open them.","étapes non affichées : votre poste ne les ouvre pas.")}</Fnote>:null}</Card>,
  };
 
  return <>

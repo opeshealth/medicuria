@@ -1,0 +1,166 @@
+{
+  "title": "Medication prescribing",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "prescribing-write",
+      "name": "Write and sign a prescription",
+      "who": "Doctor",
+      "accept": "A doctor prescribes two medicines and signs; both stand in the pharmacy queue within a minute with the right quantity",
+      "pages": [
+        "/workforce/prescriber",
+        "/workforce/prescriptions/prescription-editor"
+      ],
+      "files": [
+        "apps/web/components/medication/MedicationWorkbench.tsx",
+        "apps/web/components/medication/FormularyPicker.tsx",
+        "apps/web/components/medication/PackQuantity.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationHttpPgIntegrationTest.java",
+        "tests/send_to_pharmacy.test.mjs",
+        "tests/m08_medication_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "prescribing-safety-check",
+      "name": "Be warned about allergy, interaction and dose before signing",
+      "who": "Doctor",
+      "accept": "A medicine that matches a recorded allergy is not sent before the doctor writes a reason",
+      "pages": [
+        "/workforce/prescriptions/medication-safety-review"
+      ],
+      "files": [
+        "apps/web/components/medication/InteractionPanel.tsx",
+        "apps/web/components/medication/AllergyReading.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationInteractions.java",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationAllergyMatch.java",
+        "services/clinical-core/src/main/java/org/medicuria/medication/M30RuleEngine.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/test/java/org/medicuria/medication/MedicationAllergyMatchTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/medication/MedicationDoseLimitTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationInteractionsReviewGateTest.java",
+        "tests/m08_allergy_and_interaction_ticks.test.mjs"
+      ],
+      "left": [
+        "Without an approved interaction list nothing is compared: the doctor ticks that they checked the interactions"
+      ]
+    },
+    {
+      "id": "prescribing-follow",
+      "name": "Find a prescription and see where it stands",
+      "who": "Doctor",
+      "accept": "The doctor opens a prescription and sees whether the pharmacy received it and gave it",
+      "pages": [
+        "/workforce/prescriptions/medication-worklist",
+        "/workforce/prescriptions/medication-order-detail",
+        "/workforce/prescriptions/orders/record",
+        "/workforce/prescriptions/medicines/record"
+      ],
+      "files": [
+        "apps/web/components/medication/MedicationWorkbench.tsx",
+        "apps/web/components/pharmacy/DoctorPharmacyQuestions.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationHttpPgIntegrationTest.java",
+        "tests/medicine_prescription_detail.test.mjs"
+      ],
+      "left": [
+        "On the full medication list the counts of open laboratory, imaging and blood orders say \"Not available yet\""
+      ]
+    },
+    {
+      "id": "prescribing-change-stop",
+      "name": "Change, hold or stop a prescription",
+      "who": "Doctor",
+      "accept": "A stopped prescription can no longer be handed over by the pharmacy or given on the ward",
+      "pages": [
+        "/workforce/prescriptions/medication-hold-and-cancellation"
+      ],
+      "files": [
+        "apps/web/components/medication/MedicationWorkbench.tsx",
+        "apps/web/components/medication/StopReason.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationRelease.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/ReleaseAuthorityRealM08PgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "prescribing-again",
+      "name": "Prescribe the same medicine again",
+      "who": "Doctor",
+      "accept": "A new prescription is filled from the earlier one and signed in one step",
+      "pages": [],
+      "files": [
+        "apps/web/lib/medication",
+        "apps/web/components/medication/MedicationWorkbench.tsx"
+      ],
+      "tests": [
+        "tests/prescribe_again.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "prescribing-reconcile",
+      "name": "Compare home medicines with the new ones",
+      "who": "Doctor or pharmacist",
+      "accept": "Each medicine the patient took at home is continued, changed or stopped, and the answer is kept",
+      "pages": [
+        "/workforce/prescriptions/medication-reconciliation"
+      ],
+      "files": [
+        "apps/web/components/medication/MedicationWorkbench.tsx",
+        "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "prescribing-reassess",
+      "name": "Review prescriptions whose medicine or rule changed",
+      "who": "Doctor",
+      "accept": "A prescription held after a change of rules is seen and decided by the doctor",
+      "pages": [
+        "/workforce/prescriptions/medication-reassessment-queue"
+      ],
+      "files": [
+        "apps/web/components/medication/MedicationWorkbench.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java",
+        "tests/medicine_doses_recheck.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "prescribing-ward-supply",
+      "name": "Have ward orders supplied from the stock of the ward",
+      "who": "Doctor and nurse",
+      "accept": "A medicine ordered for a patient in a bed comes on the nurse's round and not in the pharmacy queue",
+      "pages": [],
+      "files": [
+        "services/clinical-core/src/main/java/org/medicuria/medication/api",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java"
+      ],
+      "tests": [
+        "tests/ward_orders_from_department_stock.test.mjs"
+      ],
+      "left": [
+        "As shipped, a medicine given from the stock of the ward is not put on the bill: the setting that charges each dose given (emar_dose_billing) is off"
+      ]
+    }
+  ]
+}

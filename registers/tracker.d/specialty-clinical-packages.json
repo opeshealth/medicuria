@@ -1,0 +1,197 @@
+{
+  "title": "Specialty clinical packages",
+  "needed": "later",
+  "features": [
+    {
+      "id": "specialty-clinical-packages-switch-on",
+      "name": "Switch on a clinic with its care pathway and closing reasons",
+      "who": "IT administrator",
+      "accept": "The administrator switches on one clinic without help, and the specialist can enrol a patient in it",
+      "pages": [
+        "/workforce/specialties/specialty-service-worklist"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/install/PackageInstaller.java",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyApi.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/PackageInstallerPgIntegrationTest.java",
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-worklist",
+      "name": "See the patients of the clinic and what is due",
+      "who": "Specialist doctor",
+      "accept": "The specialist finds the patients of the day and opens one",
+      "pages": [
+        "/workforce/specialties/specialty-service-worklist",
+        "/workforce/specialties",
+        "/workforce/specialty-team",
+        "/workforce/support-clinics"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+        "apps/web/components/support-clinics/SupportClinicsScreen.tsx",
+        "apps/web/components/support-clinics/connections-18.ts"
+      ],
+      "tests": [
+        "tests/m17_specialty_web.test.mjs",
+        "tests/drawn_support_clinics_records.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-enrol",
+      "name": "Enrol a patient in a clinic",
+      "who": "Specialist doctor",
+      "accept": "The specialist enrols a patient, and the episode is there after opening the page again",
+      "pages": [
+        "/workforce/specialties/specialty-episode-enrolment"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+        "apps/web/components/specialty/SpecialtyPickers.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyPgIntegrationTest.java",
+        "tests/m17_client_safety.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-assessment",
+      "name": "Record the assessment of a clinic",
+      "who": "Specialist doctor",
+      "accept": "The specialist fills in the assessment of the own clinic and reads it again later",
+      "pages": [
+        "/workforce/specialties/obstetrics-and-gynecology-assessment",
+        "/workforce/specialties/pediatrics-and-neonatology-assessment",
+        "/workforce/specialties/cardiology-assessment",
+        "/workforce/specialties/dentistry-assessment",
+        "/workforce/specialties/dermatology-assessment",
+        "/workforce/specialties/endocrinology-and-chronic-disease-assessment",
+        "/workforce/specialties/oncology-assessment",
+        "/workforce/specialties/rehabilitation-assessment"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyPackageScreen.tsx",
+        "apps/web/components/specialty/TypedSpecialtyFields.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/install/TypedRecordService.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/install/TypedRecordPgIntegrationTest.java",
+        "tests/m17_typed_form.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-treatment",
+      "name": "Plan a session, do it and have it on the bill once",
+      "who": "Specialist doctor",
+      "accept": "A finished session is on the patient's bill once, also when the button was pressed twice",
+      "pages": [
+        "/workforce/specialties/obstetrics-and-gynecology-treatment-record",
+        "/workforce/specialties/pediatrics-and-neonatology-treatment-record",
+        "/workforce/specialties/cardiology-treatment-record",
+        "/workforce/specialties/dentistry-treatment-record",
+        "/workforce/specialties/dermatology-treatment-record",
+        "/workforce/specialties/endocrinology-and-chronic-disease-treatment-record",
+        "/workforce/specialties/oncology-treatment-record",
+        "/workforce/specialties/rehabilitation-treatment-record"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyPackageScreen.tsx",
+        "apps/web/components/specialty/SessionPaidFirst.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyPlannedSessions.java",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelay.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyPlannedSessionsTest.java",
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtySessionNoticesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-follow-up",
+      "name": "Plan the next visit and mark it done or missed",
+      "who": "Specialist doctor",
+      "accept": "The next visit is planned, and is marked done or missed when its day has come",
+      "pages": [
+        "/workforce/specialties/obstetrics-and-gynecology-follow-up",
+        "/workforce/specialties/pediatrics-and-neonatology-follow-up",
+        "/workforce/specialties/cardiology-follow-up",
+        "/workforce/specialties/dentistry-follow-up",
+        "/workforce/specialties/dermatology-follow-up",
+        "/workforce/specialties/endocrinology-and-chronic-disease-follow-up",
+        "/workforce/specialties/oncology-follow-up",
+        "/workforce/specialties/rehabilitation-follow-up"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyPackageScreen.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyPgIntegrationTest.java",
+        "tests/child_health_and_specialty_record.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-overview",
+      "name": "Read the whole episode and print it",
+      "who": "Specialist doctor",
+      "accept": "The record of an episode shows all visits and prints with the right hospital, patient and clinic",
+      "pages": [
+        "/workforce/specialties/specialty-longitudinal-overview"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+        "apps/web/components/specialty/SpecialtyClinicalPanel.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyApi.java"
+      ],
+      "tests": [
+        "tests/m17_clinical_panel.test.mjs",
+        "tests/child_health_and_specialty_record.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-close",
+      "name": "Close or transfer an episode with a reason",
+      "who": "Specialist doctor",
+      "accept": "An episode with an open visit cannot be closed; with the visit marked and a reason chosen it can",
+      "pages": [
+        "/workforce/specialties/specialty-outcome-and-closure"
+      ],
+      "files": [
+        "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java"
+      ],
+      "tests": [
+        "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "specialty-clinical-packages-confidential",
+      "name": "Keep a confidential clinic closed to others",
+      "who": "Specialist doctor",
+      "accept": "A person without the right for a confidential clinic does not see its patients",
+      "pages": [
+        "/workforce/specialties/specialty-service-worklist"
+      ],
+      "files": [
+        "apps/web/lib/specialty/confidential.ts",
+        "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyApi.java"
+      ],
+      "tests": [
+        "tests/witness_jobs_and_confidential_specialties.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

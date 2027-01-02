@@ -61,6 +61,8 @@ jobs:
           MEDICURIA_CONTENT_TEST_ADMIN_USER: postgres
           MEDICURIA_CONTENT_TEST_ADMIN_PASSWORD: m30-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/clinical-content-core/target/surefire-reports --required tools/pg_required/clinical-content-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/clinical-content-core/target/surefire-reports/*.txt || true

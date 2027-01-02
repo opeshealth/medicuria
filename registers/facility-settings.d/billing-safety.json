@@ -1,0 +1,27 @@
+[
+ {
+  "key": "claim_over_agreement",
+  "module": "M20",
+  "labelEn": "A claim above what the insurer agreed to",
+  "labelFr": "Une demande au-dessus de ce que l’assureur a accordé",
+  "helpEn": "When a claim is checked, its amount and quantity are compared with the insurer's agreements named on it. Warn: the claim goes on and the person sees both figures. Refuse: the claim does not pass until it is corrected. Off: nothing is compared.",
+  "helpFr": "Quand une demande est vérifiée, son montant et sa quantité sont comparés aux accords de l’assureur qui y figurent. Avertir : la demande continue et la personne voit les deux chiffres. Refuser : la demande ne passe pas tant qu’elle n’est pas corrigée. Désactivé : rien n’est comparé.",
+  "type": "enum",
+  "default": "WARN",
+  "options": [
+   "WARN",
+   "REFUSE",
+   "OFF"
+  ],
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: claim_over_agreement, choice} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S05",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "An insurer usually pays no more than it agreed to, so a claim above it comes back. Warn at the start: the claim still goes, as until now, and the person is told. The service compares the lines covered by the named, valid authorisations (InsuranceStore.overAgreement); the database refuses a passed check of a claim over its agreement while the choice is Refuse (insurance-core V1321). A change is a proposal another person approves."
+ }
+]

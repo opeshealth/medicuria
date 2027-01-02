@@ -28,9 +28,9 @@ public final class WardBoardJdbc {
  /** The bedside checks, in the order of the panel. */
  public static final List<String> CHECKS=List.of("checkPain","checkPosition","checkToileting","checkPossessions","checkIvSite","checkSkinFalls");
 
- /** encounter: the stay the page showed when the round was written; null from a page of an older version, which does not send it. */
- public record Round(UUID command,UUID bed,UUID encounter,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){
-  public Round(UUID command,UUID bed,String type,boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){this(command,bed,null,type,checks,pain,news2,escalation,note);}
+ /** encounter: the stay the page showed when the round was written; null from a page of an older version, which does not send it. checks: true done, false not done, null not asked (V1701). */
+ public record Round(UUID command,UUID bed,UUID encounter,String type,Boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){
+  public Round(UUID command,UUID bed,String type,Boolean[] checks,Integer pain,Integer news2,boolean escalation,String note){this(command,bed,null,type,checks,pain,news2,escalation,note);}
  }
  public record Markers(long expectedRevision,String cleaning,String isolation,String cohort,String acuity,LocalDate expectedDischarge){}
  public record Recorded(UUID roundId,boolean replayed){}
@@ -78,14 +78,14 @@ public final class WardBoardJdbc {
  private static void requireWard(Connection c,UUID ward) throws SQLException {
   try(PreparedStatement s=prepare(c,"SELECT 1 FROM ward_units WHERE ward_id=?",ward);ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");}
  }
- /** Validates the bedside values; the database repeats the rule that a failed check or a raised score needs a note. */
+ /** Validates the bedside values; the database repeats the rule that a check not done or not asked, or a raised score needs a note. */
  public static void validate(Round r){
   if(r==null||r.command()==null||r.bed()==null||!ROUND_TYPES.contains(r.type())||r.checks()==null||r.checks().length!=CHECKS.size())throw new BedOccupancyJdbc.Refused("invalid_input");
   if(r.pain()!=null&&(r.pain()<0||r.pain()>10))throw new BedOccupancyJdbc.Refused("invalid_input");
   if(r.news2()!=null&&(r.news2()<0||r.news2()>20))throw new BedOccupancyJdbc.Refused("invalid_input");
   String note=r.note()==null?"":r.note().strip();
   if(note.length()>1000||note.chars().anyMatch(ch->ch<0x20&&ch!='\n'))throw new BedOccupancyJdbc.Refused("invalid_input");
-  boolean allChecked=true;for(boolean b:r.checks())allChecked&=b;
+  boolean allChecked=true;for(Boolean b:r.checks())allChecked&=Boolean.TRUE.equals(b);
   boolean raised=(r.pain()!=null&&r.pain()>=7)||(r.news2()!=null&&r.news2()>=5);
   if((!allChecked||raised)&&note.length()<5)throw new BedOccupancyJdbc.Refused("note_required");
  }
@@ -108,7 +108,7 @@ public final class WardBoardJdbc {
    }
    // PATIENT SAFETY: the patient the page showed has left this bed and somebody else is in it now.
    if(round.encounter()!=null&&!round.encounter().equals(encounter))throw new BedOccupancyJdbc.Refused("bed_occupant_changed");
-   UUID id=UUID.randomUUID();boolean[] k=round.checks();
+   UUID id=UUID.randomUUID();Boolean[] k=round.checks();
    exec(c,"INSERT INTO ward_rounds (tenant_id,facility_id,round_id,command_id,ward_id,bed_id,assignment_id,patient_id,encounter_id,round_type,check_pain,check_position,check_toileting,check_possessions,check_iv_site,check_skin_falls,pain_score,news2_score,escalation_needed,note,recorded_at,recorded_by) "+
      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,round.command(),ward,round.bed(),assignment,patient,encounter,round.type(),k[0],k[1],k[2],k[3],k[4],k[5],
@@ -142,8 +142,8 @@ public final class WardBoardJdbc {
     m.put("patientId",r.getString(5));m.put("encounterId",r.getString(6));m.put("roundType",r.getString(7));
     m.put("recordedAt",r.getTimestamp(8).toInstant().toString());m.put("recordedBy",r.getString(9));
     Map<String,Object> checks=new LinkedHashMap<>();
-    checks.put("pain",r.getBoolean(10));checks.put("position",r.getBoolean(11));checks.put("potty",r.getBoolean(12));
-    checks.put("possessions",r.getBoolean(13));checks.put("ivSite",r.getBoolean(14));checks.put("skinFalls",r.getBoolean(15));
+    checks.put("pain",r.getObject(10,Boolean.class));checks.put("position",r.getObject(11,Boolean.class));checks.put("potty",r.getObject(12,Boolean.class));
+    checks.put("possessions",r.getObject(13,Boolean.class));checks.put("ivSite",r.getObject(14,Boolean.class));checks.put("skinFalls",r.getObject(15,Boolean.class));
     m.put("checks",checks);
     short pain=r.getShort(16);m.put("painScore",r.wasNull()?null:(long)pain);
     short news=r.getShort(17);m.put("news2Score",r.wasNull()?null:(long)news);

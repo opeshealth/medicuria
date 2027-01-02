@@ -30,7 +30,8 @@ export const planWord=(l:L,code:string)=>{const p=PLANS.find(x=>x[0]===code);ret
 export const routeWord=(l:L,code:string)=>{const r=ROUTES.find(x=>x[0]===code);return r?pick(l,r[1],r[2]):code;};
 export const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
 const path=(caseId:string,leaf:string)=>"cases/"+encodeURIComponent(caseId)+"/"+leaf;
-const refusal=(l:L,code:string)=>code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
+const refusal=(l:L,code:string)=>code==="m14_periop_already_corrected"?pick(l,"Somebody has already corrected this line. Reload the page and correct the line that replaced it.","Quelqu'un a déjà corrigé cette ligne. Rechargez la page et corrigez la ligne qui la remplace.")
+ :code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
  :code==="m14_allergy_check_missing"?pick(l,"Tick that the allergies were checked before giving the medicine.","Cochez que les allergies ont été vérifiées avant de donner le médicament.")
  :code.startsWith("invalid_")?pick(l,"Check the values.","Vérifiez les valeurs."):cssdError(l,code);
 /** The latest row that no later row corrects. */

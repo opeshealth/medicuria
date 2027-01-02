@@ -25,9 +25,11 @@ Books appointments against clinics, staff and rooms, records arrival, and holds 
 - An appointment is confirmed before the patient can be marked as arrived. Reception then gives a queue number for the day.
 - The patient arrives, is seen, and the appointment is closed. A cancellation or a missed appointment keeps its reason.
 - Full clinics use the waiting list. The doctor's follow-up request becomes a booking.
+- The consultation record shows the patient's follow-ups nobody has booked yet, whichever doctor asked for them, the overdue ones first and named as overdue.
 - When a shift is taken back, or the doctor is on approved leave, suspended or gone, reception gets one message and the list of booked patients. Nothing is cancelled or moved by itself.
 - A recorded death cancels the coming appointments. If the death is corrected, reception gets the lost bookings back as a list to book again.
 - Times follow the hospital's time zone; the default is Africa/Douala.
+- The calendar reads the free times of its own day on the hospital's clock, and an appointment in a list shows its own time and service (written January 2027, not yet checked on the demo).
 - Printed here: appointment/preparation slip.
 
 ## Screens

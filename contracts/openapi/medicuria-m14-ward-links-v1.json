@@ -602,8 +602,8 @@
     "/api/v1/operations/M14/ward-changes": {
       "get": {
         "operationId": "listM14WardChanges",
-        "summary": "Operations moved, postponed or cancelled in the last 24 hours",
-        "description": "For the clinical service, which knows the bed of the patient and tells the ward's team. The newest change of each case, newest first, at most 500. MOVED: new room or time; WAITING: an emergency took the room, no new time yet; CANCELLED. changeId stays the same for one change, so the reader takes it once. The reason is not sent. Permission: m14:request.",
+        "summary": "Operations moved, postponed or cancelled since a moment",
+        "description": "For the clinical service, which knows the bed of the patient and tells the ward's team. The newest change of each case since the moment in since (without it: in the last 24 hours), oldest first, at most 500; more says that there are others, to be asked for from readThrough on. After an outage the reader names its last readThrough, so no change is lost. MOVED: new room or time; WAITING: an emergency took the room, no new time yet; CANCELLED. changeId stays the same for one change, so the reader takes it once. The reason is not sent. Permission: m14:request.",
         "security": [
           {
             "staffBearer": []
@@ -617,7 +617,9 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "items"
+                    "items",
+                    "more",
+                    "readThrough"
                   ],
                   "additionalProperties": false,
                   "properties": {
@@ -633,7 +635,8 @@
                           "patientRef",
                           "surgeonId",
                           "kind",
-                          "changedAt"
+                          "changedAt",
+                          "operationAt"
                         ],
                         "properties": {
                           "changeId": {
@@ -662,14 +665,32 @@
                           "changedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "operationAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "The time the operation has now, or had when it was cancelled; null while it waits for a new one."
                           }
                         }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "readThrough": {
+                      "type": "string",
+                      "format": "date-time"
                     }
                   }
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -677,7 +698,19 @@
           "503": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "The readThrough of the last answer."
+          }
+        ]
       }
     }
   },

@@ -37,10 +37,10 @@ export function testLines(test:Setting,refs:Setting[],crits:Setting[]):TestLine[
  });
 }
 
-/** When a result line is critical, as the drawing writes it: "<7.0 or >20"; the limits themselves are not critical (LabResultService.evaluate). */
+/** When a result line is critical, as the drawing writes it: "<7.0 or >20"; a limit whose own value is critical (V1693) reads "≤2.5 or ≥6.5" (LabResultService.evaluate). */
 export function criticalText(r:Setting|undefined,or:string):string{
  const low=s(r?.lowerBound),high=s(r?.upperBound);
- return [low&&"<"+low,high&&">"+high].filter(Boolean).join(" "+or+" ");
+ return [low&&(r?.includesLower===true?"≤":"<")+low,high&&(r?.includesUpper===true?"≥":">")+high].filter(Boolean).join(" "+or+" ");
 }
 /** A test with at least one result line that can never raise a critical alert, because no critical limit in its unit is approved. */
 export const withoutCritical=(test:Setting,refs:Setting[],crits:Setting[]):boolean=>{const l=testLines(test,refs,crits);return !l.length||l.some(x=>!x.crit);};

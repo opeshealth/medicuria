@@ -147,4 +147,15 @@ class StaffNoticeSenderTest {
     assertEquals("Paul Test a répondu.\nMotif : Contrat non signé", no.body());
     assertEquals("Reactivation: 3 requests to approve", StaffNoticeSender.text(notice("REQUEST", 3, "SECOND_ADMINISTRATOR", "REACTIVATE", null, null), false).title());
   }
+
+  @Test void whoStandsInForTheDirectorReadsTheDaysAndTheDecisions() {
+    java.util.function.Function<String, StaffNoticeSender.Notice> of = outcome -> new StaffNoticeSender.Notice(MESSAGE, UUID.randomUUID(), PERSON, "DECISION", ACCOUNT, 1, null, "STAND_IN", outcome, "Awa Essai", "Paul Test",
+        "02/01/2027 - 09/01/2027", "Leave, Purchases", "Congés, Achats", "Synthetic absence");
+    var own = StaffNoticeSender.text(of.apply("NAMED"), false);
+    assertEquals("You stand in for the director", own.title());
+    assertTrue(own.body().contains("From - to: 02/01/2027 - 09/01/2027\nDecisions: Leave, Purchases\nReason: Synthetic absence"), own.body());
+    assertEquals("Awa Essai remplace le directeur", StaffNoticeSender.text(of.apply("NAMED_OTHER"), true).title());
+    assertEquals("Vous ne remplacez plus le directeur", StaffNoticeSender.text(of.apply("ENDED"), true).title());
+    assertEquals("Stand-in for the director to confirm: Awa Essai", StaffNoticeSender.text(of.apply("ASKED_OTHER"), false).title());
+  }
 }

@@ -7,5 +7,7 @@ export const MOST_PAGES:number;
 export function comesInPages(address:string):boolean;
 export function everyPage<R=Record<string,unknown>>(address:string,get:(address:string)=>Promise<unknown>,kind?:"observations"|"note-index"|"audit"):Promise<R[]|null>;
 export function allReadings(base:string,code:string,get:(address:string)=>Promise<unknown>):Promise<PagedReading[]|null>;
+/** Several codes of one visit in one read; null for a code that was not read in full. */
+export function readingsOfCodes(base:string,codes:readonly string[],ask:(address:string)=>Promise<{status:number;body:unknown}>):Promise<Record<string,PagedReading[]|null>>;
 export function latestReading(base:string,codes:readonly string[],get:(address:string)=>Promise<unknown>):Promise<VitalRead>;
 export function vitalsLine(reads:readonly VitalRead[],lang:"en"|"fr"):string;

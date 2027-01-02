@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {nativeDeepLinkGate,NativeScopeTransition,NativeResponseEpoch,nativeCriticalField,NativeOfflineWriteQueue}=require('../dist');
+const {nativeDeepLinkGate,NativeScopeTransition,NativeResponseEpoch,nativeCriticalField,NativeOfflineWriteQueue}=require('./from-source.cjs');
 test('P02-B0073: native deep link gate rejects encoded traversal, query, unauthorized root and locked session',()=>{
  for(const path of ['/work/%2e%2e','/work?patient=1','//work','/work/../more','/patients/123','/work%252Fmore','/work\\x','/work#x'])
   assert.equal(nativeDeepLinkGate(path,'staff',true).allowed,false,path);

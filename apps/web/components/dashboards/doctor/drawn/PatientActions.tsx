@@ -17,6 +17,7 @@ import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {Check,FileHeart,Flag,LockOpen,RefreshCw,Search,Signature,UserPlus,UserX,X} from "lucide-react";
+import {refusedMessage} from "../../../../lib/clinical/server-message";
 import {call as privacyCall} from "../../../../lib/privacy/client";
 import {failureText} from "../../../../lib/privacy/strings";
 import {toCode} from "../../../privacy/people";
@@ -203,7 +204,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   setBusy(true);setFailure("");
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
   setBusy(false);
-  if(!r.ok){const doc=documentRefusal(r.error,lang);if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else if(doc)setErrors({[DOC_FIELD[doc.field]]:doc.text});else setFailure(t.notRegistered+r.error);return;}
+  if(!r.ok){const doc=documentRefusal(r.error,lang);if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else if(doc)setErrors({[DOC_FIELD[doc.field]]:doc.text});else setFailure(refusedMessage(t.notRegistered,r.error,lang));return;}
   if(unknown){const next={patientId:r.data.patientId,commandId:uuidV4()};setOwed(next);await recordReason(next);return;}
   setDone(r.data.patientId);onDone(t.registered);};
  /** Records why an unknown patient is registered without an identity. When it fails the drawer stays open with the message, and a retry sends the

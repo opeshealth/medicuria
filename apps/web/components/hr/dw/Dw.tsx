@@ -57,9 +57,10 @@ export function DwPages({page,size,total,onPage,previous,next}:{page:number;size
   <button type="button" className="button-secondary b" disabled={page+1>=pages} onClick={()=>onPage(page+1)}><span>{next}</span><ChevronRight aria-hidden="true"/></button></div>;
 }
 export function DwEmpty({children}:{children:ReactNode}){return <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{children}</b></div>;}
-export function DwWho({name,sub,onOpen}:{name:string;sub?:string;onOpen?:()=>void}){
+/** `photo` is a picture of the staff service (data URL); the initials stand where there is none. */
+export function DwWho({name,sub,photo,onOpen}:{name:string;sub?:string;photo?:string;onOpen?:()=>void}){
  const initials=name.split(/[\s,]+/).filter(Boolean).slice(0,2).map(x=>x[0]?.toUpperCase()).join("");
- return <span className="cx-who"><span className="cx-av" aria-hidden="true">{initials}</span><span>{onOpen?<button type="button" className="lnk" onClick={onOpen}>{name}</button>:<b>{name}</b>}{sub&&<small>{sub}</small>}</span></span>;
+ return <span className="cx-who"><span className="cx-av" aria-hidden="true">{photo?<img src={photo} alt="" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"inherit",display:"block"}}/>:initials}</span><span>{onOpen?<button type="button" className="lnk" onClick={onOpen}>{name}</button>:<b>{name}</b>}{sub&&<small>{sub}</small>}</span></span>;
 }
 export function DwKv({rows}:{rows:[string,ReactNode][]}){return <dl className="cx-kv">{rows.map(([k,v])=><Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>;}
 /** Drawn form field: `label > span + control`. */

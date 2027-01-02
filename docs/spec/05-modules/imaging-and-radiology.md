@@ -29,6 +29,10 @@ Takes imaging orders straight from the doctor, schedules rooms, records the exam
 - The radiographer and the radiologist read the patient's allergies (they give contrast); they do not record them. Jobs installed earlier receive the right from `job_roles_added_rights_v6.sql` (28 December 2026).
 - The safety questions of an examination are the questions of its approved protocol. The name of the protocol and the source of its wording (`title`, `source`) are never asked; the form and the service read the protocol the same way. A protocol saved without questions asks none: the head of imaging approves one with the hospital's questions (first-day set-up offers the pregnancy question for X-ray).
 - A report that was signed and sent is shown as it was sent until the verifier accepts it or sends it back. A plain X-ray is asked its dose-area product only, not CT dose values.
+- Each handover of a report is recorded with the report version given (clinical V1692). When a verified report is corrected afterwards, the request page and Results to release say that the patient holds an older report, the doctor who asked is told so, and the corrected version can be handed out. The same version is not handed out twice.
+- A patient whose record was joined to another one is refused at check-in, with words that say to open the record that is kept and order there.
+- An implant or metal answered “yes” and cleared for an MRI needs a written reason (`m12.workflow.mriImplantNoteRequired`, on; clinical V1694). Other machines are unchanged.
+- The critical finding record on paper names the doctor to be told, each call with who was reached, and who confirmed. A register or report made from a full list (200 rows) says so, and an unread register cannot be printed.
 - Printed here: radiology report.
 
 ## Screens
@@ -71,6 +75,7 @@ Other pages in the menus: Arrival queue, Scanning queue, Reporting queue, Schedu
 | `m12.workflow.criticalAckMinutes` | Minutes to acknowledge a critical finding | `30` | on a page |
 | `m12.workflow.criticalEscalationRole` | Role told when nobody acknowledges a critical finding (empty: the doctor on duty) | empty | on a page |
 | `m12.workflow.onlyOrderingDoctorAcknowledges` | Only the ordering doctor may acknowledge | off | on a page |
+| `m12.workflow.mriImplantNoteRequired` | An implant or metal cleared for an MRI needs a written reason | on | on a page |
 | `m12.workflow.paymentBeforeScan` | Payment before the scan (never for emergencies) | on | on a page |
 | `m12.workflow.riskyScreeningSecondPerson` | A risky screening is reviewed by someone other than the requester | off | on a page |
 | `m12.workflow.scanAfterArrival` | The scanning queue lists a patient only after check-in | on | on a page |
@@ -84,6 +89,12 @@ Other pages in the menus: Arrival queue, Scanning queue, Reporting queue, Schedu
 | `workflowRules.imaging.report_second_reader` | A second reader must verify an imaging report | off | on a page |
 
 How settings work: [configuration](../04-configuration.md).
+
+Never a setting (V1690, the database checks it too):
+
+- An order the radiologist sent back waits for the doctor who asked. Until the doctor sends it again it is not booked, checked in or scanned, and it is on no list of scans to do.
+- Safety answers held for the radiologist, or refused, are cleared by the review only, never by asking the patient again.
+- A possible pregnancy at arrival goes ahead with a written reason, from the scan room or from the doctor who asked. Ultrasound needs none.
 
 ## Connections
 
@@ -111,6 +122,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- The handover per report version, the refusal at check-in and the MRI reason (V1692, V1694; 2 January 2027) are written, not yet run with a real database.
 - No picture archive and no scanner is connected. A failing viewer never means the study is missing.
 - When finance cannot be told of a missing price, only the technical log says so.
 - The hospital must enter its rooms, examinations, safety questions, critical findings and report templates.

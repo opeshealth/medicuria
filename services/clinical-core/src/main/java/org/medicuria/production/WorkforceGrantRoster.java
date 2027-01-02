@@ -63,6 +63,32 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   }catch(SQLException|RuntimeException e){throw new AdmissionUnavailable("grant feed",e);}
  }
 
+ /** Copies lab.validatorJobs for the warning that nobody holds a picked job any more. Not written: thrown; the next round writes it again. */
+ public void noteValidatorJobs(UUID tenantId,UUID facility,List<String> jobs){
+  if(!tenant.equals(tenantId))return;
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{scope(c);org.medicuria.laboratory.PickedJobsCopy.write(c,cell,facility,jobs);c.commit();}
+   catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }catch(SQLException e){throw new AdmissionUnavailable("picked jobs",e);}
+ }
+
+ /** Does anybody with an active account hold one of these jobs now (services/identity/db/staff_current_jobs_v1.sql)? Not readable: thrown, never "nobody". */
+ public boolean anyoneHolds(UUID tenantId,UUID facility,List<String> jobs){
+  if(!tenant.equals(tenantId))return false;
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    scope(c);
+    try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.facility',?,true)")){p.setString(1,facility.toString());p.executeQuery().close();}
+    try(PreparedStatement p=c.prepareStatement("SELECT medicuria_identity.any_job_held(?,?,?)")){
+     p.setObject(1,cell);p.setObject(2,facility);p.setArray(3,c.createArrayOf("text",jobs.toArray(String[]::new)));
+     try(ResultSet r=p.executeQuery()){r.next();return r.getBoolean(1);}
+    }
+   }finally{c.rollback();}
+  }catch(SQLException|RuntimeException e){throw new AdmissionUnavailable("job holders",e);}
+ }
+
  /**
   * Patients opened for this person by an active emergency (break-glass) grant: docs/specs/SPEC-emergency-access.md and
   * services/identity/db/break_glass_care_scope_v1.sql. The database decides (one patient per grant, 30 minutes, not revoked) and records the

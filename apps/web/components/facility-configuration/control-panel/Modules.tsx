@@ -1,8 +1,9 @@
 "use client";
 /** Modules (drawing 23): every part of the platform, whether it runs, and the switch that turns it on or off. Staff sign-in keeps the switches and
  * decides who may turn them; whether a service answers comes from the server watch. The two are read apart, so one can fail without the other. */
-import {CircleCheck,CircleHelp,CircleMinus,CircleX,Hourglass,LogIn,Power,SlidersHorizontal} from "lucide-react";
+import {CircleCheck,CircleHelp,CircleMinus,CircleX,Hourglass,LogIn,Power,Printer,SlidersHorizontal} from "lucide-react";
 import {useCallback,useContext,useRef,useState} from "react";
+import type {ReactNode} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -14,6 +15,7 @@ import {call,classify} from "../../../lib/reliability/client";
 import type {Failure,Result} from "../../../lib/reliability/client";
 import {uuidV4} from "../../../lib/uuid";
 import {Button,StateMessage} from "../../dashboards/kit";
+import {printRegister} from "../../print/print-register";
 import {useLoad} from "../../reliability/ui";
 import {SECTION_OF} from "../text";
 import type {Locale} from "../text";
@@ -112,9 +114,9 @@ export function Modules({locale,go}:PanelProps){
   reload();
  };
 
- const head=<Head about="modules" locale={locale} title={tr("Modules","Modules")} note={tr("Every part of the platform: whether it runs, and the switch that turns it on or off.","Chaque partie de la plateforme : son état et l’interrupteur qui l’active ou la désactive.")}/>;
+ const head=(act?:ReactNode)=><Head about="modules" locale={locale} title={tr("Modules","Modules")} note={tr("Every part of the platform: whether it runs, and the switch that turns it on or off.","Chaque partie de la plateforme : son état et l’interrupteur qui l’active ou la désactive.")}>{act}</Head>;
  const news=<div aria-live="polite">{notice&&<News tone={notice.tone} text={notice.text}/>}</div>;
- if(!data)return <>{head}{news}{list.phase==="failed"&&list.failure?<ListFailure failure={list.failure} locale={locale} onRetry={reload}/>:<StateMessage kind="loading" lang={locale} message={tr("Reading the modules…","Lecture des modules…")}/>}</>;
+ if(!data)return <>{head()}{news}{list.phase==="failed"&&list.failure?<ListFailure failure={list.failure} locale={locale} onRetry={reload}/>:<StateMessage kind="loading" lang={locale} message={tr("Reading the modules…","Lecture des modules…")}/>}</>;
 
  const probes=health.data?.probes??null,healthRead=health.data!==undefined;
  // A module the service does not name has no switch that could be shown truthfully; it is said under the list.
@@ -123,7 +125,11 @@ export function Modules({locale,go}:PanelProps){
  const fits:Record<Filter,(r:(typeof rows)[number])=>boolean>={all:()=>true,on:r=>r.on,off:r=>!r.on,bad:r=>r.state==="down"};
  const count=(f:Filter)=>rows.filter(fits[f]).length,shown=rows.filter(fits[filter]);
  const unwatched=rows.some(r=>r.state==="unknown");
- return <>{head}{news}
+ /** The modules as they are filtered, in the order and with the words of the page. */
+ const print=()=>printRegister({title:tr("Modules","Modules"),filters:filter==="all"?[]:[filter==="on"?tr("Switched on","Activés"):filter==="off"?tr("Switched off","Désactivés"):tr("With a problem","Avec un problème")],
+  table:{columns:[tr("Module","Module"),tr("Group","Groupe"),tr("Switch","Interrupteur"),tr("State","État"),tr("Needs","Dépend de")],rows:GROUPS.flatMap(g=>shown.filter(r=>r.group===g.id).map(r=>[nameOf(r.id,locale),locale==="fr"?g.fr:g.en,
+   r.alwaysOn?tr("Always on","Toujours actif"):r.on?tr("On","Activé"):tr("Off","Désactivé"),gateClosed(r.id,r.on,access)?GATE[locale==="fr"?"fr":"en"]:STATE[r.state][locale==="fr"?"fr":"en"],(NEEDS[r.id]??[]).map(x=>nameOf(x,locale)).join(", ")]))}},locale);
+ return <>{head(<button type="button" className="button-secondary" aria-haspopup="dialog" disabled={!shown.length||(!healthRead&&!health.failure)} onClick={print}><Printer aria-hidden="true"/>{tr("Print list","Imprimer la liste")}</button>)}{news}
   <Chips<Filter> label={tr("Show","Afficher")} value={filter} onChange={setFilter} choices={[{id:"all",name:tr("All","Tous"),count:count("all")},{id:"on",name:tr("Switched on","Activés"),count:count("on")},
    {id:"off",name:tr("Switched off","Désactivés"),count:count("off")},{id:"bad",name:tr("With a problem","Avec un problème"),count:probes?count("bad"):undefined}]}/>
   {healthRead&&!probes&&<StateMessage kind={health.data?.refused?"denied":"unavailable"} lang={locale} onRetry={health.data?.refused?undefined:health.reload}

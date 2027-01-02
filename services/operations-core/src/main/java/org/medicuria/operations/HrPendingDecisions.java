@@ -22,7 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 public class HrPendingDecisions {
- static final int MAX_BODY=262_144,MAX_DIRECTORY=2_097_152;
+ /** A month of pay changes for the whole staff waits in one answer: too small a bound would make the inbox say that HR is unavailable. */
+ static final int MAX_BODY=1_048_576,MAX_DIRECTORY=2_097_152;
  private final URI base;private final JsonMapper json;private final HttpClient http;private final Duration timeout;
  /** timeoutMs: deployment setting MEDICURIA_OPERATIONS_HR_TIMEOUT_MS (a network bound, not a hospital choice), 1 to 10000. */
  public HrPendingDecisions(@Value("${MEDICURIA_OPERATIONS_HR_BASE_URL:}") String base,JsonMapper json,@Value("${MEDICURIA_OPERATIONS_HR_TIMEOUT_MS:4000}") long timeoutMs){

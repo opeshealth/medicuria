@@ -217,7 +217,7 @@ public final class AllergyHttpHandler implements HttpHandler {
     send(x,400,problem(400,"invalid_request"),rid);
    }
   }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
-  }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,problem(503,"unavailable"),rid);}
  }
  private void changed(TrustedAccessContext a,UUID command,UUID patient,Instant now){
   if(patient==null)return;

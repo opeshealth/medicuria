@@ -768,7 +768,7 @@ export function ConsultationDrawers({
      <AllergyMatchNotice id="cvw-rx-match" plain matches={matchAsk} lang={locale} reason={matchWhy} onReason={setMatchWhy} required={matchRequired} error={tried&&matchRequired&&!matchReasonReady(matchWhy)?(fr?"Écrivez pourquoi vous le prescrivez quand même.":"Write why you prescribe it anyway."):undefined}/>
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Comparez-les vous-même au médicament : le système compare seulement les noms et les familles.":"Compare them with the medicine yourself: the system compares names and families only."}</p></div></div>}
      {patient.allergies.length===0&&patient.allergyGap&&noneKnownFor!==patient.patientId&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
-     <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>setNoneKnownFor(patient.patientId)}/>
+     <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} matches={matchAsk} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>setNoneKnownFor(patient.patientId)}/>
      {rxErr(tried&&!allergyRead.ready&&(fr?"Lisez les allergies ci-dessus et cochez leur ligne.":"Read the allergies above and tick their line."),"allergies")}
      {/* The medicine picked on the page is not asked for again; "Change" brings the search back. */}
      {rx.entry&&rxName.entry===rx.entry?<div className="cv1-dx" data-rx-chosen=""><Pill size={18} aria-hidden="true"/><strong className="cv1-line-name">{rxName.name}</strong>{strength&&<span className={rxLine.strength} data-rx-strength="">{strength.words}</span>}<button type="button" className="cvw-secondary" onClick={()=>changeMedicine("","","","")}><PenLine size={18} aria-hidden="true"/>{fr?"Changer":"Change"}</button></div>
@@ -900,9 +900,9 @@ export function ConsultationDrawers({
          <option value="UNKNOWN">{fr?"Inconnu":"Unknown"}</option>
          <option value="REFERRED_TO_REVIEWER">{fr?"Adressé pour revue":"Referred for review"}</option>
         </select>
-        <small>{fr?"Tout résultat autre que « Autorisé » envoie la demande en revue de sécurité.":"Any result other than Cleared sends the request to safety review."}</small></label>
+        <small>{fr?"Tout résultat autre que « Autorisé » envoie la demande en revue de sécurité.":"Any result other than Cleared sends the request to safety review."}</small>{tried&&!scrOutcome&&<small role="alert">{fr?"Réponse requise.":"Answer required."}</small>}</label>
        {needsPregnancyReason(questions,scrAnswers,scrOutcome)&&<label>{fr?"Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte":"Why the examination may go ahead although the patient is or may be pregnant"} <span aria-hidden="true">*</span>
-        <input type="text" required aria-required="true" aria-invalid={tried&&scrWhy.trim().length<3||undefined} maxLength={500} value={scrWhy} onChange={e=>setScrWhy(e.target.value)}/></label>}
+        <input type="text" required aria-required="true" aria-invalid={tried&&scrWhy.trim().length<3||undefined} maxLength={500} value={scrWhy} onChange={e=>setScrWhy(e.target.value)}/>{tried&&scrWhy.trim().length<3&&<small role="alert">{fr?"Réponse requise.":"Answer required."}</small>}</label>}
       </fieldset>;
      })()}
      <label>{fr?"Question clinique au radiologue":"Clinical question for radiologist"} <span aria-hidden="true">*</span><textarea rows={2} required aria-required="true" value={imgQuestion} onChange={e=>setImgQuestion(e.target.value)} placeholder={fr?"Ex: Recherche foyer infectieux basal droit…":"e.g. Rule out right lower lobe consolidation or pleural effusion…"}/></label>

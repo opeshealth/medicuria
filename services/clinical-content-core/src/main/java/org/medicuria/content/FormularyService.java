@@ -107,7 +107,8 @@ public class FormularyService {
   return db.command(a,cmd,"FORM_DECIDE|"+id,d,()->{
    Map<String,Object> e=lock(id,d.expectedVersion());
    if(!"SUBMITTED".equals(e.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(e.get("authorId")))throw new Violation("approver_must_be_independent");
+   if(GovernanceService.needsAnother(a,e,"authorId"))throw new Violation("approver_must_be_independent");
+   SecondJobs.require(db,a);
    if(d.note()!=null&&d.note().length()>300)throw new Violation("invalid_note");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve()){

@@ -519,7 +519,9 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   signs = [fr ? "Demandé par" : "Requested by", fr ? "Approuvé par" : "Approved by"];
  } else {
   const lines = rowsOf(d.disposals);
-  facts = lines.length ? [[fr ? "Méthode" : "Method", codeWord(lines[0].method, lang)], [fr ? "Certificat" : "Certificate", str(lines[0].certificateRef)], [fr ? "État" : "State", codeWord(lines[0].status, lang)]] : [];
+  facts = lines.length ? [[fr ? "Méthode" : "Method", codeWord(lines[0].method, lang)], [fr ? "Certificat" : "Certificate", str(lines[0].certificateRef)], [fr ? "État" : "State", codeWord(lines[0].status, lang)],
+   [fr ? "Approuvé par" : "Approved by", nameOf(lines[0].approvedBy) || "—"], [fr ? "Détruit par" : "Destroyed by", nameOf(lines[0].completedBy) || "—"],
+   [fr ? "Témoin" : "Witness", str(lines[0].witnessId) ? nameOf(lines[0].witnessId) || "—" : fr ? "Aucun nom noté, à écrire à la main" : "No name recorded, write it by hand"]] : [];
   cols = [fr ? "Article" : "Item", "Lot", fr ? "Casier" : "Bin", fr ? "Quantité" : "Quantity", fr ? "Motif" : "Reason"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity), str(l.reason)]);
   numeric = [3];

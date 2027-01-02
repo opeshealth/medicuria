@@ -13,6 +13,8 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {claimsWithKeptKeys} from "../../../../../lib/issuer-keys.mjs";
 import {reportSignOut,sessionId} from "../../../../../lib/session-renewal.mjs";
 import {nextReviewerProof,proofCookieOptions,signReviewerProof} from "../../../../../lib/app-shell/reviewer-proof.mjs";
+import {keepResting,restSeconds} from "../../../../../lib/app-shell/resting-session.mjs";
+import {resumeSession} from "../../../../../lib/app-shell/resume-session";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 import {LAST_PERSON_COOKIE,LAST_PERSON_SECONDS,RETURN_PAGE_COOKIE,returnFor} from "../../../../../lib/app-shell/return-page.mjs";
 import {personMark} from "../../../../../lib/app-shell/person-mark.mjs";
@@ -81,6 +83,8 @@ export async function GET(request:NextRequest){
   // The session this browser had until now ("Switch account", another person at the same computer) is not renewed again.
   const before=request.cookies.get(OPS_COOKIE.token)?.value;
   if(before)await reportSignOut(await claimsWithKeptKeys(before,{issuer:config.issuer,audience:config.clientId}).catch(()=>null));
+  // The same for one that only rests here.
+  else{const rested=await resumeSession(request,config).catch(()=>null);if(rested?.state==="renewed")await reportSignOut(rested.claims);}
   // Somebody signed in with their own account: what the reviewer left in this browser ends.
   if(!demo)response.cookies.set(OPS_COOKIE.reviewer,"",opsCookieOptions({maxAge:0}));
   if(demoLoginEnabled(process.env)&&demoReviewersOnly(process.env)){
@@ -93,7 +97,8 @@ export async function GET(request:NextRequest){
   response.cookies.set(LAST_PERSON_COOKIE,mark??"",opsCookieOptions({maxAge:mark?LAST_PERSON_SECONDS:0}));
   // Kept short on purpose: while the person works, the screen-lock address renews it after a new check of the account (lib/session-renewal.mjs).
   response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
-  response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
+  response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge:restSeconds(signedIn)}));
+  keepResting(response,result.access_token,signedIn,opsCookieOptions);
   return response;
  }catch{return operationsSignInError(request,503,"operations_identity_unavailable",FLOW_COOKIES);}
 }

@@ -667,6 +667,20 @@ class AnalyticsPgIntegrationTest {
   assertEquals("invalid_schedule",code(()->reports.schedule(f1.maker,k(),id(draft),new ScheduleRequest(1,1))));
   assertEquals("permission_denied",code(()->reports.schedule(f1.reader,k(),id(draft),new ScheduleRequest(60,1))));
  }
+ /** The worker starts the due schedules of every facility and makes their reports; what is not due stays, and a second pass or a second worker adds nothing. */
+ @Test void theWorkerRunsDueSchedulesOfEveryFacilityOnce(){
+  Fac f2=new Fac(cell,UUID.randomUUID());
+  for(Fac f:List.of(f1,f2)){
+   bedsAndMetric(f);
+   ok(reports.schedule(f.maker,k(),approvedReport(f,"ops.daily",Perm.READ_OPERATIONS,"bed.occupancy"),new ScheduleRequest(60,1)));
+  }
+  ReportWorker worker=new ReportWorker(reports,60000);
+  assertEquals(0,worker.runOnce(),"nothing is due yet");
+  clock.now=clock.now.plus(Duration.ofMinutes(61));
+  worker.runOnce();new ReportWorker(reports,60000).runOnce();
+  for(Fac f:List.of(f1,f2))assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.report_runs WHERE facility_id=? AND trigger='SCHEDULE' AND status='SUCCEEDED'",f.facility));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_analytics.report_runs"));
+ }
  /** Drawing 18: a schedule is stopped with a reason and started again; a report stops being offered (its schedule with it); an indicator retires. */
  @Test void schedulesStopAndStartReportsAndIndicatorsRetireWithAReason(){
   UUID metric=bedsAndMetric(f1);
@@ -791,6 +805,7 @@ class AnalyticsPgIntegrationTest {
   assertEquals("export_expired",code(()->reports.download(f1.maker,k(),id(ex))));
   assertEquals("export_expired",code(()->reports.download(f1.maker,downloadKey,id(ex))));
   assertEquals(1,((Number)body(ok(reports.expireDue(f1.checker,k()))).get("expired")).intValue());
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='EXPORT' AND action='EXPIRE'"));
   assertNull(admin.queryForObject("SELECT artifact FROM medicuria_analytics.exports",byte[].class),"the bytes are purged, the evidence stays");
   assertEquals("export_not_ready",code(()->reports.download(f1.maker,k(),id(ex))));
   // a rejection ends the request

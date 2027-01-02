@@ -27,8 +27,10 @@ test("cash is still refused without an open shift; only the reason differs while
 });
 test("a slow first answer is waited for: the 4 second refresh never stops a read on its way, and only reads are repeated",()=>{
  const desk=read(cx+"CashierDesk.tsx");
- assert.match(desk,/useAutoRefresh\(\(\)=>\{if\(!unpaid\.loading\)unpaid\.reload\(\);\},!open,4000\)/);assert.doesNotMatch(desk,/useAutoRefresh\(unpaid\.reload/);
- assert.match(read("components/billing-and-cashier/BillingWorkbench.tsx"),/if\(!queueBusy\.current\)refreshQueue\(\)/);
+ // Every 4 seconds only the short mark is asked; lib/billing-and-cashier/watch-list.test.mts proves that a read on its way is left to finish.
+ assert.match(desk,/watchList\(\(\)=>call<[^>]+>\("GET","worklists\/unpaid\/mark"\),\(\)=>reading\.current\)/);assert.match(desk,/useAutoRefresh\(\(\)=>watch\.look\(unpaid\.reload\),!open,4000\)/);
+ assert.match(desk,/useAutoRefresh\(\(\)=>\{if\(!reading\.current\)unpaid\.reload\(\);\},!open\)/);assert.doesNotMatch(desk,/useAutoRefresh\(unpaid\.reload/);
+ assert.match(read("components/billing-and-cashier/BillingWorkbench.tsx"),/worklists\/unpaid\/mark"\),\(\)=>queueBusy\.current\)/);
  assert.match(read(cx+"data.tsx"),/window\.addEventListener\(READS_BACK,again\)/);
 });
 test("a cashier is not made to ask for the triage queue: the visit number is typed",()=>{

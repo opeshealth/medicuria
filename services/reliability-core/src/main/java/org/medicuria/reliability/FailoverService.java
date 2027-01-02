@@ -76,7 +76,7 @@ public class FailoverService {
 
  @Scheduled(initialDelayString="${medicuria.reliability.failover.apply-initial-delay-ms:45000}",fixedDelayString="${medicuria.reliability.failover.apply-ms:30000}")
  public void tick(){
-  try{apply();}catch(RuntimeException e){log.warn("failover settings could not be applied: {}",e.getMessage());}
+  try{apply();}catch(RuntimeException e){log.warn("failover settings could not be applied: {}",FailureWords.of(e));}
  }
  /** Writes the facility's failover settings to the set when they differ. Returns true when something was written. */
  public boolean apply(){

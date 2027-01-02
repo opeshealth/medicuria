@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {REFUSALS_FR} from "../apps/web/components/billing-and-cashier/cx/refusal-words.ts";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const dir=path.join(root,"apps/web/components/billing-and-cashier/cx");
 const read=f=>readFileSync(path.join(dir,f),"utf8");
@@ -14,6 +15,8 @@ test("every drawn word has its French",()=>{
  const words=read("words.ts");
  const fr=new Set([...words.matchAll(/^\s*"((?:[^"\\]|\\.)*)":"/gm)].map(m=>m[1]));
  for(const line of words.split("\n"))for(const m of line.matchAll(/,"((?:[^"\\]|\\.)*)":"/g))fr.add(m[1]);
+ // The sentences of a refusal stand in refusal-words.ts and are part of the same list (words.ts spreads them).
+ assert.match(words,/\.\.\.REFUSALS_FR/);for(const k of Object.keys(REFUSALS_FR))fr.add(k);
  const missing=[];
  for(const f of pages)for(const m of read(f).matchAll(/\bw\("((?:[^"\\]|\\.)*)"\)/g))if(!fr.has(m[1]))missing.push(f+": "+m[1]);
  assert.deepEqual(missing,[]);

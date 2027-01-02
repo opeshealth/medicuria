@@ -24,6 +24,7 @@ const OPS="operations-core/src/main/java/org/medicuria/operations/FacilitySettin
 const RECORDS={analytics:["analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java","Change"],"billing-and-cashier":[OPS,"Change"],"blood-bank":[OPS,"Change"],operations:[OPS,"Change"],
  hr:["hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java","Change"],integrations:["integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java","SettingChange"],
  nutrition:["nutrition-core/src/main/java/org/medicuria/nutrition/FacilitySettings.java","Change"],offline:["offline-sync-core/src/main/java/org/medicuria/offline/FacilitySettings.java","Change"],
+ fleet:["cell-lifecycle-core/src/main/java/org/medicuria/fleet/FacilitySettings.java","Change"],
  privacy:["privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java","Change"],programmes:["programmes-core/src/main/java/org/medicuria/programmes/FacilitySettings.java","Change"],
  reliability:["reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java","Change"]};
 const proxyOf=address=>address.split("/")[2],route=name=>read(`apps/web/app/api/${name}/proxy/[...segments]/route.ts`);
@@ -78,6 +79,7 @@ const C="/api/v1/clinical/",FORMS={
  "billing-and-cashier/proxy/print/templates":["operations-m19-billing-v1.json","/api/v1/operations/M19/billing/print/templates"],"billing-and-cashier/proxy/config/clearance-policies":["operations-m19-billing-v1.json","/api/v1/operations/M19/billing/config/{kind}"],
  "insurance/proxy/register-setting-propose":["insurance-registers-v1.yaml","/api/v1/insurance/registers/settings/proposals"],"analytics/proxy/feed-settings":["m28-analytics-v1.yaml","/feed-settings"],
  "operations/proxy/M31/signing-settings":["operations-native-signing-v1.json","/api/v1/operations/M31/signing-settings"],"operations/proxy/M31/print-settings":["operations-native-signing-v1.json","/api/v1/operations/M31/print-settings"],"audit/proxy/settings":["m34-audit-v1.yaml","/api/v1/audit/settings"],
+ "audit/proxy/review-settings":["m34-audit-v1.yaml","/api/v1/audit/review-settings"],"content/proxy/governance/second-jobs":["m30-content-v1.yaml","/governance/second-jobs"],"offline/proxy/second-jobs":["m38-offline-v1.yaml","/second-jobs"],"programmes/proxy/second-jobs":["programmes-v1.yaml","/second-jobs"],
  "specialty/proxy/cfg-one-person":["specialty-configuration-v1.json","/api/v1/specialty/config/one-person"],"specialty/proxy/cfg-confidential":["specialty-configuration-v1.json","/api/v1/specialty/config/confidential"]};
 /** Forms whose contract does not write the request out: the request record of the service. */
 const FORM_RECORDS={"operations/proxy/M21/procurement/policy":["operations-core/src/main/java/org/medicuria/operations/ProcurementGovernanceService.java","PolicyRequest"],"patient-portal/proxy/config":["portal-core/src/main/java/org/medicuria/portal/Rules.java","ConfigValue"]};

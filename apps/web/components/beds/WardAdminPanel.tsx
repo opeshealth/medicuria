@@ -15,6 +15,7 @@ import {clientIntents,requestIntent} from "../../lib/uuid";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 import {WardSetupPanel} from "./WardSetupPanel";
+import {PrintRowsButton} from "../drawn-support/PrintRowsButton";
 
 /** M04-S04 ward creation, bed creation and ward privilege/float-pass management. Server stays authoritative for bed:manage. */
 type Locale="en"|"fr";
@@ -268,6 +269,8 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
   {/* Only who manages wards is given this list: for everybody else it is left out, never shown as empty. */}
   {ward&&canManage!==false&&<div className={bb.grantsBlock}>
    <h3 className={bb.subHeading}>{t.registryTitle}</h3>
+   {grants.length>0&&<div className="button-row"><PrintRowsButton lang={lang} make={()=>({title:t.registryTitle,cols:[t.colStaff,t.colPrivilege,t.colExpiry],
+    rows:grants.map(g=>[{text:named(g.staffId)?staffName(people,g.staffId,lang):lang==="fr"?"Nom non connu":"Name not known",strong:true},privLabel(g.privilege),g.validUntil?showTime(g.validUntil):t.permanent])})}/></div>}
    {!grants.length?<p className="fnote" role="status">{t.noGrants}</p>:<div className="cx-tb">
     <table className="list-rows">
      <thead>

@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {startSyncReceipt,advanceSyncReceipt}=require('../dist');
+const {startSyncReceipt,advanceSyncReceipt}=require('./from-source.cjs');
 const op='opaque_op_10000',id='server_ack_20000';
 test('locally queued write is never silently labelled saved or synchronized',()=>{
  let receipt=startSyncReceipt(op);assert.equal(receipt.stage,'draft-local');

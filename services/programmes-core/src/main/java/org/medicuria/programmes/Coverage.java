@@ -92,8 +92,7 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"applications WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"SUBMITTED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if("GRIEVANCE".equals(r.get("kind"))&&a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
-   FacilitySettings.otherPerson(a,r);
+   FacilitySettings.otherPersonOnRequest(a,r);
    db.jdbc.update("UPDATE "+S+"applications SET status='UNDER_REVIEW',reviewer=?,updated_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),id);
    event(a,id,"REVIEWING","UNDER_REVIEW",why,null);
    db.audit(a,cmd,"APPLICATION",id,"REVIEWING","SUBMITTED","UNDER_REVIEW",version(r)+1,FacilitySettings.decided(a,r,m()));
@@ -110,8 +109,7 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"applications WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"UNDER_REVIEW".equals(r.get("status")))throw new Violation("invalid_transition");
-   if("GRIEVANCE".equals(r.get("kind"))&&a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
-   FacilitySettings.otherPerson(a,r);
+   FacilitySettings.otherPersonOnRequest(a,r);
    if("GRIEVANCE".equals(r.get("kind"))&&!a.id().equals(r.get("reviewer")))throw new Violation("independent_reviewer_required");
    if(yes&&!"GRIEVANCE".equals(r.get("kind"))&&ref==null)throw new Violation("approval_reference_required");
    // An answer read from the authority through its adapter (UhcAdapters.checkAuthority) cannot be overruled here: a declined request is not approved locally.

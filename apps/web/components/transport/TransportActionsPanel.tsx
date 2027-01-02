@@ -5,6 +5,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {printDocument} from "../print/PrintPreview";
 import {docFromReport} from "../print/print-adapters";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {BarChart3,Check,CircleCheck,Plus,Printer,ReceiptText as Receipt,Send,TriangleAlert,X} from "lucide-react";
@@ -290,6 +291,7 @@ function Exceptions(){
  return <section className={styles.opsPanel} aria-labelledby="m25-exc-h">
   {/* The action of this list stands in its head, right of the title, filled; the form opens in front, never under the list. */}
   <div className={styles.opsHeader}><div><h3 id="m25-exc-h">{L.exTitle}</h3></div>
+   <PrintShownButton lang={lang==="fr"?"fr":"en"} title={L.exTitle} scope="section" filters={[state==="OPEN"?L.open:state==="CLOSED"?L.resolved:null]}/>
    <button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>{setFormNotice(null);setRaising(true);}}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
   <p role="note">{L.independence}</p>
   <InFrontDialog open={raising} onClose={()=>setRaising(false)} title={L.raise} icon={TriangleAlert} lang={lang==="fr"?"fr":"en"} busy={busy}>
@@ -301,7 +303,8 @@ function Exceptions(){
      <select id="m25-exc-kind" value={kind} onChange={e=>setKind(e.target.value)}>
       {kinds.map(k=><option key={k.code} value={k.code}>{k.label}</option>)}</select></label>
     {kind==="DELAY"&&<label className={styles.opsField} htmlFor="m25-exc-delay"><span>{L.delay}</span>
-     <input id="m25-exc-delay" type="text" inputMode="numeric" value={delay} onChange={e=>setDelay(e.target.value)} aria-invalid={delay!==""&&!delayOk} autoComplete="off"/></label>}
+     <input id="m25-exc-delay" type="text" inputMode="numeric" value={delay} onChange={e=>setDelay(e.target.value)} aria-invalid={delay!==""&&!delayOk} aria-describedby={delay!==""&&!delayOk?"m25-exc-delay-said":undefined} autoComplete="off"/>
+     {delay!==""&&!delayOk&&<small id="m25-exc-delay-said" className="field-error" role="alert">{lang==="fr"?"Écrivez un nombre entier de minutes, de 1 à 1440.":"Write a whole number of minutes, from 1 to 1440."}</small>}</label>}
     <label className={styles.opsField} htmlFor="m25-exc-detail"><span>{L.detail}</span>
      <input id="m25-exc-detail" type="text" maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </div>

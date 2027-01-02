@@ -542,17 +542,17 @@ public final class LabOrderService {
  /** Most rows one order list answers; the answer always carries the full count beside them (listOrdersPage), so a shorter list is never silent. */
  private static final int LIST_ROWS = 500;
  /** One patient's list is the patient's chart: the orders of a record merged into it are in it (REG-01), each with the patient it was filed under. */
- private static String listFilter(UUID patientId) {
+ private static String listFilter(TrustedAccessContext a, UUID patientId) {
   return " WHERE (?::text IS NULL OR status = ? OR (?::text = 'WITH_RESULTS' AND (status = 'VERIFIED' OR (status NOT IN ('REQUESTED','CANCELLED') AND ("
    + "EXISTS (SELECT 1 FROM lab_results x WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='VERIFIED') "
    + "OR EXISTS (SELECT 1 FROM lab_sendouts x WHERE x.tenant_id=lab_orders.tenant_id AND x.facility_id=lab_orders.facility_id AND x.order_id=lab_orders.order_id AND x.status='REVIEWED'))))))" + (patientId == null ? "" : " AND " + ChartRecords.belongs("lab_orders", "lab_orders.order_id::text", "lab_orders.patient_id"))
-   + " AND (? OR patient_id = ANY(?) OR ordering_clinician_id = ?)";
+   + " AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("lab_orders.patient_id",a.permittedPatientIds())+" OR ordering_clinician_id = ?)";
  }
  /** The binds of {@link #listFilter}. Who may read the patient may read that whole chart; everyone else keeps the orders of their own patients and their own requests. */
  private static List<Object> listBinds(Connection c, TrustedAccessContext a, String status, UUID patientId) throws SQLException {
   List<Object> b = new ArrayList<>(Arrays.asList(status, status, status));
   if (patientId != null) b.addAll(Collections.nCopies(ChartRecords.BINDS, patientId));
-  b.addAll(Arrays.asList(facilityWide(a) || patientId != null && a.permittedPatientIds().contains(patientId), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId()));
+  b.addAll(Arrays.asList(facilityWide(a) || patientId != null && a.permittedPatientIds().contains(patientId), org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()), a.actorId()));
   return b;
  }
 
@@ -594,7 +594,7 @@ public final class LabOrderService {
   if (status != null && !STATUSES.contains(status) && !WITH_RESULTS.equals(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
    var rows = orderRows(c, a, status, patientId);
-   Object total = rows.size() < LIST_ROWS ? (Object) rows.size() : one(c, "SELECT count(*) FROM lab_orders" + listFilter(patientId), r -> r.getLong(1),
+   Object total = rows.size() < LIST_ROWS ? (Object) rows.size() : one(c, "SELECT count(*) FROM lab_orders" + listFilter(a, patientId), r -> r.getLong(1),
     listBinds(c, a, status, patientId).toArray());
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("orders", rows);
@@ -635,7 +635,7 @@ public final class LabOrderService {
      + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
      + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
      + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"
-     + listFilter(patientId) + " ORDER BY " + (unreadFirst ? "(ordering_clinician_id = ? AND NOT EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=lab_orders.tenant_id AND k.facility_id=lab_orders.facility_id "
+     + listFilter(a, patientId) + " ORDER BY " + (unreadFirst ? "(ordering_clinician_id = ? AND NOT EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=lab_orders.tenant_id AND k.facility_id=lab_orders.facility_id "
       + "AND k.report_id=(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1))) DESC, " : "")
      + "requested_at DESC, order_id LIMIT " + LIST_ROWS, ORDER_LIST_ROW, binds.toArray());
    putRecordNumbers(c, rows);
@@ -723,10 +723,10 @@ public final class LabOrderService {
     + "ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code), "
     + "ARRAY(SELECT coalesce(cv.display, i.test_code) FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code) "
     + ", o.requested_at FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
-    + "WHERE sp.status = 'RECEIVED' AND o.status NOT IN ('VERIFIED','CANCELLED') AND (? OR sp.patient_id = ANY(?)) "
+    + "WHERE sp.status = 'RECEIVED' AND o.status NOT IN ('VERIFIED','CANCELLED') AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("sp.patient_id",a.permittedPatientIds())+") "
     + "ORDER BY sp.received_at, sp.specimen_id LIMIT 500",
     LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults", "patientId", "testCodes", "testNames", "requestedAt"),
-    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+    facilityWide(a), org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));
    putRecordNumbers(c, rows);
    return rows; });
  }

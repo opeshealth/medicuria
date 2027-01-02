@@ -39,9 +39,15 @@ export function StaffSignInForm({locale,words}:{locale:"en"|"fr";words:Words}){
    let page=await fetch(START,{credentials:"same-origin",cache:"no-store"});
    const at=new URL(page.url);
    if(!page.ok||at.origin!==window.location.origin||at.pathname!==SERVICE+"/start")throw new Error("not_here");
-   at.searchParams.set("lang",locale);
-   page=await fetch(at,{credentials:"same-origin",cache:"no-store"});
-   const csrf=new DOMParser().parseFromString(await page.text(),"text/html").querySelector<HTMLInputElement>("input[name=csrf]")?.value;
+   const read=async()=>new DOMParser().parseFromString(await page.text(),"text/html");
+   let opened=await read();
+   // The service answered in the browser's language. Only when the person reads the other one is it asked again, so most sign-ins save one request.
+   if(opened.documentElement.lang!==locale){
+    at.searchParams.set("lang",locale);
+    page=await fetch(at,{credentials:"same-origin",cache:"no-store"});
+    opened=await read();
+   }
+   const csrf=opened.querySelector<HTMLInputElement>("input[name=csrf]")?.value;
    if(!page.ok||!csrf)throw new Error("no_form");
    const form=document.createElement("form");
    form.method="post";form.action=SERVICE+"/signin";form.hidden=true;

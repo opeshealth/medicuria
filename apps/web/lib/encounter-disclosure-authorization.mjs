@@ -11,7 +11,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9
 const resources=new Map([
  ["summary","encounter.summary"],["audit","encounter.audit"],
  ["note-index","note.read"],["note","note.read"],
- ["observations","observation.read"],["lineage","observation.read"]
+ ["observations","observation.read"],["observation-lists","observation.read"],["lineage","observation.read"]
 ]);
 const keys="actorId,decision,encounterId,expiresAt,facilityId,patientId,resource,revision,tenantId";
 export class EncounterDisclosureError extends Error{

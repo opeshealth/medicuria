@@ -69,7 +69,7 @@ public class Platform {
    Number exp=jwt.getClaim("medicuria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
-   return new Actor(id,cell,facility,distinct);
+   return new Actor(id,cell,facility,distinct,SecondJobs.held(jwt.getClaim("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -115,9 +115,9 @@ public class Platform {
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","version_exists",
      "mapping_conflict","approved_entry_exists","activation_conflict","approvals_incomplete","approval_expired",
      "content_not_validated","dependency_not_active","nothing_to_roll_back","import_rejected"->HttpStatus.CONFLICT;
-    case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "job_holders_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","reviewer_must_be_independent","approver_must_be_independent",
+    case "permission_denied","grant_denied","second_person_required","second_job_required","reviewer_must_be_independent","approver_must_be_independent",
      "activator_must_be_independent","competency_required","decider_other_job","own_access_forbidden","rule_package_medical_directors_only"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
@@ -148,12 +148,21 @@ public class Platform {
    if(e instanceof org.springframework.web.ErrorResponse||e instanceof org.springframework.beans.TypeMismatchException||e instanceof org.springframework.validation.BindException
       ||e instanceof jakarta.servlet.ServletException||e instanceof java.io.IOException||e.getClass().getName().startsWith("org.springframework.security.")
       ||org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(),org.springframework.web.bind.annotation.ResponseStatus.class))throw e;
-   System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
+   logFailure(e);
    return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error","details",List.of()));
   }
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String,Object>> unavailable(DataAccessException e){
+   logFailure(e);
    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","content_unavailable","details",List.of()));
+  }
+  /** What the server log keeps of a failure. Of a database failure only its class and SQLSTATE: the message can hold the values of a row. */
+  static void logFailure(Exception e){
+   boolean database=e instanceof DataAccessException;String state="unknown";
+   for(Throwable t=e;t!=null;t=t.getCause())if(t instanceof java.sql.SQLException s){database=true;state=s.getSQLState();}
+   System.Logger log=System.getLogger(Errors.class.getName());
+   if(database)log.log(System.Logger.Level.ERROR,"database_failure "+e.getClass().getName()+" SQLSTATE "+state);
+   else log.log(System.Logger.Level.ERROR,"unhandled_exception",e);
   }
  }
 }

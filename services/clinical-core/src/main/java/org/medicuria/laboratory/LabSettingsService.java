@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.security.HeldJobs;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
@@ -24,6 +25,7 @@ import org.medicuria.workflowrules.WorkflowRules;
  * stamped by the database on the result and shown on the report) and lab.criticalEscalationMinutes. V1550: once the hospital has set these minutes they apply to every
  * new critical alert; an escalation timer approved earlier gives the minutes only until then. V1550 also adds lab.outsideLabSecondPerson.
  * V1590: a change that takes a check away ({@link #choices}) waits until another person makes the same change; adding a check takes one person.
+ * V1644 adds lab.validatorJobs: the jobs that may validate and release, picked from the hospital's own jobs ({@link #requireRelease}).
  */
 public final class LabSettingsService {
  static final int DEFAULT_STAT_MINUTES = 60;
@@ -57,6 +59,12 @@ public final class LabSettingsService {
 
  /** lab.outsideLabSecondPerson default (registers/facility-settings.d/lab-one-person.json): ON, another person approves an outside laboratory. */
  static final boolean DEFAULT_OUTSIDE_LAB_SECOND_PERSON = true;
+
+ /**
+  * lab.validatorJobs (registers/facility-settings.d/lab-validator-jobs.json, V1644): the jobs that may validate and release. Default: none picked, so the
+  * rights, lab.resultReleaseRoles and m08.manager.mayValidate decide as before.
+  */
+ static final int MOST_VALIDATOR_JOBS = 40;
 
  /** Registered default of the urgent target; the hospital's own value replaces it. */
  static final int DEFAULT_URGENT_MINUTES = 120;
@@ -111,7 +119,22 @@ public final class LabSettingsService {
  }
 
  private final LabKernel k;
- public LabSettingsService(LabKernel k) { this.k = Objects.requireNonNull(k); }
+ private final JobHolders holders;
+ /** Does anybody with an active account in the caller's facility hold one of these jobs now? The composition root answers from the identity database; a failure is thrown. */
+ @FunctionalInterface public interface JobHolders { boolean anyone(TrustedAccessContext a, List<String> jobs); }
+ public LabSettingsService(LabKernel k) { this(k, null); }
+ /** holders null: this installation has no connection to the identity database, so nobody can know; the page then warns before saving. */
+ public LabSettingsService(LabKernel k, JobHolders holders) { this.k = Objects.requireNonNull(k); this.holders = holders; }
+ /**
+  * A list nobody in the hospital could use stops every validation, so it is refused. Somebody who picks a job of their own is a holder already. When the
+  * identity database cannot be read nothing is saved (503): staff rights come from the same place.
+  */
+ private void requireHolder(TrustedAccessContext a, List<String> jobs) {
+  if (holders == null || jobs.isEmpty() || jobs.stream().anyMatch(a.jobs()::contains)) return;
+  boolean held;
+  try { held = holders.anyone(a, jobs); } catch (RuntimeException e) { throw new Refused("unavailable"); }
+  if (!held) throw new Refused("validator_jobs_without_holder");
+ }
 
  /** The settings in force inside an open transaction: the latest hospital row, or the registered defaults before any change. */
  static Current current(Connection c) throws SQLException {
@@ -127,15 +150,55 @@ public final class LabSettingsService {
 
  /**
   * Who may validate and release (lab.resultReleaseRoles): with SUPERVISOR_ONLY the caller must also be the laboratory supervisor. Returns the flag to stamp on
-  * the row; the V1178 triggers read the same setting. This only ever narrows: the capability, the qualified verifier and the second person still apply.
+  * the row; the V1178 triggers read the same setting. The qualified verifier and the second person still apply.
+  * Once the hospital has picked jobs (lab.validatorJobs) those take the place of lab.resultReleaseRoles: the caller must hold one of them now, and the job is
+  * stamped too. The database writes the list in force beside it and compares them (V1644).
   */
- static boolean requireReleaseRole(Connection c, TrustedAccessContext a) throws SQLException {
+ static Release requireRelease(Connection c, TrustedAccessContext a) throws SQLException {
   boolean supervisor = supervisor(a);
   // m08.manager.mayValidate (V1208, owner decision 21 December 2026): the laboratory manager job holds both laboratory settings roles (maker and
   // checker) besides technician and validator (isManager). When the hospital switches this off, that person may not validate or release, whatever rights they hold.
   if (isManager(a) && !managerMayValidate(c)) throw new Refused("manager_validation_off");
+  List<String> jobs = validatorJobs(c);
+  if (!jobs.isEmpty()) {
+   String job = pickedJob(a, jobs);
+   if (job == null) throw new Refused("validator_job_required");
+   return new Release(supervisor, job);
+  }
   if (!supervisor && SUPERVISOR_ONLY.equals(current(c).department().resultReleaseRoles())) throw new Refused("supervisor_required");
-  return supervisor;
+  return new Release(supervisor, null);
+ }
+ /** What is stamped on a validation, a release or a reviewed outside result: as the laboratory supervisor or not, and the picked job (null while none is picked). */
+ record Release(boolean supervisor, String job) {}
+
+ /** lab.validatorJobs in force (V1644), sorted; empty while the hospital picked none. */
+ static List<String> validatorJobs(Connection c) throws SQLException {
+  List<String> v = one(c, "SELECT validator_jobs FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> jobList(r.getArray(1)));
+  return v == null ? List.of() : v;
+ }
+ /** The same for the copy in the identity database, which warns when nobody holds a picked job any more ({@link PickedJobsCopy}). */
+ public static List<String> validatorJobsInForce(LabKernel k) { return k.tx(LabSettingsService::validatorJobs); }
+ private static List<String> jobList(java.sql.Array a) throws SQLException { return a == null ? List.of() : java.util.stream.Stream.of((String[]) a.getArray()).sorted().toList(); }
+ /** The first picked job this person holds now, by the jobs the sign-in names in the token; null when none. */
+ static String pickedJob(TrustedAccessContext a, List<String> jobs) { return jobs.stream().filter(a.jobs()::contains).findFirst().orElse(null); }
+
+ /**
+  * Opens the validating steps (validate or return a result, release or correct a report, attach or return an outside result). Whoever holds the right passes
+  * as before. Somebody without it passes only so far with a named job and the right to read the laboratory, and {@link #requireValidator} then asks inside
+  * the transaction whether the hospital picked that job. Nothing is added to their rights: every other laboratory step still refuses them, and a
+  * switched-off laboratory takes lab:read away and with it this way in.
+  */
+ static String guardValidator(LabKernel k, TrustedAccessContext a, String capability) {
+  return k.guard(a, a.capabilities().contains(capability) || a.jobs().isEmpty() ? capability : "lab:read");
+ }
+ /** Second half of {@link #guardValidator}, first thing in the transaction: the right itself, or a picked job. */
+ static void requireValidator(Connection c, TrustedAccessContext a, String capability) throws SQLException {
+  if (!a.capabilities().contains(capability) && pickedJob(a, validatorJobs(c)) == null) throw new Refused("permission_denied");
+ }
+ /** Would this person be let through by requireRelease, given these jobs and this lab.resultReleaseRoles? Holding the right is asked for too. */
+ private static boolean validates(Connection c, TrustedAccessContext a, List<String> jobs, String roles) throws SQLException {
+  if (isManager(a) && !managerMayValidate(c)) return false;
+  return jobs.isEmpty() ? a.capabilities().contains("lab:verify") && (supervisor(a) || !SUPERVISOR_ONLY.equals(roles)) : pickedJob(a, jobs) != null;
  }
 
  /**
@@ -248,8 +311,16 @@ public final class LabSettingsService {
    out.put("criticalEscalationSource", esc.source());
    out.put("outsideLabSecondPerson", outsideLabSecondPerson(c));
    out.put("readerIsSupervisor", supervisor(a));
-   // The same answer as requireReleaseRole: whether this reader may validate and release under the hospital's own choices.
-   out.put("readerMayRelease", !(isManager(a) && !managerMayValidate(c)) && (supervisor(a) || !SUPERVISOR_ONLY.equals(dep.resultReleaseRoles())));
+   // lab.validatorJobs: empty while the hospital picked none.
+   List<String> jobs = validatorJobs(c);
+   boolean vetoed = isManager(a) && !managerMayValidate(c), picked = pickedJob(a, jobs) != null;
+   out.put("validatorJobs", jobs);
+   // Whether a list nobody holds is refused here. False: the page warns before saving.
+   out.put("validatorJobHoldersChecked", holders != null);
+   // The same answer as requireRelease: whether this reader may validate and release under the hospital's own choices.
+   out.put("readerMayRelease", !vetoed && (jobs.isEmpty() ? supervisor(a) || !SUPERVISOR_ONLY.equals(dep.resultReleaseRoles()) : picked));
+   // Picked: the validating steps are offered to this reader, also when their rights do not hold lab:verify or lab:release.
+   out.put("readerIsPickedValidator", picked && !vetoed && a.capabilities().contains("lab:read"));
    out.put("settingsShown", supervisor(a) || "ALL_LABORATORY".equals(dep.settingsVisibleTo()));
    out.put("version", cur.version());
    out.put("source", cur.version() == 0 ? "default" : "hospital");
@@ -315,8 +386,18 @@ public final class LabSettingsService {
  }
  /** As above, with the choices about results (V1246). */
  public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, ResultSafety safety, String reasonCode, int expectedVersion, Instant now) {
+  return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, managerMayValidate, emptyLinesAllowed, onePerson, safety, null, reasonCode, expectedVersion, now);
+ }
+ /**
+  * As above, with lab.validatorJobs (V1644). Null: not sent, the list in force is kept. Empty: no job picked, back to the rule of lab.resultReleaseRoles.
+  * Nobody lets themselves in: somebody who may not validate now is refused (self_grant_refused) when the new list would let them.
+  * A list whose jobs nobody in the hospital holds is refused too (validator_jobs_without_holder), where that can be known ({@link JobHolders}).
+  */
+ public Changed change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, Boolean emptyLinesAllowed, OnePerson onePerson, ResultSafety safety, List<String> validatorJobs, String reasonCode, int expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   sent.check();
+  List<String> jobsSent = validatorJobs == null ? null : validatorJobs.stream().sorted().toList();
+  if (jobsSent != null && (jobsSent.size() > MOST_VALIDATOR_JOBS || new HashSet<>(jobsSent).size() != jobsSent.size() || !jobsSent.stream().allMatch(HeldJobs::code))) throw new Refused("invalid_settings");
   if (safety.criticalEscalationMinutes() != null && (safety.criticalEscalationMinutes() < 1 || safety.criticalEscalationMinutes() > 1440)) throw new Refused("invalid_settings");
   if (safety.manualEntryWhenQcFailed() != null && !MANUAL_QC_CHOICES.contains(safety.manualEntryWhenQcFailed())) throw new Refused("invalid_settings");
   if (statMinutes < 1 || statMinutes > 1440 || reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_settings");
@@ -328,7 +409,8 @@ public final class LabSettingsService {
    + (managerMayValidate == null ? "" : "|managerMayValidate=" + managerMayValidate)
    + (emptyLinesAllowed == null ? "" : "|emptyLinesAllowed=" + emptyLinesAllowed)
    + onePersonSent(onePerson)
-   + safety.sent());
+   + safety.sent()
+   + (jobsSent == null ? "" : "|validatorJobs=" + jobsSent));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.settings.change", d);
    if (done != null) return new Changed(done, true, false);
@@ -343,13 +425,19 @@ public final class LabSettingsService {
     outsideSecond = onePerson.outsideLabSecondPerson() == null ? outsideLabSecondPerson(c) : onePerson.outsideLabSecondPerson(),
     fromPanel = safety.criticalEscalationMinutes() != null || escalationFromPanel(c),
     ownResult = safety.ownResultValidationAllowed() == null ? ownResultValidation(c) : safety.ownResultValidationAllowed();
+   List<String> jobsNow = validatorJobs(c), jobs = jobsSent == null ? jobsNow : jobsSent;
+   boolean jobsChange = !jobs.equals(jobsNow), could = jobsChange && validates(c, a, jobsNow, cur.department().resultReleaseRoles());
+   // The newly picked jobs that this person holds themselves (the database keeps them and refuses the same).
+   String[] ownJobs = jobs.stream().filter(j -> a.jobs().contains(j) && !jobsNow.contains(j)).toArray(String[]::new);
+   if (jobsChange && !could && (ownJobs.length > 0 || validates(c, a, jobs, dep.resultReleaseRoles()))) throw new Refused("self_grant_refused");
+   if (jobsChange) requireHolder(a, jobs);
    int escalation = safety.criticalEscalationMinutes() == null ? criticalEscalationMinutes(c) : safety.criticalEscalationMinutes();
    String manualQcNow = manualEntryWhenQcFailed(c), manualQc = safety.manualEntryWhenQcFailed() == null ? manualQcNow : safety.manualEntryWhenQcFailed();
    boolean analyserSecond = analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phone = phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement;
    // V1590: a check that would be taken away waits for another person. Every wish of this change is kept, and nothing else of it is saved.
    Map<String, Boolean> before = new HashMap<>();
    for (Choice choice : choices(c, cur)) before.put(choice.key(), choice.value());
-   boolean waits = false, others = statMinutes != cur.statTurnaroundMinutes() || !dep.equals(withRetire(cur.department(), dep.retireSecondPerson())) || escalation != criticalEscalationMinutes(c) || fromPanel != escalationFromPanel(c)
+   boolean waits = false, others = jobsChange || statMinutes != cur.statTurnaroundMinutes() || !dep.equals(withRetire(cur.department(), dep.retireSecondPerson())) || escalation != criticalEscalationMinutes(c) || fromPanel != escalationFromPanel(c)
     // Between the two strict values no check is taken away: an ordinary change. Going to ALLOWED is held by the choice below.
     || (!manualQc.equals(manualQcNow) && !MANUAL_QC_ALLOWED.equals(manualQc) && !MANUAL_QC_ALLOWED.equals(manualQcNow));
    for (Choice choice : choices(qcStop, analyserSecond, phone, dep.retireSecondPerson(), mayValidate, emptyAllowed, ownReceipt, ownReview, paperCall, outsideSecond, ownResult, MANUAL_QC_ALLOWED.equals(manualQc))) {
@@ -362,11 +450,12 @@ public final class LabSettingsService {
    if (waits && others) throw new Refused("send_change_alone");
    if (waits) return new Changed(command, false, true);
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel,manual_entry_when_qc_failed,manual_entry_qc_free) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate,empty_lines_allowed,same_person_receipt_allowed,self_review_allowed,own_result_validation_allowed,critical_escalation_minutes,paper_call_second_person,outside_lab_second_person,critical_escalation_from_panel,manual_entry_when_qc_failed,manual_entry_qc_free,validator_jobs,validator_changer_jobs,validator_changer_could) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::text[],?::text[],?::boolean)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
     analyserSecond, phone, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel, manualQc, MANUAL_QC_ALLOWED.equals(manualQc));
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate, emptyAllowed, ownReceipt, ownReview, ownResult, escalation, paperCall, outsideSecond, fromPanel, manualQc, MANUAL_QC_ALLOWED.equals(manualQc),
+    jobs.isEmpty() ? null : jobs.toArray(String[]::new), jobsChange ? ownJobs : null, jobsChange ? could : null);
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
    return new Changed(id, false, false);

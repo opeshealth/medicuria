@@ -120,6 +120,8 @@ public final class TriageArea implements StatArea {
     }
    }
   }
+  // The monthly activity report reads the patients who came with a referral: none is a real zero, not a missing figure.
+  mode.putIfAbsent("REFERRAL",0L);
   Map<String,Map<String,Long>> by=new LinkedHashMap<>();
   by.put("category",mode);by.put("sex",sex);by.put("ageBand",band);
   OutpatientArea.emit(r,"triage.emergency_registrations",total,by);

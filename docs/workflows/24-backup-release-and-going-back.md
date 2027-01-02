@@ -14,10 +14,11 @@ flowchart TD
 
 ## Nightly backup
 
-1. A backup is made each night.
+1. A backup is made each night. On a server set up with `install-hospital.sh` the server's own clock starts it at 01:15, and sets older than 14 days go by themselves ([runbook](../deployment-manager/operations/RUNBOOK.md)). The two settings `backup_night_minute` and `backup_retention_days` below belong to the backup of the recovery service, not to that one.
 2. **Backups**, `/workforce/reliability/backup-catalogue-and-verification`: check each morning that last night's backup is there.
 3. **Recovery**, `/workforce/reliability/recovery-plan-and-execution`: plan and record a restore exercise.
 4. Keep a second copy on another machine or drive.
+5. A night that failed, a backup the platform cannot see and a copy that was not made each give a notice to the IT administrator. The reason is in `medicuria-backup.log` in the backup folder.
 
 ## Release
 
@@ -38,6 +39,7 @@ flowchart TD
 | --- | --- |
 | The backup cannot be read back | The release does not start. Repair the backup first. |
 | The rehearsal fails | Nothing was changed. Give the message to the developers. |
+| Another release is running | The second one does not start. Wait for the first to end. |
 | Little disk space is left | Free space before the release. |
 
 Never remove the data volumes of the installation (`docker compose down -v`).
@@ -52,6 +54,7 @@ Never remove the data volumes of the installation (`docker compose down -v`).
 | `disk_warn_free_pct` | 20 |
 | `certificate_warn_days` | 30 |
 | `m40.server.secondBackupPlace` | empty: choose one |
+| `m40.server.nightFreeSpaceGb` | 2, in GB |
 | `m40.server.restartHungPerHour` | 3 |
 
 ## Not built

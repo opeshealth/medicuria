@@ -18,6 +18,7 @@ import {EvidencePanel} from "./evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../lib/facility-profile";
 import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {useCallback,useEffect,useMemo,useState} from "react";
+import {useAutoRefresh} from "../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {CATALOGUE_REGISTER,DrawnOrClassic} from "./drawn-support/register/DrawnOrClassic";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
@@ -243,8 +244,8 @@ const refusalMessages:Record<string,{en:string;fr:string}>={
  idempotency_key_required:{en:"The request was incomplete. Nothing was saved; try again.",fr:"La demande était incomplète. Rien n'a été enregistré ; réessayez."},
  idempotency_collision:{en:"This request was already sent with different details. Nothing new was saved. Refresh and check the record.",fr:"Cette demande a déjà été envoyée avec d'autres informations. Rien de nouveau n'a été enregistré. Actualisez et vérifiez le dossier."},
  idempotency_result_superseded:{en:"This request was already handled and the record has changed since. Refresh and check the record.",fr:"Cette demande a déjà été traitée et le dossier a changé depuis. Actualisez et vérifiez le dossier."},
- independent_mortuary_evidence_required:{en:"The evidence reference was not confirmed by its independent source. Nothing was saved.",fr:"La référence de preuve n'a pas été confirmée par sa source indépendante. Rien n'a été enregistré."},
- mortuary_identity_proof_revoked:{en:"The identity evidence for this record has been withdrawn. Nothing was saved.",fr:"La preuve d'identité de ce dossier a été retirée. Rien n'a été enregistré."},
+ independent_mortuary_evidence_required:{en:"The evidence reference was not confirmed by its independent source, or a paper is no longer valid. Nothing was saved. Look under Mortality reference: it says whether the death or identity paper must be renewed. If the legal release or the release authorization has expired: record it again on the Mortuary register page, under Authority evidence, with the same step, case version, reference and recipient as the first one. Another person issues it; then repeat this step.",fr:"La référence de preuve n'a pas été confirmée par sa source indépendante, ou un document n'est plus valable. Rien n'a été enregistré. Voyez sous Référence de décès si le document de décès ou d'identité est à renouveler. Si l'autorisation légale ou l'autorisation de remise a expiré : enregistrez-la de nouveau sur la page Registre de la morgue, sous Preuves d'autorité, avec la même étape, la même version du dossier, la même référence et le même destinataire que la première. Une autre personne l'émet ; refaites ensuite cette étape."},
+ mortuary_identity_proof_revoked:{en:"The paper that proves who this person is has expired or was taken back. Nothing was saved, and the body stays here. Ask the office that issued it whether it still stands. If it does, record it again on the Mortuary register page, under Authority evidence: step Identify, this case, case version 1. Another person issues it; then repeat this step.",fr:"Le document qui prouve l'identité de cette personne a expiré ou a été retiré. Rien n'a été enregistré et le corps reste ici. Demandez au service qui l'a délivré s'il est toujours valable. Si oui, enregistrez-le de nouveau sur la page Registre de la morgue, sous Preuves d'autorité : étape Identifier, ce dossier, version du dossier 1. Une autre personne l'émet ; refaites ensuite cette étape."},
  independent_intake_receiver_required:{en:"The receiving officer must be a different person from the one recording the intake. Nothing was saved.",fr:"L'agent réceptionnaire doit être une autre personne que celle qui enregistre l'admission. Rien n'a été enregistré."},
  custody_receiver_not_on_shift:{en:"The receiving staff member is not on an active shift. Nothing was saved.",fr:"L'agent réceptionnaire n'est pas en garde active. Rien n'a été enregistré."},
  custody_receiver_must_be_independent:{en:"The receiving staff member must be a different person from you. Nothing was saved.",fr:"L'agent réceptionnaire doit être une autre personne que vous. Rien n'a été enregistré."},
@@ -368,14 +369,19 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    }});
   return ()=>{alive=false;};
  },[]);
+ // Read again every half minute, but never while something is typed or sent: the version the person looked at is the one the step is checked against.
+ useAutoRefresh(()=>load().catch(err=>{const status=(err as {status?:number}).status;
+  // A read without an answer keeps the list; a refusal takes it away.
+  if(status===401||status===403){setReadRefusal({status,code:err instanceof Error?err.message:undefined});setState(status===401?stayOpen("authorized","signin"):"forbidden");setNotice(message(err,language));}
+ }),state==="authorized"&&!busy&&!Object.values(form).some(Boolean));
  const failureOf=(err:unknown):ReadFailure=>({status:(err as {status?:number}).status,code:(err as Error).message});
  // Pick lists for the forms, read again after each recorded step. A failed read is shown as failed, never as an empty list.
  useEffect(()=>{
   if(state!=="authorized")return;
   let alive=true;
-  function read<T>(path:string,set:(value:Pick<T>)=>void){
+  function read<T>(path:string,set:(value:Pick<T>|((was:Pick<T>)=>Pick<T>))=>void){
    request<T[]>(path).then(rows=>{if(!Array.isArray(rows))throw new Error("invalid_server_response");if(alive)set({rows,failure:null});})
-    .catch(err=>{if(alive)set({rows:null,failure:failureOf(err)});});
+    .catch(err=>{if(alive)set(was=>was.rows?was:{rows:null,failure:failureOf(err)});});// what was read before stays
   }
   if(screen==="M27-S02")read<Candidate>("intake-candidates",setCandidates);
   if(screen==="M27-S02"||screen==="M27-S03"||screen==="M27-S05")read<Receiver>("custody-receivers",setReceivers);
@@ -440,15 +446,16 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  },[state,intakeDecedent]);
  // The non-clinical mortality reference of the open case's decedent (whether the death and identity proofs are still current).
  const openDecedent=selected?.decedentRef??"";
+ useEffect(()=>{setMortality(null);},[state,openDecedent,selected?.version]);
+ // Read again with the list (records), so that a paper issued anew lifts the notice by itself.
  useEffect(()=>{
-  setMortality(null);
   if(state!=="authorized"||!openDecedent)return;
   let alive=true;
   request<MortalityReference>(`decedents/${openDecedent}/mortality-reference`)
    .then(row=>{if(alive)setMortality(row);})
-   .catch(()=>{if(alive)setMortality("unavailable");});
+   .catch(()=>{if(alive)setMortality(was=>was&&was!=="unavailable"?was:"unavailable");});
   return ()=>{alive=false;};
- },[state,openDecedent,selected?.version]);
+ },[state,openDecedent,selected?.version,records]);
  const nameOf=usePatientNames([...records.map(c=>c.decedentRef),...(candidates.rows??[]).map(c=>c.decedentRef)]);
  const pending=pendingStates[screen];
  const needle=query.trim().toLowerCase();
@@ -694,7 +701,10 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <div><dt>{say("Case state","État du dossier")}</dt><dd>{codeText(mortality.state)}</dd></div>
         </dl>
         <p className={styles.hint}>{say("This reference does not confirm a death; it only says whether the independently issued proofs are still current.",
-         "Cette référence ne confirme pas un décès ; elle indique seulement si les preuves délivrées de façon indépendante sont toujours valides.")}</p></>}
+         "Cette référence ne confirme pas un décès ; elle indique seulement si les preuves délivrées de façon indépendante sont toujours valides.")}</p>
+        {!selected.releasedAt&&!(mortality.deathProofCurrent&&mortality.identityProofCurrent)&&<p role="alert" className={styles.notice} data-proof-to-renew="">
+         {say("The body cannot be released while this is so. What to do: 1. Ask the office that issued the paper whether it still stands. 2. If it does, record it again on the Mortuary register page, under Authority evidence, for the same person, the step of reception and with the same reference as at reception. 3. Another person checks and issues it. Then come back to this step. If the office took the paper back, the body stays here until a new decision.",
+          "Le corps ne peut pas être remis dans cet état. Que faire : 1. Demandez au service qui a délivré le document s'il est toujours valable. 2. Si oui, enregistrez-le de nouveau sur la page Registre de la morgue, sous Preuves d'autorité, pour la même personne, l'étape de réception et avec la même référence qu'à la réception. 3. Une autre personne le vérifie et l'émet. Revenez ensuite à cette étape. Si le service a retiré le document, le corps reste ici jusqu'à une nouvelle décision.")}</p>}</>}
       </section>}
       <details className={styles.refs}>
        <summary>{say("Technical details","Détails techniques")}</summary>

@@ -34,6 +34,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
+import {dayStart} from "../../lib/dashboards/my-work-totals";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
 import {ResourceSelect,SlotDayPicker,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
 import {AppointmentPatientBanner} from "./AppointmentPatientBanner";
@@ -44,9 +45,10 @@ import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
+import {PrintRowsButton,searchedFor} from "../drawn-support/PrintRowsButton";
 import {AppointmentStatusTabs} from "./AppointmentStatusTabs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
-import {APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
+import {APPOINTMENT_FILTER_LABELS,APPOINTMENT_FILTER_PARAM,appointmentCounts,appointmentFilterOf,appointmentMatches} from "./appointment-status.mjs";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -262,6 +264,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [errors,setErrors]=useState<Partial<Record<keyof Form,string>>>({});
  const [resources,setResources]=useState<ResourceList>({rows:[],ready:false,failure:null});
  const [slotRows,setSlotRows]=useState<Row[]>([]);
+ /** The times offered on the day of the calendar. The list above holds the latest 100 only, so with weeks of times published it never reached today. */
+ const [daySlotRows,setDaySlotRows]=useState<Row[]>([]),[daySlotsGap,setDaySlotsGap]=useState(false);
  const [detail,setDetail]=useState<Detail|null>(null),[detailFailure,setDetailFailure]=useState<ReadFailure|null>(null);
  const [dayDate,setDayDate]=useState(today),[day,setDay]=useState<Day|null>(null),[dayFailure,setDayFailure]=useState<ReadFailure|null>(null);
  const [dayView,setDayView]=useState<"grid"|"table">("grid");
@@ -365,8 +369,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    setRows(list.rows);if(!list.joined)setCursor(reply.data.nextCursor);setState("ready");
    setSelected(previous=>list.rows.find(x=>x.id===(previous?.id||wanted.current))||null);
    if(screen==="M02-S04"){
-    const a=await api<Row[]>("GET","appointments",{query:{limit:50}});
-    if(a.ok)setAppointments(a.data);
+    const a=await api<Page>("GET","appointments/page",{query:{limit:50}}); // the page carries the time and the service of each
+    if(a.ok)setAppointments(a.data.items);
    }
    const f=await api<Facility>("GET","facility/settings");
    if(f.ok)setFacility(f.data);
@@ -382,14 +386,21 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
+ const dayAsked=useRef(0);
  const loadDay=useCallback(async(quiet=false)=>{
-  const from=new Date(dayDate+"T00:00:00");
-  if(screen!=="M02-S01"||!Number.isFinite(from.getTime()))return;
-  const r=await api<Day>("GET","appointments/day",{query:{from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100}});
+  if(screen!=="M02-S01"||!/^\d{4}-\d{2}-\d{2}$/.test(dayDate))return;
+  // The day of the hospital, not of this computer.
+  const clock=zone??hospital.timeZone;if(!clock)return;
+  const from=dayStart(dayDate,clock);
+  if(!Number.isFinite(from.getTime()))return;
+  const query={from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100},asked=++dayAsked.current;
+  const [r,offered]=await Promise.all([api<Day>("GET","appointments/day",{query}),api<Page>("GET","slots/page",{query})]);
+  if(asked!==dayAsked.current)return; // another day was chosen meanwhile
+  if(offered.ok){setDaySlotRows(offered.data.items);setDaySlotsGap(Boolean(offered.data.nextCursor));}else if(!quiet){setDaySlotRows([]);setDaySlotsGap(true);}
   if(!r.ok&&quiet&&r.status!==401&&r.status!==403)return;
   setDay(r.ok?r.data:null);setDayFailure(r.ok?null:{status:r.status,code:r.error});
- },[screen,dayDate]);
- useEffect(()=>{setDay(null);setDayFailure(null);void loadDay();},[loadDay]);
+ },[screen,dayDate,zone,hospital.timeZone]);
+ useEffect(()=>{setDay(null);setDayFailure(null);setDaySlotRows([]);setDaySlotsGap(false);void loadDay();},[loadDay]);
  // Queues refresh by themselves, also after a failed first read, so a wall screen comes back with the service.
  useAutoRefresh(()=>{if(!busy){void refresh(state==="ready");void loadDay(true);}},state==="ready"||state==="error");
  useEffect(()=>{
@@ -421,7 +432,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  // The appointment list has fixed filters (all, upcoming, confirmed, arrived, missed, cancelled, completed) over the rows loaded.
  const isAppointments=table==="appointments";
  const nowMs=Date.now();
- const startOf=(row:Row)=>slotOf(row.slot_id)?.starts_at;
+ const startOf=(row:Row)=>row.starts_at??slotOf(row.slot_id)?.starts_at;
+ /** When and for which service a patient is booked: the row says so itself; the slot is asked only for a row that does not. */
+ const bookedTime=(row:Row)=>{const at=startOf(row);return at?when(at):"—";};
+ const bookedService=(row:Row)=>row.resource_id&&resourceOf(row.resource_id)?resourceName(resourceOf(row.resource_id),lang):row.resource_code?serviceName(row,lang):slotResource(row.slot_id);
  const apptCounts=isAppointments?appointmentCounts(rows,startOf,nowMs):{};
  const chooseApptFilter=(key:string)=>{
   const next=appointmentFilterOf(key);setApptFilter(next);
@@ -631,7 +645,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   send();
  };
  /** The start of an appointment: from its detail when open, otherwise from its slot in the list. */
- const appointmentWhen=(row:Row)=>detail&&selected?.id===row.id?when(detail.startsAt):slotOf(row.slot_id)?.starts_at?when(slotOf(row.slot_id)!.starts_at!):"";
+ const appointmentWhen=(row:Row)=>detail&&selected?.id===row.id?when(detail.startsAt):startOf(row)?when(startOf(row)!):"";
  const blockAction=(name:"block"|"unblock")=>{
   if(!selected){setMessage(t.invalid);return;}
   if(name==="block"&&!BLOCK_REASONS.some(r=>r.code===form.blockReason)){setErrors({blockReason:t.chooseReason});setMessage(t.invalid);return;}
@@ -664,6 +678,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {/* The drawn page head (FINAL-reception.html appts()): icon mark, title and what the page is for. */}
   <div className={styles.head+" "+rd.head}><div className={rd.title}><span className={rd.mark}>{(()=>{const Mark=SCREEN_ICONS[screen];return <Mark aria-hidden="true"/>;})()}</span><div>
    <h1>{current[lang]}</h1><p>{lang==="fr"?"Réserver, déplacer, annuler, rappeler et enregistrer l’arrivée":"Book, move, cancel, remind and check in"}</p></div></div>
+   {/* The calendar prints the chosen day; the other pages print the list as it is filtered. */}
+   {state==="ready"&&(screen==="M02-S01"?<PrintRowsButton lang={lang} className={act.secondary} disabled={!day?.items.length} make={()=>({title:t.day,filters:[dayDate],warnings:[day?.truncated&&t.dayMore],
+     cols:[t.time,t.patient,t.serviceDetail,t.status],rows:(day?.items??[]).map(x=>[when(x.startsAt),{text:names(x.patientRef),strong:true},readName(x,lang)+" · "+kindName(x.resourceType,lang),stateLabel(x.status,lang)])})}/>
+    :<PrintRowsButton lang={lang} className={act.secondary} disabled={!shownRows.length} make={()=>({title:({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table],
+     filters:[isAppointments?apptFilter!=="all"&&(APPOINTMENT_FILTER_LABELS[lang] as Record<string,string>)[apptFilter]:activeStatus!=="ALL"&&stateLabel(activeStatus,lang),searchedFor(listQuery,lang)],
+     warnings:[cursor&&(lang==="fr"?"Liste incomplète : d’autres lignes restent à charger sur la page.":"Not the whole list: the page has more lines to load.")],
+     cols:[...(table==="slots"?[t.start,t.end,t.serviceDetail]:table==="appointments"?[t.time,t.patient,t.serviceDetail]:table==="waitlist"?[t.patient,t.serviceDetail,t.priority]:[t.resourceCode,t.kind,t.rosterRequired]),t.status],
+     rows:shownRows.map(r=>[...(table==="slots"?[r.starts_at?when(r.starts_at):null,r.ends_at?when(r.ends_at):null,resourceName(resourceOf(r.resource_id),lang)]:table==="appointments"?[bookedTime(r),{text:names(r.patient_ref),strong:true},bookedService(r)]
+      :table==="waitlist"?[{text:names(r.patient_ref),strong:true},resourceName(resourceOf(r.resource_id),lang),r.priority??null]:[[r.resource_code,serviceName(r,lang)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · "),kindName(r.resource_type,lang),r.roster_required?t.yes:t.no]),stateLabel(r.status,lang)])})}/>)}
    {state==="ready"&&(screen==="M02-S02"||screen==="M02-S04")&&<div className={styles.actions+" "+rd.acts}>
     <button type="button" onClick={()=>{setErrors({});setMessage("");setPanel("form");}}>
      {screen==="M02-S02"?<><CalendarPlus aria-hidden="true"/>{t.newAppointment}</>:<><Hourglass aria-hidden="true"/>{t.createWait}</>}</button></div>}
@@ -707,7 +730,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <td data-label={t.serviceDetail}>{readName(x,lang)} · {kindName(x.resourceType,lang)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
       <td data-action=""><Link className="button-open" href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
    :(()=>{
-    const daySlots=slotRows.filter(s=>s.starts_at&&dayIsoOf(s.starts_at)===dayDate);
+    const daySlots=daySlotRows.filter(s=>s.starts_at&&dayIsoOf(s.starts_at)===dayDate);
     if(!day.items.length&&!daySlots.length)return <p role="status">{t.dayEmpty}</p>;
     const hourSet=new Set<number>([7,8,9,10,11,12,13,14,15,16,17,18,19]);
     for(const a of day.items)hourSet.add(hourOf(a.startsAt));
@@ -741,6 +764,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     </table></div>;
    })()}
    {day?.truncated&&<p role="note">{t.dayMore}</p>}
+   {day&&dayView==="grid"&&daySlotsGap&&<p role="note" data-day-slots-gap="">{lang==="fr"?"Tous les créneaux libres de ce jour ne sont pas affichés.":"Not every free time of this day is shown."}</p>}
   </div>}
   {state==="ready"&&<div className={styles.panel+" "+rd.card}>
    <h2>{({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table]}</h2>
@@ -758,7 +782,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <th>{t.status}</th><th><span className="visually-hidden">{screen==="M02-S05"?t.select:t.open}</span></th></tr></thead>
      <tbody>{shownRows.map(row=><tr key={row.id} data-handed={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient||undefined}>
       {table==="slots"&&<><td data-time="" data-label={t.start}>{row.starts_at?when(row.starts_at):"—"}</td><td data-time="" data-label={t.end}>{row.ends_at?when(row.ends_at):"—"}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
-      {table==="appointments"&&<><td data-time="" data-label={t.time}>{slotTime(row.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(row.slot_id)}</td></>}
+      {table==="appointments"&&<><td data-time="" data-label={t.time}>{bookedTime(row)}</td><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{bookedService(row)}</td></>}
       {table==="waitlist"&&<><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td><td data-label={t.priority}>{row.priority??"—"}</td></>}
       {table==="resources"&&<><td data-primary="" data-label={t.resourceCode}>{row.resource_code}{serviceName(row,lang)!==row.resource_code&&<> · {serviceName(row,lang)}</>}</td><td data-label={t.kind}>{kindName(row.resource_type,lang)}</td><td data-label={t.rosterRequired}>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
       <td data-label={t.status}><Badge tone={statusTone(row.status)}>{stateLabel(row.status,lang)}</Badge></td>
@@ -985,7 +1009,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <div className="list-rows-wrap"><table className="list-rows">
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th><span className="visually-hidden">{t.moveHere}</span></th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
-      <tr key={x.id}><td data-time="" data-label={t.time}>{slotTime(x.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(x.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(x.slot_id)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
+      <tr key={x.id}><td data-time="" data-label={t.time}>{bookedTime(x)}</td><td data-primary="" data-label={t.patient}>{names(x.patient_ref)}</td><td data-label={t.serviceDetail}>{bookedService(x)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
        <td data-action=""><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x)}>
         <CalendarClock aria-hidden="true"/>{t.moveHere}</button></td></tr>)}</tbody>
     </table></div>}
@@ -1037,7 +1061,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();expand();}}>
      <FormSection legend={t.recurrence} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
-      <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
+      <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><DateInput type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
       <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} step={1} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
       <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
       <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><DateInput type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>

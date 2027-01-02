@@ -1,10 +1,11 @@
 /**
  * Demo sign-in catalogue for the synthetic stack. Each role names one seeded persona of deploy/synthetic; the persona's grants live only in that seed.
  * `menu` is the role menu profile (apps/web/lib/app-shell/role-nav.json) the sign-in is for. It only chooses a menu; every page still re-authorises.
- * Off unless MEDICURIA_DEMO_LOGIN is exactly "true" AND the OIDC issuer is exactly the synthetic one AND no production identity issuer is configured.
+ * Off in hospital mode, and off unless MEDICURIA_DEMO_LOGIN is exactly "true" AND the OIDC issuer is exactly the synthetic one AND no production identity issuer is configured.
  *
  * Every persona of deploy/synthetic/init/personas.catalog has a sign-in here except NO_SIGN_IN below.
  */
+import {hospitalMode} from "./deployment-mode.mjs";
 export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,menu,en,fr,portal=false)=>Object.freeze({id,persona,home,menu,portal,en,fr});
 // The hospital jobs (docs/specs/SPEC-job-roles.md): one sign-in per job and a second person for approvals; built by tools/build_job_menus.mjs.
@@ -305,7 +306,8 @@ function syntheticIssuer(env){
  }catch{return SYNTHETIC_ISSUER;}
 }
 export function demoLoginEnabled(env){
- return env?.MEDICURIA_DEMO_LOGIN==="true"&&
+ // An installation with real patients has no job buttons, whatever the other settings say (deployment-mode.mjs).
+ return !hospitalMode(env)&&env?.MEDICURIA_DEMO_LOGIN==="true"&&
   env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===syntheticIssuer(env)&&
   !env?.MEDICURIA_OIDC_ISSUER;
 }

@@ -92,6 +92,7 @@ export function accountPage(w:Director){
     sub={tr("Money advanced to or by the director, with proof. Added to, never edited.","Avances et apports, avec justificatifs. Ajouts seulement.")}>
     {mayRecord&&<Btn primary icon={Plus} label={tr("Record an entry","Saisir une écriture")} onClick={form_("entry")}/>}
     <Btn icon={Printer} label={tr("Print the statement","Imprimer le relevé")} disabled={!read} onClick={statementDoc}/>
+    {w.printList(PAGE.account[L],acCols.slice(0,4),acPlain)}
     {more("account",[periodItem])}</Head>
    {periodBar}
    <Card title={tr("Balance","Solde")+(read?" · "+dmy(read.to):"")} id="ac-bal">
@@ -117,8 +118,6 @@ export function accountPage(w:Director){
      <Btn icon={ArrowLeft} label={tr("Newer entries","Écritures plus récentes")} disabled={acSkip===0} onClick={()=>setAcSkip(Math.max(0,acSkip-100))}/>
      <Btn icon={ArrowRight} label={tr("Older entries","Écritures plus anciennes")} disabled={entriesTotal===null||entriesTotal<=acSkip+acAll.length}
       onClick={()=>setAcSkip(acSkip+100)}/></Row>}</div>
-   <ListTools>{exportList("director-account",acCols.slice(0,4),acPlain)}
-    <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!acRows.length}
-     onClick={()=>doc(PAGE.account[L],<DocTable head={acCols.slice(0,4)} rows={acPlain}/>)}/></ListTools>
+   <ListTools>{exportList("director-account",acCols.slice(0,4),acPlain)}</ListTools>
   </>;
 }

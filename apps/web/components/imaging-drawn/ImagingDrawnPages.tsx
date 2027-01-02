@@ -25,6 +25,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
 import {heldAtArrival} from "../../lib/imaging/arrival-safety";
 import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,showDate,showTime as hospitalTime,useFacilityProfile} from "../../lib/facility-profile";
+import {canHandOver,holdsOlderReport,olderReportWords} from "../../lib/imaging/report-held";
 import {adoptImagingSettings,imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {wordsLocale} from "../../lib/imaging/date-format";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -43,6 +44,7 @@ import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {ReportBar,ReportFigures,ReportFilter,ReportTable,useReportPeriod} from "../reports/ReportParts";
 import {inPeriod,totalRow,type Range,type ReportDoc} from "../reports/report-model";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
+import {PrintListLink} from "../print-lists/PrintListLink";
 import {decimalsFor,toMinor} from "../../lib/billing-and-cashier/amount";
 import {currencyNameNow} from "../../lib/currency-words";
 import {AMOUNT_WORDS} from "../../lib/typed-amount";
@@ -53,6 +55,7 @@ import {ChartExtras,FormButton,HomeExtras,SortSelect,sorted,type SortBy,PatientE
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../lib/payment-state";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,modOf,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
+import {confirmEnding} from "../ui/confirm-ending";
 
 /** The drawn menu icons (Tabler in the drawing, the closest Lucide here). */
 export const PAGE_ICON:Record<ImagingPage,Icon>={"request-queue":Inbox,"screening-review":ShieldCheck,"arrival-queue":DoorOpen,"scanning-queue":ScanLine,"reporting-queue":FileText,
@@ -65,10 +68,11 @@ export const isImagingPage=(v:string):v is ImagingPage=>(IMAGING_PAGES as readon
 type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureDisplay:string;procedureCode?:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;
  cancelledAt:string|null;indication?:string;requestedAt?:string;createdAt?:string;version?:number;vettingState?:string;vettingProtocol?:string|null;/** The start of the booking still standing, and the images of the newest scan (absent from an older service). */bookedStartsAt?:string|null;numberOfImages?:number|null;arrivedAt?:string|null;noShowAt?:string|null;noShowCount?:number;
  releasedAt?:string|null;releasedToCode?:string|null;releaseCollectorName?:string|null;requesterId?:string;requesterName?:string|null;
+ /** The report version the patient was given, and the verified one in force (V1692). */patientReportVersion?:number|null;currentReportVersion?:number|null;
  /** The latest report version of the request, and whether the scan room may take the patient (V1170). */
  reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean;
  /** The safety questions asked at arrival: null when nobody asked them yet; the review list says it with a flag of its own. */
- arrivalScreening?:string|null;arrivalScreeningReview?:boolean;/** Only the doctor who asked may send a returned request again. */requestedByMe?:boolean;
+ arrivalScreening?:string|null;arrivalScreeningReview?:boolean;/** Why the doctor lets the scan go ahead although the patient is, or may be, pregnant. */screeningConfirmReason?:string|null;/** Only the doctor who asked may send a returned request again. */requestedByMe?:boolean;
  /** Billing's word whether the examination is paid, while it is still to do (V1249). */
  paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
 type VerifyRow={versionId:string;requestId:string;accessionNumber:string;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;patientId?:string};
@@ -80,6 +84,8 @@ type DoseRow={requestId:string;accessionNumber:string;patientId:string;procedure
 type RepeatRow={repeatId:string;requestId:string;reasonCode:string;rejectedCount:number;note?:string|null;recordedBy?:string|null;recordedName?:string|null;recordedAt?:string|null;accessionNumber:string;patientId:string;procedureDisplay:string;modalityCode:string};
 type BadgeRow={badgeId:string;wearerId:string;wearerName?:string|null;badgeCode:string;periodLabel:string;monthMsv?:string|null;yearMsv?:string|null;stateCode:string;recordedBy?:string|null;recordedAt?:string|null;sentBy?:string|null;sentAt?:string|null};
 type StockRow={itemId:string;name:string;kind:string;lot:string;expiryDate?:string|null;onHand:number;minimum:number};
+/** A lot is good to the end of its day. An expired lot with something left says so before anything else: it is written off, never given. */
+const lotExpired=(s:StockRow)=>!!s.expiryDate&&s.expiryDate.slice(0,10)<facilityToday()&&s.onHand>0;
 type MachineRow={machineId:string;code:string;name:string;room:string;modalityCode:string;model?:string|null;serialNumber?:string|null;aeTitle?:string|null;stateCode:string;nextServiceDate?:string|null;version?:number};
 type MaintRow={recordId:string;machineId:string;kind:string;title:string;stateCode:string;dueDate?:string|null;resultValue?:string|null;note?:string|null;reportedBy?:string|null;reportedAt?:string|null;updatedBy?:string|null;updatedAt?:string|null;version?:number;machineName?:string;machineCode?:string;machineRoom?:string;machineStateCode?:string};
 type AuditRow={seq:number;eventType:string;actorId?:string|null;actorName?:string|null;occurredAt?:string|null;requestId?:string|null;commandId?:string|null;accessionNumber?:string|null;patientId?:string|null};
@@ -133,9 +139,9 @@ function GateMessage({gate,lang,onRetry}:{gate:Gate;lang:Lang;onRetry:()=>void})
 type Crit="Not communicated"|"Communicated"|"Acknowledged";
 export type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
  kind?:string;crit?:Crit;/** The critical finding of the row: says when its report was sent back or replaced. */finding?:FindingLike;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;bookedAt?:string|null;images?:number|null;noShowCount?:number;
- releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
+ patientReportVersion?:number|null;currentReportVersion?:number|null;releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
  /** Outcome of the safety questions at arrival; undefined when this list does not say. */
- arrival?:string|null;requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
+ arrival?:string|null;scan?:{modalityCode?:string;doctorReason?:string|null};requestedByMe?:boolean;/** The finding of this row: one examination can have two. */row?:string};
 /** What tells one row of a list from the next. */
 const rowOf=(o:Ord)=>o.row??o.id;
 const priOf=(p:string):Pri=>p==="STAT"?"Emergency":p==="ASAP"||p==="URGENT"?"Urgent":"Routine";
@@ -164,9 +170,9 @@ function drawnState(r:Row):Drawn{
 const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.patientId,exam:r.procedureDisplay||r.accessionNumber,mod:modOf(r.modalityCode),pri:priOf(r.priority),
  st:drawnState(r),question:r.indication??"",screening:r.screeningState,at:r.requestedAt??r.createdAt??null,
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,bookedAt:r.bookedStartsAt??null,images:r.numberOfImages??null,noShowCount:r.noShowCount??0,
- releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
+ patientReportVersion:r.patientReportVersion??null,currentReportVersion:r.currentReportVersion??null,releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
  reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null,
- paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,requestedByMe:r.requestedByMe});
+ paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,scan:{modalityCode:r.modalityCode,doctorReason:r.screeningConfirmReason??null},requestedByMe:r.requestedByMe});
 /** The request as its own page reads it (GET requests/{id}), as the same row the lists use: the last report, the last safety questions and the open critical finding are taken from its own lists. */
 export function orderOfDetail(r:Record<string,unknown>):Ord{
  const list=(v:unknown)=>Array.isArray(v)?v as Record<string,unknown>[]:[];
@@ -253,7 +259,7 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
   tabs:t=>[{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"XRCT",label:t.xrayAndCt,test:o=>o.mod==="XR"||o.mod==="CT"},{key:"AM",label:t.amendments,test:o=>o.kind==="AMENDMENT"}]},
  "critical-findings":{source:["alerts"],cols:"crit",rows:l=>l.alerts?l.alerts.map(a=>({row:a.alertId,id:a.requestId,acc:a.accessionNumber,patientId:a.patientId,exam:a.procedureDisplay||a.accessionNumber,mod:modOf(a.modalityCode),pri:"Routine" as Pri,st:"To verify" as Drawn,question:"",screening:"",at:a.raisedAt,crit:critOf(a),finding:a,alertId:a.alertId,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""})):null,
   tabs:t=>[{key:"nc",label:t.notCommunicated,test:o=>o.crit==="Not communicated"},{key:"wa",label:t.waitingAck,test:o=>o.crit==="Communicated"},{key:"ak",label:t.acknowledged,test:o=>o.crit==="Acknowledged"}]},
- "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
+ "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"||holdsOlderReport(o)},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
  "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"||o.st==="Draft"}]},
 };
 const PER_PAGE=8;
@@ -314,7 +320,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="request-queue"&&o.st==="Returned"&&o.requestedByMe!==false)return pick(t.resendBtn,Send);
    if(page==="arrival-queue"&&o.st==="Scheduled"||walkIn(o)&&!step(o))return pick(t.checkIn,DoorOpen);
    if(asksSafety(o))return pick(lang==="fr"?"Questions de sécurité":"Safety questions",ShieldHalf);
-   if(page==="results-to-release"&&o.st==="Verified")return pick(t.release,Send);
+   if(page==="results-to-release"&&(o.st==="Verified"||holdsOlderReport(o)))return pick(o.st==="Verified"?t.release:lang==="fr"?"Remettre la version corrigée":"Give the corrected report",Send);
    if(page==="critical-findings"&&o.alertId)return pick(t.recordCall,Phone);
    return null;
   };
@@ -328,8 +334,10 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="arrival-queue"&&!imagingWalkIn&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired))return <p>{lang==="fr"?"Cet hôpital fait les examens sur rendez-vous : programmez d’abord cet examen.":"This hospital scans by appointment: book this examination first."}</p>;
    if(page==="arrival-queue"&&o.st==="New")return <p>{lang==="fr"?"Un radiologue accepte d'abord cette demande ; le patient est ensuite enregistré ici.":"A radiologist accepts this order first; the patient is then checked in here."}</p>;
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
-   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} patientId={o.patientId} scan={o.scan} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   // A corrected report is given out again, and one released to the doctor alone can be given to the patient later.
+   if(page==="results-to-release"&&canHandOver(o))return <ReleaseForm requestId={o.id} expectedVersion={o.version} again={olderReportWords(o,lang==="fr")} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"&&a.canAcknowledge!==false}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
    return null;
   };
@@ -342,8 +350,13 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    :def.cols==="images"?[typeof o.images==="number"?String(o.images):"—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,slotOf(o)||"—"]),
   <span key="s"><Pill tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>{isHeld(o)&&<> <Pill tone="crit">{HELD[lang]}</Pill></>}{pays&&paymentKind(o)&&<> <Pill tone={payTone(o)}>{paymentWords(o,"imaging",lang==="fr")}</Pill></>}</span>,
   <span key="a" className={css.actions}>{pick}{(!pick||asksSafety(o))&&s&&<StepButton row step={s} o={o}/>}<GoButton row href={openHref(o)} icon={Eye} label={t.open}/></span>];};
+ /** The rows the page is narrowed to, on paper: emergencies, findings not yet told and held patients in their colour. */
+ const printLines:PrintLine[]=rows===null||def.missing?[]:shown.map(o=>{const held=isHeld(o),found=findingWords(o.finding,lang),last=def.cols==="images"?5:def.cols==="crit"?5:6;
+  return {key:rowOf(o),cells:[o.acc,when(o.at),(identities[o.patientId]?.name??"—")+" · "+recordNumber(o.patientId),o.exam+" · "+MODALITY[lang][o.mod],
+   ...(def.cols==="crit"?[CRIT[lang][o.crit!]+(found?" · "+found:"")]:def.cols==="images"?[typeof o.images==="number"?String(o.images):"—"]:[PRIORITY[lang][o.pri],slotOf(o)||"—"]),STATUS[lang][o.st]+(held?" · "+HELD[lang]:"")],
+   tones:{...(def.cols==="crit"?{4:o.crit==="Acknowledged"?"done" as const:o.crit==="Communicated"?"attention" as const:"critical" as const}:def.cols!=="images"&&o.pri==="Emergency"?{4:"critical" as const}:def.cols!=="images"&&o.pri==="Urgent"?{4:"urgent" as const}:{}),...(held?{[last]:"critical" as const}:{})}};});
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON[page]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[current?.label??"",q.trim()].filter(Boolean)} head={[t.order,t.date,t.patient,t.exam,...(def.cols==="crit"?[t.communication]:def.cols==="images"?[t.images]:[t.priority,t.slot]),t.status]} lines={printLines} note={def.source.some(s=>(lists[s]?.length??0)>=LIST_CAP)?CUT[lang]:undefined}/>}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},...tabs.map(x=>({key:x.key,label:x.label,count:rows&&!x.unknown&&x.test?all.filter(x.test).length:undefined}))]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={css.split}>
@@ -383,6 +396,7 @@ function OrderSide({o,who,lang,step,slot,onPick,options,form}:{o:Ord;who:Patient
     {o.returnReason&&<div><dt>{t.returnedBecause}</dt><dd>{stateLabel(o.returnReason,lang)}</dd></div>}
     {o.vettingProtocol&&<div><dt>{t.protocol}</dt><dd>{o.vettingProtocol}</dd></div>}
     {o.releasedAt&&<div><dt>{t.releasedTab}</dt><dd>{when(o.releasedAt)}{o.releaseCollectorName?" · "+o.releaseCollectorName:""}</dd></div>}
+    {holdsOlderReport(o)&&<div><dt>{t.verified}</dt><dd><strong>{olderReportWords(o,lang==="fr")}</strong></dd></div>}
    <div><dt>{t.safety}</dt><dd>{o.screening==="PENDING_REVIEW"?t.needsReview:o.screening==="CLEARED"||o.screening==="REVIEW_APPROVED"?t.cleared:o.screening?t.notScreened:"—"}</dd></div>
    <div><dt>{t.payment}</dt><dd>{paymentKind(o)?paymentWords(o,"imaging",lang==="fr"):t.notRead}</dd></div>
   </dl>
@@ -417,7 +431,9 @@ function Schedule(){
  const roomName=(r:{resourceRef:string})=>{const found=places?.find(x=>x.id===r.resourceRef);return found?serviceName(found,lang):/^[0-9a-f]{8}-/i.test(r.resourceRef)?(lang==="fr"?"Salle ":"Room ")+(rooms.findIndex(x=>x.resourceRef===r.resourceRef)+1):r.resourceRef;};
  const atHour=(room:ScheduleGrid["rooms"][number],h:string)=>room.bookings.filter(b=>!!b.startsAt&&clockOf(b.startsAt)===h);
  return <ImagingShell>
-  <Head variant="imaging" icon={CalendarDays} title={title} sub={sub} actions={<label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.day}</span><DateInput className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label>}/>
+  <Head variant="imaging" icon={CalendarDays} title={title} sub={sub} actions={<><label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.day}</span><DateInput className={css.select} type="date" value={day} onChange={e=>setDay(e.target.value)} aria-label={t.day}/></label>
+   <ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} period={hospitalTime(day+"T12:00:00Z",{part:"date"})} head={[t.time,t.roomLabel,t.order,t.exam,t.patient]} lines={rooms.flatMap(room=>room.bookings.map(b=>({key:b.bookingId??room.resourceRef+(b.startsAt??"")+(b.accessionNumber??""),
+    cells:[b.startsAt?clockOf(b.startsAt):"—",roomName(room),b.accessionNumber??"—",b.procedureDisplay??"—",b.patientId?(identities[b.patientId]?.name??"—")+" · "+recordNumber(b.patientId):"—"]}))).sort((a,b)=>a.cells[0].localeCompare(b.cells[0]))}/></>}/>
   <div className={cx(css.card,css.flush)}>
    {grid===undefined?<Line>{t.loading}</Line>
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
@@ -464,7 +480,8 @@ function Patients(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const shownPatient=n&&shown.length===1?shown[0]:all.find(([id])=>id===openId);
  return <ImagingShell>
-  <Head variant="imaging" icon={Users} title={title} sub={sub}/>
+  <Head variant="imaging" icon={Users} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="F"?t.female:tab==="M"?t.male:"",q.trim()].filter(Boolean)} head={[t.patient,lang==="fr"?"Numéro":"Number",t.sex,t.age,t.orders]} lines={shown.map(([id,os])=>({key:id,
+   cells:[identities[id]?.name??"—",recordNumber(id),sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identityAge(identities[id],lang)||"—",String(os.length)]}))}/>}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={cx(css.card,css.flush)}>
@@ -646,7 +663,7 @@ function MachinesPage(){
  const work=picked&&lists.maintenance?lists.maintenance.filter(r=>r.machineId===picked.machineId&&["OPEN","PLANNED","DUE"].includes(r.stateCode)):null;
  const cols=[t.machineWord,t.roomLabel,"Type",lang==="fr"?"Prochain entretien":"Next service",t.stateLabel,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub} actions={mayAdd?<FormButton primary lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Plus}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>:undefined}/>
+  <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub} actions={<><PrintListLink list="imaging-rooms-machines" className={cx("button-secondary",css.btn)}/>{mayAdd?<FormButton primary lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Plus}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>:null}</>}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"IN_SERVICE",label:t.inService,count:rows?all.filter(m=>m.stateCode==="IN_SERVICE").length:undefined},{key:"RESTRICTED",label:t.restricted,count:rows?all.filter(m=>m.stateCode==="RESTRICTED").length:undefined},{key:"OUT_OF_SERVICE",label:t.outOfService,count:rows?all.filter(m=>m.stateCode==="OUT_OF_SERVICE").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={css.split}>
@@ -693,7 +710,8 @@ function MaintenancePage(){
  const terminal=(r:MaintRow)=>r.stateCode==="CLOSED"||r.stateCode==="PASSED"||r.stateCode==="FAILED";
  const cols=[lang==="fr"?"Fiche":"Record",t.machineWord,lang==="fr"?"Objet":"What","Date",t.stateLabel,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}>{/* A fault belongs to a registered machine: without one the form could not be sent. */}{!machines.length?<Line>{lists.machines?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):lists.machines===undefined?t.loading:t.retryList}</Line>:<MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/>}</FormButton>}/>
+  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="open"?(lang==="fr"?"Bons de travail ouverts":"Work orders open"):tab==="qc"?(lang==="fr"?"Contrôles à faire":"QC due"):tab==="done"?t.doneWord:tab==="failed"?(lang==="fr"?"Échoué":"Failed"):"",q.trim()].filter(Boolean)} head={[cols[0],lang==="fr"?"Signalé le":"Recorded",t.machineWord,cols[2],cols[3],t.resultValue,t.stateLabel]} lines={shown.map(r=>({key:r.recordId,
+   cells:[r.kind==="QC_CHECK"?t.qcCheck:t.workOrder,when(r.reportedAt),[r.machineName??"—",r.machineRoom].filter(Boolean).join(" · "),r.title,r.dueDate??"—",r.resultValue||"—",stateLabel(r.stateCode,lang)],tones:r.stateCode==="FAILED"?{6:"critical" as const}:r.stateCode==="OPEN"||r.stateCode==="DUE"?{6:"attention" as const}:undefined}))}/><FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}>{/* A fault belongs to a registered machine: without one the form could not be sent. */}{!machines.length?<Line>{lists.machines?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):lists.machines===undefined?t.loading:t.retryList}</Line>:<MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/>}</FormButton></>}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[
    {key:"all",label:t.all,count:rows?all.length:undefined},
    {key:"open",label:lang==="fr"?"Bons de travail ouverts":"Work orders open",count:rows?all.filter(r=>r.kind==="WORK_ORDER"&&(r.stateCode==="OPEN"||r.stateCode==="PLANNED")).length:undefined},
@@ -774,14 +792,16 @@ function ContrastPage(){
  if(gate!=="open")return <GateHead page="contrast-and-consumables" lang={lang} t={t} gate={gate} onRetry={()=>void load()}/>;
  const all=rows??[];const n=q.trim().toLowerCase();
  const low=(s:StockRow)=>s.onHand<=s.minimum;
- const by:SortBy<StockRow>=[[t.itemName,s=>s.name],[t.itemKind,s=>s.kind],[t.onHandLabel,s=>s.onHand],[t.minimumLabel,s=>s.minimum],[lang==="fr"?"Lot et expiration":"Lot and expiry",s=>s.expiryDate],[t.stateLabel,s=>low(s)?0:1]];
+ const expired=lotExpired;
+ const stockState=(s:StockRow)=>expired(s)?(lang==="fr"?"Périmé":"Expired"):low(s)?t.lowStock:"OK";
+ const by:SortBy<StockRow>=[[t.itemName,s=>s.name],[t.itemKind,s=>s.kind],[t.onHandLabel,s=>s.onHand],[t.minimumLabel,s=>s.minimum],[lang==="fr"?"Lot et expiration":"Lot and expiry",s=>s.expiryDate],[t.stateLabel,s=>expired(s)?0:low(s)?1:2]];
  const shown=sorted(all.filter(s=>(tab==="all"||s.kind===tab||(tab==="LOW"&&low(s)))&&(!n||[s.name,s.kind,s.lot].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(s=>s.itemId===sel)??shown[0];
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,lang==="fr"?"Lot et expiration":"Lot and expiry",t.stateLabel,t.action];
- const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),low(s)?t.lowStock:"OK"]}));
+ const printLines:PrintLine[]=all.map((s):PrintLine=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)],tones:expired(s)?{4:"critical" as const,5:"critical" as const}:low(s)?{5:"attention" as const}:undefined}));
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
+  <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><PrintListLink list="imaging-stock" className={cx("button-secondary",css.btn)}/><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>
     <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{rows?.length===0?(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”."):rows===null&&!reading?t.retryList:rows===null?t.loading:t.noMatch}</p>}</FormButton>
     {/* Page actions stand in the page head, never under the list. */}
@@ -796,13 +816,14 @@ function ContrastPage(){
      :<Table caption={title} cols={cols} numeric={[2,3]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(s=>({key:s.itemId,cells:[
        <span key="i"><b>{s.name}</b><small className={css.sub}>{s.lot}</small></span>,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,s.onHand,s.minimum,
        <span key="e">{s.lot}{s.expiryDate&&<small className={css.sub}>{s.expiryDate}</small>}</span>,
-       <Pill key="s" tone={low(s)?"warn":"ok"}>{low(s)?t.lowStock:"OK"}</Pill>,
+       <Pill key="s" tone={expired(s)?"crit":low(s)?"warn":"ok"}>{stockState(s)}</Pill>,
        pickButton(t.recordMovement,Droplet,()=>choose(s.itemId),"m")]}))}/>}
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
    </div>
    <aside ref={side} className={cx(css.card,css.side)} aria-label={t.recordMovement}>{picked?<>
     <h2>{picked.name}</h2><p>{picked.lot}{picked.expiryDate?" · "+picked.expiryDate:""}</p>
     <dl className={css.kv}><div><dt>{t.onHandLabel}</dt><dd>{picked.onHand}</dd></div><div><dt>{t.minimumLabel}</dt><dd>{picked.minimum}</dd></div></dl>
+    {expired(picked)&&<p role="alert">{lang==="fr"?"Ce lot est périmé. Ne le donnez à aucun patient : enregistrez-le comme perdu.":"This lot has expired. Do not give it to a patient: record it as wasted."}</p>}
     <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
@@ -940,11 +961,27 @@ function ApprovalsPage(){
  const shown=all.filter(x=>(tab==="all"||x.status===tab)&&(!n||[x.configKey,configKindWord(x.configKind,lang),stateLabel(x.status,lang)].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.examCode,t.kindLabel,t.versionWord,t.stateLabel,t.draftedBy,t.action];
- const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;setBusyId(x.configId);setNotice("");
+ /** What a retired setting stops, in the words of the department (ImagingJdbc reads only the active version). */
+ const stops=(x:ConfigRowT)=>x.status==="DRAFT"?(lang==="fr"?"Cette proposition est abandonnée. Ce qui est en service le reste.":"This proposal is dropped. What is in use stays in use.")
+  :({SCREENING_PROTOCOL:["Safety questions can no longer be answered for this type of examination until another version is approved.","On ne peut plus répondre aux questions de sécurité pour ce type d’examen tant qu’une autre version n’est pas approuvée."],
+   REPORT_TEMPLATE:["No report can be written for this type of examination until another template is approved.","Aucun compte rendu ne peut être rédigé pour ce type d’examen tant qu’un autre modèle n’est pas approuvé."],
+   CRITICAL_FINDING_DEFINITION:["This critical finding can no longer be chosen.","Cette découverte critique ne peut plus être choisie."],
+   SCHEDULING_RESOURCE:["The room leaves the imaging schedule and can no longer be booked there.","La salle quitte le planning de l’imagerie et ne peut plus y être réservée."],
+   PACS_CONNECTION:["The image system is no longer connected: work lists and images stop.","Le système d’images n’est plus connecté : les listes de travail et les images s’arrêtent."]} as Record<string,[string,string]>)[x.configKind]?.[lang==="fr"?1:0]
+   ??(lang==="fr"?"Elle n’est plus utilisée.":"It is no longer used.");
+ /** The room by its name: its key here is only a record number. */
+ const nameOf=async(x:ConfigRowT)=>{
+  const room=uuid.test(x.configKey)?await scheduling<SchedulingRow[]>("GET","resources",{query:{limit:100}}):null;
+  const found=room?.ok&&Array.isArray(room.data)?room.data.find(r=>r.id===x.configKey):undefined;
+  return [configKindWord(x.configKind,lang),found?serviceName(found,lang):uuid.test(x.configKey)?"":x.configKey,t.versionWord+" "+x.version].filter(Boolean).join(" · ");};
+ const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;
+  if(op==="retire"&&!await confirmEnding(lang,t.retireBtn,await nameOf(x),stops(x)))return;
+  setBusyId(x.configId);setNotice("");
   const r=await postImagingEmpty("config/"+x.configId+"/"+op);setBusyId("");
   setNotice(r.ok?t.saved:refusedWith(t.refused,r.error,refusalText(r.error,lang)));if(r.ok)void load();};
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="all"?"":stateLabel(tab,lang),q.trim()].filter(Boolean)} head={cols.slice(0,5)} lines={shown.map(x=>({key:x.configId,
+   cells:[uuid.test(x.configKey)?"—":x.configKey,configKindWord(x.configKind,lang),String(x.version),stateLabel(x.status,lang),x.draftedName||staffName(staff,x.draftedBy,lang)]}))}/><PrintListLink list="imaging-safety-questions" className={cx("button-secondary",css.btn)} label={["Print safety questions","Imprimer les questions de sécurité"]}/></>}/>
   <Line>{t.approvalsNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
   {failures>0&&rows!==null&&<Line>{lang==="fr"?"Une partie de cette liste n’a pas pu être lue ; le reste est affiché.":"Part of this list could not be read; the rest is shown."}</Line>}
@@ -979,7 +1016,8 @@ function AuditPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const cols=[t.date,t.who,t.action,t.order,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["audit-trail"]} title={title} sub={sub}/>
+  <Head variant="imaging" icon={PAGE_ICON["audit-trail"]} title={title} sub={sub} actions={<ImagingPrintDoc lang={lang} label={["Print list","Imprimer la liste"][lang==="fr"?1:0]} title={title} filters={[tab==="orders"?t.order:tab==="other"?(lang==="fr"?"Autre":"Other"):"",q.trim()].filter(Boolean)} head={cols.slice(0,4)} lines={shown.map(a=>({key:String(a.seq)+a.eventType,
+   cells:[when(a.occurredAt),a.actorName||staffName(staff,a.actorId,lang),stateLabel(a.eventType,lang),a.accessionNumber??"—"]}))}/>}/>
   <Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"orders",label:t.order,count:rows?all.filter(a=>a.requestId).length:undefined},{key:"other",label:lang==="fr"?"Autre":"Other",count:rows?all.filter(a=>!a.requestId).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
@@ -992,7 +1030,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number;unreportedLookBackDays?:number};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;mriImplantNoteRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number;unreportedLookBackDays?:number};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();
@@ -1129,11 +1167,11 @@ function Registers(){
       line:[(b.wearerName||staffName(staff,b.wearerId,lang)),b.badgeCode,b.periodLabel,b.monthMsv??"—",b.yearMsv??"—",b.stateCode==="WORN"?t.worn:t.sentForReading],search:[b.badgeCode,b.periodLabel].join(" ").toLowerCase()}))};}
    case 10:
    case 11:{const ss=(lists.stock??[]).filter(s=>(book===11||s.kind==="CONTRAST")&&(!n||[s.name,s.lot].join(" ").toLowerCase().includes(n)));
-    const low=(s:StockRow)=>s.onHand<=s.minimum;
+    const state=(s:StockRow)=>lotExpired(s)?(lang==="fr"?"Périmé":"Expired"):s.onHand<=s.minimum?t.lowStock:"OK";
     return {head:[t.itemName,t.lotLabel,t.expiryLabel,t.onHandLabel,t.minimumLabel,t.stateLabel],printHead:[t.itemName,t.lotLabel,t.expiryLabel,t.onHandLabel,t.minimumLabel,t.stateLabel],
      note:t.movementNote,
-     rows:ss.map(s=>({key:s.itemId,cells:[s.name,s.lot,s.expiryDate||"—",s.onHand,s.minimum,low(s)?t.lowStock:"OK"],
-      line:[s.name,s.lot,s.expiryDate||"—",String(s.onHand),String(s.minimum),low(s)?t.lowStock:"OK"],search:[s.name,s.lot].join(" ").toLowerCase()}))};}
+     rows:ss.map(s=>({key:s.itemId,cells:[s.name,s.lot,s.expiryDate||"—",s.onHand,s.minimum,state(s)],
+      line:[s.name,s.lot,s.expiryDate||"—",String(s.onHand),String(s.minimum),state(s)],search:[s.name,s.lot].join(" ").toLowerCase()}))};}
    case 12:{if(tariffs===undefined)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[]};
     if(tariffs.lines===null)return {head:[t.examCode,t.exam,t.cashPrice],printHead:[t.examCode,t.exam,t.cashPrice],rows:[],note:moneyFailure(tariffs.failure,lang,t)};
     return {head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],printHead:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,
@@ -1148,19 +1186,22 @@ function Registers(){
   }
  };
  const doc=buildDoc();
+ // The list a register is made of. The service sends at most 200 rows of it: a full list is said, on the page and on the paper.
+ const read=book===5?lists.repeats:book===6?lists.alerts:book===7?lists.machines:book===8?lists.dose:book===9?lists.badges:book===10||book===11?lists.stock:book===12?[]:orders;
+ if(doc&&read&&read.length>=200)doc.note=[doc.note,lang==="fr"?"La liste lue est pleine (200 lignes) : des lignes plus anciennes peuvent manquer.":"The list that was read is full (200 rows): older lines may be missing."].filter(Boolean).join(" ");
  const printLines:PrintLine[]=sorted(doc?.rows??[],(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]),sort).map(r=>({key:r.key,cells:r.line}));
  const orderKind=book===0||book===1||book===2;
  const by:SortBy<{line:string[]}>=(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]);
  const shownRows=sorted(doc?.rows??[],by,sort);
  const pages=Math.max(1,Math.ceil(shownRows.length/PER_PAGE)),at=Math.min(pg,pages);
- const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
+ const anyNull=!read||(book===7&&!lists.maintenance)||orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
  return <ImagingShell>
-  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print+" "+(lang==="fr"?": ":"")+kindName[0].toLowerCase()+kindName.slice(1)} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
+  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc&&!anyNull?<ImagingPrintDoc lang={lang} label={t.print+" "+(lang==="fr"?": ":"")+kindName[0].toLowerCase()+kindName.slice(1)} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/>
-   <label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.register}</span><select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
+   <label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.register}</span><select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setTab("all");setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
    <SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   {doc?.note&&<Line>{doc.note}</Line>}
   <div className={cx(css.card,css.flush)}>
@@ -1225,6 +1266,10 @@ function Reports(){
   {name:t.docNamesFull[7],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
   {name:t.docNamesFull[8],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
  ];
+ // A document whose list could not be read, or was read only in part, says so on the paper: an empty table would read as "nothing happened".
+ const madeOf:(unknown[]|null|undefined)[]=[every.requests,every.requests,every.requests,every.requests,every.requests,every.repeats,every.dose,[],every.requests];
+ docs.forEach((d,i)=>{const extra=!madeOf[i]?unreadText(madeOf[i]):full(madeOf[i])?(lang==="fr"?"La liste lue est pleine (200 lignes) : des lignes peuvent manquer.":"The list that was read is full (200 rows): lines may be missing."):"";
+  if(extra)d.note=[d.note,extra].filter(Boolean).join(" ");});
  const rep=(p:Range|"all"|null)=>cut(every.repeats,r=>r.recordedAt,p)?.length??null,crit=(p:Range|"all"|null)=>cut(every.alerts,r=>r.raisedAt,p)?.length??null;
  const mods=[...new Map((allOrders??[]).map(o=>[o.mod as string,MODALITY[lang][o.mod]])).entries()];
  const dayRows=monthly.map(([d,r])=>[d==="—"?d:showDate(d+"T12:00:00Z",lang),String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]);

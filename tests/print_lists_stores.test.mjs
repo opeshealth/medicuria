@@ -27,11 +27,11 @@ test("a list is read to its last page, a row that moved to the next page is kept
 });
 test("all stock: categories, French names and accents, unknown value left empty, total of the recorded values",()=>{
  const en=L.stockSheet(items,balances,bins,"en",clock),fr=L.stockSheet(items,balances,bins,"fr",clock);
- assert.deepEqual(heads(en),["Code","Item","Unit","Quantity","Reserved","On hold","Available","Location","Value of stock on hand","State"]);
+ assert.deepEqual(heads(en),["Code","Item","Unit","Quantity","Reserved","On hold","Available","Minimum","Location","Value of stock on hand","State"]);
  assert.deepEqual(en.sections.map(s=>s.title),["General supplies","Stationery"]);assert.deepEqual(fr.sections.map(s=>s.title),["Fournitures générales","Papeterie"]);
  assert.deepEqual(en.sections[0].rows.map(r=>r[1]),["Bucket","Éponge","Zinc plate"]);
- assert.deepEqual(row(en,1),["GEN-001","Paper A4","piece",50,5,0,"45","Main store: A-01","112\u202f500\u00a0XAF","In stock"]);
- assert.deepEqual(row(en,0,1).slice(6),["0",null,null,"Out of stock"]);assert.equal(text(fr.sections[0].rows[0][9]),"Stock bas");
+ assert.deepEqual(row(en,1),["GEN-001","Paper A4","piece",50,5,0,"45",10,"Main store: A-01","112\u202f500\u00a0XAF","In stock"]);
+ assert.deepEqual(row(en,0,1).slice(6),["0",4,null,null,"Out of stock"]);assert.equal(text(fr.sections[0].rows[0][10]),"Stock bas");
  assert.equal(fr.sections[1].rows[0][1],"Papier A4");assert.equal(fact(en,"Value of stock on hand"),"112\u202f500\u00a0XAF");
  assert.ok(en.notes.some(x=>x.includes("not in the total value: 2 item(s)")));assert.ok(en.notes.some(x=>x.includes("not printed: 1")));
  const bare=L.stockSheet(items.map(r=>({...r,weightedAvgMinor:null,costCurrency:null})),null,null,"en",clock);
@@ -124,7 +124,7 @@ test("empty answers give empty sheets, every sheet has both languages, class nam
   assert.equal(s.sections.reduce((n,x)=>n+x.rows.length,0),0);for(const c of s.cols)assert.ok(c.label[0]&&c.label[1]&&c.width);
   assert.ok(s.cols.reduce((n,c)=>n+parseInt(c.width),0)<=100);}
  for(const c of JSON.parse(read("apps/web/lib/stores-stock-classes.json")).classes)assert.deepEqual(L.STOCK_CLASSES[c.id],[c.en,c.fr]);
- assert.equal(plain(L.stockSheet(items,balances,bins,"fr",clock).sections[1].rows[0][8]),"112 500 XAF");
+ assert.equal(plain(L.stockSheet(items,balances,bins,"fr",clock).sections[1].rows[0][9]),"112 500 XAF");
 });
 test("the definitions ask only for what the proxy lets through",()=>{
  const def=read("apps/web/components/print-lists/lists/stores.ts"),route=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");

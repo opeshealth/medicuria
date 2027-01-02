@@ -77,14 +77,14 @@ final class DoctorResultReviews {
  /** The signed-in doctor's own reviews of patients in their care scope, newest first; "truncated" says when older ones exist. */
  static Map<String,Object> mine(Connection c,TrustedAccessContext a)throws SQLException{
   if(READS.stream().noneMatch(a.capabilities()::contains))throw new DoctorDeskRefused("permission_denied");
-  List<Map<String,Object>> rows=SafetySql.query(c,COLS+"WHERE tenant_id=? AND facility_id=? AND reviewed_by=? AND patient_id=ANY(?) ORDER BY reviewed_at DESC,review_id LIMIT "+(MAX_ROWS+1),r->{
+  List<Map<String,Object>> rows=SafetySql.query(c,COLS+"WHERE tenant_id=? AND facility_id=? AND reviewed_by=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("doctor_result_reviews.patient_id",a.permittedPatientIds())+" ORDER BY reviewed_at DESC,review_id LIMIT "+(MAX_ROWS+1),r->{
    Entry e=entry(r);
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());m.put("unchangedReportRef",null);
    m.put("patientId",e.patient().toString());m.put("recordNumber",null);m.put("resultName",e.resultName());
    m.put("critical",e.critical());m.put("actionCode",e.actionCode());m.put("reviewedAt",r.getTimestamp(9).toInstant().toString());
    return m;
-  },a.tenantId(),a.facilityId(),a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
+  },a.tenantId(),a.facilityId(),a.actorId(),org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));
   var numbers=PatientRecordNumbers.of(c,rows.stream().map(m->UUID.fromString((String)m.get("patientId"))).toList());
   for(var m:rows)m.put("recordNumber",numbers.get(UUID.fromString((String)m.get("patientId"))));
   // Releasing a report gives the same values a new version. The laboratory says whether anything changed since the doctor read them.

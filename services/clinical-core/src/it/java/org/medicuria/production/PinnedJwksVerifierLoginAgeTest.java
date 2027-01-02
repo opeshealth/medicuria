@@ -61,6 +61,17 @@ class PinnedJwksVerifierLoginAgeTest {
   assertEquals(Set.of("medication:administer","bed:read"),off.left(Set.of("medication:administer","medication:prescribe","bed:read")));
   assertTrue(verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_modules_off\":\"*\"")).isEmpty());
  }
+ /** The jobs of the person: optional, in one strict form, and never a right. */
+ @Test void theJobsOfThePersonAreReadFromTheToken()throws Exception{
+  assertEquals(Set.of(),verifier.verifyOpaqueBearer(token(0,600,0)).orElseThrow().jobs(),"an issuer that does not send it yet");
+  assertEquals(Set.of("JOB_NURSE","JOB_LABORATORY_SCIENTIST"),verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_jobs\":[\"JOB_NURSE\",\"JOB_LABORATORY_SCIENTIST\"]")).orElseThrow().jobs());
+  assertTrue(verifier.verifyOpaqueBearer(token(0,600,0,",\"azp\":\"a\",\"sid\":\"b\",\"scope\":\"c\",\"client_id\":\"d\",\"medicuria_modules_off\":\"lab:\",\"medicuria_jobs\":[\"JOB_NURSE\"]")).isPresent(),"every optional claim at once");
+  StringBuilder twenty=new StringBuilder("\"JOB_0\"");for(int i=1;i<20;i++)twenty.append(",\"JOB_").append(i).append('"');
+  assertEquals(20,verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_jobs\":["+twenty+"]")).orElseThrow().jobs().size());
+  for(String bad:List.of("\"JOB_NURSE\"","[]","[\"job_nurse\"]","[\"AB\"]","[\"JOB_NURSE\",\"JOB_NURSE\"]","[1]","[\"*\"]","[\"A"+"B".repeat(48)+"\"]","["+twenty+",\"JOB_20\"]"))
+   assertTrue(verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_jobs\":"+bad)).isEmpty(),bad);
+  assertTrue(verifier.verifyOpaqueBearer(token(0,600,0,",\"scope\":[\"JOB_NURSE\"]")).isEmpty(),"no other claim may be a list");
+ }
  /** No keys, or keys that have run out, say nothing about the token: 503 and not "signed out". A bad token is still refused once there are keys. */
  @Test void withoutValidKeysNoTokenIsJudged()throws Exception{
   String token=token(0,600,0);

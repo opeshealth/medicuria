@@ -15,8 +15,8 @@ import static org.medicuria.auditcore.Rules.*;
 @RestController
 @RequestMapping("/api/v1/audit")
 public class AuditApi{
- private final AuditStore store;private final ActivityStore activity;private final Clock clock;
- public AuditApi(AuditStore store,ActivityStore activity,Clock clock){this.store=store;this.activity=activity;this.clock=clock;}
+ private final AuditStore store;private final ActivityStore activity;private final ReviewJobs reviews;private final Clock clock;
+ public AuditApi(AuditStore store,ActivityStore activity,ReviewJobs reviews,Clock clock){this.store=store;this.activity=activity;this.reviews=reviews;this.clock=clock;}
  private Actor actor(Jwt jwt){return AuditPlatform.actor(jwt,clock.instant());}
  private static UUID key(String value){
   try{return UUID.fromString(Objects.requireNonNull(value));}
@@ -161,6 +161,16 @@ public class AuditApi{
  public ResponseEntity<Object> changeSettings(@AuthenticationPrincipal Jwt jwt,
     @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ActivityStore.SettingsChange body){
   return reply(activity.changeSettings(actor(jwt),key(key),body));
+ }
+ /** Which jobs review exports, holds and retention (m34.audit.reviewJobs), for the settings page. */
+ @GetMapping("/review-settings")
+ public ResponseEntity<Map<String,Object>> reviewSettings(@AuthenticationPrincipal Jwt jwt){
+  return ok(reviews.settings(actor(jwt)));
+ }
+ @PostMapping("/review-settings")
+ public ResponseEntity<Object> changeReviewSettings(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ReviewJobs.Change body){
+  return reply(reviews.change(actor(jwt),key(key),body));
  }
  @GetMapping("/health/sources")
  public ResponseEntity<List<Map<String,Object>>> sourceHealth(@AuthenticationPrincipal Jwt jwt){

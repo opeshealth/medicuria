@@ -24,7 +24,7 @@ public final class ImagingModuleGate {
  public static ImagingModuleGate fromEnvironment(Function<String,String> env){
   Objects.requireNonNull(env);
   String flag=env.apply(ENABLE_ENV),ref=env.apply(REFERENCE_ENV);
-  if(!"true".equals(flag)||ref==null||!REF.matcher(ref).matches())return disabled();
+  if(!"true".equals(flag)||ref==null||!REF.matcher(ref).matches()||!org.medicuria.safety.AuthorizationReference.accepted(ref,env))return disabled();
   return new ImagingModuleGate(ref);
  }
  public static ImagingModuleGate fromSystemEnvironment(){return fromEnvironment(System::getenv);}

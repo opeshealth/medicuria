@@ -1,6 +1,6 @@
 /**
  * M13 pharmacy browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
- * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. DARK by default: 503 module_not_authorized unless BOTH
+ * Documented routes only, canonical lower-case ids, no query parameters but those of the counter sale, no scope from the browser. DARK by default: 503 module_not_authorized unless BOTH
  * MEDICURIA_M13_ENABLED=true and a well-formed MEDICURIA_M13_AUTHORIZATION_REF are set, and 503 cell_not_integrated until a trusted pharmacy origin is configured.
  * Routes mirror contracts/openapi/medicuria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds are not browser routes.
  * Governed configuration (M13-S03 settings form) is proposed, independently reviewed and retired here; the service enforces CONFIG_PROPOSE/CONFIG_REVIEW and the second person.
@@ -48,6 +48,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^admin-requests$"),
  // Prescriptions the pharmacy has not received, with the reason.
  new RegExp("^order-deliveries$"),
+ // Medicines departments received or sent back that the stock does not show yet.
+ new RegExp("^department-supplies$"),
  // The reasons for not supplying, the ward stock of one prescription, and the controlled medicines register between two dates.
  new RegExp("^not-supplied-reasons$"),
  new RegExp("^orders/"+U+"/ward-stock$"),
@@ -60,6 +62,10 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^opening-stock/"+U+"$"),
  new RegExp("^opening-stock/"+U+"/lines/(0|[1-9][0-9]{0,4})$"),
  new RegExp("^opening-stock/"+U+"/printed$"),
+ // Counter sale: the sales of the facility, one sale, and the search of the medicines that may be sold without a prescription.
+ new RegExp("^counter-sales$"),
+ new RegExp("^counter-sales/"+U+"$"),
+ new RegExp("^counter-sales/medicines$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -98,12 +104,20 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^admin-requests$"),
  new RegExp("^admin-requests/"+U+"/close$"),
  new RegExp("^order-deliveries/"+U+"/send-again$"),
+ new RegExp("^department-supplies/"+U+"/(proposal|decision)$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/(reference|relations)$"),
  new RegExp("^medicine-(reference|relations)/"+U+"/(decision|retire)$"),
  // Opening stock from Excel: the check of a file (writes nothing), sending it in, and the decision of a leader.
  new RegExp("^opening-stock$"),
  new RegExp("^opening-stock/check$"),
  new RegExp("^opening-stock/"+U+"/decision$"),
+ // Counter sale: a new sale, handing it over, cancelling it, and the mark "sold without a prescription" on a medicine.
+ new RegExp("^counter-sales$"),
+ // The search is a body, so that no name or phone of a customer stands in an address or a log.
+ new RegExp("^counter-sales/search$"),
+ new RegExp("^counter-sales/"+U+"/(hand-over|cancel|return)$"),
+ new RegExp("^counter-sales/medicines/[A-Z0-9_.-]{1,80}/mark$"),
+ new RegExp("^counter-sales/marks/"+U+"/decision$"),
 ];
 export const PHARMACY_UPSTREAM_BASE="/api/v1/pharmacy/";
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
@@ -112,13 +126,26 @@ export type PharmacyModuleState="enabled"|"module_not_authorized";
 export function pharmacyModuleState(env:Record<string,string|undefined>):PharmacyModuleState{
  return env.MEDICURIA_M13_ENABLED==="true"&&typeof env.MEDICURIA_M13_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M13_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
 }
+/** A medicine code may hold a dot ("AMOX-2.5"). A part never starts with one and never holds two, so no part can climb in the address. */
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
-  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(x)&&!x.includes(".."));
 }
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
 export function upstreamRoute(route:string){return PHARMACY_UPSTREAM_BASE+route;}
-export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+/** What may stand behind the "?", by route: only the lists of the counter sale take anything, each name once. Everything else is refused. No customer's name or phone is sent this way: the page searches the sales it has read. */
+const QUERY:Record<string,Record<string,RegExp>>={
+ "counter-sales/medicines":{q:/^[^\u0000-\u001f]{1,80}$/,all:/^true$/,codes:/^[A-Z0-9_.-]{1,80}(?:,[A-Z0-9_.-]{1,80}){0,99}$/},
+ "counter-sales":{state:/^(?:WAITING_PAYMENT|PAID_READY|HANDED_OVER|CANCELLED|EXPIRED)$/,day:/^\d{4}-\d{2}-\d{2}$/,page:/^[1-9]\d{0,4}$/},
+};
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route=""){
+ const out=new URLSearchParams();
+ if(search.size===0)return out;
+ const allowed=method==="GET"&&Object.hasOwn(QUERY,route)?QUERY[route]:null;
+ if(!allowed)return null;
+ for(const [name,value] of search){if(!Object.hasOwn(allowed,name)||out.has(name)||!allowed[name].test(value))return null;out.set(name,value);}
+ return out;
+}
 
 /**
  * The most characters one answer may have. The service sends some lists whole, never cut (Db.whole, at most 10,000 rows): the stock with every

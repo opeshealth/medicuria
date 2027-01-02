@@ -123,6 +123,14 @@ final class DepositPgTest {
   assertEquals(0L,d.net("A_DEP"));
   assertTrue(d.deposits.refunds(f.cashierA,null).stream().allMatch(x->x.get("requestedBy")!=null),"the list says who asked");
   assertEquals(List.of("REJECTED","SETTLED"),d.deposits.refunds(f.cashierA,null).stream().map(x->x.get("status").toString()).sorted().toList());
+  // The same two in the sums of a period (one day wider on each side: the hospital's day and the clock may differ).
+  var day=java.time.LocalDate.now(java.time.ZoneOffset.UTC);String from=day.minusDays(1).toString(),to=day.plusDays(1).toString();
+  var sums=(Map<?,?>)((List<?>)f.cashier.refundTotals(f.cashierA,from,to).get("currencies")).getFirst();
+  assertEquals(List.of(2L,3000L,0L,500L),List.of(sums.get("asked"),sums.get("paidBackMinor"),sums.get("waitingMinor"),sums.get("refusedMinor")));
+  assertEquals(List.of(Map.of("reason","Test","amountMinor",3000L)),sums.get("byReason"));
+  assertEquals(2,d.deposits.refunds(f.cashierA,null,from,to).size());assertEquals(0,d.deposits.refunds(f.cashierA,null,day.plusDays(2).toString(),null).size());
+  assertEquals(List.of(),f.cashier.refundTotals(f.cashierA,day.plusDays(2).toString(),day.plusDays(3).toString()).get("currencies"));
+  code("invalid_period",()->f.cashier.refundTotals(f.cashierA,from,null));code("period_too_long",()->f.cashier.refundTotals(f.cashierA,day.minusDays(400).toString(),to));
   assertEquals(0L,((Number)f.cashier.submitShift(f.c(f.cashierA),shift,f.m()).get("expectedCashMinor")).longValue(),"3000 in, 3000 back out of the drawer");
   assertEquals("CLOSED",f.billing.closeAccount(f.c(f.clerk),acct).get("status"),"nothing held any more: the account closes");
   f.balancedLedger();

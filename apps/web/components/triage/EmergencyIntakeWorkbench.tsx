@@ -16,7 +16,7 @@ import {Ambulance,ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,Cale
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
-import {answerLostText} from "../../lib/clinical/server-message";
+import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
 import act from "../shared-pickers/actions.module.css";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {setPatientHandoff} from "../encounters/patient-handoff";
@@ -31,11 +31,11 @@ const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
 /** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. */
 const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT","PRIVATE_VEHICLE","POLICE","OTHER"] as const;
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
-type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:string;at:string};
+type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:string;at:string;onFile?:boolean};
 type FieldError="dob"|"age"|"name";
 /** Why the known patients are not listed: refused, signed out, too many searches, failed, or found without a name to show. */
 type SearchGap="sDenied"|"sSignin"|"sLimited"|"sFailed"|"sUnnamed";
-type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
+type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile"|"deceased";
 const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,AMBULANCE:Ambulance,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft,PRIVATE_VEHICLE:Car,POLICE:Shield,OTHER:MoreHorizontal};
 const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
 const CONCERN_PRESETS:Record<Locale,readonly string[]>={
@@ -79,7 +79,7 @@ const dict={
   dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Masculin",female:"Féminin",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
   dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
-const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
+const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile","deceased"]);
 /**
  * Emergency arrival: opens a case with whatever is known, even without a name. Case and command id stay the same while the input is the same, so a
  * repeat does not open a second case.
@@ -172,9 +172,9 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    let value:Record<string,unknown>|null=null;
    try{value=await res.json();}catch{value=null;}
    if(res.status===200&&value&&value.caseId===ids.caseId&&typeof value.revision==="number"&&Number.isSafeInteger(value.revision)&&typeof value.replay==="boolean"){
-    setDone({patientId,caseId:ids.caseId,revision:value.revision,replay:value.replay,name:hits.find(h=>h.id===patientId)?.label??"",arrival:f.arrival,at:new Date().toISOString()});
+    setDone({patientId,caseId:ids.caseId,revision:value.revision,replay:value.replay,name:hits.find(h=>h.id===patientId)?.label??"",arrival:f.arrival,at:new Date().toISOString(),onFile:true});
     setNotice(value.replay?"replay":"ok");knownIds.current=null;
-   }else setNotice(res.status===401?"e401":res.status===403||res.status===404?"e404":res.status===400||res.status===409||res.status===422?"invalid":"e503");
+   }else setNotice(res.status===401?"e401":res.status===403||res.status===404?"e404":value?.code==="patient_deceased"?"deceased":res.status===400||res.status===409||res.status===422?"invalid":"e503");
   }catch{setNotice("e503");}
   finally{sending.current=false;setBusy(false);}
  };
@@ -291,10 +291,10 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
     {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}
    </div>
   </form>}
-  <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role={isError?"alert":"status"}>{t[notice]}</p>}</div>
+  <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role={isError?"alert":"status"}>{notice==="deceased"?serverMessage("patient_deceased",lang):t[notice]}</p>}</div>
   {done&&<section ref={resultRef} tabIndex={-1} className={`${styles.panel} ${styles.result}`} aria-labelledby="ei-result">
-   <h2 id="ei-result">{t.resultTitle}<span className={styles.badge}>{t.provisional}</span></h2>
-   <p role="status">{t[notice??"ok"]}</p>
+   <h2 id="ei-result">{t.resultTitle}{!done.onFile&&<span className={styles.badge}>{t.provisional}</span>}</h2>
+   <p role="status">{t[notice===null||notice==="deceased"?"ok":notice]}</p>
    <dl className={styles.summary}>
     <div><dt>{t.sumName}</dt><dd>{done.name||t.unknownName}</dd></div>
     <div><dt>{t.sumArrival}</dt><dd>{wayName(done.arrival)}</dd></div>

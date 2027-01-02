@@ -57,6 +57,8 @@ const RIGHTS={
 const ANY_ONE={
  "m24:rules_manage":["hr","human resources or the hospital director, the hospital administrator or the IT administrator","les ressources humaines ou la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique",["m24:rules_manage","m24:rules_approve","m24:staff_approve","m24:department_head_manage","m24:staff_manage","m24:settings_manage"]],
  "m24:settings_manage":["hr","the hospital director, the hospital administrator or the IT administrator","la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique"],
+ // Either side of the installations may change their rules (cell-lifecycle-core FacilitySettings.mayEdit); two people switch one off.
+ "m39:config_manage":["fleet","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m39:config_manage","m39:config_approve"]],
  "m25:dispatch":["operations","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m25:configure"]],
  "authority:grant":["clinical","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["authority:work_by_job"]],
  // The first right of each list also opens other work; the second is the one for the settings alone, made for these three jobs (26 December 2026).
@@ -87,6 +89,7 @@ const ANY_ONE={
  "propose:m23:pm_propose; decide m23:pm_approve (another person)":["operations","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m23:pm_propose","m23:settings_manage"]],
  "decide:m23:pm_propose; decide m23:pm_approve (another person)":["operations","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m23:pm_approve","m23:settings_manage"]],
  // Sign-in settings: an administrator recorded in the sign-in service, or the right for the settings alone.
+ "m33:settings_manage":["operations","the hospital director, the hospital administrator or the IT administrator","la direction de l’hôpital, l’administrateur de l’établissement ou l’administrateur informatique"],
  "m33:read":["operations","the hospital administrator, the hospital director or the IT administrator","l’administrateur de l’établissement, la direction de l’hôpital ou l’administrateur informatique",["m33:account_onboard","m33:settings_manage"]],
 };
 /** Each pair taken apart, "propose:" for its first right and "decide:" for the others: the page tells a person who only approves from one who also proposes. */

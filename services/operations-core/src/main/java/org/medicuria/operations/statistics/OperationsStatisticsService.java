@@ -330,6 +330,8 @@ public class OperationsStatisticsService {
     "Exonérations de paiement approuvées pendant la période (date de la décision)",Unit.COUNT,Counts.EVENTS)
    .indicator("finance.payer_allocated_amount","Amount allocated to payers in the period (date of allocation)",
     "Montant affecté aux tiers payants pendant la période (date d'affectation)",Unit.AMOUNT,Counts.MONEY)
+   .indicator("finance.visits_covered_by_payer","Visits with a share of the bill given to a payer in the period (date of allocation; a share taken back is left out; each visit once)",
+    "Visites dont une part de la facture a été mise à la charge d'un tiers payant pendant la période (date d'affectation ; une part annulée est exclue ; chaque visite une fois)",Unit.COUNT,Counts.VISITS)
    .indicator("finance.credits_approved","Payment credits approved in the period (date of decision)",
     "Crédits de paiement approuvés pendant la période (date de la décision)",Unit.COUNT,Counts.EVENTS)
    .indicator("finance.amount_by_payer_category","Amount invoiced in the period by who bears it, as the invoices stand at the time of reading (payer: SELF_PAY paid by the patient; "+
@@ -394,18 +396,17 @@ public class OperationsStatisticsService {
    "outstanding amounts are given without age bands, and invoices unsettled for more than 30 days are counted under quality)",
    "Montants restant dus par tranche d'ancienneté (le paramètre des tranches d'ancienneté de l'hôpital n'est pas une liste de 1 à 6 nombres entiers de jours croissants, de 1 à 3650 ; "+
    "les montants restant dus sont donnés sans tranche, et les factures non soldées depuis plus de 30 jours sont comptées dans la qualité)",Reason.NEEDS_HOSPITAL_DEFINITION);
-  String owed="SELECT x.currency AS d_currency,"+(bands==null?"NULL":ageBandSql(bands))+" AS d_category,"+
-   "x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor AS amt,x.payer_allocated_minor-x.payer_settled_minor AS payer FROM "+
-   S+"m19_invoices x CROSS JOIN LATERAL (SELECT ((?::timestamptz AT TIME ZONE ?)::date-(x.issued_at AT TIME ZONE ?)::date)::bigint AS age_days) g "+scope+"AND x.status='ISSUED'";
-  List<String> byAge=bands==null?NONE:List.of("category");
-  Timestamp at=Timestamp.from(cutoff);String day=p.zone().getId();
-  amounts(r,"finance.outstanding_patient_amount",grouped(owed,"COALESCE(sum(amt),0)",cur,byAge,at,day,day,a.cell(),a.facility()),digits,active);
-  amounts(r,"finance.outstanding_payer_amount",grouped(owed,"COALESCE(sum(payer),0)",cur,byAge,at,day,day,a.cell(),a.facility()),digits,active);
+  // Billing itself says what patients and their payers still owe (a pharmacy counter sale is no patient's debt).
+  List<MoneyMovements.Owed> owed=money.owedByPatients(a,cutoff,p.zone());
+  amounts(r,"finance.outstanding_patient_amount",owed(owed,bands,MoneyMovements.Owed::patientMinor),digits,active);
+  amounts(r,"finance.outstanding_payer_amount",owed(owed,bands,MoneyMovements.Owed::payerMinor),digits,active);
   amounts(r,"finance.payer_allocated_amount",grouped("SELECT x.currency AS d_currency,x.status AS d_status,x.amount_minor AS amt FROM "+S+"m19_payer_allocations x "+scope+
    "AND x.allocated_at>=? AND x.allocated_at<?","COALESCE(sum(amt),0)",cur,List.of("status"),in),digits,active);
-  r.quality("finance.invoices_unsettled_over_30d","Invoices issued more than 30 days ago and not settled",
-   "Factures émises depuis plus de 30 jours et non soldées",
-   one("SELECT count(*) FROM "+S+"m19_invoices x "+scope+"AND x.status='ISSUED' AND (?::timestamptz AT TIME ZONE ?)::date-(x.issued_at AT TIME ZONE ?)::date>30",a.cell(),a.facility(),at,day,day));
+  // A bill opened without a visit number stands for one visit.
+  counts(r,"finance.visits_covered_by_payer",List.of(new Cell(new TreeMap<>(),money.visitsCoveredByPayers(a,p.start(),p.end()))));
+  r.quality("finance.invoices_unsettled_over_30d","Patients' invoices issued more than 30 days ago and not settled",
+   "Factures de patients émises depuis plus de 30 jours et non soldées",
+   owed.stream().filter(x->x.ageDays()>30).mapToLong(MoneyMovements.Owed::invoices).sum());
   r.quality("finance.charges_posted_not_invoiced_over_7d","Charges posted more than 7 days ago and never invoiced",
    "Frais comptabilisés depuis plus de 7 jours et jamais facturés",
    one("SELECT count(*) FROM "+S+"m19_charges x "+scope+"AND x.status='POSTED' AND x.posted_at<?",a.cell(),a.facility(),Timestamp.from(cutoff.minus(Duration.ofDays(7)))));
@@ -509,12 +510,20 @@ public class OperationsStatisticsService {
   out.add("DAYS_"+from+"_PLUS");
   return out;
  }
- /** SQL for the band of column g.age_days. The limits are whole numbers checked above and the codes are made from them, so nothing typed by a user reaches the text. */
- private static String ageBandSql(List<Integer> limits){
-  List<String> codes=ageBandCodes(limits);
-  StringBuilder sql=new StringBuilder("CASE");
-  for(int i=0;i<limits.size();i++)sql.append(" WHEN g.age_days<=").append(limits.get(i)).append(" THEN '").append(codes.get(i)).append("'");
-  return sql.append(" ELSE '").append(codes.getLast()).append("' END").toString();
+ /** What is owed as report cells: each currency and, when the age bands are well formed, each band of it. */
+ private static List<Cell> owed(List<MoneyMovements.Owed> rows,List<Integer> bands,java.util.function.ToLongFunction<MoneyMovements.Owed> amount){
+  List<String> codes=bands==null?NONE:ageBandCodes(bands);
+  Map<Map<String,String>,Long> by=new LinkedHashMap<>();
+  for(MoneyMovements.Owed o:rows){
+   long n=amount.applyAsLong(o);
+   by.merge(new TreeMap<>(Map.of("currency",o.currency())),n,Long::sum);
+   if(bands==null)continue;
+   int i=0;while(i<bands.size()&&o.ageDays()>bands.get(i))i++;
+   by.merge(new TreeMap<>(Map.of("currency",o.currency(),"category",codes.get(i))),n,Long::sum);
+  }
+  List<Cell> out=new ArrayList<>();
+  by.forEach((b,n)->out.add(new Cell(b,n)));
+  return out;
  }
  /** One row per currency, never a sum across currencies. A facility with no approved currency gets a NOT_APPLICABLE total. */
  private static void amounts(StatResult r,String indicator,List<Cell> cells,Map<String,Integer> digits,List<String> active){

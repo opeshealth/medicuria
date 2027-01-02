@@ -16,7 +16,8 @@ import {UnreadList} from "../app-shell/ListRead";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
+import {uuid} from "../../lib/clinical-bff";
+import {codeFromWords} from "../../lib/signing/codes";
 import {medicationCall} from "../../lib/medication/client";
 import {paperLine,signedOrders} from "../../lib/consultation/prescription-paper.mjs";
 import {paperAllergy,paperMedicines} from "../consultation/prescription-doc";
@@ -149,8 +150,8 @@ function lineBody(l:Line):Record<string,unknown>|null{
  return {sourceType:l.sourceType,discrepancy:l.discrepancy,disposition:l.disposition,...(ref?{formularyEntryId:ref,formularyVersion:Number(l.formularyVersion)}:{reportedText:rep}),...(l.sourceRef.trim()?{sourceRef:l.sourceRef.trim()}:{}),...(l.doseText.trim()?{doseText:l.doseText.trim()}:{}),...(l.lastDoseAt?{lastDoseAt:new Date(l.lastDoseAt).toISOString()}:{}),...(l.discrepancyNote.trim()?{discrepancyNote:l.discrepancyNote.trim()}:{})};
 }
 const priorityTone=(priority:string)=>urgency(priority)<=2?"urgent" as const:undefined;
-function Field({id,label:text,value,onChange,type,lang,required,numeric,wide,hint}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean;hint?:string}){
- return <KitField label={text} lang={lang} required={required} wide={wide} hint={hint}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
+function Field({id,label:text,value,onChange,type,lang,required,numeric,wide,hint,max}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean;hint?:string;max?:number}){
+ return <KitField label={text} lang={lang} required={required} wide={wide} hint={hint}><DateInput id={id} maxLength={max} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 function Select({id,label:text,value,options,onChange,show,lang,required}:{id:string;label:string;value:string;options:string[];onChange:(v:string)=>void;show:(v:string)=>string;lang:Lang;required?:boolean}){
  return <KitField label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></KitField>;
@@ -444,9 +445,9 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {patient&&!reconRead&&<UnreadList reading={busy} failure={reconFail}/>}{reconRead&&recons.length===0&&<StateMessage kind="empty" message={t("noRecons")}/>}</section>
    {recons.map(r=><section key={r.reconciliationId} className={styles.panel}><h2>{label(lang,"st",r.status)} - {t("preparedBy")} <span style={wrap}>{who(r.preparedBy)}</span> · {showTime(r.preparedAt)}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("source")}</th><th>{t("medication")}</th><th>{t("doseText")}</th><th>{t("lastDose")}</th><th>{t("discrepancy")}</th><th>{t("disposition")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{label(lang,"src",l.sourceType)}</td><td style={wrap}>{l.reportedText??t("formularyEntry")}</td><td style={wrap}>{l.doseText??"-"}</td><td>{l.lastDoseAt?showTime(l.lastDoseAt):"-"}</td><td style={wrap}>{l.discrepancy?l.discrepancyNote:t("no")}</td><td>{label(lang,"dis",l.disposition)}</td></tr>)}</tbody></table></div>
-    {r.status==="SUBMITTED"&&<div className="form-stack"><FormSection legend={t("decision")}><Field id={"md-rej-"+r.reconciliationId} label={t("reasonCode")} value={rejectReason} onChange={setRejectReason} lang={lang}/></FormSection><div className={styles.actions}>
+    {r.status==="SUBMITTED"&&<div className="form-stack"><FormSection legend={t("decision")}><Field id={"md-rej-"+r.reconciliationId} max={64} label={t("reasonCode")} value={rejectReason} onChange={setRejectReason} lang={lang}/></FormSection><div className={styles.actions}>
      <button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("confirm-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"CONFIRM"})){setStatus(t("saved"));await loadRecons();}})}><Check aria-hidden="true"/>{t("confirm")}</button>
-     <button className={actions.secondary} type="button" disabled={busy||!reasonPattern.test(rejectReason.trim())} onClick={()=>void run(async()=>{if(await send("reject-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"REJECT",reasonCode:rejectReason.trim()})){setStatus(t("saved"));await loadRecons();}})}><X aria-hidden="true"/>{t("reject")}</button></div></div>}
+     <button className={actions.secondary} type="button" disabled={busy||!codeFromWords(rejectReason)} onClick={()=>void run(async()=>{if(await send("reject-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"REJECT",reasonCode:codeFromWords(rejectReason)})){setStatus(t("saved"));await loadRecons();}})}><X aria-hidden="true"/>{t("reject")}</button></div></div>}
    </section>)}
    <section className={styles.panel} aria-labelledby="md-lines"><h2 id="md-lines">{t("lines")}</h2>
     <form className="form-stack" noValidate inert={!seeded} onSubmit={e=>{e.preventDefault();void run(async()=>{const body=lines.map(lineBody);if(!uuid.test(patient.trim())||!uuid.test(encounter.trim())||body.some(b=>!b))return setError(t("invalid"));if(await send("prepare","prepare/"+patient.trim(),{encounterId:encounter.trim(),lines:body})){setStatus(t("saved"));setLines([blankLine()]);await loadRecons();}});}}><RequiredNote lang={lang}/>
@@ -516,7 +517,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <p className={styles.muted}>{t("ruleVersion")}: {latest.rulePackageVersion}</p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
    <InteractionPanel orderId={detail.orderId} orderVersion={detail.version} lang={lang} mode="prescribe" onChoice={setIxChoice} onScreen={setIxScreen}/>
-   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>void loadDetail(detail.orderId,true)}/>}
+   {detail.status!=="AUTHORIZED"&&<AllergyReading id="md-al" patientId={detail.patientId} lang={lang} matches={detail.allergyMatches} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>void loadDetail(detail.orderId,true)}/>}
    {detail.status!=="AUTHORIZED"&&<AllergyMatchNotice id="md-match" matches={detail.allergyMatches??[]} lang={lang} required={detail.allergyMatchReasonRequired===true} reason={matchReason} onReason={text=>setMatchWhy({order:detail.orderId,text})}/>}
    {unknown.length>0&&detail.status!=="AUTHORIZED"&&(detail.unknownInputsAllowed
     ?<CheckField id="md-unknown" lang={lang} label={unknownTick(unknown,lang==="fr")} checked={unknownTicked} onChange={v=>setUnknownFor(v?unknownKey:"")}/>
@@ -578,8 +579,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {screen==="M08-S06"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-hold"><h2 id="md-hold" style={wrap}>{detail.fhir.medicationReference.display}</h2>{orderSummary}
    <h3>{t("pendingDispensing")}</h3>{detail.fulfilment.filter(f=>!f.decision).length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>!f.decision))}
    <h3>{t("releasedDoses")}</h3>{detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER").length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER"))}
-   <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><FacilityDateTimeInput id="md-eff" lang={lang} required label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
-   <div className={styles.actions}><button className="button" type="button" disabled={busy||!reasonPattern.test(reasonCode.trim())||!effectiveAt} onClick={()=>{const iso=facilityInputToIso(effectiveAt);if(!iso){setError(t("invalid"));return;}setPendingTransition({orderId:detail.orderId,version:detail.version,action,reasonCode:reasonCode.trim(),effectiveIso:iso,medication:detail.fhir.medicationReference.display,patientName:name(detail.patientId)});}}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
+   <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" max={64} lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><FacilityDateTimeInput id="md-eff" lang={lang} required label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
+   <div className={styles.actions}><button className="button" type="button" disabled={busy||!codeFromWords(reasonCode)||!effectiveAt} onClick={()=>{const iso=facilityInputToIso(effectiveAt);if(!iso){setError(t("invalid"));return;}setPendingTransition({orderId:detail.orderId,version:detail.version,action,reasonCode:codeFromWords(reasonCode),effectiveIso:iso,medication:detail.fhir.medicationReference.display,patientName:name(detail.patientId)});}}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
   <ConfirmDialog
    open={Boolean(pendingTransition)}
    lang={lang}

@@ -11,7 +11,9 @@ const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","s
  // First delivery (one live ticket per patient): a patient being seen cannot be moved, and a triage case already seen is not queued again.
  "in_consultation","already_consulted",
  // V1238: a colleague's consultation is taken over first; it is not finished or removed under them.
- "started_by_colleague"];
+ "started_by_colleague",
+ // A patient marked as deceased joins no queue.
+ "patient_deceased"];
 /** The one list scope a screen may ask for: the consultations the caller started and has not finished (the chart restores itself from it). */
 const OWN_SCOPE="scope=mine-in-consultation";
 /** A list holds up to 100 tickets of one to three kilobytes each (names, reason, pause). A lower limit would refuse the whole list of a busy point. */

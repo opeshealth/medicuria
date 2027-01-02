@@ -121,7 +121,7 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
   {failed==="failed"&&<Btn icon={Users} label={tr("Try again","Réessayer")} onClick={()=>setTick(x=>x+1)}/>}</Card>;
  if(!ready)return <Card title={title} id="st-list"><Busy/></Card>;
  const tabs=[{key:ALL,label:tr("All","Tous"),count:kept.length,icon:Users},...[...depts!].sort((a,b)=>label(a).localeCompare(label(b),lang)).map(d=>({key:slugs.get(d.code)!,label:label(d),count:kept.filter(p=>p.dept===d.code).length,icon:departmentIcon(d)}))];
- return <Card title={title} id="st-list">
+ return <Card title={title} id="st-list" extra={mayRead("hrStaff")&&<PrintListLink list="employee-list" className="button-secondary b" query={active===ALL?undefined:{department:active}}/>}>
   <div ref={row}><TabList tabs={tabs} active={active} label={tr("Departments","Services")} idPrefix="st-dept" className={css.deptTabs} onChange={k=>{setPage(0);onChoose(k===ALL?null:k);}}/></div>
   <TabPanel idPrefix="st-dept" tabKey={active} active>
    <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" maxLength={80} value={q} placeholder={tr("Search this list","Chercher")} aria-label={tr("Search the workers","Chercher dans le personnel")} onChange={e=>{setQ(e.target.value);setPage(0);}}/></label>
@@ -135,7 +135,6 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
     :<Empty>{words||status?tr("Nobody matches.","Personne ne correspond."):active===ALL?tr("No staff recorded yet. Human Resources adds them.","Aucun personnel enregistré pour l’instant. Les Ressources humaines l’ajoutent."):tr("Nobody works in this department yet.","Personne ne travaille encore dans ce service.")}</Empty>}
    {pages>1&&<div className="cx-pages"><Btn icon={ChevronLeft} label={tr("Previous","Précédent")} disabled={at===0} onClick={()=>setPage(at-1)}/><span role="status">{at+1} / {pages}</span><Btn icon={ChevronRight} label={tr("Next","Suivant")} disabled={at+1>=pages} onClick={()=>setPage(at+1)}/></div>}
    <ListTools><Btn icon={Download} label={tr("Export","Exporter")} disabled={!found.length} onClick={()=>exportCsv("staff"+(active===ALL?"":"-"+active),[[tr("Staff ID","Matricule"),...cols.slice(0,phones?4:3),tr("State","État")],
-     ...found.map(p=>[p.staffId,p.name,jobTitle(p.job,lang),nameOf(p),...(phones?[phones.get(p.id)??""]:[]),statusWord(p.status)])])}/>
-    {mayRead("hrStaff")&&<PrintListLink list="employee-list" className="button-secondary b" query={active===ALL?undefined:{department:active}}/>}</ListTools>
+     ...found.map(p=>[p.staffId,p.name,jobTitle(p.job,lang),nameOf(p),...(phones?[phones.get(p.id)??""]:[]),statusWord(p.status)])])}/></ListTools>
   </TabPanel></Card>;
 }

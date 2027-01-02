@@ -4,6 +4,7 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.DecisionJobs;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,13 @@ public final class FacilitySettings {
   Map<String,List<SettingSpec>> m=new LinkedHashMap<>();
   // M19 statistics: read by OperationsStatisticsService. The payer mapping ships empty, so the figure stays "needs hospital definition" until set.
   m.put("M19",List.of(
+   SettingSpec.text(DecisionJobs.PRICES,"Jobs that approve prices and the billing setup","Postes qui approuvent les prix et les réglages de facturation",DecisionJobs.SHIPPED,170,DecisionJobs.PRICES_FORM),
+   SettingSpec.text(DecisionJobs.SHIFT,"Jobs that close the shift of another cashier","Postes qui clôturent la caisse d’un autre caissier",DecisionJobs.SHIPPED,170,DecisionJobs.SHIFT_FORM),
+   // Who takes the large decisions: the hospital picks the jobs (DecisionJobs, V1940).
+   SettingSpec.text(DecisionJobs.MONEY_BACK,"Jobs that decide refunds, cancelled invoices, corrections and supplier bills","Postes qui décident des remboursements, annulations de factures, corrections et factures fournisseurs",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.DISCOUNT,"Jobs that decide discounts","Postes qui décident des remises",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.CREDIT,"Jobs that decide credit and exemptions","Postes qui décident des crédits et des exonérations",DecisionJobs.SHIPPED,170,DecisionJobs.MONEY_FORM),
+   SettingSpec.text(DecisionJobs.TRANSFER,"Jobs that check transfers and mobile payments","Postes qui contrôlent les virements et paiements mobiles",DecisionJobs.SHIPPED,170,DecisionJobs.TRANSFER_FORM),
    // Director "Main fees" (hospital settings, drawing 12-director): the price-list charge code shown on each drawn fee row. Ship empty: the row
    // says "Not set" until the hospital names its own code (letters, digits and _; a charge code's - . : are compared as _). The first code is used.
    SettingSpec.codes("director_fee_general_consultation","Price-list charge code shown as the general consultation fee","Code tarifaire affiché comme tarif de la consultation générale",40,Set.of()),
@@ -61,6 +69,9 @@ public final class FacilitySettings {
    // A service that could not be priced stays UNPRICED on the cashier's list with its reason; it is tried again after this many minutes.
    SettingSpec.number("charge_capture_unpriced_retry_minutes","Minutes before a service that could not be priced is tried again",
     "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",5,0,1440),
+   // The stores journal of a month reaches the ledger by itself (StoresJournalImportWorker, V1996); 0 = only when finance presses the import.
+   SettingSpec.number("stores_journal_import_minutes","Minutes between two automatic imports of the stores journals into the accounts (0 = off)",
+    "Minutes entre deux reprises automatiques des journaux de stock dans la comptabilité (0 = arrêt)",15,0,1440),
    // Cash and bank (director overview, drawing 12-director; BillingService.cashAndBank): ledger account classes counted as cash and bank.
    // SYSCOHADA default: class 52 (banks) and 57 (cash). A hospital on another chart lists its own account prefixes.
    SettingSpec.codes("cash_bank_account_prefixes","Ledger account prefixes counted as cash and bank",
@@ -113,6 +124,15 @@ public final class FacilitySettings {
     "Postes pouvant porter les espèces à la banque et déplacer l'argent entre comptes (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","CASHIER,FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
    SettingSpec.text("month_lock_by","Jobs that may lock a month of the books and ask to open it again (CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
     "Postes pouvant verrouiller un mois comptable et demander sa réouverture (CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","FINANCE_MANAGER",40,"(CASHIER|FINANCE_MANAGER|DIRECTOR)(,(CASHIER|FINANCE_MANAGER|DIRECTOR)){0,2}"),
+   // Pharmacy counter sales: customers who are not patients (billing.CounterSaleService). All but who may cancel are checked by the database too (V1900).
+   SettingSpec.number("counter_sales_accepted","The pharmacy may send counter sales, to customers who are not patients, to the cashier",
+    "La pharmacie peut envoyer à la caisse des ventes au comptoir, à des clients qui ne sont pas des patients",1,0,1),
+   SettingSpec.number("counter_sale_discounts_allowed","A discount may be given on a counter sale",
+    "Une remise peut être accordée sur une vente au comptoir",0,0,1),
+   SettingSpec.number("counter_sale_cancel_second_person","The cancellation of an unpaid counter sale is asked by one person and decided by another (if not, one person cancels it)",
+    "L'annulation d'une vente au comptoir impayée est demandée par une personne et décidée par une autre (sinon, une seule personne l'annule)",0,0,1),
+   SettingSpec.text("counter_sale_cancel_by","Who may cancel an unpaid counter sale bill (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, separated by commas)",
+    "Qui peut annuler la facture impayée d'une vente au comptoir (COUNTER_SALE, CASHIER, FINANCE_MANAGER, DIRECTOR, séparés par des virgules)","COUNTER_SALE",50,"(COUNTER_SALE|CASHIER|FINANCE_MANAGER|DIRECTOR)(,(COUNTER_SALE|CASHIER|FINANCE_MANAGER|DIRECTOR)){0,3}"),
    // Shipped 1. Both protect money, so each is itself changed by two people (TWO_PERSON_KEYS); the rule in force is stamped on the row and checked by the database (V1880).
    SettingSpec.number("supplier_bill_payer_separate","A supplier bill is paid by another person than those who recorded, signed or approved it (if not, the same person may)",
     "Une facture de fournisseur est payée par une autre personne que celles qui l'ont saisie, signée ou approuvée (sinon, la même personne peut le faire)",1,0,1),
@@ -306,6 +326,8 @@ public final class FacilitySettings {
     "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
     "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
+   // Who takes the large decisions: the hospital picks the jobs (DecisionJobs, V1940).
+   SettingSpec.text(DecisionJobs.PURCHASE,"Jobs that approve purchase requests","Postes qui approuvent les demandes d’achat",DecisionJobs.SHIPPED,170,DecisionJobs.PURCHASE_FORM),
    // Who may raise a purchase requisition: the hospital picks the jobs (StockApprovers).
    SettingSpec.text("stock_requisition_jobs","Jobs that may raise a purchase requisition (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, separated by commas)",
     "Postes pouvant établir une demande d'achat (STORES_MANAGER, PROCUREMENT_OFFICER, PHARMACY_TECHNICIAN, séparés par des virgules)",
@@ -327,6 +349,9 @@ public final class FacilitySettings {
     "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre"),
    // Three-way match tolerance (drawn stock office: order, goods received and invoice must agree within this percent).
    SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50),
+   // Refused goods can be delivered again on the same order (V1953; PostgreSQL reads it too). They are never paid: one invoice, matched with what was accepted.
+   SettingSpec.number("replacement_of_rejected_goods_allowed","Refused goods may be delivered again on the same order (if not, every delivered piece counts, refused or not)",
+    "Les marchandises refusées peuvent être livrées de nouveau sur la même commande (sinon, chaque pièce livrée compte, refusée ou non)",1,0,1),
    // Supplier delivery performance (drawn stock office reports): a delivery counts as on time when its first goods receipt is no later than
    // the due delivery date recorded on the order plus this many days of grace.
    // Supplier contract state (drawn Contract filter, 2026-12-19): a valid contract ending within this many days is "ending soon".
@@ -359,6 +384,8 @@ public final class FacilitySettings {
    SettingSpec.number("two_signatures_above_minor","Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
     "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",0,0,1_000_000_000_000L)));
   m.put("M22",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.STOCK_REQUEST,"Jobs that approve stock requests","Postes qui approuvent les demandes de stock",DecisionJobs.SHIPPED,170,DecisionJobs.STOCK_REQUEST_FORM),
    // Who may decide in the stores and who closes the month: the hospital picks among its leaders (StockApprovers).
    SettingSpec.text("stock_decision_approvers","Leaders who may decide on stock: adjustments, counts, donations, loans, returned goods, disposals, recalls and goods held on arrival (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, separated by commas)",
     "Responsables pouvant décider du stock : ajustements, inventaires, dons, prêts, retours, destructions, rappels et marchandises retenues à l'arrivée (STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR, séparés par des virgules)",
@@ -415,6 +442,18 @@ public final class FacilitySettings {
      "Une dose administrée peut faire passer le stock du service sous zéro (sinon, le stock s'arrête à zéro) ; l'article est marqué à compter dans les deux cas",1,0,1),
     SettingSpec.text("ward_stock_units","Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT, comma separated; empty = by name)",
      "Service qui tient le stock d'une unité de soins, quand leurs noms diffèrent (UNITE=SERVICE, séparés par des virgules ; vide = selon le nom)","",6600,DepartmentStockService.WARD_UNITS_FORM),
+    // A part written on a work order asks the stores for it (V1955); the department the stores give it to is one code, the first entry.
+    SettingSpec.number(StockRequestService.PART_ASKS,"A part written on a repair makes a request to the stores (if not, the stores are not told)",
+     "Une pièce inscrite sur une réparation crée une demande au magasin (sinon, le magasin n'est pas informé)",1,0,1),
+    SettingSpec.codes(StockRequestService.PART_UNIT,"Department that receives the parts of repairs from the stores (one code)","Service qui reçoit du magasin les pièces des réparations (un code)",32,Set.of(),
+     "MAINTENANCE","Maintenance","Maintenance"),
+    // A medicine a department receives or sends back is told to the pharmacy (2 January 2027; pharmacy V1588).
+    SettingSpec.number(MedicineSupplyRelay.TELL,"A medicine a department receives lowers the stock of the pharmacy, and one it sends back raises it (if not, the pharmacy is not told)",
+     "Un médicament reçu par un service diminue le stock de la pharmacie, et un médicament renvoyé l'augmente (sinon, la pharmacie n'est pas informée)",1,0,1),
+    SettingSpec.number(MedicineSupplyRelay.TO_QUARANTINE,"A medicine a department sends back goes to the quarantine place of the pharmacy (if not, it waits until a pharmacist counts it)",
+     "Un médicament renvoyé par un service va en quarantaine à la pharmacie (sinon, il attend qu'un pharmacien le compte)",1,0,1),
+    SettingSpec.codes(MedicineSupplyRelay.PHARMACY_UNITS,"Departments that are the pharmacy itself: what they receive from the stores never lowers the stock of the pharmacy",
+     "Services qui sont la pharmacie elle-même : ce qu'ils reçoivent du magasin ne diminue jamais le stock de la pharmacie",32,Set.of(),"PHARMACY","Pharmacy","Pharmacie"),
     // Opening stock from Excel (owner, 28 December 2026; V1870 reads the first two in PostgreSQL).
     SettingSpec.number(OpeningStockService.SECOND_PERSON,"An opening stock file is applied by another person than the one who sent it in (if not, the same person may)",
      "Un fichier de stock d'ouverture est appliqué par une autre personne que celle qui l'a envoyé (sinon, la même personne le peut)",1,0,1),
@@ -425,6 +464,8 @@ public final class FacilitySettings {
     SettingSpec.number(OpeningStockService.MAX_KB,"Largest opening stock file, in kilobytes","Taille maximale d'un fichier de stock d'ouverture, en kilo-octets",2048,64,8192),
     SettingSpec.number(OpeningStockService.EXPIRED_ALLOWED,"An opening stock file may hold batches that have already expired (if not, such a line is refused)",
      "Un fichier de stock d'ouverture peut contenir des lots déjà périmés (sinon, une telle ligne est refusée)",0,0,1),
+    SettingSpec.number(OpeningStockService.SAME_LINE_ONCE,"An opening stock file may not load again an item, batch and location that an earlier file loaded (if not, the quantity is added)",
+     "Un fichier de stock d'ouverture ne peut pas charger de nouveau un article, un lot et un emplacement déjà chargés par un fichier précédent (sinon, la quantité s'ajoute)",1,0,1),
     SettingSpec.number(OpeningStockService.NEW_LOCATION,"An opening stock file may name a location the stores do not know yet (if not, such a line is refused)",
      "Un fichier de stock d'ouverture peut nommer un emplacement que le magasin ne connaît pas encore (sinon, une telle ligne est refusée)",0,0,1),
     SettingSpec.text(OpeningStockService.CURRENCY,"Currency of the unit costs in an opening stock file (three capital letters)",
@@ -493,6 +534,8 @@ public final class FacilitySettings {
     SettingSpec.number("recall_close_releases_stock","Closing a recall puts the stock still held back into use (if not, it must first be destroyed or returned to the supplier)",
      "La clôture d'un rappel remet en service le stock encore bloqué (sinon, il doit d'abord être détruit ou retourné au fournisseur)",0,0,1)));
   m.put("M23",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.MAINTENANCE_PLAN,"Jobs that approve maintenance plans","Postes qui approuvent les plans de maintenance",DecisionJobs.SHIPPED,170,DecisionJobs.MAINTENANCE_PLAN_FORM),
    // Who confirms the inspection of a repair (V1399, RecordsOfficeProof). Off: the person who holds the right to the step.
    SettingSpec.number("repair_proof_by_records_office","The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (if not, the person who does the step does)","Le bureau des documents confirme l'inspection avant la fin ou la vérification d'une réparation ou la remise en service (sinon, la personne qui fait l'étape le fait)",0,0,1),
    // Who confirms the first inspection of new equipment (V1640, RecordsOfficeProof). Off: the technician, by the reference of the tests.
@@ -523,6 +566,8 @@ public final class FacilitySettings {
    SettingSpec.number("repair_check_needs_second_person","A repair is verified by another person than the one who did or opened it (if not, the same person may)",
     "Une réparation est vérifiée par une autre personne que celle qui l'a faite ou ouverte (sinon, la même personne peut le faire)",1,0,1)));
   m.put("M25",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.TRANSPORT_EXCEPTION,"Jobs that settle a problem during a trip","Postes qui règlent un problème pendant un trajet",DecisionJobs.SHIPPED,170,DecisionJobs.TRANSPORT_EXCEPTION_FORM),
    SettingSpec.number("trip_cost_needs_second_person","The cost of a trip is approved by another person than the one who recorded it (if not, the same person may)",
     "Le coût d'un trajet est approuvé par une autre personne que celle qui l'a enregistré (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("position_stale_minutes","Minutes before a vehicle position is shown as stale","Minutes avant qu'une position soit signalée périmée",15,1,1440),
@@ -554,6 +599,8 @@ public final class FacilitySettings {
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
   m.put("M14",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.EMERGENCY_EXCEPTION,"Jobs that confirm an emergency exception in theatre","Postes qui confirment une exception d’urgence au bloc",DecisionJobs.SHIPPED,170,DecisionJobs.EMERGENCY_EXCEPTION_FORM),
    SettingSpec.codes("cssd_programmes","Steriliser programmes offered when a cycle is started","Programmes de stérilisateur proposés au lancement d'un cycle",40,Set.of(),
     "PREVAC_134","Prevacuum 134 °C","Prévide 134 °C","PREVAC_121","Prevacuum 121 °C (heat-sensitive)","Prévide 121 °C (thermosensible)",
     "GRAVITY_121","Gravity 121 °C","Gravité 121 °C"),
@@ -567,6 +614,9 @@ public final class FacilitySettings {
    // Ships 1, as the service always asked (V538). 0: a hospital with one person in sterilisation can finish its loads (V1673).
    SettingSpec.number("cssd_release_needs_second_person","A steriliser load is released by another person than the one who started the cycle",
     "Une charge de stérilisateur est libérée par une autre personne que celle qui a lancé le cycle",1,0,1),
+   // Ships 1 (safety default): after a failed biological test nothing starts and nothing is released until a test passes (V1991).
+   SettingSpec.number("cssd_failed_biological_test_stops_steriliser","A steriliser whose last biological test failed starts no cycle and releases no load until a test passes",
+    "Un stérilisateur dont le dernier test biologique a échoué ne lance aucun cycle et ne libère aucune charge avant un test réussi",1,0,1),
    // Ships 1, as the service always asked (V084). 0: with one nurse on duty, the person who hands over also receives, and the audit log says so (V1780).
    SettingSpec.number("recovery_handover_needs_second_person","The patient is received from recovery by another person than the one who hands over (if not, the same person may)",
     "Le patient est reçu à la sortie du réveil par une autre personne que celle qui le transmet (sinon, la même personne peut le faire)",1,0,1),
@@ -614,6 +664,8 @@ public final class FacilitySettings {
   // Blood donor eligibility (BloodDonorStore, V621). Defaults: WHO Blood donor selection guidelines (2012): age 18-65, haemoglobin at least
   // 130 g/L for men and 120 g/L for women. The limits applied are stamped on the donor row and checked again by the database.
   m.put("M15",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.BLOOD_POLICY,"Jobs that approve the blood bank rules","Postes qui approuvent les règles de la banque de sang",DecisionJobs.SHIPPED,170,DecisionJobs.BLOOD_POLICY_FORM),
    SettingSpec.number("donor_min_age_years","Youngest age at which a blood donor may give","Âge minimal pour donner du sang",18,16,25),
    SettingSpec.number("donor_max_age_years","Oldest age at which a blood donor may give","Âge maximal pour donner du sang",65,50,75),
    SettingSpec.number("donor_min_haemoglobin_male_g_l","Lowest haemoglobin (g/L) for a male donor","Hémoglobine minimale (g/L) d'un donneur",130,110,150),
@@ -674,10 +726,14 @@ public final class FacilitySettings {
    // Who authorises the release of a body (MortuaryRegisterStore, V1760): 1 = another person than who asked for it or checked its documents (default), 0 = the same person may.
    // Switching it off takes a reason and a second person (safeValue, V1666).
    SettingSpec.number("body_release_needs_second_person","The release of a body is authorised by another person than the one who asked for it or checked the documents (if not, the same person may)","La sortie d’un corps est autorisée par une autre personne que celle qui l’a demandée ou qui a contrôlé les documents (sinon, la même personne peut le faire)",1,0,1),
+   // The clearance of a police case (MortuaryRegisterStore, V1995): 1 = needed to ask for, authorise and hand over (default), 0 = optional. Switching off takes two people (NAMED_SAFE).
+   SettingSpec.number("police_clearance_before_release","A body of a police case leaves only with the police or court clearance written on its release","Le corps d’une affaire de police ne sort qu’avec l’autorisation de la police ou du tribunal écrite sur la sortie",1,0,1),
    // Who authorises a release when nobody holds the right to (MortuaryRegisterStore, V1650). body_release_needs_second_person binds the director too.
    SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait",1,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
   m.put("M31",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.DOCUMENT,"Jobs that approve documents and signing keys","Postes qui approuvent les documents et les clés de signature",DecisionJobs.SHIPPED,170,DecisionJobs.DOCUMENT_FORM),
    // One look for every printed paper (registers/facility-settings.d/printing.json); read by all staff through print-branding.
    SettingSpec.choice("print_paper_documents","Paper for letters, results and other documents","Papier des lettres, résultats et autres documents","A4","A4","A5"),
    SettingSpec.choice("print_paper_reports","Paper for reports","Papier des rapports","A4","A4","A5"),
@@ -736,6 +792,8 @@ public final class FacilitySettings {
   // The hospital itself: who confirms a change of its configuration or its profile (M29ConfigurationStore, FacilityProfileChanges), and who is told about a
   // major incident (EmergencyStatus). The defaults are the shortest path; nobody approves their own change, whatever is set.
   m.put("M29",List.of(
+   // Who takes the decisions: the hospital picks the jobs (DecisionJobs, V1941).
+   SettingSpec.text(DecisionJobs.MESSAGE_ROUTE,"Jobs that approve where messages go","Postes qui approuvent la destination des messages",DecisionJobs.SHIPPED,170,DecisionJobs.MESSAGE_ROUTE_FORM),
    // Shipped 1 (V1666). The key is itself such a setting, so switching this rule off also takes two people.
    SettingSpec.number("switch_off_needs_second_person","Switching off a rule that asks for a second person takes a reason and a second person (if not, one person may)",
     "Désactiver une règle qui demande une deuxième personne exige un motif et une deuxième personne (sinon, une seule personne peut le faire)",1,0,1),
@@ -980,7 +1038,10 @@ public final class FacilitySettings {
   // Rules whose name does not say it, and the address where staff fetch the app they type their PIN into: any change of that address takes two people (V1666).
   "M21/supplier_payment_separate_people","M22/request_receipt_by_other_required","M29/staff_app_download",
   // An amount: a higher one, or 0, lets one person approve more, so every change waits (V1666).
-  "M21/two_signatures_above_minor");
+  "M21/two_signatures_above_minor",
+  // Who takes a decision (V1940).
+  "M19/money_back_decision_jobs","M19/discount_decision_jobs","M19/credit_decision_jobs","M19/transfer_check_jobs","M21/purchase_decision_jobs",
+  "M19/price_and_setup_decision_jobs","M19/shift_approval_jobs","M22/stock_request_decision_jobs","M23/maintenance_plan_decision_jobs","M14/emergency_exception_decision_jobs","M15/blood_policy_decision_jobs","M31/document_approval_jobs","M29/message_route_decision_jobs","M25/transport_exception_decision_jobs");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");
@@ -995,6 +1056,8 @@ public final class FacilitySettings {
   Map.entry("invoice_cancellation_needs_request",1L),
   Map.entry("supplier_change_confirmation",1L),
   Map.entry("stores_journal_requires_signed_period",1L),
+  Map.entry("cssd_failed_biological_test_stops_steriliser",1L),
+  Map.entry("police_clearance_before_release",1L),
   Map.entry("theatre_exception_before_confirmation",0L),
   Map.entry("recall_close_releases_stock",0L),
   Map.entry("cashier_collects_own_posted_charges",0L),
@@ -1098,6 +1161,8 @@ public final class FacilitySettings {
     long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
     if(version!=((Number)p.get("base_version")).longValue())throw new WorkflowViolation("stale_version");
     String encoded=(String)p.get("value");
+    DecisionJobs.refuseWithoutHolder(jdbc,a,key,encoded);
+    DecisionJobs.refuseOwnGain(jdbc,a,key,now.isEmpty()?null:(String)now.getFirst().get("value"),encoded);
     if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
       a.cell(),a.facility(),module,key,encoded,a.actor());
     else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
@@ -1120,6 +1185,7 @@ public final class FacilitySettings {
   final Object value;
   try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
   String encoded=json.writeValueAsString(value);
+  store.scoped(a,()->{DecisionJobs.refuseWithoutHolder(jdbc,a,key,encoded);return Boolean.TRUE;});
   if(twoPerson(module,key)||store.scoped(a,()->secondPersonOn(a,module)||switchesOff(a,module,key,value,c.commandId())))return propose(a,module,key,c,encoded,reason);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);

@@ -34,7 +34,7 @@ export function IssuedStaffCard({staffId,own,employment,contacts,credentials}:{s
   <Row>{!own&&employment.status==="ACTIVE"&&<Btn label={t("Issue the staff card","Délivrer la carte professionnelle")} icon={IdCard} onClick={issue}/>}
    {issued?.status==="ACTIVE"&&issued.token&&<InFrontDisclosure label={t("See and print the card","Voir et imprimer la carte")} icon={Printer} title={t("Staff identity card","Carte professionnelle")}
     description={`${employment.givenName} ${employment.familyName}`} size="wide" lang={lang} initialFocus="close">
-    <div ref={faces}><StaffIdCardFaces lang={lang} employment={employment} profile={contacts} credentials={credentials} issued={issued}/></div>
+    <div ref={faces}><StaffIdCardFaces lang={lang} employment={employment} profile={contacts} credentials={credentials} issued={issued} photoOf={staffId}/></div>
     <Btn kind="p" label={t("Print card","Imprimer la carte")} icon={Printer} onClick={()=>printStaffCard(faces.current,employment.staffId??employment.staffNumber,lang)}/>
    </InFrontDisclosure>}</Row></>;
 }

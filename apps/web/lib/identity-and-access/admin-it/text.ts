@@ -11,7 +11,7 @@ type Words={
  helpSub:string;commonTasks:string;
  loading:string;offline:string;offlineNote:string;signedOut:string;signedOutNote:string;denied:string;deniedNote:string;failed:string;failedNote:string;retry:string;backToWork:string;
  notConnected:string;notConnectedWhy:string;notConnectedStep:string;notConnectedList:string;notConnectedCreate:string;notRead:string;someNotRead:(n:number)=>string;notYours:string;notYoursLine:(items:string)=>string;
- fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;createNote:string;noted:string;correctNote:string;whoTakes:(who:string,steps:string)=>string;listsLoading:string;saved:string;refused:string;done:string;
+ fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;noteAbout:(step:string)=>string;createNote:string;noted:string;correctNote:string;whoTakes:(who:string,steps:string)=>string;listsLoading:string;saved:string;refused:string;done:string;
  required:string;optional:string;chooseOne:string;sending:string;
  showing:(a:number,b:number)=>string;records:(n:number)=>string;
  paperList:string;
@@ -37,8 +37,8 @@ const EN:Words={
  notConnected:"Not connected",notConnectedWhy:"Why: ",notConnectedStep:"Not connected: this step is not sent to a service yet, so it cannot be saved here.",
  notConnectedList:"Not connected: no list is read for this page yet, so none is shown.",notConnectedCreate:"Not connected: nothing is saved from this form yet.",
  notRead:"Not read",notYours:"Not part of your job",notYoursLine:items=>"Not part of your job, so not counted: "+items+".",someNotRead:n=>n===1?"1 list could not be read, so it is not counted.":n+" lists could not be read, so they are not counted.",
- fillIn:"Fill in: ",recordOnly:"Record only — not carried out by the system",recordOnlyWhy:"Record only — not carried out by the system. This step is written in the record’s history with who, when and why; the system does not perform it. Carry it out by the hospital’s own procedure.",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
- createNote:"Record only: this form writes a note in this list. Nothing is created in the hospital.",noted:"Note written. Nothing else was changed.",
+ fillIn:"Fill in: ",recordOnly:"Write a note",recordOnlyWhy:"This writes a note in the record’s history, with who, when and why. The system does nothing else: nothing is approved, refused, sent or changed.",noteAbout:step=>"The note is about: "+step+".",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
+ createNote:"This form writes a note in this list. Nothing is created in the hospital.",noted:"Note written. Nothing else was changed.",
  correctNote:"This adds a line to the history. The details shown stay as they are. Fill in only what was wrong.",
  whoTakes:(who,steps)=>"Next step for "+who+": "+steps+".",listsLoading:"Reading the lists of this form…",
  saved:"Saved",refused:"The action was refused. Check the details, then try again.",done:"Done.",
@@ -68,8 +68,8 @@ const FR:Words={
  notConnected:"Non connecté",notConnectedWhy:"Pourquoi : ",notConnectedStep:"Non connecté : cette étape n’est pas encore envoyée à un service, elle ne peut donc pas être enregistrée ici.",
  notConnectedList:"Non connecté : aucune liste n’est encore lue pour cette page, donc aucune n’est affichée.",notConnectedCreate:"Non connecté : rien n’est enregistré à partir de ce formulaire pour le moment.",
  notRead:"Non lu",notYours:"Hors de votre poste",notYoursLine:items=>"Hors de votre poste, donc non compté : "+items+".",someNotRead:n=>n===1?"1 liste n’a pas pu être lue ; elle n’est pas comptée.":n+" listes n’ont pas pu être lues ; elles ne sont pas comptées.",
- fillIn:"Renseignez : ",recordOnly:"Enregistrement seulement — non exécuté par le système",recordOnlyWhy:"Enregistrement seulement — non exécuté par le système. Cette étape est inscrite dans l’historique avec qui, quand et pourquoi ; le système ne l’exécute pas. Réalisez-la selon la procédure de l’hôpital.",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
- createNote:"Enregistrement seulement : ce formulaire écrit une note dans cette liste. Rien n’est créé dans l’hôpital.",noted:"Note écrite. Rien d’autre n’a changé.",
+ fillIn:"Renseignez : ",recordOnly:"Écrire une note",recordOnlyWhy:"Ceci écrit une note dans l’historique de la fiche, avec qui, quand et pourquoi. Le système ne fait rien d’autre : rien n’est approuvé, refusé, envoyé ni modifié.",noteAbout:step=>"La note concerne : "+step+".",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
+ createNote:"Ce formulaire écrit une note dans cette liste. Rien n’est créé dans l’hôpital.",noted:"Note écrite. Rien d’autre n’a changé.",
  correctNote:"Ceci ajoute une ligne à l’historique. Les détails affichés restent tels quels. Remplissez seulement ce qui était faux.",
  whoTakes:(who,steps)=>"Prochaine étape pour "+who+" : "+steps+".",listsLoading:"Lecture des listes du formulaire…",
  saved:"Enregistré",refused:"L’action a été refusée. Vérifiez les informations, puis réessayez.",done:"Terminé.",

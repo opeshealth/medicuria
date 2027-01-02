@@ -39,7 +39,7 @@ class ActivityPgIntegrationTest{
   admin.execute("DROP SCHEMA IF EXISTS medicuria_audit CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
    for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement",
-     "V008__m34_local_sealing","V009__m34_activity_log","V010__m34_activity_settings","V011__m34_settings_changes_index"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
+     "V008__m34_local_sealing","V009__m34_activity_log","V010__m34_activity_settings","V011__m34_settings_changes_index","V012__m34_who_reviews_exports_holds_and_retention"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
   }
   var ds=ds("medicuria_audit_runtime","m34-ci-only");runtime=new JdbcTemplate(ds);
   store=new AuditStore(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),Clock.systemUTC(),"medicuria_audit_runtime");

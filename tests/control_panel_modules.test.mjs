@@ -89,6 +89,7 @@ function load(name){
  new Function("require","module","exports",out)(id=>{
   if(id.endsWith(".css"))return css;
   if(id==="./parts")return load("parts.tsx");
+  if(id.endsWith("print/print-register"))return {printRegister:()=>{}};
   if(id==="../Explain")return load("../Explain.tsx");
   if(id.endsWith("/setting-help"))return help;
   if(id.endsWith("/form-help"))return {formHelp:()=>""};

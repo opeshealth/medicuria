@@ -920,6 +920,154 @@ paths:
         '409': {description: 'stale_revision (somebody switched it since), module_always_on (M01, M29, M30, M32, M33, M34 and M40 can never be off) or idempotency_conflict (the command was used for something else)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {description: 'reason_required or nothing_changed', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/director-stand-ins:
+    get:
+      operationId: readDirectorStandIns
+      summary: 'Who stands in for the hospital director, newest first (at most 200), with the settings in force and what the caller may do. The director and the administrator, and whoever the setting namers picks, read every period; everybody else only their own, an empty list when they never stood in.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectorStandInPage'}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or actor_mismatch', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      operationId: nameDirectorStandIn
+      summary: 'Name who stands in for the director: the person, the days and the decisions, once for every service. For exactly these days the person also holds the rights of the picked decisions, never more than the director job of the hospital holds; their own job stays. Record, audit row, outbox row and messages commit together.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, person_id, starts_on, ends_on, decision, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'The same command gives the same record once'}
+                person_id: {type: string, format: uuid}
+                starts_on: {type: string, format: date}
+                ends_on: {type: string, format: date, description: 'The last day, included'}
+                decision: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DirectorDecision'}, description: 'Sent once for each decision'}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '201':
+          description: Named, or WAITING while a second person has to confirm
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectorStandIn'}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied (the hospital did not pick a job of the caller) or maker_checker_required (nobody names themselves)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'stand_in_overlap (somebody covers one of the decisions on one of the days) or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required, stand_in_period, stand_in_too_long, stand_in_decisions, stand_in_no_account (no open account or no running job), stand_in_job_conflict, stand_in_named_back (this person named or confirmed the caller for a period that is not over) or stand_in_same_name (the account carries the name of the caller)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/director-stand-ins/{id}/decision:
+    post:
+      operationId: decideDirectorStandIn
+      summary: 'Confirm or refuse a naming that waits, when the hospital asks for a second person: never the person who named and never the person who is named.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'The same command gives the same record once'}
+                approve: {type: string, enum: ['true', 'false']}
+                note: {type: string, maxLength: 300, description: 'Required to refuse, 5 letters or more'}
+      responses:
+        '200':
+          description: Confirmed or refused
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectorStandIn'}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or maker_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/director-stand-ins/{id}/end:
+    post:
+      operationId: endDirectorStandIn
+      summary: 'End it now in every service, also before its first day. The grant is built again and the sign-ins of the person end in the same step; when that fails nothing is ended. A service token given before ends at its own time, 15 minutes at most.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, version]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'The same command gives the same record once'}
+                version: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Ended
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectorStandIn'}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition (changed or over since) or idempotency_conflict', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/director-stand-ins/settings:
+    post:
+      operationId: saveDirectorStandInSettings
+      summary: 'Save the settings of standing in: who may name, the longest period, which decisions, and whether a second person confirms. The director and the administrator. They hold for the next naming; a period that runs keeps the rules it was named under.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, version, namer, max_days, decision, second_person, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid, description: 'The same command gives the same record once'}
+                version: {type: integer, minimum: 0, description: 'The version on the screen'}
+                namer: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DirectorStandInNamer'}}
+                max_days: {type: integer, minimum: 1, maximum: 366}
+                decision: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DirectorDecision'}}
+                second_person: {type: string, enum: ['true', 'false']}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200':
+          description: Saved
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectorStandInSaved'}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied or maker_checker_required (nobody picks a job of their own that does not name today)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'invalid_transition (somebody changed it since)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'reason_required or invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable. Nothing was changed; the same command can be sent again', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/modules-off:
     get:
       operationId: readModulesOff
@@ -960,6 +1108,26 @@ paths:
         '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-picks/{kind}/{ref}:
+    get:
+      operationId: readPicksLeftWithout
+      summary: 'Before a job or an account ends: the decisions for which the hospital picked jobs that somebody holds now and nobody would hold afterwards. A warning only; no step is refused because of it. For whoever may read the staff accounts.'
+      description: 'The picks are copies written by operations, pharmacy and laboratory (identity database, picked_jobs_v1.sql), a few minutes old at most. An empty list: nothing is left without anybody, or the person has no account.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: kind, in: path, required: true, description: 'account: the account is suspended or closed, or its job changes; job: one job assignment ends; staff: the person leaves or the staff record is removed', schema: {type: string, enum: [account, job, staff]}}
+      - {name: ref, in: path, required: true, description: 'The account id, the assignment id, or the staff ID', schema: {type: string, maxLength: 36}}
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The decisions, in words', content: {application/json: {schema: {type: object, required: [leftWithout], properties: {leftWithout: {type: array, items: {type: object, required: [key, name_en, name_fr], properties: {key: {type: string}, name_en: {type: string}, name_fr: {type: string}}}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-names:
     post:
@@ -1327,11 +1495,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [allowed, known, maxHours]
+                required: [allowed, known, maxHours, idleMinutes]
                 properties:
                   allowed: {type: boolean}
                   known: {type: boolean}
                   maxHours: {type: integer, minimum: 1, maximum: 24, default: 12}
+                  idleMinutes: {type: integer, minimum: 1, maximum: 600, default: 5, description: The hospital's minutes without use. A token that ran out while the device slept is renewed only within them}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
@@ -1410,9 +1579,9 @@ paths:
         required: true
         content:
           application/x-www-form-urlencoded:
-            schema: {type: object, required: [user_ref], properties: {user_ref: {type: string, format: uuid}}}
+            schema: {type: object, required: [user_ref], properties: {user_ref: {type: string, format: uuid}, jobs: {type: string, enum: ['1'], description: 'Also name the jobs: the line then ends with |JOB_CODE,... (at most 20 codes, ^[A-Z][A-Z0-9_]{2,47}$; empty when none can be named)'}}}
       responses:
-        '200': {description: 'One line: menu|name|subject|tenant|facility|cell|audience=permission,...;audience=...|grant revision|end in epoch seconds', content: {text/plain: {schema: {type: string}}}}
+        '200': {description: 'One line: menu|name|subject|tenant|facility|cell|audience=permission,...;audience=...|grant revision|end in epoch seconds, and with jobs=1 |job code,... of the same approved, running jobs (left out while the identity database does not know them)', content: {text/plain: {schema: {type: string}}}}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: 'no_access: no account, not active, or no approved job running now', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
@@ -1515,6 +1684,70 @@ components:
               status: {type: string, enum: [check_in_clinical_service]}
               recorded_by: {type: string}
               check: {type: string}
+    DirectorDecision: {type: string, enum: [STAFF_CHANGES, LEAVE, RECRUITMENT, PAYROLL, PURCHASES, STOCK, PRICES_REFUNDS, RELEASE_UNPAID, BUDGETS, COMPLAINTS, INCIDENTS, MEDICINES, CLINICAL_RULES, INSURANCE, PROGRAMMES, REPORTS, HOSPITAL_RULES, EMERGENCY, EMERGENCY_ACCESS, SYSTEMS]}
+    DirectorStandInNamer: {type: string, enum: [DIRECTOR, ADMINISTRATOR, HR, MEDICAL_DIRECTOR]}
+    DirectorStandInSaved:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [SAVED]}
+    DirectorStandIn:
+      type: object
+      required: [id, person_id, starts_on, ends_on, decisions, reason, version, state]
+      properties:
+        id: {type: string, format: uuid}
+        person_id: {type: string, format: uuid}
+        name: {type: [string, 'null']}
+        starts_on: {type: string, format: date}
+        ends_on: {type: string, format: date}
+        decisions: {type: array, items: {$ref: '#/components/schemas/DirectorDecision'}}
+        reason: {type: string}
+        named_by: {type: [string, 'null'], description: 'Name of the person'}
+        named_by_id: {type: string, format: uuid}
+        named_as: {$ref: '#/components/schemas/DirectorStandInNamer'}
+        named_at: {type: string, format: date-time}
+        decided_by: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+        ended_by: {type: [string, 'null']}
+        ended_at: {type: [string, 'null'], format: date-time}
+        begun: {type: boolean}
+        version: {type: integer, minimum: 1}
+        state: {type: string, enum: [WAITING, UPCOMING, ACTIVE, OVER, REFUSED, ENDED]}
+        may_decide: {type: boolean, description: 'In the list only: the caller may confirm or refuse this one'}
+    DirectorStandInPage:
+      type: object
+      required: [items, may_name, may_set, settings, decisions, people]
+      properties:
+        items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/DirectorStandIn'}}
+        may_name: {type: boolean}
+        may_set: {type: boolean}
+        settings:
+          type: object
+          required: [version, namers, max_days, decisions, second_person]
+          properties:
+            version: {type: integer, minimum: 0}
+            namers: {type: array, items: {$ref: '#/components/schemas/DirectorStandInNamer'}}
+            max_days: {type: integer, minimum: 1, maximum: 366}
+            decisions: {type: array, items: {$ref: '#/components/schemas/DirectorDecision'}}
+            second_person: {type: boolean}
+        decisions:
+          type: array
+          items:
+            type: object
+            required: [code, en, fr]
+            properties:
+              code: {$ref: '#/components/schemas/DirectorDecision'}
+              en: {type: string}
+              fr: {type: string}
+        people:
+          type: array
+          items:
+            type: object
+            required: [person_id, name, staff_id]
+            properties:
+              person_id: {type: string, format: uuid}
+              name: {type: string}
+              staff_id: {type: string}
     ModuleSwitch:
       type: object
       additionalProperties: false

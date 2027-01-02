@@ -23,9 +23,9 @@ export function PaperSheetLine({lang,onAdd,disabled,beside}:{lang:"en"|"fr";onAd
  const add=()=>{const p=paperProblem(sheet,at,facilityNowInput(zone));setBad(p);if(p)return;onAdd(paperLine(sheet,at,lang),facilityInputToIso(at,zone),sheet.trim());setOpen(false);setSheet("");setAt("");};
  if(!open)return <p><button type="button" className="button-secondary" disabled={disabled} onClick={()=>setOpen(true)}><FileClock aria-hidden="true"/>{t.open}</button></p>;
  return <div role="group" aria-label={t.open} data-paper-sheet="">
-  <label htmlFor={id+"n"}>{t.sheet}</label><input id={id+"n"} maxLength={60} autoComplete="off" value={sheet} aria-invalid={bad==="sheet"||undefined} onChange={e=>setSheet(e.target.value)}/>
+  <label htmlFor={id+"n"}>{t.sheet}</label><input id={id+"n"} maxLength={60} autoComplete="off" value={sheet} aria-invalid={bad==="sheet"||undefined} aria-describedby={bad==="sheet"?id+"e":undefined} onChange={e=>setSheet(e.target.value)}/>
   <label htmlFor={id+"t"}>{t.at}</label><FacilityDateTimeInput id={id+"t"} lang={lang} value={at} onChange={setAt}/>
-  {bad&&<p role="alert">{bad==="sheet"?t.sheetErr:bad==="time"?t.timeErr:t.futureErr}</p>}
+  {bad&&<p id={id+"e"} role="alert">{bad==="sheet"?t.sheetErr:bad==="time"?t.timeErr:t.futureErr}</p>}
   <p><button type="button" className="button-primary" disabled={disabled} onClick={add}><Check aria-hidden="true"/>{beside?t.use:t.add}</button> <button type="button" className="button-secondary" onClick={()=>{setOpen(false);setBad(null);}}><X aria-hidden="true"/>{t.close}</button></p>
  </div>;
 }

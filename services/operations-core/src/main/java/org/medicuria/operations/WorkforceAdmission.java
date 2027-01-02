@@ -62,7 +62,8 @@ public final class WorkforceAdmission implements org.medicuria.operations.api.Wo
       !now.isBefore(grant.validUntil))
     throw new WorkflowViolation("workforce_shift_inactive");
    // JWT may grant a SUBSET of the current workforce permissions, not a superset.
-   return today==null?candidate:ActingDirector.on(today,candidate,jdbc);
+   // The decisions then follow the jobs the hospital picked.
+   return org.medicuria.operations.api.DecisionJobs.apply(today==null?candidate:ActingDirector.on(today,candidate,jdbc),jdbc);
   }));
  }
  record Grant(long revision,Set<String>permissions,boolean active,Instant shiftFrom,Instant shiftUntil,Instant validUntil){}

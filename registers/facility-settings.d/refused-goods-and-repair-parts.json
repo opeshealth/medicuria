@@ -1,0 +1,88 @@
+[
+ {
+  "key": "replacement_of_rejected_goods_allowed",
+  "labelEn": "Refused goods may be delivered again on the same order (1 = yes, 0 = every delivered piece counts, refused or not)",
+  "labelFr": "Les marchandises refusées peuvent être livrées de nouveau sur la même commande (1 = oui, 0 = chaque pièce livrée compte, refusée ou non)",
+  "helpEn": "On: the supplier may replace what was refused, also after the order was closed. Only accepted goods count, and the invoice is compared with them, so a replacement is never paid twice. Off: a replacement needs a new order.",
+  "helpFr": "Activé : le fournisseur peut remplacer ce qui a été refusé, même après la clôture de la commande. Seules les marchandises acceptées comptent et la facture leur est comparée : un remplacement n’est donc jamais payé deux fois. Désactivé : un remplacement demande une nouvelle commande.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "Usual practice: the supplier replaces refused goods on the order that is open. Shipped 1 (2 January 2027). Read by PostgreSQL in m21_line_to_receive and by the trigger m21_not_more_than_ordered (operations V1953).",
+  "module": "M21",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate"
+ },
+ {
+  "key": "work_order_part_asks_stores",
+  "labelEn": "A part written on a repair makes a request to the stores (1 = yes, 0 = the stores are not told)",
+  "labelFr": "Une pièce inscrite sur une réparation crée une demande au magasin (1 = oui, 0 = le magasin n’est pas informé)",
+  "helpEn": "On: a part whose code or name is a stock item asks the stores for it, unless the maintenance department still holds it. The stock goes down once, when the stores issue it. A part that is not a stock item, or that names its stock movement, asks for nothing. Off: the part is only written on the repair; no request is made and no stock goes down. Whoever takes the part records it in the stores.",
+  "helpFr": "Activé : une pièce dont le code ou le nom est un article en stock est demandée au magasin, sauf si le service de maintenance la détient encore. Le stock diminue une seule fois, quand le magasin la délivre. Une pièce qui n’est pas un article en stock, ou qui indique son mouvement de stock, ne demande rien. Désactivé : la pièce est seulement inscrite sur la réparation ; aucune demande n’est faite et aucun stock ne diminue. La personne qui prend la pièce l’enregistre au magasin.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "basis": "A part taken without a request stays on the shelf in the books. Shipped 1 (2 January 2027). Read by StockRequestService.partOfRepair in the transaction of the repair line (operations V1955).",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ },
+ {
+  "key": "work_order_part_unit",
+  "labelEn": "Department that receives the parts of repairs from the stores",
+  "labelFr": "Service qui reçoit du magasin les pièces des réparations",
+  "helpEn": "One code. A member of this department confirms what arrived.",
+  "helpFr": "Un seul code. Un membre de ce service confirme ce qui est arrivé.",
+  "columnsEn": [
+   "Department code",
+   "In English",
+   "In French"
+  ],
+  "columnsFr": [
+   "Code du service",
+   "En anglais",
+   "En français"
+  ],
+  "columnsFrom": [
+   {
+    "path": "/api/operations/proxy/M22/stores/request-unit-directory",
+    "value": "unitCode",
+    "labelEn": [
+     "en"
+    ],
+    "labelFr": [
+     "fr"
+    ]
+   }
+  ],
+  "type": "CODES",
+  "default": [
+   {
+    "code": "MAINTENANCE",
+    "en": "Maintenance",
+    "fr": "Maintenance"
+   }
+  ],
+  "basis": "The unit is made with the first request when the hospital does not have it yet. Read by StockRequestService.partOfRepair.",
+  "module": "M22",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate"
+ }
+]

@@ -29,6 +29,7 @@ import {useAuthorities,useGrantSteps} from "./use-work";
 import {StatePill,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
 import {Btn,Card,Dialog,Empty,Head,Ico,Kv,Pages,PhaseMessage,Pill,Toast} from "./ui";
 import {useAdminData} from "./useAdminData";
+import {PicksLeft} from "../PicksLeft";
 import css from "./admin-it.module.css";
 
 const day=(iso:string|null|undefined,l:Lang)=>iso?showDate(iso,l):"";
@@ -85,7 +86,8 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
  const known=new Set(all.map(a=>a.account_id)),before=(earlier.rows.accounts??[]).filter(r=>!known.has(r.key)),title=t("Staff accounts","Comptes du personnel");
  return <>
   <Head icon="users" title={title} sub={t("Who can sign in, with which job and until when.","Qui se connecte, avec quel poste et jusqu’à quand.")} id="admin-it-h"
-   acts={prepares&&preparesAccounts(role)&&st.phase!=="forbidden"&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}/>
+   acts={st.phase!=="forbidden"&&<>{prepares&&preparesAccounts(role)&&<Btn primary label={t("New account","Nouveau compte")} icon="plus" onClick={()=>router.push(pageHref("onboarding"))}/>}
+    <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,filters:[active&&(active===TO_GIVE?t("Waiting for a one-time password","En attente d’un mot de passe à usage unique"):accountState(lang,active as StaffAccount["state"]).text),q.trim()].filter(Boolean),table:table()},lang)}/></>}/>
   {st.list&&<WhoApproves list={st.list} lang={lang}/>}
   <div className="cx-card">
    {st.phase!=="ready"?<PhaseMessage bare phase={st.phase} lang={lang} onRetry={()=>void st.retry()}/>:<>
@@ -111,8 +113,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
     {st.list&&all.length>=st.list.limit&&<p className="fnote">{t(`The latest ${st.list.limit} accounts are shown.`,`Les ${st.list.limit} derniers comptes sont affichés.`)}</p>}
    </>}
   </div>
-  <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
-   <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,table:table()},lang)}/></div>
+  <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/></div>
   {before.length>0&&<Card title={t("Accounts opened earlier","Comptes ouverts auparavant")}>
    <p className="fnote">{t("Opened with the older form or at installation. They keep working and open on their own record.","Ouverts avec l’ancien formulaire ou à l’installation. Ils continuent de fonctionner et s’ouvrent sur leur fiche.")}</p>
    <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{cols[0]}</th><th scope="col">{cols[2]}</th><th scope="col">{cols[5]}</th><th scope="col"><span className="visually-hidden">{t("Open","Ouvrir")}</span></th></tr></thead>
@@ -245,6 +246,7 @@ function EndJobDialog({job,lang,onClose,onDone}:{job:AccountJob;lang:Lang;onClos
  const send=async()=>{if(why.trim().length<5){setError(refusalText(lang,"reason_required"));return;}setBusy(true);const r=await endJob(job.assignment_id,why.trim());setBusy(false);if(r.ok)onDone();else setError(refusalText(lang,r.code));};
  return <Dialog title={t("End this job","Mettre fin au poste")} onClose={onClose} closeLabel={t("Close","Fermer")}><form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
   <p><b>{jobName(job,lang)}</b></p><p className="fnote">{t("It ends at once: the person is signed out and loses the rights of this job.","Effet immédiat : la personne est déconnectée et perd les droits de ce poste.")}</p>
+  <PicksLeft kind="job" of={job.assignment_id} lang={lang}/>
   <label><span>{t("Reason","Motif")} *</span><textarea rows={3} maxLength={300} value={why} aria-required="true" onChange={e=>setWhy(e.target.value)}/></label>
   <p role="alert">{error}</p><Btn type="submit" primary label={busy?t("Sending…","Envoi…"):t("End this job","Mettre fin au poste")} icon="check" disabled={busy}/></form></Dialog>;
 }

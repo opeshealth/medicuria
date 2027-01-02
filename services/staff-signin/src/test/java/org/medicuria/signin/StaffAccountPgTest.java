@@ -306,6 +306,103 @@ class StaffAccountPgTest {
     assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, old, CredentialStore.Method.PASSWORD, "an older password".toCharArray(), true, now.plus(Duration.ofDays(400))).outcome());
   }
 
+  /** jobs=1 (staff_current_jobs_v1.sql): the approved jobs running now, one field more; without the question the line is as it was. */
+  @Test void theIssuerLearnsTheJobsOnlyWhenItAsks() throws Exception {
+    String[] n = nurse("job", "JOB_NURSE");
+    java.util.function.Supplier<String[]> asked = () -> ok(api.entitlements(new StaffAccountController.Form("Bearer issuer", Map.of("user_ref", List.of(n[1]), "jobs", List.of("1"))))).getBody().split("\\|", -1);
+    assertEquals(9, ok(entitlements(n[1])).getBody().split("\\|", -1).length, "an issuer that does not ask reads the line it knows");
+    assertEquals(10, asked.get().length); assertEquals("JOB_NURSE", asked.get()[9]);
+    String copy = "INSERT INTO medicuria_identity.staff_assignments(assignment_id,cell_id,facility_id,actor_id,profile_code,department,ward,department_head,starts_at,ends_at,requested_by,decided_by,decided_at,status) "
+        + "SELECT gen_random_uuid(),cell_id,facility_id,actor_id,?,department,ward,false,now()+?::interval,now()+?::interval,requested_by,decided_by,decided_at,'ACTIVE' FROM medicuria_identity.staff_assignments WHERE actor_id=? AND profile_code='JOB_NURSE'";
+    owner(copy, "JOB_CASHIER", "1 day", "2 days", UUID.fromString(n[1]));
+    assertEquals("JOB_NURSE", asked.get()[9], "a job that starts tomorrow is not held today");
+    owner(copy, "JOB_IT", "-1 day", "1 hour", UUID.fromString(n[1]));
+    assertEquals("JOB_IT,JOB_NURSE", asked.get()[9], "a job given for some days counts while it runs");
+    owner("UPDATE medicuria_identity.job_access SET active=false WHERE cell_id=? AND facility_id=? AND profile_code='JOB_IT'", cell, fac);
+    assertEquals("JOB_NURSE", asked.get()[9], "a job switched off is not held");
+    assertEquals("false", owner("SELECT has_function_privilege('public','medicuria_identity.staff_current_jobs(uuid,uuid,uuid)','EXECUTE')::text"));
+    owner("ALTER FUNCTION medicuria_identity.staff_current_jobs(uuid,uuid,uuid) RENAME TO staff_current_jobs_away");
+    try { assertEquals(9, asked.get().length, "an identity database without the function: the rights as before"); }
+    finally { owner("ALTER FUNCTION medicuria_identity.staff_current_jobs_away(uuid,uuid,uuid) RENAME TO staff_current_jobs"); }
+  }
+
+  /** jobHeld: whether somebody else holds a job, for the HR service only and for its own hospital only. */
+  @Test void theHrServiceLearnsWhetherSomebodyElseHoldsAJob() throws Exception {
+    String hr = "synthetic-leaving-secret-for-tests-only";
+    var held = new JobHeldController(() -> cell, hr, url, screensUser, screensPw);
+    String home = cell.toString(), here = fac.toString();
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", null)).getBody(), "nobody yet");
+    String officer = nurse("job", "JOB_HR_OFFICER")[1];
+    assertEquals("{\"held\":true}", ok(held.held("Bearer " + hr, home, here, "JOB_PAYROLL_OFFICER,JOB_HR_OFFICER", "")).getBody());
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", officer)).getBody(), "the person asked about does not count");
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_CASHIER", null)).getBody());
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, UUID.randomUUID().toString(), "JOB_HR_OFFICER", null)).getBody(), "another hospital of the cell does not see the job");
+    refusal(403, "scope_denied", held.held("Bearer " + hr, UUID.randomUUID().toString(), here, "JOB_HR_OFFICER", null));
+    refusal(401, "unauthorized", held.held("Bearer web", home, here, "JOB_HR_OFFICER", null));
+    for (String wrong : List.of("", "HR", "JOB_HR_OFFICER,")) refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, wrong, null));
+    refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", "somebody"));
+    // The services that only ask whether a picked job is held have their own secret; without one they are refused.
+    String asking = "synthetic-job-question-secret-for-tests";
+    refusal(401, "unauthorized", held.held("Bearer " + asking, home, here, "JOB_HR_OFFICER", null));
+    refusal(401, "unauthorized", held.held("Bearer ", home, here, "JOB_HR_OFFICER", null));
+    var both = new JobHeldController(() -> cell, hr, asking, url, screensUser, screensPw);
+    assertEquals("{\"held\":true}", ok(both.held("Bearer " + asking, home, here, "JOB_HR_OFFICER", null)).getBody());
+    assertEquals("{\"held\":true}", ok(both.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", null)).getBody());
+  }
+
+  /** The audit service asks for holders and leaves its pick here, with its own secret and for its own hospital only. */
+  @Test void theAuditServiceAsksForHoldersAndLeavesItsPick() throws Exception {
+    String own = "Bearer synthetic-audit-secret-for-tests-only";
+    var audit = new AuditPickController(() -> cell, own.substring(7), url, screensUser, screensPw);
+    String home = cell.toString(), here = fac.toString(), job = "JOB_HR_OFFICER", kept = "pick_key='m34.audit.reviewJobs' AND cell_id='" + cell + "'";
+    assertEquals("{\"held\":false}", ok(audit.held(own, home, here, job)).getBody(), "nobody yet");
+    nurse("job", job);
+    assertEquals("{\"held\":true}", ok(audit.held(own, home, here, "JOB_MEDICAL_DIRECTOR," + job)).getBody());
+    assertEquals("{\"held\":false}", ok(audit.held(own, home, UUID.randomUUID().toString(), job)).getBody(), "another hospital of the cell does not see the job");
+    assertEquals(0, count("picked_jobs", kept), "asking writes nothing");
+    ok(audit.note(own, home, here, job)); ok(audit.note(own, home, here, job));
+    assertEquals(1, count("picked_jobs", kept + " AND source='AUDIT' AND jobs=ARRAY['" + job + "']"));
+    ok(audit.note(own, home, here, ""));
+    assertEquals(0, count("picked_jobs", kept), "by right: nobody can be missing");
+    refusal(401, "unauthorized", audit.held("Bearer web", home, here, job)); refusal(401, "unauthorized", audit.note(null, home, here, job));
+    refusal(403, "scope_denied", audit.note(own, UUID.randomUUID().toString(), here, job));
+    refusal(400, "invalid_request", audit.held(own, home, here, "")); refusal(400, "invalid_request", audit.note(own, home, here, null));
+    refusal(400, "invalid_request", audit.note(own, home, here, "BY_RIGHT"));
+  }
+
+  /** picked_jobs_v1.sql: before the last holder of a picked job stops it is said what is left without anybody; afterwards the administrators are told once a day. */
+  @Test void aPickedJobThatLosesItsLastHolderIsSaidBeforeAndToldOnceADay() throws Exception {
+    String[] n = nurse("job", "JOB_CASHIER"), other = nurse("job", "JOB_NURSE");
+    String note = "SELECT medicuria_identity.note_picked_jobs(?,?,?,?::jsonb)::text";
+    String picks = "{\"transfer_check_jobs\":[\"JOB_CASHIER\"],\"discount_decision_jobs\":[\"BY_RIGHT\",\"JOB_CASHIER\"],\"credit_decision_jobs\":[\"JOB_CASHIER\",\"JOB_NURSE\"]}";
+    assertEquals("true", owner(note, cell, fac, "OPERATIONS", picks));
+    assertEquals("false", owner(note, cell, fac, "OPERATIONS", picks), "the same picks change nothing");
+    assertEquals(0, count("picked_jobs", "pick_key='discount_decision_jobs' AND cell_id='" + cell + "'"), "whoever holds the right decides: nobody can be missing");
+    String job = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=?::uuid AND status='ACTIVE'", cell, n[1]);
+    for (String[] way : new String[][] {{"account", n[0]}, {"staff", n[2]}, {"job", job}}) {
+      String said = ok(api.picks(form(maker, UUID.randomUUID()), way[0], way[1])).getBody();
+      assertTrue(said.contains("transfer_check_jobs") && !said.contains("credit_decision_jobs"), way[0] + " " + said);
+    }
+    assertFalse(ok(api.picks(form(maker, UUID.randomUUID()), "account", other[0])).getBody().contains("_jobs"));
+    refusal(403, "authority_denied", api.picks(form(stranger, UUID.randomUUID()), "account", n[0]));
+    refusal(404, "not_found", api.picks(form(maker, UUID.randomUUID()), "staff", "../x"));
+    String tell = "SELECT medicuria_identity.picked_job_notices(?,?::date)::text", mine = "cell_id='" + cell + "' AND facts->>'request'='PICKS_EMPTY'";
+    owner(tell, cell, "2027-02-01");
+    assertEquals(0, count("staff_notices", mine), "somebody holds it");
+    // The step itself is never stopped.
+    ok(api.endJob(form(checker, UUID.randomUUID(), "reason", "Moved to another hospital"), job));
+    owner(tell, cell, "2027-02-01");
+    long first = count("staff_notices", mine);
+    assertTrue(first > 0);
+    owner(tell, cell, "2027-02-01");
+    assertEquals(first, count("staff_notices", mine), "once a day");
+    owner(tell, cell, "2027-02-02");
+    assertEquals(2 * first, count("staff_notices", mine), "and again the next day");
+    assertEquals("true", owner(note, cell, fac, "OPERATIONS", "{}"));
+    owner(tell, cell, "2027-02-03");
+    assertEquals(2 * first, count("staff_notices", mine), "the pick is gone");
+  }
+
   @Test void anotherJobIsGivenByTwoPeopleAndTakenAwayAtOnce() throws Exception {
     String[] n = nurse("job", "JOB_NURSE:head");
     assertTrue(ok(entitlements(n[1])).getBody().contains("m22:approve"), "department head");
@@ -741,5 +838,34 @@ class StaffAccountPgTest {
     var m = new HashMap<>(Map.of("actor_ref", who.toString(), "facility_id", fac.toString(), "command_id", UUID.randomUUID().toString(), "reason", "Décision de l'hôpital"));
     for (int i = 0; i < values.length; i += 2) m.put(values[i], values[i + 1]);
     return m;
+  }
+
+  /** director_stand_in_v1.sql over the pages: one naming, a repeat is the same record, and an early end closes the sign-ins first. */
+  @Test void aStandInForTheDirectorIsNamedOnceAndEndedWithTheirSignIns() throws Exception {
+    String[] n = nurse();
+    var fails = new java.util.concurrent.atomic.AtomicBoolean();
+    var standIns = new DirectorStandInController(() -> cell, lifecycle, new DirectorStandInController.SignIns() {
+      public String zone() { return "Africa/Douala"; }
+      public void end(UUID person, String why) { if (fails.get()) throw new IllegalStateException("synthetic"); ended.add(person); }
+    });
+    String today = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala")).toString();
+    String[] naming = {"person_id", n[1], "starts_on", today, "ends_on", today, "decision", "LEAVE", "decision", "PURCHASES", "reason", "Synthetic absence"};
+    UUID cmd = UUID.randomUUID();
+    var first = standIns.name(form(maker, cmd, naming));
+    assertEquals(201, first.getStatusCode().value(), first.getBody());
+    assertEquals(field(first, "id"), field(standIns.name(form(maker, cmd, naming)), "id"));
+    refusal(409, "stand_in_overlap", standIns.name(form(maker, UUID.randomUUID(), naming)));
+    refusal(422, "stand_in_period", standIns.name(form(maker, UUID.randomUUID(), "person_id", n[1], "starts_on", "soon", "ends_on", today, "decision", "STOCK", "reason", "Synthetic absence")));
+    refusal(403, "authority_denied", standIns.name(form(UUID.fromString(n[1]), UUID.randomUUID(), naming)));
+    assertEquals("ACTIVE", field(ok(standIns.page(form(maker, UUID.randomUUID()))), "state"));
+    UUID id = UUID.fromString(field(first, "id"));
+    // the sign-ins could not be ended: nothing was ended, and the same press repairs it
+    fails.set(true); UUID stop = UUID.randomUUID();
+    assertTrue(standIns.end(form(maker, stop, "version", "1"), id).getStatusCode().value() >= 500);
+    assertEquals("ACTIVE", field(ok(standIns.page(form(maker, UUID.randomUUID()))), "state"));
+    fails.set(false); ended.clear();
+    assertEquals("ENDED", field(ok(standIns.end(form(maker, stop, "version", "1"), id)), "state"));
+    assertEquals(List.of(UUID.fromString(n[1])), ended);
+    assertEquals(1, Integer.parseInt(owner("SELECT count(*) FROM medicuria_identity.director_stand_ins WHERE cell_id=?", cell)));
   }
 }

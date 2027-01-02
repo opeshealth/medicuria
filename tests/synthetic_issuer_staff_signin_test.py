@@ -66,6 +66,23 @@ public final class HandoffProbe {
   String care=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,member,"svc-clinical")).split("\\.")[1]));
   System.out.println("CLINICAL "+care.contains("permissions")+" "+care.contains("\"exp\":"+soon));
   String filed=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"))),"svc-operations")).split("\\.")[1]));
+  // The jobs: only in the tokens of the pharmacy and the clinical service, from the same answer as the rights.
+  BiFunction<String,String,String> jobsIn=(whose,aud)->{try{String c=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,call("person",one,whose),aud)).split("\\.")[1]));
+   var x=java.util.regex.Pattern.compile("\"medicuria_jobs\":(\\[[^\\]]*\\])").matcher(c);return x.find()?x.group(1):"none";}catch(Exception e){return e.toString();}};
+  String wide=line.replace("svc-clinical=;","svc-clinical=;svc-pharmacy=pharmacy.read;");
+  rights.put(nurse,wide);StringBuilder jobs=new StringBuilder(jobsIn.apply(nurse,"svc-pharmacy")+" ");
+  rights.put(nurse,wide+"|");jobs.append(jobsIn.apply(nurse,"svc-pharmacy")).append(' ');
+  rights.put(nurse,wide+"|JOB_NURSE,JOB_PHARMACIST");
+  for(String aud:new String[]{"svc-pharmacy","svc-clinical","svc-operations"})jobs.append(jobsIn.apply(nurse,aud)).append(' ');
+  System.out.println("JOBS "+jobs.toString().strip());
+  StringBuilder wrong=new StringBuilder(),many=new StringBuilder("JOB_0");for(int i=1;i<=20;i++)many.append(",JOB_").append(i);
+  for(String bad:new String[]{"job_nurse","JOB_NURSE,","JOB_NURSE,JOB_NURSE","JOB\"X",many.toString(),"JOB_NURSE|more"}){rights.put(nurse,wide+"|"+bad);wrong.append(call("person",one,nurse)==null?"refused ":"ADMITTED ");}
+  System.out.println("BADJOBS "+wrong.toString().strip());rights.put(nurse,line);
+  var jobFile=java.nio.file.Files.createTempFile("jobs",".txt");
+  java.nio.file.Files.writeString(jobFile,"clinician|JOB_DOCTOR\nnobody|JOB_NURSE\nclinician|not a job\n");
+  Class<?>[] named={Map.class,java.nio.file.Path.class};Method heldJobs=persona.getDeclaredMethod("jobs");heldJobs.setAccessible(true);
+  var withFile=(Map<?,?>)call("withJobs",named,ps,jobFile);java.nio.file.Files.delete(jobFile);
+  System.out.println("JOBFILE "+withFile.size()+" "+heldJobs.invoke(withFile.get("clinician"))+" "+heldJobs.invoke(((Map<?,?>)call("withJobs",named,ps,jobFile)).get("clinician")));
   System.out.println("FILED "+filed.contains("\"medicuria_grant_revision\":1,"));
   // How long a token is good for: the rights in it end before the token itself, and the shorter time is told.
   Class<?>[] text={String.class};long at=java.time.Instant.now().getEpochSecond();
@@ -101,6 +118,18 @@ public final class HandoffProbe {
   no.append(call("renew",two,running.substring(0,running.length()-8)+"AAAAAAAA","web")).append(' ').append(call("renew",two,running,"phone")).append(' ');
   rights.put(nurse,null);no.append(call("renew",two,session,"web"));
   System.out.println("NOTRENEWED "+no);
+  // A token that ran out while the device slept: only within the hospital's idle minutes, only with the sign-in service, and never another client's.
+  rights.put(nurse,line);StringBuilder rest=new StringBuilder();
+  Class<?> me=Class.forName("Issuer");java.lang.reflect.Method signer=null;for(var sm:me.getDeclaredMethods())if(sm.getName().equals("sign")&&sm.getParameterCount()==2)signer=sm;
+  signer.setAccessible(true);long nowAt=java.time.Instant.now().getEpochSecond();
+  for(long[] rq:new long[][]{{2*3600,300},{4*3600+1200,300},{1200,5},{2*3600,0}}){
+   String old=new String(Base64.getUrlDecoder().decode(running.split("\\.")[1])).replaceAll("\"iat\":[0-9]+","\"iat\":"+(nowAt-rq[0])).replaceAll("\"nbf\":[0-9]+","\"nbf\":"+(nowAt-rq[0])).replaceAll("\"exp\":[0-9]+","\"exp\":"+(nowAt-rq[0]+900)).replaceAll("\"auth_time\":[0-9]+","\"auth_time\":"+(nowAt-5*3600));
+   String gone=(String)signer.invoke(null,new String(Base64.getUrlDecoder().decode(running.split("\\.")[0])),old);
+   says[0]="{\"allowed\":true,\"known\":true,\"maxHours\":12"+(rq[1]==0?"":",\"idleMinutes\":"+rq[1])+"}";
+   set("sessionCheck",(UnaryOperator<String>)f->says[0]);
+   String got=(String)call("renew",two,gone,"web");rest.append(got.indexOf('.')>0?"on ":got+" ");
+   if(rest.length()==3){says[0]="{\"allowed\":false,\"known\":true,\"maxHours\":12,\"idleMinutes\":300}";rest.append(call("renew",two,gone,"web")).append(' ');rest.append(call("renew",two,gone,"phone")).append(' ');says[0]=null;rest.append(call("renew",two,gone,"web")).append(' ');}}
+  System.out.println("RESTED "+rest.toString().strip());
   // The same question before a token for a service: a definite no refuses, silence does not, and one answer serves the next few seconds.
   int[] times={0};StringBuilder use=new StringBuilder();int k=0;
   for(String s:new String[]{"{\"allowed\":false,\"known\":true,\"maxHours\":12}","{\"allowed\":true,\"known\":true,\"maxHours\":12}",null,"{}"}){
@@ -161,6 +190,12 @@ class StaffSigninHandoff(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
+    def test_the_jobs_stand_only_in_the_tokens_of_the_pharmacy_and_the_clinical_service(self):
+        both = '["JOB_NURSE","JOB_PHARMACIST"]'
+        self.assertEqual(self.lines["JOBS"], f"none none {both} {both} none", "an older sign-in service names none, and the other services never see them")
+        self.assertEqual(self.lines["BADJOBS"], "refused refused refused refused refused refused")
+        self.assertEqual(self.lines["JOBFILE"], "1 [JOB_DOCTOR] []", "a demo job account names its job; without the file nobody does")
+
     def test_authorize_sends_the_person_to_the_sign_in_pages_with_an_opaque_key(self):
         loc = self.lines["LOCATION"]
         self.assertTrue(loc.startswith("https://app.example.org/staff-signin/start?state="), loc)
@@ -197,6 +232,8 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["RENEWED"], " ".join(["true"] * 6), "sid, sign-in time, menu, persona, end of the shift, a new token")
         self.assertEqual(self.lines["CHECKED"], "true", "the sign-in service hears who, which session and since when")
         self.assertEqual(self.lines["TWICE"], "true", "two tabs may renew the same token")
+        self.assertEqual(self.lines["RESTED"], "on access_denied invalid_grant temporarily_unavailable on access_denied access_denied",
+                         "a sleep within the idle time goes on; a refused account, another client, no answer, a longer sleep and an unknown idle time do not")
         self.assertEqual(self.lines["CAPPED"], "true", "no token runs past the hospital's longest sign-in")
 
     def test_a_session_is_not_renewed_without_a_good_answer(self):

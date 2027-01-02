@@ -122,9 +122,10 @@ Links hospital care to the national health programmes (malaria, disease surveill
 | `programmes.circuit_failures` | Failures in a row before sending pauses | `5` | on a page |
 | `programmes.circuit_open_seconds` | Length of the pause, in seconds | `300` | on a page |
 | `programmes.commodity_stale_minutes` | Minutes after which a commodity balance read from M13 or M22 is shown as stale | `15` | on a page |
-| `programmes.decision_second_person_required` | A second person decides on code lists, diseases to report, indicators, outcomes, coverage requests and cost reports (1 yes, 0 no). Complaints always need two people | `1` | on a page |
+| `programmes.decision_second_person_required` | A second person decides on code lists, diseases to report, indicators, outcomes, coverage requests and cost reports (1 yes, 0 no). Complaints have their own setting below | `1` | on a page |
 | `programmes.estimate_scheme_share_percent` | Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent | `80` | on a page |
 | `programmes.feedback_interval_seconds` | Seconds between checks for OHN feedback | `300` | on a page |
+| `programmes.grievance_second_person_required` | A complaint is reviewed by another person than the one who recorded it (1 = yes, 0 = no) | `1` | on a page |
 | `programmes.health_id_link` | OHN Health ID search, link and request (0 off, 1 on) | `0` | on a page |
 | `programmes.reception_reads_health_id` | Reception sees the patient's Health ID (0 off, 1 on) | `1` | on a page |
 | `programmes.max_attempts` | Attempts before a message is quarantined | `12` | on a page |
@@ -138,6 +139,7 @@ Links hospital care to the national health programmes (malaria, disease surveill
 | `programmes.retry_base_seconds` | First wait after a failed send, in seconds | `30` | on a page |
 | `programmes.retry_max_seconds` | Longest wait between two attempts, in seconds | `3600` | on a page |
 | `programmes.send_interval_seconds` | Seconds between automatic send passes | `30` | on a page |
+| `programmes.sharing_second_person_required` | A second person decides what leaves the hospital (1 = yes, 0 = no) | `1` | on a page |
 | `programmes.surveillance_weekly_report_day` | Day the weekly surveillance report is due (ISO day: 1 Monday to 7 Sunday) | `1` | on a page |
 | `programmes.surveillance_weekly_threshold` | Cases of one condition in a week that raise an alert on the surveillance board | `5` | on a page |
 | `programmes.surveillance_zero_report_required` | Require a zero report when a week has no case (0 off, 1 on) | `1` | on a page |
@@ -145,6 +147,7 @@ Links hospital care to the national health programmes (malaria, disease surveill
 | `programmes.uhc_eligibility_adapter` | Payer eligibility check (0 off, 1 on) | `0` | on a page |
 | `programmes.uhc_registry_adapter` | CSU national registry lookup (0 off, 1 on) | `0` | on a page |
 | `programmes.uhc_tariff_adapter` | Payer package and tariff lookup (0 off, 1 on) | `0` | on a page |
+| `programmes.secondJobs` | Jobs that may be the second person for what leaves the hospital | `BY_RIGHT` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 

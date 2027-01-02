@@ -46,7 +46,8 @@
       ]
      }
     ],
-    "secondPerson": false, "secondPersonFrom": "ward_round_hours_second_person_waits",
+    "secondPerson": false,
+    "secondPersonFrom": "ward_round_hours_second_person_waits",
     "fixed": {
      "key": "ward.round_hours_second_person"
     }
@@ -100,7 +101,8 @@
       ]
      }
     ],
-    "secondPerson": false, "secondPersonFrom": "ward_limits_second_person_waits",
+    "secondPerson": false,
+    "secondPersonFrom": "ward_limits_second_person_waits",
     "fixed": {
      "key": "ward.limits_second_person"
     }
@@ -154,9 +156,65 @@
       ]
      }
     ],
-    "secondPerson": false, "secondPersonFrom": "nursing_task_rules_second_person_waits",
+    "secondPerson": false,
+    "secondPersonFrom": "nursing_task_rules_second_person_waits",
     "fixed": {
      "key": "nursing.task_rules_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.nursing.task_verification_second_person",
+  "module": "M10",
+  "labelEn": "Another person checks a finished nursing task",
+  "labelFr": "Une autre personne contrôle une tâche infirmière terminée",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/nursing.task_verification_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Standing order of the owner, 2 January 2027: every second-person rule is a setting. Default on, as the service always asked. The database stamps the rule in force on the task when it is checked (V1660). Not for the witness of a controlled medicine.",
+  "table": "clinical_workflow_rules; nursing_tasks",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Only for tasks whose rule asks for a check. On (default): the person who did the task cannot check it. Off: they may. Risk: nobody else looks at the work.",
+  "helpFr": "Seulement pour les tâches dont la règle demande un contrôle. Activé (défaut) : la personne qui a fait la tâche ne peut pas la contrôler. Désactivé : elle le peut. Risque : personne d’autre ne regarde le travail.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "nursing_task_verification_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false,
+    "secondPersonFrom": "nursing_task_verification_second_person_waits",
+    "fixed": {
+     "key": "nursing.task_verification_second_person"
     }
    }
   }

@@ -921,13 +921,13 @@ public final class BloodStore {
    throw new WorkflowViolation("invalid_reaction_detail");
   return new ReviewDetail(d.imputability(),d.category(),d.severity(),note(d.note()));
  }
- /** Physician worklist: every transfusion with an open reaction, newest report first. */
+ /** Physician worklist: every transfusion with an open reaction, newest report first. One reported after the bag was finished (a late reaction) waits here too. */
  public List<OpenReaction> openReactions(OperationWorkflow.Actor a){
   a.require("m15:read");
   return scoped(a,()->jdbc.query("SELECT u.unit_id,u.unit_ref,u.product_code,u.group_code,r.patient_ref,u.version,e.reaction_category,e.reaction_severity,e.transfusion_stopped,e.reaction_onset_at,e.actor_id,e.recorded_at "+
    "FROM medicuria_operations.blood_reservations r JOIN medicuria_operations.blood_units u ON u.cell_id=r.cell_id AND u.facility_id=r.facility_id AND u.unit_id=r.unit_id "+
    "LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.blood_transfusion_events x WHERE x.reservation_id=r.reservation_id AND x.kind='REACTION' ORDER BY x.recorded_at DESC,x.event_id LIMIT 1) e ON true "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND r.reaction_open AND r.status='ADMINISTERED' ORDER BY e.recorded_at DESC NULLS LAST LIMIT 200",
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.reaction_open AND r.status IN('ADMINISTERED','COMPLETED') ORDER BY e.recorded_at DESC NULLS LAST LIMIT 200",
    (rs,i)->new OpenReaction(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,UUID.class),rs.getLong(6),rs.getString(7),rs.getString(8),
     (Boolean)rs.getObject(9),rs.getTimestamp(10)==null?null:rs.getTimestamp(10).toInstant(),rs.getObject(11,UUID.class),rs.getTimestamp(12)==null?null:rs.getTimestamp(12).toInstant()),
    a.cell(),a.facility()));

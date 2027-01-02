@@ -1,0 +1,57 @@
+[
+ {
+  "key": "workflowRules.observation.standard_limit_second_person",
+  "module": "M06",
+  "labelEn": "Another person must approve a standard critical limit for a vital sign",
+  "labelFr": "Une autre personne doit approuver une limite critique standard pour un signe vital",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/observation.standard_limit_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on: the standard limits come from the Interagency Integrated Triage Tool (WHO, ICRC, MSF; files of December 2023), and nobody of the hospital typed them. The database stamps the rule in force on the decision and checks it (V1671). Switched off by two people.",
+  "table": "clinical_workflow_rules; observation_policy_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Published critical limits are offered until your hospital has its own. On (default): the person who sends one does not approve it. Off: one person may do both. Risk: a limit that does not suit your patients is in force without a second look.",
+  "helpFr": "Des limites critiques publiées sont proposées tant que votre hôpital n’a pas les siennes. Activé (défaut) : la personne qui en envoie une ne l’approuve pas. Désactivé : une seule personne peut faire les deux. Risque : une limite qui ne convient pas à vos patients s’applique sans second regard.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "observation_standard_limit_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false,
+    "secondPersonFrom": "observation_standard_limit_second_person_waits",
+    "fixed": {
+     "key": "observation.standard_limit_second_person"
+    }
+   }
+  }
+ }
+]

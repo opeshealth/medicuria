@@ -181,6 +181,7 @@ const ERR:Record<string,[string,string]>={
  attachment_type_mismatch:["The content of this file is not what its name says. Save it again and attach the new copy.","Le contenu de ce fichier ne correspond pas à son type. Enregistrez-le à nouveau et joignez la nouvelle copie."],
  content_digest_mismatch:["The file changed while it was being sent. Attach it again.","Le fichier a changé pendant l’envoi. Joignez-le à nouveau."],
  contract_missing:["No active contract was found. Record it in the staff file with the same employer and country codes, and have it approved.","Aucun contrat actif trouvé. Enregistrez-le dans le dossier du personnel avec les mêmes codes employeur et pays, puis faites-le approuver."],
+ pay_rates_old_meaning:["These pay rates were approved when some figures meant something else (council surtax, income tax, broadcasting fee, local tax). Nobody is paid with them: in Statutory deductions, propose the rates again and have another person approve them.","Ces taux de paie ont été approuvés quand certains chiffres avaient un autre sens (CAC, IRPP, RAV, TDL). Personne n’est payé avec eux : dans Retenues légales, proposez de nouveau les taux et faites-les approuver par une autre personne."],
  rules_not_approved:["No approved pay rates cover this whole month. In Statutory deductions, propose rates that start on or before its first day; another person approves them.","Aucun taux de paie approuvé ne couvre tout ce mois. Dans Retenues légales, proposez des taux qui commencent au plus tard le premier jour ; une autre personne les approuve."],
  effective_date_conflict:["Approved rates already start on that day or later. Choose a later first day.","Des taux approuvés commencent déjà ce jour-là ou plus tard. Choisissez une date plus tardive."],
  currency_mismatch:["The currency differs between the contract, the rates and the month. They must be the same.","La devise diffère entre le contrat, les taux et le mois. Elle doit être la même."],
@@ -382,6 +383,10 @@ export function PayList({title,exportName,cols,rows,loading,failure,onRetry,notC
  const off=notConnected?(notConnected===true?t("nc.noService"):notConnected):null;
  const paged=shown.slice(page*size,(page+1)*size);
  return <>
+  <div className="listtools">
+   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={doExport}><Download aria-hidden="true"/><span>{t("c.export")}</span></button>
+   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={()=>prev.open({title,table:{columns:plainCols,rows:plainRows()}})}><Printer aria-hidden="true"/><span>{t("c.printList")}</span></button>
+  </div>
   <div className="cx-card">
    {top}
    {kinds.length>0&&<DwChips label={t("c.state")} value={tab} onChange={setTab} chips={[{key:"",label:t("c.all"),count:rows.length},...kinds.map(k=>({key:k.key,label:k.label,count:k.n}))]}/>}
@@ -397,10 +402,6 @@ export function PayList({title,exportName,cols,rows,loading,failure,onRetry,notC
     {!failure&&!off&&shown.length>0&&<><DwTable label={title} keys={paged.map(r=>r.key)} cols={cols} rows={paged.map(r=>r.cells)}/>
      <DwPages page={page} size={size} total={shown.length} onPage={setPage} previous={t("c.prev")} next={t("c.next")}/></>}
    </div>
-  </div>
-  <div className="listtools">
-   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={doExport}><Download aria-hidden="true"/><span>{t("c.export")}</span></button>
-   <button type="button" className="button-secondary b" disabled={!!off||shown.length===0} onClick={()=>prev.open({title,table:{columns:plainCols,rows:plainRows()}})}><Printer aria-hidden="true"/><span>{t("c.printList")}</span></button>
   </div>
   {prev.node}
  </>;

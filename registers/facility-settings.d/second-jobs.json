@@ -1,0 +1,142 @@
+[
+ {
+  "key": "m38.secondJobs",
+  "module": "M38",
+  "scope": "facility",
+  "readApi": "GET /api/v1/offline/second-jobs",
+  "writeApi": "POST /api/v1/offline/second-jobs",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for offline work",
+  "labelFr": "Postes qui peuvent être la seconde personne pour le travail hors ligne",
+  "helpEn": "These jobs approve the rules for offline work, confirm a device, settle a conflict and approve a move. Each person also needs the right to do it.",
+  "helpFr": "Ces postes approuvent les règles du travail hors ligne, confirment un appareil, règlent un conflit et approuvent un transfert. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "offline-sync-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (offline-sync-core V009).",
+  "table": "medicuria_offline.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_IT_ADMINISTRATOR": [
+    "IT administrator",
+    "Administrateur informatique"
+   ]
+  }
+ },
+ {
+  "key": "programmes.secondJobs",
+  "module": "PROGRAMMES",
+  "scope": "facility",
+  "readApi": "GET /api/v1/programmes/second-jobs",
+  "writeApi": "POST /api/v1/programmes/second-jobs",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for what leaves the hospital",
+  "labelFr": "Postes qui peuvent être la seconde personne pour ce qui sort de l’hôpital",
+  "helpEn": "These jobs decide on the connection, sharing rules, switches, code translations, report routes, resends, Health ID links, reports to the health authority and payer links. Each person also needs the right to do it.",
+  "helpFr": "Ces postes décident de la connexion, des règles de partage, des interrupteurs, des correspondances de codes, des destinations des rapports, des renvois, des liaisons d’identifiant santé, des rapports à l’autorité de santé et des liens avec le payeur. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "programmes-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (programmes-core V111).",
+  "table": "medicuria_programmes.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_PRIVACY_AUDIT_OFFICER",
+   "JOB_STATISTICIAN"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_IT_ADMINISTRATOR": [
+    "IT administrator",
+    "Administrateur informatique"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_PRIVACY_AUDIT_OFFICER": [
+    "Privacy and audit officer",
+    "Agent de confidentialité et d’audit"
+   ],
+   "JOB_STATISTICIAN": [
+    "Statistician",
+    "Statisticien"
+   ]
+  }
+ },
+ {
+  "key": "m30.secondJobs",
+  "module": "M30",
+  "scope": "facility",
+  "readApi": "GET /api/v1/content/governance/second-jobs",
+  "writeApi": "POST /api/v1/content/governance/second-jobs",
+  "screenId": "M29-S01",
+  "permission": "m30:governance_settings",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "Jobs that may be the second person for medicines and codes",
+  "labelFr": "Postes qui peuvent être la seconde personne pour les médicaments et les codes",
+  "helpEn": "These jobs approve a medicine of the hospital list or a match of two codes, and put content in use for the first time. Each person also needs the right to do it.",
+  "helpFr": "Ces postes approuvent un médicament de la liste de l’hôpital ou une correspondance de deux codes, et mettent un contenu en service pour la première fois. Chaque personne doit aussi en avoir le droit.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "clinical-content-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. A pick only narrows who may decide. It is written on each record when it is decided and checked by the database (clinical-content-core V564).",
+  "table": "medicuria_content.second_job_picks.jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_PHARMACIST"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_PHARMACIST": [
+    "Pharmacist",
+    "Pharmacien"
+   ]
+  }
+ }
+]

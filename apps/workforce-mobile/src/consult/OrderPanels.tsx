@@ -352,6 +352,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
         {live.map((e) => (
           <AppText key={e.allergyId} weight="semibold" color={palette.danger}>
             {allergyName(e)}{e.criticality ? ` · ${(t as Record<string, string>)[e.criticality] ?? e.criticality}` : ''}{e.reactions?.length ? ` · ${e.reactions.map((r) => r.display).filter(Boolean).join(', ')}` : ''}
+            {!e.substance?.code && !matched.includes(allergyName(e)) ? `\n${t.allergyNotChecked}` : ''}
           </AppText>
         ))}
       </View>

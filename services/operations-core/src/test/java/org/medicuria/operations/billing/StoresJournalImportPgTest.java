@@ -76,4 +76,38 @@ final class StoresJournalImportPgTest {
   var other = new OperationWorkflow.Actor(UUID.randomUUID(), f.cell, UUID.randomUUID(), Set.of("m19:read"));
   assertTrue(((List<?>) svc.pending(other).get("items")).isEmpty());
  }
+
+ @Test @SuppressWarnings("unchecked") void theWorkerImportsByItselfOnceAndSaysWhatWaits() {
+  ready();
+  var f = host.new Fx(false).configured();
+  f.cfg("ledger-accounts", f.m("code", "32", "name", "Test stock", "accountType", "ASSET", "normalSide", "DEBIT"));
+  f.cfg("ledger-accounts", f.m("code", "4081", "name", "Test received not invoiced", "accountType", "LIABILITY", "normalSide", "CREDIT"));
+  var svc = new StoresJournalImportService(f.core);
+  var auto = StoresJournalImportService.principal(f.cell, f.fac);
+  var reader = f.actor("m19:read");
+  handOff(f, "32", "9999", 700);
+  assertTrue(svc.scopes(500).contains(auto), "the facility is found without being named");
+  // The account is not chosen yet: nothing is posted, and the page says what is missing.
+  assertEquals(0, svc.runAutomatic(auto));
+  assertEquals(0L, f.count("m19_stores_journal_imports"));
+  assertEquals("ledger_account_not_active:9999", ((List<Map<String, Object>>) svc.pending(reader).get("items")).getFirst().get("waitingFor"));
+  var state = (Map<String, Object>) svc.pending(reader).get("automatic");
+  assertEquals(15L, n(state.get("everyMinutes"))); assertEquals(1L, n(state.get("waiting"))); assertNull(state.get("error")); assertNotNull(state.get("lastRunAt"));
+
+  handOff(f, "32", "4081", 1500);
+  assertEquals(-1, svc.runAutomatic(auto), "the interval has not passed: a second service takes no turn");
+  String later = "UPDATE medicuria_operations.m19_stores_journal_runs SET last_run_at=last_run_at-interval '16 minutes' WHERE facility_id=?";
+  host.admin().update(later, f.fac);
+  assertEquals(1, svc.runAutomatic(auto));
+  host.admin().update(later, f.fac);
+  assertEquals(0, svc.runAutomatic(auto), "nothing is posted twice");
+  assertEquals(1L, f.count("m19_stores_journal_imports"));
+
+  // 0 switches it off.
+  host.admin().update(later, f.fac);
+  f.setting("stores_journal_import_minutes", 0);
+  handOff(f, "32", "4081", 900);
+  assertEquals(-1, svc.runAutomatic(auto));
+  assertEquals(1L, f.count("m19_stores_journal_imports"));
+ }
 }

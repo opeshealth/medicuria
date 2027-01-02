@@ -54,6 +54,13 @@ async function closeClinical(clinicalClient,fac,list,now){
  });
  return closed;
 }
+/** Who stands in for the hospital director now (director_stand_in_v1.sql), beside the jobs. None while that file is not installed. */
+async function standIns(feedClient,cell,fac,jobs){
+ const known=await feedClient.query("SELECT to_regprocedure('medicuria_identity.stand_in_holders(uuid,uuid)') IS NOT NULL AS known");
+ if(known.rows[0]?.known!==true)return [];
+ return (await feedClient.query("SELECT actor_id,profile_code,ends_at::text AS ends_at FROM medicuria_identity.stand_in_holders($1,$2)",[cell,fac])).rows
+  .filter(r=>!jobs.some(j=>j.actor_id===r.actor_id&&j.profile_code===r.profile_code));
+}
 /**
  * Who holds which job now (staff_assignments, approved and running) -> medicuria_operations.staff_job_holders, so that urgent alerts reach the
  * holders of the hospital's chosen jobs. Its own transactions: nothing here can undo or stop the grants. An installation where the two scripts
@@ -63,12 +70,36 @@ async function syncJobHolders(feedClient,writerClient,cell,fac){
  const rows=await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
   await guc(feedClient,"medicuria.cell",cell);
   await guc(feedClient,"medicuria.facility",fac);
-  return (await feedClient.query("SELECT actor_id,profile_code,max(ends_at)::text AS ends_at FROM medicuria_identity.staff_assignments WHERE cell_id=$1 AND facility_id=$2 AND status='ACTIVE' AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp() GROUP BY actor_id,profile_code",[cell,fac])).rows;
+  const jobs=(await feedClient.query("SELECT actor_id,profile_code,max(ends_at)::text AS ends_at FROM medicuria_identity.staff_assignments WHERE cell_id=$1 AND facility_id=$2 AND status='ACTIVE' AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp() GROUP BY actor_id,profile_code",[cell,fac])).rows;
+  return jobs.concat(await standIns(feedClient,cell,fac,jobs));
  });
  return inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
   await guc(writerClient,"medicuria.cell",cell);
   await guc(writerClient,"medicuria.facility",fac);
   return Number((await writerClient.query("SELECT medicuria_operations.apply_staff_job_holders($1,$2,$3::jsonb) AS changed",[cell,fac,JSON.stringify(rows)])).rows[0]?.changed??0);
+ });
+}
+/**
+ * Which jobs the hospital picked for each decision of operations (facility_settings, V1940 and V1941) -> medicuria_identity.picked_jobs, so that the
+ * page that ends a job can say what is left without anybody, and the administrators are told. The setting stays in operations. Its own
+ * transactions, as above.
+ */
+async function syncPickedJobs(feedClient,writerClient,cell,fac){
+ // Inside a transaction: the login itself has no right to look into the schema.
+ const known=await inTx(feedClient,"medicuria_identity_grant_feed_reader",()=>feedClient.query("SELECT to_regprocedure('medicuria_identity.note_picked_jobs(uuid,uuid,text,jsonb)') IS NOT NULL AS known"));
+ if(known.rows[0]?.known!==true)return;
+ const rows=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
+  await guc(writerClient,"medicuria.cell",cell);
+  await guc(writerClient,"medicuria.facility",fac);
+  return (await writerClient.query("SELECT setting_key,value #>> '{}' AS jobs FROM medicuria_operations.facility_settings WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows;
+ });
+ // As decision_job_words (V1940): a text that lost its form counts as the shipped one, by right.
+ const words=v=>/^(BY_RIGHT|JOB_[A-Z_]{2,44})(,(BY_RIGHT|JOB_[A-Z_]{2,44}))*$/.test(v??"")?v.split(","):["BY_RIGHT"];
+ const picks=Object.fromEntries(rows.map(r=>[r.setting_key,words(r.jobs)]));
+ await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
+  await guc(feedClient,"medicuria.cell",cell);
+  await guc(feedClient,"medicuria.facility",fac);
+  await feedClient.query("SELECT medicuria_identity.note_picked_jobs($1,$2,'OPERATIONS',$3::jsonb)",[cell,fac,JSON.stringify(picks)]);
  });
 }
 const NOT_INSTALLED=["42P01","42501","42883"]; // no such table, not allowed yet, no such function
@@ -127,6 +158,8 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
   for(const fac of byFac.keys()){
    try{onJobHolders(fac,{changed:await syncJobHolders(feedClient,writerClient,cell,fac)});}
    catch(e){if(NOT_INSTALLED.includes(e?.code))onJobHolders(fac,{skipped:e.code});else failures.add("job_holders_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
+   try{await syncPickedJobs(feedClient,writerClient,cell,fac);}
+   catch(e){if(!NOT_INSTALLED.includes(e?.code))failures.add("picked_jobs_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
  }
  if(failures.size)throw new Error([...failures].sort().join(","));

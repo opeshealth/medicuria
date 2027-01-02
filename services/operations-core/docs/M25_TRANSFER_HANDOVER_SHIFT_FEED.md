@@ -14,12 +14,11 @@ Engineering evidence only; not hospital, clinical, legal or provider acceptance.
 
 ## Shift-authority consumer contract (M24 feed, PR #177)
 Source: `GET /api/v1/hr/shift-authority` (permission `m24:shift_authority_read`). `ShiftAuthorityFeed.parse` accepts a body only if `source="M24_PUBLISHED_ROSTER"`, `carriesPermissions=false`, `generatedAt` is at most 5 minutes old and not in the future, every row has UUID `actor_id`/`shift_id`, ISO instants and `ends_at>starts_at`, and there are at most 5000 rows. Anything else is `shift_authority_feed_invalid`; a missing or invalid feed means no driver is considered on shift. The feed can only narrow authority; it grants nothing.
-Today `ASSIGN` still requires a current `workforce_grants` row (unchanged). The writer that derives `workforce_grants` from this feed belongs to platform P03 and is not implemented here (see the GitHub issue filed for the integration lead).
+Today `ASSIGN` still requires a current `workforce_grants` row (unchanged). Approved grants are copied into `workforce_grants` by the worker in [M33 grant sync](../../../deploy/production/M33_GRANT_SYNC.md), not from this feed.
 
 ## Tests
-`TransportHandoverPgTest` (restricted role, real PostgreSQL): missing/partial/self-approved/wrong-version/wrong-reference/expired/revoked proofs refuse handover, valid proofs allow it, undeclared kind is PATIENT, late `NON_PATIENT` declaration does not waive, kind immutable, runtime cannot issue proofs, foreign facility sees `not_found`, timeline ordered and without references. `ShiftAuthorityFeedTest` (pure). FORCE-RLS table count 48 (CI check updated from 47).
+`TransportHandoverPgTest` (restricted role, real PostgreSQL): missing/partial/self-approved/wrong-version/wrong-reference/expired/revoked proofs refuse handover, valid proofs allow it, undeclared kind is PATIENT, late `NON_PATIENT` declaration does not waive, kind immutable, runtime cannot issue proofs, foreign facility sees `not_found`, timeline ordered and without references. `ShiftAuthorityFeedTest` (pure).
 
 ## Not done
 * Consent capture, receiving-facility integration, geofencing and any clinical priority rules (policy decisions).
 * A real GPS vendor adapter (needs vendor, sandbox, credentials, privacy review).
-* The `workforce_grants` writer (P03).

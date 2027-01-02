@@ -104,6 +104,7 @@ export function useLiveRecord(reg:string,id:string){
   history.push(`${date(r.createdAt)} · ${l("Entered","Saisi")}`);
   if(r.decidedAt)history.push(`${date(r.decidedAt)} · ${word(s(r.status)==="STOPPED"||s(r.status)==="REPAID"?"APPROVED":r.status).label}${r.decisionNote?" · "+s(r.decisionNote):""}`);
   if(r.checkedAt)history.push(`${date(r.checkedAt)} · ${l("Checked or sent back","Contrôlé ou renvoyé")}${r.checkNote??r.decisionNote?" · "+s(r.checkNote??r.decisionNote):""}`);
+  if(r.sentBackAt&&r.sentBackByName)history.push(`${date(r.sentBackAt)} · ${l("Sent back by","Renvoyé par")} ${s(r.sentBackByName)}`);
   if(r.approvedAt)history.push(`${date(r.approvedAt)} · ${l("Approved","Approuvé")}`);
   if(r.stoppedAt)history.push(`${date(r.stoppedAt)} · ${l("Stopped","Arrêté")} · ${s(r.stopReason)}`);
   if(r.answeredAt)history.push(`${date(r.answeredAt)} · ${l("Answered","Répondu")}`);

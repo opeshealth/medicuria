@@ -43,3 +43,6 @@ medicuria:
     issuer: ${MEDICURIA_OFFLINE_OIDC_ISSUER}
     audience: ${MEDICURIA_OFFLINE_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_OFFLINE_DB_RUNTIME_ROLE:medicuria_offline_runtime}
+    # Staff sign-in, asked who holds the jobs picked for the second person (JobHolders). Empty: a pick of jobs is refused, everybody by right still works.
+    signin-origin: ${MEDICURIA_OFFLINE_SIGNIN_ORIGIN:}
+    signin-secret: ${MEDICURIA_OFFLINE_SIGNIN_SECRET:}

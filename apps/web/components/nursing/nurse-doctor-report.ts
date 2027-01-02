@@ -5,21 +5,20 @@
  */
 import {nursingCall} from "../../lib/nursing/client";
 import {mayBeSaved} from "../../lib/answer-lost";
+import {ASK_AFTER_MS} from "../../lib/nursing/alert-reached.mjs";
 
 export type DoctorReport={kind:"WARD_CONCERN"|"VITAL_SIGN"|"ORDER_NOT_DONE";patientId:string;encounterId?:string|null;orderId?:string;reasonCode?:string;subject?:string;note?:string};
 /** delivered: the message is with the doctor on duty. kept: the report is saved but has not arrived yet. unsure: sent, and no answer came back. */
 export type DoctorReportOutcome="delivered"|"kept"|"refused"|"failed"|"unsure";
 
 export const DOCTOR_REPORT_TEXT={
- en:{delivered:"Sent to the doctor. This is not yet an answer from a person: if nobody receives it, you get a message. If it is urgent, call as well.",kept:"The report is saved but has not reached the doctor yet. Call the doctor directly.",
+ en:{waiting:"Sending… If it is urgent, call the doctor now.",delivered:"Sent to the doctor. This is not yet an answer from a person: if nobody receives it, you get a message. If it is urgent, call as well.",kept:"The report is saved but has not reached the doctor yet. Call the doctor directly.",
   refused:"Your role cannot send this report. Call the doctor directly.",failed:"Not sent. Call the doctor directly, then try again.",unsure:"It is not confirmed that this was sent. Call the doctor directly, then press again: it is not sent twice.",doseTold:"Recorded. The doctor is being told."},
- fr:{delivered:"Envoyé au médecin. Ce n’est pas encore la réponse d’une personne : si personne ne le reçoit, vous recevez un message. En cas d’urgence, appelez aussi.",kept:"Le signalement est enregistré mais n’est pas encore parvenu au médecin. Appelez directement le médecin.",
+ fr:{waiting:"Envoi… En cas d’urgence, appelez le médecin maintenant.",delivered:"Envoyé au médecin. Ce n’est pas encore la réponse d’une personne : si personne ne le reçoit, vous recevez un message. En cas d’urgence, appelez aussi.",kept:"Le signalement est enregistré mais n’est pas encore parvenu au médecin. Appelez directement le médecin.",
   refused:"Votre rôle ne permet pas d’envoyer ce signalement. Appelez directement le médecin.",failed:"Non envoyé. Appelez directement le médecin, puis réessayez.",unsure:"Rien ne confirme l’envoi. Appelez directement le médecin, puis appuyez de nouveau : rien ne sera envoyé deux fois.",doseTold:"Enregistré. Le médecin est en cours d’information."},
 } as const;
 
 const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
-/** When to ask whether the message was delivered, after the report was kept. The relay normally runs within seconds. */
-const ASK_AFTER_MS=[1500,3000,4500];
 
 /** commandId: one per intent, kept by the caller until the answer is known, so a retry after a lost reply never makes a second report. */
 export async function tellTheDoctor(commandId:string,r:DoctorReport):Promise<DoctorReportOutcome>{

@@ -16,7 +16,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {CalendarPlus,Check,ClipboardList,Plus,Send} from "lucide-react";
 import {SidePanel} from "./SidePanel";
-import {useLab,rows,s,when,type Row} from "../lab-kit";
+import {useLab,rows,s,when,whenDay,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {plainCode,asCode} from "../lab-text";
 import {refusedMessage} from "../../../lib/clinical/server-message";
@@ -32,7 +32,9 @@ import {getRequestUnits,listRequests,type StockRequestSummary} from "../../../li
 import {refusalText} from "../../../lib/stock-requests/labels";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,EmptyLine,ReadLine,StaleLine,fromLocal} from "../lab-drawn-bits";
+import {readJobs,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {LabHeadMore} from "./LabMore";
+import {LabPrintTable} from "../LabPrintTable";
 import {pages as css,f} from "../lab-classes";
 
 const weekMonday=(iso:string):string=>{
@@ -52,6 +54,8 @@ const OPEN_TASK=new Set(["PLANNED","ASSIGNED"]);
 /** The laboratory's own tasks (GET/POST tasks, V1178): the whole department for the laboratory view, otherwise the reader's own. */
 const TASK_KINDS:[string,string,string][]=[["BENCH","Bench work","Travail de paillasse"],["SAMPLES","Samples and tests","Échantillons et analyses"],["QUALITY_CONTROL","Quality control","Contrôle qualité"],["EQUIPMENT","Equipment","Équipement"],["STOCK","Stock","Stock"],["OTHER","Other","Autre"]];
 const TASK_STATE:Record<string,[string,string]>={NOT_ASSIGNED:["Not assigned","Non attribuée"],ASSIGNED:["Assigned","Attribuée"],IN_PROGRESS:["In progress","En cours"],DONE:["Done","Terminée"],CANCELLED:["Cancelled","Annulée"]};
+/** The columns of a printed task list: task, priority, person, until when, state. */
+const taskHead=(t:LabPageText,priority:string,fr:boolean)=>[fr?"Tâche":"Task",priority,fr?"Attribuée à":"Assigned to",t.teamTaskDue,fr?"État":"State"];
 /** Drawn: one list under the tabs, "Assign a task" above it at the right. onTasks gives the rows to the page, for the count on its tab. */
 function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
  const {lang,get,post,busy,t:lt,notSavedText}=useLab();const fr=lang==="fr",i=fr?1:0;
@@ -75,8 +79,12 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
  const step=async(r:Row,progress:string)=>{if(await post("tasks/"+s(r.taskId)+"/progress",{progress,expectedVersion:Number(r.version)}))void load();};
  const open=(r:Row|null)=>{setV({...blank,who:s(r?.assigneeId)});setErr("");setForm({task:r});};
  return <section aria-label={fr?"Tâches du laboratoire":"Laboratory tasks"}>
-  {data?.canAssign===true&&<div className={css.bar}><span className={css.spacer}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>open(null)}><Plus aria-hidden="true"/>{t.assignTask}</button></div>}
+  <div className={css.bar}><span className={css.spacer}/>
+   <LabPrintTable title={fr?"Tâches du laboratoire":"Laboratory tasks"} head={taskHead(t,lt.priority,fr)} rows={list.map(r=>[
+    {text:s(r.what),note:[TASK_KINDS.find(x=>x[0]===r.taskKind)?.[i+1],s(r.note)].filter(Boolean).join(" · ")||undefined,strong:true},plainCode(s(r.priority),lang),
+    s(r.assigneeId)?nameOf(r):{text:t.teamNobody,alert:true},r.dueAt?when(r.dueAt):"—",
+    {text:(TASK_STATE[s(r.status)]?.[i]??plainCode(s(r.status),lang))+(r.overdue===true?" · "+lt.overdue:""),alert:r.overdue===true}])}/>
+   {data?.canAssign===true&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>open(null)}><Plus aria-hidden="true"/>{t.assignTask}</button>}</div>
   {failed&&data&&<StaleLine reload={()=>void load()}/>}
   {!data?<ReadLine failed={failed} reload={()=>void load()}/>:!list.length?<EmptyLine>{fr?"Aucune tâche du laboratoire.":"No laboratory task."}</EmptyLine>
    :list.map(r=>{const closed=r.status==="DONE"||r.status==="CANCELLED";return <DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 200px" children={[
@@ -241,6 +249,12 @@ export function Team({t}:{t:LabPageText}){
    <span key="s" className={css.pill+" "+(r.overdue===true||r.status==="NOT_DONE"||(open&&!who)?css.bad:open?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
    open&&givenState==="ready"?<button key="a" type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setChanging(r);setNewPerson("");setChangeErr("");setSaved(false);}}>{who?t.teamChange:t.teamAssign}</button>:<span key="a"/>]}/>;
  };
+ /** The same task lines on paper, for the two ward lists. */
+ const taskPrint=(title:string,list:Row[])=><LabPrintTable title={title} warning={list.length>=100&&(lang==="fr"?"Seules les 100 premières tâches ont été lues : il peut y en avoir d’autres.":"Only the first 100 tasks were read: there may be more.")}
+  head={taskHead(t,lt.priority,lang==="fr")} rows={list.map(r=>{const who=s(r.assignedTo),bad=r.overdue===true||r.status==="NOT_DONE";return [
+   {text:[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—",note:r.patientId?patientName(r.patientId):t.teamWard,strong:true},plainCode(s(r.priority),lang),
+   who?personName(who):{text:t.teamNobody,alert:true},when(r.dueAt),{text:plainCode(s(r.status),lang)+(r.overdue===true?" · "+lt.overdue:""),alert:bad}];})}/>;
+ const shiftWords=(codes:string[]|undefined)=>codes?.length?codes.map(c=>c===LEAVE?(lang==="fr"?"Congé":"Leave"):c).join(", "):t.teamOff;
  const submitShift=async()=>{
   if(!draft){setShiftErr(t.teamNoDraft);return;}
   setShiftErr("");setShiftSaved(false);
@@ -291,7 +305,7 @@ export function Team({t}:{t:LabPageText}){
   </SidePanel>
   {tab==="tasks"&&<LabTasks t={t} onTasks={setLabTasks}/>}
   {tab==="tasks"&&wardShown&&<>
-   <h3 className={css.secTitle}>{lang==="fr"?"Tâches de service":"Ward tasks"}</h3>
+   <div className={css.bar}><h3 className={css.secTitle}>{lang==="fr"?"Tâches de service":"Ward tasks"}</h3><span className={css.spacer}/>{taskPrint(lang==="fr"?"Mes tâches de service":"My ward tasks",tasks??[])}</div>
    {saved&&<p className={css.okNote} role="status">{lt.saved}</p>}
    {assigning&&<div className={css.formBox} role="group" aria-label={wardWord}>
     <h3 className={css.secTitle}>{wardWord}</h3>
@@ -323,7 +337,7 @@ export function Team({t}:{t:LabPageText}){
     :tasks.length?tasks.map(taskRow)
     :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
    {givenState!=="denied"&&<section aria-label={givenWord}>
-    <h3 className={css.secTitle}>{givenWord}</h3>
+    <div className={css.bar}><h3 className={css.secTitle}>{givenWord}</h3><span className={css.spacer}/>{taskPrint(givenWord,given??[])}</div>
     {!given?<ReadLine failed={givenState==="failed"} reload={()=>void loadTasks()} words={lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."}/>
      :given.length?given.map(taskRow)
      :<EmptyLine>{lang==="fr"?"Vous n’avez attribué aucune tâche de service.":"You have not assigned any ward task."}</EmptyLine>}
@@ -334,6 +348,8 @@ export function Team({t}:{t:LabPageText}){
     <button type="button" className={css.chip} disabled={!draft} aria-pressed={settingShift} onClick={()=>{setSettingShift(a=>!a);setShiftErr("");}} title={draft?"":t.teamNoDraft}><CalendarPlus aria-hidden="true"/>{t.setShift}</button>
     <span className={css.spacer}/>
     {grid&&<span className={css.chip} aria-hidden="true">{t.teamWeekOf} {when(grid.monday)}</span>}
+    <LabPrintTable title={t.title.team+" · "+t.teamTabs.timetable} filters={grid?[t.teamWeekOf+" "+whenDay(grid.monday)]:undefined} head={[t.teamTechnician,...(grid?.days??[]).map((d,i)=>t.teamDays[i]+" "+d.slice(8))]}
+     rows={(grid?.people??[]).map(p=>[{text:p.name,note:p.sub||undefined,strong:true},...grid!.days.map(d=>shiftWords(p.days[d]))])}/>
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!draft||s(draft.status)!=="DRAFT"} onClick={()=>void sendApproval()}><Send aria-hidden="true"/>{t.sendApproval}</button>
    </div>
    {shiftSaved&&<p className={css.okNote} role="status">{lt.saved}</p>}
@@ -364,11 +380,13 @@ export function Team({t}:{t:LabPageText}){
       ...grid.days.map((d,i)=><b key={d}>{t.teamDays[i]}<small>{d.slice(8)}</small></b>)]}/>
      {grid.people.map(p=><DrawnRow key={p.name+p.sub} c="210px repeat(7,1fr)" children={[
       <b key="n">{p.name}<small>{p.sub}</small></b>,
-      ...grid.days.map(d=>{const codes=p.days[d];return <span key={d} className={css.pill+" "+(codes?.length?css.info:"")}>{codes?.length?codes.map(c=>c===LEAVE?(lang==="fr"?"Congé":"Leave"):c).join(", "):t.teamOff}</span>;})]}/>)}
+      ...grid.days.map(d=>{const codes=p.days[d];return <span key={d} className={css.pill+" "+(codes?.length?css.info:"")}>{shiftWords(codes)}</span>;})]}/>)}
      <p className={css.foot}>{t.teamShiftNote}</p>
     </div>}
   </>}
   {tab==="technicians"&&<div>
+   <div className={css.bar}><span className={css.spacer}/><LabPrintTable title={t.title.team+" · "+t.teamTabs.technicians} filters={[whenDay(today)]} head={[t.teamTechnician,lang==="fr"?"Matricule":"Staff number",lang==="fr"?"Service du jour":"Shift today",lang==="fr"?"Tâches ouvertes":"Open tasks"]}
+    rows={deptFailed?[]:technicians.map(p=>[{text:p.name,strong:true},p.sub||"—",p.today||t.teamNoShiftToday,p.id?String(openTasksFor(p.id)):"—"])}/></div>
    {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
     :!technicians.length?<EmptyLine kind={rosterLoaded?"empty":"loading"}>{rosterLoaded?deptId?t.teamNoRoster:t.teamAskDept:lt.loading}</EmptyLine>
     :technicians.map(p=><DrawnRow key={p.name+p.sub} c="1fr 220px 180px 150px" children={[
@@ -397,6 +415,42 @@ function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;o
   {open&&<div className={css.formBox}><div className={css.formGrid}>
     <div><label htmlFor="set-roles">{fr?"Qui peut valider et publier":"Who may validate and release"}</label><select id="set-roles" className={css.input} value={role} onChange={e=>setRole(e.target.value)}>{["SUPERVISOR_AND_TECHNICIANS","SUPERVISOR_ONLY"].map(r=><option key={r} value={r}>{word(r)}</option>)}</select></div>
     <div><label htmlFor="set-roles-why">{t.setReason}</label><input id="set-roles-why" className={css.input} value={reason} autoComplete="off" onChange={e=>setReason(e.target.value)}/></div></div>
+   {err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={css.bar} style={{marginTop:12}}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.setSave}</button><button type="button" className={css.chip} onClick={()=>setOpen(false)}>{t.cancel}</button></div></div>}
+ </div>;
+}
+
+/** Names of the jobs that usually validate, for a person who may not read the hospital's list of jobs. */
+const USUAL_JOBS:Record<string,readonly [string,string]>={JOB_LABORATORY_MANAGER:["Laboratory manager","Responsable du laboratoire"],JOB_LABORATORY_SCIENTIST:["Laboratory scientist","Technicien de laboratoire"],
+ JOB_BLOOD_BANK_SCIENTIST:["Blood bank scientist","Technicien de banque de sang"],JOB_MEDICAL_DIRECTOR:["Medical director","Directeur médical"]};
+const MOST_VALIDATOR_JOBS=40;
+/** The jobs that may validate and release (lab.validatorJobs, V1644), picked from the hospital's own jobs. None picked: the row above decides. */
+function ValidatorJobsRow({t,now,onSaved}:{t:LabPageText;onSaved:()=>void;now:LabSettingsNow}){
+ const {lang,post,busy,notSavedText}=useLab();const fr=lang==="fr";
+ const stored=(now as unknown as Row).validatorJobs,inForce=Array.isArray(stored)?stored as string[]:null;
+ const [open,setOpen]=useState(false),[jobs,setJobs]=useState<string[]>([]),[all,setAll]=useState<StaffJob[]|null>(null),[unread,setUnread]=useState(false),[reason,setReason]=useState(""),[err,setErr]=useState("");
+ const wanted=open||!!inForce?.length;
+ // The hospital's own list of jobs. Who may not read it still sees the picked jobs and the usual ones.
+ useEffect(()=>{if(!wanted)return;let on=true;void readJobs().then(r=>{if(!on)return;if(r.ok)setAll(r.data.jobs);setUnread(!r.ok);});return()=>{on=false;};},[wanted]);
+ if(!inForce)return null;
+ const name=(code:string)=>{const j=all?.find(x=>x.code===code);return j?(fr?j.name_fr:j.name_en):USUAL_JOBS[code]?.[fr?1:0]??code;};
+ const codes=[...new Set([...inForce,...Object.keys(USUAL_JOBS),...(all??[]).map(j=>j.code)])].sort((a,b)=>name(a).localeCompare(name(b),lang));
+ const save=async()=>{
+  const code=asCode(reason);
+  if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
+  if(jobs.length>MOST_VALIDATOR_JOBS){setErr(fr?`Choisissez ${MOST_VALIDATOR_JOBS} postes au plus.`:`Choose at most ${MOST_VALIDATOR_JOBS} jobs.`);return;}
+  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,validatorJobs:jobs,reasonCode:code,version:now.version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(notSavedText());
+ };
+ const title=fr?"Postes qui peuvent valider et publier les résultats":"Jobs that may validate and release results";
+ return <div><DrawnRow c="1fr 150px 90px" children={[<><b>{title}</b><small>{inForce.length?inForce.map(name).join(", "):fr?"Aucun poste choisi : les droits de chacun et la ligne ci-dessus décident":"No job picked: each person's rights and the row above decide"}</small></>,
+   <span key="v" className={css.pill+(inForce.length?" "+css.ok:"")}>{inForce.length?(fr?`${inForce.length} choisi(s)`:`${inForce.length} picked`):fr?"Selon les droits":"By rights"}</span>,
+   <button key="c" type="button" className={css.chip} disabled={busy} aria-expanded={open} onClick={()=>{setOpen(!open);setJobs(inForce);setErr("");}}>{t.change}</button>]}/>
+  {open&&<div className={css.formBox} role="group" aria-label={title}>
+   <p className={css.hint}>{fr?"Seules les personnes qui occupent un poste coché valident, publient et rattachent les résultats des laboratoires extérieurs. La ligne ci-dessus ne s’applique alors plus. Un poste coché ne reçoit aucun autre droit. La qualification du valideur et la seconde personne restent exigées. Sans aucune coche, les droits décident de nouveau.":"Only people who hold a ticked job validate, release and attach outside results. The row above then no longer applies. A ticked job receives no other right. The validator's qualification and the second person are still required. With nothing ticked, the rights decide again."}</p>
+   {unread&&<p className={css.hint} role="status">{fr?"La liste des postes de l’hôpital n’a pas pu être lue : seuls les postes habituels et ceux déjà choisis sont montrés. L’administrateur voit la liste complète.":"The hospital's list of jobs could not be read: only the usual jobs and those already picked are shown. The administrator sees the whole list."}</p>}
+   {jobs.length>0&&(now as unknown as Row).validatorJobHoldersChecked===false&&<p className={css.hint} role="status">{fr?"Medicuria ne peut pas vérifier ici si quelqu’un occupe un poste coché. Vérifiez-le dans la liste du personnel avant d’enregistrer : si personne n’occupe un de ces postes, aucun résultat ne pourra être validé.":"Medicuria cannot check here whether somebody holds a ticked job. Check it in the staff list before you save: if nobody holds one of these jobs, no result can be validated."}</p>}
+   {codes.map(code=><label key={code} className={f.check}><input type="checkbox" checked={jobs.includes(code)} onChange={e=>{setErr("");setJobs(x=>e.target.checked?[...x,code]:x.filter(y=>y!==code));}}/>{name(code)}</label>)}
+   <div className={css.formGrid}><div><label htmlFor="set-validators-why">{t.setReason}</label><input id="set-validators-why" className={css.input} value={reason} autoComplete="off" onChange={e=>setReason(e.target.value)}/></div></div>
    {err&&<p className={css.err} role="alert">{err}</p>}
    <div className={css.bar} style={{marginTop:12}}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.setSave}</button><button type="button" className={css.chip} onClick={()=>setOpen(false)}>{t.cancel}</button></div></div>}
  </div>;
@@ -531,6 +585,7 @@ export function Settings({t}:{t:LabPageText}){
   <DrawnRow c="1fr 150px 90px" children={[<><b>{approveTitle}</b><small>{lang==="fr"?"Analyses, valeurs normales et critiques, motifs, délai d’escalade":"Tests, normal and critical limits, reasons, escalation timer"}</small></>,secondPill("approve"),secondBtn("approve")]}/>
   {secondForm("approve",approveTitle)}
   {now&&<ReleaseRolesRow t={t} now={now} version={now.version} onSaved={()=>void load()}/>}
+  {now&&<ValidatorJobsRow t={t} now={now} onSaved={()=>void load()}/>}
   <p className={css.hint}>{t.setOnePersonNote}</p>
  </div>;
 }
@@ -557,6 +612,7 @@ export function StockRequests({t}:{t:LabPageText}){
  });
  return <div className={css.page}>
   <div className={css.bar}><span className={css.spacer}/>
+   <LabPrintTable title={t.title.stock} filters={[t.stockTabs[tab],query.trim()].filter(Boolean)} head={lang==="fr"?["N°","Service","Créée le","Articles","État"]:["No.","Department","Created","Items","State"]} rows={shown.map(r=>[r.requestNo,serviceWords(r.unitCode,lang),when(r.createdAt),r.lineCount,plainCode(r.status,lang)])}/>
    {storesOn&&<Link className={css.chip} href="/workforce/stock-requests"><Send aria-hidden="true"/>{t.stockOpenSystem}</Link>}
    {storesOn&&!requestsOff&&<Link className={css.chip+" "+css.chipPrimary} href="/workforce/stock-requests/new"><Plus aria-hidden="true"/>{t.stockNewInSystem}</Link>}</div>
   {requestsOff&&<p className={css.hint} role="status">{refusalText(lang==="fr"?"fr":"en","laboratory_stock_requests_off")}</p>}

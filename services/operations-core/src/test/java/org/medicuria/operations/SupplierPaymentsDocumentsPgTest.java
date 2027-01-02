@@ -54,6 +54,20 @@ final class SupplierPaymentsDocumentsPgTest {
   return new ProcurementOfficeService.SupplierPaymentRequest(inv,ref,amt,"BANK_TRANSFER","2026-12-18","RCPT-"+ref,reverses,cmd);
  }
 
+ /** A budget is audited when it is made and its limit never changes silently; retiring a category is audited once. */
+ @Test void aBudgetAndACategoryLeaveTheirAuditRecord(){
+  ready();var s=svc();var a=actor(recorder,"m21:configure","m21:read");String centre="CC-"+UUID.randomUUID().toString().substring(0,8);
+  s.provisionBudget(a,new ProcurementOfficeService.BudgetRequest(centre,"XAF",5000,UUID.randomUUID()));
+  s.provisionBudget(a,new ProcurementOfficeService.BudgetRequest(centre,"XAF",5000,UUID.randomUUID()));
+  assertEquals("budget_already_set",assertThrows(WorkflowViolation.class,()->s.provisionBudget(a,new ProcurementOfficeService.BudgetRequest(centre,"XAF",9000,UUID.randomUUID()))).getMessage());
+  UUID category=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.procurement_supplier_categories(category_id,cell_id,facility_id,name_en,name_fr,created_by,command_id) VALUES(?,?,?,'Synthetic','Synthétique',?,?)",
+   category,cell,facility,recorder,UUID.randomUUID());
+  s.retireSupplierCategory(a,category,true,UUID.randomUUID());s.retireSupplierCategory(a,category,true,UUID.randomUUID());
+  for(String action:List.of("BUDGET_PROVISIONED","SUPPLIER_CATEGORY_RETIRED"))
+   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND action=?",Integer.class,facility,action),action);
+ }
+
  /** The person who recorded the invoice records its payment only when the hospital says so (V1741). */
  @Test void theInvoiceRecorderPaysOnlyWhenTheHospitalSaysSo(){
   ready();var s=svc();var f=invoice();var same=actor(recorder,"m21:match","m21:read");

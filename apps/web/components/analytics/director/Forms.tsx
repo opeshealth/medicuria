@@ -24,7 +24,8 @@ export function directorForms(w:DirectorData&DirectorPieces){
   entries,doc,setDlg}=w;
  /* The module screen where an inbox item is decided; nothing when that module's screen is not open to this facility. */
  const OWNER:Record<string,string>={REQUISITION:"M21-S03",STOCK_REQUEST:"M22-S03",DISCOUNT:"M19-S03",DEPOSIT_REFUND:"M19-S06",LEAVE:"M24-S04",PAYROLL_RUN:"M24-S06",
-  PAYROLL_HELD_PAY:"M24-S06"};
+  PAYROLL_HELD_PAY:"M24-S06",PAY_CHANGE:"M24-S06",PAY_ADVANCE:"M24-S06",FINAL_SETTLEMENT:"M24-S06",PAY_GRADE:"M24-S06",GRADE_ASSIGNMENT:"M24-S06",
+  BANK_LAYOUT:"M24-S06",ALLOWANCE_TYPE:"M24-S06",OVERTIME_RATE:"M24-S06"};
  const ownerScreen=(x:DRow)=>{
   if(x.source==="M24"&&x.record)return allowedModule("M24")?"/workforce/hr/list/"+String(x.record)+"/"+String(x.id):null;
   if(x.source==="M19"&&!OWNER[String(x.kind)])return allowedModule("M19")?BILLING_APPROVALS:null;

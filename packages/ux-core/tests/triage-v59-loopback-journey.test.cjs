@@ -1,9 +1,9 @@
 /**
  * The triage client against a small HTTP server: a command, its audit and the new state, and a lost answer that is not called success.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {TriageSecuredCommandJourney,triageActionPresentation}=require('../dist');
+const {TriageSecuredCommandJourney,triageActionPresentation}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const digest='a'.repeat(64);const row=(revision)=>({caseId:U(2),stage:'WAITING',revision,station:null,assignee:null,arrivedAt:'2026-10-31T12:00:00Z',paused:false,safetyHold:false,manualEscalation:false});
 function fixture(opts={}){

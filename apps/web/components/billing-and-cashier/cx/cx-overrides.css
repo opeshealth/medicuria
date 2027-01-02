@@ -302,3 +302,5 @@
 }
 /* A paper of the document catalogue in its window (cx/Reports.tsx); the window stands outside .dw-1. */
 .cx-paper-page{display:block;inline-size:100%;block-size:70dvh;border:1px solid var(--border)}
+/* Search, count and Print list: on a narrow screen the button goes under the search. */
+@media (max-width:700px){.dw-1 .cx-bar{flex-wrap:wrap}}

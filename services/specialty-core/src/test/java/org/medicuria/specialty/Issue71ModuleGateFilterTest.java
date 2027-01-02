@@ -67,4 +67,15 @@ final class Issue71ModuleGateFilterTest {
   assertEquals(org.springframework.core.Ordered.HIGHEST_PRECEDENCE,new Issue71ModuleGateFilter().getOrder());
   assertTrue(Issue71ModuleGateFilter.class.getPackageName().startsWith(SpecialtyApplication.class.getPackageName()));
  }
+ /** In hospital mode a value that only fills the place opens nothing; elsewhere nothing changes. */
+ @Test void aPlaceholderIsNoReferenceInHospitalMode(){
+  for(String m:new java.util.TreeSet<>(Issue71ModuleGateFilter.GATED.values())){
+   String on="MEDICURIA_"+m+"_ENABLED",ref="MEDICURIA_"+m+"_AUTHORIZATION_REF";
+   for(String v:new String[]{"SYNTHETIC-CI-NOT-AUTHORIZED","TEST-2027-001","example-ref-1","TODO-2027","changeme","XXXXXXXX"}){
+    assertFalse(Issue71ModuleGateFilter.authorized(m,Map.of("MEDICURIA_PROFILE","hospital",on,"true",ref,v)::get),m+" "+v);
+    assertTrue(Issue71ModuleGateFilter.authorized(m,Map.of("MEDICURIA_PROFILE","test-deployment",on,"true",ref,v)::get),m+" "+v);
+   }
+   assertTrue(Issue71ModuleGateFilter.authorized(m,Map.of("MEDICURIA_PROFILE","hospital",on,"true",ref,"HPL/DIR/2027-003")::get),m);
+  }
+ }
 }

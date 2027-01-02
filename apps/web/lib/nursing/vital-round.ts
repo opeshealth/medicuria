@@ -1,4 +1,5 @@
 import {bff} from "../clinical-bff";
+import {NOT_ASKED} from "./round-checks.mjs";
 /**
  * Vital signs were measured at the bed: a round of the ward is recorded with their warning score, so the bed board shows the score and does not call
  * the round overdue. score: null when a value is missing or the score does not apply (a child, pregnancy); it is never guessed.
@@ -10,7 +11,7 @@ export async function recordVitalRound(encounterId:string,score:{total:number;re
  const {wardId,bedId}=place.data??{};
  if(!wardId||!bedId)return false;
  const r=await bff("beds","POST","rounds/"+wardId,{idempotencyKey:intent,body:{commandId:intent,bedId,encounterId:encounterId.toLowerCase(),roundType:"NURSING_HOURLY",
-  checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,
+  ...NOT_ASKED,painScore:null,
   news2Score:score?score.total:null,escalationNeeded:score?.response==="urgent"||score?.response==="emergency",note:lang==="fr"?"Constantes mesurées":"Vital signs measured"}});
  return r.ok;
 }

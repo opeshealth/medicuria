@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {lockedNativeRoute,nativeReturnAllowed,nativeLockedAnnouncement,NativeForegroundEpoch,nativeOfflineAction}=require('../dist');
+const {lockedNativeRoute,nativeReturnAllowed,nativeLockedAnnouncement,NativeForegroundEpoch,nativeOfflineAction}=require('./from-source.cjs');
 test('P02-B0063: unverified navigation denies deep links and even valid roots',()=>{
  assert.deepEqual(lockedNativeRoute({shell:'staff',root:'patients'}),{allowed:false,reason:'UNVERIFIED_SESSION'});
  assert.equal(lockedNativeRoute({shell:'patient',root:'patients'}).reason,'INVALID_ROUTE');

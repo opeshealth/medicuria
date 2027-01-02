@@ -28,11 +28,15 @@ export type Wire={
  instead?:FieldDef[];
  /** The service takes no reason here: the drawn reason box is not asked, and the form says so. */
  noReason?:boolean;
+ /** The step takes the account of the row, or its job, away: the form says which decisions are left without anybody. The row's key is the account. */
+ endsAccount?:boolean;
  check?:(values:Values,ctx:Ctx)=>string|null;
- /** The step is only written in the record's history: the system does not carry it out. Its button and form say so. */
+ /** The step is only written in the record's history: the system does not carry it out. Its button reads "Write a note", never the name of the step. */
  recordOnly?:boolean;
  /** Why the step stays record only, shown in its form. */
  recordOnlyWhy?:Bi;
+ /** The drawing asks for a second person, but the service has its own rule about who may: the button is left to it. */
+ serviceSaysWho?:boolean;
  /** What the step really does, when its drawn words say less. Shown in its form. */
  about?:Bi;
 };
@@ -57,6 +61,8 @@ export type Binding={
  /** Drawn steps ("create" is the main button) that the page's working form really does. The button opens that form for a person who holds its right
   * (work-rights.mjs, "form.<register>.<step>"); for anybody else it stays the note it was. */
  working?:readonly string[];
+ /** The address of the page where a new record of this register is really made: the main button goes there and no note is offered instead. */
+ makeAt?:string;
  tools?:Record<string,(items:Record<string,unknown>[],ctx:Ctx,values?:Values)=>Promise<{ok:true;text:string}|{ok:false;code:string}>>;
  /** Fields a tool's service needs that the drawing does not have, shown after the drawn ones. */
  toolAdd?:Record<string,FieldDef[]>;

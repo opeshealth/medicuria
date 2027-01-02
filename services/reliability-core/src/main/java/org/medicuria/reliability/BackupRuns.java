@@ -81,19 +81,19 @@ public class BackupRuns {
 
  @Scheduled(initialDelayString="${medicuria.reliability.backup.runs-initial-delay-ms:15000}",fixedDelayString="${medicuria.reliability.backup.runs-check-ms:5000}")
  public void tick(){
-  try{work();}catch(RuntimeException e){log.warn("backup runs check failed: {}",e.getMessage());}
+  try{work();}catch(RuntimeException e){log.warn("backup runs check failed: {}",FailureWords.of(e));}
  }
  /** One pass: closes the runs a restart cut off, then takes the waiting ones, oldest first. Returns the number of runs brought to an end. */
  int work(){
   Set<Scope> scopes=new LinkedHashSet<>(asked);
   try{for(var s:cfg.autoScopes())scopes.add(new Scope(s.cell(),s.facility()));}
-  catch(IllegalStateException e){log.warn("the list of hospitals with automatic backups cannot be read: {}",e.getMessage());}
+  catch(IllegalStateException e){log.warn("the list of hospitals with automatic backups cannot be read: {}",FailureWords.of(e));}
   int ended=0;
   for(Scope s:scopes){
    Actor worker=new Actor(WORKER,s.cell(),s.facility(),Set.of(Perm.BACKUP_CREATE,Perm.BACKUP_READ));
    for(var run:db.scoped(worker,()->db.rows("SELECT id,target,key_ref,status,requested_by,version FROM medicuria_reliability.backup_runs WHERE status IN ('WAITING','RUNNING') ORDER BY (status='WAITING'),requested_at,id"))){
     try{if(one(s,worker,run))ended++;}
-    catch(SQLException|RuntimeException e){log.warn("backup run {} not worked on, tried again: {}",run.get("id"),e.getMessage());}
+    catch(SQLException|RuntimeException e){log.warn("backup run {} not worked on, tried again: {}",run.get("id"),FailureWords.of(e));}
    }
   }
   return ended;
@@ -118,11 +118,11 @@ public class BackupRuns {
     backup=UUID.fromString(String.valueOf(((Map<?,?>)made.body()).get("id")));
    }catch(RuntimeException e){
     // The cause says what to repair (no free place, wrong password, full disk); the message alone is only "backup_failed".
-    log.warn("backup of {} started by hand failed: {}, {}",target,e.getMessage(),e.getCause()==null?"no further cause":e.getCause().toString());
+    log.warn("backup of {} started by hand failed: {}",target,FailureWords.of(e));
     return end(worker,id,target,version+1,null,e instanceof Violation v?v.code():"backup_failed");
    }
    boolean ended=end(worker,id,target,version+1,backup,null);
-   try{auto.checkIfWanted(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked yet: {}",target,e.getMessage());}
+   try{auto.checkIfWanted(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked yet: {}",target,FailureWords.of(e));}
    return ended;
   }finally{unlock(lock);}
  }
@@ -151,6 +151,6 @@ public class BackupRuns {
  }
  private static void unlock(Connection c){
   try(c;var s=c.createStatement()){s.execute("SELECT pg_advisory_unlock_all()");}
-  catch(SQLException e){log.warn("backup run lock not released by hand, it ends with its session: {}",e.getMessage());}
+  catch(SQLException e){log.warn("backup run lock not released by hand, it ends with its session: {}",FailureWords.of(e));}
  }
 }

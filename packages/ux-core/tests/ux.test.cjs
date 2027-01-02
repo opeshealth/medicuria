@@ -1,10 +1,10 @@
 /**
  * Colours, menus and patient change shared by the apps: readable contrast, only permitted roots, and unsaved work asks first.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { colors, contrastRatio, approvedTextPairs, workspaces, allowedWorkspaces, staffMobileTabs, patientMobileTabs, requestPatientSwitch, syncOutcomeLabels } = require('../dist');
+const { colors, contrastRatio, approvedTextPairs, workspaces, allowedWorkspaces, staffMobileTabs, patientMobileTabs, requestPatientSwitch, syncOutcomeLabels } = require('./from-source.cjs');
 test('approved colour pairs meet 4.5:1 text contrast', () => {
   for (const [fg,bg] of approvedTextPairs) assert.ok(contrastRatio(fg,bg)>=4.5,`${fg} on ${bg}`);
 });

@@ -27,6 +27,12 @@ public final class DepositApi {
  @PostMapping("/deposits/{id}/applications") public Map<String,Object> apply(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.apply(cmd(jwt,k),id(id),body);
  }
+ @GetMapping("/deposits/{id}/applications") public List<Map<String,Object>> uses(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){
+  return deposits.uses(actor(jwt),id(id));
+ }
+ @PostMapping("/deposit-applications/{id}/release") public Map<String,Object> release(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return deposits.release(cmd(jwt,k),id(id),body);
+ }
  @PostMapping("/deposits/{id}/verification") public Map<String,Object> verify(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.verify(cmd(jwt,k),id(id),body);
  }
@@ -36,8 +42,8 @@ public final class DepositApi {
  @PostMapping("/deposits/{id}/refunds") public Map<String,Object> requestRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.requestRefund(cmd(jwt,k),id(id),body);
  }
- @GetMapping("/deposit-refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){
-  return deposits.refunds(actor(jwt),status);
+ @GetMapping("/deposit-refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){
+  return deposits.refunds(actor(jwt),status,from,to);
  }
  @PostMapping("/deposit-refunds/{id}/decision") public Map<String,Object> decide(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return deposits.decideRefund(cmd(jwt,k),id(id),body);

@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {VolatileRegistrationSession,blankRegistrationDraft,registrationErrorCopy,registrationIssueSummary,staffIntakeModel}=require('../dist/index.js');
+const {VolatileRegistrationSession,blankRegistrationDraft,registrationErrorCopy,registrationIssueSummary,staffIntakeModel}=require('./from-source.cjs');
 const scope={tenant:'t1',facility:'f1',actor:'a1',sessionEpoch:2};
 const access={verified:true,online:true,facilitySelected:true,shiftCurrent:true,canRegister:true,serverConnected:true,clinicalReviewAvailable:true};
 test('P02-B0030 volatile draft clears on facility, actor and epoch switches; cannot accept review flag',()=>{

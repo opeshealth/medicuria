@@ -37,20 +37,58 @@ public final class Domain {
    // Procurement follows approved returns and claims with the supplier and records the answer (05-H10). No stock, dispensing or patient data.
    SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up",
    // Whoever decides a merge of two patient records: how many supplies the closed record holds. A number only.
-   MERGE_CHECK="pharmacy.merge_check.read";
+   MERGE_CHECK="pharmacy.merge_check.read",
+   // operations-core tells what a department received or sent back (V1588). Held by that service alone; it reads nothing.
+   DEPARTMENT_SUPPLY="pharmacy.department_supply";
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP,MERGE_CHECK);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP,MERGE_CHECK,DEPARTMENT_SUPPLY);
  }
 
  /**
   * Identity and scope, derived only from the verified bearer. tenant is clinical-core's tenant for this actor's cell, taken from the same verified token; subjectToken is that token,
   * held only to be exchanged per actor (RFC 8693) when calling M08. Both are absent for callers that never reach M08.
+  * jobs: the jobs the token names (claim medicuria_jobs, for example JOB_PHARMACIST), or null when it names none. A job gives no right by itself: only a
+  * setting in which the hospital picks jobs reads it.
   */
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,UUID tenant,String subjectToken){
-  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants){this(id,cell,facility,grants,null,null);}
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,UUID tenant,String subjectToken,Set<String> jobs){
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants,UUID tenant,String subjectToken){this(id,cell,facility,grants,tenant,subjectToken,null);}
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants){this(id,cell,facility,grants,null,null,null);}
+  /**
+   * The jobs this person works in, sorted. Without the claim they are told by the rights held here, as before the claim existed. Whoever approves stock and
+   * reviews the pharmacy's rules heads the pharmacy, also where the token names only the job of a pharmacist: no job of its own is needed for that.
+   */
+  public Set<String> jobCodes(){
+   Set<String> out=new java.util.TreeSet<>();
+   boolean approves=grants.contains(Perm.STOCK_APPROVE),reviews=grants.contains(Perm.CONFIG_REVIEW),reads=grants.contains(Perm.READ);
+   if(approves&&reviews)out.add(Jobs.HEAD_PHARMACIST);
+   if(jobs!=null){out.addAll(jobs);return out;}
+   if(approves||grants.contains(Perm.EXCEPTION_RESOLVE))out.add(Jobs.PHARMACIST);
+   else if(grants.contains(Perm.DISPENSE)||grants.contains(Perm.RESERVE))out.add(Jobs.PHARMACY_TECHNICIAN);
+   if(!approves&&reviews&&reads)out.add(Jobs.HOSPITAL_DIRECTOR);
+   if(!approves&&reviews&&!reads&&grants.contains(Perm.ADMIN_REQUEST_HANDLE))out.add(Jobs.IT_ADMINISTRATOR);
+   return out;
+  }
   public void require(String permission){if(!grants.contains(permission))throw new Violation("permission_denied");}
   /** Never prints the bearer. */
   @Override public String toString(){return "Actor["+id+"]";}
+ }
+
+ /** Codes of the hospital's job catalogue that this service names itself, and the shape of every one. A hospital picks any job of its catalogue. */
+ public static final class Jobs {
+  private Jobs(){}
+  public static final String HEAD_PHARMACIST="JOB_HEAD_PHARMACIST",PHARMACIST="JOB_PHARMACIST",PHARMACY_TECHNICIAN="JOB_PHARMACY_TECHNICIAN",
+   HOSPITAL_DIRECTOR="JOB_HOSPITAL_DIRECTOR",IT_ADMINISTRATOR="JOB_IT_ADMINISTRATOR";
+  private static final Pattern CODE=Pattern.compile("^JOB_[A-Z0-9_]{1,36}$");
+  public static boolean code(Object value){return value instanceof String s&&CODE.matcher(s).matches();}
+  /** The jobs a token names; null without the claim or with an empty one. An entry that is not a job code is left out and gives nothing. */
+  static Set<String> of(Object claim){
+   if(!(claim instanceof List<?> l)||l.isEmpty())return null;
+   Set<String> out=new java.util.TreeSet<>();
+   for(Object o:l)if(code(o))out.add((String)o);
+   return java.util.Collections.unmodifiableSet(out);
+  }
+  /** Whether a setting body holds a pick of jobs: one or more, each once. */
+  static boolean pick(Object codes){return codes instanceof List<?> l&&!l.isEmpty()&&new java.util.HashSet<Object>(l).size()==l.size()&&l.stream().allMatch(Jobs::code);}
  }
 
  private static final Pattern QTY=Pattern.compile("^[0-9]{1,14}([.][0-9]{1,4})?$");

@@ -8,7 +8,9 @@ info:
     custody_move_second_person is 1 (stamped on the move when it is confirmed, checked by the database); a release is authorised or refused by someone other than who asked
     for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
     daily_storage_fee. A release names one body held here (its MIN reference, or the name of exactly one body) and that body is identified; a body nobody could
-    identify leaves only with unidentifiedReason (V1425, database-enforced). Who may authorise is told when the documents are checked. Every write takes a commandId; a retry returns the same record.
+    identify leaves only with unidentifiedReason (V1425, database-enforced). A body of a police case (the police notice on its intake, or a written causeOfDeath that is unknown or violent)
+    is released and handed over only with policeClearance on the release, while the setting M27 police_clearance_before_release is 1 (default; V1995, database-enforced). A release keeps
+    its fields, so a clearance that comes later is written on a new release. Who may authorise is told when the documents are checked. Every write takes a commandId; a retry returns the same record.
     The settings custody_move_second_person, body_release_needs_second_person and cold_places cover these registers only; a mortuary case (mortuary_cases) always asks for different people.
 servers:
   - url: /api/v1/operations/M27
@@ -30,7 +32,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/NewRecord'}}}
       responses:
         '201': {description: Recorded (or the earlier record of the same commandId), content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "mortuary_release_not_authorised, mortuary_handover_exists (the release or the body already left), mortuary_body_not_matched, mortuary_identity_required"}
+        '409': {description: "mortuary_release_not_authorised, mortuary_handover_exists (the release or the body already left), mortuary_body_not_matched, mortuary_identity_required, mortuary_police_clearance_required (RELEASE and HANDOVER)"}
         '422': {description: invalid_mortuary_record}
   /registers/{id}:
     get:
@@ -54,7 +56,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}
       responses:
         '200': {description: The record after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required, mortuary_head_doctor_authorises (the director, while another person may authorise)"}
+        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required, mortuary_police_clearance_required (AUTHORISE and SIGN), mortuary_head_doctor_authorises (the director, while another person may authorise)"}
 components:
   schemas:
     Kind: {type: string, enum: [INTAKE, MOVE, RELEASE, HANDOVER]}

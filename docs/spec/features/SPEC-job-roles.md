@@ -271,6 +271,8 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 
 ## Project structure
 
+As planned in December. The access screens are in `apps/web/components/identity-and-access/`, and the jobs in `deploy/synthetic/init/job-accounts.catalog`, `job-access.catalog` and `pilot-roles.catalog`. Paths below that do not exist were not made.
+
 - `services/identity/db/job_roles_v1.sql`: jobs, job permissions, assignments, exceptions, refused combinations; functions to propose, approve and apply; all under forced row security and the existing admin audit chain.
 - `tests/job_roles_postgres.test.mjs`: database tests.
 - `apps/web/components/access/`: job matrix, assignment form, exception list (M33 screens).

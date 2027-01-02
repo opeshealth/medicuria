@@ -14,8 +14,9 @@ import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {facilityToday} from "../../../lib/facility-profile";
 import {sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {dispensePrices,inPick,medicineRows,medicineTable,quantityText,searchText,type Amount,type MedicinePick,type MedicinePrice,type MedicineRow} from "../../../lib/pharmacy/medicine-list";
-import {ShieldCheck} from "lucide-react";
+import {ShieldCheck,ShoppingBasket} from "lucide-react";
 import {B,Drawer,List,Tag,css,rowsOf,useRead,useSay,type Modal,type Row,type Rows} from "./kit";
+import {SoldMark,useSoldMarks} from "./CounterSaleMark";
 import {stockState,word,type MedicineNames} from "./data";
 import {useExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 
@@ -49,8 +50,9 @@ function usePrices(lang:"en"|"fr"):Map<string,Amount>|null|"refused"|"failed"{
 }
 
 /** All medicines with quantity, price, control class and reference facts. A price or class that could not be read is not shown as "none". */
-export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:MedicineNames;/** Opens the classification of a medicine; absent for a job that may not propose one. */classify?:(id:string)=>void;/** Grows after a saved classification, so the list is read again. */tick?:number;/** Opens the medicine's page by its code or entry id. */open:(ref:string)=>void;dose:(ref:string)=>ReactNode;caution:(ref:string)=>ReactNode}){
+export function MedicineList({med,open,dose,caution,classify,mark,sold,tick=0}:{/** Shows which medicines are sold without a prescription; absent for a person who may not read the marks. Grows after a mark. */sold?:number;med:MedicineNames;/** Opens the classification of a medicine; absent for a job that may not propose one. */classify?:(id:string)=>void;/** Opens the mark "sold without a prescription"; absent for a job that does not mark. */mark?:(id:string)=>void;/** Grows after a saved classification, so the list is read again. */tick?:number;/** Opens the medicine's page by its code or entry id. */open:(ref:string)=>void;dose:(ref:string)=>ReactNode;caution:(ref:string)=>ReactNode}){
  const {lang,say}=useSay();const t=T[lang];
+ const marks=useSoldMarks(sold??0);
  const stockRead=useRead<Row[]>("stock"),refsRead=useRead<Row>("medicine-reference/active"),prices=usePrices(lang);
  const rulesRead=useRead<Row[]>("config/PRODUCT_CONTROL",tick),rules=rowsOf(rulesRead);
  const stock=rowsOf(stockRead),priceMap=prices instanceof Map?prices:null;
@@ -83,6 +85,7 @@ export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:Medici
     {head:say("Nearest expiry","Péremption proche"),cell:m=>stock===null?<span title={unread}>—</span>:<>{m.nearest?dayWords(m.nearest):"—"}{Object.values(m.expired).some(x=>x>0)&&<><br/><small className={css.g}>{say("expired: ","périmé : ")+sum(m,m.expired)}</small></>}</>,sort:m=>m.nearest||"9999"},
     ...(priceMap?[{head:say("Price","Prix"),cell:(m:MedicineRow)=>m.price?.text??"—",sort:(m:MedicineRow)=>Number(m.price?.amount??-1)}]:[]),
     {head:say("State","État"),cell:m=>stock===null?<span title={unread}>—</span>:<Tag tone={m.state} text={m.expiredOnly?say("Expired only","Périmé seulement"):word(lang,m.state)}/>,sort:m=>m.state},
-    {head:say("Controlled","Contrôlé"),cell:m=>!rules?<span title={noRules}>—</span>:!m.control?"—":<>{m.control.state==="controlled"?<b>{say("Controlled","Contrôlé")}</b>:m.control.state==="not"?t.not:say("Not classified","Non classé")}{m.control.waiting&&<><br/><small className={css.g}>{t.waiting}</small></>}{classify&&<><br/><B icon={ShieldCheck} onClick={()=>classify(m.id)}>{m.control.state==="none"?t.classify:t.change}</B></>}</>,sort:m=>m.control?.state??""}]}/>
+    {head:say("Controlled","Contrôlé"),cell:m=>!rules?<span title={noRules}>—</span>:!m.control?"—":<>{m.control.state==="controlled"?<b>{say("Controlled","Contrôlé")}</b>:m.control.state==="not"?t.not:say("Not classified","Non classé")}{m.control.waiting&&<><br/><small className={css.g}>{t.waiting}</small></>}{classify&&<><br/><B icon={ShieldCheck} onClick={()=>classify(m.id)}>{m.control.state==="none"?t.classify:t.change}</B></>}</>,sort:m=>m.control?.state??""},
+    ...(sold!==undefined?[{head:say("Counter sale","Vente au comptoir"),cell:(m:MedicineRow)=>!m.listed||m.control?.state==="controlled"?"—":<><SoldMark id={m.id} marks={marks}/>{mark&&<><br/><B icon={ShoppingBasket} onClick={()=>mark(m.id)}>{say("Without a prescription","Sans ordonnance")}</B></>}</>}]:[])]}/>
  </>;
 }

@@ -1,0 +1,30 @@
+[
+ {
+  "key": "stores_journal_import_minutes",
+  "module": "M19",
+  "labelEn": "Minutes between two automatic imports of the stores journals into the accounts (0 = off)",
+  "labelFr": "Minutes entre deux reprises automatiques des journaux de stock dans la comptabilité (0 = arrêt)",
+  "helpEn": "When the stores post their month, the accounts take the journal in by themselves at this interval. A journal whose accounts are not set up, or whose month is locked, waits and is shown on the Ledger page, Journals. With 0, finance takes them in there by hand.",
+  "helpFr": "Quand le magasin passe son mois, la comptabilité reprend le journal d’elle-même à cet intervalle. Un journal dont les comptes ne sont pas créés, ou dont le mois est verrouillé, attend et se voit sur la page Grand livre, Journaux. Avec 0, la comptabilité les reprend là, à la main.",
+  "type": "INTEGER",
+  "default": 15,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Industry practice: inventory postings reach the general ledger without a second keying. 15 minutes keeps the books current on the same day; the ledger refuses a double posting and a locked month whatever the interval.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=stores_journal_import_minutes.value"
+  },
+  "min": 0,
+  "max": 1440,
+  "allowed": "0 to 1440 minutes",
+  "allowedFr": "0 à 1440 minutes"
+ }
+]

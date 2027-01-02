@@ -10,6 +10,8 @@ import type {ReactNode} from "react";
 import {Banner,Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,ListTools,NcTable,NotConnected,Pill,Table,Timeline} from "../../dashboards/dw/dw";
 import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {showTime} from "../../../lib/facility-profile";
+import {showMoney} from "../../../lib/hr/client";
+import {currencyNameNow} from "../../../lib/currency-words";
 import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,AttachmentsCard} from "./shared";
 import {keepsNote,movesMoney,refusable} from "./decisions";
@@ -122,7 +124,7 @@ export function approvalsPage(w:Director){
    <div><Card title={tr("History","Historique")} id="ap-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={apStory}/></Card>
     {payRunId&&<Card title={tr("Payroll","Paie")} id="ap-pay">
      {payRun===null?<Busy/>
-      :typeof payRun==="object"?(r=>{const big=(v:unknown)=>v==null||v===""?"—":Number(v).toLocaleString(L==="fr"?"fr-FR":"en-GB")+" "+String(r.currency??"").trim();
+      :typeof payRun==="object"?(r=>{const big=(v:unknown)=>v==null||v===""?"—":showMoney(String(v),L)+" "+currencyNameNow(String(r.currency??""),L==="fr"?"fr":"en").trim();
        const gross=Number(r.totalGross),net=Number(r.totalNet);const va=(r.variance??null) as DRow|null;
        const prevNet=va&&va.basis==="EARLIER_APPROVED_RUN"&&va.totalNetDelta!=null?net-Number(va.totalNetDelta):null;
        return <Kv rows={[[tr("Staff","Personnel"),<span key="c" className="tnum">{String(r.staffCount??"—")}</span>],
@@ -145,7 +147,7 @@ export function approvalsPage(w:Director){
    return <>
     <Head icon={PAGE.approvals.icon} title={PAGE.approvals[L]}
      sub={tr("Everything that needs the director. Nobody approves their own request.","Tout ce qui exige le directeur. Personne n’approuve sa propre demande.")}>
-     {more("approvals")}</Head>
+     {w.printList(PAGE.approvals[L],approvalCols.slice(0,4),plain)}{more("approvals")}</Head>
     {!mayDecide&&<Banner icon={ShieldAlert} title={tr("No delegation","Aucune délégation")}>
      {tr("You can read, not decide, until the director names you.","Vous pouvez lire, mais pas décider, tant que le directeur ne vous a pas désigné.")}</Banner>}
     {/* Weekly rosters sent by the heads of department; the card is absent when the hospital has chosen another approver. */}
@@ -179,9 +181,7 @@ export function approvalsPage(w:Director){
      {unreadSources}
      {[decidedOps,decidedHr].some(x=>x!==null&&!Array.isArray(x))&&<p className="note">{tr("Some of your decisions of the last 30 days could not be read: this list may be shorter.",
       "Certaines de vos décisions des 30 derniers jours n’ont pas pu être lues : cette liste peut être incomplète.")}</p>}</div>
-    <ListTools>{exportList("approvals",approvalCols.slice(0,4),plain)}
-     <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!rows.length}
-      onClick={()=>doc(PAGE.approvals[L],<DocTable head={approvalCols.slice(0,4)} rows={plain}/>)}/></ListTools>
+    <ListTools>{exportList("approvals",approvalCols.slice(0,4),plain)}</ListTools>
     {/* The decisions the inbox does not list (settings, monthly reports, account entries, erasure requests, evidence exports, recovery plans), each
         with its number and the page where it is decided. The staff changes and the choices of a head are drawn by the card below. */}
     {alsoWaitingCard(w,alsoWaiting(w,"approvals"))}

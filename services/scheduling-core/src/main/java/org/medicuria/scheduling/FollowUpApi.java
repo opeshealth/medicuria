@@ -22,9 +22,9 @@ public class FollowUpApi {
  private static ResponseEntity<Object> reply(SchedulingStore.Reply r){return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());}
  @GetMapping
  public ResponseEntity<List<Map<String,Object>>> list(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)LocalDate from,
-  @RequestParam(required=false)LocalDate to,@RequestParam(defaultValue="100")int limit){
+  @RequestParam(required=false)LocalDate to,@RequestParam(defaultValue="100")int limit,@RequestParam(required=false)UUID patient){
   Actor x=a(jwt);
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(x,from,to,limit,store.today(x,clock)));
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(x,from,to,limit,store.today(x,clock),patient));
  }
  @PostMapping
  public ResponseEntity<Object> create(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String k,

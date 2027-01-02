@@ -1,0 +1,264 @@
+{
+  "title": "Operations and analytics",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "analytics-monthly-report",
+      "name": "Prepare the monthly report, have it signed and keep it",
+      "who": "Statistician",
+      "accept": "One month is prepared, the director signs it, the preparer is refused, and ten figures agree with the paper registers",
+      "pages": [
+        "/workforce/support-clinics",
+        "/workforce/support-clinics/prepare-and-submit-reports",
+        "/workforce/support-clinics/report-archive",
+        "/workforce/statistics/dashboard",
+        "/workforce/statistics/reports",
+        "/workforce/statistics/archive"
+      ],
+      "files": [
+        "apps/web/components/statistics/StatReports.tsx",
+        "apps/web/components/statistics/PrepareReport.tsx",
+        "apps/web/components/statistics/StatPrint.tsx",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java"
+      ],
+      "tests": [
+        "tests/m28_statistician_sheet.test.mjs",
+        "tests/statistics_screens.test.mjs",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/StatReportPgIntegrationTest.java",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/StatSubmissionPgIntegrationTest.java"
+      ],
+      "left": [
+        "The report uses a draft layout: the official form of the ministry is not in the system",
+        "The file is uploaded to the ministry by hand: there is no direct link"
+      ]
+    },
+    {
+      "id": "analytics-forms",
+      "name": "Put a report form into use",
+      "who": "Statistician",
+      "accept": "A new version of a form is added and used from the chosen month",
+      "pages": [
+        "/workforce/support-clinics/report-forms",
+        "/workforce/statistics/report-forms"
+      ],
+      "files": [
+        "apps/web/components/statistics/StatTemplates.tsx",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java"
+      ],
+      "tests": [
+        "tests/statistics_report_forms.test.mjs",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/StatSubmissionPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-areas",
+      "name": "Read the figures of each department and the patients behind them",
+      "who": "Statistician",
+      "accept": "A figure opens to the patients it counts, with a reason that is kept",
+      "pages": [
+        "/workforce/support-clinics/reporting-areas",
+        "/workforce/statistics/areas",
+        "/workforce/statistics/patient-records"
+      ],
+      "files": [
+        "apps/web/components/statistics/StatAreas.tsx",
+        "apps/web/components/statistics/StatRecords.tsx",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java"
+      ],
+      "tests": [
+        "tests/statistics_patient_records.test.mjs",
+        "tests/statistics_data_layer.test.mjs"
+      ],
+      "left": [
+        "Waiting times at reception, the laboratory and the pharmacy are not measured"
+      ]
+    },
+    {
+      "id": "analytics-attention",
+      "name": "Correct missing data and add paper registers",
+      "who": "Statistician",
+      "accept": "A total from a paper register is typed in, reviewed by another person, and stands in the report",
+      "pages": [
+        "/workforce/support-clinics/data-needing-attention",
+        "/workforce/statistics/attention"
+      ],
+      "files": [
+        "apps/web/components/statistics/StatAttention.tsx",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/StatReportService.java"
+      ],
+      "tests": [
+        "tests/statistics_paper_registers.test.mjs",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/StatReportPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-figures",
+      "name": "Read the operations, clinical and financial figures",
+      "who": "Statistician",
+      "accept": "The figures of one month show with their time and can be printed",
+      "pages": [
+        "/workforce/analytics",
+        "/workforce/analytics-team",
+        "/workforce/analytics/dashboard",
+        "/workforce/analytics/clinical",
+        "/workforce/analytics/financial",
+        "/workforce/analytics/hospital-operations-dashboard",
+        "/workforce/analytics/clinical-service-analytics",
+        "/workforce/analytics/financial-analytics",
+        "/workforce/support-clinics/hospital-operations",
+        "/workforce/support-clinics/clinical-analytics",
+        "/workforce/support-clinics/financial-analytics"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/IngestService.java",
+        "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/Feed.java"
+      ],
+      "tests": [
+        "tests/m28_analytics_frontend.test.mjs",
+        "tests/portal_privacy_statistics_steps.test.mjs",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/AnalyticsPgIntegrationTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/analytics/Dashboard.tsx",
+        "An older version is still in the code: apps/web/components/analytics/Analytics.tsx"
+      ]
+    },
+    {
+      "id": "analytics-indicators",
+      "name": "Define indicators, schedule and run reports, and export data",
+      "who": "Statistician",
+      "accept": "An approved report is run for one month, and its export is approved by another person before the download",
+      "pages": [
+        "/workforce/analytics/reports",
+        "/workforce/analytics/exports",
+        "/workforce/analytics/report-catalogue-and-execution",
+        "/workforce/analytics/report-export-and-history",
+        "/workforce/support-clinics/indicators",
+        "/workforce/support-clinics/report-schedules",
+        "/workforce/support-clinics/report-catalogue",
+        "/workforce/support-clinics/report-exports",
+        "/workforce/support-clinics/reports"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java",
+        "services/analytics-core/src/main/java/org/medicuria/analytics/ReportWorker.java"
+      ],
+      "tests": [
+        "tests/m28_analytics_frontend.test.mjs",
+        "services/analytics-core/src/test/java/org/medicuria/analytics/AnalyticsPgIntegrationTest.java",
+        "tests/finance_handoffs_reach_a_screen.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/analytics/Reports.tsx",
+        "An older version is still in the code: apps/web/components/analytics/Exports.tsx"
+      ]
+    },
+    {
+      "id": "analytics-director-overview",
+      "name": "Read the hospital on one page",
+      "who": "Hospital director",
+      "accept": "The director reads the money and the activity of one day, and they agree with the closed cashier sessions",
+      "pages": [
+        "/workforce/analytics/director"
+      ],
+      "files": [
+        "apps/web/components/analytics/director/Home.tsx",
+        "apps/web/components/analytics/director/Money.tsx",
+        "apps/web/components/analytics/director/Activity.tsx",
+        "apps/web/components/analytics/director/Quality.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java"
+      ],
+      "tests": [
+        "tests/director_home_opens.test.mjs",
+        "tests/director_second_half_works.test.mjs",
+        "apps/web/components/analytics/director/director-overview.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/billing/DirectorMoneyPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-director-approvals",
+      "name": "Decide what waits for the director",
+      "who": "Hospital director",
+      "accept": "Everything that waits stands on one page, and one decision is made from it",
+      "pages": [
+        "/workforce/analytics/director?view=approvals"
+      ],
+      "files": [
+        "apps/web/components/analytics/director/Approvals.tsx",
+        "apps/web/components/analytics/director/AlsoWaiting.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ApprovalsInbox.java"
+      ],
+      "tests": [
+        "tests/director_workspace_acts_on_the_clicked_record.test.mjs",
+        "tests/director_audit_fixes.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/DirectorGovernancePgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-announce",
+      "name": "Send an announcement and follow up actions",
+      "who": "Hospital director",
+      "accept": "An announcement reaches the staff as a message",
+      "pages": [
+        "/workforce/analytics/director?view=announce",
+        "/workforce/analytics/director?view=followup"
+      ],
+      "files": [
+        "apps/web/components/analytics/director/Announcements.tsx",
+        "apps/web/components/analytics/director/Actions.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/DirectorMessagesPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-stand-in",
+      "name": "Name who stands in for the director",
+      "who": "Hospital director",
+      "accept": "The named person decides on the named days only, and never about themselves",
+      "pages": [
+        "/workforce/stand-in",
+        "/workforce/analytics/director?view=delegation"
+      ],
+      "files": [
+        "apps/web/components/hr/StandInPage.tsx",
+        "apps/web/components/hr/StandIns.tsx",
+        "apps/web/components/analytics/director/Delegation.tsx",
+        "services/identity/db/director_stand_in_v1.sql"
+      ],
+      "tests": [
+        "tests/director_stand_in_pages.test.mjs",
+        "tests/director_stand_in_rights.test.mjs",
+        "tests/director_stand_in_postgres.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "analytics-registers",
+      "name": "Open any register of the hospital from one page",
+      "who": "Hospital director",
+      "accept": "The director finds the register of one department with the search and opens it",
+      "pages": [
+        "/workforce/registers"
+      ],
+      "files": [
+        "apps/web/components/registers/AllRegisters.tsx",
+        "apps/web/lib/registers/all-registers.ts"
+      ],
+      "tests": [
+        "tests/director_all_registers.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

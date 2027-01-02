@@ -16,6 +16,7 @@ import styles from "../../app/workforce/privacy/privacy.module.css";
 import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDisclosure,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
 import {printDocument} from "../print/PrintPreview";
+import {PrintShownButton} from "../drawn-support/PrintShownButton";
 import {SubjectPicker} from "./SubjectPicker";
 import {toCode,usePatientLabel} from "./people";
 
@@ -101,6 +102,12 @@ function NoticeView({notice}:{notice:Notice}){
  return notice.kind==="ok"
   ?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>
   :<FormError message={notice.text}/>;
+}
+/** "Print list" of one of these lists: the state chosen and the page shown are said on the paper. */
+function PrintPageOf({title,list,lang}:{title:string;list:{status:string;page:number;more:boolean};lang:Locale}){
+ const part=list.page>0||list.more;
+ return <PrintShownButton lang={lang} title={title} scope="section" filters={[list.status&&codeLabel(list.status,lang)]}
+  warnings={[part&&(lang==="fr"?"Page "+(list.page+1)+" de la liste seulement.":"Page "+(list.page+1)+" of the list only.")]}/>;
 }
 function Pager({page,more,setPage,lang,disabled}:{page:number;more:boolean;setPage:(n:number)=>void;
  lang:Locale;disabled:boolean}){
@@ -188,6 +195,7 @@ export function RetentionPolicies({lang,onSaved}:{lang:Locale;onSaved?:()=>void}
     </form>
    </InFrontDisclosure>
    <Button icon={ListPlus} disabled={action.busy} onClick={()=>void action.run("retention-policies/usual",{})}>{t.policyUsual}</Button>
+   <PrintPageOf title={t.policyTitle} list={list} lang={lang}/>
    <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
   </div>}>
   <div className={styles.stack}>
@@ -253,6 +261,7 @@ export function LegalHolds({lang}:{lang:Locale}){
      </FormSection>
     </form>
    </InFrontDisclosure>
+   <PrintPageOf title={t.holdTitle} list={list} lang={lang}/>
    <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
   </div>}>
   <div className={styles.stack}>
@@ -352,6 +361,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
      </FormSection>
     </form>
    </InFrontDisclosure>
+   <PrintPageOf title={t.erasureTitle} list={list} lang={lang}/>
    <Button icon={RefreshCw} disabled={action.busy} onClick={()=>void list.refresh()}>{t.refresh}</Button>
   </div>}>
   <div className={styles.stack}>

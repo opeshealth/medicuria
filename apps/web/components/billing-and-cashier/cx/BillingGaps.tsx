@@ -6,6 +6,7 @@ import {Card,Note,Who} from "./Kit";
 import {listOf,str,useFmt,useGet,usePaged} from "./data";
 import type {Row as R} from "./data";
 import {priceExpected,serviceName} from "../../../lib/billing-and-cashier/price-missing";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {useW} from "./words";
 import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
@@ -44,6 +45,7 @@ export function WithoutPrice({tick,onlyGaps=false}:{tick:number;onlyGaps?:boolea
   {read.failure?<Note tone="urg">{w(readFailed(read.failure))}</Note>:!read.data?<p>{w("Searching…")}</p>:<>
    {unread.length>0&&<Note tone="warn">{w("Could not be read:")} {unread.map(k=>opt(k)).join(", ")}</Note>}
    {counts.length>0&&(items.length?<Note tone="warn">{w("Without a price:")} <b>{items.length}</b> · {counts.map(([k,c])=>opt(k)+" "+(c.withoutPrice??0)+"/"+(c.active??0)).join(" · ")}</Note>:<Note tone="ok">{w("Every active service that was read has a price.")}</Note>)}
+   {items.length>0&&<div className="cx-row"><PrintListLink list="billing-unpriced"/></div>}
    {items.length>0&&<details><summary>{w("Show the list")}</summary><table className="list-rows cx-tb"><caption className="sr">{w("Services without a price")}</caption><thead><tr><th scope="col">{w("Kind")}</th><th scope="col">{w("Name")}</th><th scope="col">{w("Code")}</th></tr></thead>
     <tbody>{items.map(r=><tr key={str(r.sourceKind)+str(r.sourceCode)}><td data-l={w("Kind")}>{opt(str(r.sourceKind))}</td><td data-l={w("Name")}>{str(r.name)}</td><td data-l={w("Code")}><code>{str(r.sourceCode)}</code></td></tr>)}</tbody></table></details>}
   </>}

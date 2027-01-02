@@ -60,7 +60,7 @@ export function vitalRows(readings:readonly VitalReading[],zone?:string|null):st
  return [...moments].sort((a,b)=>b[0]-a[0]).map(([,v])=>[stayTime(v.at,zone),v.sys||v.dia?(v.sys??"—")+"/"+(v.dia??"—"):"—",v.pulse??"—",v.breath??"—",v.temp??"—",v.spo2??"—",v.by??"—"]);
 }
 
-export type BoardBed={bedId:string;bed:string;status:string;assignmentId?:string|null};
+export type BoardBed={bedId:string;bed:string;status:string;assignmentId?:string|null;/** Free, not clean yet, and the ward asks for a clean bed first. */waitsForCleaning?:boolean};
 /** The bed of the chosen ward with this number. Two wards may use the same number, so the ward is always named first. */
 export function bedToMoveTo(beds:readonly BoardBed[],code:string):BoardBed|"unknown"|"taken"{
  const wanted=code.trim().toLowerCase(),hit=wanted?beds.find(x=>x.bed.trim().toLowerCase()===wanted):undefined;

@@ -22,7 +22,9 @@ public class PayCatalogService {
  private final Db db;
  public PayCatalogService(Db db){this.db=db;}
 
- public record AllowanceTypeRequest(String code,String nameEn,String nameFr,String usualAmount,Boolean taxable,String reason){}
+ public record AllowanceTypeRequest(String code,String nameEn,String nameFr,String usualAmount,Boolean taxable,String reason,Boolean cnpsCounted){
+  public AllowanceTypeRequest(String code,String nameEn,String nameFr,String usualAmount,Boolean taxable,String reason){this(code,nameEn,nameFr,usualAmount,taxable,reason,null);}
+ }
  /** band (V830): FIRST_8, NEXT_8, BEYOND_16, NIGHT or SUNDAY_HOLIDAY; the pay run pays that band's hours at this rate. Optional. */
  public record OvertimeRateRequest(String code,String nameEn,String nameFr,String extraPercent,String reason,String band){}
  static final Set<String> OVERTIME_BANDS=Set.of("FIRST_8","NEXT_8","BEYOND_16","NIGHT","SUNDAY_HOLIDAY");
@@ -65,7 +67,7 @@ public class PayCatalogService {
  }
 
  /* ------------------------------------------------------------ allowance types and overtime rates (one shape, two tables) */
- private static final String AT_COLS="id,code,name_en,name_fr,usual_amount,taxable,status,proposed_by,reason,decided_by,decided_at,decision_note,version,created_at";
+ private static final String AT_COLS="id,code,name_en,name_fr,usual_amount,taxable,cnps_counted,status,proposed_by,reason,decided_by,decided_at,decision_note,version,created_at";
  private static final String OT_COLS="id,code,name_en,name_fr,extra_percent,band,status,proposed_by,reason,decided_by,decided_at,decision_note,version,created_at";
 
  /** One page of a catalogue table, newest first within a code. Column and table names are constants of this class, never input. */
@@ -129,9 +131,10 @@ public class PayCatalogService {
    BigDecimal amt=amount(r.usualAmount(),"usualAmount");
    TypedPay.check(TypedPay.ofHospital(db),r.usualAmount());
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.allowance_types(id,cell_id,facility_id,code,name_en,name_fr,usual_amount,taxable,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
-    id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),amt,r.taxable(),a.id(),note(r.reason(),false));
+   db.jdbc.update("INSERT INTO medicuria_hr.allowance_types(id,cell_id,facility_id,code,name_en,name_fr,usual_amount,taxable,cnps_counted,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
+    id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),amt,r.taxable(),!Boolean.FALSE.equals(r.cnpsCounted()),a.id(),note(r.reason(),false));
    db.audit(a,cmd,"ALLOWANCETYPE",id,"PROPOSE",null,"PROPOSED",1,m("code",c));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.ALLOWANCES,null);
    return new Reply(201,plain(new LinkedHashMap<>(db.one("SELECT "+AT_COLS+" FROM medicuria_hr.allowance_types WHERE id=?",id)),"usualAmount"));
   });
  }
@@ -157,6 +160,7 @@ public class PayCatalogService {
    db.jdbc.update("INSERT INTO medicuria_hr.overtime_rates(id,cell_id,facility_id,code,name_en,name_fr,extra_percent,band,status,proposed_by,reason,version) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?,?,1)",
     id,a.cell(),a.facility(),c,name(r.nameEn(),"nameEn"),name(r.nameFr(),"nameFr"),pct,band,a.id(),note(r.reason(),false));
    db.audit(a,cmd,"OVERTIMERATE",id,"PROPOSE",null,"PROPOSED",1,m("code",c));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.OVERTIME_RATES,null);
    return new Reply(201,plain(new LinkedHashMap<>(db.one("SELECT "+OT_COLS+" FROM medicuria_hr.overtime_rates WHERE id=?",id)),"extraPercent"));
   });
  }
@@ -274,7 +278,7 @@ public class PayCatalogService {
   });
  }
  /* ------------------------------------------------------------ printouts from the data (CNPS return, DIPE tax return, accounting journal) */
- private static List<String> codes(Map<String,Object> cur,String key){
+ static List<String> codes(Map<String,Object> cur,String key){
   return Arrays.stream(FacilitySettings.text(cur,key).split(",")).map(String::strip).filter(x->!x.isEmpty()).toList();
  }
  /**

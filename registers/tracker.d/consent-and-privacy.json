@@ -1,0 +1,174 @@
+{
+  "title": "Consent and privacy",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "consent-and-privacy-care-consent",
+      "name": "Record consent for care at reception",
+      "who": "Receptionist",
+      "accept": "The receptionist records the consent of an adult, and of a child through a named parent, without help",
+      "pages": [
+        "/workforce/privacy/consent-directive-capture"
+      ],
+      "files": [
+        "apps/web/components/registry/RegistrationForm.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/CareConsentApi.java",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/CareConsents.java"
+      ],
+      "tests": [
+        "tests/care_consent_at_desk.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/CareConsentsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-later-consent",
+      "name": "Collect a consent that was not possible on arrival",
+      "who": "Receptionist, medical records officer",
+      "accept": "A patient who could not answer is in the follow-up list, and leaves it when the consent is recorded",
+      "pages": [
+        "/workforce/privacy/consent-and-privacy-overview"
+      ],
+      "files": [
+        "apps/web/components/privacy/CareConsentNotice.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/ConsentFollowups.java"
+      ],
+      "tests": [
+        "tests/consent_unanswered_lists.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/ConsentFollowupsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-directive",
+      "name": "Verify, put in force and end a consent or a restriction",
+      "who": "Privacy and audit officer",
+      "accept": "A restriction asked for by a patient works at once, and ending it is recorded with the reason",
+      "pages": [
+        "/workforce/privacy/consent-verification-and-revocation",
+        "/workforce/privacy/consent-directive-capture",
+        "/workforce/privacy",
+        "/workforce/privacy-officer"
+      ],
+      "files": [
+        "apps/web/components/privacy/PrivacyWorkbench.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyStore.java"
+      ],
+      "tests": [
+        "tests/m32_privacy_frontend.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/PrivacyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-disclosure",
+      "name": "Decide on a request to share a patient's data",
+      "who": "Privacy and audit officer",
+      "accept": "A request of an outside body is refused or approved by a second person, and the answer is listed for that patient",
+      "pages": [
+        "/workforce/privacy/disclosure-request-review"
+      ],
+      "files": [
+        "apps/web/components/privacy/PrivacyWorkbench.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyApi.java"
+      ],
+      "tests": [
+        "tests/m32_privacy_governance_web.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/RulesTest.java"
+      ],
+      "left": [
+        "Sending the approved copy has no step: staff hand it over themselves"
+      ]
+    },
+    {
+      "id": "consent-and-privacy-privacy-case",
+      "name": "Answer a patient's request for a copy or a correction",
+      "who": "Privacy and audit officer",
+      "accept": "The officer opens a request, answers it before its date and closes it, and the printed consent copy is right",
+      "pages": [
+        "/workforce/privacy/privacy-requests-and-incidents"
+      ],
+      "files": [
+        "apps/web/components/privacy/PrivacyWorkbench.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyStore.java"
+      ],
+      "tests": [
+        "tests/m32_privacy_governance_web.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/PrivacyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-breach",
+      "name": "Record a privacy incident and its notification",
+      "who": "Privacy and audit officer",
+      "accept": "The officer records an incident with who was told and when, and it is still there after reopening the page",
+      "pages": [
+        "/workforce/privacy/privacy-requests-and-incidents"
+      ],
+      "files": [
+        "apps/web/components/privacy/BreachRecord.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyApi.java"
+      ],
+      "tests": [
+        "services/privacy-core/src/test/java/org/medicuria/privacy/PrivacyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-erasure",
+      "name": "Decide on a request to erase data",
+      "who": "Privacy and audit officer",
+      "accept": "One person alone cannot carry out an erasure; the second person decides and the department records the proof",
+      "pages": [
+        "/workforce/privacy/privacy-requests-and-incidents"
+      ],
+      "files": [
+        "apps/web/components/privacy/GovernancePanels.tsx",
+        "services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyStore.java"
+      ],
+      "tests": [
+        "tests/m32_privacy_governance_web.test.mjs",
+        "services/privacy-core/src/test/java/org/medicuria/privacy/RulesTest.java"
+      ],
+      "left": [
+        "An approved erasure removes nothing by itself: each department does it by hand and records the proof"
+      ]
+    },
+    {
+      "id": "consent-and-privacy-marked-record",
+      "name": "Mark a record as confidential and give a reason to open it",
+      "who": "Doctor, privacy and audit officer",
+      "accept": "A reader of a marked record is asked for a reason, and the reason is in the activity log",
+      "pages": [
+        "/workforce/patients/record"
+      ],
+      "files": [
+        "apps/web/components/restricted-records/RestrictedRecords.tsx",
+        "apps/web/components/restricted-records/RecordReasonDialog.tsx"
+      ],
+      "tests": [
+        "tests/restricted_records.test.mjs",
+        "services/clinical-core/src/it/java/org/medicuria/persistence/RestrictedRecordsPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "consent-and-privacy-notice",
+      "name": "Show the hospital's own privacy notice",
+      "who": "IT administrator",
+      "accept": "The administrator writes the notice in both languages and a visitor reads it without signing in",
+      "pages": [
+        "/privacy-notice"
+      ],
+      "files": [
+        "apps/web/app/privacy-notice",
+        "apps/web/components/privacy/PrivacyNoticeLink.tsx"
+      ],
+      "tests": [
+        "tests/privacy_notice.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

@@ -27,10 +27,16 @@ test("without a known currency nothing is turned into minor units, and pay still
  assert.equal(typedMajor("25.000",null),null);assert.equal(typedMajor("25000",null),"25000");
 });
 test("the ceiling of the pay rates is not kept as a thousandth",()=>{
- const v={cnpsCap:"750 000",cnpsEmp:"4.2",cnpsEr:"4.2",family:"7",accident:"1.75",cfcEmp:"1",cfcEr:"1.5",fne:"1",cac:"10",ot1:"20",ot2:"30",ot3:"40",otNight:"50",otSun:"40",irpp:"10",rav:"10",tdl:"10"};
+ const v={cnpsCap:"750 000",cnpsEmp:"4.2",cnpsEr:"4.2",family:"7",accident:"1.75",cfcEmp:"1",cfcEr:"1.5",fne:"1",cac:"10",ot1:"20",ot2:"30",ot3:"40",otNight:"50",otSun:"40",proExp:"30",allowance:"500 000",taxFrom:"62 000",irpp:"166 667 ; 10\n35",rav:"50 000 ; 0\n750",tdl:"0"};
  const cap=JSON.stringify(ratesDocument({rules:{components:[]},currency:"XAF"},v));
  assert.ok(cap.includes("31500.0000"),cap);
  assert.throws(()=>ratesDocument({rules:{components:[]},currency:"XAF"},{...v,cnpsCap:"750.000"}));
+ // The rules in use may list the surtax first, counted on the pay: the new ones count it on the income tax, after it.
+ const list=ratesDocument({rules:{components:[{code:"CAC",kind:"DEDUCTION",type:"PERCENT_OF_GROSS",rate:"0.1"}]},currency:"XAF"},v).components,by=code=>list.find(c=>c.code===code);
+ assert.deepEqual(by("CAC"),{code:"CAC",kind:"DEDUCTION",type:"PERCENT_OF_COMPONENT",of:"IRPP",rate:"0.1"});
+ assert.ok(list.indexOf(by("CAC"))>list.indexOf(by("IRPP"))&&list.indexOf(by("IRPP"))>list.indexOf(by("CNPS")));
+ assert.deepEqual(by("IRPP").less,{share:"0.3",components:["CNPS"],amount:"41666.6667"});assert.equal(by("IRPP").fromGross,"62000");
+ assert.deepEqual(by("RAV").bands,[{upTo:"50000",amount:"0"},{amount:"750"}]);assert.equal(by("CNPS_PF").cap,"52500.0000");assert.equal(by("CNPS_AT").cap,undefined);
 });
 test("the forms that take money use the one reader",()=>{
  const src=f=>readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8");

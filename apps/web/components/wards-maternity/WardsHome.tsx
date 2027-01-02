@@ -11,7 +11,7 @@ import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {Bed,BedDouble,Clock,DoorOpen,HeartPulse,NotebookPen,Play,Siren,UserPlus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {readBoards} from "../../lib/beds/read-boards";
@@ -57,21 +57,31 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const [wards,setWards]=useState<WardRow[]>([]);
  const [beds,setBeds]=useState<(BedRow&{wardLabel:string})[]>([]);
  const [unreadWards,setUnreadWards]=useState<string[]>([]);
+ /** The boards read last, per ward: a ward that does not answer on a later beat keeps its patients on the page, and is named as not read. */
+ const boardsRead=useRef<Record<string,BedRow[]>>({});const wardNames=useRef<string[]>([]);
  const load=useCallback(async()=>{
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
-  if(!occ.ok){setPhase(occ.status===401||occ.status===403?"denied":"unavailable");return;}
+  if(!occ.ok){
+   if(occ.status===401||occ.status===403){setPhase("denied");return;}
+   // The patients already on the page stay; the wards are named as not read.
+   setPhase(p=>p==="ready"?p:"unavailable");setUnreadWards(u=>wardNames.current.length?wardNames.current:u);return;
+  }
   const ws=Array.isArray(occ.data.wards)?occ.data.wards:[];
   const all:(BedRow&{wardLabel:string})[]=[];
   const boards=await readBoards(ws.map(x=>x.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
-  ws.forEach((x,i)=>{for(const bed of boards[i]??[])all.push({...bed,wardLabel:x.ward});});
+  ws.forEach((x,i)=>{if(boards[i])boardsRead.current[x.wardId]=boards[i]!;for(const bed of boardsRead.current[x.wardId]??[])all.push({...bed,wardLabel:x.ward});});
   setUnreadWards(ws.filter((_,i)=>boards[i]===null).map(x=>x.name||x.ward));
-  setWards(ws);setBeds(all);setPhase("ready");
+  wardNames.current=ws.map(x=>x.name||x.ward);setWards(ws);setBeds(all);setPhase("ready");
  },[]);
+ /** Every ward not read now was read earlier on this page: its patients are still listed, as they were then. */
+ const unreadKept=wards.filter(x=>unreadWards.includes(x.name||x.ward)).every(x=>boardsRead.current[x.wardId]);
  useEffect(()=>{void load();},[load]);
+ useAutoRefresh(load,phase!=="loading"&&phase!=="denied");
 /* M06 unresolved observation alerts of the facility and M04 outcomes awaiting a second person. Each read is optional: a refusal or a failure
     keeps the drawn line saying so, never an empty list or a zero. */
  const [alerts,setAlerts]=useState<{alertId:string;patientId:string;kind:string;reason:string|null}[]|"off"|null>(null);
  const [toAuthorise,setToAuthorise]=useState<number|null>(null),mayOutcomes=useMayRead("bedOutcomes");
+ const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),phase!=="denied");
  useEffect(()=>{
   let live=true;
   void (async()=>{
@@ -85,14 +95,14 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    if(live)setToAuthorise(o.ok&&Array.isArray(o.data?.items)?o.data.items.length:null);
   })();
   return()=>{live=false;};
- },[mayOutcomes]);
+ },[mayOutcomes,turn]);
  /* Admissions asked for and not yet in a bed. "off": not readable for this role or not answered; never shown as nobody waiting. */
  const [requests,setRequests]=useState<BedRequest[]|"off"|null>(null);
  useEffect(()=>{
   let live=true;
   void bff<{items:BedRequest[]}>("beds","GET","admission-requests").then(r=>{if(live)setRequests(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
   return()=>{live=false;};
- },[]);
+ },[turn]);
  const requestWho=usePatientIdentities(role==="clerk"&&Array.isArray(requests)?requests.map(x=>x.patientId):[]);
  // The clerk is never given the maternity lists; any other job only when it holds the right to read them. The page then says so instead of asking.
  const mayMaternity=useMayRead("maternity"),readsMaternity=role!=="clerk"&&mayMaternity,writesMaternity=useMayRead("maternityForms")&&role!=="clerk";
@@ -123,8 +133,10 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
     the ward record uses). Read four at a time; a stay whose details cannot be read keeps "—". */
  const staff=useWardNames();
  const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null;results:string|null}>>({});
+ // The reasons are read again only when another patient lies in a bed, not on every beat.
+ const stayKey=[...new Set(occupied.map(b=>b.encounterId).filter((x):x is string=>!!x))].sort().join(",");
  useEffect(()=>{
-  let live=true;const ids=occupied.map(b=>b.encounterId).filter((x):x is string=>!!x);
+  let live=true;const ids=stayKey?stayKey.split(","):[];
   void (async()=>{
    const found:Record<string,{reason:string;doctor:string|null;results:string|null}>={};
    for(let i=0;i<ids.length;i+=4){
@@ -138,7 +150,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    if(live)setStayWhy(found);
   })();
   return()=>{live=false;};
- },[occupied]);
+ },[stayKey]);
  const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
  const now=Date.now();
  // 24 hours, not the calendar day: a mother who gave birth just before midnight stays on the list.
@@ -205,7 +217,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
     </Card>
    :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?(unreadWards.length>0?null:<Empty>{wards.length===0?NO_WARDS[l]:w("Nobody here.")}</Empty>):<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}
      {/* A bed board that could not be read is named: its patients are missing from the list, the ward is not empty. */}
-     {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : ")+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
+     {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={(unreadKept?pick(l,"These wards could not be read again, so what is listed for them may be old: ","Ces services n'ont pas pu être relus, ce qui est listé pour eux peut donc être ancien : "):pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : "))+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{phase==="loading"?<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>
      :phase==="denied"?<p className="fnote" role="status">{pick(l,"Your job does not read the bed board.","Votre poste ne lit pas le tableau des lits.")}</p>

@@ -251,7 +251,7 @@ function m29Missing(recordType:string,v:Record<string,string|number>,lang:Lang){
  const fr=lang==="fr";
  if(!v.changeImpact)return fr?"saisissez le résumé d’impact révisé":"enter the reviewed impact summary";
  if(recordType==="SERVICE")return v.serviceCode?"":fr?"saisissez le code du catalogue des services":"enter the service catalogue code";
- if(!v.schemaVersion)return fr?"saisissez la version du schéma de configuration":"enter the configuration schema version";
+ if(!v.schemaVersion)return fr?"saisissez la version de ces paramètres":"enter the version of these settings";
  return v.locationRef||v.serviceCode?"":fr?"saisissez un identifiant de lieu ou un code de service":"enter a location identifier or a service catalogue code";
 }
 function friendly(error:unknown,t:TFn,lang:Lang){

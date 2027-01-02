@@ -110,8 +110,8 @@ public final class MaintenanceService {
   return new Asset(id,"POLICY_LEDGER",1,null,null);
  }
  private Asset workOrderSubject(OperationWorkflow.Actor a,UUID workOrderId){
-  List<Asset> found=jdbc.query("SELECT id,status,version FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M23' AND record_type='WORK_ORDER'",
-   (rs,i)->new Asset(rs.getObject("id",UUID.class),rs.getString("status"),rs.getLong("version"),null,null),a.cell(),a.facility(),workOrderId);
+  List<Asset> found=jdbc.query("SELECT id,status,version,fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M23' AND record_type='WORK_ORDER'",
+   (rs,i)->new Asset(rs.getObject("id",UUID.class),rs.getString("status"),rs.getLong("version"),null,rs.getString("title")),a.cell(),a.facility(),workOrderId);
   if(found.size()!=1)throw new WorkflowViolation("not_found");
   return found.getFirst();
  }
@@ -568,7 +568,10 @@ public final class MaintenanceService {
      id,a.cell(),a.facility(),workOrderId,part,lot,r.quantity(),r.unit(),move,a.actor());}
    catch(DataIntegrityViolationException e){throw new WorkflowViolation("part_already_recorded");}
    audit(a,wo,"PM_PART_USAGE_RECORDED",r.commandId(),Map.of("usageId",id.toString(),"quantity",r.quantity().toPlainString(),"unit",r.unit(),"stockDecremented",false));
-   return Map.of("usageId",id.toString(),"stockDecremented",false);
+   // The stores' stock never goes down here: the request this makes is issued by them (V1955). A line that names its stock movement was issued already.
+   Map<String,Object> stores=move!=null?Map.of("stores","ALREADY_ISSUED"):new StockRequestService(store,jdbc).partOfRepair(a,workOrderId,wo.title()==null||wo.title().isBlank()?workOrderId.toString():wo.title(),id,part,r.quantity(),r.commandId());
+   Map<String,Object> out=new LinkedHashMap<>(Map.of("usageId",id.toString(),"stockDecremented",false));out.putAll(stores);
+   return out;
   }));
  }
  /** The parts used on a work order. Needs m23:read. */
@@ -576,8 +579,9 @@ public final class MaintenanceService {
   a.require("m23:read");need(workOrderId);limit(limit,200);
   return store.scoped(a,()->{
    requireWorkOrder(a,workOrderId);
-   return jdbc.queryForList("SELECT usage_id,part_ref,lot_ref,quantity,unit,stock_movement_ref,recorded_at FROM medicuria_operations.pm_parts_usage "+
-    "WHERE cell_id=? AND facility_id=? AND work_order_ref=? ORDER BY recorded_at,usage_id LIMIT ?",a.cell(),a.facility(),workOrderId,limit);
+   return jdbc.queryForList("SELECT u.usage_id,u.part_ref,u.lot_ref,u.quantity,u.unit,u.stock_movement_ref,u.recorded_at,q.request_no,q.status AS request_status FROM medicuria_operations.pm_parts_usage u "+
+    "LEFT JOIN medicuria_operations.stock_requests q ON q.cell_id=u.cell_id AND q.facility_id=u.facility_id AND q.part_usage_ref=u.usage_id "+
+    "WHERE u.cell_id=? AND u.facility_id=? AND u.work_order_ref=? ORDER BY u.recorded_at,u.usage_id LIMIT ?",a.cell(),a.facility(),workOrderId,limit).stream().map(MaintenanceService::clean).toList();
   });
  }
 

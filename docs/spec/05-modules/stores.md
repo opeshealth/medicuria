@@ -52,7 +52,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 
 ## Settings
 
-60 settings, from the settings register.
+61 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -70,6 +70,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 | `medicine_request_units` | Departments that may request medicines from the stores | `[{"code": "PHARMACY", "en": "Pharmacy", "fr": "Pharmacie"}]` | on a page |
 | `every_department_requests_medicines` | Every department may request medicines from the stores (1 = yes, 0 = only the departments in the list) | `1` | on a page |
 | `department_stock_dose_below_zero` | A dose given may take the stock of the department below zero (1 = yes, 0 = the stock stops at zero) | `1` | on a page |
+| `stock_request_decision_jobs` | Jobs that approve stock requests | `BY_RIGHT` | on a page |
 | `ward_stock_units` | Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT pairs) | empty | on a page |
 | `opening_stock_second_person` | An opening stock file is applied by another person than the one who sent it in (1 = yes, 0 = the same person may) | `1` | on a page |
 | `opening_stock_approvers` | Leaders who may apply an opening stock file (one or more of STORES_MANAGER, FINANCE_MANAGER, HOSPITAL_DIRECTOR, ADMINISTRATOR) | `STORES_MANAGER,FINANCE_MANAGER` | on a page |
@@ -78,6 +79,7 @@ Other pages in the menus: Stock requests, Items, Batches and expiry, Receiving q
 | `opening_stock_expired_batch_allowed` | An opening stock file may hold batches that have already expired (1 = yes, 0 = such a line is refused) | `0` | on a page |
 | `opening_stock_new_location_allowed` | An opening stock file may name a location the stores do not know yet (1 = yes, 0 = such a line is refused) | `0` | on a page |
 | `opening_stock_currency` | Currency of the unit costs in an opening stock file | `XAF` | on a page |
+| `opening_stock_same_line_once` | An opening stock file may not load again an item, batch and location that an earlier file loaded (1 = refused, 0 = the quantity is added) | `1` | on a page |
 | `recall_answers_required_to_close` | A recall is closed only after every department that received the batch has answered (1 = yes, 0 = no) | `1` | on a page |
 | `recall_close_releases_stock` | Closing a recall puts the stock still held back into use (1 = yes, 0 = no: it must first be destroyed or returned to the supplier) | `0` | on a page |
 | `receipt_min_shelf_life_days` | Minimum shelf life left a delivery may arrive with without a reason and a second approval (days) | `90` | on a page |
@@ -151,6 +153,12 @@ How settings work: [configuration](../04-configuration.md).
 
 - **Opening stock from Excel is written, not checked** (V1870). The new Java type-checks against the last built classes, and the reader and writer of the workbook ran in a scratch run; the service was not built, the migration was never applied to a database, `OpeningStockPgTest` has not run, the page was never opened in a browser, and the generated template has not yet been opened in Microsoft Excel. Next step: build, run the database test, then on the demo download the template, fill ten lines in Excel, upload, send, apply as finance manager, and see the quantities on Items and in the ledger, in English and French.
 - Opening stock, what is not built: the pharmacy's medicines (they belong to the pharmacy service, which needs its own opening stock file); a list of allowed units (the unit is free text, the template lists the units in use); a job "stores manager" of its own (the head of the stores is the storekeeper who holds the supervisor rights to approve); the names of the people on the printed file (it prints the job and the dates); the link in the menu and on the Items page (one line each, listed in the pull request); the ledger pages show the new movement under its code until its word is added to `stock-words.ts`.
+- **The same opening list saved again: written, not checked** (2 January 2027). A file is known by its bytes, so the same workbook saved again in Excel, or a corrected copy, adds its quantities a second time. The check and the lines of a waiting file now say which lines an earlier file loaded; the setting `opening_stock_same_line_once` (shipped 1) refuses them in the service and in PostgreSQL (V1950); at 0 the quantity is added and the page says so.
+- **Goods sent back by a department: written, not checked** (2 January 2027). "Sent back to the stores" in the department's book now puts the return in the stores' list of returns, with the batch and bin of the last issue to that department; before, the goods left the book and nobody was told. A return the stores receive by themselves now leaves the department's book; before, the goods stood in both. Goods issued to a department by a voucher, without a request, now enter its book too (written, not checked).
+- **A transfer on its way: written, not checked** (2 January 2027, V1952). It is received for less than was sent with a reason, or sent back whole; the rest stands again in the place it left. The value on its way is shown beside the stock value. What was really lost is then written off as any loss.
+- **Medicines of a department and the pharmacy: written, not checked** (2 January 2027, V1951). What a department confirms or sends back is told to the pharmacy once, and its stock follows (see [pharmacy](pharmacy-dispensing.md)). Settings `medicine_receipts_lower_pharmacy_stock` (1), `medicine_return_to_quarantine` (1) and `medicine_stock_units` (PHARMACY). Nothing is carried, and the messages wait, until the installation has the connection `MEDICURIA_M22_PHARMACY_*`.
+- **Parts of a repair: written, not checked** (2 January 2027, V1955). A part written on a work order makes one request to the stores (`work_order_part_asks_stores`, 1; department `work_order_part_unit`), or leaves the stock of that department when it holds enough. Receiving the request needs a member of that department.
+- **Average cost and losses: written, not checked** (2 January 2027, V1954). The average counts accepted goods only. Goods refused at inspection or sent back to the supplier are no longer shown as losses or as destroyed.
 - Opening stock, not proven: a file of several megabytes through the web server, and whether an administrator who holds only the settings right can open the stores pages at all (the service lets a picked administrator decide; the page guard may not).
 - Department stock (V1850) and the doses that lower it (V1851) are written and not yet checked on the demo or with a real database: the migrations, the receipt into the book, the line of a dose, its correction, the page. The Java of both services was not compiled when it was written.
 - Every department may ask the stores for medicines (`every_department_requests_medicines`, on) and chooses the medicine in the hospital's approved medicine list; when the list cannot be read, or the medicine is not in it, the name is written by hand, and a dose then finds the article by its name.

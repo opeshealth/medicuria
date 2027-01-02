@@ -400,9 +400,13 @@ export function awaitingPatients(stages,expected){
 /** Acuity as drawn on the queue: urgent (red, the warning sign) for emergencies and the urgent levels, routine (blue) for the others,
  * "not set" when triage gave no priority. The same reading as the queue's acuity pill, so the chart and the list agree. */
 export const URGENT_LEVELS=Object.freeze(["P1","P2","RED","ORANGE","IMMEDIATE","VERY_URGENT","URGENT","EMERGENCY"]);
+const LOW_WORDS=/\b(less|non|not|semi)[\s_-]*(urgent|emergency)/i;
 export function queueAcuity(e){
  if(!e)return "unset";
- if(e.emergency||URGENT_LEVELS.includes(String(e.priorityCode??"").toUpperCase())||/urgent|immediate|emergency|urgence|immédiat/i.test(e.priorityLabelEn??""))return "urgent";
+ const code=String(e.priorityCode??"").toUpperCase(),name=e.priorityLabelEn??"";
+ if(e.emergency||URGENT_LEVELS.includes(code))return "urgent";
+ // A numbered level says by its number how high it is: the third of five is called "Urgent" and is not one of the two highest. "Less urgent" and "Non-urgent" never are.
+ if(!/^P[3-9]$/.test(code)&&!LOW_WORDS.test(name)&&/urgent|immediate|emergency|urgence|immédiat/i.test(name))return "urgent";
  return e.priorityCode||e.priorityLabelEn||e.priorityLabelFr?"routine":"unset";
 }
 /** "Acuity of those waiting": the waiting and called tickets of the queue read, by acuity. */
@@ -539,7 +543,7 @@ export const DOCTOR_TEXT=Object.freeze({
   urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
   qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_allergy:"Record allergy",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
-  patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
+  patients:"My patients",patientsHint:"The open stays of your patients. Inpatients first, longest stay first.",
   assignedHint:"Visits where you are the responsible clinician or on the care team. Inpatients first, longest stay first.",
   scope:"Show",scopeMine:"Assigned to me",scopeAll:"Everyone in my care",assignedNote:"A visit assigned before this list existed appears after its next change.",responsible:"Responsible",careTeam:"Care team",
   needs:"Patients to attend",needsHint:"What each patient needs from you, urgent first, then the longest waiting.",need:"Need",needFilter:"Filter by need",allNeeds:"All needs",
@@ -585,16 +589,16 @@ export const DOCTOR_TEXT=Object.freeze({
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
   qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Chercher un patient",qa_handover:"Relève",qa_allergy:"Enregistrer une allergie",qa_intake:"Admission en urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Lire le résultat",
-  patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
+  patients:"Mes patients",patientsHint:"Les séjours en cours de vos patients. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   assignedHint:"Séjours dont vous êtes le médecin responsable ou membre de l’équipe de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
-  scope:"Afficher",scopeMine:"Qui me sont attribués",scopeAll:"Tout mon périmètre de soins",assignedNote:"Un séjour attribué avant cette liste y apparaît après sa prochaine modification.",responsible:"Responsable",careTeam:"Équipe de soins",
+  scope:"Afficher",scopeMine:"Qui me sont attribués",scopeAll:"Tous mes patients",assignedNote:"Un séjour attribué avant cette liste y apparaît après sa prochaine modification.",responsible:"Responsable",careTeam:"Équipe de soins",
   needs:"Patients à prendre en charge",needsHint:"Ce dont chaque patient a besoin de votre part, urgences d’abord, puis l’attente la plus longue.",need:"Besoin",needFilter:"Filtrer par besoin",allNeeds:"Tous les besoins",
   need_waiting:"En attente d’être vu",need_results:"Résultats à lire",need_sign:"À signer ou revoir",need_round:"Tour de salle",need_referral:"Orientation reçue",
   needsNotYet:"Les suivis à échéance ne figurent pas encore ici : aucune liste de suivi n’est connectée.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
   results:"Résultats à lire",resultsHint:"Critiques d’abord, puis les plus anciens.",
   notes:"Notes à signer",notesHint:"Notes en attente de votre signature ou contre-signature.",
-  orders:"Prescriptions et demandes",ordersHint:"Prescriptions en brouillon, autorisées ou suspendues dans votre périmètre, et prescriptions à réévaluer après un changement de sécurité.",
+  orders:"Prescriptions et demandes",ordersHint:"Prescriptions en brouillon, autorisées ou suspendues de vos patients, et prescriptions à réévaluer après un changement de sécurité.",
   referrals:"Orientations",referralsHint:"Orientations ouvertes de votre établissement, les plus récentes d’abord.",
   theatre:"Programme opératoire du jour",theatreHint:"Interventions prévues aujourd’hui.",
   triage:"File de triage",triageHint:"Patients en attente aux urgences, escalades d’abord.",

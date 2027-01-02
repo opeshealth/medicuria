@@ -175,6 +175,7 @@ final class TriageAreaPgTest {
   row(json,"triage.emergency_registrations","","2");
   row(json,"triage.emergency_registrations","\"category\":\"WALK_IN\"","1");
   row(json,"triage.emergency_registrations","\"category\":\"TRANSFER\"","1");
+  row(json,"triage.emergency_registrations","\"category\":\"REFERRAL\"","0");
   row(json,"triage.emergency_registrations","\"sex\":\"female\"","1");
   // The transfer was registered in an emergency before the sex was known: in no sex row, counted as "sex not recorded" (1 + 0 + 1 = 2).
   noRow(json,"triage.emergency_registrations","\"sex\":\"male\"");noRow(json,"triage.emergency_registrations","\"sex\":\"unknown\"");

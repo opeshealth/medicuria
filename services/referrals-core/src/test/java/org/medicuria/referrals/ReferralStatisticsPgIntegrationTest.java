@@ -82,6 +82,15 @@ class ReferralStatisticsPgIntegrationTest{
  }
  private static String refused(Runnable r){var e=assertThrows(StatisticsReport.Refused.class,r::run);return e.status+" "+e.code;}
 
+ @Test void theReceivingHospitalCountsAReferralOnceItWasSentAndTheSenderDoesNot(){
+  draft("ROUTINE");sent("URGENT");
+  var receiver=new Actor(STATISTICIAN,CELL,DEST,Set.of(ReferralStatistics.PERMISSION));
+  var body=read(receiver);
+  assertEquals("1",value(body,"referrals.incoming",Map.of()),"the draft is not received yet");
+  assertEquals("1",value(body,"referrals.incoming",Map.of("facility",FAC.toString())));
+  assertEquals("0",value(body,"referrals.sent",Map.of()));
+  assertEquals("0",value(read(actor(STATISTICIAN,ReferralStatistics.PERMISSION)),"referrals.incoming",Map.of()));
+ }
  @Test void anEmptyFacilityReportsRealZerosAndUndefinedDurations(){
   var body=read(actor(STATISTICIAN,ReferralStatistics.PERMISSION));
   for(var indicator:list(body,"indicators"))assertNotNull(row(body,(String)indicator.get("key"),Map.of()),"every indicator has a facility total");
@@ -89,7 +98,7 @@ class ReferralStatisticsPgIntegrationTest{
   var mean=row(body,"referrals.sent_to_decision_mean_hours",Map.of());
   assertEquals("UNDEFINED",mean.get("status"));assertNull(mean.get("value"));assertEquals("0",mean.get("denominator"));
   assertEquals("UNDEFINED",row(body,"referrals.sent_to_closed_median_hours",Map.of()).get("status"));
-  assertEquals(4,list(body,"notCaptured").size());
+  assertEquals(3,list(body,"notCaptured").size());
   for(String rate:List.of("referrals.acceptance_rate","referrals.decided_within_deadline_rate","referrals.returned_advice_rate","referrals.sent_to_attended_mean_hours","referrals.sent_to_attended_median_hours")){
    var none=row(body,rate,Map.of());
    assertEquals("UNDEFINED",none.get("status"),rate+": nothing to divide by is undefined, not zero");assertNull(none.get("value"));assertEquals("0",none.get("denominator"));

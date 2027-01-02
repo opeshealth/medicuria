@@ -2,6 +2,7 @@ package org.medicuria.operations.billing;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.*;
 import org.medicuria.operations.api.MoneyFigures;
 import org.medicuria.operations.api.MoneyMovements;
@@ -50,6 +51,28 @@ public class M19MoneyFigures implements MoneyFigures,MoneyMovements {
    "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+CashierService.ARRIVED_DEPOSIT+"GROUP BY 2,3 "+
    "UNION ALL SELECT 'PAID_BACK',btrim(r.currency),NULL,sum(r.amount_minor)::bigint,count(*) FROM ("+back.formatted("m19_refunds")+"UNION ALL "+back.formatted("m19_deposit_refunds")+") r GROUP BY 2 ORDER BY 1,2,3",
    (row,i)->new Sum(Kind.valueOf(row.getString("kind")),row.getString("currency"),row.getString("tender"),row.getLong("amount"),row.getLong("receipts")),args.toArray()));
+ }
+
+ @Override public List<Owed> owedByPatients(OperationWorkflow.Actor a,Instant at,ZoneId zone){
+  if(!a.permissions().contains("ops:statistics_read"))a.require("m19:read");
+  // An unpaid counter sale is owed by a customer, not by a patient (V1900): no patient's debt and no payer share stands on it.
+  return core.scoped(a,()->core.jdbc.query(
+   "SELECT btrim(x.currency) AS currency,((?::timestamptz AT TIME ZONE ?)::date-(x.issued_at AT TIME ZONE ?)::date)::bigint AS age_days,"+
+   "sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor)::bigint AS patient,sum(x.payer_allocated_minor-x.payer_settled_minor)::bigint AS payer,count(*) AS invoices "+
+   "FROM medicuria_operations.m19_invoices x JOIN medicuria_operations.m19_accounts k ON k.cell_id=x.cell_id AND k.facility_id=x.facility_id AND k.account_id=x.account_id AND k.account_kind='PATIENT' "+
+   "WHERE x.cell_id=? AND x.facility_id=? AND x.status='ISSUED' GROUP BY 1,2 ORDER BY 1,2",
+   (row,i)->new Owed(row.getString("currency"),row.getLong("age_days"),row.getLong("patient"),row.getLong("payer"),row.getLong("invoices")),
+   Timestamp.from(at),zone.getId(),zone.getId(),a.cell(),a.facility()));
+ }
+
+ @Override public long visitsCoveredByPayers(OperationWorkflow.Actor a,Instant from,Instant to){
+  if(!a.permissions().contains("ops:statistics_read"))a.require("m19:read");
+  if(from==null||to==null||!to.isAfter(from))throw new WorkflowViolation("invalid_range");
+  Long visits=core.scoped(a,()->core.jdbc.queryForObject("SELECT count(DISTINCT COALESCE(c.encounter_ref::text,c.account_id::text)) FROM medicuria_operations.m19_payer_allocations x "+
+   "JOIN medicuria_operations.m19_invoices i ON i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.invoice_id=x.invoice_id "+
+   "JOIN medicuria_operations.m19_accounts c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.account_id=i.account_id "+
+   "WHERE x.cell_id=? AND x.facility_id=? AND x.status IN('ALLOCATED','SETTLED') AND x.allocated_at>=? AND x.allocated_at<?",Long.class,a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to)));
+  return visits==null?0:visits;
  }
 
  @Override public List<Map<String,Object>> supplierBillsToPay(OperationWorkflow.Actor a){

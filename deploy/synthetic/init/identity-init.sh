@@ -47,7 +47,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 rights_ceiling_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_rights_second_person_v1 job_roles_added_rights_v1 break_glass_review_notice_v1 staff_line_names_v1 administration_settings_v1 grant_request_keeps_job_v1 job_roles_added_rights_v2 job_roles_added_rights_v3 job_roles_added_rights_v4 job_roles_added_rights_v5 job_roles_added_rights_v6 access_decisions_v1 module_switch_authority_v1 emergency_access_settings_v1 emergency_access_reviewers_v1 access_request_notice_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 rights_ceiling_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_rights_second_person_v1 job_roles_added_rights_v1 break_glass_review_notice_v1 staff_line_names_v1 staff_current_jobs_v1 administration_settings_v1 grant_request_keeps_job_v1 job_roles_added_rights_v2 job_roles_added_rights_v3 job_roles_added_rights_v4 job_roles_added_rights_v5 job_roles_added_rights_v6 job_roles_added_rights_v7 job_roles_added_rights_v8 access_decisions_v1 module_switch_authority_v1 emergency_access_settings_v1 emergency_access_reviewers_v1 director_stand_in_v1 picked_jobs_v1 access_request_notice_v1; do
   # A release leaves this one out here and applies it itself when the new sign-in service, which words these notices, runs (identity_late in deploy.sh).
   [ "$f" != access_request_notice_v1 ] || [ "${MEDICURIA_IDENTITY_LATE:-1}" = 1 ] || continue
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
@@ -115,10 +115,20 @@ chown -R 1000:1000 "$S/grant-sync"; chmod 500 "$S/grant-sync"; chmod 400 "$S"/gr
 # roster file keep the file. clinical-core reads these settings when it starts.
 if [ -f "$S/clinical-core/service.env" ]; then
   f="$S/clinical-core/service.env"; t=$(mktemp)
-  grep -v 'MEDICURIA_TEST_STAFF_IDENTITY_' "$f" > "$t" || true
-  { echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB' MEDICURIA_TEST_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
-    echo "export MEDICURIA_TEST_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' MEDICURIA_TEST_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
+  # In hospital mode (init/hospital-mode.sh) the same settings have another name, and the clinical service refuses the ones of test mode.
+  M=MEDICURIA_TEST; case "$(cat "$S/issuer/jwk_kid" 2>/dev/null)" in hospital-issuer-*) M=MEDICURIA_HOSPITAL ;; esac
+  grep -vE 'MEDICURIA_(TEST|HOSPITAL)_STAFF_IDENTITY_' "$f" > "$t" || true
+  { echo "export ${M}_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false' ${M}_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
+    echo "export ${M}_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' ${M}_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
   cat "$t" > "$f"; rm -f "$t"   # written in place: owner and mode stay as they were
+fi
+# pharmacy-core asks with the same login whether anybody holds the jobs a hospital picks, and copies its picks (picked_jobs_v1.sql).
+if [ -f "$S/pharmacy-core/service.env" ]; then
+  f="$S/pharmacy-core/service.env"; t=$(mktemp)
+  grep -v 'MEDICURIA_M13_STAFF_IDENTITY_' "$f" > "$t" || true
+  { echo "export MEDICURIA_M13_STAFF_IDENTITY_DB_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false' MEDICURIA_M13_STAFF_IDENTITY_DB_USER='medicuria_identity_roster'";
+    echo "export MEDICURIA_M13_STAFF_IDENTITY_DB_PASSWORD='$(cat "$S/identity/roster.pw")' MEDICURIA_M13_STAFF_IDENTITY_CELL_ID='$CELL'"; } >> "$t"
+  cat "$t" > "$f"; rm -f "$t"
 fi
 
 # Who may do what on the demo. Synthetic people only; a hospital names its own through the commissioning procedure.
@@ -193,13 +203,13 @@ fi
 # The identity deployable (staff-signin) reads the overview with its own execute-only login.
 if [ -d "$S/staff-signin" ]; then
   f="$S/staff-signin/identity.env"
-  { echo "export MEDICURIA_SIGNIN_IDENTITY_JDBC_URL='jdbc:postgresql://$H:5432/$DB'"; echo "export MEDICURIA_SIGNIN_IDENTITY_DB_USER='medicuria_identity_overview'";
+  { echo "export MEDICURIA_SIGNIN_IDENTITY_JDBC_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false'"; echo "export MEDICURIA_SIGNIN_IDENTITY_DB_USER='medicuria_identity_overview'";
     echo "export MEDICURIA_SIGNIN_IDENTITY_DB_PASSWORD='$(cat "$S/identity/overview.pw")'";
     # Staff account and role lifecycle (StaffAdminController): the screens login, which may SET ROLE medicuria_identity_m33_screens_runtime only.
-    echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_JDBC_URL='jdbc:postgresql://$H:5432/$DB'"; echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_USER='medicuria_identity_web_screens'";
+    echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_JDBC_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false'"; echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_USER='medicuria_identity_web_screens'";
     echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_PASSWORD='$(cat "$S/identity/screens.pw")'";
     # People who leave (LeavingAccessController).
-    echo "export MEDICURIA_SIGNIN_IDENTITY_LEAVING_JDBC_URL='jdbc:postgresql://$H:5432/$DB'"; echo "export MEDICURIA_SIGNIN_IDENTITY_LEAVING_DB_USER='medicuria_identity_leaving'";
+    echo "export MEDICURIA_SIGNIN_IDENTITY_LEAVING_JDBC_URL='jdbc:postgresql://$H:5432/$DB?logServerErrorDetail=false'"; echo "export MEDICURIA_SIGNIN_IDENTITY_LEAVING_DB_USER='medicuria_identity_leaving'";
     echo "export MEDICURIA_SIGNIN_IDENTITY_LEAVING_DB_PASSWORD='$(cat "$S/identity/leaving.pw")'"; } > "$f"; chmod 600 "$f"; chown 10001:10001 "$f"
 fi
 echo "identity database ready: $DB (cell $CELL)"

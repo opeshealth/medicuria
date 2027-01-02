@@ -683,6 +683,9 @@ public final class DoseAdministrationJdbc {
    RoundContext ctx=roundContext(c,a,Set.of(patient),doses);
    Map<UUID,Map<String,Object>> records=new HashMap<>();
    for(var m:SafetySql.query(c,"SELECT "+REC+" FROM medication_dose_records WHERE tenant_id=? AND patient_id=?",DoseAdministrationJdbc::recordMap,a.tenantId(),patient))records.put(UUID.fromString((String)m.get("doseId")),m);
+   // An entry taken back keeps its outcome, for a record is never changed; it is marked, so no page shows the dose as given.
+   Set<UUID> takenBack=new HashSet<>(SafetySql.query(c,"SELECT k.dose_id FROM medication_dose_corrections k JOIN medication_dose_records r ON r.tenant_id=k.tenant_id AND r.dose_id=k.dose_id WHERE k.tenant_id=? AND r.patient_id=? AND k.kind='ENTERED_IN_ERROR'",r->r.getObject(1,UUID.class),a.tenantId(),patient));
+   records.forEach((dose,m)->m.put("enteredInError",takenBack.contains(dose)));
    List<Object> out=new ArrayList<>();
    for(DoseOrder o:doses){
     var rec=records.get(o.doseId());

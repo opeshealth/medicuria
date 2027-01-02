@@ -81,22 +81,42 @@ final class M14CssdRulesTest {
   assertEquals(HttpStatus.BAD_REQUEST,M14CssdApi.status("invalid_sets"));
   assertEquals(HttpStatus.FORBIDDEN,M14CssdApi.status("capability_denied"));
  }
+ @Test void aFailedBiologicalTestStopsTheSteriliserUntilOnePassesUnlessTheHospitalOnlyWarns(){
+  assertEquals("m14_cssd_biological_test_failed",code(()->M14CssdRules.requireBiologicalTest("FAIL",true)));
+  M14CssdRules.requireBiologicalTest("PASS",true);
+  M14CssdRules.requireBiologicalTest(null,true);
+  M14CssdRules.requireBiologicalTest("FAIL",false);
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_biological_test_failed"));
+  assertEquals("m14_cssd_set_to_check_again",code(()->M14CssdRules.requireNotToCheckAgain(true,true,null)));
+  M14CssdRules.requireNotToCheckAgain(true,true,"Bleeding patient, no other set");
+  M14CssdRules.requireNotToCheckAgain(true,false,null);
+  M14CssdRules.requireNotToCheckAgain(false,true,null);
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_set_to_check_again"));
+  assertEquals(1L,FacilitySettings.safeValue("cssd_failed_biological_test_stops_steriliser"),"switching it off takes two people");
+ }
+ @Test void theMessageToTheTheatreLeadNamesUsedSetsAndNeverAPatient(){
+  Map<String,Object> operation=Map.of("used",true,"scheduledStart","2026-03-01T23:30:00Z","roomCode","R1","patientRef","ext-pt-secret");
+  String text=M14CssdService.checkMessage("Autoclave 1",List.of(Map.of("setCode","SET-0001","operations",List.of(operation)),
+   Map.of("setCode","SET-0002","operations",List.of(Map.of("used",false,"roomCode","R2")))),java.time.ZoneId.of("Africa/Douala"));
+  assertTrue(text.contains("2 to check again")&&text.contains("SET-0001 (2026-03-02 R1)"),text);
+  assertFalse(text.contains("SET-0002")||text.contains("secret"),text);
+ }
  @Test void sterilisationSettingsShipWithDefaults(){
   var specs=FacilitySettings.SPECS.get("M14");
   assertNotNull(specs);
   var keys=specs.stream().map(SettingSpec::key).toList();
   // The drawn theatre settings (V781, V1070, V1072/V1073, then the team, first count, allergy tick and menu ones) were added after the CSSD three; the incident kinds stay last.
-  assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_list_start_minutes",
-   "cssd_set_max_pieces","cssd_release_needs_second_person","recovery_handover_needs_second_person","settings_second_person","theatre_turnover_minutes","theatre_recovery_score_to_leave",
+  assertEquals(List.of("emergency_exception_decision_jobs","cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_list_start_minutes",
+   "cssd_set_max_pieces","cssd_release_needs_second_person","cssd_failed_biological_test_stops_steriliser","recovery_handover_needs_second_person","settings_second_person","theatre_turnover_minutes","theatre_recovery_score_to_leave",
    "theatre_consent_exception_confirm_hours","theatre_exception_before_confirmation","theatre_emergency_may_displace","theatre_operating_doctor_runs_case","theatre_team_roles","m14_consent_valid_days",
    "theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick","theatre_ward_manager_menu",
    "theatre_incident_kinds"),keys);
-  // The four patient-safety checks ship switched on; only an administrator can turn one off.
-  for(String check:List.of("theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick"))
+  // The patient-safety checks ship switched on; only an administrator can turn one off.
+  for(String check:List.of("cssd_failed_biological_test_stops_steriliser","theatre_team_before_entry","theatre_first_count_before_incision","theatre_readiness_check","theatre_medicine_allergy_tick"))
    assertEquals(1L,((Number)specs.get(keys.indexOf(check)).fallback()).longValue(),check);
   assertTrue(specs.get(keys.indexOf("theatre_incident_kinds")).locked().contains("OTHER"));
-  assertEquals(30L,((Number)specs.get(1).fallback()).longValue());
-  assertEquals(1L,((Number)specs.get(2).fallback()).longValue());
-  assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(0).fallback()));
+  assertEquals(30L,((Number)specs.get(keys.indexOf("cssd_sterile_shelf_life_days")).fallback()).longValue());
+  assertEquals(1L,((Number)specs.get(keys.indexOf("cssd_daily_test_required")).fallback()).longValue());
+  assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(keys.indexOf("cssd_programmes")).fallback()));
  }
 }

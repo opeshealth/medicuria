@@ -39,10 +39,17 @@ public class GovernanceService {
  /** Who may write and approve the prescribing rule package: shared by three jobs (the default), or the medical directors alone. */
  public static final String THREE_JOBS="THREE_JOBS",MEDICAL_DIRECTORS="MEDICAL_DIRECTORS";
  /** rulePackageApproval and governanceDecider are optional: a caller that does not send one leaves the value as it is. */
- public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval,String governanceDecider){
-  public SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval){this(competencyMaxDays,approvalMaxDays,expectedRevision,rulePackageApproval,null);}
+ public record SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval,String governanceDecider,Boolean contentSecondPerson,Boolean packageSecondPerson){
+  public SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval,String governanceDecider){this(competencyMaxDays,approvalMaxDays,expectedRevision,rulePackageApproval,governanceDecider,null,null);}
+  public SettingsRequest(int competencyMaxDays,int approvalMaxDays,int expectedRevision,String rulePackageApproval){this(competencyMaxDays,approvalMaxDays,expectedRevision,rulePackageApproval,null,null,null);}
  }
- private record Limits(int competency,int approval,int revision,String rulePackageApproval,String decider){}
+ /** contentSecondPerson: medicines list, code matches, activation. packageSecondPerson: the author of a rule package gives neither of its two reviews (V564). */
+ private record Limits(int competency,int approval,int revision,String rulePackageApproval,String decider,boolean contentSecondPerson,boolean packageSecondPerson){}
+ /**
+  * Whether this person took the first step of the record and may not take the second. The choice is written on the record by the database when the first step
+  * is taken; whoever switched the second person off cannot use that for their own records.
+  */
+ static boolean needsAnother(Actor a,Map<String,Object> row,String firstStep){return a.id().equals(row.get(firstStep))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed"));}
  /** Who decides a governance review: the medical director (default), the hospital director, or either. */
  public static final String MEDICAL_DIRECTOR="MEDICAL_DIRECTOR",HOSPITAL_DIRECTOR="HOSPITAL_DIRECTOR",EITHER="EITHER";
  private static final Set<String> DECIDERS=Set.of(MEDICAL_DIRECTOR,HOSPITAL_DIRECTOR,EITHER);
@@ -54,8 +61,9 @@ public class GovernanceService {
  }
  /** The caller is inside the facility scope. */
  private Limits limits(){
-  var r=db.rows("SELECT competency_max_days,approval_max_days,revision,rule_package_approval,governance_decider FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
-  return r.isEmpty()?new Limits(1096,366,0,THREE_JOBS,MEDICAL_DIRECTOR):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue(),(String)r.getFirst().get("rulePackageApproval"),(String)r.getFirst().get("governanceDecider"));
+  var r=db.rows("SELECT competency_max_days,approval_max_days,revision,rule_package_approval,governance_decider,content_second_person,package_second_person FROM medicuria_content.governance_settings ORDER BY revision DESC LIMIT 1");
+  return r.isEmpty()?new Limits(1096,366,0,THREE_JOBS,MEDICAL_DIRECTOR,true,true):new Limits(((Number)r.getFirst().get("competencyMaxDays")).intValue(),((Number)r.getFirst().get("approvalMaxDays")).intValue(),((Number)r.getFirst().get("revision")).intValue(),(String)r.getFirst().get("rulePackageApproval"),(String)r.getFirst().get("governanceDecider"),
+   Boolean.TRUE.equals(r.getFirst().get("contentSecondPerson")),Boolean.TRUE.equals(r.getFirst().get("packageSecondPerson")));
  }
  /** The value in force, for the rule packages. The caller is inside the facility scope. */
  static String rulePackageApproval(Db db){
@@ -83,7 +91,8 @@ public class GovernanceService {
   v.put("mayChangeSettings",g.contains(Perm.GOV_SETTINGS)||g.contains(Perm.COMPETENCY_VERIFY));
   return v;
  }
- private static Map<String,Object> values(Actor a,Limits l){return m("governanceDecider",l.decider(),"mayDecide",decidesAs(a.grants(),l.decider())!=null,"competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),"revision",l.revision());}
+ private static Map<String,Object> values(Actor a,Limits l){return m("governanceDecider",l.decider(),"mayDecide",decidesAs(a.grants(),l.decider())!=null,"competencyMaxDays",l.competency(),"approvalMaxDays",l.approval(),"rulePackageApproval",l.rulePackageApproval(),
+  "contentSecondPerson",l.contentSecondPerson(),"packageSecondPerson",l.packageSecondPerson(),"revision",l.revision());}
  public Map<String,Object> settings(Actor a){if(!a.grants().contains(Perm.GOV_READ))a.require(Perm.GOV_SETTINGS);return db.scoped(a,()->view(a,limits()));}
  /** Applies to new records at once. Records already made keep their own dates. */
  public Reply putSettings(Actor a,UUID cmd,SettingsRequest r){
@@ -99,11 +108,21 @@ public class GovernanceService {
    String decider=r.governanceDecider()==null?before.decider():r.governanceDecider();
    // Nobody gives themselves the decision: a person who would decide under the new choice, and does not now, cannot make that choice.
    if(decidesAs(a.grants(),decider)!=null&&decidesAs(a.grants(),before.decider())==null)throw new Violation("own_access_forbidden");
+   boolean content=r.contentSecondPerson()==null?before.contentSecondPerson():r.contentSecondPerson(),pack=r.packageSecondPerson()==null?before.packageSecondPerson():r.packageSecondPerson();
+   if((before.contentSecondPerson()&&!content||before.packageSecondPerson()&&!pack)&&db.rows("SELECT 1 AS one FROM medicuria_content.second_person_off_requests WHERE revision=? AND content_second_person=? AND package_second_person=? AND requested_by<>?",before.revision(),content,pack,a.id()).isEmpty()){
+    // V564: the first person asks, another person sends the same change. Nothing of this form is saved until then.
+    boolean askedBefore=db.jdbc.update("INSERT INTO medicuria_content.second_person_off_requests(cell_id,facility_id,revision,content_second_person,package_second_person,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),before.revision(),content,pack,a.id())!=1;
+    boolean settingChangeWaits=askedBefore;if(settingChangeWaits)throw new Violation("second_person_required");
+    db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"ASK_OFF",null,"WAITING",before.revision()+1,m("contentSecondPerson",content,"packageSecondPerson",pack));
+    return new Reply(202,view(a,before));
+   }
    int next=r.expectedRevision()+1;
-   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval,governance_decider) VALUES (?,?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode,decider);
+   db.jdbc.update("INSERT INTO medicuria_content.governance_settings(cell_id,facility_id,revision,competency_max_days,approval_max_days,actor_id,changed_at,rule_package_approval,governance_decider,content_second_person,package_second_person) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),next,r.competencyMaxDays(),r.approvalMaxDays(),a.id(),Timestamp.from(db.clock.instant()),mode,decider,content,pack);
    db.audit(a,cmd,"GOVERNANCE_SETTINGS",a.facility(),"CHANGE",null,"CHANGED",next,m("competencyMaxDays",r.competencyMaxDays(),"approvalMaxDays",r.approvalMaxDays(),
-    "rulePackageApproval",mode,"rulePackageApprovalBefore",before.rulePackageApproval(),"governanceDecider",decider,"governanceDeciderBefore",before.decider()));
+    "rulePackageApproval",mode,"rulePackageApprovalBefore",before.rulePackageApproval(),"governanceDecider",decider,"governanceDeciderBefore",before.decider(),
+    "contentSecondPerson",content,"contentSecondPersonBefore",before.contentSecondPerson(),"packageSecondPerson",pack,"packageSecondPersonBefore",before.packageSecondPerson()));
    return new Reply(200,view(a,limits()));
   });
  }

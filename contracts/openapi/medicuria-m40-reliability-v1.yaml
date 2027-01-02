@@ -120,6 +120,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Invalid'
+        '202':
+          description: Asked; switching a *_needs_second_person setting off waits until another person sends the same change
       requestBody:
         required: true
         content:
@@ -1213,7 +1215,9 @@ paths:
         both null when it cannot be read; `host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`). Answers
         200 while the database is down too, with `database.reachable` false and null counts in `errors`. Each entry of `services` holds `lastUpAt`,
         the last good answer seen since this service started, null when none was seen. `automaticRestart` (boolean) is there only when the installation
-        gives the restart rule of the containers.
+        gives the restart rule of the containers. `failures` is there only when the watch on the server (error-watch.sh) is installed. It holds
+        `checkedAt`, `running`, `count` in 24 hours and `kinds` (service, version, type, place, count, firstAt, lastAt); never a message of a
+        failure.
       x-permission: m40:server_health_read
       responses:
         '401':
@@ -1230,8 +1234,9 @@ paths:
     get:
       operationId: destinationList
       summary: Destination list
-      description: 'Requires `m40:backup_read`. `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (its folder
-        cannot be read), `set` and `at` of the newest one, and `outsideCopy` OK, FAILED, NONE, NOT_WANTED or null when nothing was written down.'
+      description: 'Requires `m40:backup_read`. `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (neither its
+        status nor its folder can be read), `set` and `at` of the newest one, `outsideCopy` OK, FAILED, NONE or NOT_WANTED, `lastResult` OK or
+        FAILED and `lastAttemptAt` of the last run. Each of the last three is null when nothing was written down.'
       x-permission: m40:backup_read
       responses:
         '401':

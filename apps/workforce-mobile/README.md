@@ -1,25 +1,39 @@
-# OPES Triage mobile app (Expo)
+# Medicuria workforce app
 
-Patient and staff companion app for OPES Triage, built with Expo + expo-router + TypeScript.
+The one phone and tablet app for the hospital's staff: every job, on Android phones, Android tablets, iPhone and iPad. `apps/staff-mobile` is an older
+small app (gate attendance and offline sync) and is left alone. App ID `com.medicuria.app`, Expo SDK 58, own lock file: install and build from this folder.
 
-## Run
+## How it is built
+- The drawing (`22-staff-phone-app.html`, kept with the owner's drawings, not in this repository) is read as data into `src/drawn/spec.generated.json`: 30 desks, their menus, pages,
+  tabs, buttons, forms and documents. `app/(staff)/desk/[screen].tsx`, `form.tsx` and `doc.tsx` draw any of them.
+- `src/drawn/wire/<group>.ts` connects a drawn page to the hospital's services: its list, its forms, the buttons on a record. A button with no service
+  behind it says so in plain words; nothing shows invented figures.
+- `src/drawn/links.ts` opens the older, fuller screens (consultation, ward, laboratory, pharmacy, cashier...) from the drawn buttons.
+- Phone: one column and the bottom bar. From 760 px wide (tablets, iPad): list on the left and the open record on the right; three columns from 1080 px.
+- Adding a page: find its id in `spec.generated.json`, add it to its group's `SCREENS`, add a test with `tests/bench.mjs`.
 
-```bash
-cd mobile
-npm install
-# API base URL (defaults to http://triage.test/api/v1). Use your machine's LAN IP on a real device.
-export EXPO_PUBLIC_API_URL=http://192.168.1.10/api/v1   # PowerShell: $env:EXPO_PUBLIC_API_URL="..."
-npx expo start          # then press a (Android), i (iOS), w (web), or scan the QR in Expo Go
-```
+## Address and sign-in
+- One setting, the hospital's own address, gives the sign-in, the gateway, offline sync and the hospital's name and seal. Nothing is fixed in the code
+  (`src/medicuria/config.ts`; the list is in `docs/deployment/MOBILE_APPS_LIVE_CONFIGURATION.md`).
+- Staff sign in on the hospital's own page (staff ID or e-mail, with password or PIN) in the system browser. The app never sees the password.
+- After sign-in the person confirms their job; it only chooses the menu. Every service checks the person's own rights.
+- A session lasts 15 minutes and the server does not renew it for phones. When it ends the page stays, covered, and the same person signs in again.
+- An entry keeps one key from the first try to the last. When the network drops, the filled form stays sealed on the phone and is sent again with that key.
 
-Checks: `npx tsc --noEmit`, `npx expo-doctor`, `npx expo export --platform web`.
+## Look
+The look is taken from `22-staff-phone-app.html` in the owner's drawings and is not chosen here:
+- `tools/extract-phone-drawing.cjs`, then `tools/merge-phone-acts.cjs`: pages, buttons, which button is the main one, and each button's icon. Run both, in that order.
+- `tools/extract-phone-icons.cjs`: the 68 drawn icons.
+- `src/drawn/look.ts`: corners and text sizes that differ between Android and iPhone. `src/drawn/icons.ts`: words that make a line red or amber.
+- `tests/drawing-look.test.mjs` and `tests/buttons.test.mjs` check it.
 
-## Structure
+One shell: the top bar, the menu and the bottom bar come from `app/(staff)/_layout.tsx` only. A page never draws its own menu, bottom bar or top bar colours (`tests/one-shell.test.mjs`).
 
-- `app/_layout.tsx` - fonts, `A11yProvider`, `SafeAreaProvider`, stack
-- `app/index.tsx` - role chooser (patient / staff)
-- `app/(patient)/`, `app/(staff)/` - role screens
-- `src/theme.ts` - brand palette, type scale, spacing, 48px minimum target
-- `src/a11y/A11yProvider.tsx` - text size, high contrast, read aloud, haptics (prefs in secure store key `opes.a11y`)
-- `src/components/` - accessible building blocks
-- `src/api/client.ts` - fetch client; bearer token from secure store key `opes.token`
+## Checks
+The pages were opened with made-up answers, in English and French. The app was not yet used on a real phone.
+`npm run typecheck`, `npm test`, and the `workforce` job of `.github/workflows/mobile-apps-ci.yml` (also an Android export). Icons: `tools/make-icons.mjs`,
+picture of every shape: `tools/icon-sheet.mjs`.
+
+## History
+Imported 2026-12-10 from the owner's OpesCare Triage app. Patient screens are parked in `parked/patient-screens`.
+What the hospital's services must still add is in [SERVICE-NEEDS.md](SERVICE-NEEDS.md).

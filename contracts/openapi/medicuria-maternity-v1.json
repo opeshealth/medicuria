@@ -999,7 +999,7 @@
      }
     },
     "x-audit-event": "nursing_maternity.visit_recorded",
-    "description": "The antenatal card fields (V1631: urineProtein, haemoglobinGdl, malariaPreventionDose, tetanusDose, ironFolateGiven, presentation) are optional; a value outside its range is refused 422 invalid_visit. They are answered with each visit and raise no alert of their own."
+    "description": "The antenatal card fields (V1631: urineProtein, haemoglobinGdl, malariaPreventionDose, tetanusDose, ironFolateGiven, presentation) are optional; a value outside its range is refused 422 invalid_visit. They are answered with each visit. The service adds lowHaemoglobin and proteinFound (V1702: true, false, or null when not tested or recorded earlier), judged by /antenatal-test-settings: a prompt to the midwife, not a diagnosis; alert is unchanged and no message goes out."
    }
   },
   "/labours": {
@@ -4717,6 +4717,234 @@
      }
     },
     "x-audit-event": "nursing_maternity.pressure_settings_changed"
+   }
+  },
+  "/antenatal-test-settings": {
+   "get": {
+    "summary": "Limits from which a haemoglobin or a urine strip at an antenatal visit prompts the midwife (facility setting; defaults 110 g/L, 105 g/L in the second trimester, protein from PLUS_1). Also read by whoever may change it (clinical:workflow_rules).",
+    "operationId": "readAntenatalTestSettings",
+    "x-capability": "maternity:read",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Limits from which a haemoglobin or a urine strip at an antenatal visit prompts the midwife (facility setting; defaults 110 g/L, 105 g/L in the second trimester, protein from PLUS_1)",
+    "operationId": "changeAntenatalTestSettings",
+    "x-capability": "clinical:workflow_rules",
+    "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same commandId",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "haemoglobinLowGl",
+         "haemoglobinLowSecondTrimesterGl",
+         "urineProteinFrom",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional: when sent, refused with 409 version_conflict if the settings changed meanwhile."
+         },
+         "haemoglobinLowGl": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 150
+         },
+         "haemoglobinLowSecondTrimesterGl": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 150
+         },
+         "urineProteinFrom": {
+          "enum": [
+           "TRACE",
+           "PLUS_1",
+           "PLUS_2",
+           "PLUS_3"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-audit-event": "nursing_maternity.antenatal_test_settings_changed"
    }
   },
   "/vaccine-calendar": {

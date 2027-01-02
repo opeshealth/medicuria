@@ -25,6 +25,8 @@ Registers and screens blood units, keeps inventory, crossmatches, issues units a
 - In an emergency blood can be released before the full tests. It is reviewed afterwards.
 - The second check in the blood bank may be done by a qualified colleague; with `blood_second_check_by_colleague` at 0, only by the head.
 - Two checks at the bedside come before the transfusion. A reaction stops it and is reported.
+- A reaction reported after the bag was finished waits on the doctor's list of open reactions like the others.
+- The bedside page and the emergency releases are read again every 30 seconds. A read without an answer keeps what is shown and typed.
 - A discarded bag needs a reason.
 - Printed here: cross-match sheet, issue and collection sheet, transfusion record, reaction report. They are marked as working copies.
 
@@ -45,7 +47,7 @@ Other pages in the menus: Donors and collection, Blood requests, Transfusion rea
 
 ## Settings
 
-28 settings, from the settings register.
+29 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -54,6 +56,7 @@ Other pages in the menus: Donors and collection, Blood requests, Transfusion rea
 | `blood_handover_needs_second_person` | A bag is handed to another person than the one who issues it (1 = yes, 0 = no) | `1` | on a page |
 | `blood_lab_one_person_allowed` | One person may record and validate a blood group or a cross-match (1 = yes, 0 = no) | `0` | on a page |
 | `blood_lists_need_second_person` | The lists of the blood bank are approved by another person than the one who proposed the change (1 = yes, 0 = no) | `1` | on a page |
+| `blood_policy_decision_jobs` | Jobs that approve the blood bank rules | `BY_RIGHT` | on a page |
 | `blood_reaction_report_days_after_end` | Days after the end of a transfusion during which a reaction can be reported | `28` | on a page |
 | `blood_release_needs_second_person` | A unit is released by another person than the one who received, tested or returned it (1 = yes, 0 = no) | `1` | on a page |
 | `blood_request_answer_needs_second_person` | A request is accepted or refused by another person than the one who asked (1 = yes, 0 = no) | `1` | on a page |

@@ -39,6 +39,7 @@ public final class Domain {
    RULES_MANAGE="m24:rules_manage", RULES_APPROVE="m24:rules_approve", PAYROLL_READ="m24:payroll_read", PAYROLL_PREPARE="m24:payroll_prepare", PAYROLL_APPROVE="m24:payroll_approve",
    SHIFT_AUTHORITY_READ="m24:shift_authority_read", PAYMENT_INSTRUCT="m24:payment_instruct", PAYMENT_CONFIRM="m24:payment_confirm", RECONCILE="m24:reconcile", EXPORT="m24:export",
    /** Count of staff on duty now, read only (director overview). */ ON_DUTY_READ="m24:on_duty_read",
+   /** Numbers of staff for the hospital's statistics, never a name or a file (statistician). */ STATISTICS_READ="m24:statistics_read",
    /** Read, never change, the private part of a colleague's staff file: birth date, address, telephone, next of kin, notes (hospital director). */
    STAFF_PRIVATE_READ="m24:staff_private_read",
    /** Read the attendance records, never capture, correct or decide them (hospital director). */ ATTENDANCE_READ="m24:attendance_read",
@@ -50,11 +51,15 @@ public final class Domain {
    /** Read and treat the blood exposure reports of colleagues, and no other occupational-health record (medical director). Counts only while the setting exposure_report_reader names that job. */
    EXPOSURE_TREAT="m24:exposure_treat",
    /** Read, change and approve the hospital's pay and staff settings, and nothing else: no pay, no staff file, no roster (hospital administrator). */
-   SETTINGS_MANAGE="m24:settings_manage";
+   SETTINGS_MANAGE="m24:settings_manage",
+   /** Stands in for the hospital director today, for staff changes or for leave. Given by the sign-in for exactly the days somebody was named for
+    *  (services/identity/db/director_stand_in_v1.sql). A mark and not a job right: it opens no list and no file by itself. */
+   STAND_IN_STAFF_CHANGES="m24:stand_in_staff_changes",STAND_IN_LEAVE="m24:stand_in_leave";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT,SETTINGS_MANAGE);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,STATISTICS_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE,EXPOSURE_TREAT,SETTINGS_MANAGE,
+   STAND_IN_STAFF_CHANGES,STAND_IN_LEAVE);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW,RECRUITMENT_DECIDE,SELF_REQUEST_DECIDE);
  }
@@ -78,6 +83,13 @@ public final class Domain {
    if(approvesAsHr())out.add("HR");
    if(has(Perm.SETTINGS_MANAGE)&&!has(Perm.DEPARTMENT_HEAD_MANAGE)&&!has(Perm.STAFF_APPROVE))out.add("ADMINISTRATOR");
    if(has(Perm.EXPOSURE_TREAT))out.add("MEDICAL_DIRECTOR");
+   return out;
+  }
+  /** What this person decides for the director today, by the marks of the sign-in (V1572). */
+  public Set<String> standsInFor(){
+   Set<String> out=new java.util.LinkedHashSet<>();
+   if(has(Perm.STAND_IN_STAFF_CHANGES))out.add("STAFF_CHANGES");
+   if(has(Perm.STAND_IN_LEAVE))out.add("LEAVE");
    return out;
   }
   /** Changes and approves the hospital's pay and staff settings: Human Resources (the pay and work rules, the approval of staff files, or the first HR
@@ -150,7 +162,10 @@ public final class Domain {
  public record RuleSetSpec(String currency,RoundingMode mode,int scale,BigDecimal monthlyHours,List<Map<String,Object>> components){}
 
  private static final Set<String> EARNING_TYPES=Set.of("FIXED","PERCENT_OF_BASIC","OVERTIME");
- private static final Set<String> DEDUCTION_TYPES=Set.of("FIXED","PERCENT_OF_BASIC","PERCENT_OF_GROSS","BRACKETS");
+ /** PERCENT_OF_COMPONENT: a share of a deduction worked out before it ("of"), such as a council surtax on the income tax.
+  * AMOUNT_BY_BAND: the fixed amount of the one band the gross falls in, such as a broadcasting fee. BRACKETS may name what is taken off the
+  * gross first ("less": share, components, amount). Any of them may start at a gross pay ("fromGross"); below it nothing is taken. */
+ private static final Set<String> DEDUCTION_TYPES=Set.of("FIXED","PERCENT_OF_BASIC","PERCENT_OF_GROSS","BRACKETS","PERCENT_OF_COMPONENT","AMOUNT_BY_BAND");
  /** EMPLOYER_CONTRIBUTION: paid by the hospital on top of gross (e.g. employer social security). Same calculation types as deductions; never reduces net. */
  private static final Set<String> EMPLOYER_TYPES=DEDUCTION_TYPES;
 
@@ -172,7 +187,7 @@ public final class Domain {
   if(r==null||!List.of("HALF_UP","HALF_EVEN","DOWN","UP").contains(r.get("mode"))||!(r.get("scale") instanceof Number sc)||sc.intValue()<0||sc.intValue()>4)e.add("INVALID_ROUNDING");
   try{if(dec(rules.get("monthlyHours")).signum()<=0)e.add("INVALID_MONTHLY_HOURS");}catch(Violation v){e.add("INVALID_MONTHLY_HOURS");}
   if(!(rules.get("components") instanceof List<?> comps)||comps.isEmpty()||comps.size()>100){e.add("INVALID_COMPONENTS");return e;}
-  Set<String> codes=new HashSet<>();
+  Set<String> codes=new HashSet<>(),deducted=new HashSet<>();
   for(Object o:comps){
    Map<String,Object> c=mapOf(o);
    if(c==null||!(c.get("code") instanceof String code)||!validCode(code)){e.add("INVALID_COMPONENT_CODE");continue;}
@@ -182,12 +197,30 @@ public final class Domain {
    if(!earning&&!deduction&&!employer){e.add("INVALID_KIND:"+code);continue;}
    if(!(earning?EARNING_TYPES:deduction?DEDUCTION_TYPES:EMPLOYER_TYPES).contains(type)){e.add("INVALID_TYPE:"+code);continue;}
    try{
+    if(!earning&&c.containsKey("fromGross")&&dec(c.get("fromGross")).signum()<0)e.add("NEGATIVE_AMOUNT:"+code);
     switch(type){
+     case "PERCENT_OF_COMPONENT"->{BigDecimal rate=dec(c.get("rate"));if(rate.signum()<0||rate.compareTo(BigDecimal.ONE)>0)e.add("RATE_OUT_OF_RANGE:"+code);
+      // Only a deduction that stands before it in the list has an amount yet.
+      if(!(c.get("of") instanceof String of)||!deducted.contains(of))e.add("UNKNOWN_COMPONENT:"+code);}
+     case "AMOUNT_BY_BAND"->{
+      if(!(c.get("bands") instanceof List<?> bl)||bl.isEmpty()||bl.size()>30)e.add("INVALID_BRACKETS:"+code);
+      else{BigDecimal prev=BigDecimal.ZERO;for(int i=0;i<bl.size();i++){Map<String,Object> b=mapOf(bl.get(i));
+       if(b==null){e.add("INVALID_BRACKETS:"+code);break;}
+       if(dec(b.get("amount")).signum()<0)e.add("NEGATIVE_AMOUNT:"+code);
+       if(b.get("upTo")==null){if(i!=bl.size()-1)e.add("OPEN_BRACKET_NOT_LAST:"+code);}
+       else{BigDecimal up=dec(b.get("upTo"));if(up.compareTo(prev)<=0)e.add("BRACKETS_NOT_ASCENDING:"+code);prev=up;if(i==bl.size()-1)e.add("LAST_BAND_NOT_OPEN:"+code);}}}
+     }
      case "FIXED"->{if(dec(c.get("amount")).signum()<0)e.add("NEGATIVE_AMOUNT:"+code);}
      case "PERCENT_OF_BASIC","PERCENT_OF_GROSS"->{BigDecimal rate=dec(c.get("rate"));if(rate.signum()<0||rate.compareTo(BigDecimal.ONE)>0)e.add("RATE_OUT_OF_RANGE:"+code);
       if(c.containsKey("cap")&&dec(c.get("cap")).signum()<0)e.add("NEGATIVE_CAP:"+code);}
      case "OVERTIME"->{if(dec(c.get("multiplier")).compareTo(BigDecimal.ONE)<0)e.add("MULTIPLIER_BELOW_ONE:"+code);}
      case "BRACKETS"->{
+      if(c.containsKey("less")){Map<String,Object> less=mapOf(c.get("less"));
+       if(less==null)e.add("INVALID_LESS:"+code);
+       else{
+        if(less.containsKey("share")){BigDecimal share=dec(less.get("share"));if(share.signum()<0||share.compareTo(BigDecimal.ONE)>0)e.add("RATE_OUT_OF_RANGE:"+code);}
+        if(less.containsKey("amount")&&dec(less.get("amount")).signum()<0)e.add("NEGATIVE_AMOUNT:"+code);
+        if(less.containsKey("components")&&(!(less.get("components") instanceof List<?> names)||!deducted.containsAll(names)))e.add("UNKNOWN_COMPONENT:"+code);}}
       if(!(c.get("brackets") instanceof List<?> bl)||bl.isEmpty()||bl.size()>20){e.add("INVALID_BRACKETS:"+code);}
       else{BigDecimal prev=BigDecimal.ZERO;for(int i=0;i<bl.size();i++){Map<String,Object> b=mapOf(bl.get(i));
        if(b==null){e.add("INVALID_BRACKETS:"+code);break;}
@@ -198,9 +231,41 @@ public final class Domain {
      default->{}
     }
    }catch(Violation v){e.add("INVALID_DECIMAL:"+code);}
+   if(deduction)deducted.add(code);
   }
   Collections.sort(e);
   return e;
+ }
+ /**
+  * The Cameroon components written before 2 January 2027, whose figures meant something else: the council surtax as a share of the pay, the income tax on
+  * the whole pay, the broadcasting fee and the local development tax as percentages. The same rule stands in the database (rule_set_old_meaning, V1592).
+  */
+ public static List<String> oldMeaning(String country,Map<String,Object> rules){
+  List<String> out=new ArrayList<>();
+  if(!"CM".equals(country)||rules==null||!(rules.get("components") instanceof List<?> all))return out;
+  for(Object o:all){
+   Map<String,Object> c=mapOf(o);if(c==null)continue;
+   String code=String.valueOf(c.get("code")),type=String.valueOf(c.get("type"));
+   if("CAC".equals(code)&&Set.of("PERCENT_OF_GROSS","PERCENT_OF_BASIC").contains(type)||"IRPP".equals(code)&&"BRACKETS".equals(type)&&!c.containsKey("less")
+     ||Set.of("RAV","TDL").contains(code)&&"BRACKETS".equals(type))out.add(code);
+  }
+  return out;
+ }
+ /** What a contract pays in a full month, and the days of that month it ran. */
+ public record MonthBase(BigDecimal base,long days,int daysOfMonth){}
+ /**
+  * The 13th month before rounding: the latest base pay, or the average of the base pay over the time worked; prorata: times the months worked out of twelve.
+  * months: the twelve months that end with the month of payment, oldest first; a month without a contract is absent.
+  */
+ public static BigDecimal thirteenthMonth(boolean average,boolean prorata,List<MonthBase> months){
+  if(months.isEmpty())return BigDecimal.ZERO;
+  BigDecimal worked=BigDecimal.ZERO,earned=BigDecimal.ZERO;
+  for(MonthBase x:months){
+   BigDecimal share=BigDecimal.valueOf(x.days()).divide(BigDecimal.valueOf(x.daysOfMonth()),12,RoundingMode.HALF_UP);
+   worked=worked.add(share);earned=earned.add(x.base().multiply(share));
+  }
+  BigDecimal base=average?earned.divide(worked,12,RoundingMode.HALF_UP):months.getLast().base();
+  return prorata?base.multiply(worked).divide(BigDecimal.valueOf(12),12,RoundingMode.HALF_UP).setScale(4,RoundingMode.HALF_UP):base;
  }
  public static RuleSetSpec spec(Map<String,Object> rules){
   Map<String,Object> r=mapOf(rules.get("rounding"));
@@ -208,14 +273,19 @@ public final class Domain {
   return new RuleSetSpec((String)rules.get("currency"),RoundingMode.valueOf((String)r.get("mode")),((Number)r.get("scale")).intValue(),dec(rules.get("monthlyHours")),comps);
  }
 
- public record Adjustment(String kind,BigDecimal amount){}
+ /** taxable, cnps: the marks of an allowance type. What is not taxable counts for no tax, what has no CNPS mark for no CNPS contribution; both are paid. */
+ public record Adjustment(String kind,BigDecimal amount,boolean taxable,boolean cnps){
+  public Adjustment(String kind,BigDecimal amount){this(kind,amount,true,true);}
+ }
  /** Overtime hours of one labour-code band (V830) with the multiplier of the approved overtime rate for that band (1 + extra %). */
  public record OvertimeBand(String band,BigDecimal hours,BigDecimal multiplier){}
  /** bands: when non-empty the overtime hours are paid band by band from the overtime-rates register, and rule-set OVERTIME components pay nothing. */
  public record PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments,List<OvertimeBand> bands){
   public PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments){this(hoursWorked,overtimeHours,unpaidDays,workingDays,adjustments,List.of());}
  }
- public record LineItem(String code,String kind,BigDecimal amount){}
+ public record LineItem(String code,String kind,BigDecimal amount,boolean taxable,boolean cnps){
+  public LineItem(String code,String kind,BigDecimal amount){this(code,kind,amount,true,true);}
+ }
  /** employerCharges: total of EMPLOYER_CONTRIBUTION items; reported separately, not part of gross, deductions or net. */
  public record PayLine(String currency,BigDecimal gross,BigDecimal totalDeductions,BigDecimal net,BigDecimal employerCharges,List<LineItem> items){}
 
@@ -236,6 +306,10 @@ public final class Domain {
   * and fixed allowances and adjustments are paid once.
   */
  public static PayLine calculate(RuleSetSpec rs,String contractCurrency,List<PayPart> parts,BigDecimal workingDays,List<Adjustment> adjustments){
+  return calculate(rs,contractCurrency,parts,workingDays,adjustments,Set.of());
+ }
+ /** cnpsCodes: the components that are CNPS contributions (setting cnps_component_codes). They follow the CNPS mark of an allowance, all others the tax mark. */
+ public static PayLine calculate(RuleSetSpec rs,String contractCurrency,List<PayPart> parts,BigDecimal workingDays,List<Adjustment> adjustments,Set<String> cnpsCodes){
   if(!rs.currency().equals(contractCurrency))throw new Violation("currency_mismatch");
   List<LineItem> items=new ArrayList<>();
   // An overtime component pays its hours in full (multiplier x hourly rate), so an hourly basic leaves them out: no hour is paid twice.
@@ -273,20 +347,29 @@ public final class Domain {
    BigDecimal amt=r(rs,b.getValue());
    if(amt.signum()!=0){items.add(new LineItem("OTB_"+b.getKey(),"EARNING",amt));gross=gross.add(amt);}
   }
-  BigDecimal deductions=BigDecimal.ZERO;
+  BigDecimal deductions=BigDecimal.ZERO,notEarned=BigDecimal.ZERO;
   if(unpaid.signum()>0){
    BigDecimal d=r(rs,perDay(unpaid,workingDays)),salary=r(rs,months);
    if(d.compareTo(salary)>0)d=salary;
-   items.add(new LineItem("UNPAID_LEAVE","DEDUCTION",d));deductions=deductions.add(d);
+   items.add(new LineItem("UNPAID_LEAVE","DEDUCTION",d));deductions=deductions.add(d);notEarned=d;
   }
+  BigDecimal untaxed=BigDecimal.ZERO,outsideCnps=BigDecimal.ZERO;
   for(Adjustment a:adjustments){
    BigDecimal amt=r(rs,a.amount());
    if(a.kind().equals("DEDUCTION")){items.add(new LineItem("ADJ_DEDUCTION","DEDUCTION",amt));deductions=deductions.add(amt);}
-   else{items.add(new LineItem("ADJ_"+a.kind(),"EARNING",amt));gross=gross.add(amt);}
+   else{
+    items.add(new LineItem("ADJ_"+a.kind(),"EARNING",amt,a.taxable(),a.cnps()));gross=gross.add(amt);
+    if(!a.taxable())untaxed=untaxed.add(amt);
+    if(!a.cnps())outsideCnps=outsideCnps.add(amt);
+   }
   }
+  // Contributions and taxes count what is really paid: days of unpaid leave are not. Otherwise a month of unpaid leave would end below nothing and stop the run.
+  BigDecimal paidBasic=basic.subtract(notEarned).max(BigDecimal.ZERO),paidGross=gross.subtract(notEarned).max(BigDecimal.ZERO);
+  BigDecimal taxPay=paidGross.subtract(untaxed).max(BigDecimal.ZERO),cnpsPay=paidGross.subtract(outsideCnps).max(BigDecimal.ZERO);
+  Map<String,BigDecimal> taken=new HashMap<>();
   for(Map<String,Object> c:rs.components()){
    if(!"DEDUCTION".equals(c.get("kind")))continue;
-   BigDecimal amt=componentOnPay(rs,basic,gross,c);
+   BigDecimal amt=componentOnPay(rs,paidBasic,cnpsCodes.contains((String)c.get("code"))?cnpsPay:taxPay,c,taken);taken.put((String)c.get("code"),amt);
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"DEDUCTION",amt));deductions=deductions.add(amt);}
   }
   BigDecimal net=gross.subtract(deductions);
@@ -294,7 +377,7 @@ public final class Domain {
   BigDecimal employer=BigDecimal.ZERO;
   for(Map<String,Object> c:rs.components()){
    if(!"EMPLOYER_CONTRIBUTION".equals(c.get("kind")))continue;
-   BigDecimal amt=componentOnPay(rs,basic,gross,c);
+   BigDecimal amt=componentOnPay(rs,paidBasic,cnpsCodes.contains((String)c.get("code"))?cnpsPay:taxPay,c,taken);
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"EMPLOYER_CONTRIBUTION",amt));employer=employer.add(amt);}
   }
   return new PayLine(contractCurrency,gross,deductions,net,employer,items);
@@ -330,13 +413,16 @@ public final class Domain {
   }
   return out;
  }
- /** Deduction-style component (also employer contributions): fixed, percent of basic/gross with optional cap, or brackets on gross. */
- private static BigDecimal componentOnPay(RuleSetSpec rs,BigDecimal basic,BigDecimal gross,Map<String,Object> c){
+ /** Deduction-style component (also employer contributions). taken: the deductions of the rules already worked out for this pay line, by code. */
+ private static BigDecimal componentOnPay(RuleSetSpec rs,BigDecimal basic,BigDecimal gross,Map<String,Object> c,Map<String,BigDecimal> taken){
+  if(c.containsKey("fromGross")&&gross.compareTo(dec(c.get("fromGross")))<0)return r(rs,BigDecimal.ZERO);
   return switch((String)c.get("type")){
    case "FIXED"->r(rs,dec(c.get("amount")));
    case "PERCENT_OF_BASIC"->capped(rs,basic.multiply(dec(c.get("rate"))),c);
    case "PERCENT_OF_GROSS"->capped(rs,gross.multiply(dec(c.get("rate"))),c);
-   case "BRACKETS"->r(rs,brackets(gross,c));
+   case "BRACKETS"->r(rs,brackets(taxable(gross,c,taken),c));
+   case "PERCENT_OF_COMPONENT"->r(rs,taken.getOrDefault((String)c.get("of"),BigDecimal.ZERO).multiply(dec(c.get("rate"))));
+   case "AMOUNT_BY_BAND"->r(rs,bandAmount(gross,c));
    default->throw new IllegalStateException();
   };
  }
@@ -346,6 +432,21 @@ public final class Domain {
   BigDecimal x=r(rs,v);
   if(c.containsKey("cap")){BigDecimal cap=r(rs,dec(c.get("cap")));if(x.compareTo(cap)>0)x=cap;}
   return x;
+ }
+ /** What the bands are applied to: the gross, less the share, the deductions and the amount the rule names. Never below nothing. */
+ private static BigDecimal taxable(BigDecimal gross,Map<String,Object> c,Map<String,BigDecimal> taken){
+  Map<String,Object> less=mapOf(c.get("less"));if(less==null)return gross;
+  BigDecimal v=gross;
+  if(less.containsKey("share"))v=v.subtract(gross.multiply(dec(less.get("share"))));
+  if(less.get("components") instanceof List<?> names)for(Object name:names)v=v.subtract(taken.getOrDefault(String.valueOf(name),BigDecimal.ZERO));
+  if(less.containsKey("amount"))v=v.subtract(dec(less.get("amount")));
+  return v.max(BigDecimal.ZERO);
+ }
+ /** The amount of the first band whose limit the gross does not pass. */
+ @SuppressWarnings("unchecked")
+ private static BigDecimal bandAmount(BigDecimal gross,Map<String,Object> c){
+  for(Map<String,Object> b:(List<Map<String,Object>>)c.get("bands"))if(b.get("upTo")==null||gross.compareTo(dec(b.get("upTo")))<=0)return dec(b.get("amount"));
+  return BigDecimal.ZERO;
  }
  /** Progressive rates: each part of the gross is charged at the rate of its own bracket. "upTo" missing means no upper limit. */
  @SuppressWarnings("unchecked")

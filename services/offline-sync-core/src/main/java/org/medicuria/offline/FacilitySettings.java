@@ -15,7 +15,16 @@ public class FacilitySettings {
   SettingSpec.number("device_session_minutes","Longest time a device works without the server, in minutes (also suggested when it is registered)","Durée maximale de travail d'un appareil sans le serveur, en minutes (aussi proposée à son enregistrement)",480,5,1440),
   SettingSpec.codes("conflict_reasons","Reasons for a conflict decision","Motifs de décision sur un conflit",24,Set.of("OTHER"),
    "CLINICAL_REVIEW","Clinical review","Revue clinique","DUPLICATE_ENTRY","Duplicate entry","Saisie en double","SUPERSEDED_BY_NEWER","Superseded by newer","Remplacé par plus récent",
-   "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"));
+   "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"),
+  SettingSpec.number("rules_second_person_required","A second person approves the rules for offline work (1 = yes, 0 = no)","Une seconde personne approuve les règles du travail hors ligne (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("device_second_person_required","A second person confirms a new device (1 = yes, 0 = no)","Une seconde personne confirme un nouvel appareil (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("entry_second_person_required","A second person confirms offline entries and settles conflicts (1 = yes, 0 = no)","Une seconde personne confirme les saisies hors ligne et règle les conflits (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("move_second_person_required","A second person approves moving a record to another site (1 = yes, 0 = no)","Une seconde personne approuve le transfert d'un dossier vers un autre site (1 = oui, 0 = non)",1,0,1));
+ /**
+  * Whether this person took the first step of the record and may not take the second. The choice of the hospital is written on the record by the database
+  * (V009) when the first step is taken; whoever switched the second person off cannot use that for their own records.
+  */
+ static boolean needsAnother(Actor a,Map<String,Object> row,String firstStep){return a.id().equals(row.get(firstStep))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed"));}
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}
@@ -38,11 +47,24 @@ public class FacilitySettings {
   List<Map<String,Object>> out=new ArrayList<>();
   for(SettingSpec s:SPECS){
    var r=rows.get(s.key());
-   out.add(s.view(r==null?s.fallback():db.decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   Object value=r==null?s.fallback():db.decode((String)r.get("value"));long version=r==null?0:((Number)r.get("version")).longValue();
+   Map<String,Object> one=new LinkedHashMap<>(s.view(value,s.fallback(),version));
+   if(switchesOff(s.key(),value,0L)){
+    var asked=db.rows("SELECT requested_by,reason FROM medicuria_offline.second_person_off_requests WHERE setting_key=? AND base_version=?",s.key(),version);
+    one.put("proposal",asked.isEmpty()?null:m("proposed",0L,"reason",asked.getFirst().get("reason"),"mine",a.id().equals(asked.getFirst().get("requestedBy")),"sendAgain",true));
+   }
+   out.add(one);
   }
   return m("settings",out,"canEdit",a.has(Perm.CONTRACT_MANAGE));
  }
- /** Saves one setting, with a reason and its history. Needs the contract right. A screen that shows an older version is refused. */
+ private static UUID settingId(Actor a,String key){return UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+ private static boolean switchesOff(String key,Object now,Object next){
+  return key.endsWith("_second_person_required")&&((Number)now).longValue()==1&&((Number)next).longValue()!=1;
+ }
+ private boolean anotherAsked(Actor a,String key,long version){
+  return !db.rows("SELECT 1 AS one FROM medicuria_offline.second_person_off_requests WHERE setting_key=? AND base_version=? AND requested_by<>?",key,version,a.id()).isEmpty();
+ }
+ /** Saves one setting, with a reason and its history. Switching a second person off is only asked by the first person; another person sends the same change. Needs the contract right. A screen that shows an older version is refused. */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.CONTRACT_MANAGE);
   SettingSpec s=spec(key);
@@ -56,11 +78,18 @@ public class FacilitySettings {
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
    String encoded=db.encode(value);
+   if(switchesOff(key,now.isEmpty()?s.fallback():db.decode((String)now.getFirst().get("value")),value)&&!anotherAsked(a,key,version)){
+    // V009: the first person asks, another person sends the same change. Until then the second person stays.
+    if(db.jdbc.update("INSERT INTO medicuria_offline.second_person_off_requests(cell_id,facility_id,setting_key,base_version,reason,requested_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),key,version,reason,a.id())!=1)throw new Violation("second_person_required");
+    db.audit(a,cmd,"SETTING",settingId(a,key),"ASK_OFF",null,"WAITING",version+1,m("key",key));
+    return new Reply(202,viewOf(a));
+   }
    if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_offline.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
    else db.jdbc.update("UPDATE medicuria_offline.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);
    db.jdbc.update("INSERT INTO medicuria_offline.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.id(),cmd);
-   db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
+   db.audit(a,cmd,"SETTING",settingId(a,key),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
    return new Reply(200,viewOf(a));
   });
  }

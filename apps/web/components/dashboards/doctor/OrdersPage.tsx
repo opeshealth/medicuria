@@ -39,6 +39,7 @@ import {ReturnedCard,productWords,useReturnedWork} from "./ReturnedWork";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
 import {PageMore,type MoreItem} from "./PageMore";
+import {PrintRowsButton,searchedFor} from "../../drawn-support/PrintRowsButton";
 import {STEP_WORDS,deskUnreadWords,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
 import {OrderForPatient,PrescriptionPrint,type OrderKind} from "./drawn/OrderForPatient";
@@ -234,6 +235,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    actions={<>{newOrder&&<button type="button" className={"button-primary "+drawn.headAction} aria-haspopup="dialog" onClick={()=>setOrdering({kind:newOrder})}><Plus aria-hidden="true"/>{t.newOrder}</button>}
     {inHead&&extras.map(({key,icon:I=ChevronRight,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
      :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}
+    <PrintRowsButton lang={lang} className={"button-secondary "+drawn.headMinor} disabled={!anyReady||!shown.length} make={()=>({title:t.title,filters:[tab==="all"?t.all:t[tab],searchedFor(query,lang)],
+     warnings:[failed.length>0&&fill(t.failed,{which:failed.map(k=>t[k]).join(", ")}),off.length>0&&fill(t.off,{which:off.map(k=>t[k]).join(", ")}),denied.length>0&&fill(t.denied,{which:denied.map(k=>t[k]).join(", ")}),cut.length>0&&fill(t.listFull,{which:cut.map(k=>t[k]).join(", ")})],
+     cols:[t.patient,t.order,lang==="fr"?"Type":"Kind",t.ordered,t.progress],rows:shown.map(o=>[{text:name(o.patientId),strong:true},what(o),t[o.kind],o.at?showTime(o.at):null,step(o).stopped?{text:stepWord(o),tone:"urgent" as const}:stepWord(o)])})}/>
     <PageMore items={[...(inHead?[]:extras),...(blood?[units]:[])]} screens={ORDER_SCREENS} lang={lang}/></>}/>
   {toast}
   {desk.unread&&<NotConnected>{deskUnreadWords(lang)}</NotConnected>}
@@ -307,7 +311,9 @@ function BloodUnits({lang}:{lang:Lang}){
   <div className={drawnMore.none}>
    <Link className="button-secondary" href={screenPath("M15-S03")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Réservation du sang":"Blood reservation"}</Link>{" "}
    <Link className="button-secondary" href={screenPath("M15-S05")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Délivrance du sang":"Blood issue"}</Link>{" "}
-   <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Suivi de transfusion":"Transfusion follow-up"}</Link>
+   <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Suivi de transfusion":"Transfusion follow-up"}</Link>{" "}
+   <PrintRowsButton lang={lang} disabled={state.phase!=="ready"||!state.rows.length} make={()=>({title:t.unitsTitle,warnings:[state.rows.length>=200&&t.unitsCut],cols:[t.unit,t.group,t.stateCol,t.expires],
+    rows:state.rows.map(u=>[{text:u.unitRef||u.unitId.slice(0,8),strong:true,note:u.productCode},u.groupCode,stateLabel(u.state,lang),u.expiresAt?showTime(u.expiresAt):null])})}/>
   </div>
   {state.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
   {state.phase==="failed"&&<StateMessage kind="unavailable" message={t.bloodFailed}/>}

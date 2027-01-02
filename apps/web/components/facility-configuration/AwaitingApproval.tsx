@@ -3,7 +3,7 @@
  * the departments and services, the sign-in and access settings, and the document templates. Buttons are for those who may decide; the others read
  * who decides. Each owning service checks the person again. */
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import {ArrowRight,Check,RefreshCw,X} from "lucide-react";
+import {ArrowRight,Check,Printer,RefreshCw,X} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -23,8 +23,10 @@ import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {settingLabel,settingValue} from "../identity-and-access/admin-it/settings-words";
 import {readAuthorities,useMayWork} from "../identity-and-access/admin-it/use-work";
 import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
+import {printRegister} from "../print/print-register";
 import {stateWord} from "../reliability/state-words";
-import {plain,post,settingName,useReads,when,type Read} from "./SettingsRegister";
+import {plain,settingName,useReads,when,type Read} from "./setting-reads";
+import {post} from "./send";
 import {AREA,fieldWord,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -246,7 +248,9 @@ export function AwaitingApproval({locale,approvals}:{locale:Locale;approvals:App
   if(ok)reload();
  };
  const retry=<button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
+ const print=()=>printRegister({title:t.approvals,filters:failed?[t.approvalsFailed]:[],table:{columns:[t.aWhat,t.aWho,t.aWhen,t.aValues,t.aState],rows:rows.map(r=>[r.what,r.who,r.when,r.changes.map(c=>(c.field?c.field+": ":"")+c.old+" → "+c.next).join(" ; ")||"—",r.blockers.length?t.blocked+": "+r.blockers.join(" ; "):r.state])}},locale);
  return <>
+  {rows.length>0&&<div className={styles.toolbar}><button type="button" className="button-secondary" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{locale==="fr"?"Imprimer la liste":"Print list"}</button></div>}
   {failed&&<StateMessage kind="error" message={t.approvalsFailed} action={retry}/>}
   {notice&&!notice.ok&&<StateMessage kind="error" message={notice.text}/>}
   <p className={styles.status} role="status" aria-live="polite">{notice?.ok?notice.text:""}</p>

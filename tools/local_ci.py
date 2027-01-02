@@ -4,7 +4,7 @@
   python tools/local_ci.py                    jobs GitHub would select for a pull request from HEAD to origin/main
   python tools/local_ci.py --ref <commit>     the same for another commit or branch
   python tools/local_ci.py --only 'm11-*'     named workflows instead (repeatable; file name without .yml)
-  python tools/local_ci.py --list             show the selection and stop
+  python tools/local_ci.py --list             show the selection and stop (no Docker; needs the Python package pyyaml)
   python tools/local_ci.py --clean            remove the cached images, packages and volumes
 
 Read docs/quality/LOCAL_CI.md first. A job this tool cannot reproduce is reported NOT RUN, never passed.
@@ -13,6 +13,7 @@ Exit code: 0 all selected jobs passed, 1 a job failed, 3 nothing failed but at l
 import argparse
 import datetime
 import fnmatch
+import io
 import json
 import os
 import re
@@ -21,6 +22,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -106,8 +108,11 @@ def condition(expr, failed, ctx):
         return True
     if e == "failure()":
         return failed
+    parts = e.split("&&")
+    if parts[0].strip() == "!cancelled()":  # a local run is never cancelled, so an earlier failure does not skip this step
+        parts, failed = parts[1:], False
     results = []
-    for part in e.split("&&"):
+    for part in parts:
         m = re.fullmatch(r"\s*([\w.]+)\s*(==|!=)\s*'([^']*)'\s*", part)
         if not m or m.group(1) not in ctx:
             raise Unsupported("condition " + e)
@@ -204,8 +209,10 @@ def run_job(workflow, job, extra, base, log_path):
         raise Unsupported("runner " + expand(job["runs-on"], ctx))
     if job.get("container") or job.get("needs") or job.get("uses"):
         raise Unsupported("job container, needs or reusable workflow")
+    outcomes = {f"steps.{step['id']}.outcome": "success" for step in job["steps"] if "id" in step}
     for step in job["steps"]:
-        plan_step(step, ctx)
+        plan_step(step, {**ctx, **outcomes})
+    ctx.update(dict.fromkeys(outcomes, ""))  # a step that has not run yet has no outcome
 
     for path in (work, temp):
         shutil.rmtree(path, ignore_errors=True)
@@ -229,6 +236,7 @@ def run_job(workflow, job, extra, base, log_path):
             title = step.get("name") or step.get("uses") or step.get("run", "").strip().splitlines()[0]
             if not condition(step.get("if"), failed, ctx):
                 log.write(f"\n##### {number}. {title} [skipped]\n".encode())
+                ctx[f"steps.{step.get('id')}.outcome"] = "skipped"
                 continue
             log.write(f"\n##### {number}. {title}\n".encode())
             step_env = dict(env)
@@ -252,6 +260,7 @@ def run_job(workflow, job, extra, base, log_path):
             else:
                 cwd = work / expand(step.get("working-directory", "."), ctx)
                 code = run_step(expand(step["run"], ctx), step_env, cwd if cwd.is_dir() else "/work", log, deadline - time.time())
+            ctx[f"steps.{step.get('id')}.outcome"] = "failure" if code else "success"
             if code and step.get("continue-on-error"):
                 log.write(f"LOCAL-CI: exit {code}, step allows failure\n".encode())
             elif code:
@@ -263,24 +272,31 @@ def run_job(workflow, job, extra, base, log_path):
     return "PASSED", ""
 
 
-# Runs in the separate container: picks the jobs of the changed files and records each result. A fault of the runner is a failure.
-def inside(base, only, list_only):
+def chosen(git, ref, base, only):
+    """The workflows of this commit that were named, or that GitHub would select, and the number of changed files."""
     import yaml
-    git = ["git", "--git-dir=/work/src.git"]
-    changed = subprocess.run(git + ["diff", "--name-only", f"{base}...ci"], capture_output=True, text=True, check=True).stdout.splitlines()
-    names = subprocess.run(git + ["ls-tree", "--name-only", "ci", ".github/workflows/"], capture_output=True, text=True, check=True).stdout.split()
+    changed = subprocess.run(git + ["diff", "--name-only", f"{base}...{ref}"], capture_output=True, text=True, encoding="utf8", check=True).stdout.splitlines()
+    packed = subprocess.run(git + ["archive", ref, ".github/workflows"], capture_output=True, check=True).stdout  # one Git call for all files
+    picked = []
+    with tarfile.open(fileobj=io.BytesIO(packed)) as files:
+        for member in sorted(files.getmembers(), key=lambda m: m.name):
+            stem = Path(member.name).stem
+            if not member.isfile() or (only and not any(fnmatch.fnmatch(stem, p) for p in only)):
+                continue
+            workflow = yaml.safe_load(files.extractfile(member).read().decode("utf8"))
+            if only or selected_for_pr(workflow, changed):
+                picked.append((stem, workflow))
+    return picked, len(changed)
+
+
+# Runs in the separate container: does the chosen jobs and records each result. A fault of the runner is a failure.
+def inside(base, only):
+    picked, changed = chosen(["git", "--git-dir=/work/src.git"], "ci", base, only)
     results, logs = [], Path("/work/logs")
     shutil.rmtree(logs, ignore_errors=True)
     logs.mkdir()
-    for name in names:
-        stem = Path(name).stem
-        workflow = yaml.safe_load(subprocess.run(git + ["show", "ci:" + name], capture_output=True, text=True, check=True).stdout)
-        if not (any(fnmatch.fnmatch(stem, p) for p in only) if only else selected_for_pr(workflow, changed)):
-            continue
+    for stem, workflow in picked:
         for job_id, job in workflow["jobs"].items():
-            if list_only:
-                print(f"{stem} / {job_id}", flush=True)
-                continue
             try:
                 rows = matrix_rows(job)
             except Unsupported as reason:
@@ -298,7 +314,7 @@ def inside(base, only, list_only):
                     state, note = "FAILED", f"local runner error: {type(error).__name__}: {error}"
                 results.append([label, state, note, round(time.time() - started)])
                 print(f"{state:8} {label} {note} [{results[-1][3]}s]", flush=True)
-    (logs / "results.json").write_text(json.dumps({"changedFiles": len(changed), "results": results}))
+    (logs / "results.json").write_text(json.dumps({"changedFiles": changed, "results": results}))
 
 
 # ---------- on this computer ----------
@@ -332,11 +348,15 @@ def main():
     parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     a = parser.parse_args()
     if a.inside:
-        return inside(a.base, a.only, a.list)
+        return inside(a.base, a.only)
     if a.clean:
         return clean()
     root = Path(__file__).resolve().parents[1]
     sha, base = git(root, "rev-parse", a.ref + "^{commit}"), git(root, "rev-parse", a.base + "^{commit}")
+    if a.list:  # only reads Git, starts nothing; needs the Python package pyyaml
+        for stem, workflow in chosen(["git", "-C", str(root)], sha, base, a.only)[0]:
+            print("\n".join(f"{stem} / {job_id}" for job_id in workflow["jobs"]))
+        return 0
     if a.ref == "HEAD" and git(root, "status", "--porcelain", "--untracked-files=no"):
         print("Note: uncommitted changes are NOT tested; only commit " + sha)
     common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
@@ -361,10 +381,8 @@ def main():
                 save = subprocess.Popen(["docker", "save", image], stdout=subprocess.PIPE)
                 docker("exec", "-i", JOB, "docker", "load", "-q", stdin=save.stdout)
         docker("cp", "-q", str(Path(__file__).resolve()), JOB + ":/local_ci.py")
-        args = ["--inside", "--base", base] + [x for o in a.only for x in ("--only", o)] + (["--list"] if a.list else [])
+        args = ["--inside", "--base", base] + [x for o in a.only for x in ("--only", o)]
         docker("exec", JOB, "python3", "-u", "/local_ci.py", *args)
-        if a.list:
-            return 0
         out = root / ".local-ci" / f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{sha[:8]}"
         out.parent.mkdir(exist_ok=True)
         docker("cp", "-q", JOB + ":/work/logs", str(out))

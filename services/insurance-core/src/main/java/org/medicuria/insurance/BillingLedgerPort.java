@@ -28,6 +28,13 @@ public interface BillingLedgerPort {
  default String settleClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,String paymentRef,UUID commandId){
   return postPayerSettlement(cell,facility,claimId,amountMinor,currency,paymentRef,commandId);
  }
+ /**
+  * The insurer paid a claim of the insurance desk, which names the patient and the first eight characters of the visit as the bill shows them. Billing finds that
+  * bill itself and refuses a visit it cannot name for certain. Idempotent on commandId. Default: refused, so no payment is kept that billing does not know.
+  */
+ default String settleVisit(UUID cell,UUID facility,UUID claimId,UUID patientRef,String visitCode,String payerRef,long amountMinor,String currency,String paymentRef,UUID commandId){
+  throw new InsuranceApplication.Problem("billing_ledger_unavailable");
+ }
  /** A claim was sent: its amount is billed to the insurer on the admission's issued invoices. Idempotent on commandId. Returns the amount now billed to the insurer; default: nothing. */
  default long shareClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,UUID commandId){return 0;}
 

@@ -61,11 +61,20 @@ Nothing here returns a patient name, phone, record number, patient id, encounter
   `MODULE_DISABLED`, `NEEDS_HOSPITAL_DEFINITION` (needs an approved list or rule from the hospital).
 - `quality`: counts of records needing attention for this area (no identifiers).
 - Amounts: one row per currency with `breakdown.currency`; minor units converted to a decimal string; never add currencies together.
+- The report layout names no currency: `{currency}` in a label and `HOSPITAL` in a breakdown stand for the currency of the figures, else the hospital's setting.
+- `referrals.incoming` counts referrals received from hospitals on this system, by the date the other hospital wrote them. `finance.visits_covered_by_payer` counts
+  distinct visits with an allocated or settled payer share in the period. `triage.emergency_registrations` always gives a `REFERRAL` row, `"0"` when there was none.
 - No small-number suppression: statutory returns need exact counts and the reader is inside the facility.
 
 ## Indicator keys
 `<area>.<snake_case>`. Areas: `outpatient`, `triage`, `inpatient`, `mortality`, `maternity`, `laboratory`, `imaging`, `pharmacy`,
-`surgery`, `blood`, `referrals`, `programmes`, `finance`, `appointments`, `specialty`.
+`surgery`, `blood`, `referrals`, `programmes`, `finance`, `appointments`, `specialty`, `staff` (`staff.in_post`, `m24:statistics_read`: numbers only, by department; confidential files are not counted).
 
 Deaths (`mortality.deaths` and what follows from it) are the confirmed outcomes of a stay, the deaths signed by a doctor and the deaths confirmed in the
 emergency department, one per person. `mortality.brought_in_dead` counts the people brought in dead; they are in no figure of deaths.
+
+The hospital mortality report (Print lists) is made from four of them, each adding up to `mortality.deaths` or to the part it names:
+`mortality.deaths_by_place_age_and_sex` (`ward` of the last bed, or `category=OTHER` for a death never in a bed, with `ageBand`, then also with `sex`),
+`mortality.deaths_by_time_since_admission` (admitted patients: `category`, and `ward` with `category`; the limits are the facility's early and late hours),
+`mortality.deaths_by_coded_cause` (`code`, and place with `code`; the underlying cause, failing that the cause it was due to, then the direct one) and
+`mortality.institutional_death_rate` (total and by `ward`).

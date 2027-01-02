@@ -147,7 +147,7 @@ async function triage() {
     if (now.status === 404) return "SKIPPED: the acuity policy route or the maker's triage:policy_propose grant is not deployed yet (rebuild web, regenerate pilot roles)";
     if (!now.ok) throw new Error(`read: HTTP ${now.status}`);
     const oldWords = v => (v?.labels ?? []).some(l => /SYNTHETIC/.test(`${l.labelEn} ${l.labelFr}`)); // a version with the old marker is replaced by a new one
-    if (now.data.active && !oldWords(now.data.active)) return `already in force (version ${now.data.active.version})`;
+    if (now.data.active && !now.data.active.standard && !oldWords(now.data.active)) return `already in force (version ${now.data.active.version})`;
     const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED" && !oldWords(v))?.policyId
       ?? must(await maker.post(route, {commandId: randomUUID(), sourceRef: SOURCE, labels: acuityLabels}), "propose").policyId;
     must(await checker.post(`${route}/${proposed}/activate`, {note: SOURCE}), "activate");

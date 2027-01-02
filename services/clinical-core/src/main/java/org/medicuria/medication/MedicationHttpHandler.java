@@ -202,7 +202,7 @@ public final class MedicationHttpHandler implements HttpHandler {
     send(x,400,problem(400,"invalid_request"),rid);
    }
   }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
-  }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,problem(503,"unavailable"),rid);}
  }
  /** The commands on one order (/orders/{id}/{verb}). Each verb accepts its own fields only; the last case issues the pharmacy's release ticket. */
  private static void orderCommand(HttpExchange x,MedicationJdbc svc,MedicationRelease rel,MedicationDoses doses,TrustedAccessContext a,UUID id,String verb,Map<String,Object> b,Instant now,UUID rid)throws IOException{

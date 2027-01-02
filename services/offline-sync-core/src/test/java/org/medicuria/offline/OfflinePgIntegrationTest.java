@@ -42,7 +42,7 @@ class OfflinePgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_offline_runtime') THEN CREATE ROLE medicuria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_offline CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V009__m38_offline_work_by_one_person_is_a_setting.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_offline_runtime");
@@ -407,6 +407,14 @@ class OfflinePgIntegrationTest {
   assertEquals(0,((List<?>)sync.commands(other,null,null,0,10).get("items")).size());
   assertEquals("not_found",code(()->sync.command(other,UUID.randomUUID())));
   assertEquals("not_found",code(()->submit(other,dev,cmd("note.add","n1",1,1))));      // a foreign device id is invisible
+  // The same for another hospital of the same cell; the hospital itself sees its rows.
+  Actor own=actor(cell,facility,Perm.SYNC_READ,Perm.HISTORY_READ,Perm.SYNC_SUBMIT),neighbour=actor(cell,UUID.randomUUID(),Perm.SYNC_READ,Perm.HISTORY_READ,Perm.SYNC_SUBMIT);
+  UUID sent=admin.queryForObject("SELECT id FROM medicuria_offline.commands",UUID.class);
+  assertEquals(1,sync.devices(own).size());assertEquals(1,((List<?>)sync.commands(own,null,null,0,10).get("items")).size());assertNotNull(sync.command(own,sent));
+  assertTrue(sync.devices(neighbour).isEmpty());assertEquals(0,((List<?>)sync.heads(neighbour,0,10).get("items")).size());
+  assertEquals(0,((List<?>)sync.commands(neighbour,null,null,0,10).get("items")).size());
+  assertEquals("not_found",code(()->sync.command(neighbour,sent)));assertEquals("not_found",code(()->sync.command(other,sent)));
+  assertEquals("not_found",code(()->submit(neighbour,dev,cmd("note.add","n1",1,1))));
   JdbcTemplate rt=new JdbcTemplate(runtimeDs);
   assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_offline.commands"));
   assertThrows(DataAccessException.class,()->rt.update("UPDATE medicuria_offline.audit_events SET action='X'"));
@@ -636,5 +644,49 @@ class OfflinePgIntegrationTest {
   assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
   assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
   assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
+ }
+ /** V009: each second-person rule is a setting, stamped on the record; a device of one's own always needs somebody else. */
+ @Test void aSecondPersonForOfflineWorkIsASettingAndNeverForOnesOwnDevice(){
+  Actor one=actor(cell,facility,Perm.CONTRACT_MANAGE,Perm.CONTRACT_APPROVE,Perm.DEVICE_MANAGE,Perm.SYNC_READ);FacilitySettings fs=new FacilitySettings(db);
+  Map<String,Object> before=body(ok(sync.createContract(one,k(),new ContractRequest("note.before","note","docs",true,false,false,60))));
+  for(String key:List.of("rules_second_person_required","device_second_person_required")){
+   var off=new FacilitySettings.Change(0,0L,"One person on site");
+   assertEquals(202,fs.change(one,k(),key,off).status(),"the first person only asks");
+   assertEquals("second_person_required",code(()->fs.change(one,k(),key,off)));
+   assertEquals(0L,count("SELECT count(*) FROM medicuria_offline.facility_settings WHERE setting_key=?",key));
+   assertEquals(200,fs.change(maker,k(),key,off).status());
+  }
+  assertEquals("approver_must_be_independent",code(()->sync.decideContract(one,k(),id(before),new Decision(ver(before),true))),"an older record keeps its rule");
+  Map<String,Object> after=body(ok(sync.createContract(one,k(),new ContractRequest("note.after","note","docs",true,false,false,60))));
+  ok(sync.decideContract(one,k(),id(after),new Decision(ver(after),true)));
+  Map<String,Object> others=body(ok(sync.registerDevice(one,k(),new DeviceRequest("dev-sp-1","Ward tablet",nurse.id(),60,100))));
+  assertEquals("ACTIVE",body(ok(verify(one,id(others),enrollCode(others)))).get("status"));
+  Map<String,Object> own=body(ok(sync.registerDevice(one,k(),new DeviceRequest("dev-sp-2","Own phone",one.id(),60,100))));
+  assertEquals("enrollment_checker_must_be_independent",code(()->verify(one,id(own),enrollCode(own))));
+  Map<String,Object> boss=body(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-sp-3","Ward tablet",nurse.id(),60,100))));
+  assertEquals("enrollment_checker_must_be_independent",code(()->verify(maker,id(boss),enrollCode(boss))),"no use of it for whoever switched it off");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.devices SET single_person_allowed=NOT single_person_allowed WHERE id=?",id(own)));
+ }
+ /** V009: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
+ @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){
+  var nobody=new SecondJobs(db,new JobHolders((c,f,j)->false));var jobs=new SecondJobs(db,new JobHolders((c,f,j)->true));
+  Actor manager=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.CONTRACT_MANAGE,Perm.CONTRACT_APPROVE));String director="JOB_HOSPITAL_DIRECTOR";
+  assertEquals("BY_RIGHT",jobs.settings(manager).get("jobs"));
+  assertEquals("picked_jobs_without_holder",code(()->nobody.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("job_holders_unavailable",code(()->new SecondJobs(db,new JobHolders(null)).choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("invalid_second_jobs",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("JOB_CASHIER",0,"The director decides"))));
+  assertEquals(200,jobs.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides")).status());
+  assertEquals("stale_version",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",0,"Back to the right"))));
+  assertEquals("own_access_forbidden",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",1,"Back to the right"))));
+  assertEquals(Set.of("JOB_DOCTOR"),SecondJobs.held(List.of("JOB_DOCTOR")));assertEquals(Set.of(),SecondJobs.held(null));
+  for(Object wrong:List.of("JOB_DOCTOR",List.of("doctor"),List.of("JOB_DOCTOR","JOB_DOCTOR")))assertThrows(IllegalArgumentException.class,()->SecondJobs.held(wrong));
+  Map<String,Object> c=body(ok(sync.createContract(maker,k(),new ContractRequest("note.jobs","note","docs",true,false,false,60))));
+  Actor plain=actor(cell,facility,Perm.CONTRACT_APPROVE),picked=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.CONTRACT_APPROVE),Set.of(director)),noRight=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.SYNC_READ),Set.of(director));
+  assertEquals("second_job_required",code(()->sync.decideContract(plain,k(),id(c),new Decision(ver(c),true))));
+  assertEquals("permission_denied",code(()->sync.decideContract(noRight,k(),id(c),new Decision(ver(c),true))),"the pick gives nobody the right");
+  assertThrows(DataAccessException.class,()->db.scoped(plain,()->db.jdbc.update("UPDATE medicuria_offline.contracts SET status='ACTIVE',approved_by=?,version=version+1 WHERE id=?",plain.id(),id(c))),"the database asks again");
+  ok(sync.decideContract(picked,k(),id(c),new Decision(ver(c),true)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_offline.contracts WHERE id=? AND second_jobs=?",id(c),director));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.second_job_picks SET jobs='BY_RIGHT'"));
  }
 }

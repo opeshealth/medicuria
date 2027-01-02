@@ -24,6 +24,7 @@ Records who did what, to which record and why, keeps this evidence safe from cha
 - Two rights decide what is seen: `m34:activity_all` for the whole hospital and `m34:activity_department` for one department.
 - Opening a stored file or a bill is also logged.
 - Records are sealed in a chain, so a change can be found. Nobody can edit or delete them.
+- The hospital picks which jobs review an export, end a hold and review a retention request (`m34.audit.reviewJobs`). A pick that nobody holds is refused. Staff sign-in is asked, because this service has no login to the identity database; when it gives no answer nothing is saved. Everybody who holds the right (the default) can always be chosen. A copy of the pick goes to staff sign-in, so the administrators are told when its last holder leaves. Written 2 January 2027, not checked.
 - Printed here: audit export manifest.
 
 ## Pages
@@ -38,19 +39,20 @@ Records who did what, to which record and why, keeps this evidence safe from cha
 
 ## Settings
 
-3 settings, from the settings register. Chosen at installation: `m34.audit.deliveriesPerSecond`, `m34.audit.localSealing`. The other is changed on a page.
+4 settings, from the settings register. Chosen at installation: `m34.audit.deliveriesPerSecond`, `m34.audit.localSealing`. The other is changed on a page.
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `m34.audit.deliveriesPerSecond` | Records sent to the central log per second, at most | `25` |
 | `m34.audit.departmentMaxAgeHours` | Hours after which an unconfirmed list of departments no longer opens the log to a head of department | `24` |
 | `m34.audit.localSealing` | The hospital seals its own audit records | on |
+| `m34.audit.reviewJobs` | Jobs that review exports, holds and retention of the audit record | `BY_RIGHT` |
 
 How settings work: [configuration](../04-configuration.md).
 
 ## Connections
 
-- Service: audit-core, audit-relay.
+- Service: audit-core, audit-relay. audit-core asks staff sign-in (`contracts/openapi/medicuria-staff-signin-audit-v1.yaml`, `MEDICURIA_AUDIT_SIGNIN_ORIGIN` and `_SECRET`).
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (in the database of audit-core, schema `medicuria_audit`): every table.
 - Sends: none (its outbox is bookkeeping).

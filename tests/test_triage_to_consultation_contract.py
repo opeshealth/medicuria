@@ -324,7 +324,7 @@ class Shape(unittest.TestCase):
 
     def test_it_is_openapi_3_1_0_version_1_4_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.9.0")
+        self.assertEqual(SPEC["info"]["version"], "1.10.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -332,7 +332,7 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.9.0", "1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.10.0", "1.9.0", "1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
@@ -343,7 +343,7 @@ class Shape(unittest.TestCase):
         self.assertIn("no member and no problem code was removed", log[5]["summary"])
         self.assertIn("no member and no problem code was removed", log[6]["summary"])
         self.assertIn("no member and no problem code was removed", log[7]["summary"])
-        changes = " ".join(log[8]["Behaviour changes"])
+        changes = " ".join(log[9]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
@@ -1015,7 +1015,7 @@ class Enumerations(unittest.TestCase):
         cases = {
             "QueueAdmissionCreated": 'map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved(),"pointId",r.pointId())',
             "QueueActionResult": 'map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay())',
-            "ConsultationQueuePage": 'map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated)',
+            "ConsultationQueuePage": 'map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated,"standardPriorities",policy!=null&&policy.standard())',
         }
         for schema, written in cases.items():
             with self.subTest(schema=schema):
@@ -1031,7 +1031,7 @@ class Enumerations(unittest.TestCase):
         # the caller's own consultations: the whole query string, the same page members, at most 100, and truncated says when there were more
         self.assertIn('if("scope=mine-in-consultation".equals(query)){ownConsultations(x,a,db,now,rid);return;}', handler)
         self.assertIn('if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}', handler)
-        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated),rid);'
+        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated,"standardPriorities",policy!=null&&policy.standard()),rid);'
         self.assertIn(own, handler)
         self.assertEqual(set(re.findall(r'"([A-Za-z]+)",', own)), set(self.schemas["ConsultationQueuePage"]["properties"]))
         self.assertIn('need(a,"triage:read");\n  var found=db.inConsultationBy(a.actorId());', handler)

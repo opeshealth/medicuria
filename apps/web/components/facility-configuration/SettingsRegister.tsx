@@ -2,11 +2,10 @@
 /** Shows and changes registered hospital settings from their description in facility-settings.json: where each is read, written and approved. Each
  * value stays in the service that owns it, which checks the right and the version. */
 import {answerLostText} from "../../lib/clinical/server-message";
-import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {uuidV4} from "../../lib/uuid";
-import {ArrowRight,Eye,Lock,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
+import {ArrowRight,Eye,Lock,Pencil,Plus,Printer,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
-import {useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
+import {useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {screens,screenPath,screenLabel,moduleLabel,permissionLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {programmePageReference,programmeDisplayText} from "../../lib/programmes/pages";
@@ -17,15 +16,15 @@ import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewSta
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import type {Setting as ModuleSetting} from "../../lib/settings/client";
 import {SettingRow,choicesOf,shown} from "../settings/ModuleSettingsPanel";
-import {showTime} from "../../lib/facility-profile";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
-import {AREA,fill,isId,person,type Locale} from "./text";
+import {AREA,fill,person,type Locale} from "./text";
 import {post} from "./send";
 import {SETTING_FORMS} from "./control-panel/forms";
 import {useSteps} from "./control-panel/forms/use-steps";
 import {SettingControl,formInline,moduleInline} from "./SettingControl";
-import {useChoices} from "./row-choices";
+import {choiceWords,useChoices} from "./row-choices";
+import {printRegister} from "../print/print-register";
 import {FieldList,fieldList,listProblem} from "./SettingEditors";
 import {pageOfEffect,sinceWhen} from "../../lib/facility-configuration/setting-effect";
 import {PLACES,differs,nameAndWords,ownField,placeOf,sizeWords,switchHelp,unitFor} from "../../lib/facility-configuration/setting-view";
@@ -35,58 +34,9 @@ import {Explain,Facts} from "./Explain";
 import styles from "./facility-configuration.module.css";
 import {optionWord} from "../../lib/facility-configuration/facility-settings";
 
-export type Read={state:"loading"|"ready"|"denied"|"failed";/** Failed because this part is not installed on this server: asking again gives the same answer. */off?:boolean;data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
-export type Reads=Record<string,Read>;
-/** The reads under way, by address: two lists that need the same address at the same time share one request. Nothing is kept after the answer. */
-const underWay=new Map<string,Promise<Read>>();
-/** What a service or its web door answers when a part is not installed here (the same codes as control-panel/Links.tsx). */
-const NOT_SET_UP=/_not_configured$|^module_not_authorized$|^cell_not_integrated$/;
-const refusal=async(res:Response)=>{const said=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return String(said?.code??said?.error??"");};
-async function readOnce(url:string):Promise<Read>{
- try{
-  const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-  if(!res.ok)return res.status===401||res.status===403?{state:"denied"}:res.status===503&&NOT_SET_UP.test(await refusal(res))?{state:"failed",off:true}:{state:"failed"};
-  return {state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined};
- }catch{return {state:"failed"};}
-}
-/** Reads an address. `again`: after a save or a refresh the answer under way may be older than the change, so the service is asked anew. */
-function readShared(url:string,again:boolean):Promise<Read>{
- const same=again?undefined:underWay.get(url);
- if(same)return same;
- const mine=readOnce(url);
- underWay.set(url,mine);
- void mine.then(()=>{if(underWay.get(url)===mine)underWay.delete(url);});
- return mine;
-}
-/** Reads each address once for the settings on screen; an address that joins later is read alone. A failed read is reported as failed, never as an empty value. */
-export function useReads(urls:string[]){
- const key=[...new Set(urls)].sort().join("\n");
- const [reads,setReads]=useState<Reads>({});
- const asked=useRef(new Map<string,number>());
- const load=useCallback(async(url:string,again=true,quiet=false)=>{
-  const turn=(asked.current.get(url)??0)+1;
-  asked.current.set(url,turn);
-  // What was read stays while it is read again: a change started on another setting of the same address is not lost.
-  setReads(old=>quiet||old[url]?.state==="ready"?old:{...old,[url]:{state:"loading"}});
-  const next=await readShared(url,again);
-  // An older answer that comes late does not replace a newer one.
-  if(asked.current.get(url)===turn)setReads(old=>({...old,[url]:next}));
- },[]);
- const reload=useCallback(()=>{if(key)key.split("\n").forEach(url=>void load(url));},[key,load]);
- useEffect(()=>{if(key)key.split("\n").forEach(url=>{if(!asked.current.has(url))void load(url,false);});},[key,load]);
- // An address that did not answer is asked again by itself, so that one slow first answer does not stay on the screen as an error.
- const lost=Object.keys(reads).filter(url=>reads[url].state==="failed"&&!reads[url].off&&key.split("\n").includes(url));
- useAutoRefresh(()=>Promise.all(lost.map(url=>load(url,true,true))),lost.length>0);
- return {reads,load,reload};
-}
-export const when=(v:string)=>!v?"":/^\d{4}-\d{2}-\d{2}T/.test(v)&&!Number.isNaN(Date.parse(v))?showTime(v):v;
-/** One line for a stored entry, without identifiers, review state, author or dates (those have their own columns). */
-export function plain(row:Record<string,unknown>,locale:Locale):string{
- const words=TEXT[locale];
- const kept=Object.fromEntries(Object.entries(row).filter(([k,v])=>!isId(v)&&!/(^id$|Id$|_id$|status$|state$|version$|(by|at)$)/i.test(k)&&v!==null&&v!==""));
- return describe(Object.keys(kept).length?kept:row,words)||words.notSet;
-}
-export const settingName=(s:Setting,locale:Locale)=>programmeDisplayText(locale==="fr"?s.labelFr:s.labelEn,locale);
+import {plain,settingName,useReads,when,type Read,type Reads} from "./setting-reads";
+export {plain,settingName,useReads,when};
+export type {Read,Reads} from "./setting-reads";
 export const areaName=(module:string,locale:Locale)=>module==="PROGRAMMES"?(locale==="fr"?"Programmes de santé":"Health programmes"):moduleLabel(module,locale);
 const isScreen=(id:string)=>screens.some(screen=>screen.id===id);
 function ownerOf(s:Pick<Setting,"screenId">,locale:Locale):{href:string;label:string}|null{
@@ -105,6 +55,30 @@ function changeable(s:Setting,read:Read|undefined,holds:boolean):boolean{
 /** The single value in force, or undefined when it is not read or the setting is a list of entries. */
 const valueNow=(s:Setting,read?:Read)=>read?.state!=="ready"?undefined:s.web.module?moduleView(s,read)?.settings?.find(x=>x.key===s.web.module!.key)?.value:s.web.valuePath?valueAt(read.data,s.web.valuePath):undefined;
 
+/** A setting that holds a secret: it is left out of every paper, and the paper says how many were. */
+const isSecret=(s:Setting)=>s.type==="secret";
+/** The value in force in words, for the paper; the same words as on its row. `lists`: the answers of the services whose lists a value is chosen from. */
+function paperValue(s:Setting,read:Read|undefined,lists:ReadonlyMap<string,unknown>,locale:Locale):string{
+ const t=AREA[locale],words=TEXT[locale],full=settingName(s,locale),own=moduleView(s,read)?.settings?.find(x=>x.key===s.web.module!.key);
+ if(!s.web.read)return s.state==="installation"?t.installationValue:t.valueElsewhere;
+ if(!read||read.state==="loading")return t.valueLoading;
+ if(read.state==="denied")return t.valueDenied;
+ if(read.state==="failed")return read.off?t.notSetUp:t.valueFailed;
+ if(s.web.module&&!own)return t.unread;
+ const at=s.web.valuePath,rows=own||at?[]:rowsOf(read.data),value=at?valueAt(read.data,at):undefined,yesNo=placeOf(s)==="switches";
+ if(!own&&!at&&rows.length!==1)return rows.length?fill(t.entries,{n:rows.length}):t.noEntries;
+ if(!own&&!at&&rows[0]!==read.data)return t.entry1;
+ if(at&&!own&&yesNo&&(value===undefined||value===null))return t.unread;
+ const from=ownField(s)?.choicesFrom;
+ if(from&&at&&!own&&!Array.isArray(value)&&typeof value!=="object")return choiceWords(from,lists.get(from.path),value===undefined?"":String(value),locale);
+ if(from&&at&&!own&&(value===null||value===undefined))return choiceWords(from,lists.get(from.path),"",locale);
+ const v=own?shown(own.value,locale,choicesOf(own).length>0):at?describe(value,words):plain(rows[0],locale);
+ if(yesNo&&(v==="1"||v===words.yes))return t.on;
+ if(yesNo&&(v==="0"||v===words.no))return t.off;
+ const said=nameAndWords(full).words[v],unit=/^\d+$/.test(v)?unitFor(s,full,locale):"";
+ return said?said.charAt(0).toUpperCase()+said.slice(1):sizeWords(full,v,locale)||v+(unit?" "+unit:"");
+}
+
 type Filter="all"|"mine"|"different";
 /** So many rows are drawn at a time: a phone does not draw a hundred controls at once. */
 const ROWS=40;
@@ -113,6 +87,7 @@ export function SettingGroups({settings,locale,byArea=false}:{settings:Setting[]
  const t=AREA[locale];
  const [filter,setFilter]=useState<Filter>("all");
  const [most,setMost]=useState(ROWS);
+ const [printing,setPrinting]=useState(false);
  const choose=(f:Filter)=>{setFilter(f);setMost(ROWS);};
  const {reads,load}=useReads(settings.map(s=>s.web.read).filter(Boolean));
  const statuses=useContext(ViewerAccess);
@@ -143,9 +118,22 @@ export function SettingGroups({settings,locale,byArea=false}:{settings:Setting[]
    PLACES.map(place=>({id:place as string,name:t[place],list:list.filter(s=>placeOf(s)===place)}));
   return parts.map(p=>({...p,list:inOrder(p.list)})).filter(p=>p.list.length>0);
  };
+ /** The settings as they are filtered, each with the value this reader may see; what a value is chosen from is read first, so that the paper says names and not codes. */
+ const print=async()=>{
+  setPrinting(true);
+  const open=left.filter(s=>!isSecret(s)),hidden=left.length-open.length,lists=new Map<string,unknown>();
+  await Promise.all([...new Set(open.map(s=>ownField(s)?.choicesFrom?.path).filter((p):p is string=>!!p))].map(async path=>{
+   try{const r=await fetch(path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});if(r.ok)lists.set(path,await r.json());}catch{/* The paper then says that the name is not available. */}}));
+  setPrinting(false);
+  const fr=locale==="fr",one=groups.length===1;
+  printRegister({title:(fr?"Paramètres":"Settings")+(one?" · "+areaName(groups[0][0],locale):""),filters:[filter==="all"?"":t[filter],hidden?(fr?"Valeurs secrètes jamais imprimées, omises : ":"Secret values are never printed, left out: ")+hidden:""].filter(Boolean),
+   table:{columns:[...(one?[]:[fr?"Domaine":"Area"]),fr?"Paramètre":"Setting",fr?"Valeur":"Value"],
+    rows:groups.flatMap(([module,all])=>partsOf(all,open.filter(s=>s.module===module)).flatMap(p=>p.list).map(s=>[...(one?[]:[areaName(module,locale)]),nameAndWords(settingName(s,locale)).name,paperValue(s,readOf(s),lists,locale)]))}},locale);
+ };
  // The page search cuts its own results.
  let room=byArea?Infinity:most;
  return <>
+  <div className={styles.toolbar}><button type="button" className="button-secondary" aria-haspopup="dialog" disabled={loading||printing||!left.some(s=>!isSecret(s))} onClick={()=>void print()}><Printer aria-hidden="true"/>{locale==="fr"?"Imprimer les paramètres":"Print settings"}</button></div>
   <div className={styles.filters} role="group" aria-label={t.show}>{(["all","mine","different"] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>choose(f)}><span className={styles.long}>{t[f]}</span><span className={styles.short}>{f==="all"?t.all:f==="mine"?t.mineShort:t.differentShort}</span> <small>{f!=="all"&&loading?"…":count(f)}</small></button>)}</div>
   {left.length===0&&<StateMessage kind={loading?"loading":"empty"} message={loading?t.valueLoading:t.noneInFilter} action={loading?undefined:<button type="button" className="button-secondary" onClick={()=>choose("all")}><Eye aria-hidden="true"/>{t.showAll}</button>}/>}
   {groups.map(([module,all])=>{
@@ -244,6 +232,7 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
     {s.clinical&&secondPerson&&<Badge tone="info">{t.secondPerson}</Badge>}{governed&&!(s.clinical&&secondPerson)&&<Badge tone="info">{t.secondPerson}</Badge>}{waiting&&<Badge tone="warning">{t.awaitingSecond}</Badge>}
     {s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>}
    {help&&<p className={styles.note}>{rowLine(help,on)}</p>}
+   {s.key==="lab.validatorJobs"&&(data as {validatorJobHoldersChecked?:boolean}|null|undefined)?.validatorJobHoldersChecked===false&&<p className={styles.note} role="status">{t.holdersUnchecked}</p>}
   </div>
   {inline?<SettingControl key={(own?.version??"")+"|"+inline.value} s={s} name={name} inline={inline} choices={choices} waits={waits} locale={locale} reload={reload} onSaved={sent=>{setDone(sent?t.sent:t.savedChange);reload();}}/>:
    <div className={styles.control}>

@@ -25,6 +25,65 @@ class InsuranceRegisterPgTest{
  private static Actor who(UUID id){return who(id,FAC);}
  @SuppressWarnings("unchecked") private static Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
  private static UUID id(Reply r){return UUID.fromString((String)body(r).get("id"));}
+ /** Billing as the desk sees it: it keeps one posting for each command, as the real one does, and refuses the same command with other content. */
+ private final Map<UUID,String> posted=new java.util.concurrent.ConcurrentHashMap<>();private volatile String billingSays;
+ private final BillingLedgerPort billing=new BillingLedgerPort(){
+  @Override public EncounterCharges chargesForEncounter(UUID c,UUID f,UUID e){throw new Problem("billing_ledger_unavailable");}
+  @Override public String postPayerSettlement(UUID c,UUID f,UUID claim,long a,String cur,String p,UUID cmd){throw new Problem("billing_ledger_unavailable");}
+  @Override public String settleVisit(UUID c,UUID f,UUID claim,UUID patient,String visit,String payer,long amount,String cur,String ref,UUID cmd){
+   if(billingSays!=null)throw new Problem(billingSays);
+   String what=claim+"|"+amount+"|"+cur+"|"+ref,before=posted.putIfAbsent(cmd,what);
+   if(before!=null&&!before.equals(what))throw new Problem("billing_ledger_rejected:idempotency_collision");
+   return "LEDGER-"+cmd;
+  }
+ };
+ private static final UUID SICK=UUID.fromString("20000000-0000-4000-8000-0000000000a1");
+ /** An insurer in use under this name. */
+ private UUID insurer(String name){
+  UUID p=id(store.createPayer(who(CLERK),UUID.randomUUID(),name,InsuranceStore.PayerTerms.NONE));
+  store.addRule(who(CLERK),UUID.randomUUID(),p,"CODE","LOCAL","CONSULT",null,null);store.setPayerStatus(who(PEER),UUID.randomUUID(),p,1,"ACTIVE");return p;
+ }
+ private UUID sent(UUID claim){return id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",claim.toString().substring(0,8).toUpperCase(),"f1","1","f2","2026-12-24"),null,null,null)));}
+ private static InsuranceRegisterStore.StepRequest paid(long version,String step,String note,Long amount,String ref){return new InsuranceRegisterStore.StepRequest(version,step,note,null,amount,amount==null?null:"XTS",ref);}
+ private long settlements(){return admin.queryForObject("SELECT count(*) FROM medicuria_insurance.register_settlements",Long.class);}
+ @Test void thePaymentRecordedAtTheDeskIsPostedToBillingOnce(){
+  insurer("PA");UUID c=id(bill(UUID.randomUUID(),CLERK,SICK,"PA","0A1B2C3D",null)),s=sent(c),press=UUID.randomUUID();
+  // The words alone are not money: an amount that billing would not hear of is refused.
+  assertEquals("invalid_amount",refusal(()->reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(1,"a1","2000 · Part only"))));
+  var part=paid(1,"a1","2000 · Part only",2000L,"BANK-7");
+  reg.step(who(CLERK),press,s,part);reg.step(who(CLERK),press,s,part);
+  assertEquals(1,posted.size());assertEquals(1,settlements());assertEquals(2000L,((Number)only("submissions").get("settled_minor")).longValue());
+  // Sent again and paid in full: billing gets only what was left, never the whole claim a second time.
+  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(2,"a2","Sent again"));
+  assertEquals("paid_more_than_claimed",refusal(()->reg.step(who(CLERK),UUID.randomUUID(),s,paid(3,"a0","Paid",3001L,null))));
+  reg.step(who(CLERK),UUID.randomUUID(),s,paid(3,"a0","Paid",null,"BANK-8"));
+  assertTrue(posted.containsValue(c+"|3000|XTS|BANK-8"));assertEquals(2,settlements());
+  assertEquals(5000L,admin.queryForObject("SELECT sum(amount_minor)::bigint FROM medicuria_insurance.register_settlements",Long.class));
+  assertThrows(Exception.class,()->admin.update("UPDATE medicuria_insurance.register_settlements SET amount_minor=1"));
+  assertThrows(Exception.class,()->admin.update("INSERT INTO medicuria_insurance.register_settlements(id,cell_id,facility_id,case_id,case_version,claim_case,amount_minor,currency,payment_ref,ledger_posting_ref,settled_by) "+
+   "VALUES(?,?,?,?,9,?,1,'XTS','x','y',?)",UUID.randomUUID(),CELL,FAC,s,c,CLERK),"the database refuses more than the claim");
+ }
+ @Test void aPaymentBillingDoesNotTakeIsNotKeptAtTheDeskEither(){
+  insurer("PA");UUID c=id(bill(UUID.randomUUID(),CLERK,SICK,"PA","0A1B2C3D",null)),s=sent(c);
+  for(var e:Map.of("billing_ledger_unavailable","billing_ledger_unavailable","billing_ledger_rejected:settlement_amount_mismatch","insurer_share_not_on_bill",
+    "billing_ledger_rejected:claim_visit_not_found","claim_visit_not_found","billing_ledger_rejected:idempotency_collision","payment_already_in_billing").entrySet()){
+   billingSays=e.getKey();assertEquals(e.getValue(),refusal(()->reg.step(who(CLERK),UUID.randomUUID(),s,paid(1,"a0","Paid",null,null))));}
+  assertEquals("SENT",only("submissions").get("status"));assertEquals(0,settlements());
+  billingSays=null;
+  assertEquals("permission_denied",refusal(()->reg.step(holding(CLERK,"m20:read","m20:adjudicate"),UUID.randomUUID(),s,paid(1,"a0","Paid",null,null))),"money needs the right to settle");
+  // A claim that names no insurer in use cannot be paid into nowhere; a refusal without money still closes it.
+  UUID t=sent(id(bill(UUID.randomUUID(),CLERK,SICK,"Unknown","0A1B2C3D",null)));
+  assertEquals("claim_not_joined",refusal(()->reg.step(who(CLERK),UUID.randomUUID(),t,paid(1,"a0","Paid",null,null))));
+  reg.step(who(CLERK),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(1,"a1","Not covered"));
+  assertEquals(0,settlements());
+ }
+ @Test void theChoiceForAClaimAboveItsAgreementIsOneOfThree(){
+  assertEquals("WARN",store.scoped(who(CLERK),()->store.overRule(who(CLERK))),"as shipped");
+  assertEquals("invalid_request",refusal(()->reg.proposeSetting(holding(CLERK,"m20:configure"),UUID.randomUUID(),new InsuranceRegisterStore.SettingProposal(null,"Hospital choice","claim_over_agreement",null,"EITHER"))));
+  Reply p=reg.proposeSetting(holding(CLERK,"m20:configure"),UUID.randomUUID(),new InsuranceRegisterStore.SettingProposal(null,"Hospital choice","claim_over_agreement",null,"REFUSE"));
+  reg.decideSetting(holding(PEER,"m20:configure"),UUID.randomUUID(),UUID.fromString((String)body(p).get("proposalId")),new InsuranceRegisterStore.SettingDecision(true,null));
+  assertEquals("REFUSE",store.scoped(who(CLERK),()->store.overRule(who(CLERK))));
+ }
  @BeforeEach void setup()throws Exception{
   Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_M20_PG_TEST")));
   String url=System.getenv("MEDICURIA_M20_TEST_JDBC_URL");
@@ -37,7 +96,7 @@ class InsuranceRegisterPgTest{
   }
   var rt=new DriverManagerDataSource(url,"medicuria_insurance_runtime","m20-ci-only");
   store=new InsuranceStore(new JdbcTemplate(rt),JsonMapper.builder().build(),new DataSourceTransactionManager(rt),Clock.systemUTC(),"medicuria_insurance_runtime",
-   new BillingLedgerPort.Unavailable(),new PayerGateway.Unconfigured());
+   billing,new PayerGateway.Unconfigured());
   runtime=new JdbcTemplate(rt);
   reg=new InsuranceRegisterStore(store,new JdbcTemplate(rt),JsonMapper.builder().build(),false);
  }
@@ -109,7 +168,7 @@ class InsuranceRegisterPgTest{
  }
  @Test void aSubmissionFollowsTheClaimItsNumberNames(){
   Reply c=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
-   Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),UUID.fromString("20000000-0000-4000-8000-0000000000a1"),5000L,"XTS"));
+   Map.of("f0","REC-1","f1","PA","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),UUID.fromString("20000000-0000-4000-8000-0000000000a1"),5000L,"XTS"));
   Reply s=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",id(c).toString().substring(0,8).toUpperCase(),"f1","1","f2","2026-12-24"),null,null,null));
   assertEquals(id(c).toString(),body(s).get("source_case"));assertEquals("20000000-0000-4000-8000-0000000000a1",body(s).get("patient_ref"));
  }
@@ -120,33 +179,33 @@ class InsuranceRegisterPgTest{
  private String refused(UUID patient,String insurer,String visit){return assertThrows(Problem.class,()->bill(UUID.randomUUID(),PEER,patient,insurer,visit,null)).code;}
  @Test void theSameBillIsNotClaimedTwiceUnlessThePersonSaysWhy(){
   UUID p=UUID.fromString("20000000-0000-4000-8000-0000000000a1"),key=UUID.randomUUID();
-  Reply first=bill(key,CLERK,p,"P","ENC-1",null);
-  assertEquals(id(first),id(bill(key,CLERK,p,"P","ENC-1",null)),"a retry after a lost answer is the same claim");
-  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));assertEquals("bill_already_claimed",refused(p,"p "," enc-1"));
+  Reply first=bill(key,CLERK,p,"PA","ENC-1",null);
+  assertEquals(id(first),id(bill(key,CLERK,p,"PA","ENC-1",null)),"a retry after a lost answer is the same claim");
+  assertEquals("bill_already_claimed",refused(p,"PA","ENC-1"));assertEquals("bill_already_claimed",refused(p,"pa "," enc-1"));
   // Another visit, another insurer or another patient is another claim; a written reason lets the same one through and stays on the record.
-  bill(UUID.randomUUID(),PEER,p,"P","ENC-2",null);bill(UUID.randomUUID(),PEER,p,"Q","ENC-1",null);
-  bill(UUID.randomUUID(),PEER,UUID.fromString("20000000-0000-4000-8000-0000000000a2"),"P","ENC-1",null);
-  assertEquals("The diagnosis was wrong",((Map<?,?>)body(bill(UUID.randomUUID(),PEER,p,"P","ENC-1","The diagnosis was wrong")).get("fields")).get("f9"));
+  bill(UUID.randomUUID(),PEER,p,"PA","ENC-2",null);bill(UUID.randomUUID(),PEER,p,"Q","ENC-1",null);
+  bill(UUID.randomUUID(),PEER,UUID.fromString("20000000-0000-4000-8000-0000000000a2"),"PA","ENC-1",null);
+  assertEquals("The diagnosis was wrong",((Map<?,?>)body(bill(UUID.randomUUID(),PEER,p,"PA","ENC-1","The diagnosis was wrong")).get("fields")).get("f9"));
  }
  @Test void aRefusedClaimMayBeClaimedAgainAPaidOrAppealedOneNot(){
-  UUID p=UUID.fromString("20000000-0000-4000-8000-0000000000a1");String n=id(bill(UUID.randomUUID(),CLERK,p,"P","ENC-1",null)).toString().substring(0,8).toUpperCase();
+  insurer("PA");UUID p=UUID.fromString("20000000-0000-4000-8000-0000000000a1");String n=id(bill(UUID.randomUUID(),CLERK,p,"PA","ENC-1",null)).toString().substring(0,8).toUpperCase();
   UUID s=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",n,"f1","1","f2","2026-12-24"),null,null,null)));
-  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
-  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(1,"a1","50 · Part only"));
-  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
+  assertEquals("bill_already_claimed",refused(p,"PA","ENC-1"));
+  reg.step(who(CLERK),UUID.randomUUID(),s,paid(1,"a1","50 · Part only",50L,null));
+  assertEquals("bill_already_claimed",refused(p,"PA","ENC-1"));
   reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(2,"a2","Sent again"));
   reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(3,"a1","Not covered"));
   reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("appeals",Map.of("f0",n,"f1","x","f2","y","f3","5"),null,500L,"XTS"));
-  assertEquals("bill_already_claimed",refused(p,"P","ENC-1"));
+  assertEquals("bill_already_claimed",refused(p,"PA","ENC-1"));
   // The same without an appeal.
-  UUID q=UUID.fromString("20000000-0000-4000-8000-0000000000a2");String m=id(bill(UUID.randomUUID(),CLERK,q,"P","ENC-1",null)).toString().substring(0,8).toUpperCase();
+  UUID q=UUID.fromString("20000000-0000-4000-8000-0000000000a2");String m=id(bill(UUID.randomUUID(),CLERK,q,"PA","ENC-1",null)).toString().substring(0,8).toUpperCase();
   UUID t=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0",m,"f1","1","f2","2026-12-24"),null,null,null)));
   reg.step(who(CLERK),UUID.randomUUID(),t,new InsuranceRegisterStore.StepRequest(1,"a1","Not covered"));
-  assertEquals(201,bill(UUID.randomUUID(),PEER,q,"P","ENC-1",null).status());
+  assertEquals(201,bill(UUID.randomUUID(),PEER,q,"PA","ENC-1",null).status());
  }
  /** A claim that CLERK wrote. */
  private UUID claim(){return id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
-  Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS")));}
+  Map.of("f0","REC-1","f1","PA","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS")));}
  /** An approved change of a yes/no setting, proposed by one person and approved by another. */
  private void decide(String key,boolean value){
   Reply p=reg.proposeSetting(holding(CLERK,"m20:configure"),UUID.randomUUID(),new InsuranceRegisterStore.SettingProposal(value,"Hospital choice",key,null));
@@ -165,8 +224,8 @@ class InsuranceRegisterPgTest{
   assertEquals(false,reg.steps(who(CLERK),d).getLast().get("self_approved"));
  }
  @Test void theListShowsWhatTheInsurerPaidUntilTheClaimIsSentAgain(){
-  UUID s=id(reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("submissions",Map.of("f0","1","f1","1","f2","2026-12-25"),null,null,null)));
-  reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(1,"a1","500 · Part only"));
+  insurer("PA");UUID s=sent(id(bill(UUID.randomUUID(),CLERK,SICK,"PA","ENC-1",null)));
+  reg.step(who(CLERK),UUID.randomUUID(),s,paid(1,"a1","500 · Part only",500L,null));
   assertEquals("500 · Part only",only("submissions").get("answer_note"));
   reg.step(who(CLERK),UUID.randomUUID(),s,new InsuranceRegisterStore.StepRequest(2,"a2","Sent again"));
   assertNull(only("submissions").get("answer_note"));
@@ -196,7 +255,7 @@ class InsuranceRegisterPgTest{
  @Test void secondPersonStepRefusesTheCreatorAndThePreviousActor(){
   decide("claim_second_person_required",true);
   Reply c=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
-   Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS"));
+   Map.of("f0","REC-1","f1","PA","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS"));
   reg.step(who(PEER),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(1,"a0",null));
   assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(who(CLERK),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(2,"a1",null))).code);
   assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(who(PEER),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(2,"a1",null))).code);

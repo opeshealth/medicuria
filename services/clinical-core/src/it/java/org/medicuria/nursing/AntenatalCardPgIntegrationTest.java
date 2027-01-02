@@ -28,6 +28,22 @@ class AntenatalCardPgIntegrationTest {
   return care.recordVisit(midwife,UUID.randomUUID(),pregnancy,"120/80",new BigDecimal("60"),null,null,null,LocalDate.now().plusDays(28),card,f.now);
  }
 
+ /** V1702: a prompt by the limits of the hospital; it is not the red warning and reaches no doctor. */
+ @Test void aLowHaemoglobinOrProteinInTheUrineIsMarkedByTheHospitalsLimits()throws Exception{
+  UUID p=pregnancy();
+  var low=visit(p,new MaternityJdbc.AntenatalCard("PLUS_1",new BigDecimal("10.9"),null,null,null,null)).body();
+  assertEquals(Boolean.TRUE,low.get("lowHaemoglobin"));assertEquals(Boolean.TRUE,low.get("proteinFound"));assertEquals(Boolean.FALSE,low.get("alert"));
+  var well=visit(p,new MaternityJdbc.AntenatalCard("TRACE",new BigDecimal("11.0"),null,null,null,null)).body();
+  assertEquals(Boolean.FALSE,well.get("lowHaemoglobin"));assertEquals(Boolean.FALSE,well.get("proteinFound"));
+  var untested=visit(p,MaternityJdbc.AntenatalCard.EMPTY).body();assertNull(untested.get("lowHaemoglobin"));assertNull(untested.get("proteinFound"));
+  var admin=f.who(Set.of("clinical:workflow_rules"));
+  refused("permission_denied",()->care.changeAntenatalTestSettings(midwife,UUID.randomUUID(),0L,100,100,"PLUS_2","HOSPITAL_POLICY",f.now));
+  UUID command=UUID.randomUUID();
+  assertFalse(care.changeAntenatalTestSettings(admin,command,0L,100,100,"PLUS_2","HOSPITAL_POLICY",f.now).replayed());
+  assertTrue(care.changeAntenatalTestSettings(admin,command,0L,100,100,"PLUS_2","HOSPITAL_POLICY",f.now).replayed());
+  var after=visit(p,new MaternityJdbc.AntenatalCard("PLUS_1",new BigDecimal("10.9"),null,null,null,null)).body();
+  assertEquals(Boolean.FALSE,after.get("lowHaemoglobin"));assertEquals(Boolean.FALSE,after.get("proteinFound"));
+ }
  @Test void theCardFieldsAreKeptAndAnsweredWithTheVisit()throws Exception{
   UUID p=pregnancy();
   var body=visit(p,new MaternityJdbc.AntenatalCard("plus_1",new BigDecimal("10.5"),2L,1L,true,"CEPHALIC")).body();

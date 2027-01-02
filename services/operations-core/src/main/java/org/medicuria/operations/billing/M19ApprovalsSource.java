@@ -39,7 +39,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
   CANCELLATIONS=new Source("INVOICE_CANCELLATION","Invoice cancellation: ",
    "SELECT q.request_id AS id,q.reason AS title,i.total_minor AS amount,i.currency,i.invoice_number,q.requested_by AS asked_by,q.requested_at AS asked_at,q.reason,q.version,q.status AS decision,q.decided_at,q.decision_note AS note "+
    "FROM "+S+"m19_cancellation_requests q JOIN "+S+"m19_invoices i ON i.cell_id=q.cell_id AND i.facility_id=q.facility_id AND i.invoice_id=q.invoice_id WHERE q.cell_id=? AND q.facility_id=? ",
-   "AND q.status='REQUESTED' ","AND (q.requested_by<>? OR "+oneMay("q","invoice_cancellation_needs_second_person")+") ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),
+   "AND q.status='REQUESTED' ","AND (q.requested_by<>? OR "+BillingCore.cancelAlone("q")+") ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),
   CORRECTIONS=new Source("CORRECTION","Correction: ",
    "SELECT q.request_id AS id,q.reason AS title,q.amount_minor AS amount,q.currency,q.kind AS correction_kind,q.requested_by AS asked_by,q.requested_at AS asked_at,q.reason,q.version,q.status AS decision,q.decided_at,q.decision_note AS note "+
    "FROM "+S+"m19_correction_requests q WHERE q.cell_id=? AND q.facility_id=? ","AND q.status='REQUESTED' ","AND q.requested_by<>? ","q.requested_at,q.request_id","q.decided_by","q.decided_at"),

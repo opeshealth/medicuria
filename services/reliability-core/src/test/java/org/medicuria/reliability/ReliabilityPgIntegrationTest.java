@@ -45,7 +45,7 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_reliability_runtime') THEN CREATE ROLE medicuria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V209__m40_service_interruptions.sql")));s.execute(Files.readString(Path.of("db","migration","V611__m40_one_person_steps_are_settings.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V006__m40_restore_requests.sql")));s.execute(Files.readString(Path.of("db","migration","V007__m40_restore_claim.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m40_backup_destinations.sql")));s.execute(Files.readString(Path.of("db","migration","V009__m40_foreign_key_indexes.sql")));s.execute(Files.readString(Path.of("db","migration","V209__m40_service_interruptions.sql")));s.execute(Files.readString(Path.of("db","migration","V609__m40_support_requests.sql")));s.execute(Files.readString(Path.of("db","migration","V610__m40_backup_runs.sql")));s.execute(Files.readString(Path.of("db","migration","V611__m40_one_person_steps_are_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V612__m40_backup_and_recovery_steps_by_one_person_are_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime");
@@ -420,12 +420,36 @@ class ReliabilityPgIntegrationTest {
   assertEquals("verifier_must_be_independent",code(()->inc.resolve(all,k(),id(i),new Resolve(ver(m),"smoke tests green"))));
   assertEquals("approver_must_be_independent",code(()->pol.approve(all,k(),id(p),new PolicyService.Transition(1))));
   // The database refuses too, whatever stamp the writer sends.
-  assertEquals(2L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_reliability' AND column_name='single_person_allowed'"),"V611 is applied");
+  assertEquals(4L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_reliability' AND column_name='single_person_allowed'"),"V611 and V612 are applied");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.backup_policies SET status='ACTIVE',approved_by=created_by,single_person_allowed=true,version=version+1 WHERE id=?",id(p)));
   for(String key:List.of("incident_check_needs_second_person","backup_policy_needs_second_person"))
-   ok(fs.change(all,k(),key,new FacilitySettings.Change(0,0L,"One person on duty at night")));
+   switchOff(fs,all,key);
   assertEquals("RESOLVED",body(ok(inc.resolve(all,k(),id(i),new Resolve(ver(m),"smoke tests green")))).get("status"));
   assertEquals("ACTIVE",body(ok(pol.approve(all,k(),id(p),new PolicyService.Transition(1)))).get("status"));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_reliability.audit_events WHERE action LIKE '%\\_WITHOUT\\_SECOND\\_PERSON'"));
+ }
+ /** Switching a second person off: the first person only asks, and asking twice changes nothing; another person sends the same change. */
+ private void switchOff(FacilitySettings fs,Actor first,String key){
+  var off=new FacilitySettings.Change(0,0L,"One person on duty at night");
+  assertEquals(202,fs.change(first,k(),key,off).status());
+  assertEquals("second_person_required",code(()->fs.change(first,k(),key,off)));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_reliability.facility_settings WHERE setting_key=?",key));
+  assertEquals(200,fs.change(actor(cell,facility,Perm.POLICY_MANAGE,Perm.HEALTH_READ),k(),key,off).status());
+ }
+ /** V612: checking a backup, authorising a recovery: one person only after two people switched the rule off; the stamp never comes from the writer. */
+ @Test void onePersonChecksABackupAndStartsARecoveryOnlyWhenTheHospitalAllowsIt(){
+  FacilitySettings fs=new FacilitySettings(db);
+  Actor all=new Actor(ops.id(),cell,facility,Set.of(Perm.POLICY_MANAGE,Perm.HEALTH_READ,Perm.BACKUP_RECORD,Perm.BACKUP_VERIFY,Perm.BACKUP_READ,Perm.RECOVERY_PLAN,Perm.RECOVERY_AUTHORIZE,Perm.RECOVERY_READ));
+  UUID base=okBase();
+  Map<String,Object> b=body(ok(bk.record(all,k(),backup("FULL","alone-1",400,500,DG))));
+  Map<String,Object> r=body(ok(rec.plan(all,k(),plan(base,true))));
+  assertEquals("verifier_must_be_independent",code(()->bk.verify(all,k(),id(b),new Verification(checks("PASS",DG)))));
+  assertEquals("approver_must_be_independent",code(()->rec.authorize(all,k(),id(r),new Authorize(ver(r)))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.recoveries SET state='AUTHORIZED',authorized_by=planned_by,authorized_alone_allowed=true,version=version+1 WHERE id=?",id(r)));
+  switchOff(fs,all,"backup_check_needs_second_person");switchOff(fs,all,"recovery_start_needs_second_person");
+  assertEquals("VERIFIED",body(ok(bk.verify(all,k(),id(b),new Verification(checks("PASS",DG))))).get("status"));
+  ok(rec.authorize(all,k(),id(r),new Authorize(ver(r))));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_reliability.recoveries WHERE id=? AND authorized_alone_allowed",id(r)));
   assertEquals(2L,count("SELECT count(*) FROM medicuria_reliability.audit_events WHERE action LIKE '%\\_WITHOUT\\_SECOND\\_PERSON'"));
  }
  private static final String[] ALL_ALONE={Perm.POLICY_MANAGE,Perm.POLICY_APPROVE,Perm.INCIDENT_VERIFY,Perm.INCIDENT_MANAGE,Perm.HEALTH_READ,Perm.BACKUP_READ};
@@ -539,6 +563,12 @@ class ReliabilityPgIntegrationTest {
   assertEquals(0L,((Number)rec.list(other,0,10).get("total")).longValue());
   assertEquals("not_found",code(()->rec.get(other,id(r))));
   assertTrue(((List<?>)obs.board(other).get("services")).isEmpty());
+  // The same for another hospital of the same cell; the hospital itself sees its rows.
+  Actor neighbour=actor(cell,UUID.randomUUID(),Perm.HEALTH_READ,Perm.BACKUP_READ,Perm.RECOVERY_READ);
+  assertEquals(2L,((Number)bk.list(ops,null,null,0,10).get("total")).longValue());assertEquals(1L,((Number)rec.list(ops,0,10).get("total")).longValue());
+  assertEquals(0L,((Number)bk.list(neighbour,null,null,0,10).get("total")).longValue());
+  assertEquals(0L,((Number)rec.list(neighbour,0,10).get("total")).longValue());
+  assertEquals("not_found",code(()->rec.get(neighbour,id(r))));
   JdbcTemplate rt=new JdbcTemplate(runtimeDs);
   assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_reliability.backups"));
   assertThrows(DataAccessException.class,()->rt.update("UPDATE medicuria_reliability.audit_events SET action='X'"));

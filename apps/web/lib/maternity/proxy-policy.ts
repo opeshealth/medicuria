@@ -6,7 +6,7 @@
 import {moduleAuthorized} from "../nursing/proxy-policy.ts";
 export {moduleAuthorized};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LISTS=new Set(["settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","births","newborns","caesarean-calls","vaccine-calendar","vaccines-due","planned-care"]);
+const LISTS=new Set(["settings","birth-alert-settings","newborn-settings","pressure-settings","antenatal-test-settings","pregnancies","labours","births","newborns","caesarean-calls","vaccine-calendar","vaccines-due","planned-care"]);
 const PAIRS:Record<string,{get:boolean;post:boolean}>={
  "pregnancies/background":{get:false,post:true},"pregnancies/visits":{get:true,post:true},
  "labours/readings":{get:true,post:true},"labours/birth":{get:false,post:true},

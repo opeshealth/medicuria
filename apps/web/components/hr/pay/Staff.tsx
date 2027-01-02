@@ -16,12 +16,12 @@ import {requestTone,runPeriod,runTone,type AccountChange,type Run,type StaffRow}
 import {payslipDoc} from "./docs";
 import {NcForm,type NcKind} from "./forms";
 import {useAllAdjustments,useRunLines} from "./hooks";
-import {Acts,Crumb,Failed,Loading,M24,PayBtn,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,ActionFail,type Page,type PayRow} from "./kit";
+import {Acts,Alert,Crumb,Failed,Loading,M24,PayBtn,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,ActionFail,type Page,type PayRow} from "./kit";
 import {GiveAllowance} from "./RegisterData";
 import {advanceKind,LiveRegisterForm} from "./RegisterLive";
 import {payHref} from "./routes";
 import type {PayFile} from "../../../lib/hr/people/source";
-import {itemName} from "../../../lib/hr/pay-items";
+import {allowanceMarks,allowanceMonths,lineName} from "../../../lib/hr/pay-items";
 import {certDoc} from "./printouts";
 import {idOf} from "../../../lib/hr/people/source";
 import {departmentName,jobTitle} from "../../../lib/service-names";
@@ -95,7 +95,7 @@ export function StaffRecord({id}:{id:string}){
   if(r.ok){setForm(null);assign.reload();return null;}return refusal(lang,r);};
  // the open grade proposal, decided by a second person (never the proposer or the person; refused by the service otherwise)
  const department=useDepartmentWords();
- const assign=useApi<{proposed:{id:string;version:number;gradeCode:string;step:number}|null}>(`staff/${id}/grade-assignments`,undefined,[]);
+ const assign=useApi<{current?:{gradeCode:string;step:number;monthlyBase?:string}|null;proposed:{id:string;version:number;gradeCode:string;step:number}|null}>(`staff/${id}/grade-assignments`,undefined,[]);
  const open=assign.data?.proposed??null;
  const gradeCmd=useCommand();
  /** A refused decision says why, beside the two buttons. */
@@ -107,6 +107,9 @@ export function StaffRecord({id}:{id:string}){
  const name=`${d.familyName} ${d.givenName}`;
  const contract=(d.contracts??[]).find(c=>c.status==="ACTIVE")??d.contracts?.[0];
  const latest=lines.items[0];
+ // A grade pays nobody by itself: pay follows the approved contract. Nothing is changed here, it is only said.
+ const held=(d.contracts??[]).find(c=>c.status==="ACTIVE"),grade=assign.data?.current;
+ const gradeOnly=!!grade&&Number(grade.monthlyBase??0)>0&&(!held||Number(held.baseAmount)===0);
  const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
  const approved=(acct.data?.items??[]).filter(a=>a.status==="APPROVED");
  const slipRows:PayRow[]=lines.items.map(({run,line})=>({key:run.id+line.id,search:runPeriod(run),plain:[],
@@ -117,6 +120,9 @@ export function StaffRecord({id}:{id:string}){
   <PayHead title={name} sub={`${jobTitle(d.positionTitle,lang)} · ${department(d.departmentCode)}`} icon={CircleUser} acts={<>
    <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
    <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/></>}/>
+  {gradeOnly&&<Alert title={lang==="fr"?"Ce grade ne paie personne sans contrat":"This grade pays nobody without a contract"}
+   text={lang==="fr"?`Le grade ${grade.gradeCode}, échelon ${grade.step}, vaut ${showMoney(grade.monthlyBase,lang)} par mois, mais ${held?"le contrat approuvé porte un montant de 0":"aucun contrat n’est approuvé"}. Saisissez le salaire dans un contrat du dossier du personnel et faites-le approuver.`
+    :`Grade ${grade.gradeCode}, step ${grade.step}, is worth ${showMoney(grade.monthlyBase,lang)} a month, but ${held?"the approved contract has an amount of 0":"no contract is approved"}. Write the salary in a contract of the staff file and have it approved.`}/>}
   <div className="stack"><div>
    <DwCard title={t("staff.calc")}>
     {lines.phase==="loading"&&!latest?<Loading/>:lines.phase==="failed"&&lines.failure?<Failed failure={lines.failure} onRetry={lines.reload}/>:!latest?<DwEmpty>{t("staff.noRun")}</DwEmpty>:<>
@@ -124,7 +130,7 @@ export function StaffRecord({id}:{id:string}){
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.calc")}>
       <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>
       <tbody>
-       {latest.line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{itemName(lang,b.code)}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
+       {latest.line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{lineName(lang,b)}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
        <tr><td data-l={t("run.line")}><div><b>{t("c.gross")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.gross,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
        <tr><td data-l={t("run.line")}><div><b>{t("run.netToPay")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.net,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
       </tbody></table></div>
@@ -135,7 +141,7 @@ export function StaffRecord({id}:{id:string}){
      lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/>}>
     {lines.phase==="ready"&&slipRows.length===0?<DwEmpty>{t("payslips.none")}</DwEmpty>:
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.payslips")}>
-      <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"/></tr></thead>
+      <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
       <tbody>{slipRows.map(r=><tr key={r.key}>{r.cells.map((c,i)=><td key={i}><div>{c}</div></td>)}</tr>)}</tbody></table></div>}
    </DwCard>
   </div><div>
@@ -152,7 +158,7 @@ export function StaffRecord({id}:{id:string}){
      <PayBtn busy={gradeCmd.busy} label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/></Acts>}
    </DwCard>
    <DwCard title={t("allowances.title")} extra={<PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setForm("allowanceGive")}/>}>{adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:adj.phase==="loading"&&!adj.items.length?<Loading/>:
-    !allowances.length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={allowances.map(a=>[`${a.reason} · ${monthOf(a.periodId)}`,
+    !allowances.length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={allowances.map(a=>[`${a.reason} · ${monthOf(a.periodId)} · ${allowanceMonths(lang,a)} · ${allowanceMarks(lang,{taxable:a.taxable,cnps:a.cnpsCounted})}`,
      <span key={a.id}>{showMoney(a.amount,lang)} <DwPill tone={requestTone(a.status)}>{enumLabel(lang,"adjst",a.status)}</DwPill></span>])}/>}</DwCard>
    <DwCard title={t("advances.title")}>{debts.phase==="failed"&&debts.failure?<Failed failure={debts.failure} onRetry={debts.reload}/>:debts.phase==="loading"&&!debts.data?<Loading/>:
     !(debts.data?.items??[]).length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={(debts.data?.items??[]).map(x=>[advanceKind(x.kind,lang),

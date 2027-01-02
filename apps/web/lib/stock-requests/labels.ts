@@ -141,6 +141,7 @@ const OFFICE:Record<string,[string,string]>={
  return_inspection_required:["Inspect the returned item first.","Inspectez d’abord l’article retourné."],
  disposal_not_approved:["This disposal is not approved yet.","Cette élimination n’est pas encore approuvée."],
  stock_balance_not_found:["No stock of this item in that store.","Aucun stock de cet article dans ce magasin."],
+ transfer_more_than_sent:["More than was sent cannot be received.","On ne peut pas recevoir plus que ce qui a été envoyé."],
  transfer_already_received:["This transfer was already received.","Ce transfert a déjà été réceptionné."],
  not_an_excursion:["The reading is within range: there is no excursion to record.","La mesure est dans la plage : aucun écart à enregistrer."],
  complaint_not_open:["This complaint is not open.","Cette réclamation n’est pas ouverte."],

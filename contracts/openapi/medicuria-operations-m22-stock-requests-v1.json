@@ -1908,6 +1908,10 @@
       "type": "integer",
       "minimum": 0,
       "description": "How much a dose could not take because the book was empty and may not go below zero"
+     },
+     "storesTold": {
+      "type": "boolean",
+      "description": "Only in the answer to a RETURNED line just written: true when the return of a stock item waits in the stores' list of returns (batch and bin of the last issue to the department), false when the stores were not told (a medicine, or no issue from the stores is known)"
      }
     }
    },

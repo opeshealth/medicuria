@@ -326,6 +326,7 @@ public final class ProductionCompositionRoot {
   org.medicuria.safety.HospitalDay.in(facilityZone::of);
   // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day.
   registry.hospitalDay(facilityZone::today);
+  registry.emergencyArrivals(org.medicuria.triage.api.EmergencyArrivalReads::firstRegistered);
   deathConfirmations.inZone(facilityZone); // a year of the deaths register is a year of the hospital
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
@@ -451,7 +452,7 @@ public final class ProductionCompositionRoot {
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get))
     // Laboratory days are hospital days; age and sex on the laboratory lists come from the same patient facts as the doctor's queue.
-    .inZone(facilityZone::of).withServicePayment(servicePayment).withPatientFacts((a,ids,at)->{
+    .inZone(facilityZone::of).withServicePayment(servicePayment).withJobHolders((a,jobs)->roster.anyoneHolds(a.tenantId(),a.facilityId(),jobs)).withPatientFacts((a,ids,at)->{
      var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
      patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
      return out;});
@@ -463,6 +464,8 @@ public final class ProductionCompositionRoot {
   var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new LabModuleGate(env::get),clock,warnings);
   // With M11 switched on the sweep is required: starting without it would leave unacknowledged critical results to a person remembering to press a button.
   org.medicuria.laboratory.LabCriticalSweepWorker.requireForEnabledLaboratory(new LabModuleGate(env::get),labSweep);
+  // The same rounds copy the picked validating jobs to the identity database, which warns when nobody holds them any more.
+  if(labSweep!=null)labSweep.alsoEachRound(a->roster.noteValidatorJobs(a.tenantId(),a.facilityId(),org.medicuria.laboratory.LabSettingsService.validatorJobsInForce(new org.medicuria.laboratory.LabKernel(()->scoped.open(a),new LabModuleGate(env::get)))));
   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
   // M10 task reminders (V613) on a schedule when MEDICURIA_M10_REMINDER_SWEEP_ACTOR_ID, _FACILITIES and _SECONDS are set; otherwise a warning says the sweep is manual.
   var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock,warnings);
@@ -488,6 +491,8 @@ public final class ProductionCompositionRoot {
   var restrictedRecords=new org.medicuria.audit.RestrictedRecordsHttpHandler(bearer,a->scoped.open(a),clock);
   // The hospital director reads signed notes only when the hospital opened this (note.director_reads).
   var directorNotes=new org.medicuria.longitudinal.DirectorNotesHttpHandler(bearer,evidence,persistence,a->beds.forActor(a)::open,clock);
+  // What the hospital's former system held about a patient (V1697): reading only.
+  var formerRecords=new org.medicuria.longitudinal.FormerRecordsHttpHandler(bearer,evidence,a->beds.forActor(a)::open,clock,facilityZone::of);
   org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
     ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
@@ -496,9 +501,10 @@ public final class ProductionCompositionRoot {
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path)||org.medicuria.events.HandoffHttpHandler.owns(path)
-    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path),
+    ||org.medicuria.audit.RestrictedRecordsHttpHandler.owns(path)||org.medicuria.longitudinal.DirectorNotesHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.FormerRecordsHttpHandler.owns(path),
    List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
-    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes),Map.of());
+    emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue,handOffs,restrictedRecords,directorNotes,formerRecords),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),

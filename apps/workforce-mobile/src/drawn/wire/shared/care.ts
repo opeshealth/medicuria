@@ -283,8 +283,9 @@ const wardHandover: ScreenWire = {
       check: (v) => [...tooLong(v[1], 1000, 'Ward summary|Synthèse du service'), ...tooLong(v[2], 1000, 'What must be done next|Ce qui reste à faire')],
       async submit({ values, key, ctx }) {
         const text = oneLine(values[1]);
-        await told(post(`${N}/handovers/ward`, { wardId: values[0], receiverId: values[3], generalMessage: text, situation: text, recommendation: oneLine(values[2]) }, key), HANDOVER_REFUSED, ctx.lang);
-        return { kind: 'sent' };
+        const r = (await told(post(`${N}/handovers/ward`, { wardId: values[0], receiverId: values[3], generalMessage: text, situation: text, recommendation: oneLine(values[2]) }, key), HANDOVER_REFUSED, ctx.lang)) as { leftOut?: unknown[] } | null;
+        const n = r?.leftOut?.length ?? 0;
+        return n ? { kind: 'sent', message: `Sent. Patients not in this handover: ${n}. An earlier handover still waits for its receiver, or they are no longer in a bed of this ward.|Envoyé. Patients hors de cette transmission : ${n}. Une transmission précédente attend encore son destinataire, ou ils n’occupent plus de lit dans ce service.` } : { kind: 'sent' };
       },
     },
   },

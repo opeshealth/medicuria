@@ -44,7 +44,7 @@ public final class IdentityExtensionStubHttpHandler implements HttpHandler {
   if(!"POST".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
   Optional<org.medicuria.security.TrustedAccessContext> identity;
   try{identity=bearer.admit(x.getRequestHeaders(),clock.instant());}
-  catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);return;}
+  catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);return;}
   if(identity.isEmpty()){ClinicalResponse.send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
   if(!identity.get().capabilities().contains(CAPABILITY)){ClinicalResponse.send(x,403,ClinicalResponse.problem(403,"permission_denied"),rid);return;}
   ClinicalResponse.send(x,501,"{\"status\":501,\"code\":\"not_implemented_fail_closed\",\"gate\":\""+gate+"\"}",rid);

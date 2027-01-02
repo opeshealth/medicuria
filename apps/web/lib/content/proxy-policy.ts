@@ -6,14 +6,14 @@ const GET_ROUTES = [
  `code-system-versions/${uuid}/concepts/[A-Za-z0-9._-]{1,64}`, "mappings",
  "formulary", `formulary/${uuid}`, "stock-list/reference", "stock-list/imaging", "stock-list/imaging/offered", "stock-list/lab", "stock-list/lab/offered", "stock-list/operations", "stock-list/operations/offered", "packages", "packages/approval-rule", `packages/${uuid}`,
  "activations/active", "activations", "activations/impact",
- "governance/modules", "governance/settings", "governance/settings/history", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
+ "governance/modules", "governance/settings", "governance/settings/history", "governance/second-jobs", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
 ].map(re);
 const POST_ROUTES = [
  "code-systems", `code-systems/${uuid}/imports`, `code-systems/${uuid}/terms`, `code-systems/${uuid}/terms/[A-Za-z0-9._-]{1,64}/retirement`, "mappings", `mappings/${uuid}/decision`,
  "formulary", `formulary/${uuid}/(?:update|submit|withdraw|decision)`, "stock-list/(?:match|selections|formulary-drafts|imaging-selections|lab-selections|operations-selections)",
  "packages", `packages/${uuid}/(?:validate|submit|review|evaluate|retire)`, `approvals/${uuid}/revoke`,
  "activations", "activations/expiry-sweep", `activations/${uuid}/rollback`,
- "governance/settings", "governance/submissions", `governance/submissions/${uuid}/decision`, `governance/decisions/${uuid}/revoke`, "governance/competencies", `governance/competencies/${uuid}/revoke`
+ "governance/settings", "governance/second-jobs", "governance/submissions", `governance/submissions/${uuid}/decision`, `governance/decisions/${uuid}/revoke`, "governance/competencies", `governance/competencies/${uuid}/revoke`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

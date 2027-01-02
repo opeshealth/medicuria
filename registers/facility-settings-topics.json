@@ -2,127 +2,901 @@
  "about": "Sub-headings of the settings of a module on the settings page. A setting stands under the first topic whose words are found in its key; one without a topic stands last, under Other rules. tools/build_facility_settings.py writes the topic into each setting.",
  "topics": {
   "M19": [
-   {"en": "Who may pay, bank and lock the month", "fr": "Qui peut payer, verser en banque et verrouiller le mois", "match": "^(supplier_bill_payer|supplier_bill_payer_separate|cash_banking_by|month_lock_by|month_lock_second_person)$"},
-   {"en": "Second person for money decisions", "fr": "Seconde personne pour les décisions d’argent", "match": "^(refund|invoice_cancellation|transfer_check|credit_exemption|dispute|supplier_bill)_needs_second_person$"},
-   {"en": "Currencies, prices and discounts", "fr": "Devises, prix et remises", "match": "^currenc|tariff|charge-codes|tax-rates|tender|^price|_price$|discount|director_fee|cash_denominations"},
-   {"en": "Discharge and bed days", "fr": "Sortie et journées d’hospitalisation", "match": "^discharge_|bed_day|night_releases"},
-   {"en": "Payment before care", "fr": "Paiement avant les soins", "match": "clearancePolicy|wait_for_payment|consultation_|insurance_checked|unverified_transfer$|missing_consult|coverage_"},
-   {"en": "Cashier and shifts", "fr": "Caisse et tours de caisse", "match": "cashier|shift_|transaction_number|account_close|money_transfer|patient_name|stock_requests_menu"},
-   {"en": "Charges and invoices", "fr": "Actes et factures", "match": "charge|credit_note|invoice|billing_setup|emar|ward_round|print|payer_share|eventReceiver"},
-   {"en": "Insurance", "fr": "Assurance", "match": "insur|claim"},
-   {"en": "Accounts and supplier bills", "fr": "Comptabilité et factures des fournisseurs", "match": "ledger|account|syscohada|expense|bank|reconcil|statistics|supplier_ageing"},
-   {"en": "Finance manager and director", "fr": "Responsable financier et direction", "match": "finance_manager|director|reports_"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Counter sales",
+    "fr": "Ventes au comptoir",
+    "match": "^counter_sale"
+   },
+   {
+    "en": "Who may pay, bank and lock the month",
+    "fr": "Qui peut payer, verser en banque et verrouiller le mois",
+    "match": "^(supplier_bill_payer|supplier_bill_payer_separate|cash_banking_by|month_lock_by|month_lock_second_person)$"
+   },
+   {
+    "en": "Second person for money decisions",
+    "fr": "Seconde personne pour les décisions d’argent",
+    "match": "^(refund|invoice_cancellation|transfer_check|credit_exemption|dispute|supplier_bill)_needs_second_person$"
+   },
+   {
+    "en": "Currencies, prices and discounts",
+    "fr": "Devises, prix et remises",
+    "match": "^currenc|tariff|charge-codes|tax-rates|tender|^price|_price$|discount|director_fee|cash_denominations"
+   },
+   {
+    "en": "Discharge and bed days",
+    "fr": "Sortie et journées d’hospitalisation",
+    "match": "^discharge_|bed_day|night_releases"
+   },
+   {
+    "en": "Payment before care",
+    "fr": "Paiement avant les soins",
+    "match": "clearancePolicy|wait_for_payment|consultation_|insurance_checked|unverified_transfer$|missing_consult|coverage_"
+   },
+   {
+    "en": "Cashier and shifts",
+    "fr": "Caisse et tours de caisse",
+    "match": "cashier|shift_|transaction_number|account_close|money_transfer|patient_name|stock_requests_menu"
+   },
+   {
+    "en": "Charges and invoices",
+    "fr": "Actes et factures",
+    "match": "charge|credit_note|invoice|billing_setup|emar|ward_round|print|payer_share|eventReceiver"
+   },
+   {
+    "en": "Insurance",
+    "fr": "Assurance",
+    "match": "insur|claim"
+   },
+   {
+    "en": "Accounts and supplier bills",
+    "fr": "Comptabilité et factures des fournisseurs",
+    "match": "ledger|account|syscohada|expense|bank|reconcil|statistics|supplier_ageing"
+   },
+   {
+    "en": "Finance manager and director",
+    "fr": "Responsable financier et direction",
+    "match": "finance_manager|director|reports_"
+   },
+   {
+    "en": "Money and prices",
+    "fr": "Argent et prix",
+    "match": "."
+   }
   ],
   "M24": [
-   {"en": "Rosters and shifts", "fr": "Plannings et gardes", "match": "roster|shift|swap|on_duty|on_duty_per|min_rest|attendance|payroll_none"},
-   {"en": "Heads of department", "fr": "Chefs de service", "match": "^department_"},
-   {"en": "Leave", "fr": "Congés", "match": "leave_(days|notice|approver)|head_leave|staff_leave"},
-   {"en": "The director", "fr": "Le directeur", "match": "^director"},
-   {"en": "CNPS and tax", "fr": "CNPS et impôts", "match": "cnps|tax_|declaration"},
-   {"en": "Overtime, advances and end of service", "fr": "Heures supplémentaires, avances et fin de service", "match": "overtime|advance|severance|settlement"},
-   {"en": "Pay", "fr": "Paie", "match": "pay|acct_|thirteenth|bank_layout"},
-   {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal|staff_change"},
-   {"en": "Staff files, visitors and safety", "fr": "Dossiers du personnel, visiteurs et sécurité", "match": "visitor|occupational|exposure|expiry|directory|TimeZone"}
+   {
+    "en": "Rosters and shifts",
+    "fr": "Plannings et gardes",
+    "match": "roster|shift|swap|on_duty|on_duty_per|min_rest|attendance|payroll_none"
+   },
+   {
+    "en": "Heads of department",
+    "fr": "Chefs de service",
+    "match": "^department_"
+   },
+   {
+    "en": "Leave",
+    "fr": "Congés",
+    "match": "leave_(days|notice|approver)|head_leave|staff_leave"
+   },
+   {
+    "en": "The director",
+    "fr": "Le directeur",
+    "match": "^director"
+   },
+   {
+    "en": "CNPS and tax",
+    "fr": "CNPS et impôts",
+    "match": "cnps|tax_|declaration"
+   },
+   {
+    "en": "Overtime, advances and end of service",
+    "fr": "Heures supplémentaires, avances et fin de service",
+    "match": "overtime|advance|severance|settlement"
+   },
+   {
+    "en": "Pay",
+    "fr": "Paie",
+    "match": "pay|acct_|thirteenth|bank_layout"
+   },
+   {
+    "en": "Joining, leaving and staff IDs",
+    "fr": "Arrivées, départs et identifiants",
+    "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal|staff_change"
+   },
+   {
+    "en": "Staff files, visitors and safety",
+    "fr": "Dossiers du personnel, visiteurs et sécurité",
+    "match": "visitor|occupational|exposure|expiry|directory|staff_photo|TimeZone"
+   },
+   {
+    "en": "CNPS and tax",
+    "fr": "CNPS et impôts",
+    "match": "cnps|irpp|salary_tax|tax_|declaration"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Staff",
+    "fr": "Personnel",
+    "match": "."
+   }
   ],
   "M22": [
-   {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption|department_stock|ward_stock"},
-   {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)|opening_stock"},
-   {"en": "Counts, recalls and adjustments", "fr": "Inventaires, rappels et ajustements", "match": "^count_|stock_count_needs|recount|adjustment_(needs|reasons)|recall|retire|reorder|single_person"},
-   {"en": "Accounts of the stores", "fr": "Comptabilité du magasin", "match": "stores_journal"},
-   {"en": "What the stock pages show", "fr": "Ce que montrent les pages du stock", "match": "stock_show"},
-   {"en": "Who may decide in the stores", "fr": "Qui peut décider au magasin", "match": "stock_(decision|month)_approvers|stock_(excursion|month)_needs_second_person"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Requests from departments",
+    "fr": "Demandes des services",
+    "match": "request|mayRequest|reception_stock|ward_consumption|department_stock|ward_stock"
+   },
+   {
+    "en": "Deliveries, expiry and cold room",
+    "fr": "Livraisons, péremption et chambre froide",
+    "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)|opening_stock"
+   },
+   {
+    "en": "Counts, recalls and adjustments",
+    "fr": "Inventaires, rappels et ajustements",
+    "match": "^count_|stock_count_needs|recount|adjustment_(needs|reasons)|recall|retire|reorder|single_person"
+   },
+   {
+    "en": "Accounts of the stores",
+    "fr": "Comptabilité du magasin",
+    "match": "stores_journal"
+   },
+   {
+    "en": "What the stock pages show",
+    "fr": "Ce que montrent les pages du stock",
+    "match": "stock_show"
+   },
+   {
+    "en": "Who may decide in the stores",
+    "fr": "Qui peut décider au magasin",
+    "match": "stock_(decision|month)_approvers|stock_(excursion|month)_needs_second_person"
+   },
+   {
+    "en": "Stores",
+    "fr": "Magasins",
+    "match": "."
+   }
   ],
   "M21": [
-   {"en": "Who may ask for a purchase", "fr": "Qui peut demander un achat", "match": "stock_requisition_jobs"},
-   {"en": "Second person and signatures", "fr": "Deuxième personne et signatures", "match": "second_person|single_person|two_signatures|separate_people|supplier_change_confirmation"},
-   {"en": "Orders, deliveries and payment", "fr": "Commandes, livraisons et paiement", "match": "payment|order_needs|match_tolerance|quotation|delivery_on_time|return_reasons"},
-   {"en": "Suppliers and their papers", "fr": "Fournisseurs et leurs documents", "match": "supplier|contract|delivery_proof"},
-   {"en": "Purchasing rules and code lists", "fr": "Règles d’achat et listes de codes", "match": "procurementPolicy|codeSets"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Who may ask for a purchase",
+    "fr": "Qui peut demander un achat",
+    "match": "stock_requisition_jobs"
+   },
+   {
+    "en": "Second person and signatures",
+    "fr": "Deuxième personne et signatures",
+    "match": "second_person|single_person|two_signatures|separate_people|supplier_change_confirmation"
+   },
+   {
+    "en": "Orders, deliveries and payment",
+    "fr": "Commandes, livraisons et paiement",
+    "match": "payment|order_needs|match_tolerance|quotation|delivery_on_time|return_reasons"
+   },
+   {
+    "en": "Suppliers and their papers",
+    "fr": "Fournisseurs et leurs documents",
+    "match": "supplier|contract|delivery_proof"
+   },
+   {
+    "en": "Purchasing rules and code lists",
+    "fr": "Règles d’achat et listes de codes",
+    "match": "procurementPolicy|codeSets"
+   },
+   {
+    "en": "Purchases",
+    "fr": "Achats",
+    "match": "."
+   }
   ],
   "M01": [
-   {"en": "Patient registration and numbers", "fr": "Enregistrement et numéros des patients", "match": "registration|installationType|identityDocumentType"},
-   {"en": "Proof of identity", "fr": "Preuve d’identité", "match": "identityProof"},
-   {"en": "Check-in points", "fr": "Points d’accueil", "match": "point|reviewQuestion"},
-   {"en": "What the reception pages show", "fr": "Ce que montrent les pages de la réception", "match": "reception|displayLocale"}
+   {
+    "en": "Patient registration and numbers",
+    "fr": "Enregistrement et numéros des patients",
+    "match": "registration|installationType|identityDocumentType"
+   },
+   {
+    "en": "Proof of identity",
+    "fr": "Preuve d’identité",
+    "match": "identityProof"
+   },
+   {
+    "en": "Check-in points",
+    "fr": "Points d’accueil",
+    "match": "point|reviewQuestion"
+   },
+   {
+    "en": "What the reception pages show",
+    "fr": "Ce que montrent les pages de la réception",
+    "match": "reception|displayLocale"
+   }
   ],
   "M03": [
-   {"en": "Emergency", "fr": "Urgences", "match": "emergency|Emergency"},
-   {"en": "Triage", "fr": "Triage", "match": "triage|acuity"},
-   {"en": "Waiting and queue", "fr": "Attente et file", "match": "queue|openArrival|checkIn|appointmentPoints|payment"},
-   {"en": "Consultation and follow-up", "fr": "Consultation et suivi", "match": "consultation|followUp|doctorHome"}
+   {
+    "en": "Emergency",
+    "fr": "Urgences",
+    "match": "emergency|Emergency"
+   },
+   {
+    "en": "Triage",
+    "fr": "Triage",
+    "match": "triage|acuity"
+   },
+   {
+    "en": "Waiting and queue",
+    "fr": "Attente et file",
+    "match": "queue|openArrival|checkIn|appointmentPoints|payment"
+   },
+   {
+    "en": "Consultation and follow-up",
+    "fr": "Consultation et suivi",
+    "match": "consultation|followUp|doctorHome"
+   }
   ],
   "M10": [
-   {"en": "Maternity and newborns", "fr": "Maternité et nouveau-nés", "match": "maternity|partograph|birth|newborn|pressure|vaccine"},
-   {"en": "Ward rounds and nursing tasks", "fr": "Tours et tâches infirmières", "match": "task|Round|carePlan"},
-   {"en": "Shifts and nurse pages", "fr": "Gardes et pages des infirmiers", "match": "nursing|nurseScreens|handover"},
-   {"en": "Reports to and by the doctor", "fr": "Signalements au médecin et du médecin", "match": "doctor"}
+   {
+    "en": "Maternity and newborns",
+    "fr": "Maternité et nouveau-nés",
+    "match": "maternity|partograph|birth|newborn|pressure|vaccine"
+   },
+   {
+    "en": "Ward rounds and nursing tasks",
+    "fr": "Tours et tâches infirmières",
+    "match": "task|Round|carePlan"
+   },
+   {
+    "en": "Shifts and nurse pages",
+    "fr": "Gardes et pages des infirmiers",
+    "match": "nursing|nurseScreens|handover"
+   },
+   {
+    "en": "Reports to and by the doctor",
+    "fr": "Signalements au médecin et du médecin",
+    "match": "doctor"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
   ],
   "M40": [
-   {"en": "Backups", "fr": "Sauvegardes", "match": "backup|Backup"},
-   {"en": "Standby database", "fr": "Base de secours", "match": "failover"},
-   {"en": "Server and certificate", "fr": "Serveur et certificat", "match": "server|disk|certificate|^processor_|^memory_"},
-   {"en": "Warnings on speed and errors", "fr": "Alertes de vitesse et d’erreurs", "match": "latency|error_rate|saturation|backlog|speed|signal"},
-   {"en": "Incidents and hand-offs", "fr": "Incidents et transmissions", "match": "ack_|handOffs"}
+   {
+    "en": "Backups",
+    "fr": "Sauvegardes",
+    "match": "backup|Backup"
+   },
+   {
+    "en": "Standby database",
+    "fr": "Base de secours",
+    "match": "failover"
+   },
+   {
+    "en": "Server and certificate",
+    "fr": "Serveur et certificat",
+    "match": "server|disk|certificate|^processor_|^memory_"
+   },
+   {
+    "en": "Warnings on speed and errors",
+    "fr": "Alertes de vitesse et d’erreurs",
+    "match": "latency|error_rate|errors_warn|saturation|backlog|speed|signal"
+   },
+   {
+    "en": "Incidents and hand-offs",
+    "fr": "Incidents et transmissions",
+    "match": "ack_|handOffs"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
   ],
   "M11": [
-   {"en": "Critical results", "fr": "Résultats critiques", "match": "critical|CRITICAL|ESCALATION"},
-   {"en": "Samples and orders", "fr": "Échantillons et demandes", "match": "REJECTION|labAutoAccept|payment_before|samePersonMayReceive|Turnaround|paperRequest"},
-   {"en": "Tests and reference values", "fr": "Analyses et valeurs de référence", "match": "REFERENCE|TEST$|retire|emptyResult"},
-   {"en": "Validation and quality control", "fr": "Validation et contrôle de qualité", "match": "Release|Validat|qcStop|QcFailed|analyser|managerMay|outsideLab"},
-   {"en": "What the laboratory pages show", "fr": "Ce que montrent les pages du laboratoire", "match": "show|settingsVisible|stockRequests|reagent"}
+   {
+    "en": "Critical results",
+    "fr": "Résultats critiques",
+    "match": "critical|CRITICAL|ESCALATION"
+   },
+   {
+    "en": "Samples and orders",
+    "fr": "Échantillons et demandes",
+    "match": "REJECTION|labAutoAccept|payment_before|samePersonMayReceive|Turnaround|paperRequest"
+   },
+   {
+    "en": "Tests and reference values",
+    "fr": "Analyses et valeurs de référence",
+    "match": "REFERENCE|TEST$|retire|emptyResult"
+   },
+   {
+    "en": "Validation and quality control",
+    "fr": "Validation et contrôle de qualité",
+    "match": "Release|Validat|validatorJobs|qcStop|QcFailed|analyser|managerMay|outsideLab"
+   },
+   {
+    "en": "What the laboratory pages show",
+    "fr": "Ce que montrent les pages du laboratoire",
+    "match": "show|settingsVisible|stockRequests|reagent"
+   }
   ],
   "M15": [
-   {"en": "Donors", "fr": "Donneurs", "match": "donor"},
-   {"en": "Requests, matching and reactions", "fr": "Demandes, compatibilité et réactions", "match": "compat|request|sample|reservation|reaction|one_person|second_check"},
-   {"en": "Blood units: tests, storage and expiry", "fr": "Poches de sang : tests, conservation et péremption", "match": "screening|shelf|expiry|storage"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Donors",
+    "fr": "Donneurs",
+    "match": "donor"
+   },
+   {
+    "en": "Requests, matching and reactions",
+    "fr": "Demandes, compatibilité et réactions",
+    "match": "compat|request|sample|reservation|reaction|one_person|second_check"
+   },
+   {
+    "en": "Blood units: tests, storage and expiry",
+    "fr": "Poches de sang : tests, conservation et péremption",
+    "match": "screening|shelf|expiry|storage"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
   ],
   "M12": [
-   {"en": "Booking and arrival", "fr": "Rendez-vous et arrivée", "match": "SCHEDULING|SCREENING|risky|payment|arrival|Arrival|vetting|WalkIn"},
-   {"en": "Reports and critical findings", "fr": "Comptes rendus et résultats critiques", "match": "REPORT|CRITICAL|critical|second_reader|Acknowledges|sonographer|unreported|lists_second"},
-   {"en": "Machines and image store", "fr": "Appareils et archivage des images", "match": "pacs|machine|display"}
+   {
+    "en": "Booking and arrival",
+    "fr": "Rendez-vous et arrivée",
+    "match": "SCHEDULING|SCREENING|risky|payment|arrival|Arrival|vetting|WalkIn"
+   },
+   {
+    "en": "Reports and critical findings",
+    "fr": "Comptes rendus et résultats critiques",
+    "match": "REPORT|CRITICAL|critical|second_reader|Acknowledges|sonographer|unreported|lists_second"
+   },
+   {
+    "en": "Machines and image store",
+    "fr": "Appareils et archivage des images",
+    "match": "pacs|machine|display"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Imaging",
+    "fr": "Imagerie",
+    "match": "."
+   }
   ],
   "M28": [
-   {"en": "Official reports", "fr": "Rapports officiels", "match": "^stat_(rma|mape|daily|paper|census|report)|dhis2"},
-   {"en": "Hospital and people named on reports", "fr": "Hôpital et personnes cités dans les rapports", "match": "^stat_"},
-   {"en": "Figures and exports", "fr": "Chiffres et exports", "match": "metric|export|suppression|statistics\\.|feed"}
+   {
+    "en": "Official reports",
+    "fr": "Rapports officiels",
+    "match": "^stat_(rma|mape|daily|paper|census|report)|dhis2"
+   },
+   {
+    "en": "Hospital and people named on reports",
+    "fr": "Hôpital et personnes cités dans les rapports",
+    "match": "^stat_"
+   },
+   {
+    "en": "Figures and exports",
+    "fr": "Chiffres et exports",
+    "match": "metric|export|suppression|statistics\\.|feed"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
   ],
   "PROGRAMMES": [
-   {"en": "Link with the national platforms", "fr": "Liaison avec les plateformes nationales", "match": "certificate|interval|retry|max_|timeout|receipt|circuit"},
-   {"en": "Health coverage and Health ID", "fr": "Couverture santé et identifiant de santé", "match": "uhc|health_id|estimate"},
-   {"en": "Registers and surveillance", "fr": "Registres et surveillance", "match": "surveillance|register|commodity|ageing|decision|money_second"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "secondJobs$"
+   },
+   {
+    "en": "Link with the national platforms",
+    "fr": "Liaison avec les plateformes nationales",
+    "match": "certificate|interval|retry|max_|timeout|receipt|circuit"
+   },
+   {
+    "en": "Health coverage and Health ID",
+    "fr": "Couverture santé et identifiant de santé",
+    "match": "uhc|health_id|estimate"
+   },
+   {
+    "en": "Registers and surveillance",
+    "fr": "Registres et surveillance",
+    "match": "surveillance|register|commodity|ageing|decision|money_second"
+   },
+   {
+    "en": "Health programmes",
+    "fr": "Programmes de santé",
+    "match": "."
+   }
   ],
   "M33": [
-   {"en": "Sign-in and screen lock", "fr": "Connexion et verrouillage", "match": "signin|screenLock|session"},
-   {"en": "Recovery codes", "fr": "Codes de récupération", "match": "recovery"},
-   {"en": "Emergency access", "fr": "Accès d’urgence", "match": "mergency"},
-   {"en": "Accounts, jobs and rights", "fr": "Comptes, postes et droits", "match": "staff|role|authority|accessReview|settings_second|adminSettings"}
+   {
+    "en": "Sign-in and screen lock",
+    "fr": "Connexion et verrouillage",
+    "match": "signin|screenLock|session"
+   },
+   {
+    "en": "Recovery codes",
+    "fr": "Codes de récupération",
+    "match": "recovery"
+   },
+   {
+    "en": "Emergency access",
+    "fr": "Accès d’urgence",
+    "match": "mergency"
+   },
+   {
+    "en": "Who stands in for the director",
+    "fr": "Qui remplace le directeur",
+    "match": "directorStandIn"
+   },
+   {
+    "en": "Accounts, jobs and rights",
+    "fr": "Comptes, postes et droits",
+    "match": "staff|role|authority|accessReview|settings_second|adminSettings"
+   }
   ],
   "M04": [
-   {"en": "Admission, transfer and discharge", "fr": "Admission, transfert et sortie", "match": "admission|discharge|encounter|leftList"},
-   {"en": "Warning limits of the observations", "fr": "Seuils d’alerte des constantes", "match": "fever|Spo2|Pulse|Breathing"},
-   {"en": "Rounds and tasks", "fr": "Tours et tâches", "match": "round|Round|task|shiftPlan"},
-   {"en": "Beds and ward places", "fr": "Lits et emplacements des services", "match": "clean|isolation|wardFloor|wardWing|wardNumber"}
+   {
+    "en": "Admission, transfer and discharge",
+    "fr": "Admission, transfert et sortie",
+    "match": "admission|discharge|encounter|leftList"
+   },
+   {
+    "en": "Warning limits of the observations",
+    "fr": "Seuils d’alerte des constantes",
+    "match": "fever|Spo2|Pulse|Breathing"
+   },
+   {
+    "en": "Rounds and tasks",
+    "fr": "Tours et tâches",
+    "match": "round|Round|task|shiftPlan"
+   },
+   {
+    "en": "Beds and ward places",
+    "fr": "Lits et emplacements des services",
+    "match": "clean|isolation|wardFloor|wardWing|wardNumber"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
   ],
   "M31": [
-   {"en": "Paper", "fr": "Papier", "match": "^print\\.(paper|receiptRoll|orientation|margins)"},
-   {"en": "How a paper looks", "fr": "Aspect du papier", "match": "^print\\.(letterhead|logo|languages|textSize|tableLines|colour$)"},
-   {"en": "Colours of the papers", "fr": "Couleurs des papiers", "match": "^print\\.colour[A-Z]"},
-   {"en": "What stands at the foot of the page", "fr": "Ce qui est au bas de la page", "match": "^print\\.(pageNumbers|printedBy|signatureLines|checkCode)"},
-   {"en": "When somebody prints", "fr": "Quand on imprime", "match": "^print\\.(previewFirst|copies)"},
-   {"en": "Letterhead", "fr": "En-tête des documents", "match": "branding"},
-   {"en": "Signatures and keys", "fr": "Signatures et clés", "match": "ey|igna|signing|Provider|operative|documentRules"},
-   {"en": "Templates and keeping of documents", "fr": "Modèles et conservation des documents", "match": "template|retention|usual|Titles|print|document_store|admin_"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Paper",
+    "fr": "Papier",
+    "match": "^print\\.(paper|receiptRoll|orientation|margins)"
+   },
+   {
+    "en": "How a paper looks",
+    "fr": "Aspect du papier",
+    "match": "^print\\.(letterhead|logo|languages|textSize|tableLines|colour$)"
+   },
+   {
+    "en": "Colours of the papers",
+    "fr": "Couleurs des papiers",
+    "match": "^print\\.colour[A-Z]"
+   },
+   {
+    "en": "What stands at the foot of the page",
+    "fr": "Ce qui est au bas de la page",
+    "match": "^print\\.(pageNumbers|printedBy|signatureLines|checkCode)"
+   },
+   {
+    "en": "When somebody prints",
+    "fr": "Quand on imprime",
+    "match": "^print\\.(previewFirst|copies)"
+   },
+   {
+    "en": "Letterhead",
+    "fr": "En-tête des documents",
+    "match": "branding"
+   },
+   {
+    "en": "Signatures and keys",
+    "fr": "Signatures et clés",
+    "match": "ey|igna|signing|Provider|operative|documentRules"
+   },
+   {
+    "en": "Templates and keeping of documents",
+    "fr": "Modèles et conservation des documents",
+    "match": "template|retention|usual|Titles|print|document_store|admin_"
+   }
   ],
   "M13": [
-   {"en": "Opening stock from Excel", "fr": "Stock d’ouverture depuis Excel", "match": "openingStock"},
-   {"en": "Who does two steps alone", "fr": "Qui fait deux étapes seul", "match": "secondPerson|handover"},
-   {"en": "Stock, expiry and returns", "fr": "Stock, péremption et retours", "match": "m13\\.stock|quarantinePlaces|returnDefault"},
-   {"en": "Dispensing and counselling", "fr": "Délivrance et conseil", "match": "dispensing|counselling|queue"}
+   {
+    "en": "Counter sale",
+    "fr": "Vente au comptoir",
+    "match": "counterSale"
+   },
+   {
+    "en": "Opening stock from Excel",
+    "fr": "Stock d’ouverture depuis Excel",
+    "match": "openingStock"
+   },
+   {
+    "en": "Who does two steps alone",
+    "fr": "Qui fait deux étapes seul",
+    "match": "secondPerson|handover"
+   },
+   {
+    "en": "Stock, expiry and returns",
+    "fr": "Stock, péremption et retours",
+    "match": "m13\\.stock|quarantinePlaces|returnDefault"
+   },
+   {
+    "en": "Dispensing and counselling",
+    "fr": "Délivrance et conseil",
+    "match": "dispensing|counselling|queue"
+   },
+   {
+    "en": "Pharmacy",
+    "fr": "Pharmacie",
+    "match": "."
+   }
   ],
   "M14": [
-   {"en": "Operating list and team", "fr": "Programme et équipe opératoire", "match": "list_start|turnover|team|displace|surgeon|operating_doctor|ward_manager|^config|config$"},
-   {"en": "Safety before and after the operation", "fr": "Sécurité avant et après l’opération", "match": "readiness|consent|recovery|count|allergy|exception|incident|settings_second"},
-   {"en": "Sterile instruments", "fr": "Instruments stériles", "match": "cssd"}
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Operating list and team",
+    "fr": "Programme et équipe opératoire",
+    "match": "list_start|turnover|team|displace|surgeon|operating_doctor|ward_manager|^config|config$"
+   },
+   {
+    "en": "Safety before and after the operation",
+    "fr": "Sécurité avant et après l’opération",
+    "match": "readiness|consent|recovery|count|allergy|exception|incident|settings_second"
+   },
+   {
+    "en": "Sterile instruments",
+    "fr": "Instruments stériles",
+    "match": "cssd"
+   }
+  ],
+  "M02": [
+   {
+    "en": "Appointments and slots",
+    "fr": "Rendez-vous et créneaux",
+    "match": "."
+   }
+  ],
+  "M05": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson|second_review"
+   },
+   {
+    "en": "Doctor’s desk and notes",
+    "fr": "Bureau du médecin et notes",
+    "match": "."
+   }
+  ],
+  "M06": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Alerts and observations",
+    "fr": "Alertes et observations",
+    "match": "."
+   }
+  ],
+  "M07": [
+   {
+    "en": "Allergy checks",
+    "fr": "Contrôles d’allergie",
+    "match": "."
+   }
+  ],
+  "M08": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson|second_check"
+   },
+   {
+    "en": "Medicine rounds",
+    "fr": "Tournées de médicaments",
+    "match": "roundTimes"
+   },
+   {
+    "en": "Prescribing and ward stock",
+    "fr": "Prescription et stock du service",
+    "match": "."
+   }
+  ],
+  "M09": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson|witness"
+   },
+   {
+    "en": "Giving a dose",
+    "fr": "Administration d’une dose",
+    "match": "."
+   }
+  ],
+  "M16": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Referral steps and times",
+    "fr": "Étapes et délais d’orientation",
+    "match": "."
+   }
+  ],
+  "M17": [
+   {
+    "en": "Specialty care",
+    "fr": "Soins spécialisés",
+    "match": "."
+   }
+  ],
+  "M18": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Patient portal",
+    "fr": "Portail patient",
+    "match": "."
+   }
+  ],
+  "M20": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Insurance covers and claims",
+    "fr": "Prises en charge et réclamations",
+    "match": "."
+   }
+  ],
+  "M23": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Maintenance and assets",
+    "fr": "Maintenance et équipements",
+    "match": "."
+   }
+  ],
+  "M25": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Vehicles and trips",
+    "fr": "Véhicules et trajets",
+    "match": "."
+   }
+  ],
+  "M26": [
+   {
+    "en": "Who may do each step",
+    "fr": "Qui peut faire chaque étape",
+    "match": "_people$|_roles$"
+   },
+   {
+    "en": "Meal times and allergies",
+    "fr": "Heures des repas et allergies",
+    "match": "."
+   }
+  ],
+  "M27": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|secondPerson|SecondPerson"
+   },
+   {
+    "en": "Mortuary",
+    "fr": "Morgue",
+    "match": "."
+   }
+  ],
+  "M29": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Hospital details and printouts",
+    "fr": "Informations de l’hôpital et impressions",
+    "match": "^facilityProfile\\.|^display|^phone"
+   },
+   {
+    "en": "Messages and devices",
+    "fr": "Messages et appareils",
+    "match": "^message_|^device_|^emergency_status"
+   },
+   {
+    "en": "Hospital settings",
+    "fr": "Paramètres de l’hôpital",
+    "match": "."
+   }
+  ],
+  "M30": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$|secondJobs$"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Validity of reviews",
+    "fr": "Validité des revues",
+    "match": "."
+   }
+  ],
+  "M32": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Consent",
+    "fr": "Consentement",
+    "match": "[cC]onsent|noticeText|guardian"
+   },
+   {
+    "en": "Evidence and restricted records",
+    "fr": "Preuves et dossiers restreints",
+    "match": "evidence|restricted"
+   },
+   {
+    "en": "Consent and privacy",
+    "fr": "Consentement et confidentialité",
+    "match": "."
+   }
+  ],
+  "M34": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "_decision_jobs$|_approval_jobs$|_check_jobs$|reviewJobs$|governance\\.decider$|rulePackageApproval$"
+   },
+   {
+    "en": "Audit record",
+    "fr": "Journal d’audit",
+    "match": "."
+   }
+  ],
+  "M37": [
+   {
+    "en": "Who receives alerts",
+    "fr": "Qui reçoit les alertes",
+    "match": "Role|Recipients|Jobs$|Target$"
+   },
+   {
+    "en": "Messages and alerts",
+    "fr": "Messages et alertes",
+    "match": "."
+   }
+  ],
+  "M38": [
+   {
+    "en": "Who decides",
+    "fr": "Qui décide",
+    "match": "secondJobs$"
+   },
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Phones and offline work",
+    "fr": "Téléphones et travail hors ligne",
+    "match": "."
+   }
+  ],
+  "M39": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   }
+  ],
+  "M35": [
+   {
+    "en": "Second person",
+    "fr": "Seconde personne",
+    "match": "second_person|single_person|onePerson|[sS]econdPerson|second_review|second_check"
+   },
+   {
+    "en": "Deliveries to partners",
+    "fr": "Envois aux partenaires",
+    "match": "."
+   }
+  ],
+  "M36": [
+   {
+    "en": "Sites and releases",
+    "fr": "Sites et versions",
+    "match": "."
+   }
   ]
  }
 }

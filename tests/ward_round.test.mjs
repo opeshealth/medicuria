@@ -29,6 +29,13 @@ test("the form is checked before sending; bounds are only what a field means",()
  assert.equal(wr.validateCheck("vitals",{...vitals,dbp:"130"}).errors.dbp,"dbpBelowSbp");
  assert.equal(wr.validateCheck("vitals",{...vitals,spo2:"101"}).errors.spo2,"range");
  assert.equal(wr.validateCheck("vitals",{...vitals,temp:"36,8"}).ok,true,"a decimal comma is accepted");
+ // Launch test IP2: the values no living person can have are refused for every sign, by the rule triage uses; an unusual one is asked about once.
+ for(const [id,value] of [["temp","50"],["temp","50,0"],["temp","12"],["sbp","301"],["dbp","201"],["hr","400"],["rr","151"],["spo2","101"]])
+  assert.equal(wr.validateCheck("vitals",{...vitals,[id]:value}).errors[id],"range",id+" "+value);
+ assert.equal(wr.validateCheck("oxygen",{device:"NASAL_PRONGS",flow:"71",spo2:"95"}).errors.flow,"range");
+ assert.equal(wr.validateCheck("vitals",{...vitals,temp:"26"}).ok,true);
+ assert.deepEqual(wr.unusualFields("vitals",{...vitals,temp:"26",hr:"0"}),["temp","hr"]);
+ assert.deepEqual(wr.unusualFields("vitals",vitals),[]);
  assert.equal(wr.validateCheck("pain",{score:"11",site:"leg",quality:"SHARP",action:"NOTHING_NEEDED"}).errors.score,"range");
  assert.equal(wr.validateCheck("fluids",{}).errors.oral,"oneAmount");
  assert.equal(wr.validateCheck("fluids",{urine:"300"}).ok,true);

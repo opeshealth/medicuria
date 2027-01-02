@@ -63,9 +63,11 @@ public final class LabEquipmentService {
     "SELECT a.analyzer_id, a.analyzer_code, a.display, a.location_text, a.status, a.qc_failed, a.next_service_on, a.registered_at, " +
     "(SELECT q.outcome FROM lab_qc_runs q WHERE q.analyzer_code = a.analyzer_code ORDER BY q.recorded_at DESC, q.qc_run_id DESC LIMIT 1) AS last_qc_outcome, " +
     "(SELECT q.recorded_at FROM lab_qc_runs q WHERE q.analyzer_code = a.analyzer_code ORDER BY q.recorded_at DESC, q.qc_run_id DESC LIMIT 1) AS last_qc_at, " +
-    "(SELECT q.recorded_at FROM lab_qc_runs q WHERE q.analyzer_code = a.analyzer_code AND q.outcome = 'PASSED' ORDER BY q.recorded_at DESC, q.qc_run_id DESC LIMIT 1) AS last_qc_passed_at " +
+    "(SELECT q.recorded_at FROM lab_qc_runs q WHERE q.analyzer_code = a.analyzer_code AND q.outcome = 'PASSED' ORDER BY q.recorded_at DESC, q.qc_run_id DESC LIMIT 1) AS last_qc_passed_at, " +
+    // Which control levels still hold a stopped machine (V1691), with commas between them; null while no control failed.
+    "CASE WHEN a.qc_failed THEN lab_qc_failed_levels(a.tenant_id, a.facility_id, a.analyzer_code) END AS failed_control_levels " +
     "FROM lab_analyzers a ORDER BY a.display, a.analyzer_code LIMIT 200",
-    LabRows.map("analyzerId", "analyzerCode", "display", "locationText", "status", "qcFailed", "nextServiceOn", "registeredAt", "lastQcOutcome", "lastQcAt", "lastQcPassedAt"));
+    LabRows.map("analyzerId", "analyzerCode", "display", "locationText", "status", "qcFailed", "nextServiceOn", "registeredAt", "lastQcOutcome", "lastQcAt", "lastQcPassedAt", "failedControlLevels"));
    for (var row : rows) {
     var events = query(c, "SELECT event_id, event_kind, usable, note, performed_by, performed_at FROM lab_equipment_events WHERE analyzer_id = ? ORDER BY performed_at DESC, event_id DESC LIMIT 5",
      LabRows.map("eventId", "eventKind", "usable", "note", "performedBy", "performedAt"), UUID.fromString(String.valueOf(row.get("analyzerId"))));

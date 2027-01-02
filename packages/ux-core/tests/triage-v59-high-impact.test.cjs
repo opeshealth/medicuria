@@ -1,9 +1,9 @@
 /**
  * Sensitive triage steps need an exact confirmation that expires; searches and filters stay inside what the person may see.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test'),a=require('node:assert/strict');
-const {TriageSensitiveConfirmation,triageAuditSearch,triageStaffReadFilter}=require('../dist');
+const {TriageSensitiveConfirmation,triageAuditSearch,triageStaffReadFilter}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 test('B0386: sensitive action needs exact operator confirmation and same case revision',async()=>{
  const calls=[],tasks={allowed:()=>true,perform:async(action,payload)=>{calls.push({action,payload});return {revision:5,eventDigest:'a'.repeat(64),replay:false};}};

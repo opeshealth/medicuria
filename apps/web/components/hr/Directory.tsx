@@ -70,6 +70,17 @@ function Inner(){
   </HrHeadActions>
   {!form&&<ActionError failure={failure} onReload={()=>{setFailure(null);list.reload();}}/>}
   {done&&<Notice>{done}</Notice>}
+   <DwTools><PrintListButton title={t("pr.register")} label={t("pr.printRegister")} columns={[t("pr.colId"),t("pr.colName"),t("common.department"),t("pr.colJob"),t("pr.colHired"),t("common.status")]}
+    load={async()=>{
+     const out:string[][]=[];
+     for(let p=0;p<20;p++){
+      const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
+      if(!res.ok)return res;
+      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptIn(deptName(r.departmentCode)),jobTitle(r.positionTitle,lang),hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
+      if((p+1)*100>=res.data.total)break;
+     }
+     return out;
+    }}/></DwTools>
   {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
   <section className="cx-card cx-list" aria-label={t("dir.title")}>
    <DwChips label={t("common.status")} value={status} onChange={x=>{setStatus(x);setPage(0);}}
@@ -94,17 +105,6 @@ function Inner(){
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
      <DwPages page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} previous={t("common.previous")} next={t("common.next")}/></>}
    </div>
-   <DwTools><PrintListButton title={t("pr.register")} label={t("pr.printRegister")} columns={[t("pr.colId"),t("pr.colName"),t("common.department"),t("pr.colJob"),t("pr.colHired"),t("common.status")]}
-    load={async()=>{
-     const out:string[][]=[];
-     for(let p=0;p<20;p++){
-      const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
-      if(!res.ok)return res;
-      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptIn(deptName(r.departmentCode)),jobTitle(r.positionTitle,lang),hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
-      if((p+1)*100>=res.data.total)break;
-     }
-     return out;
-    }}/></DwTools>
   </section>
 
   <InFrontDialog open={form==="staff"} onClose={()=>setForm(null)} title={t("dir.onboard")} icon={UserPlus} lang={lang} busy={busy}>

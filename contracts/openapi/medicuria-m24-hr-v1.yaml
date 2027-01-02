@@ -32,8 +32,10 @@ info:
 
 
     **Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with
-    optional cap, BRACKETS on gross); rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET
-    /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges`
+    optional cap, BRACKETS on gross, AMOUNT_BY_BAND: `bands` of `upTo` and `amount`, PERCENT_OF_COMPONENT: `rate` of the deduction named in `of`,
+    which stands before it); BRACKETS may take `less` (`share`, `components`, `amount`) off the gross first, and every deduction may start at
+    `fromGross`. The same types serve deductions; rates come only from the approved, versioned rule set. They never change gross, deductions or
+    net. `GET /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges`
     and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.
 
 
@@ -1980,7 +1982,7 @@ paths:
     post:
       operationId: overtimeWorked
       summary: Overtime worked
-      description: Requires `m24:attendance_capture`.
+      description: Requires `m24:attendance_capture`. Refused for one's own shift (`decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2009,7 +2011,8 @@ paths:
     post:
       operationId: overtimePaid
       summary: Overtime paid
-      description: Requires `m24:payroll_prepare`.
+      description: Requires `m24:payroll_prepare`. Refused for the person who authorised it (`approver_must_be_independent`) and for one's own
+        shift (`decider_is_subject`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4099,7 +4102,8 @@ paths:
     get:
       operationId: ruleSets
       summary: Rule sets
-      description: Requires `m24:payroll_read`, `m24:rules_manage`, `m24:rules_approve` or `m24:settings_manage`.
+      description: Requires `m24:payroll_read`, `m24:rules_manage`, `m24:rules_approve` or `m24:settings_manage`. `oldMeaning` is true for rates
+        of the old meaning.
       x-permission:
       - m24:payroll_read
       - m24:rules_manage
@@ -4119,7 +4123,7 @@ paths:
     post:
       operationId: ruleSet
       summary: Rule set
-      description: Requires `m24:rules_manage`.
+      description: 'Requires `m24:rules_manage`. Rates of the old meaning are refused: `422 pay_rates_old_meaning`, `details` names the components.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:rules_manage
@@ -4148,7 +4152,8 @@ paths:
     post:
       operationId: ruleDecision
       summary: Rule decision
-      description: Requires `m24:rules_approve`.
+      description: 'Requires `m24:rules_approve`. On approval: Rates of the old meaning are refused: `422 pay_rates_old_meaning`, `details` names
+        the components.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4228,7 +4233,7 @@ paths:
     post:
       operationId: calculate
       summary: Calculate
-      description: Requires `m24:payroll_prepare`.
+      description: 'Requires `m24:payroll_prepare`. Rates of the old meaning are refused: `422 pay_rates_old_meaning`, `details` names the components.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4259,7 +4264,8 @@ paths:
       summary: Adjustments
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
         approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
-        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number. An adjustment
+        carries allowanceTypeId, taxable, cnpsCounted, repeatUntil and repeatStoppedFrom (dates or null).'
       parameters:
       - name: id
         in: path
@@ -4283,7 +4289,8 @@ paths:
     post:
       operationId: adjustment
       summary: Adjustment
-      description: Requires `m24:payroll_prepare`.
+      description: Requires `m24:payroll_prepare`. An adjustment carries allowanceTypeId, taxable, cnpsCounted, repeatUntil and repeatStoppedFrom
+        (dates or null); the full row also has stoppedBy and stoppedAt.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:payroll_prepare
@@ -4343,12 +4350,82 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /adjustments/{id}/stop:
+    post:
+      operationId: allowanceStop
+      summary: Allowance stop
+      description: 'Requires `m24:payroll_approve`. Ends an approved repeating allowance: `from` is the first day it is no longer paid. Months
+        already paid stay. Refused for one''s own allowance (`decider_is_subject`). Other refusals: run_already_live, invalid_transition, reason_required,
+        invalid_field (`from`). Answers the pay adjustment.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowanceStopRequest'
+  /periods/{id}/preview:
+    get:
+      operationId: payPreview
+      summary: The figures of a month without keeping them
+      description: 'Requires `m24:payroll_prepare` and `m24:payroll_read`, and the right to see other people''s pay. The figures a run of this
+        month would give: nothing is written, sent or paid. It also works beside a live run and with rates of the old meaning, which `oldMeaning`
+        names (a real run with them is refused). Refusals: not_found, period_locked, rules_not_approved, contract_missing, currency_mismatch.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_prepare
+      responses:
+        '200':
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayPreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /runs:
     get:
       operationId: runs
       summary: Runs
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
-        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
+        A run carries `plannedPayDate` (date or null).'
       parameters:
       - name: status
         in: query
@@ -4387,7 +4464,10 @@ paths:
       summary: Run
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
         approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
-        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number. A run carries
+        `plannedPayDate` (date or null) and `thirteenthMonthBase` (BASE, AVERAGE or null). An item of a line''s breakdown has `taxable` and `cnps`
+        only when they are false. Before approval `leftOut` (schema PayLeftOut) names the staff the run does not pay, with the approved grade
+        and its amount.'
       parameters:
       - name: id
         in: path
@@ -5084,7 +5164,8 @@ paths:
       operationId: overtimeList
       summary: Overtime list
       description: Requires `m24:roster_read`. Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then
-        AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.
+        AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. `overtimeWorkedAt` and `overtimePaidAt` are the steps
+        overtime-worked and overtime-paid; `mayMarkWorked` and `mayMarkPaid` say whether the caller may take them now. No writes.
       parameters:
       - name: staffId
         in: query
@@ -6834,7 +6915,7 @@ paths:
     get:
       operationId: allowanceTypes
       summary: Allowance types
-      description: Requires a read permission checked in the service.
+      description: Requires a read permission checked in the service. Each type carries `cnpsCounted`.
       parameters:
       - name: status
         in: query
@@ -6899,7 +6980,7 @@ paths:
     get:
       operationId: allowanceType
       summary: Allowance type
-      description: Requires a read permission checked in the service.
+      description: Requires a read permission checked in the service. It carries `cnpsCounted`.
       parameters:
       - name: id
         in: path
@@ -7287,8 +7368,9 @@ paths:
     get:
       operationId: myHrDecisions
       summary: The caller's own HR decisions
-      description: 'Leave, payroll runs, vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register
-        of decisions. The pay of an offer is given only to a person who may read pay. Only the caller''s own decisions, read-only.
+      description: 'Leave, payroll runs, pay changes, advances, approved final settlements, grades, bank file formats, allowances, overtime rates,
+        vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register of decisions. The pay of an
+        offer is given only to a person who may read pay. Only the caller''s own decisions, read-only.
 
         '
       parameters:
@@ -7333,6 +7415,14 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - PAY_CHANGE
+                          - PAY_ADVANCE
+                          - FINAL_SETTLEMENT
+                          - PAY_GRADE
+                          - GRADE_ASSIGNMENT
+                          - BANK_LAYOUT
+                          - ALLOWANCE_TYPE
+                          - OVERTIME_RATE
                           - STAFF_START
                           - STAFF_SUSPENSION
                           - STAFF_RETURN
@@ -7433,7 +7523,7 @@ paths:
       description: Requires `m24:payroll_prepare`. Audit and outbox in the same transaction.
       x-permission: m24:payroll_prepare
       parameters:
-      - &id003
+      - &id002
         $ref: '#/components/parameters/IdempotencyKey'
       - name: register
         in: path
@@ -7543,9 +7633,12 @@ paths:
         STAFF_LEAVING with `POST /leavings/{id}/decision`) the leaders `staff_change_approvers` names (`decidePermission` is null for one who
         decides without `m24:staff_approve`), never for their own file; never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY`
         is the pay of the person who approved a run, held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`).
-        A caller who may decide none of these gets an empty list. Read-only. The notice "Waits for your decision" that the director receives links
-        to `/workforce/hr/approval/{id}` with the `id` of the item in this list; a head or assistant proposal, which this list does not hold,
-        links to `/workforce/hr/approval`.
+        What payroll prepares between two runs is listed for `m24:payroll_approve`, as PAY_CHANGE (`/adjustments/{id}/decision`), PAY_ADVANCE
+        (`/advances/{id}/decision`), FINAL_SETTLEMENT once it is checked (`/final-settlements/{id}/decision`), PAY_GRADE, GRADE_ASSIGNMENT and
+        BANK_LAYOUT (`/pay-grades`, `/grade-assignments`, `/bank-layouts`, each `/{id}/decision`), and for `m24:rules_approve` as ALLOWANCE_TYPE
+        and OVERTIME_RATE; never one about the caller's own pay. A caller who may decide none of these gets an empty list. Read-only. The notice
+        "Waits for your decision" that the director receives links to `/workforce/hr/approval/{id}` with the `id` of the item in this list; a
+        head or assistant proposal, which this list does not hold, links to `/workforce/hr/approval`.
       responses:
         '200':
           description: OK
@@ -7576,6 +7669,14 @@ paths:
                           - LEAVE
                           - PAYROLL_RUN
                           - PAYROLL_HELD_PAY
+                          - PAY_CHANGE
+                          - PAY_ADVANCE
+                          - FINAL_SETTLEMENT
+                          - PAY_GRADE
+                          - GRADE_ASSIGNMENT
+                          - BANK_LAYOUT
+                          - ALLOWANCE_TYPE
+                          - OVERTIME_RATE
                           - STAFF_START
                           - STAFF_SUSPENSION
                           - STAFF_RETURN
@@ -7649,9 +7750,10 @@ paths:
                         ownPayUnknown:
                           type: boolean
                           description: True when the approval needs `notPaidHere` true.
-        '401': &id002
+        '401':
           $ref: '#/components/responses/Unauthorized'
-        '403': *id001
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /me/requests:
     get:
       operationId: mySelfRequests
@@ -7659,9 +7761,10 @@ paths:
       description: Requires `staff:self_profile`.
       x-permission: staff:self_profile
       responses:
-        '200': &id004
+        '200': &id003
           $ref: '#/components/responses/Result'
-        '401': *id002
+        '401': &id004
+          $ref: '#/components/responses/Unauthorized'
         '403': *id001
     post:
       operationId: fileSelfRequest
@@ -7673,7 +7776,7 @@ paths:
         transaction.
       x-permission: staff:self_profile
       parameters:
-      - *id003
+      - *id002
       requestBody:
         required: true
         content:
@@ -7681,9 +7784,9 @@ paths:
             schema:
               $ref: '#/components/schemas/SelfRequestIn'
       responses:
-        '201': *id004
-        '200': *id004
-        '401': *id002
+        '201': *id003
+        '200': *id003
+        '401': *id004
         '403': *id001
         '404': &id005
           $ref: '#/components/responses/NotFound'
@@ -7699,8 +7802,8 @@ paths:
         published `shifts`, and the active `colleagues` of the caller's department (names only).
       x-permission: staff:self_profile
       responses:
-        '200': *id004
-        '401': *id002
+        '200': *id003
+        '401': *id004
         '403': *id001
   /overtime/requests:
     get:
@@ -7709,8 +7812,8 @@ paths:
       description: Requires `m24:roster_read`. The latest 200, each with its status and answer. Overtime shifts of the roster are on `GET /overtime`.
       x-permission: m24:roster_read
       responses:
-        '200': *id004
-        '401': *id002
+        '200': *id003
+        '401': *id004
         '403': *id001
     post:
       operationId: enterOvertime
@@ -7719,7 +7822,7 @@ paths:
         by `POST /self-requests/{id}/decision`, never by the person who entered it or who worked it.
       x-permission: m24:payroll_prepare
       parameters:
-      - *id003
+      - *id002
       requestBody:
         required: true
         content:
@@ -7727,9 +7830,9 @@ paths:
             schema:
               $ref: '#/components/schemas/OvertimeIn'
       responses:
-        '201': *id004
-        '200': *id004
-        '401': *id002
+        '201': *id003
+        '200': *id003
+        '401': *id004
         '403': *id001
         '404': *id005
         '409': *id006
@@ -7742,8 +7845,8 @@ paths:
         PAY_QUERY `m24:payroll_prepare`, RESIGNATION and TRANSFER the leaders `staff_change_approvers` names; `m24:self_request_decide` sees all
         others; 403 when none. Each item carries `canDecide`, false for a request the caller made or that is about the caller.'
       responses:
-        '200': *id004
-        '401': *id002
+        '200': *id003
+        '401': *id004
         '403': *id001
   /self-requests/{id}/decision:
     post:
@@ -7762,7 +7865,7 @@ paths:
         OVERTIME: m24:attendance_review
         BADGE_NEW: m24:staff_manage
       parameters:
-      - *id003
+      - *id002
       - name: id
         in: path
         required: true
@@ -7776,9 +7879,9 @@ paths:
             schema:
               $ref: '#/components/schemas/SelfRequestDecision'
       responses:
-        '200': *id004
-        '201': *id004
-        '401': *id002
+        '200': *id003
+        '201': *id003
+        '401': *id004
         '403': *id001
         '404': *id005
         '409': *id006
@@ -8720,6 +8823,306 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /overtime/{id}/payers:
+    get:
+      operationId: overtimePayers
+      summary: Which jobs may mark this overtime as paid, and whether anybody who holds one is left
+      description: Requires `m24:roster_read`. `jobs` are the job codes. `somebodyCan` is false when nobody holds one of them but the person who
+        worked the overtime and the one who authorised it, and null when the identity service did not answer. It gives no right and names nobody.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/photo:
+    get:
+      operationId: myPhoto
+      summary: My photo
+      description: Requires `staff:self_profile`. The own photo, and the one that waits for Human Resources.
+      x-permission: staff:self_profile
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: saveMyPhoto
+      summary: Save my photo
+      description: 'Requires `staff:self_profile`. The type is told by the content (JPEG or PNG), at most the setting `staff_photo_max_bytes`.
+        Only a small JPEG drawn again is kept, without the place, camera or date of the file. It replaces the earlier photo, whose picture is
+        erased. Refusals: photo_type_refused, photo_too_large, photo_too_many_pixels, photo_unreadable; permission_denied when the setting `staff_photo_changed_by`
+        does not name this side. It waits for a confirmation (status WAITING) while the setting `staff_photo_needs_confirmation` is on.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPhoto'
+      x-permission: staff:self_profile
+      responses:
+        '201':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/photo/remove:
+    post:
+      operationId: removeMyPhoto
+      summary: Remove my photo
+      description: Requires `staff:self_profile`. The picture is erased; who removed it and when stays.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoRemoved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo:
+    get:
+      operationId: photoOf
+      summary: Photo of a member of staff
+      description: Requires `m24:staff_read`. A photo that waits is shown only to the person and to whoever keeps the staff files.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: saveStaffPhoto
+      summary: Save the photo of a member of staff
+      description: 'Requires `m24:staff_manage` or `m24:staff_approve`. The type is told by the content (JPEG or PNG), at most the setting `staff_photo_max_bytes`.
+        Only a small JPEG drawn again is kept, without the place, camera or date of the file. It replaces the earlier photo, whose picture is
+        erased. Refusals: photo_type_refused, photo_too_large, photo_too_many_pixels, photo_unreadable; permission_denied when the setting `staff_photo_changed_by`
+        does not name this side.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPhoto'
+      x-permission: m24:staff_manage
+      responses:
+        '201':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo/remove:
+    post:
+      operationId: removeStaffPhoto
+      summary: Remove the photo of a member of staff
+      description: Requires `m24:staff_manage` or `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoRemoved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/photo/decision:
+    post:
+      operationId: decideStaffPhoto
+      summary: Confirm or refuse a photo the person added
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. Never the own photo (403 decider_is_subject). A refusal needs a note.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoDecision'
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPhotoSaved'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff-photos:
+    get:
+      operationId: smallStaffPhotos
+      summary: Small photos for one page of a list
+      description: Requires `m24:staff_read`. People without a photo are left out.
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        style: form
+        explode: false
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmallStaffPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff-photos/waiting:
+    get:
+      operationId: waitingStaffPhotos
+      summary: Photos that wait for a confirmation
+      description: Requires `m24:staff_manage` or `m24:staff_approve`. Never the caller's own.
+      x-permission: m24:staff_manage
+      responses:
+        '200':
+          description: The photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitingStaffPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
 components:
   securitySchemes:
     oidc:
@@ -9388,6 +9791,35 @@ components:
         correctsRunId:
           type: string
           format: uuid
+        allowanceTypeId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Only for kind ALLOWANCE.
+        repeatUntil:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Only for kind ALLOWANCE: paid each month until this day, which is after the end of the period.'
+    AllowanceStopRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        from:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - expectedVersion
+      - from
+      - reason
     ReverseRequest:
       type: object
       additionalProperties: false
@@ -9890,6 +10322,11 @@ components:
           type: boolean
         reason:
           type: string
+        cnpsCounted:
+          type:
+          - boolean
+          - 'null'
+          description: Counts for the CNPS base; absent means true.
     OvertimeRateRequest:
       type: object
       additionalProperties: false
@@ -10159,6 +10596,294 @@ components:
             replacesStaffId:
               type: *id009
               format: uuid
+    NewPhoto:
+      type: object
+      required:
+      - contentBase64
+      properties:
+        contentBase64:
+          type: string
+          contentEncoding: base64
+    PhotoDecision:
+      type: object
+      required:
+      - photoId
+      - expectedVersion
+      - approve
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+    KeptStaffPhoto:
+      type: object
+      required:
+      - id
+      - version
+      - uploadedAt
+      - dataUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        uploadedAt:
+          type: string
+          format: date-time
+        dataUrl:
+          type: string
+          description: data:image/jpeg;base64,…
+    StaffPhotoView:
+      type: object
+      required:
+      - photo
+      - waiting
+      - mayChange
+      - mayDecide
+      - maxBytes
+      - confirmation
+      properties:
+        photo:
+          oneOf:
+          - $ref: '#/components/schemas/KeptStaffPhoto'
+          - type: 'null'
+        waiting:
+          oneOf:
+          - $ref: '#/components/schemas/KeptStaffPhoto'
+          - type: 'null'
+        mayChange:
+          type: boolean
+        mayDecide:
+          type: boolean
+        maxBytes:
+          type: integer
+        confirmation:
+          type: boolean
+    StaffPhotoSaved:
+      type: object
+      required:
+      - id
+      - status
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - CURRENT
+          - WAITING
+          - REFUSED
+        version:
+          type: integer
+    StaffPhotoRemoved:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - REMOVED
+    SmallStaffPhotos:
+      type: object
+      required:
+      - photos
+      properties:
+        photos:
+          type: object
+          additionalProperties:
+            type: string
+          description: Staff id to data URL
+    WaitingStaffPhotos:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - version
+            - uploadedAt
+            - dataUrl
+            - staffId
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+              uploadedAt:
+                type: string
+                format: date-time
+              dataUrl:
+                type: string
+                description: data:image/jpeg;base64,…
+              staffId:
+                type: string
+                format: uuid
+              name:
+                type: string
+    PayPreview:
+      type: object
+      required:
+      - periodId
+      - periodStart
+      - periodEnd
+      - currency
+      - staffCount
+      - totalGross
+      - totalNet
+      - totalEmployerCharges
+      - ruleVersion
+      - oldMeaning
+      - plannedPayDate
+      - thirteenthMonthBase
+      - lines
+      - leftOut
+      properties:
+        periodId:
+          type: string
+          format: uuid
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        currency:
+          type: string
+        staffCount:
+          type: integer
+        totalGross:
+          type: string
+          description: Decimal string.
+        totalNet:
+          type: string
+          description: Decimal string.
+        totalEmployerCharges:
+          type: string
+          description: Decimal string.
+        ruleVersion:
+          type: integer
+        oldMeaning:
+          type: array
+          items:
+            type: string
+          description: Codes of the pay components of the old meaning; empty when there are none.
+        plannedPayDate:
+          type: string
+          format: date
+        thirteenthMonthBase:
+          type:
+          - string
+          - 'null'
+          enum:
+          - BASE
+          - AVERAGE
+          - null
+        lines:
+          type: array
+          items:
+            type: object
+            required:
+            - staffId
+            - staffNumber
+            - familyName
+            - givenName
+            - currency
+            - gross
+            - totalDeductions
+            - net
+            - employerCharges
+            properties:
+              staffId:
+                type: string
+                format: uuid
+              staffNumber:
+                type:
+                - string
+                - 'null'
+              familyName:
+                type:
+                - string
+                - 'null'
+              givenName:
+                type:
+                - string
+                - 'null'
+              currency:
+                type: string
+              gross:
+                type: string
+                description: Decimal string.
+              totalDeductions:
+                type: string
+                description: Decimal string.
+              net:
+                type: string
+                description: Decimal string.
+              employerCharges:
+                type: string
+                description: Decimal string.
+        leftOut:
+          $ref: '#/components/schemas/PayLeftOut'
+    PayLeftOut:
+      type: object
+      required:
+      - people
+      - advancesNotPaidOut
+      properties:
+        people:
+          type: array
+          maxItems: 200
+          description: Staff in post whom this run does not pay.
+          items:
+            type: object
+            properties:
+              staffId:
+                type: string
+                format: uuid
+              staffNumber:
+                type:
+                - string
+                - 'null'
+              givenName:
+                type:
+                - string
+                - 'null'
+              familyName:
+                type:
+                - string
+                - 'null'
+              status:
+                type: string
+              gradeCode:
+                type:
+                - string
+                - 'null'
+                description: The approved grade, which pays nobody without a contract.
+              gradeAmount:
+                type:
+                - string
+                - 'null'
+                description: Decimal string.
+        advancesNotPaidOut:
+          type: integer
 x-permissions:
   vocabulary:
   - m24:attendance_capture
@@ -10198,6 +10923,9 @@ x-permissions:
   - m24:staff_manage
   - m24:staff_private_read
   - m24:staff_read
+  - m24:stand_in_leave
+  - m24:stand_in_staff_changes
+  - m24:statistics_read
   - m24:visitor_block
   - m24:visitor_issue
   - m24:visitor_read

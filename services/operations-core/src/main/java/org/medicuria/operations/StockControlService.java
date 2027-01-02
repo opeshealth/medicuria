@@ -386,7 +386,10 @@ public final class StockControlService {
    this(lot,fromBin,toBin,quantity,referenceCode,commandId,null);
   }
  }
- public record ReceiveTransferRequest(UUID commandId,String note){}
+ /** quantity: what arrived; null = all of it. Less than was sent needs a note, and the rest stands again in the place it left. */
+ public record ReceiveTransferRequest(UUID commandId,String note,Long quantity){
+  public ReceiveTransferRequest(UUID commandId,String note){this(commandId,note,null);}
+ }
  /** Atomic bin-to-bin move of available stock of one lot: two ledger rows, both balances versioned, exactly-once per command.
   *  With twoStep, dispatch writes only the TRANSFER_OUT leg and the transfer stays IN_TRANSIT (stock is
   *  shown in transit, in neither bin) until receiveTransfer writes the TRANSFER_IN leg at the destination. */
@@ -450,6 +453,13 @@ public final class StockControlService {
  }
  /** Second step of a two-step transfer: the receiving store accepts; stock lands in the destination bin. */
  public Map<String,Object> receiveTransfer(OperationWorkflow.Actor actor,UUID transferId,ReceiveTransferRequest req){
+  if(req!=null&&req.quantity()!=null&&req.quantity()<1)throw new WorkflowViolation("invalid_stock_transfer");
+  return endTransfer(actor,transferId,req,false);
+ }
+ /** Goods on their way go back whole to the place they left, with the reason. */
+ public Map<String,Object> returnTransfer(OperationWorkflow.Actor actor,UUID transferId,ReceiveTransferRequest req){return endTransfer(actor,transferId,req,true);}
+ /** Ends a transfer on its way: what arrived enters the place it was sent to, the rest the place it left (V1952: together exactly what was sent). */
+ private Map<String,Object> endTransfer(OperationWorkflow.Actor actor,UUID transferId,ReceiveTransferRequest req,boolean sentBack){
   if(transferId==null||req==null||req.commandId()==null)throw new WorkflowViolation("invalid_stock_transfer");
   boolean ok=actor.permissions()!=null&&(actor.permissions().contains("m22:transfer")||actor.permissions().contains("m22:receive"));
   if(!ok)throw new WorkflowViolation("permission_denied");
@@ -457,17 +467,29 @@ public final class StockControlService {
   if(note!=null&&note.length()>500)throw new WorkflowViolation("invalid_stock_transfer");
   return store.scoped(actor,()->{
    requireNotFrozen(jdbc,actor);
-   var rows=jdbc.queryForList("SELECT item_id,lot_code,from_bin,to_bin,quantity,reference_code,state,received_by,command_id "
+   var rows=jdbc.queryForList("SELECT item_id,lot_code,from_bin,to_bin,quantity,received_quantity,reference_code,state,received_by,command_id "
     +"FROM medicuria_operations.stock_transfers WHERE transfer_id=? FOR UPDATE",transferId);
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    var t=rows.getFirst();
-   if("RECEIVED".equals(t.get("state"))){
-    if(actor.actor().equals(t.get("received_by")))return transferView(transferId);
+   long sent=num(t.get("quantity")),qty=sentBack?0:req.quantity()==null?sent:req.quantity();
+   if(!"IN_TRANSIT".equals(t.get("state"))){
+    if(actor.actor().equals(t.get("received_by"))&&qty==(t.get("received_quantity")==null?sent:num(t.get("received_quantity"))))return transferView(transferId);
     throw new WorkflowViolation("transfer_already_received");
    }
-   if(!"IN_TRANSIT".equals(t.get("state")))throw new WorkflowViolation("invalid_stock_transfer");
-   UUID itemId=(UUID)t.get("item_id");String lot=(String)t.get("lot_code"),to=(String)t.get("to_bin"),ref=(String)t.get("reference_code");
-   long qty=num(t.get("quantity"));
+   if(qty>sent)throw new WorkflowViolation("transfer_more_than_sent");
+   if(qty<sent&&(note==null||note.length()<5))throw new WorkflowViolation("short_reason_required");
+   UUID itemId=(UUID)t.get("item_id");String lot=(String)t.get("lot_code"),ref=(String)t.get("reference_code");
+   if(qty>0)arrives(actor,transferId,itemId,lot,(String)t.get("to_bin"),qty,ref,req.commandId()+":IN");
+   if(qty<sent)arrives(actor,transferId,itemId,lot,(String)t.get("from_bin"),sent-qty,ref,req.commandId()+":BACK");
+   if(jdbc.update("UPDATE medicuria_operations.stock_transfers SET state=?,received_by=?,received_at=clock_timestamp(),received_quantity=?,receive_note=? "
+    +"WHERE transfer_id=? AND state='IN_TRANSIT'",sentBack?"RETURNED":"RECEIVED",actor.actor(),qty,note,transferId)!=1)
+    throw new WorkflowViolation("transfer_already_received");
+   audit(actor,itemId,sentBack?"STOCK_TRANSFER_SENT_BACK":"STOCK_TRANSFER_RECEIVED",req.commandId(),"transfer-receive|"+transferId+"|"+qty+"/"+sent+(note==null?"":"|"+note));
+   return transferView(transferId);
+  });
+ }
+ /** One leg of a transfer that comes in at a place. */
+ private void arrives(OperationWorkflow.Actor actor,UUID transferId,UUID itemId,String lot,String to,long qty,String ref,String command){
    jdbc.update("INSERT INTO medicuria_operations.stock_balances (cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "
     +"VALUES (?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",
     actor.cell(),actor.facility(),itemId,lot,to);
@@ -480,19 +502,13 @@ public final class StockControlService {
    jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,"
     +"quantity,actor_id,command_id,reference_code,transfer_id,direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),actor.cell(),actor.facility(),itemId,lot,to,"TRANSFER_IN",qty,actor.actor(),
-    UUID.nameUUIDFromBytes((req.commandId()+":IN").getBytes(StandardCharsets.UTF_8)),ref,transferId,"INCREASE");
-   if(jdbc.update("UPDATE medicuria_operations.stock_transfers SET state='RECEIVED',received_by=?,received_at=clock_timestamp() "
-    +"WHERE transfer_id=? AND state='IN_TRANSIT'",actor.actor(),transferId)!=1)
-    throw new WorkflowViolation("transfer_already_received");
-   audit(actor,itemId,"STOCK_TRANSFER_RECEIVED",req.commandId(),"transfer-receive|"+transferId+(note==null?"":"|"+note));
-   return transferView(transferId);
-  });
+    UUID.nameUUIDFromBytes(command.getBytes(StandardCharsets.UTF_8)),ref,transferId,"INCREASE");
  }
  /** One transfer with the present balances of the bin it left and the bin it goes to. */
  private Map<String,Object> transferView(UUID id){
   var t=jdbc.queryForMap("SELECT transfer_id::text AS \"transferId\",item_id::text AS \"itemId\",lot_code AS lot,"
    +"from_bin AS \"fromBin\",to_bin AS \"toBin\",quantity,reference_code AS \"referenceCode\",transferred_at::text AS \"transferredAt\","
-   +"state,dispatched_by::text AS \"dispatchedBy\",dispatched_at::text AS \"dispatchedAt\",received_by::text AS \"receivedBy\",received_at::text AS \"receivedAt\" "
+   +"state,dispatched_by::text AS \"dispatchedBy\",dispatched_at::text AS \"dispatchedAt\",received_by::text AS \"receivedBy\",received_at::text AS \"receivedAt\",received_quantity AS \"receivedQuantity\",receive_note AS \"receiveNote\" "
    +"FROM medicuria_operations.stock_transfers WHERE transfer_id=?",id);
   Map<String,Object> out=new LinkedHashMap<>(t);
   out.put("balances",jdbc.queryForList("SELECT bin_code AS bin,on_hand AS \"onHand\",reserved,held,on_hand-reserved-held AS available,version "+
@@ -578,7 +594,7 @@ public final class StockControlService {
   Integer minutesOut=req.minutesOut();
   if(minutesOut!=null&&(minutesOut<0||minutesOut>100000))throw new WorkflowViolation("invalid_stock_custody");
   return store.scoped(actor,()->{
-   var mv=jdbc.queryForList("SELECT movement,item_id,reference_code FROM medicuria_operations.stock_movements WHERE movement_id=?",movementId);
+   var mv=jdbc.queryForList("SELECT movement,item_id,reference_code,quantity FROM medicuria_operations.stock_movements WHERE movement_id=?",movementId);
    if(mv.size()!=1)throw new WorkflowViolation("not_found");
    String kind=String.valueOf(mv.getFirst().get("movement"));
    if(!"ISSUE".equals(kind)&&!"RETURN".equals(kind))throw new WorkflowViolation("custody_movement_denied");
@@ -607,6 +623,9 @@ public final class StockControlService {
     +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),actor.cell(),actor.facility(),movementId,item,kind,mv.getFirst().get("reference_code"),unit,cond,note,
     actor.actor(),req.commandId(),hash,costCentre,coolBox,minutesOut);
+   // What a voucher gave a department is in its book; what came back no longer is.
+   if("ISSUE".equals(kind))DepartmentStockService.issuedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
+   else DepartmentStockService.returnedItem(jdbc,actor,unit,item,((Number)mv.getFirst().get("quantity")).longValue(),String.valueOf(mv.getFirst().get("reference_code")));
    audit(actor,item,"STOCK_CUSTODY_RECORDED",req.commandId(),"custody|"+hash);
    return custodyView(movementId);
   });

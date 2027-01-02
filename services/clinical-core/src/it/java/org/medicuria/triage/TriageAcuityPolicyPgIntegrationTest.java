@@ -68,7 +68,7 @@ final class TriageAcuityPolicyPgIntegrationTest {
   var p=s.propose(maker,cmd,proposal(600),now);assertFalse(p.replayed());
   assertTrue(s.propose(maker,cmd,proposal(600),now).replayed(),"idempotent by command id");
   refused("command_id_reused",()->s.propose(maker,cmd,new TriageAcuityPolicyJdbc.Proposal("another source",proposal(1).labels()),now));
-  assertTrue(s.active(maker).isEmpty(),"PROPOSED is never enforced");
+  assertTrue(s.active(maker).orElseThrow().standard(),"PROPOSED is never enforced: the standard levels stay");
   refused("proposal_pending",()->s.propose(maker,UUID.randomUUID(),proposal(null),now));
   refused("maker_checker",()->s.activate(maker,p.id(),"self",now));
   var noCap=who(fac,Set.of("triage:policy_propose"));
@@ -92,7 +92,7 @@ final class TriageAcuityPolicyPgIntegrationTest {
   refused("maker_checker",()->s.reject(maker,p3.id(),"no",now));
   s.reject(checker,p3.id(),"not clinically sourced",now);
   // facility isolation: the other facility sees no policy and cannot activate this one
-  var other=who(fac2,GOV);assertTrue(s.active(other).isEmpty());
+  var other=who(fac2,GOV);assertTrue(s.active(other).orElseThrow().standard());
   refused("not_found",()->s.activate(other,p2.id(),"x",now));
   // database immutability (as the owner, bypassing RLS, the triggers still hold)
   try(Connection c=admin()){
@@ -109,6 +109,21 @@ final class TriageAcuityPolicyPgIntegrationTest {
  }
 
  /** Rule triage.priority_policy_second_person (V1542): on until the hospital chooses; off, one person proposes and decides, and the row and the audit say so. */
+ /** V1670: until a list is confirmed the published five levels answer, marked as standard; the hospital can switch them off, and a confirmed list replaces them. */
+ @Test void theStandardLevelsAnswerMarkedAsSuchUntilTheHospitalConfirmsItsOwn()throws Exception{
+  ready();fixtures();var maker=who(fac,GOV);var checker=who(fac,GOV);var s=store();
+  var shipped=s.active(maker).orElseThrow();assertTrue(shipped.standard());
+  assertEquals(List.of("P1","P2","P3","P4","P5"),shipped.labels().stream().map(TriageAcuityPolicy.Label::code).toList());
+  assertEquals(Arrays.asList(null,900,1800,3600,7200),shipped.labels().stream().map(TriageAcuityPolicy.Label::reassessAfterSeconds).toList());
+  assertTrue(shipped.reassessmentDueAt("P1",now).isEmpty(),"level 1 is never left alone: no time");
+  assertEquals(0L,count("SELECT count(*) FROM triage_acuity_policy_versions WHERE tenant_id=?",tenant),"nobody appears to have approved them");
+  onePersonAllowed(fac,"triage.standard_levels_until_confirmed");
+  assertTrue(s.active(maker).isEmpty(),"switched off: nothing until a list is confirmed");
+  assertTrue(s.active(who(fac2,GOV)).orElseThrow().standard(),"the other facility keeps its own choice");
+  var p=s.propose(maker,UUID.randomUUID(),proposal(600),now);s.activate(checker,p.id(),"ok",now);
+  assertFalse(s.active(maker).orElseThrow().standard());assertEquals(p.id(),s.active(maker).orElseThrow().policyId());
+ }
+
  @Test void onePersonMayDecideThePrioritiesOnlyWhenTheHospitalAllowsIt()throws Exception{
   ready();fixtures();var me=who(fac,GOV);var s=store();
   var p=s.propose(me,UUID.randomUUID(),proposal(600),now);
@@ -151,6 +166,9 @@ final class TriageAcuityPolicyPgIntegrationTest {
   var clin2=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CLIN,Set.of(patient));
   java.util.function.Function<Integer,TriageCommand> cmd2=rev->new TriageCommand(UUID.randomUUID(),clin2.actorId(),Instant.now().plusSeconds(5),rev,"Reviewed rationale");
   java.util.function.Supplier<TrustedClinicalAccessEvidence> proof2=()->{Instant n=Instant.now();return new TrustedClinicalAccessEvidence(tenant,fac,clin2.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,clin2.capabilities());};
+  // A label that is none of the standard levels is refused; with the standard levels off, every priority is.
+  assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")));
+  onePersonAllowed(fac,"triage.standard_levels_until_confirmed");onePersonAllowed(fac2,"triage.standard_levels_until_confirmed");
   var noPolicy=assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")));
   assertTrue(noPolicy.getMessage().contains("no active acuity policy"),"fail closed with no ACTIVE policy");
   var p=s.propose(maker,UUID.randomUUID(),proposal(1),now);s.activate(checker,p.id(),"ok",now);
@@ -198,14 +216,14 @@ final class TriageAcuityPolicyPgIntegrationTest {
   String id=java.util.regex.Pattern.compile("\"policyId\":\"([^\"]+)\"").matcher(r.body()).results().findFirst().orElseThrow().group(1);
   assertEquals(200,call(base,"POST","/api/v1/triage/acuity-policy",tok("MAKER"),body).statusCode(),"replay");
   assertEquals(422,call(base,"POST","/api/v1/triage/acuity-policy",tok("MAKER"),body.replace(cmd,UUID.randomUUID().toString()).replace("\"rank\":2","\"rank\":1")).statusCode(),"duplicate rank refused");
-  assertTrue(call(base,"GET","/api/v1/triage/acuity-policy",tok("READER"),null).body().contains("\"active\":null"));
+  assertTrue(call(base,"GET","/api/v1/triage/acuity-policy",tok("READER"),null).body().contains("\"standard\":true,\"sourceRef\":"),"a proposal changes nothing: the standard levels are named as such");
   assertEquals(409,call(base,"POST","/api/v1/triage/acuity-policy/"+id+"/activate",tok("MAKER"),"{}").statusCode(),"maker cannot self-approve");
   assertEquals(400,call(base,"POST","/api/v1/triage/acuity-policy/"+id+"/activate",tok("CHECKER"),"{\"tenantId\":\""+UUID.randomUUID()+"\"}").statusCode(),"forged scope field refused");
   var h=HttpRequest.newBuilder(base.resolve("/api/v1/triage/acuity-policy")).header("Authorization","Bearer "+tok("READER")).header("X-Facility-Id",fac2.toString()).GET().build();
   assertEquals(400,client.send(h,HttpResponse.BodyHandlers.ofString()).statusCode(),"forged scope header refused");
   assertEquals(200,call(base,"POST","/api/v1/triage/acuity-policy/"+id+"/activate",tok("CHECKER"),"{\"note\":\"reviewed\"}").statusCode());
   var g=call(base,"GET","/api/v1/triage/acuity-policy",tok("READER"),null);assertEquals(200,g.statusCode());
-  assertTrue(g.body().contains("\"code\":\"SYN-A\"")&&g.body().contains("\"labelFr\":\"Synthetique A\"")&&g.body().contains("\"reassessAfterSeconds\":900")&&g.body().contains("\"versions\":[]"),g.body());
+  assertTrue(g.body().contains("\"code\":\"SYN-A\"")&&g.body().contains("\"labelFr\":\"Synthetique A\"")&&g.body().contains("\"reassessAfterSeconds\":900")&&g.body().contains("\"versions\":[]")&&!g.body().contains("\"standard\""),g.body());
   assertEquals(403,call(base,"GET","/api/v1/triage/acuity-policy",tok("NOBODY"),null).statusCode());
   assertEquals(409,call(base,"POST","/api/v1/triage/acuity-policy/"+id+"/reject",tok("CHECKER"),"{\"note\":\"late\"}").statusCode(),"already decided");
   assertEquals(404,call(base,"POST","/api/v1/triage/acuity-policy/"+UUID.randomUUID()+"/reject",tok("CHECKER"),"{\"note\":\"x\"}").statusCode());

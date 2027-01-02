@@ -42,12 +42,12 @@ test("no page says a second person is always needed where the hospital decides",
  assert.doesNotMatch(words,/and have a second person confirm the same check/);
 });
 test("arrival ways, rules by one person and dose details: the database, the register and the undo files agree",()=>{
- const M="services/clinical-core/db/migration/",sql=v=>read(M+v),ways=sql("V1570__m03_arrival_ways_of_the_hospital.sql"),one=sql("V1571__m04_m10_ward_rules_by_one_person_are_settings.sql"),later=sql("V1610__m09_unknown_dose_details_and_two_protected_rules.sql"),dose=sql("V1572__m09_dose_details_not_given.sql");
+ const M="services/clinical-core/db/migration/",sql=v=>read(M+v),ways=sql("V1570__m03_arrival_ways_of_the_hospital.sql"),one=sql("V1571__m04_m10_ward_rules_by_one_person_are_settings.sql"),later=sql("V1610__m09_unknown_dose_details_and_two_protected_rules.sql"),checked=sql("V1660__m10_who_checks_a_nursing_task_is_a_setting.sql"),dose=sql("V1572__m09_dose_details_not_given.sql");
  assert.match(ways,/arrival_mode/);
  const rules=JSON.parse(read("registers/facility-settings.d/ward-rules-by-one-person.json"));
- for(const r of rules){const key=r.key.replace("workflowRules.","");assert.ok((key.startsWith("medication.")?later:one).includes("'"+key+"'"),key);assert.equal(r.default,true);assert.equal(r.web.write.fixed.key,key);
+ for(const r of rules){const key=r.key.replace("workflowRules.","");assert.ok((key.startsWith("medication.")?later:key==="nursing.task_verification_second_person"?checked:one).includes("'"+key+"'"),key);assert.equal(r.default,true);assert.equal(r.web.write.fixed.key,key);
   assert.ok(read("services/clinical-core/src/main/java/org/medicuria/workflowrules/WorkflowRule.java").includes('"'+key+'"'),key);}
- assert.equal(rules.length,5);assert.match(one,/single_person_allowed/);
+ assert.equal(rules.length,6);assert.match(one,/single_person_allowed/);
  assert.match(dose,/medication\.dose_batch_and_expiry/);
  // The older file touches no witness. In V1610 a dose with a witness, and fewer witnesses in the policy, always take another person.
  assert.match(later,/medication_admin_policy_loosens/);

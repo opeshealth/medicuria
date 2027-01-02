@@ -144,7 +144,7 @@ Start-up steps run once and end: `secrets-init`, `db-init`, `identity-init`, `st
 |---|---|---|
 | Door | Ends HTTPS. The published port answers for the web address only; service names work inside the private network only | [tls-edge.mjs](../../deploy/synthetic/e2e/tls-edge.mjs) |
 | Web app | Next.js pages, session, and one gate for each service with a list of allowed addresses | [apps/web](../../apps/web), [interface rules](../spec/03-ui.md) |
-| Staff phone app | Calls `/api/mobile/v1/<service>/...`; the web app swaps the phone's token for one of that service. Offline entries go to `/api/v1/offline` | [workforce-mobile](../../apps/workforce-mobile/MEDICURIA.md), [mobile-gateway.mjs](../../apps/web/lib/mobile-gateway.mjs) |
+| Staff phone app | Calls `/api/mobile/v1/<service>/...`; the web app swaps the phone's token for one of that service. Offline entries go to `/api/v1/offline` | [workforce-mobile](../../apps/workforce-mobile/README.md), [mobile-gateway.mjs](../../apps/web/lib/mobile-gateway.mjs) |
 | Patient phone app | Calls `/api/v1/portal` through the door, without the web app | [patient-mobile](../../apps/patient-mobile/README.md) |
 | Sign-in | `staff-signin` checks the person; `oidc-issuer` signs a token for 15 minutes; the web app swaps it for one token per service | [sign-in and rights](../handover/LEARN-THE-CODE.md#3-sign-in-and-rights) |
 | Services | Spring Boot on Java 25. A few parts are not there yet | [services](../spec/01-architecture.md#2-services) |
@@ -288,6 +288,8 @@ A program that **stops** is started again by docker. One that runs but **no long
 | platform | cell-lifecycle-core, reliability-core, offline-sync-core, integration-management-core |
 
 **No merge has started.** Reasons and order: [the decision record](decisions/ADR-backend-shape-2026-12-13.md). What it means for you now:
+
+- Since 2 January 2027 the aim is one software in two forms, chosen at installation: **Simple** (few programs, one database) and **Enterprise** (separate, as today). Not started: [the decision](decisions/ADR-simple-and-enterprise-2027-01-02.md).
 
 - Do not add a service. Put new code in the module that owns the subject.
 - Use another module only through its `api` package, its contract or an event. Never touch its tables. `python tools/check_module_boundaries.py` checks this; the list of old exceptions may only get shorter.

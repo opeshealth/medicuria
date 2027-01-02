@@ -72,6 +72,8 @@ function browser({mode,secret=SECRET}={}){
    if(name.endsWith("synthetic-preview/oidc.mjs"))return {syntheticInProcessEnabled:()=>false};
    if(name.endsWith("return-page.mjs"))return returnPage;
    if(name.endsWith("person-mark.mjs"))return {personMark};
+   if(name.endsWith("resting-session.mjs"))return {keepResting:()=>{},restSeconds:()=>43200};
+   if(name.endsWith("resume-session"))return {resumeSession:async()=>({state:"ended"})};
    if(name.endsWith("screen-lock-cookies"))return {clearScreenLock:()=>{}};
    if(name.endsWith("check-in/return.mjs"))return {CHECKIN_RETURN_COOKIE:"checkin",checkInPath:()=>null};
    return {};

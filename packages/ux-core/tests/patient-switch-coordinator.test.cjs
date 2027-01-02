@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {PatientSwitchCoordinator}=require('../dist');
+const {PatientSwitchCoordinator}=require('./from-source.cjs');
 const a='patient__demo_001',b='patient__demo_002';
 test('cache clear precedes backend verification, no authorization from UI alone',async()=>{
  const events=[];const s=new PatientSwitchCoordinator({clearSensitivePatientState:async()=>{events.push('clear');},authorizePatient:async()=>{events.push('backend');return true;}});

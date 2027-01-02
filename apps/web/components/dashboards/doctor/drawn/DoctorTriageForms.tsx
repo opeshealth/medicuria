@@ -21,6 +21,7 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {Check,ClipboardPlus,Save} from "lucide-react";
+import {serverMessage} from "../../../../lib/clinical/server-message";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {buildObservations} from "../../../../lib/triage-vitals.mjs";
@@ -28,6 +29,7 @@ import {commandLedger,observationSteps,sendTriageSteps} from "../../../../lib/tr
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
+import {StandardValuesNote} from "../../../triage/StandardValuesNote";
 import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
 import {MODE_WORDS,useEdSettings,word} from "../../triage/emergency/ed-events";
 import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
@@ -85,14 +87,15 @@ async function runSteps(target:TriageTarget,screen:string,steps:{action:string;e
 
 type AcuityLabel={code:string;labelEn:string;labelFr:string};
 function useAcuityLabels(){
- const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
+ const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined),[standard,setStandard]=useState(false);
  useEffect(()=>{let live=true;void (async()=>{
   try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
-   const v=r.status===200?await r.json() as {active?:{labels?:AcuityLabel[]}|null}:null;
+   const v=r.status===200?await r.json() as {active?:{standard?:boolean;labels?:AcuityLabel[]}|null}:null;
+   if(live)setStandard(v?.active?.standard===true);
    if(live)setLabels(v?.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{if(live)setLabels(null);}
  })();return()=>{live=false;};},[]);
- return labels;
+ return {labels,standard};
 }
 
 /* ---------- Emergency intake ---------- */
@@ -125,24 +128,28 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
     if(intent.current.key!==who)intent.current={key:who,caseId:uuidV4(),commandId:uuidV4(),patientId:who,revision:0};
     const r=await fetch("/api/clinical/triage/intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
      body:JSON.stringify({patientId:who,caseId:intent.current.caseId,commandId:intent.current.commandId})});
-    let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
+    let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown;code?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
+    if(v?.code==="patient_deceased"){setError(serverMessage("patient_deceased",lang));return;}
     if(r.status!==200||!v||typeof v.patientId!=="string"||typeof v.caseId!=="string"){setError(r.status===401||r.status===403||r.status===404?t.intakeDenied:t.intakeFailed);return;}
     patientId=v.patientId;caseId=v.caseId;revision=typeof v.revision==="number"?v.revision:0;replay=v.replay===true;
    }else{
     const key=who+"|"+way;
     intent.current??={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
     if(intent.current.key!==key)intent.current={key,caseId:"",commandId:uuidV4(),patientId:"",revision:0};
-    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:way,birthInformation:"UNKNOWN",language:lang};
+    const body:Record<string,unknown>={commandId:intent.current.commandId,arrivalMode:way,birthInformation:"UNKNOWN"}; // no language: this form does not ask the patient's, and the language of the screen is not theirs
     if(who)body.legalName=who;
     const r=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
     let v:{patientId?:unknown;caseId?:unknown;revision?:unknown;replay?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
     if(r.status!==200||!v||typeof v.patientId!=="string"||typeof v.caseId!=="string"||typeof v.revision!=="number"){setError(r.status===401||r.status===403||r.status===404?t.intakeDenied:t.intakeFailed);return;}
     patientId=v.patientId;caseId=v.caseId;revision=v.revision;replay=v.replay===true;
-    intent.current={key,caseId,commandId:uuidV4(),patientId,revision};
    }
    setDone(replay?t.alreadyRegistered:t.registered);
+   // Recorded: the form is emptied, because a second press would register the same person as another patient.
+   intent.current=null;setRef("");
    if(text&&revision>0){
     const result=await runSteps({patientId,caseId,revision},"M03-S02",[{action:"ARRIVAL_REASON",extra:{text}}],ledger,postFor);
+    // Words that were not saved stay in the boxes, so nobody has to remember them for the triage assessment.
+    if(result.kind==="done"){setComplaint("");setDanger("");}
     setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+(result.kind==="unreachable"?t.complaintLost:t.complaintFailed));
    }
   }catch{setError(t.intakeFailed);}
@@ -170,7 +177,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const [f,setF]=useState(blankForm);
  const [bp,setBp]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
- const labels=useAcuityLabels();
+ const {labels,standard}=useAcuityLabels();
  const {ledger,postFor}=useTriagePost();
  const set=(k:keyof typeof f)=>(e:{target:{value:string}})=>setF(s=>({...s,[k]:e.target.value}));
  const submit=async()=>{
@@ -218,6 +225,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
    <Field id="ta-acuity" label={t.acuity}><select id="ta-acuity" className={cx.in} disabled aria-describedby="ta-acuity-why">
     {labels===null?<option>{t.noPolicy}</option>:labels===undefined?<option>—</option>:labels.map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select>
     <small id="ta-acuity-why">{t.acuityWhy}</small></Field>
+   <div className={cx.full}><StandardValuesNote show={standard} lang={lang}/></div>
    <div className={cx.full}><Field id="ta-notes" label={t.notes}><textarea id="ta-notes" className={cx.in} maxLength={500} value={f.redFlags} onChange={set("redFlags")}/></Field></div>
   </div>
   {error&&<p role="alert">{error}</p>}{done&&<p role="status">{done}</p>}
@@ -258,7 +266,7 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
  const [row,setRow]=useState<TriageRow|null>(null);
  const [changed,setChanged]=useState(""),[temp,setTemp]=useState(""),[bp,setBp]=useState(""),[pulse,setPulse]=useState(""),[acuity,setAcuity]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
- const labels=useAcuityLabels();
+ const {labels,standard}=useAcuityLabels();
  const {ledger,postFor}=useTriagePost();
  const submit=async()=>{
   if(busy)return;
@@ -295,6 +303,7 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
    <Field id="tr-acuity" label={t.newAcuity}><select id="tr-acuity" className={cx.in} value={acuity} onChange={e=>setAcuity(e.target.value)} disabled={labels===null||labels===undefined}>
     <option value="">{labels===null?t.noPolicy:"—"}</option>{(labels??[]).map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select>
     <small>{t.reassessHint}</small></Field>
+   <div className={cx.full}><StandardValuesNote show={standard} lang={lang}/></div>
   </div>
   {error&&<p role="alert">{error}</p>}{done&&<p role="status">{done}</p>}
   <div className={cx.formActs}><Btn primary icon={Save} type="submit" busy={busy}>{t.saveReassessment}</Btn></div>

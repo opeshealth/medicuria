@@ -44,7 +44,7 @@ a.lhKpiLink:hover{filter:brightness(.95)}
 /* The drawn trend place (left 142, top 52, 12 px bold): no read gives the earlier figure, so it shows a dash. */
 .lhTrend{display:none;font-style:normal;font-size:12px;font-weight:700;color:var(--muted);line-height:normal}
 .lhInfo{background:var(--selected-bg);color:var(--link)}.lhOk{background:var(--success-bg);color:var(--success)}
-.lhViolet{background:var(--violet-bg);color:var(--violet)}.lhWarn{background:var(--warning-bg);color:var(--orange)}
+.lhViolet{background:var(--violet-bg);color:var(--violet)}.lhWarn{background:var(--warning-bg);color:var(--warning)}
 
 /* Quick Actions */
 .lhQuick>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:10px}
@@ -67,7 +67,7 @@ a.lhKpiLink:hover{filter:brightness(.95)}
 .lhChips [data-tone="URGENT"] .lhDot{color:var(--danger)}.lhChips [data-tone="STAT"] .lhDot{color:var(--danger)}
 .lhScroll{overflow:auto;min-width:0}
 .lhTable{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;min-width:560px}
-.lhTable th{text-align:left;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--surface-subtle);height:26px;padding:0 6px}
+.lhTable th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);background:var(--surface-subtle);height:26px;padding:0 6px}
 .lhTable td{font-variant-numeric:normal;padding:0 6px;border-top:1px solid var(--neutral-bg);height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* .rows .chip: the next-step button fills its cell. */
 .lhHome .lhTable td .lhNext{padding:0;width:100%;justify-content:center}
@@ -79,9 +79,9 @@ button.lhPerson[aria-pressed="true"] .lhWho{color:var(--link)}
 .lhTable td.lhWrap{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-top:3px;padding-bottom:3px;line-height:1.25}
 /* The drawn clock column: HH:MM in full, never "22:…". */
 .lhTable td.lhTime{overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums}
-.lhWho small{display:block;color:var(--muted);font-weight:400;font-size:10.5px}
+.lhWho small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 /* .av */
-.lhAv{width:28px;height:28px;border-radius:50%;background:var(--selected-bg);color:var(--link);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}
+.lhAv{width:28px;height:28px;border-radius:50%;background:var(--selected-bg);color:var(--link);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
 /* .pill and its colours */
 .lhPill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--neutral-bg);color:var(--neutral-fg)}
 .lhPill[data-tone="URGENT"],.lhPill[data-tone="ASAP"],.lhPill[data-tone="bad"]{background:var(--danger-bg);color:var(--danger)}
@@ -114,8 +114,8 @@ button.lhPerson[aria-pressed="true"] .lhWho{color:var(--link)}
 .lhAlert{display:flex;align-items:center;gap:10px;width:100%;height:38px;color:var(--text);text-decoration:none}
 a.lhAlert:hover{filter:brightness(.95)}
 .lhAlert>span:nth-child(2){flex:1;font-size:12px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lhAlert>span:nth-child(2) small{display:block;font-weight:400;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.lhAlertTime{flex:none;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lhAlert>span:nth-child(2) small{display:block;font-weight:400;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.lhAlertTime{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .lhAlert .lhOrange{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--surface)}
 .lhAlert .lhOrange svg{width:17px;height:17px}
 .lhRed,.lhBlue,.lhAmber{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--surface)}
@@ -131,7 +131,7 @@ a.lhAlert:hover{filter:brightness(.95)}
 
 /* Equipment status: the drawn six lines (38 px each): icon, name, dot, pill; each opens the machine log. */
 .lhMachines{margin:10px 0 0}
-.lhHome .lhMachine{display:flex;align-items:center;gap:7px;width:100%;height:38px;font-size:11.5px;line-height:normal}
+.lhHome .lhMachine{display:flex;align-items:center;gap:7px;width:100%;height:38px;font-size:12px;line-height:normal}
 .lhHome .lhMachine:hover{filter:brightness(.95)}
 .lhMachine>svg{width:22px;height:22px;flex:none;color:var(--link)}
 .lhMachine>span:nth-child(2){flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}

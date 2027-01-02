@@ -57,6 +57,8 @@ jobs:
           MEDICURIA_M35_TEST_ADMIN_USER: postgres
           MEDICURIA_M35_TEST_ADMIN_PASSWORD: m35-admin-ci
         run: mvn -B -ntp -Dtest=IntegrationPgTest test
+      - name: Fail on silently skipped PostgreSQL classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/integration-management-core/target/surefire-reports --required tools/pg_required/integration-management-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Release denied until external credential and delivery providers
         if: always()
         run: echo 'Synthetic KYB/message proof only. No real secrets issued or network replay dispatched.'

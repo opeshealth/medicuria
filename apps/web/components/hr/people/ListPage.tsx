@@ -68,7 +68,8 @@ function Inner({listKey}:{listKey:string}){
  // Records per month they were entered, oldest first; a record without a date is not counted.
  const months=[...new Set(data.rows.map(r=>r.createdAt.slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().slice(-6).map((m):[string,number]=>[`${m.slice(5)}/${m.slice(0,4)}`,data.rows.filter(r=>r.createdAt.startsWith(m)).length]);
  const printRows=()=>p.openPreview({name:pick(c.title,lang),no:c.key.toUpperCase(),title:pick(c.title,lang).toUpperCase(),body:
-  <table><thead><tr>{header.slice(0,-1).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{view.map(r=><tr key={r.id}><td>{r.ref}</td><td>{r.staffName??"—"}</td>{cols.map(f=><td key={f.k}>{cellValue(f,r.f[f.k],lang,org)}</td>)}<td>{statusLabel(c,r.status,lang)}</td></tr>)}</tbody></table>});
+  <><table><thead><tr>{header.slice(0,-1).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{view.map(r=><tr key={r.id}><td>{r.ref}</td><td>{r.staffName??"—"}</td>{cols.map(f=><td key={f.k}>{cellValue(f,r.f[f.k],lang,org)}</td>)}<td>{statusLabel(c,r.status,lang)}</td></tr>)}</tbody></table>
+  <p>{data.capped?t(`This list is not complete: ${view.length} printed, from the first ${data.rows.length} of ${data.total}.`,`Cette liste n’est pas complète : ${view.length} imprimés, parmi les ${data.rows.length} premiers sur ${data.total}.`):t(`Total: ${view.length}`,`Total : ${view.length}`)}</p></>});
  const exportRows=()=>exportCsv(c.key,[header.slice(0,-1),...view.map(r=>[r.ref,r.staffName??"",...cols.map(f=>cellValue(f,r.f[f.k],lang,org)),statusLabel(c,r.status,lang)])]);
  return <>
   {area&&<Crumb><a className="lnk" href={HR_PATH.area(area.id)}>{pick(area.title,lang)}</a> / {pick(c.title,lang)}</Crumb>}

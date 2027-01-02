@@ -1831,6 +1831,81 @@
             }
           }
         ]
+      },
+      "post": {
+        "operationId": "listUnidentifiedEmergencyPatients",
+        "summary": "Put emergency patients without a name, who have no recorded reason, on the list of identities to complete.",
+        "description": "For people registered by an emergency intake of the caller's facility before the intake recorded the reason itself. Each gets the reason UNIDENTIFIED with an event and an outbox row of its own, in the name of the caller. At most 200 at a time; asked again, only those still without a reason are taken. Needs patient:register.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many people were added, and whether others still wait for a next request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "recorded",
+                    "more"
+                  ],
+                  "properties": {
+                    "recorded": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request"
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/clinical/patients/identity-proof-settings": {

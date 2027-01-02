@@ -129,7 +129,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
       ClinicalResponse.send(x,200,payload,requestId);
     }catch(SecurityException ex){reply(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reply(x,400,"invalid_request",requestId);}
-     catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
+     catch(RuntimeException ex){org.medicuria.http.FailureLog.logFailure(ex);reply(x,503,"service_unavailable",requestId);}
   }
   /** The handoff member is written as the answer to a signature writes it (TriageCommandHttpHandler); ticketState is null unless the patient is queued. */
   static String handoff(Handoff h){

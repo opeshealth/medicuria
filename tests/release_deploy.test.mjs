@@ -53,6 +53,8 @@ case "$all" in
  *"FROM bed_assignments"*) echo "$BED"; exit 0 ;; *pg_stat_activity*) echo "\${RELAY:-1}"; exit 0 ;; *portal-dispatcher.sh*) note "portal relay login"; exit 0 ;;
  *query_to_xml*) echo "one public.a \${ROWS:-3}"; if grep -q identity "$F/calls"; then echo "one public.b \${ROWS_AFTER:-3}"; else echo "one public.b 3"; fi; exit 0 ;;
  *" exec -T postgres psql"*) cat >/dev/null; exit 0 ;; *" logs "*) echo "payment question: answered"; exit 0 ;;
+ *"hospital-mode.sh mode"*) echo "\${KEYS_MODE:-test}"; exit 0 ;; *"hospital-mode.sh refresh"*) note "service list"; exit 0 ;;
+ *force-rls-check.sh*) note "forced row security"; exit "\${RLS:-0}" ;;
  *"secrets-init -s before"*|*"secrets-init -s after"*) cat >/dev/null; [ -z "$NO_SETTINGS" ]; exit $? ;;
  *" config operations-core web"*) [ -n "$NO_LINKS" ] || printf "      %s\n" "MEDICURIA_OPERATIONS_INSURANCE_BASE_URL: https://insurance.test:8443" "MEDICURIA_INSURANCE_OIDC_AUDIENCE: a"; exit 0 ;;
  *" config --services"*) echo clinical-core; echo job-clinicians-init; echo audit-links-init; [ -z "$ALSO" ] || echo "$ALSO"; exit 0 ;; *" config"*) echo clinical-core; exit 0 ;; *" pull"*) exit 0 ;;
@@ -76,7 +78,7 @@ case "$all" in
  *"GRANT CONNECT"*) cat >/dev/null; note "capture $(sed -n 's/.*DATABASE \([a-z]*\)_.*/\1/p' <<<"$all")"; exit 0 ;;
  *mode=o*) cat >/dev/null; m=$(sed -n 's/.*mode=\([onf]*\).*/\1/p' <<<"$all"); note "payment rules $m"; echo "payment rules switched $m: 0"; exit 0 ;;
  *"secrets-init -s "*) cat >/dev/null; note "rights $(sed -n 's/.*init -s \([a-z]*\) .*/\1/p' <<<"$all")" ;;
- *refresh-personas.sh*) note "roles refreshed" ;; *care-consent-link.sh*) note "consent link"; echo "care consent link: unchanged" ;; *hr-signin-link.sh*) echo "hr sign-in link: unchanged" ;; *portal-signin-link.sh*) echo "portal sign-in link: unchanged" ;; *witness-keys.sh*) echo "witness keys: unchanged" ;;
+ *refresh-personas.sh*) note "roles refreshed" ;; *care-consent-link.sh*) note "consent link"; echo "care consent link: unchanged" ;; *hr-signin-link.sh*) echo "hr sign-in link: unchanged" ;; *portal-signin-link.sh*) echo "portal sign-in link: unchanged" ;; *audit-signin-link.sh*) echo "audit sign-in link: unchanged" ;; *second-jobs-link.sh*) echo "second jobs link: unchanged" ;; *witness-keys.sh*) echo "witness keys: unchanged" ;;
  *" identity-init"*) note "identity"; [ -z "$IDENTITY_SAYS" ] || echo "$IDENTITY_SAYS" >&2 ;; *refresh-ops-grants.sh*) note "operations grants" ;; *audit-links-init*) note "audit links" ;;
 esac
 exit 0
@@ -432,4 +434,21 @@ test("no script of the release removes a volume of the hospital or takes the sta
  }
  const r=release({args:["--dry-run"],env:{MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:"compose.ha.yaml"}});
  assert.notEqual(r.code,0);assert.match(r.out,/never used on live/);
+});
+// Hospital mode (deploy/synthetic/hospital-guard.sh; the switch itself is in hospital_mode_deploy.test.mjs).
+const HOSPITAL={MEDICURIA_PROFILE:"hospital",KEYS_MODE:"hospital",MEDICURIA_HOSPITAL_AUTHORIZATION_REF:"HPP/DG/2026/0417",MEDICURIA_HOSPITAL_AUTHORIZATION_DATE:"2026-12-20",MEDICURIA_HOSPITAL_AUTHORIZATION_JOB:"Director",
+ MEDICURIA_SYNTHETIC_ISSUER:"https://hospital.medicuria.com/oidc",MEDICURIA_SYNTHETIC_DEMO_TITLES:"",...Object.fromEntries(["M07","M08","M09","M10","M11","M12","M13","M14","M15","M17","M18","M19","M20","M36"].flatMap(m=>[[`MEDICURIA_${m}_ENABLED`,"true"],[`MEDICURIA_${m}_AUTHORIZATION_REF`,"HPP/DG/2026/0417"]]))};
+test("hospital mode: a test switch, other keys, or a table without forced row security stops a release before anything",()=>{
+ for(const [more,why] of [[{MEDICURIA_DEMO_LOGIN:"1"},/MEDICURIA_DEMO_LOGIN belongs to a test installation/],[{KEYS_MODE:"test"},/keys of this installation do not/],[{RLS:"1"},/without forced row-level security/]]){
+  const r=release({args:["--dry-run"],env:{...HOSPITAL,...more}});assert.notEqual(r.code,0,r.out);assert.match(r.out,why);assert.deepEqual(r.backups,[]);assert.ok(!r.calls.some(c=>/^(migrate|up|backup)/.test(c)));
+ }
+ const r=release({args:["--dry-run"],env:{KEYS_MODE:"hospital"}});assert.notEqual(r.code,0);assert.match(r.out,/do not say MEDICURIA_PROFILE=hospital/);
+});
+test("hospital mode: no unencrypted backup is written",()=>{
+ const r=release({env:{...HOSPITAL,MEDICURIA_BACKUP_PASSPHRASE_FILE:""}});assert.notEqual(r.code,0);assert.match(r.out,/no unencrypted backup/);assert.ok(!r.calls.some(c=>/^(migrate|up) /.test(c)));
+});
+test("hospital mode: a release goes through, and a release of test mode is never put back",()=>{
+ const pass=join(mkdtempSync(join(tmpdir(),"release-pass-")),"pass");writeFileSync(pass,"a made-up passphrase of a test\n",{mode:0o600});
+ try{const r=release({env:{...HOSPITAL,MEDICURIA_BACKUP_PASSPHRASE_FILE:posix(pass)}});assert.equal(r.code,0,r.out);assert.ok(r.calls.includes("service list"));}finally{rmSync(join(pass,".."),{recursive:true,force:true});}
+ const back=release({after:{},env:HOSPITAL});assert.equal(back.code,2,back.out);assert.match(back.out,/ran in test mode/);assert.ok(!back.calls.some(c=>c.startsWith("up ")));
 });

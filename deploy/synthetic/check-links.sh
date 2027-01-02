@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Lists the links between services that are missing on the running stack, in plain words. Reads only: it changes nothing and prints no secret.
 #   bash check-links.sh        exit 0 = every link is there, 3 = at least one is missing
+#   bash check-links.sh must   asks only the links that stop a release when they do not answer: medicines received by departments (operations to
+#                              pharmacy) and who holds a job (pharmacy to the identity database, HR to staff sign-in). Same exit codes.
 # It also names the lists of message receivers (role routes) on which nobody works here. That is a line to act on, not a missing link: such a message
 # goes to the holders of the role's jobs until an administrator corrects the list.
 # Each service says at its start which connection it has no settings for; this script reads those lines, and asks the pharmacy relay for its state.
@@ -9,8 +11,39 @@ cd "$(dirname "$0")" || exit 2
 export MSYS_NO_PATHCONV=1
 PROJECT=${MEDICURIA_SYNTHETIC_PROJECT:-medicuria-synthetic}
 missing=0
+# For every database session of this script: the server itself refuses any change in it.
+READONLY='-c default_transaction_read_only=on'
 container() { docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -n1; }
 lacks() { echo "MISSING  $1"; echo "         $2"; missing=$((missing + 1)); }
+
+# Three links are asked a real question, each with the settings the asking service itself has. Nothing is written and no secret is printed.
+answers() {
+  local web net only="" said id pg="" x ask_jobs
+  web=$(container web)
+  net=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.network=backend | head -n1)
+  [ -z "$(container operations-core)" ] || [ -z "$(container pharmacy-core)" ] || only="pharmacy-core"
+  [ -z "$(container hr-payroll-core)" ] || only="${only:+$only }staff-signin"
+  if [ -z "$web" ] || [ -z "$net" ]; then lacks "The links between the services could not be asked" "start the web service, then run this script again"
+  elif [ -n "$only" ]; then
+    said=$(docker run --rm -i --network "$net" --user 0:0 --read-only --cap-drop ALL --cap-add DAC_OVERRIDE -v "${PROJECT}_secrets:/s:ro" -e NODE_EXTRA_CA_CERTS=/s/m37-roster-token/ca.pem \
+      -e TOKEN_CHECK_LINKS=1 -e TOKEN_CHECK_ONLY="$only" --entrypoint node "$(docker inspect -f '{{.Image}}' "$web")" --input-type=module - < ../release/token-check.mjs 2>&1) || {
+      echo "$said"
+      case "$said" in *"REFUSED by pharmacy-core"*) lacks "A medicine a department receives does not lower the stock of the pharmacy: the pharmacy does not answer" "run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer, pharmacy-core and operations-core, in this order" ;; esac
+      case "$said" in *"REFUSED by staff-signin"*) lacks "HR cannot ask who holds a job: nobody is told that an overtime has no one to pay it" "run init/hr-signin-link.sh in the staff-signin-init container, then recreate staff-signin and hr-payroll-core, in this order" ;; esac
+      case "$said" in *"REFUSED by"*) ;; *) lacks "The links between the services could not be asked" "see the lines above" ;; esac
+    }
+  fi
+  # pharmacy-core asks the identity database itself, so the same question is put with its own login, from a database container and over the network.
+  id=$(container pharmacy-core); [ -n "$id" ] || return 0
+  for x in pg-a pg-b postgres; do [ -n "$pg" ] || pg=$(container "$x"); done
+  ask_jobs="BEGIN READ ONLY; SET LOCAL ROLE medicuria_identity_grant_feed_reader; SELECT set_config('medicuria.cell',:'cell',true),set_config('medicuria.facility',:'cell',true);
+SELECT medicuria_identity.any_pharmacy_job_held(:'cell'::uuid,:'cell'::uuid,ARRAY['JOB_PHARMACIST']); ROLLBACK;"
+  { docker exec "$id" sh -c '. /run/medicuria/service.env; p=MEDICURIA_M13_STAFF_IDENTITY_; for v in DB_URL DB_USER DB_PASSWORD CELL_ID; do eval "x=\${$p$v:-}"; printf "%s\n" "$x"; done' </dev/null 2>/dev/null; echo "$ask_jobs"; } |
+    docker exec -i -e PGOPTIONS="$READONLY" "$pg" sh -c 'IFS= read -r url; IFS= read -r user; IFS= read -r PGPASSWORD; IFS= read -r cell; [ -n "$url" ] && [ -n "$cell" ] || exit 1
+      export PGPASSWORD PGCONNECT_TIMEOUT=10; at=${url#*//}; db=${at#*/}; db=${db%%\?*}; at=${at%%/*}; port=${at##*:}; [ "$port" != "$at" ] || port=5432
+      exec psql -X -w -v ON_ERROR_STOP=1 -v cell="$cell" -qAt -h "${at%%:*}" -p "$port" -U "$user" -d "$db" -f -' >/dev/null 2>&1 ||
+    lacks "The pharmacy cannot ask who holds a job: a pick of jobs that nobody holds is not refused" "run identity-init again, then recreate pharmacy-core"
+}
 
 # service | text the service writes at its start when the connection is absent | what does not work | what to do
 RULES='clinical-core|MEDICURIA_M06_ALERTS_\* is|Critical vital signs, critical imaging findings, triage escalations and nurses’ reports: no message reaches the doctor|set MEDICURIA_M06_ALERTS_* (compose.e2e.yaml and the secrets volume)
@@ -23,18 +56,29 @@ clinical-core|MEDICURIA_M01_PORTAL_\* is|A recorded death does not close the pat
 clinical-core|MEDICURIA_M01_OPERATIONS_\* is|Theatre, the blood bank and transport do not hear of deaths and merged records|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer, portal-core and clinical-core, in this order
 clinical-core|MEDICURIA_M09_STOCK_\* is|A dose given on a ward does not lower the stock of its department|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer and clinical-core
 clinical-core|MEDICURIA_M01_PROGRAMMES_\* is|A merged or restored patient record is not told to the programmes service|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer and clinical-core
+operations-core|MEDICURIA_M22_PHARMACY_\* is|A medicine a department receives does not lower the stock of the pharmacy|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer, pharmacy-core and operations-core, in this order
+pharmacy-core|MEDICURIA_M13_STAFF_IDENTITY_\* is|A pick of jobs that nobody holds is not refused, and nobody is warned when its last holder leaves|run identity-init again, then recreate pharmacy-core
 portal-core|MEDICURIA_PORTAL_EVENT_RELAY_\* is|What a patient chose on the portal reaches neither the chart nor the SMS sender|run init/refresh-personas.sh in the secrets-init container and init/portal-dispatcher.sh in the db-init container, then recreate oidc-issuer, clinical-core, operations-core and portal-core
 portal-core|portal.relay unavailable|What a patient chose on the portal waits: the relay cannot read the portal database|run init/portal-dispatcher.sh in the db-init container
 clinical-core|MEDICURIA_M11_PROGRAMMES_\* is|Verified laboratory results do not reach the health programmes (malaria)|set MEDICURIA_M11_PROGRAMMES_* when the hospital reports through the programmes service
 clinical-core|MEDICURIA_M03_QUEUE_CALLS_\* is|A called patient gets no SMS; the waiting-room screen and the portal show the call|set MEDICURIA_M03_QUEUE_CALLS_* and MEDICURIA_M03_QUEUE_CALL_CHANNELS when the hospital has an SMS sender
 operations-core|m19 automatic charge capture is not configured|Services given are not charged automatically|run enable-charge-capture.sh'
+MUST=${1:-}
+[ "$MUST" != must ] || RULES=$(grep -E '^(operations-core\|MEDICURIA_M22_PHARMACY_|pharmacy-core\|MEDICURIA_M13_STAFF_IDENTITY_)' <<< "$RULES")
 while IFS='|' read -r service text effect repair; do
   id=$(container "$service")
+  # A hospital without the pharmacy has no such link; every other service that does not run is named by the whole list.
+  [ "$MUST" != must ] || { [ -n "$id" ] && [ -n "$(container pharmacy-core)" ]; } || continue
   if [ -z "$id" ]; then lacks "$service is not running" "start it, then run this script again"; continue; fi
   # Only the lines of the present start: an older one may have been before the repair.
   since=$(docker inspect -f '{{.State.StartedAt}}' "$id")
   if docker logs --since "$since" "$id" 2>&1 | grep -c -- "$text" >/dev/null; then lacks "$effect" "$repair"; fi
 done <<< "$RULES"
+answers
+if [ "$MUST" = must ]; then
+  [ "$missing" != 0 ] || { echo "the links that may stop a release answer"; exit 0; }
+  echo "$missing link(s) do not answer"; exit 3
+fi
 
 id=$(container m13-feed-relay)
 if [ -z "$id" ]; then lacks "Prescriptions do not reach the pharmacy" "start m13-feed-relay"
@@ -53,7 +97,6 @@ id=$(container programmes-core)
 
 # Lists of receivers on which nobody works here now: the same rule as NotificationDeliveryService.listRoleRoutes. Two databases;
 # the server itself refuses any change in these sessions.
-READONLY='-c default_transaction_read_only=on'
 PG=${MEDICURIA_SYNTHETIC_PG:-}
 if [ -z "$PG" ]; then for x in pg-b pg-a postgres; do
   id=$(container "$x"); [ -n "$id" ] || continue

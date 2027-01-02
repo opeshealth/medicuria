@@ -1,5 +1,5 @@
 /** The printable lists of billing and insurance. The rows are made in lib/print-lists/billing.ts; here is only where each list is read. */
-import {Baby,Banknote,BedDouble,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,Moon,ReceiptText,ScrollText,ShieldCheck,Slice,Stethoscope,Syringe,Undo2,WalletCards} from "lucide-react";
+import {Baby,Banknote,BedDouble,BookOpen,CalendarDays,CircleOff,CreditCard,Hash,Landmark,Moon,ReceiptText,Scissors,ScrollText,ShieldCheck,Stethoscope,Syringe,Undo2,WalletCards} from "lucide-react";
 import {readFacilityProfile} from "../../../lib/facility-configuration/facility-settings";
 import {facilityDay,showDateTime} from "../../../lib/facility-format";
 import {GROUPS,budgetsSheet,chargeCodeSheet,dayPaymentsSheet,givenSheet,groupName,leftAtNightSheet,monthDays,moneyOf,monthPaymentsSheet,paymentsOf,payersSheet,priceSheet,rulesSheet,shiftsSheet,unpaidSheet,unpricedSheet,waysSheet,type Row,type When} from "../../../lib/print-lists/billing";
@@ -60,7 +60,7 @@ export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Fa
    const [t,x]=await Promise.all([tools(c),read]);return priceSheet(x.rows,t,wanted,x.narrow);}},
  departmentPrices("CONSULTATION","PRCO",Stethoscope,["Consultation price list","Tarif des consultations"]),
  departmentPrices("WARD","PRWA",BedDouble,["Ward and bed price list","Tarif des hospitalisations et des lits"]),
- departmentPrices("THEATRE","PRTH",Slice,["Theatre price list","Tarif du bloc opératoire"]),
+ departmentPrices("THEATRE","PRTH",Scissors,["Theatre price list","Tarif du bloc opératoire"]),
  departmentPrices("PROCEDURES","PRAC",Syringe,["Procedures price list","Tarif des actes"]),
  departmentPrices("MATERNITY","PRMA",Baby,["Maternity price list","Tarif de la maternité"]),
  {id:"billing-unpriced",read:"billing",title:["Services without a price","Prestations sans prix"],say:["Services that cannot be billed until a price is set","Prestations non facturables tant qu’un prix manque"],icon:CircleOff,ref:"NOP",module:"M19",
@@ -94,7 +94,7 @@ export const BILLING:PrintGroup={id:"billing",title:["Billing and insurance","Fa
    return leftAtNightSheet(x.left,x.leftMore===true,staff,billingStateWords,t,month);}},
  {id:"billing-refunds",read:"billing",title:["Refunds, discounts and write-offs","Remboursements, remises et abandons"],say:["Money given back or given up in a month","L’argent rendu ou abandonné dans le mois"],icon:Undo2,ref:"REF",module:"M19",landscape:true,signs:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"}],
-  load:async c=>{const x=(p:string)=>readExtra<Row[]>(p,c.signal),[t,refunds,deposits,credits,discounts,writeOffs,names]=await Promise.all([tools(c),readJson<Row[]>(BILLING_API+"refunds",c.signal),x(BILLING_API+"deposit-refunds"),x(BILLING_API+"credit-notes"),x(BILLING_API+"worklists/discount-requests"),x(M20+"claim-writeoffs?limit=100"),x(M20+"payers?limit=100")]);
+  load:async c=>{const [from,to]=monthDays(c.param.month),days="?from="+from+"&to="+to,x=(p:string)=>readExtra<Row[]>(p,c.signal),[t,refunds,deposits,credits,discounts,writeOffs,names]=await Promise.all([tools(c),readJson<Row[]>(BILLING_API+"refunds"+days,c.signal),x(BILLING_API+"deposit-refunds"+days),x(BILLING_API+"credit-notes"),x(BILLING_API+"worklists/discount-requests"),x(M20+"claim-writeoffs?limit=100"),x(M20+"payers?limit=100")]);
    return givenSheet({refunds,deposits,credits,discounts,writeOffs,payers:names},t,c.param.month);}},
  {id:"billing-charge-codes",read:"billing",title:["Charge codes","Codes de facturation"],say:["Every code with its unit, tax and income account","Chaque code avec son unité, sa taxe et son compte"],icon:Hash,ref:"COD",module:"M19",
   params:[{key:"state",label:["State","État"],kind:"choice",options:({lang}):Option[]=>lang==="fr"?[{value:"ACTIVE",label:"En service"},{value:"DRAFT",label:"À approuver"},{value:"RETIRED",label:"Arrêtés"}]:[{value:"ACTIVE",label:"In use"},{value:"DRAFT",label:"Waiting for approval"},{value:"RETIRED",label:"Ended"}]}],

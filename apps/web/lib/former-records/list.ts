@@ -11,7 +11,7 @@ export const SETS_PATH="/api/operations/proxy/former-records/sets";
 export const PAGE_SIZE=50;
 /** Rows of one call when a whole list is read for paper or a file: the most the service gives. */
 export const BATCH_SIZE=1000;
-/** Above this a list goes to a file only: some forty sheets of paper is where the browser's own print stops being usable. */
+/** The most rows on one paper, some forty sheets, where the browser's own print stops being usable. Of a longer list the first rows are printed and the paper says how many of how many. */
 export const PRINT_ROWS=2000;
 
 export function rowsPath(key:string,ask:FormerAsk,page:number,size:number,purpose:"VIEW"|"PRINT"|"EXPORT"):string{
@@ -40,12 +40,17 @@ export function tableOf(s:FormerSet,rows:FormerRow[],o:{all:boolean;lang:Lang;fi
  const at=columnsShown(s,o.all);
  return {head:at.map(i=>s.columns[i][o.lang]),rows:rows.map(r=>at.map(i=>shown(r.values[i]??null,s.columns[i],o.lang,o.file,o.day)))};
 }
-/** Every row that was found, call after call. Half a list is never returned as if it were whole: a failed or short read throws. */
-export async function readAll(read:(page:number)=>Promise<FormerPage>,onRead:(rows:number,total:number)=>void=()=>undefined):Promise<FormerRow[]>{
+/** Discounts and differences: their minus is no debt, so it stays black. */
+const NO_DEBT=/discount|difference|variance|remise|rabais|ristourne|différence|écart/i;
+/** The headings for paper: a column of amounts or balances says so, and the print engine writes its values below zero in red. */
+export const paperColumns=(s:FormerSet,all:boolean,lang:Lang):{label:string;money:boolean}[]=>
+ columnsShown(s,all).map(i=>{const c=s.columns[i];return {label:c[lang],money:c.type==="number"&&!NO_DEBT.test(c.en+" "+c.fr)};});
+/** Every row that was found, or the first `limit` of them, call after call. Half a list is never returned as if it were whole: a failed or short read throws. */
+export async function readAll(read:(page:number)=>Promise<FormerPage>,onRead:(rows:number,total:number)=>void=()=>undefined,limit=Infinity):Promise<FormerRow[]>{
  const out:FormerRow[]=[];
  for(let page=0;;page++){
-  const x=await read(page);out.push(...x.rows);onRead(out.length,x.total);
-  if(out.length>=x.total)return out;
+  const x=await read(page);out.push(...x.rows);const wanted=Math.min(x.total,limit);onRead(Math.min(out.length,wanted),wanted);
+  if(out.length>=wanted)return out.slice(0,wanted);
   if(!x.rows.length)throw new Error("short_read");
  }
 }

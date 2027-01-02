@@ -246,6 +246,27 @@ final class StockControlPgTest {
   assertTrue(s.adjustments(otherFacility,null,100).isEmpty());
  }
 
+ /** V1952: what arrives and what goes back are together exactly what was sent, and on its way the stock is in neither place. */
+ @Test void aTransferOnItsWayArrivesShortOrComesBackAndNothingVanishes(){
+  ready();var s=svc();UUID item=stock("TR-2");balance(item,"T1","SRC",10,0);
+  var w=actor(maker,"m22:transfer","m22:read");
+  UUID first=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",6,"TRF-WAY-1",UUID.randomUUID(),true)).get("transferId"));
+  assertEquals(4L,onHand(item,"T1","SRC"));assertEquals(0L,onHand(item,"T1","DST"));
+  assertEquals("transfer_more_than_sent",code(()->s.receiveTransfer(w,first,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,7L))));
+  assertEquals("short_reason_required",code(()->s.receiveTransfer(w,first,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,4L))));
+  var short4=new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),"two stayed on the trolley",4L);
+  assertEquals("RECEIVED",s.receiveTransfer(w,first,short4).get("state"));
+  s.receiveTransfer(w,first,short4);
+  assertEquals(6L,onHand(item,"T1","SRC"));assertEquals(4L,onHand(item,"T1","DST"));
+  UUID second=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",5,"TRF-WAY-2",UUID.randomUUID(),true)).get("transferId"));
+  assertEquals("short_reason_required",code(()->s.returnTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null))));
+  assertEquals("RETURNED",s.returnTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),"sent to the wrong room")).get("state"));
+  assertEquals("transfer_already_received",code(()->s.receiveTransfer(w,second,new StockControlService.ReceiveTransferRequest(UUID.randomUUID(),null,5L))));
+  assertEquals(6L,onHand(item,"T1","SRC"));assertEquals(4L,onHand(item,"T1","DST"));
+  // The database refuses an end that does not add up, whoever writes it.
+  UUID third=UUID.fromString((String)s.transfer(w,item,new StockControlService.TransferRequest("T1","SRC","DST",3,"TRF-WAY-3",UUID.randomUUID(),true)).get("transferId"));
+  assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.stock_transfers SET state='RECEIVED',received_by=?,received_at=now(),received_quantity=1,receive_note='two are gone' WHERE transfer_id=?",maker,third));
+ }
  @Test void transferMovesAvailableStockAtomicallyIsIdempotentAndScopeBound(){
   ready();var s=svc();UUID item=stock("TRF-1");balance(item,"T1","SRC",10,4);
   var w=actor(maker,"m22:transfer","m22:read");
@@ -446,6 +467,36 @@ final class StockControlPgTest {
   store().moveStock(w,item,new OperationsStore.StockMovementRequest("RETURN",lot,bin,q,ref,itemVersion(item),UUID.randomUUID()));
   return admin().queryForObject("SELECT movement_id FROM medicuria_operations.stock_movements WHERE item_id=? AND movement='RETURN' AND reference_code=?",
    UUID.class,item,ref);
+ }
+ long departmentHolds(UUID item){return admin().queryForObject("SELECT quantity FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code='NURSING_WARD' AND item_id=?",Long.class,cell,facility,item);}
+ StockControlService.CustodyRequest ward(String condition){return new StockControlService.CustodyRequest("NURSING_WARD",condition,null,UUID.randomUUID());}
+ /** Goods sent back are in one place: the book of the department tells the stores, and a return the stores receive leaves the book, each once. */
+ @Test void goodsSentBackNeitherVanishNorCountTwice(){
+  ready();DataSource ds=runtimeDs();var jdbc=new JdbcTemplate(ds);UUID item=stock("DEP-1"),other=stock("DEP-2");balance(item,"D1","B1",20,0);
+  var st=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
+  var s=new StockControlService(st,jdbc);var requests=new StockRequestService(st,jdbc);var book=new DepartmentStockService(st,jdbc,requests);
+  requests.assignMember(actor(checker,"m22:configure"),"NURSING_WARD",new StockRequestService.MemberRequest(maker,"HEAD",UUID.randomUUID()));
+  var w=actor(maker,"m22:request","m22:reserve","m22:issue","m22:return","m22:read");
+  st.scoped(w,()->{DepartmentStockService.receivedItem(jdbc,w,"NURSING_WARD",other,"Synthetic item","box",10,"REQ-0001");return true;});
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("ISSUE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
+  s.recordCustody(w,admin().queryForObject("SELECT movement_id FROM medicuria_operations.stock_movements WHERE item_id=? AND movement='ISSUE'",UUID.class,item),ward(null));
+  assertEquals(10L,departmentHolds(item),"a voucher without a request enters the book of the department");
+  // The department writes it: the stores see one waiting return, with the batch and the bin of the issue.
+  var back=new DepartmentStockService.NewMovement("ITEM:"+item,"RETURNED",4,"Not needed any more",UUID.randomUUID());
+  assertEquals(true,book.record(w,"NURSING_WARD",back).get("storesTold"));
+  assertEquals(true,book.record(w,"NURSING_WARD",back).get("storesTold"),"the same request answers the same");
+  var waiting=s.returnsNeedingReview(w,50);assertEquals(1,waiting.size());
+  assertEquals("D1",waiting.getFirst().get("lot"));assertEquals("B1",waiting.getFirst().get("bin"));assertEquals("NURSING_WARD",waiting.getFirst().get("unitRef"));
+  assertEquals(4L,((Number)waiting.getFirst().get("quantity")).longValue());assertEquals(6L,departmentHolds(item));
+  // The stores receive those goods: the book gave them up already.
+  s.recordCustody(w,returned(w,item,"D1","B1",4,(String)waiting.getFirst().get("referenceCode")),ward("SERVICEABLE"));
+  assertEquals(6L,departmentHolds(item));
+  // A return written by the stores alone leaves the book, and never more than it holds.
+  s.recordCustody(w,returned(w,item,"D1","B1",2,"RET-DEP-2"),ward("SERVICEABLE"));assertEquals(4L,departmentHolds(item));
+  s.recordCustody(w,returned(w,item,"D1","B1",9,"RET-DEP-3"),ward("SERVICEABLE"));assertEquals(0L,departmentHolds(item));
+  // No issue of this item is known: no batch is invented, and the answer says the stores were not told.
+  assertEquals(false,book.record(w,"NURSING_WARD",new DepartmentStockService.NewMovement("ITEM:"+other,"RETURNED",1,"Not needed any more",UUID.randomUUID())).get("storesTold"));
  }
  @Test void aDamagedReturnIsNeverAvailableForIssueBeforeOrAfterInspection(){
   ready();var st=store();var s=svc();UUID item=stock("RQ-1");

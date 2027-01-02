@@ -94,6 +94,8 @@ public final class BillingApi {
  @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
  /** Everyone with a balance; {@code account} keeps one account, so a bill opened from another page is found wherever it stands in the list. */
  @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(required=false) String account,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),account==null||account.isBlank()?null:id(account),offset,limit);}
+ /** Has the list of unpaid bills changed? A short mark that names nobody; the desk reads the list again only when it is another one. */
+ @GetMapping("/worklists/unpaid/mark") public Map<String,Object> unpaidMark(@AuthenticationPrincipal Jwt jwt){return worklists.unpaidMark(actor(jwt));}
  @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(required=false) String q,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),q,offset,limit);}
  /** What each open folio owes, with deposits and the bed of an admitted patient (V499/V500). kind: ALL, UNCLEARED or INPATIENTS. */
  @GetMapping("/worklists/patient-debt") public Map<String,Object> patientDebt(@RequestParam(defaultValue="ALL") String kind,@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){
@@ -194,7 +196,8 @@ public final class BillingApi {
   return print.printReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));}
  @org.springframework.beans.factory.annotation.Autowired(required=false) private org.medicuria.operations.api.StaffNames staff;
  @PostMapping("/payments/{id}/refunds") public Map<String,Object> requestRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.requestRefund(cmd(jwt,k),id(id),body);}
- @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status);}
+ @GetMapping("/refunds/totals") public Map<String,Object> refundTotals(@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return cashier.refundTotals(actor(jwt),from,to);}
+ @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status,from,to);}
  @PostMapping("/refunds/{id}/decision") public Map<String,Object> decideRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.decideRefund(cmd(jwt,k),id(id),body);}
  @PostMapping("/refunds/{id}/settle") public Map<String,Object> settleRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.settleRefund(cmd(jwt,k),id(id),body);}
 
@@ -247,8 +250,8 @@ public final class BillingApi {
   return billing.writeOffClaim(cmd(jwt,k),claimRef,Body.of(body,"reason").text("reason",240));
  }
  @PostMapping("/ledger/claims/{claimRef}/settlements") public ClaimSettlementView settleClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
-  Body b=Body.of(body,"amountMinor","currency","paymentRef","encounterRef","payerRef");
-  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160),b.optUuid("encounterRef"),b.optText("payerRef",120));
+  Body b=Body.of(body,"amountMinor","currency","paymentRef","encounterRef","payerRef","patientRef","visitCode");
+  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160),b.optUuid("encounterRef"),b.optText("payerRef",120),b.optUuid("patientRef"),b.optText("visitCode",8));
  }
  /** M20, when a claim is sent: the insurer's part is billed to the insurer at once (service-to-service only). */
  @PostMapping("/ledger/claims/{claimRef}/shares") public Map<String,Object> shareClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){

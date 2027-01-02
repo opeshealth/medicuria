@@ -63,9 +63,9 @@ public final class ObservationCorrectionQueue {
   if(limit<1||limit>200)throw new IllegalArgumentException("limit");
   boolean facilityWide=a.capabilities().contains("observation.facility");
   return SafetySql.query(c,"SELECT correction_id,prior_id,patient_id,encounter_id,observation_code,unit,corrected_value,measured_at,status,recorded_by,recorded_at "+
-   "FROM observation_correction_queue WHERE tenant_id=? AND facility_id=? AND status='PENDING' AND (? OR patient_id=ANY(?)) ORDER BY recorded_at,correction_id LIMIT ?",
+   "FROM observation_correction_queue WHERE tenant_id=? AND facility_id=? AND status='PENDING' AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("observation_correction_queue.patient_id",a.permittedPatientIds())+") ORDER BY recorded_at,correction_id LIMIT ?",
    r->new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getString(5),r.getString(6),r.getString(7),
     r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant(),r.getString(9),r.getObject(10,UUID.class),r.getTimestamp(11).toInstant()),
-   a.tenantId(),a.facilityId(),facilityWide,c.createArrayOf("uuid",a.permittedPatientIds().toArray()),limit);
+   a.tenantId(),a.facilityId(),facilityWide,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()),limit);
  }
 }

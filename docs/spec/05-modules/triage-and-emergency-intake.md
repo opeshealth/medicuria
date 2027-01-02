@@ -1,7 +1,7 @@
 # Triage and emergency intake
 
 **Stage: 3 Checked.** A nurse can take a waiting patient, record the complaint, allergies, vital signs and priority, sign, and send the patient to the doctor's queue; an emergency goes ahead of payment, even without a name.
-**Next step to the following stage:** the hospital approves its list of priorities, then a triage nurse receives one routine and one emergency patient without help.
+**Next step to the following stage:** the medical director confirms or replaces the standard priorities, then a triage nurse receives one routine and one emergency patient without help.
 **Needed on the first days of the hospital (reception, cashier, triage, doctor):** yes.
 
 Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
@@ -20,12 +20,16 @@ Receives walk-in and emergency patients, records the triage assessment and prior
 
 - Reception sends the patient to a consultation point. The nurse sees the patient waiting and opens the card.
 - The consultation fee is asked when the card opens. A routine patient pays before being called (`workflowRules.triage.payment_before_consultation`, on).
-- The nurse records vital signs, chooses the priority from the hospital's approved levels and signs. A second check of the priority is off by default (`orderFlow.triageSecondCheck`).
-- Without an approved list of priorities, the priority stays in the triage note and does not reach the doctor's queue. The page says so, and the nurse tells the doctor.
+- The nurse records vital signs, chooses the priority from the hospital's levels and signs. A second check of the priority is off by default (`orderFlow.triageSecondCheck`).
+- Until the hospital confirms its own list, five published levels are used, so the priority reaches the doctor's queue from the first day. Triage, the doctor's queue and the control panel say "standard values, to be confirmed by the medical director" until then. The form in the control panel opens with them; once proposed and activated they are the hospital's own.
+- Where the hospital switched the standard levels off (`workflowRules.triage.standard_levels_until_confirmed`), the priority stays in the triage note until a list is confirmed. The page says so, and the nurse tells the doctor.
 - The patient enters the doctor's queue: emergencies first, then by priority, then by waiting time. Call next, missed call and call again are recorded.
 - An emergency patient never waits for payment. Care opens at once, even without a name. The doctor on duty is alerted (`m03.emergency.arrivalAlert`).
+- A patient received without a name is at once on the list of provisional identities, as "Unidentified emergency patient", so that reception completes the record.
+- A patient marked as deceased gets no new arrival, ticket or place in the queue; the page says so and names where a wrong mark is corrected.
 - An emergency patient pays later: at the longest after 72 hours (`m03.emergency.paysLaterHours`), and pays first again 12 hours after the doctor finished (`m03.emergency.endsAfterFinishHours`).
 - If billing does not answer, the patient goes on and this is recorded (`m03.payment.whenBillingDoesNotAnswer`).
+- If the arrival cannot be read, nobody can tell whether reception let the patient pay later. Where emergencies may pay later, the patient goes on, marked "to be paid"; the fee stays owed. Written, not checked.
 - The emergency room has its own pages: ambulance pre-alerts, resuscitation, observation beds, shift handover and mass casualty.
 
 ## Screens
@@ -46,7 +50,7 @@ Other pages in the menus: Emergency patients, Resuscitation, Observation beds, L
 
 ## Settings
 
-42 settings, from the settings register.
+43 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -56,7 +60,7 @@ Other pages in the menus: Emergency patients, Resuscitation, Observation beds, L
 | `emergency.observation_review_minutes` | Next observation review after (minutes) | `60` | on a page |
 | `emergency.pre_alert_max_minutes` | Longest ambulance pre-alert delay (minutes) | `600` | on a page |
 | `emergency.settings_two_person` | Emergency settings changes need a second person | on | on a page |
-| `m03.acuityPolicy` | Triage acuity policy | none (the hospital enters it) | on a page |
+| `m03.acuityPolicy` | Triage acuity policy | the standard levels, not confirmed | on a page |
 | `m03.checkInPoints.staffOnDutyOnly` | Check-in point team: list only staff on duty today | on | on a page |
 | `m03.consultation.closeVisitAtFinish` | End the outpatient visit when the consultation is finished | off | on a page |
 | `m03.consultation.followUpDays` | Days in which a return to the same consultation is proposed as a follow-up | `15` | on a page |
@@ -82,6 +86,7 @@ Other pages in the menus: Emergency patients, Resuscitation, Observation beds, L
 | `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | on | on a page |
 | `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | on | on a page |
 | `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | on | on a page |
+| `workflowRules.triage.standard_levels_until_confirmed` | Standard triage priorities until the hospital confirms its own | on | on a page |
 | `workflowRules.triage.priority_policy_second_person` | Another person approves the triage priorities | on | on a page |
 | `m03.triage.waitAttentionMinutes` | Minutes of waiting before the triage page asks for attention | `30` | on a page |
 | `m03.triage.waitLateMinutes` | Minutes of waiting before the triage page shows it as late | `60` | on a page |
@@ -110,10 +115,23 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
-- The priority levels are hospital content: none is supplied.
-- The usual ranges and critical limits of vital signs are hospital content too. Until they are entered, no alert comes from a reading by itself.
+- The standard priorities and the usual ranges of vital signs are published values. Nobody in the hospital has confirmed them: the medical director does, in the control panel.
+- Under 2 years no usual range of blood pressure is supplied, because the source gives only a lowest value; the triage card says so.
+- Critical limits of vital signs are hospital content: none is supplied. Until they are entered, no alert comes from a reading by itself.
 - Ticket calls by SMS cannot leave the hospital: no SMS provider is connected.
 - Automatic tests use invented patients; they are not hospital approval.
+
+## Where the standard values come from
+
+Read in the documents themselves on 2 January 2027.
+
+| Values | Document |
+|---|---|
+| Five levels; a waiting patient is seen again after 15, 30, 60 and 120 minutes at levels 2 to 5. Level 1 has no time, because that patient is never left alone. | Murray M., Bullard M., Grafstein E.: Revisions to the Canadian Emergency Department Triage and Acuity Scale implementation guidelines. CJEM 2004;6(6):421-427. https://doi.org/10.1017/S1481803500009428 |
+| French names of the five levels | Ordre des infirmières et infirmiers du Québec: Triage à l'urgence, lignes directrices, 2nd edition, 2019, table 1. https://www.cisssca.com/clients/CISSSCA/TriageUrgence/2510-triage-urgence-lignes-directrices-2019.pdf |
+| Pulse under 2 years: 100 to 160 in the first year, 90 to 150 from 1 to 3 years | WHO: Standardized Clinical Form, reference card, Emergency Unit Form: General (no year on the card). https://cdn.who.int/media/docs/default-source/integrated-health-services-(ihs)/csy/general-scf-ref-card.pdf |
+| Fast breathing under 5 years | WHO IMCI chart booklet |
+| Usual ranges from 2 years | The approved drawing of the triage card |
 
 ## Done when
 

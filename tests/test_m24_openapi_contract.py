@@ -19,8 +19,13 @@ assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"
 code = set()
 # Every Spring controller of the HR service (Api.java and the other @RestController classes), relative to /api/v1/hr.
 for src in sorted((ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr").glob("*.java")):
-    for verb, path in re.findall(r'@(Get|Post|Put)Mapping\("([^"]+)"\)', src.read_text(encoding="utf-8")):
-        path = path[len("/api/v1/hr"):] if path.startswith("/api/v1/hr/") else path
+    text = src.read_text(encoding="utf-8")
+    # A controller may keep part of the address on the class, and a route without an address of its own is the class's address.
+    for at in re.finditer(r'@(Get|Post|Put)Mapping(?:\("([^"]+)"\)|(?=\s))', text):
+        verb, path = at[1], at[2] or ""
+        base = re.findall(r'@RequestMapping\("([^"]+)"\)', text[:at.start()])
+        path = path if path.startswith("/api/v1/hr/") else (base[-1] if base else "/api/v1/hr") + path
+        path = path.removeprefix("/api/v1/hr")
         code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
 doc = set()
 # People who leave, and a staff record made by mistake, have a contract of their own (medicuria-m24-leaving-v1.yaml,
@@ -41,6 +46,13 @@ for own in ("medicuria-m24-leaving-v1.yaml", "medicuria-m24-staff-removal-v1.yam
             if "operationId" not in item[verb]:
                 errors.append(f"{own}: {verb} {path} lacks operationId")
             doc.add(route)
+# The figures for the statistician are in the contract every service shares (medicuria-statistics-v1.yaml), with their right.
+statistics = yaml.safe_load((ROOT / "contracts/openapi/medicuria-statistics-v1.yaml").read_text(encoding="utf-8"))
+for path, item in statistics["paths"].items():
+    if path.startswith("/api/v1/hr/"):
+        doc.add(("get", re.sub(r"\{(\w+)\}", "{}", path.removeprefix("/api/v1/hr"))))
+        if item["get"].get("x-permission") != "m24:statistics_read":
+            errors.append(f"statistics contract: get {path} names another right")
 for path, ops in spec["paths"].items():
     for verb in ops:
         if verb in ("get", "post", "put"):
@@ -105,12 +117,15 @@ for path, ops in spec["paths"].items():
         asked = op.get("x-permission") or []
         if not set([asked] if isinstance(asked, str) else asked) <= doc_perms:
             errors.append(f"{path} {verb}: unknown permission")
-# the generated document is current: regenerating produces identical text
+# The contract is the one the sources give. The check writes nothing in the repository.
 import subprocess
-before = (ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml").read_text(encoding="utf-8")
-subprocess.run([sys.executable, str(ROOT / "tools/gen_m24_openapi.py")], check=True, capture_output=True)
-if (ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml").read_text(encoding="utf-8") != before:
-    errors.append("contract is stale: run tools/gen_m24_openapi.py")
+_contract = ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml"
+_before = _contract.read_bytes()
+_check = subprocess.run([sys.executable, str(ROOT / "tools/gen_m24_openapi.py"), "--check"], capture_output=True, text=True, encoding="utf-8")
+if _check.returncode:
+    errors.append((_check.stdout + _check.stderr)[-3000:])
+if _contract.read_bytes() != _before:
+    errors.append("the check changed the contract")
 
 def test_contract_parity():
     """Collected by pytest (previously the file only ran as a script, so pytest collected 0 tests)."""

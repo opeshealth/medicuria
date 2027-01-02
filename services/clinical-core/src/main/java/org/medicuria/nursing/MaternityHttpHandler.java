@@ -62,7 +62,7 @@ public final class MaternityHttpHandler {
  static Route route(String path){
   if(path==null||!path.startsWith(B+"/"))return null;
   String[] p=path.substring(B.length()+1).split("/",-1);
-  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","births","newborns","caesarean-calls","vaccine-calendar","vaccines-due","planned-care").contains(p[0]))return new Route(p[0],null);
+  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pressure-settings","antenatal-test-settings","pregnancies","labours","births","newborns","caesarean-calls","vaccine-calendar","vaccines-due","planned-care").contains(p[0]))return new Route(p[0],null);
   if(p.length==3&&p[1].matches(U)){
    String key=p[0]+"/"+p[2];
    if(Set.of("pregnancies/background","pregnancies/visits","labours/readings","labours/birth","births/notification","newborns/tag-check","labours/caesarean","births/checks","births/care","newborns/confirmation",
@@ -74,7 +74,7 @@ public final class MaternityHttpHandler {
  }
  static boolean allowed(String route,boolean read){
   return switch(route){
-   case "settings","birth-alert-settings","newborn-settings","pressure-settings","pregnancies","labours","pregnancies/visits","pregnancies/checks","labours/readings","births/checks","births/care","vaccine-calendar","children/vaccines","children/measurements"->true;
+   case "settings","birth-alert-settings","newborn-settings","pressure-settings","antenatal-test-settings","pregnancies","labours","pregnancies/visits","pregnancies/checks","labours/readings","births/checks","births/care","vaccine-calendar","children/vaccines","children/measurements"->true;
    case "births","newborns","caesarean-calls","vaccines-due","planned-care"->read;
    default->!read;
   };
@@ -174,6 +174,7 @@ public final class MaternityHttpHandler {
       case "birth-alert-settings"->svc.readBirthAlertSettings(a);
       case "newborn-settings"->svc.readNewbornSettings(a);
       case "pressure-settings"->svc.readPressureSettings(a);
+      case "antenatal-test-settings"->svc.readAntenatalTestSettings(a);
       case "pregnancies"->svc.pregnancies(a,patientFilter);
       case "pregnancies/checks"->svc.postnatalChecksOfPregnancy(a,r.id());
       case "pregnancies/visits"->svc.visits(a,r.id());
@@ -236,6 +237,8 @@ public final class MaternityHttpHandler {
       yield svc.closePregnancy(a,uuid(b.get("commandId")),r.id(),text(b,"reason"),optText(b,"note"),now);}
      case "births/correction"->{allow(b,Set.of("commandId","bornAt","babySex","weightGrams","reason"),Set.of());
       yield svc.correctBirth(a,uuid(b.get("commandId")),r.id(),optInstant(b,"bornAt"),text(b,"babySex"),num(b,"weightGrams"),text(b,"reason"),now);}
+     case "antenatal-test-settings"->{allow(b,Set.of("commandId","haemoglobinLowGl","haemoglobinLowSecondTrimesterGl","urineProteinFrom","reasonCode"),Set.of("expectedVersion"));
+      yield svc.changeAntenatalTestSettings(a,uuid(b.get("commandId")),optNum(b,"expectedVersion"),num(b,"haemoglobinLowGl"),num(b,"haemoglobinLowSecondTrimesterGl"),text(b,"urineProteinFrom"),text(b,"reasonCode"),now);}
      case "pressure-settings"->{allow(b,Set.of("commandId","systolicLow","systolicHigh","diastolicHigh","reasonCode"),Set.of("expectedVersion"));
       yield svc.changePressureSettings(a,uuid(b.get("commandId")),optNum(b,"expectedVersion"),num(b,"systolicLow"),num(b,"systolicHigh"),num(b,"diastolicHigh"),text(b,"reasonCode"),now);}
      case "births/checks","pregnancies/checks"->{allow(b,Set.of("commandId","mother","baby"),Set.of("bloodLossMl","bloodPressure","pulse","temperatureC"));
@@ -261,6 +264,6 @@ public final class MaternityHttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

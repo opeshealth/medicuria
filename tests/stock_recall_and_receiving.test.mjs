@@ -86,10 +86,14 @@ const body=(text,start)=>{const i=text.indexOf(start);assert.ok(i>0,start+" exis
 test("every step that can make stock usable gives a recalled batch to the recall hold",()=>{
  const control=read(OPS+"StockControlService.java"),requests=read(OPS+"StockRequestService.java");
  for(const [text,name] of [[office,"Map<String,Object> decideIntake("],[office,"void applyCountDifference("],[control,"Map<String,Object> decideAdjustment("],
-  [control,"Map<String,Object> transfer("],[control,"Map<String,Object> receiveTransfer("],[control,"Map<String,Object> disposeReturn("],
+  [control,"Map<String,Object> transfer("],[control,"void arrives("],[control,"Map<String,Object> disposeReturn("],
   [requests,"Map<String, Object> undoPick("],[read(OPS+"ProcurementService.java"),"void createReceiptStock("],[read(OPS+"OperationsStore.java"),"StockBalanceView moveStock("]])
   assert.match(body(text,name),/keepHeldByRecall\(/,name);
  assert.match(body(requests,"Map<String, Object> issueRequest("),/batchRecalled\(/);
+ // A transfer that is received and one that is sent back both enter stock through that one step, and through nothing else.
+ for(const name of ["Map<String,Object> receiveTransfer(","Map<String,Object> returnTransfer("])assert.match(control.slice(control.indexOf(name),control.indexOf(name)+400),/endTransfer\(/,name);
+ const end=body(control,"Map<String,Object> endTransfer(");
+ assert.equal(end.match(/\barrives\(/g)?.length,2);assert.doesNotMatch(end,/stock_balances SET on_hand/);
 });
 
 test("the database refuses to free or issue a recalled batch, and the person reads why",()=>{

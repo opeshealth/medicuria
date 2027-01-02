@@ -795,7 +795,7 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
     <Field lang={langOfT(t)} label={t.evidence} required error={errors.evidence} wide><textarea id="pe-e" rows={4} maxLength={1000} value={evidence} onChange={e=>setEvidence(e.target.value)}/></Field>
    </FormSection>
    <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={PRIMARY} disabled={busy||selected?.status!=="OPEN"}
-    secondary={<><button type="button" className={SECONDARY} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
+    secondary={<><button type="button" className={SECONDARY} disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+(retryStop?"/retry-stop":"/resolution"),{}).then(done)}><CheckCheck {...I}/>{retryStop?t.retryStop:t.resolve}</button>
      <button type="button" className={SECONDARY} disabled={busy} onClick={()=>{const found=evidenceError();if(!uuid.test(disp))found.disp=t.fieldRequired;if(!check(found))return;void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(done);}}><FilePlus {...I}/>{t.openDiscrepancy}</button></>}/>
    <p className="form-note">{t.noClose}</p></form>;
  return <>
@@ -898,7 +898,9 @@ function Movements({t,get,post,busy,setNotice}:Props){
   void post("movements",{movementType:f.type,batchId:f.batch.toLowerCase(),locationCode:f.location.trim(),quantity:f.quantity,sourceRef:f.source.trim(),reasonCode:f.reason.trim()}).then(ok=>{if(ok){setF(x=>({...x,quantity:"",source:""}));void load();}});};
  const register=()=>{if(!check(["product","batchNo","expiry","unit"]))return;
   void post("batches",{productCode:f.product.trim(),batchNo:f.batchNo.trim(),expiryDate:f.expiry,unit:f.unit.trim()}).then(ok=>{if(ok){setF(x=>({...x,product:"",batchNo:"",expiry:"",unit:""}));void reloadStock();}});};
- const decide=(approve:boolean)=>void post("movements/"+id+"/decision",{approve,note:note.trim()||null}).then(ok=>{if(ok){setNote("");void load();void reloadStock();}});
+ const [witness,setWitness]=useState(""),pin=useRef<HTMLInputElement>(null);
+ // The destruction of a controlled medicine: its witness types their own staff ID and PIN, kept nowhere in the page.
+ const decide=(approve:boolean)=>void post("movements/"+id+"/decision",{approve,note:note.trim()||null},approve&&chosen?.witnessNeeded===true?{witnessStaffId:witness.trim(),witnessPin:pin.current?.value??""}:undefined).then(ok=>{if(pin.current)pin.current.value="";if(ok){setWitness("");setNote("");void load();void reloadStock();}});
  return <>
   <DrawnBar lang={lang} items={[{icon:FileText,en:"Stock movement report",fr:"Rapport des mouvements de stock"}]}/>
   <form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
@@ -928,6 +930,7 @@ function Movements({t,get,post,busy,setNotice}:Props){
    {chosen&&<><dl className={PANEL}><dt>{t.movementType}</dt><dd>{t.types[s(chosen.movementType)]??s(chosen.movementType)}</dd><dt>{t.product}</dt><dd>{med(chosen.productCode)}</dd><dt>{t.batch}</dt><dd>{s(chosen.batchNo)||"—"}</dd>
     <dt>{t.location}</dt><dd>{s(chosen.locationCode)||"—"}</dd><dt>{t.quantity}</dt><dd>{s(chosen.quantity)}</dd><dt>{t.source}</dt><dd>{s(chosen.sourceRef)||"—"}</dd><dt>{t.reason}</dt><dd>{codeText(t,chosen.reasonCode)}</dd><dt>{t.approval}</dt><dd>{stateLabel(chosen.status,lang)}</dd></dl>
    <div className="form-stack"><Input t={t} id="pm-note" label={t.note} value={note} onChange={setNote}/>
+    {chosen.witnessNeeded===true&&<WitnessFields t={t} id="pm-w" lang={lang} required value={witness} onChange={setWitness} pin={pin}/>}
     <div className={BAR}><button className={SECONDARY} type="button" disabled={busy} onClick={()=>decide(true)}><Check {...I}/>{t.approve}</button><button type="button" className={SECONDARY} disabled={busy} onClick={()=>decide(false)}><X {...I}/>{t.rejectIt}</button></div></div></>}
   </DetailPanel>
  </>;

@@ -21,6 +21,7 @@ import {KidIcon,MessageIcon,NotesIcon,SadIcon,ScaleIcon,WalkIcon} from "../ui/dr
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {waitText} from "../../lib/wait-text";
 import {uuidV4} from "../../lib/uuid";
@@ -204,6 +205,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   const point=points.find(x=>x.pointId===pointId),place=point?(L==="fr"?point.nameFr:point.nameEn):"—";
   const r=await sendToPoint({patientId,pointId,source:"TRIAGE",triageCaseId:caseId},(text:string)=>fetch("/api/clinical/triage/consultation/queue",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(REPLY_WAIT_MS)}));
+  if(r.kind==="refused"&&r.reason==="deceased")return serverMessage("patient_deceased",L);
   const words=r.kind==="queued"||r.kind==="moved"?a.moved:r.kind==="already"?a.stayed:r.kind==="inConsultation"||(r.kind==="refused"&&r.reason==="inConsultation")?a.withDoctor
    :r.kind==="heldPayment"||r.kind==="heldVitals"||r.kind==="heldTriage"||r.kind==="held"?a.movedHeld:a.notMoved;
   return words.replace("{p}",place);
@@ -212,12 +214,12 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const demo=[who?.sex?(female?t.female:t.male):"",identityAge(who,L),patientRef(patientId),t.outpatients].filter(Boolean).join(" · ");
  const fld=(id:keyof Form,label:string,Icon:typeof Flag,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
-  <input className={s.in} id={"na-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
+  <input className={s.in} id={"na-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"na-said":undefined} {...extra}/></div>;
  const vital=(id:VitalId,label:string,Icon:typeof Flag)=><VitalField key={id} prefix="na" id={id} label={label} icon={Icon} lang={L} invalid={bad===id} value={form[id]}
   onValue={x=>{setBad("");setForm(f=>({...f,[id]:x}));setSure(l=>l.filter(y=>y!==id));}} why={why[id]} onWhy={x=>setWhy(w=>{const {[id]:_,...rest}=w;return x===undefined?rest:{...rest,[id]:x};})} sure={sure.includes(id)} onSure={()=>setSure(l=>[...l,id])}/>;
  const opt=(id:keyof Form,label:string,Icon:typeof Flag,options:[string,string][])=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
-  <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
+  <select className={s.in} id={"na-"+id} value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} aria-describedby={bad===id?"na-said":undefined}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>;
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M03-S04" data-nurse-triage="again" data-case-id={caseId}>
   <DrawnHead icon={Users} title={t.title} sub={[name,waited!==null?t.formSub.replace("{name} · ","").replace("{n}",waitText(waited,L)):"",a.repeat].filter(Boolean).join(" · ")}/>
   <section className={s.card} aria-label={name} data-nurse-triage-banner="">
@@ -256,7 +258,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
     <button type="submit" className={"button-primary "+s.btn} disabled={busy||typeof revision!=="number"} aria-busy={busy||undefined} data-nurse-triage-save-again=""><Check aria-hidden="true"/>{busy?a.saving:a.save}</button>
    </div>
   </form>}
-  <SavedNotice notice={notice} className={s.toast} data={{"data-nurse-triage-again-toast":""}}/>
+  <SavedNotice notice={notice} textId="na-said" className={s.toast} data={{"data-nurse-triage-again-toast":""}}/>
  </Dw3Page>;
 }
 export default NurseTriageAgain;

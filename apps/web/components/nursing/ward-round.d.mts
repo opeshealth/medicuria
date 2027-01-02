@@ -25,6 +25,7 @@ export function checkOf(id:string):Check|null;
 export const ADDABLE:readonly CheckId[];
 export function validId(v:unknown):v is string;
 export function readNumber(v:unknown):number|null;
+export function unusualFields(kindId:string,values?:Values):string[];
 export function validateCheck(kindId:string,values?:Values):{ok:boolean;errors:Record<string,string>};
 export function initialValues(kindId:string):Values;
 export function entryAnswers(kindId:string,values?:Values):Record<string,string|number|null>|null;

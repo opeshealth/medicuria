@@ -341,6 +341,7 @@ public class AuditStore{
    version(row,decision.expectedVersion());
    step((String)row.get("status"),decision.approve()?"APPROVED":"DENIED");
    if(actor.id().equals(row.get("requested_by")))throw new Problem("independent_checker_required");
+   String as=ReviewJobs.actingAs(actor,(String)row.get("review_jobs"));
    if(!((Timestamp)row.get("expires_at")).toInstant().isAfter(clock.instant()))
     throw new Problem("export_expired");
    String manifest=null;
@@ -349,8 +350,8 @@ public class AuditStore{
    }
    String result=decision.approve()?"APPROVED":"DENIED";
    jdbc.update("UPDATE medicuria_audit.export_requests SET status=?,version=version+1,"+
-    "reviewed_by=?,reviewed_at=clock_timestamp(),decision_reason=?,manifest_sha256=? "+
-    "WHERE cell_id=? AND facility_id=? AND id=?",result,actor.id(),decision.reason(),manifest,
+    "reviewed_as=?,reviewed_by=?,reviewed_at=clock_timestamp(),decision_reason=?,manifest_sha256=? "+
+    "WHERE cell_id=? AND facility_id=? AND id=?",result,as,actor.id(),decision.reason(),manifest,
     actor.cell(),actor.facility(),id);
    log(actor,key,"export",id,result,decision.expectedVersion()+1);
    return new Reply(200,Map.of("id",id.toString(),"status",result,"version",decision.expectedVersion()+1,
@@ -435,16 +436,17 @@ public class AuditStore{
   actor.require("m34:hold_rescind");
   code(reason);
   return command(actor,key,"HOLD_RESCIND",List.of(holdId,reason),()->{
-   List<Map<String,Object>> rows=jdbc.queryForList("SELECT ordered_by,rescinded_at FROM "+
+   List<Map<String,Object>> rows=jdbc.queryForList("SELECT ordered_by,rescinded_at,review_jobs FROM "+
     "medicuria_audit.retention_holds WHERE cell_id=? AND facility_id=? AND hold_id=? FOR UPDATE",
     actor.cell(),actor.facility(),holdId);
    if(rows.isEmpty())throw new Problem("not_found");
    if(rows.getFirst().get("rescinded_at")!=null)throw new Problem("invalid_transition");
    if(actor.id().equals(rows.getFirst().get("ordered_by")))
     throw new Problem("independent_checker_required");
-   jdbc.update("UPDATE medicuria_audit.retention_holds SET rescinded_at=clock_timestamp() "+
+   String as=ReviewJobs.actingAs(actor,(String)rows.getFirst().get("review_jobs"));
+   jdbc.update("UPDATE medicuria_audit.retention_holds SET rescinded_at=clock_timestamp(),reviewed_as=? "+
     "WHERE cell_id=? AND facility_id=? AND hold_id=? AND rescinded_at IS NULL",
-    actor.cell(),actor.facility(),holdId);
+    as,actor.cell(),actor.facility(),holdId);
    log(actor,key,"hold",holdId,"RESCIND",2);
    return new Reply(200,Map.of("id",holdId.toString(),"status","RESCINDED","recordsDisposed",false));
   });
@@ -471,6 +473,7 @@ public class AuditStore{
    version(item,decision.expectedVersion());
    step((String)item.get("status"),decision.approve()?"APPROVED":"DENIED");
    if(actor.id().equals(item.get("requested_by")))throw new Problem("independent_checker_required");
+   String as=ReviewJobs.actingAs(actor,(String)item.get("review_jobs"));
    if(decision.approve()){
     Long holds=jdbc.queryForObject("SELECT count(*) FROM medicuria_audit.retention_holds "+
      "WHERE cell_id=? AND facility_id=? AND stream_id=? AND rescinded_at IS NULL",
@@ -479,9 +482,9 @@ public class AuditStore{
    }
    String result=decision.approve()?"APPROVED":"DENIED";
    jdbc.update("UPDATE medicuria_audit.retention_reviews SET status=?,version=version+1,"+
-    "reviewed_by=?,reviewed_at=clock_timestamp() "+
+    "reviewed_as=?,reviewed_by=?,reviewed_at=clock_timestamp() "+
     "WHERE cell_id=? AND facility_id=? AND id=?",
-    result,actor.id(),actor.cell(),actor.facility(),id);
+    result,as,actor.id(),actor.cell(),actor.facility(),id);
    log(actor,key,"retention",id,result,decision.expectedVersion()+1);
    // A review never invokes data deletion or storage purging.
    return new Reply(200,Map.of("id",id.toString(),"status",result,"version",decision.expectedVersion()+1,

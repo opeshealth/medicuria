@@ -1,9 +1,9 @@
 /**
  * What a triage screen may show: nothing before sign-in is checked, only permitted steps, and locked again when the app is hidden.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {triageWorkspaceModel,TriageNativePrivacySession,triageReceiptEvidence,TriageTransportError}=require('../dist');
+const {triageWorkspaceModel,TriageNativePrivacySession,triageReceiptEvidence,TriageTransportError}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const row=(flags={})=>({caseId:U(1),stage:'WAITING',revision:4,station:null,assignee:null,arrivedAt:'2026-10-31T00:00:00Z',paused:false,safetyHold:false,manualEscalation:false,...flags});
 test('B0383: workspace returns no protected fields or actions before session verification',()=>{

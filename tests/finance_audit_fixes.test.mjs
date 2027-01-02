@@ -51,7 +51,7 @@ test("F4a and F4b: by department, by way of paying and by cashier follow the pag
  assert.match(reports,/C:\["Today","By way of paying","By service","By cashier",/);assert.match(reports,/F:\["Today","By way of paying","By service","By cashier","Money owed",/);
  // The table card is the shared one: its Print goes through the one print engine and its Export is a CSV.
  const office=read("apps/web/components/office-reports/OfficeReports.tsx");
- assert.match(office,/printDocument\(docFromReport\(/);assert.match(office,/saveCsv\(/);
+ assert.match(office,/printDocument\(\{\.\.\.docFromReport\(/);assert.match(office,/saveCsv\(/);
  assert.match(read("apps/web/components/office-reports/MoneyPeriod.tsx"),/return \{node,sheet,period:words,lang,range\};/);
  assert.match(read("apps/web/lib/billing-and-cashier/totals.ts"),/export function periodTotalsOf\(/);
  for(const s of ["By cashier","Revenue by department","Revenue by way of paying","Revenue by cashier","Way of paying","Payments on bills","Total received","Choose a period of 366 days at most.","Not available yet: the billing service does not add up a chosen period."])french(s);

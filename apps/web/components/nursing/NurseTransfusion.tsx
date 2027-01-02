@@ -20,6 +20,7 @@
  */
 import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState,type RefObject} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {CheckCheck,Droplet,Play,ShieldAlert,UserSearch} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -121,15 +122,21 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
  const [rxCategory,setRxCategory]=useState(""),[rxSeverity,setRxSeverity]=useState(""),[rxOnset,setRxOnset]=useState(""),[rxStopped,setRxStopped]=useState(""),[rxNote,setRxNote]=useState("");
  const [signs,setSigns]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[stop,setStop]=useState(false);
- const load=useCallback(async()=>{
+ // quiet: the timed read. When it fails, the bags on the page stay, and with them what is typed; only a refusal of the read takes them away.
+ const reading=useRef(0);
+ const load=useCallback(async(quiet=false)=>{
+  const mine=++reading.current;
   // Finished bags are read too: a reaction that starts later is still reported here, for the days the hospital allows.
   const r=await allUnits({patientRef:pid});
-  if(!r.ok){setFailed(r.error);setUnits(null);return;}
+  if(mine!==reading.current)return;
+  if(!r.ok){if(quiet&&r.status!==401&&r.status!==403)return;setFailed(r.error);setUnits(null);return;}
   setFailed(null);
   setUnits((Array.isArray(r.data)?r.data:[]).filter(u=>u&&typeof u.unitId==="string"&&u.reservation?.patientRef?.toLowerCase()===pid&&["ISSUED","ADMINISTERED"].includes(u.state)&&(u.reservation?.status!=="COMPLETED"||u.reservation.reactionOpen||lateReactionPossible(u.reservation)))
    .sort((a,b)=>Number(a.reservation?.status==="COMPLETED")-Number(b.reservation?.status==="COMPLETED")));
  },[pid]);
  useEffect(()=>{void load();},[load,tick]);
+ // Not while a step is being sent: its own answer reads the page again.
+ useAutoRefresh(()=>load(true),!busy);
  const unit=units?.find(u=>u.unitId===unitId)??units?.[0]??null;
  useEffect(()=>{if(unit&&unit.unitId!==unitId)setUnitId(unit.unitId);},[unit]); // eslint-disable-line react-hooks/exhaustive-deps
  const waiting=transfusionTyped(units===null?null:unit??"none",{observation:obsCode,volume,category:rxCategory,severity:rxSeverity,onset:rxOnset,stopped:rxStopped,note:rxNote,signs});

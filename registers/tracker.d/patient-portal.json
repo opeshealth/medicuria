@@ -1,0 +1,244 @@
+{
+  "title": "Patient portal",
+  "needed": "later",
+  "features": [
+    {
+      "id": "patient-portal-open-account",
+      "name": "Open a portal account for a patient",
+      "who": "Medical records officer",
+      "accept": "The records office checks the identity paper, opens the account, and the patient receives a way to sign in",
+      "pages": [
+        "/workforce/patient-portal/proxy-access-management",
+        "/workforce/patient-services"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PortalAdminDrawn.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalApi.java",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PortalPgIntegrationTest.java",
+        "tests/m18_one_person_opens.test.mjs"
+      ],
+      "left": [
+        "Opening an account makes no sign-in for the patient"
+      ]
+    },
+    {
+      "id": "patient-portal-sign-in",
+      "name": "Sign in to the own record",
+      "who": "Patient",
+      "accept": "A patient signs in on their own phone and sees only their own record",
+      "pages": [
+        "/portal/patient/patient-home",
+        "/portal"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PatientPortalGate.tsx",
+        "apps/web/components/patient-portal/PatientPortalEntry.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PatientPorts.java",
+        "apps/web/app/api/patient-portal/patient/[...segments]/route.ts"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PatientTokenSessionTest.java",
+        "tests/m18_portal_frontend.test.mjs"
+      ],
+      "left": [
+        "No page or service gives a patient a password, a PIN or a code, so a real patient cannot enter"
+      ]
+    },
+    {
+      "id": "patient-portal-released-documents",
+      "name": "Read a document the hospital released",
+      "who": "Patient",
+      "accept": "The patient sees a released document and is refused one that was not released, also when its address is typed",
+      "pages": [
+        "/portal/patient/my-health-record",
+        "/portal/documents"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PatientPortal.tsx",
+        "apps/web/components/patient-portal/M18DocumentView.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PatientScreensPgTest.java",
+        "tests/m18_portal_opens_what_was_released.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-release",
+      "name": "Release a document to a patient",
+      "who": "Medical records officer",
+      "accept": "The consent is asked first, another person approves, and the document shows after the set time",
+      "pages": [
+        "/workforce/patient-portal/proxy-access-management"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PortalAdminDrawn.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PrivacyReleaseConsent.java",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PrivacyReleaseConsentTest.java",
+        "services/portal-core/src/test/java/org/medicuria/portal/PortalPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-family",
+      "name": "Give a relative access for a time",
+      "who": "Medical records officer, patient",
+      "accept": "A parent opens the record of a child, and is refused after the end date",
+      "pages": [
+        "/workforce/patient-portal/proxy-access-management"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/ProxyAccessWorkbench.tsx",
+        "apps/web/components/patient-portal/ProxyRequestsPanel.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PortalPgIntegrationTest.java",
+        "tests/m18_family_rights_are_chosen.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-appointment",
+      "name": "Ask for an appointment and follow it",
+      "who": "Patient",
+      "accept": "The patient asks for a time, the desk confirms it, and the patient sees the time and a later change",
+      "pages": [
+        "/portal/patient/patient-appointment-booking",
+        "/portal/patient/patient-appointment-detail"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PatientPortal.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PatientStore.java",
+        "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
+        "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/SchedulingAppointmentHistoryTest.java",
+        "services/portal-core/src/test/java/org/medicuria/portal/PatientScreensPgTest.java"
+      ],
+      "left": [
+        "The free times are not shown; the patient asks for a time window and waits for the answer"
+      ]
+    },
+    {
+      "id": "patient-portal-queue",
+      "name": "See the own number of the day and where to go",
+      "who": "Patient",
+      "accept": "A waiting patient sees their number and the door when they are called",
+      "pages": [
+        "/portal/patient/patient-home"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/QueueCallBanner.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PatientPorts.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/QueueStatusTest.java"
+      ],
+      "left": [
+        "The number is never shown: the portal is not connected to the queue of the hospital"
+      ]
+    },
+    {
+      "id": "patient-portal-messages",
+      "name": "Write to a team of the hospital and get an answer",
+      "who": "Patient, nurse",
+      "accept": "The message of a patient reaches the right team and the answer reaches the patient",
+      "pages": [
+        "/portal/patient/patient-messages",
+        "/portal/patient/patient-message-composer",
+        "/workforce/patient-portal/proxy-access-management"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PortalStaffDesk.tsx",
+        "apps/web/components/patient-portal/PortalThreadFiles.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PatientApi.java"
+      ],
+      "tests": [
+        "services/portal-core/src/test/java/org/medicuria/portal/PortalStaffNoticesTest.java",
+        "tests/m18_staff_desk.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-bills",
+      "name": "See and pay a bill",
+      "who": "Patient",
+      "accept": "The bill in the portal shows the same amount as the cashier's receipt",
+      "pages": [
+        "/portal/patient/patient-bills-and-payments"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PatientPortal.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/PatientPorts.java"
+      ],
+      "tests": [
+        "tests/portal_not_connected_stays_calm.test.mjs"
+      ],
+      "left": [
+        "No bill is shown and nothing can be paid: the page sends the patient to the cashier"
+      ]
+    },
+    {
+      "id": "patient-portal-preferences",
+      "name": "Choose language and contact, and ask for a correction or a copy",
+      "who": "Patient",
+      "accept": "The patient asks for a copy of the record, and the privacy officer finds the request",
+      "pages": [
+        "/portal/patient/patient-preferences-and-correction-requests"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PortalProfile.tsx",
+        "apps/web/components/patient-portal/ProfileRequestsPanel.tsx",
+        "services/portal-core/src/main/java/org/medicuria/portal/RecordCopyRequests.java"
+      ],
+      "tests": [
+        "tests/m18_patient_screens_frontend.test.mjs",
+        "tests/portal_consent_relay.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-blank-forms",
+      "name": "Print a blank form without signing in",
+      "who": "Patient",
+      "accept": "A visitor prints the access request in French with the letterhead",
+      "pages": [
+        "/portal/public"
+      ],
+      "files": [
+        "apps/web/components/patient-portal/PortalPublic.tsx",
+        "apps/web/components/patient-portal/forms"
+      ],
+      "tests": [
+        "tests/m18_portal_page_docs.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "patient-portal-phone-app",
+      "name": "Use the portal as an app on the phone",
+      "who": "Patient",
+      "accept": "A patient installs the app, signs in and reads a released document",
+      "pages": [],
+      "files": [
+        "apps/patient-mobile/App.tsx",
+        "apps/patient-mobile/ported"
+      ],
+      "tests": [
+        "tests/test_locked_mobile_shells.py"
+      ],
+      "left": [
+        "A real patient cannot sign in to the app either"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,11 @@ import java.util.*;
 /** M34 metadata-only governance. Record content/PHI remains at its source. */
 public final class Rules {
  private Rules(){}
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> permissions){
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> permissions,Set<String> jobs){
+  /** A token that names no job (an issuer that does not send the claim yet): no named job is held. */
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> permissions){this(id,cell,facility,permissions,Set.of());}
   public Actor{
+   jobs=Set.copyOf(Objects.requireNonNull(jobs));
    Objects.requireNonNull(id);Objects.requireNonNull(cell);Objects.requireNonNull(facility);
    permissions=Set.copyOf(Objects.requireNonNull(permissions));
   }

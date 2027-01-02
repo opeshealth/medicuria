@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * variable refuses first. The issuer must be a reserved, non-resolvable synthetic name (RFC 2606/6761 TLD: .invalid, .test, .example, .localhost)
  * and the audience, key ids and data-key id carry a {@code synthetic} marker so a production secret can never be pasted in by accident.
  */
-public final class SyntheticDeploymentConfig {
+public final class SyntheticDeploymentConfig implements InstallationProfile {
  public static final String ACK_PHRASE="I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS";
  static final Pattern ISSUER=Pattern.compile("^https://(?=[a-z0-9.-]{3,200}$)(?:[a-z0-9-]+\\.)*[a-z0-9-]*(?:synthetic|test)[a-z0-9-]*(?:\\.[a-z0-9-]+)*\\.(?:invalid|test|example|localhost)$");
  private static final List<String> REAL_IDP_MARKERS=List.of("google","microsoft","okta","auth0","amazon","aws","azure","apple","github","gitlab","keycloak","cognito","ping","onelogin","france","gov","health","hospital","clinic","nhs");
@@ -24,7 +24,7 @@ public final class SyntheticDeploymentConfig {
  private static final Pattern AUDIENCE=Pattern.compile("^medicuria-synthetic-[a-z0-9-]{2,60}$");
  private static final Pattern ISSUER_KID=Pattern.compile("^synthetic-test-[A-Za-z0-9_-]{4,60}$");
  private static final Pattern DATA_KEY_ID=Pattern.compile("^synthetic-test-key-[A-Za-z0-9._-]{1,40}$");
- private static final Pattern JDBC=Pattern.compile("^jdbc:postgresql://([A-Za-z0-9.\\-\\[\\]:]+)(?::([0-9]{1,5}))?/([A-Za-z0-9_\\-]+)$");
+ private static final Pattern JDBC=Pattern.compile("^jdbc:postgresql://([A-Za-z0-9.\\-\\[\\]:]+)(?::([0-9]{1,5}))?/([A-Za-z0-9_\\-]+)(?:\\?logServerErrorDetail=false)?$");
 
  private final String issuer,audience,issuerKid,thumbprint,dataKeyId,jdbcUrl,dbUser,dbPassword,bindHost,webHost;
  private final BigInteger modulus;private final byte[] dataKey;private final Path rosterFile;private final int port;
@@ -95,6 +95,8 @@ public final class SyntheticDeploymentConfig {
   String url=need(env,"MEDICURIA_TEST_DB_URL","database_missing");
   var m=JDBC.matcher(url);
   if(!m.matches())throw no("database_url_invalid");
+  // The server's answer to a refused row would carry its values into the log.
+  if(!url.contains("?"))url+="?logServerErrorDetail=false";
   String db=m.group(3).toLowerCase(Locale.ROOT);
   if(!(db.contains("synthetic")||db.contains("test")))throw no("database_not_synthetic");
   for(String bad:List.of("prod","live","postgres"))if(db.contains(bad))throw no("database_not_synthetic");
@@ -113,6 +115,21 @@ public final class SyntheticDeploymentConfig {
  public String dataKeyId(){return dataKeyId;} public byte[] dataKey(){return dataKey.clone();} public Path rosterFile(){return rosterFile;}
  public String jdbcUrl(){return jdbcUrl;} public String dbUser(){return dbUser;} public String dbPassword(){return dbPassword;}
  public String bindHost(){return bindHost;} public int port(){return port;}
+ /** As at start: see {@link #requireSyntheticIssuer(String,String)}. */
+ @Override public void requireIssuer(){requireSyntheticIssuer(this);}
+ @Override public void requireDatabase(String db){
+  if(!(db.contains("synthetic")||db.contains("test"))||db.contains("prod")||db.contains("live")||db.equals("postgres"))throw no("database_not_synthetic");
+ }
+ @Override public Keys keys(){return new SyntheticKeyResolver(this);}
+ @Override public byte[] fingerprintKey(){return dataKey();}
+ @Override public org.medicuria.security.TrustedSessionAdmission.IdentityVerifier identityVerifier(java.time.Clock clock,java.time.Instant keyValidUntil){return new SyntheticTestIdentityVerifier(this,clock,keyValidUntil);}
+ /** The verifier of the test mode already answers for its tokens, so nothing is relaxed here. */
+ @Override public boolean singleFactorAdmitted(){return false;}
+ @Override public SyntheticRoster roster(){return SyntheticRoster.load(rosterFile);}
+ @Override public boolean staffFromIdentityOnly(){return false;}
+ @Override public List<String> banner(){return SyntheticTestCompositionRoot.banner(this);}
+ @Override public Map<String,String> marking(){return SyntheticTestCompositionRoot.MARKING;}
+ @Override public boolean testSupportRoutes(){return true;}
  public boolean bindsBeyondLoopback(){return !(bindHost.equals("127.0.0.1")||bindHost.equals("localhost")||bindHost.equals("::1")||bindHost.equals("[::1]"));}
  @Override public String toString(){return "SyntheticDeploymentConfig[issuer="+issuer+", audience="+audience+", bind="+bindHost+":"+port+", secrets=redacted]";}
 }

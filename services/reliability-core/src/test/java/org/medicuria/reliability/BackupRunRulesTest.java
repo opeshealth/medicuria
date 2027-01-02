@@ -38,8 +38,20 @@ class BackupRunRulesTest {
   Files.setLastModifiedTime(Files.writeString(dir.resolve("medicuria-20261224T010000Z.sha256"),"x"),FileTime.from(old));
   Files.writeString(dir.resolve("medicuria-20261226T010000Z-clinical.dump.enc"),"a set without its checksum file is not complete");
   Files.writeString(dir.resolve("medicuria-server.status"),"outside-copy=FAILED\n");
-  assertEquals(Map.of("state","FOUND","set","medicuria-20261225T010000Z","at",last.toString(),"outsideCopy","FAILED"),at(dir).nightly());
+  var seen=at(dir).nightly();
+  assertNull(seen.remove("lastResult"));assertNull(seen.remove("lastAttemptAt"));
+  assertEquals(Map.of("state","FOUND","set","medicuria-20261225T010000Z","at",last.toString(),"outsideCopy","FAILED"),seen);
   Files.writeString(dir.resolve("medicuria-server.status"),"outside-copy=perhaps\n");
   assertNull(at(dir).nightly().get("outsideCopy"),"a word nobody knows is not passed on");
+ }
+ /** On a server whose backup folder is closed to the service, the status folder alone tells it. */
+ @Test void theStatusFolderTellsAboutTheNightWithoutTheBackupFolder(@TempDir Path dir)throws Exception{
+  var places=at(dir.resolve("closed"));places.statusDir=dir;
+  assertEquals("UNKNOWN",places.nightly().get("state"),"nothing was written down yet");
+  Files.writeString(dir.resolve("medicuria-server.status"),"last-attempt=2026-12-26T01:12:00Z\nlast-result=FAILED\nlast-good=2026-12-25T01:10:00Z\nlast-good-set=medicuria-20261225T010000Z\noutside-copy=OK\n");
+  assertEquals(Map.of("state","FOUND","set","medicuria-20261225T010000Z","at","2026-12-25T01:10:00Z","outsideCopy","OK","lastResult","FAILED","lastAttemptAt","2026-12-26T01:12:00Z"),places.nightly());
+  Files.writeString(dir.resolve("medicuria-server.status"),"last-attempt=soon\nlast-result=FAILED\nlast-good=never\nlast-good-set=../secrets\n");
+  var none=places.nightly();
+  assertEquals("NONE",none.get("state"));assertNull(none.get("set"));assertNull(none.get("lastAttemptAt"));assertEquals("FAILED",none.get("lastResult"));
  }
 }

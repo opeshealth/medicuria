@@ -55,6 +55,7 @@ import {useSteps} from "./LabDrawnFrame";
 import {useLabRequestRight,useLabRights,useLabViewer,useMayOrderLab} from "./LabViewer";
 import {LabHeadMore} from "./LabMore";
 import {PrintWorklist} from "../LabWorklistPrint";
+import {LabPrintTable} from "../LabPrintTable";
 import {pages,f} from "../lab-classes";
 import {EmptyLine,OlderHidden,ReadLine,StaleLine,fromLocal,nowLocal,readLabSettings,toLocal} from "../lab-drawn-bits";
 import {PaperSheetLine} from "../../notes/PaperSheetLine";
@@ -106,7 +107,7 @@ function Row5({c,cells,urgent}:{c:string;cells:ReactNode[];urgent?:boolean}){ret
 function useFind(){
  const {lang}=useLab();const [query,setQuery]=useState<string|null>(null);
  const needle=(query??"").trim().toLowerCase(),label=L(lang)("Search this list","Rechercher dans la liste");
- return {finds:(...text:unknown[])=>!needle||text.map(s).join(" ").toLowerCase().includes(needle),
+ return {said:needle?[L(lang)("Search: ","Recherche : ")+query!.trim()]:[],finds:(...text:unknown[])=>!needle||text.map(s).join(" ").toLowerCase().includes(needle),
   item:{key:"find",icon:Search,label,onClick:()=>setQuery(q=>q===null?"":null)},
   field:query!==null&&<div className={pages.bar}><input type="search" className={pages.input} aria-label={label} placeholder={label} autoFocus autoComplete="off" spellCheck={false} value={query} onChange={e=>setQuery(e.target.value)}/></div>};
 }
@@ -147,6 +148,11 @@ export function Samples(){
   {office&&<RangesMissing/>}
   <div className={pages.bar}>{chips.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><button type="button" className={pages.chip} aria-haspopup="dialog" onClick={openScan}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
+   <LabPrintTable title={say("Laboratory requests","Demandes de laboratoire")} filters={[...chips.filter(c=>c.key===chip).map(c=>say(c.en,c.fr)),...find.said]}
+    warning={!!orders.hidden&&say("Older requests are not in this list: ","Des demandes plus anciennes ne figurent pas dans cette liste : ")+orders.hidden}
+    head={["Patient",say("Tests","Examens"),say("Requested","Demandé le"),say("Priority","Priorité"),say("State","État"),say("Payment","Paiement")]}
+    rows={list.map(r=>{const p=person(r.patientId),x=STAGE[stageOf(r)],pay=paymentKind(r);return [{text:p.name,note:p.sub,strong:true},testNames(r.testCodes),when(r.requestedAt),
+     {text:s(r.priority)==="STAT"?"STAT":stateLabel(s(r.priority),lang),alert:urgentPriority(r.priority)},{text:x?say(x[1],x[2]):plainCode(s(r.status),lang),alert:x?.[3]==="bad"},pay?paymentWords(r,"lab",lang==="fr"):"—"];})}/>
    {mayRegister&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openRegister()}><Plus aria-hidden="true"/>{office?say("New request","Nouvelle demande"):say("Register sample","Enregistrer un échantillon")}</button>}</div>
   {find.field}
   <Flow now={1}/>
@@ -265,7 +271,7 @@ function FocusStep({fields}:{fields:boolean}){
 }
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
- const {lang,get,t}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
+ const {lang,get,t}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights(true);const mayOrder=useMayOrderLab();
  const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench),[sendPart,setSendPart]=useState(false);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
@@ -623,10 +629,17 @@ export function resultLine(r:Row,testNames:(c:unknown)=>string,lang:Lang){return
 const rangeText=(r:Row,lang:Lang)=>r.referenceLower!=null||r.referenceUpper!=null?[s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"),populationText(r,lang,["referenceSex","referenceAgeFromDays","referenceAgeToDays"])].filter(Boolean).join(" · "):"";
 /** The reason of a correction in the drawn words; any other stored code is read as words. */
 const amendWhy=(code:unknown,lang:Lang)=>{const x=AMEND.find(([en])=>asCode(en)===s(code));return x?L(lang)(x[0],x[1]):plainCode(s(code),lang);};
-function Flag({r}:{r:Row}){const {lang}=useLab();const v=s(r.interpretation);if(!v||v==="NOT_EVALUATED")return null;return <span className={v.startsWith("CRITICAL")?pages.red:undefined}> · {stateLabel(v,lang)}</span>;}
+/** The service's judgement beside a value: critical in red, outside the normal range always marked with its letter. A number without a normal range says so. */
+function Flag({r}:{r:Row}){
+ const {lang}=useLab();const v=s(r.interpretation);
+ if(!v||v==="NOT_EVALUATED")return r.valueKind==="QUANTITY"?<span data-no-range=""> · {L(lang)("No normal range is set for this patient","Aucun intervalle normal défini pour ce patient")}</span>:null;
+ if(v.startsWith("CRITICAL"))return <span className={pages.red}> · {stateLabel(v,lang)}</span>;
+ const letter=flagLetters(r);
+ return letter?<> <span className={pages.pill+" "+pages.warn} data-outside-range={letter}>{letter} · {stateLabel(v,lang)}</span></>:<span> · {stateLabel(v,lang)}</span>;
+}
 /** Said to the person who validates or releases: no critical limit was compared with this value, so no critical alert follows. In the laboratory every
  * such line is red, also "no critical limit is set": a dangerous value then reaches the doctor only when the laboratory marks it. */
-function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang);return g&&<small className={pages.red} data-critical-gap="">{g.words}</small>;}
+function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang,true);return g&&<small className={pages.red} data-critical-gap="">{g.words}</small>;}
 /** The laboratory marks a result critical itself, with the reason: a result in words is never compared with a limit. The doctor is told at once. */
 function MarkCritical({r}:{r:Row}){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const id="lv-crit-"+s(r.resultId);
@@ -639,12 +652,14 @@ function MarkCritical({r}:{r:Row}){
 }
 /** Step 5: validate results, or send them back to the bench. Results the reader may not validate (mineToCheck) and analyser values nobody accepted yet
  * are left out. */
-/** Why this person may not validate or release under the hospital's own choices (lab.resultReleaseRoles, m08.manager.mayValidate); "" when they may or when it
+/** Why this person may not validate or release under the hospital's own choices (lab.validatorJobs, lab.resultReleaseRoles, m08.manager.mayValidate); "" when they may or when it
  * is not known. The service refuses it in any case: the button only stops offering what would be refused. */
 function useReleaseBar():string{
  const {lang}=useLab(),say=L(lang),[set,setSet]=useState<Row|null>(null);
  useEffect(()=>{let live=true;void readLabSettings().then(r=>{if(live)setSet(r);});return()=>{live=false;};},[]);
  if(!set)return "";
+ // Once the hospital picked jobs, they take the place of the choice between the supervisor and the technicians.
+ if(Array.isArray(set.validatorJobs)&&set.validatorJobs.length)return set.readerMayRelease===false?say("In this hospital only the jobs picked in the laboratory settings validate and release results. Your job is not one of them, or the hospital does not let the laboratory manager validate.","Dans cet hôpital, seuls les postes choisis dans les paramètres du laboratoire valident et libèrent les résultats. Votre poste n’en fait pas partie, ou l’hôpital n’autorise pas le responsable du laboratoire à valider."):"";
  if(set.resultReleaseRoles==="SUPERVISOR_ONLY"&&set.readerIsSupervisor===false)return say("In this hospital only the laboratory supervisor validates and releases results.","Dans cet hôpital, seul le superviseur du laboratoire valide et libère les résultats.");
  return set.readerMayRelease===false?say("This hospital does not allow the laboratory manager to validate or release results. Another qualified person does it.","Cet hôpital n’autorise pas le responsable du laboratoire à valider ou à libérer les résultats. Une autre personne qualifiée le fait."):"";
 }

@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {nativeMoreItems,nativeMoreCanOpen,nativeMoreCanExecute}=require('../dist/index.js');
+const {nativeMoreItems,nativeMoreCanOpen,nativeMoreCanExecute}=require('./from-source.cjs');
 test('P02-B0086: native More is local-only, role/locale constrained',()=>{
  for(const role of ['staff','patient'])for(const locale of ['en','fr']){
   const items=nativeMoreItems(role,locale);

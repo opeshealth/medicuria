@@ -45,7 +45,7 @@ type Worklist={items:Due[];total:number;overdue:number};
  * Status is always words, never colour alone. Every clinical field starts EMPTY: there is no default dose, unit, route, time, reason or witness, and dose_id is picked from the order owner's list, never generated here.
  */
 export type DoseAdministrationScreen="M09-S01"|"M09-S02"|"M09-S03"|"M09-S04"|"M09-S05";
-type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string;givenLate?:boolean}|null};
+type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string;givenLate?:boolean;enteredInError?:boolean}|null};
 type Mar={patientId:string;doses:Dose[];safety:{revision:number;complete:boolean;missingInputIds:string[];staleInputIds:string[]}};
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 /** The hospital's approved lists (W1-04): identity methods and reasons come only from the ACTIVE administration policy, with its reviewed wording. */
@@ -128,7 +128,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   const r=await medicationCall<Mar>("GET","mar/"+target,{signal:controller.signal});
   if(ticket!==marEpoch.current)return;
   marAbort.current=null;setBusy(false);
-  if(r.ok&&String(r.data.patientId??"").toLowerCase()===target)setMar(r.data);
+  if(r.ok&&String(r.data.patientId??"").toLowerCase()===target)setMar({...r.data,doses:r.data.doses.map(d=>d.record?.enteredInError?{...d,status:"ENTERED_IN_ERROR"}:d)});   // an entry taken back is not counted or shown as given
   else if(r.ok){setMar(null);setMarFail({status:503,code:"invalid_response"});fail("invalid_response");}
   else{setMar(null);setMarFail({status:r.status,code:r.error});fail(r.error);}
  }

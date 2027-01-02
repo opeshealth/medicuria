@@ -23,6 +23,7 @@ import {
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
 import {ConsentCheckNotice} from "../../triage/ConsentCheckNotice";
+import {StandardValuesNote} from "../../triage/StandardValuesNote";
 import {ArrivalDesk} from "../../consultation/ArrivalDesk";
 import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
@@ -94,8 +95,8 @@ export function useTriageHome(state:ShellState,enabled:boolean){
 }
 
 /** The hospital's own priority names, read once per session. Unavailable (including a role that may not read them) stays null: the board then shows the codes. */
-function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|undefined{
- const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
+function useAcuityLabels(state:ShellState,enabled:boolean):{labels:AcuityLabel[]|null|undefined;standard:boolean}{
+ const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined),[standard,setStandard]=useState(false);
  const session=[state.scopeKey,state.user,state.facility].join("|"),may=usePriorityRight();
  useEffect(()=>{
   setLabels(undefined);
@@ -106,12 +107,12 @@ function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|un
    try{
     const res=await fetch("/api/clinical/triage/acuity-labels",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
     let body:unknown=null;try{body=await res.json();}catch{body=null;}
-    if(!c.signal.aborted)setLabels(res.status===200?parseAcuityLabels(body):null);
+    if(!c.signal.aborted){setLabels(res.status===200?parseAcuityLabels(body):null);setStandard(res.status===200&&(body as {active?:{standard?:unknown}|null}|null)?.active?.standard===true);}
    }catch{if(!c.signal.aborted)setLabels(null);}
   })();
   return ()=>c.abort();
  },[session,enabled,may]);
- return labels;
+ return {labels,standard};
 }
 
 const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
@@ -193,7 +194,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
  const reassessRows=rowsOf(loaded.reassess);
  const handoverRows=rowsOf(loaded.handovers);
  const stages=stageCounts(loaded.queue);
- const labels=useAcuityLabels(state,state.signedIn&&state.identityReady&&mayRead(state.statuses,"queue"));
+ const {labels,standard}=useAcuityLabels(state,state.signedIn&&state.identityReady&&mayRead(state.statuses,"queue"));
  const ed=edBoard(loaded.queue,{labels:labels??null,lang,now,unrankedLabel:t.edUnranked});
  const edState:StateProps|undefined=ed?undefined:stateOf(loaded.queue?.phase,t);
 
@@ -353,6 +354,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
      <DistributionBar label={t.edPriority} segments={ed?.segments??[]} empty={t.empty} state={edState}/>
      {ed&&<p className={styles.edFact}><Info aria-hidden="true"/><span>{(ed.more?t.edOnBoardMore:t.edOnBoard).replace("{n}",String(ed.total))}</span></p>}
      {ed&&ed.total>0&&<p className={styles.edFact}><Clock aria-hidden="true"/><span>{t.edLongest}: <strong>{ed.longestWaitMinutes===null?t.edNobodyWaiting:durationText(ed.longestWaitMinutes,lang)}</strong></span></p>}
+     <StandardValuesNote show={standard} lang={lang}/>
      {ed&&ed.unnamed&&labels!==undefined&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.edCodes}</p>}
      {ed?.more&&!unchecked&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
     </div>

@@ -50,7 +50,7 @@ class ContentPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));
-   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
+   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql","V564__m30_clinical_content_second_person_is_a_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime");
@@ -539,5 +539,49 @@ class ContentPgIntegrationTest {
   assertEquals(List.of("CREATE","VALIDATE","SUBMIT","REVIEW_CLINICAL_APPROVE","REVIEW_POLICY_APPROVE"),
    admin.queryForList("SELECT action FROM medicuria_content.audit_events WHERE aggregate_type='PACKAGE' AND aggregate_id=? ORDER BY occurred_at,event_id",String.class,id(ap)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.audit_events SET action='X'"));
+ }
+ /** V564: as shipped another person decides; the hospital may let one person do both, for records made afterwards and never for whoever switched it off. */
+ @Test void theSecondPersonForClinicalContentIsASettingStampedOnTheRecord(){
+  UUID v=drugVersion();
+  Actor one=a(authorId,Perm.FORM_EDIT,Perm.FORM_APPROVE,Perm.FORM_READ),boss=a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY,Perm.GOV_READ,Perm.FORM_EDIT,Perm.FORM_APPROVE);
+  Map<String,Object> before=submitted(one,"SP-BEFORE",v);
+  var gov=new GovernanceService(db);var off=new GovernanceService.SettingsRequest(1096,366,0,null,null,false,null);Actor asks=a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY,Perm.GOV_READ);
+  assertEquals(202,gov.putSettings(asks,k(),off).status(),"the first person only asks");
+  assertEquals("second_person_required",code(()->gov.putSettings(asks,k(),off)));
+  assertEquals(200,gov.putSettings(boss,k(),off).status());
+  assertEquals("approver_must_be_independent",code(()->formulary.decide(one,k(),id(before),new FormularyService.Decision(ver(before),true,null))),"an older record keeps its rule");
+  Map<String,Object> after=submitted(one,"SP-AFTER",v);
+  assertEquals("APPROVED",body(ok(formulary.decide(one,k(),id(after),new FormularyService.Decision(ver(after),true,null)))).get("status"));
+  Map<String,Object> own=submitted(boss,"SP-BOSS",v);
+  assertEquals("approver_must_be_independent",code(()->formulary.decide(boss,k(),id(own),new FormularyService.Decision(ver(own),true,null))),"no use of it for whoever switched it off");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.formulary_entries SET single_person_allowed=true WHERE id=?",id(own)));
+ }
+ private Map<String,Object> submitted(Actor who,String key,UUID v){
+  Map<String,Object> e=body(ok(formulary.create(who,k(),new FormularyService.EntryRequest(key,v,"D1A","tablet 500 mg","ORAL","adult analgesia",List.of()))));
+  return body(ok(formulary.submit(who,k(),id(e),new FormularyService.Transition(ver(e)))));
+ }
+ /** V564: the hospital picks the jobs that may be the second person. The right is still needed, a pick nobody holds or that gives oneself the decision is refused. */
+ @Test void theHospitalPicksTheJobsThatMayBeTheSecondPerson(){
+  UUID cell=author.cell(),facility=author.facility();
+  var nobody=new SecondJobs(db,new JobHolders((c,f,j)->false));var jobs=new SecondJobs(db,new JobHolders((c,f,j)->true));
+  Actor manager=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.GOV_SETTINGS,Perm.FORM_APPROVE));String director="JOB_HOSPITAL_DIRECTOR";
+  assertEquals("BY_RIGHT",jobs.settings(manager).get("jobs"));
+  assertEquals("picked_jobs_without_holder",code(()->nobody.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("job_holders_unavailable",code(()->new SecondJobs(db,new JobHolders(null)).choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides"))));
+  assertEquals("invalid_second_jobs",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("JOB_CASHIER",0,"The director decides"))));
+  assertEquals(200,jobs.choose(manager,k(),new SecondJobs.SecondJobsChange(director,0,"The director decides")).status());
+  assertEquals("stale_version",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",0,"Back to the right"))));
+  assertEquals("own_access_forbidden",code(()->jobs.choose(manager,k(),new SecondJobs.SecondJobsChange("BY_RIGHT",1,"Back to the right"))));
+  assertEquals(Set.of("JOB_DOCTOR"),SecondJobs.held(List.of("JOB_DOCTOR")));assertEquals(Set.of(),SecondJobs.held(null));
+  for(Object wrong:List.of("JOB_DOCTOR",List.of("doctor"),List.of("JOB_DOCTOR","JOB_DOCTOR")))assertThrows(IllegalArgumentException.class,()->SecondJobs.held(wrong));
+  Map<String,Object> e=submitted(author,"SJ-1",drugVersion());
+  assertEquals("second_job_required",code(()->formulary.decide(clinician,k(),id(e),new FormularyService.Decision(ver(e),true,null))));
+  Actor picked=new Actor(UUID.randomUUID(),cell,facility,clinician.grants(),Set.of(director));
+  Map<String,Object> ap=body(ok(formulary.decide(picked,k(),id(e),new FormularyService.Decision(ver(e),true,null))));
+  assertEquals(director,admin.queryForObject("SELECT second_jobs FROM medicuria_content.formulary_entries WHERE id=?",String.class,id(ap)));
+  var use=new ActivationService.ActivateRequest("FORMULARY",id(ap),null);
+  assertEquals("second_job_required",code(()->activations.activate(activator,k(),use)));
+  ok(activations.activate(new Actor(UUID.randomUUID(),cell,facility,activator.grants(),Set.of(director)),k(),use));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.second_job_picks SET jobs='BY_RIGHT'"));
  }
 }

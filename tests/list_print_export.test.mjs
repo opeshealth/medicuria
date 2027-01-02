@@ -70,7 +70,7 @@ test("the pages offer the print and the export, with one shared panel and the on
  assert.match(list,/useMayRead\("medicinePrices"\)/,"prices are asked only with the right to read them");
  assert.equal(isAllowed("GET","medicine-prices"),true);assert.equal(isAllowed("POST","medicine-prices"),false);
  const grants=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>/^(?:pharmacist|pharmtech)\|operations\|/.test(l));
- assert.equal(grants.length,2,"one row for each persona");for(const g of grants)assert.deepEqual(g.split("|")[3].split(",").filter(p=>p.startsWith("m19:")),["m19:medicine_price_read"],"medicine prices and nothing else of billing");
+ assert.equal(grants.length,2,"one row for each persona");for(const g of grants)assert.deepEqual(g.split("|")[3].split(",").filter(p=>p.startsWith("m19:")),["m19:medicine_price_read","m19:counter_sale"],"medicine prices, the sale at the counter and nothing else of billing");
  assert.match(read("apps/web/components/billing-and-cashier/PriceListPrint.tsx"),/csvOf\(/);
  const api=read("apps/web/lib/stock-requests/api.ts");assert.doesNotMatch(api,/LIST_LIMIT/);assert.equal((api.match(/whole</g)||[]).length,4);
 });

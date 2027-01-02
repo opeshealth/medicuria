@@ -104,12 +104,12 @@ export function DepartmentStock(){
   if(!open||amount===null||!ready)return;
   const words=note.trim()||null,article=open;
   const line=await run(["book",unit,article.itemKey,kind,amount,words??""].join("|"),id=>recordDepartmentStock(unit,{itemKey:article.itemKey,kind,quantity:amount,note:words,commandId:id}));
-  if(line){setOpen(null);setDone(w.saved(article.name,line.balanceAfter,article.unit));load();}
+  if(line){setOpen(null);setDone(w.saved(article.name,line.balanceAfter,article.unit)+(line.storesTold===undefined?"":" "+(line.storesTold?w.storesTold:w.storesNotTold)));load();}
  }
  const p=PAPER[lang];const [printing,setPrinting]=useState(false);
  /** The list on paper: every article the department holds (not only those shown), with its unit, what is held, the reorder level and the low mark. */
  const printList=()=>printStockList({title:p.listTitle(unitName),lang,cols:[w.article,p.unit,w.holding,p.level,p.mark],
-  rows:items.map(i=>[i.name,i.unit||"—",changeText(i.quantity).replace("+",""),i.reorderLevel==null?"—":String(i.reorderLevel),[i.quantity<=0?p.none:i.low?p.low:"",i.toCount?p.toCount:""].filter(Boolean).join(", ")||"—"])});
+  rows:items.map(i=>[i.name,i.unit||"—",i.quantity<0?<span data-critical="">{changeText(i.quantity).replace("+","")}</span>:changeText(i.quantity).replace("+",""),i.reorderLevel==null?"—":String(i.reorderLevel),[i.quantity<=0?p.none:i.low?p.low:"",i.toCount?p.toCount:""].filter(Boolean).join(", ")||"—"])});
  /** The book on paper: the history of the open article, or of the whole department, read to its end before it is printed. */
  async function printBook(){
   const asked=wanted.current,article=only;setPrinting(true);setProblem(null);

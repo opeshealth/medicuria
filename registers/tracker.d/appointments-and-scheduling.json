@@ -1,0 +1,167 @@
+{
+ "title": "Appointments and scheduling",
+ "needed": "first weeks",
+ "features": [
+  {
+   "id": "appointments-calendar",
+   "name": "See the appointments of the day",
+   "who": "Reception, doctor",
+   "accept": "Staff open a day and see every appointment with patient, time and state.",
+   "pages": [
+    "/workforce?desk=appointments",
+    "/workforce/scheduler",
+    "/workforce/scheduling",
+    "/workforce/appointments/appointment-calendar"
+   ],
+   "files": [
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx",
+    "apps/web/components/dashboards/office/ReceptionPages.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingApi.java"
+   ],
+   "tests": [
+    "tests/m02_scheduling_web.test.mjs",
+    "tests/m02_appointment_status_tabs.test.mjs",
+    "tests/reception_records_day_work.test.mjs",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "appointments-book",
+   "name": "Book an appointment",
+   "who": "Reception, doctor",
+   "accept": "Reception books a patient into a free time and tells the patient when to come.",
+   "pages": [
+    "/workforce/appointments/appointment-booking"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"
+   ],
+   "tests": [
+    "tests/m02_scheduling_web.test.mjs",
+    "tests/reception_clinic_visit_slots.test.mjs",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "left": [
+    "A clinic time belongs to a room or service: the doctor cannot be chosen when it is published",
+    "Only one patient fits in one time",
+    "Free times are a list: full days are not marked on a calendar"
+   ]
+  },
+  {
+   "id": "appointments-change",
+   "name": "Move, cancel or close an appointment",
+   "who": "Reception",
+   "accept": "Reception moves or cancels an appointment with a reason, or records that the patient came or did not.",
+   "pages": [
+    "/workforce/appointments/appointment-detail"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"
+   ],
+   "tests": [
+    "tests/m02_appointment_detail.test.mjs",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "appointments-waiting-list",
+   "name": "Keep a waiting list",
+   "who": "Reception, records",
+   "accept": "Staff put a patient on the waiting list and offer the next free time.",
+   "pages": [
+    "/workforce/scheduling/waiting-list-and-moves",
+    "/workforce/appointments/waitlist-and-rescheduling"
+   ],
+   "files": [
+    "apps/web/components/records/RecordsScreen.tsx",
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"
+   ],
+   "tests": [
+    "tests/records_scheduling_detailed_view.test.mjs",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingWaitlistExpiryBlockIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "appointments-clinic-times",
+   "name": "Publish clinic times",
+   "who": "Reception, administrator",
+   "accept": "Staff publish the times of a clinic, once or every week, and close one when needed.",
+   "pages": [
+    "/workforce/scheduling/doctor-and-room-availability",
+    "/workforce/appointments/resource-availability"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "apps/web/components/records/RecordsScreen.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/StaffGaps.java"
+   ],
+   "tests": [
+    "tests/reception_clinic_visit_slots.test.mjs",
+    "tests/reception_publish_setting_off.test.mjs",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingVisitSlotsIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/StaffGapsIntegrationTest.java"
+   ],
+   "left": [
+    "The length of a visit is asked at every publication: no default is kept for a clinic"
+   ]
+  },
+  {
+   "id": "appointments-follow-up",
+   "name": "Plan a follow-up visit",
+   "who": "Doctor, reception",
+   "accept": "A doctor asks for a follow-up and reception finds it in its list to book.",
+   "pages": [],
+   "files": [
+    "apps/web/components/dashboards/doctor/drawn/DoctorFollowUps.tsx",
+    "apps/web/components/encounters/FollowUpDrawer.tsx",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/FollowUpStore.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/FollowUpApi.java"
+   ],
+   "tests": [
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/FollowUpIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "appointments-reminder",
+   "name": "Remind a patient of an appointment",
+   "who": "Reception",
+   "accept": "A patient receives a reminder before the appointment.",
+   "pages": [],
+   "files": [
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingPorts.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java"
+   ],
+   "tests": [],
+   "left": [
+    "No channel for reminders is built: the service refuses every reminder (NO_REMINDER_CHANNEL in SchedulingPorts.java)"
+   ]
+  },
+  {
+   "id": "appointments-old-service",
+   "name": "Remove the older scheduling code",
+   "who": "Programmers",
+   "accept": "Only one scheduling service is in the code.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/scheduling"
+   ],
+   "tests": [],
+   "left": [
+    "An older version is still in the code: services/clinical-core/src/main/java/org/medicuria/scheduling (79 files, used by nothing; services/scheduling-core is in use)"
+   ]
+  }
+ ]
+}

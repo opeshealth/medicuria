@@ -32,7 +32,7 @@ class SessionController {
     if (!valid(ref, session) || signedIn == null) return answer(400, "{\"error\":\"invalid_request\"}");
     try {
       var s = server.store().sessionCheck(server.cell(), UUID.fromString(ref), session, signedIn, Instant.now());
-      return answer(200, "{\"allowed\":" + s.allowed() + ",\"known\":" + s.known() + ",\"maxHours\":" + s.maxHours() + "}");
+      return answer(200, "{\"allowed\":" + s.allowed() + ",\"known\":" + s.known() + ",\"maxHours\":" + s.maxHours() + ",\"idleMinutes\":" + s.idleMinutes() + "}");
     } catch (Exception e) { return unavailable("session check", e); }
   }
 

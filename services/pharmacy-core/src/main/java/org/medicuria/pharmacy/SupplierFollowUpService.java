@@ -27,8 +27,8 @@ public class SupplierFollowUpService {
 
  /** Returns and claims, first the ones without an answer. The pharmacy also sees its own proposals; procurement sees approved ones only. */
  public Map<String,Object> list(Actor a){
-  boolean pharmacy=a.grants().contains(Perm.READ);
-  if(!pharmacy)a.require(Perm.SUPPLIER_FOLLOW_UP);
+  // A job picked as the second person of the supplier rule sees what waits for it, as the pharmacy does.
+  boolean pharmacy=a.grants().contains(Perm.READ)||!a.grants().contains(Perm.SUPPLIER_FOLLOW_UP)&&!people.readsAll(a,SecondPersonService.SUPPLIER);
   String only=pharmacy?"":" AND x.status='APPROVED'";
   return db.scoped(a,()->m(
    "returns",db.rows("SELECT x.movement_id,x.batch_id,b.batch_no,b.product_code,x.quantity,b.unit,x.source_ref AS supplier_ref,e.details->>'reason' AS reason,x.status,x.proposed_by,x.proposed_at,x.decided_by,x.decided_at,c.outcome,c.credit_note_ref,c.recorded_by AS answered_by,c.recorded_at AS answered_at FROM "+S+"movement_requests x "+
@@ -58,7 +58,7 @@ public class SupplierFollowUpService {
 
  /** Another person approves or refuses a claim to the supplier. A refusal needs a reason. */
  public Reply decide(Actor a,UUID key,UUID id,DecideClaim b){
-  a.require(Perm.STOCK_APPROVE);
+  people.mayDecide(a,SecondPersonService.SUPPLIER,Perm.STOCK_APPROVE);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),3,400,"invalid_text").strip();
   if(!b.approve()&&note==null)throw new Violation("reason_required");
   var ask=people.ask(a,SecondPersonService.SUPPLIER);
@@ -86,7 +86,7 @@ public class SupplierFollowUpService {
     :db.one("SELECT x.status,x.proposed_by FROM "+S+"movement_requests x WHERE x.movement_id=? AND x.movement_type='ADJUST_OUT' AND EXISTS(SELECT 1 FROM "+S+"audit_events e WHERE e.cell_id=x.cell_id AND e.facility_id=x.facility_id "+
      "AND e.aggregate_type='MOVEMENT' AND e.aggregate_id=x.movement_id AND e.action='PROPOSED' AND e.details->>'type'='RETURN_TO_SUPPLIER') FOR UPDATE OF x",id);
    if(!"APPROVED".equals(src.get("status")))throw new Violation("invalid_transition");
-   boolean both=people.check(a,ask,src.get("proposedBy"),"approver_must_be_independent",()->List.of());
+   boolean both=people.checkRecorder(a,ask,src.get("proposedBy"),"approver_must_be_independent");
    if(!db.rows("SELECT 1 FROM "+S+"supplier_credits WHERE "+(claim?"claim_id":"movement_id")+"=?",id).isEmpty())throw new Violation("supplier_answer_already_recorded");
    UUID credit=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"supplier_credits(credit_id,cell_id,facility_id,"+(claim?"claim_id":"movement_id")+",outcome,credit_note_ref,recorded_by) VALUES (?,?,?,?,?,?,?)",

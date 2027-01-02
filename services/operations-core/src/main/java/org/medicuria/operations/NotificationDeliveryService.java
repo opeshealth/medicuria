@@ -568,6 +568,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   var r=jdbc.queryForList("SELECT array_to_string(urgent_alert_jobs,',') FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
   return r.isEmpty()?DEFAULT_ALERT_JOBS:List.of(r.getFirst().split(","));
  }
+ /**
+  * Whoever stands in for the hospital director today is copied with the job holders under this word and the code of each decision they were given
+  * (services/identity/db/director_stand_in_v1.sql, stand_in_holders). It is no job and gives no right. As the address of a message, for example
+  * role:JOB_STAND_IN_LEAVE, it means the hospital director together with whoever stands in for that decision. A message to the director's own job,
+  * and a copy of an urgent alert, reaches nobody who stands in: it says of no decision that they were given it.
+  */
+ static final String STAND_IN="JOB_STAND_IN_";
+ private static final String DIRECTOR="JOB_HOSPITAL_DIRECTOR";
  /** Everybody who holds the job now and can open the inbox, on duty or not. */
  private List<UUID> holders(OperationWorkflow.Actor a,String job){
   return jdbc.queryForList("SELECT DISTINCT h.actor_id FROM medicuria_operations.staff_job_holders h JOIN medicuria_operations.workforce_grants g ON g.cell_id=h.cell_id "+
@@ -712,12 +720,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(("role:"+MANAGEMENT).equals(l.recipientRef()))return;
   try{
    store.scoped(a,()->{
-    var rows=jdbc.queryForList("SELECT i.fields->>'title' AS title,n.template_ref FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
+    var rows=jdbc.queryForList("SELECT i.fields->>'title' AS title,i.fields->>'escalationRef' AS reference,n.template_ref FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
      "AND i.facility_id=n.facility_id AND i.id=n.item_id WHERE n.cell_id=? AND n.facility_id=? AND n.item_id=? AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' "+
      "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants g WHERE g.cell_id=i.cell_id AND g.facility_id=i.facility_id AND g.actor_id=i.created_by AND g.active "+
      "AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[])",a.cell(),a.facility(),l.itemId());
     if(rows.isEmpty())return Boolean.FALSE;
-    UUID command=UUID.nameUUIDFromBytes(("m37-management-copy|"+l.itemId()).getBytes(StandardCharsets.UTF_8));
+    // A reminder of the same observation alert is the same event: management is told of it once.
+    String event=(String)rows.getFirst().get("reference");
+    UUID command=UUID.nameUUIDFromBytes(("m37-management-copy|"+(event!=null&&event.startsWith(REPEATED)?event:l.itemId())).getBytes(StandardCharsets.UTF_8));
     Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
      Integer.class,a.cell(),a.facility(),a.actor(),command);
     if(seen!=null&&seen>0)return Boolean.FALSE;
@@ -845,7 +855,12 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   List<String> bodies=jdbc.queryForList("SELECT body FROM medicuria_operations.notification_templates "+
    "WHERE cell_id=? AND facility_id=? AND template_ref=? AND active ORDER BY (locale=?) DESC LIMIT 1",String.class,
    a.cell(),a.facility(),j.template(),j.locale()); // a text that exists in the other language only is still sent, never held back
-  if(bodies.isEmpty())return new Prepared(null,"template_missing");
+  // The inbox shows the message's own title and words, never the template. A missing text holds back what leaves the hospital, not a colleague's alert.
+  if(bodies.isEmpty()){
+   if(external)return new Prepared(null,"template_missing");
+   LOG.warn("m37.template_missing_internal item={} template={}",j.item(),j.template());
+   return new Prepared(INBOX_TEXT,null,escalation(a,j.item()));
+  }
   List<Map<String,Object>> f=jdbc.queryForList("SELECT fields->>'severity' AS severity,fields->>'dueAt' AS due "+
    "FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),j.item());
   Map<String,String> vars=new HashMap<>();
@@ -857,7 +872,24 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    if(f.getFirst().get("due")!=null)vars.put("dueAt",f.getFirst().get("due").toString());
   }
   try{return new Prepared(NotificationTemplates.render(bodies.getFirst(),vars,j.channel()),null,escalation(a,j.item()));}
-  catch(WorkflowViolation e){return new Prepared(null,e.getMessage());}
+  catch(WorkflowViolation e){return external?new Prepared(null,e.getMessage()):new Prepared(INBOX_TEXT,null,escalation(a,j.item()));}
+ }
+ private static final String INBOX_TEXT="Open Medicuria to read this message. / Ouvrez Medicuria pour lire ce message.";
+ /**
+  * Whether the message the caller sent with this command is in somebody's inbox. Taken by M37 is not the same: a message waits while nobody is in the
+  * role, and may be refused. A service asks this before it tells the sender "sent". Only the caller's own command; anything else is not found.
+  */
+ public Map<String,Object> reached(OperationWorkflow.Actor a,UUID command){
+  a.require("m37:create");
+  return store.scoped(a,()->{
+   var r=jdbc.queryForList("SELECT n.item_id,n.state,n.delivered_at FROM medicuria_operations.command_idempotency k JOIN medicuria_operations.notification_jobs n "+
+    "ON n.cell_id=k.cell_id AND n.facility_id=k.facility_id AND n.item_id=k.item_id WHERE k.cell_id=? AND k.facility_id=? AND k.actor_id=? AND k.command_id=?",
+    a.cell(),a.facility(),a.actor(),command);
+   if(r.isEmpty())throw new WorkflowViolation("not_found");
+   String state=String.valueOf(r.getFirst().get("state"));
+   return Map.of("itemId",r.getFirst().get("item_id"),"state",state,
+    "reached",r.getFirst().get("delivered_at")!=null||Set.of("DELIVERED","ESCALATED","ACKNOWLEDGED").contains(state));
+  });
  }
 
  // ---------------------------------------------------------------- role recipients (role:KEY)
@@ -1024,6 +1056,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  Resolution resolveRole(OperationWorkflow.Actor a,String role){return resolveRole(a,role,null);}
  /** The same without {@code caller}: whoever sends a message to a role they hold themselves is not its receiver. */
  Resolution resolveRole(OperationWorkflow.Actor a,String role,UUID caller){
+  if(role.startsWith(STAND_IN)){
+   // The director as the hospital's own route and jobs say, and with them whoever stands in for this decision, on duty or not.
+   Resolution own=resolveRole(a,DIRECTOR,caller);
+   var standing=without(store.scoped(a,()->holders(a,role)),caller);
+   if(standing.isEmpty())return own;
+   var people=new LinkedHashSet<>(own.people());people.addAll(standing);
+   boolean alone=own.people().isEmpty();
+   return new Resolution(own.role(),own.routeVersion()==null?Integer.valueOf(0):own.routeVersion(),List.copyOf(people),alone?"ESCALATION":own.via(),own.reason(),alone?"job:"+role:own.escalationRef());
+  }
   if(MANAGEMENT.equals(role)){
    var people=store.scoped(a,()->management(a));
    return new Resolution(role,0,people,people.isEmpty()?null:"ROLE",people.isEmpty()?"role_not_addressable":null,null);
@@ -1278,7 +1319,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /**
   * Drawing 20 "Not my patient: forward": the addressed recipient (or an m37:acknowledge holder once escalated) hands a delivered alert to a
-  * named colleague with a reason. The alert stays DELIVERED with a fresh acknowledgement window for the new recipient; the forward row is
+  * named colleague with a reason. The alert keeps its state and its time to answer, so it is still raised to others when the colleague is silent. The
+  * colleague must be able to open an inbox here; an announcement has many readers and is not handed on. The forward row is
   * append-only and audited with its outbox event in the same transaction. Same commandId = same forward (idempotent); never to oneself.
   */
  public Map<String,Object> forward(OperationWorkflow.Actor a,UUID item,UUID command,UUID toStaff,String reason){
@@ -1296,6 +1338,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
    if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    if("DELIVERED".equals(j.state())&&!mine)throw new WorkflowViolation("notification_recipient_mismatch");
+   if(announcedTo(a,item))throw new WorkflowViolation("announcement_not_forwarded");
+   if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND actor_id=? AND active "+
+     "AND valid_until>clock_timestamp() AND permissions && ARRAY['m37:inbox','m37:acknowledge']::text[])",Boolean.class,a.cell(),a.facility(),toStaff)))throw new WorkflowViolation("recipient_unresolved");
    String to="staff:"+toStaff;UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.notification_forwards(id,cell_id,facility_id,item_id,command_id,from_ref,to_ref,reason,forwarded_by) "+
     "VALUES(?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),item,command,j.recipient(),to,reason.strip(),a.actor());
@@ -1439,6 +1484,21 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(a,()->inboxRows(a,before,beforeId,limit,itemId));
  }
+ /** The reference of an observation alert (m06:patient/encounter/observation). Each reminder of it is a new message with the same reference. */
+ private static final String REPEATED="m06:";
+ /** The messages n (with their item i) the viewer sees. Values: the viewer's id, "staff:" and the id, the id, whether they hold m37:acknowledge. */
+ private static final String SEEN_BY="(n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
+  "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
+  "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
+  "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD')))))))";
+ /**
+  * An observation alert stands once per person in the inbox, on every page: the newest message of it, whether or not that one was acknowledged. The older
+  * reminders keep their record and can still be opened by their own address.
+  */
+ private static final String NEWEST_OF_EVENT="(COALESCE(i.fields->>'escalationRef','') NOT LIKE '"+REPEATED+"%' OR n.item_id IN (SELECT DISTINCT ON (i.created_by,i.fields->>'escalationRef') n.item_id "+
+  "FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
+  "WHERE n.cell_id=? AND n.facility_id=? AND i.fields->>'escalationRef' LIKE '"+REPEATED+"%' AND "+SEEN_BY+
+  " ORDER BY i.created_by,i.fields->>'escalationRef',date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC))";
  /**
   * The inbox read, inside the caller's scoped transaction. read_at is the caller's own read mark; it is deliberately not called "read", because a
   * screen that offers Acknowledge only on an unread row must keep offering it after the message was read. actionRequired and noteRequired are the
@@ -1465,12 +1525,9 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "LEFT JOIN LATERAL (SELECT min(e.occurred_at) AS seen_at FROM medicuria_operations.audit_events e WHERE e.cell_id=n.cell_id AND e.facility_id=n.facility_id AND e.item_id=n.item_id "+
    "AND e.actor_id=? AND e.action='M37_ACKNOWLEDGED') own ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
    "LEFT JOIN LATERAL (SELECT "+EmergencyStatus.STOOD_DOWN+" AS stood_down) ended ON n.recipient_ref='role:"+ANNOUNCEMENT+"' "+
-   "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
-   "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
-   "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
-   "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
-   "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.actor(),a.actor(),a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
+   "WHERE n.cell_id=? AND n.facility_id=? AND "+SEEN_BY+" AND (?::uuid IS NOT NULL OR "+NEWEST_OF_EVENT+") AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
+   a.actor(),a.actor(),a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),
+   itemId,a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
  }
  /**
   * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as
@@ -1560,6 +1617,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  @Override public void tellManagement(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,String title,String body){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   message(onBehalfOf,"module:"+fromModule,commandId,"role:"+MANAGEMENT,title,body,"HIGH","en",true);
+  // A change of the hospital's settings that waits: whoever decides these for the director is told by name, because management is not only the director.
+  if(!fromModule.equals("M29"))return;
+  var told=store.scoped(onBehalfOf,()->management(onBehalfOf));
+  for(UUID person:store.scoped(onBehalfOf,()->holders(onBehalfOf,STAND_IN+"HOSPITAL_RULES")))if(!told.contains(person)&&!person.equals(onBehalfOf.actor()))
+   message(onBehalfOf,"module:"+fromModule,UUID.nameUUIDFromBytes((commandId+"|stand-in|"+person).getBytes(StandardCharsets.UTF_8)),person.toString(),title,body,"HIGH","en",true);
  }
  @Override public void tellAccountAdministrators(OperationWorkflow.Actor onBehalfOf,UUID commandId,String title,String body,String page){
   if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");

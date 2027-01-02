@@ -393,7 +393,7 @@ public class StaffRecordService {
   if(what==null)return;
   Collection<DecisionNotices.Job> jobs=s.steps().stream().anyMatch(p->p.action().equals("approve")&&p.from().contains(status))?DecisionRules.recruitmentJobs(db)
    :s.steps().stream().anyMatch(p->p.action().equals("fin")&&p.from().contains(status))?List.of(DecisionNotices.Job.PAYROLL,DecisionNotices.Job.HR):List.of();
-  DecisionNotices.ask(db,a,cmd,what,id,"/workforce/hr/list/"+s.kind()+"/"+id,jobs);
+  DecisionNotices.ask(db,a,cmd,what,id,"/workforce/hr/list/"+s.kind()+"/"+id,jobs,DecisionNotices.RECRUITMENT);
  }
  /** A step that is no recruitment decision needs m24:staff_approve; the finance check of the staffing plan is also payroll's, as drawn. */
  private static boolean takesStep(Actor a,String kind,String action){

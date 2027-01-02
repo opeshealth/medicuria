@@ -92,7 +92,7 @@ export function percentText(value: string | number | null | undefined, lang: str
 export function plainText(value: string | number | null | undefined, lang: string): string {
  if (value === null || value === undefined) return "—";
  const [int, frac] = String(value).split(".");
- const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? " " : ",");
+ const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
  return frac && /[1-9]/.test(frac) ? `${grouped}${lang === "fr" ? "," : "."}${frac.replace(/0+$/, "")}` : grouped;
 }
 /** Shows a value according to its unit; suppressed / empty rows never show a number. */

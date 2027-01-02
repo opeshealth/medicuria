@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
-import {columnsShown,readAll,rowsPath,shown,tableOf} from "../apps/web/lib/former-records/list.ts";
+import {columnsShown,paperColumns,readAll,rowsPath,shown,tableOf} from "../apps/web/lib/former-records/list.ts";
+import {belowZero} from "../apps/web/components/print/print-colours.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const day=d=>d.split("-").reverse().join("/");
 const set={key:"orders",group:"STOCK",nameEn:"Orders",nameFr:"Commandes",noteEn:null,noteFr:null,rowCount:3,dateFrom:"2024-01-01",dateTo:"2024-02-01",sourceFile:"x",loadedBy:"x",loadedAt:"",
@@ -29,6 +30,16 @@ test("a whole list is read to its end and never passed on short",async()=>{
  assert.deepEqual((await readAll(page,(a,b)=>seen.push([a,b]))).map(r=>r.no),[0,1,2,3,4]);assert.deepEqual(seen,[[2,5],[4,5],[5,5]]);
  await assert.rejects(readAll(async p=>({...await page(p),rows:p?[]:data.slice(0,2)})),/short_read/);
  await assert.rejects(readAll(async()=>{throw new Error("down");}),/down/);
+});
+test("a list longer than one paper: the first rows only, and no call more than needed",async()=>{
+ const asked=[],seen=[],page=async p=>{asked.push(p);return {key:"x",total:9,page:p,size:2,rows:[{no:p*2,date:null,values:[]},{no:p*2+1,date:null,values:[]}]};};
+ assert.deepEqual((await readAll(page,(a,b)=>seen.push([a,b]),4)).map(r=>r.no),[0,1,2,3]);assert.deepEqual(asked,[0,1]);assert.deepEqual(seen,[[2,4],[4,4]]);
+ assert.equal((await readAll(page,undefined,3)).length,3);
+});
+test("on paper an amount below zero is red in both languages; a record number and a discount are not",()=>{
+ const wide={...set,columns:[...set.columns,{key:"c5",en:"Discount",fr:"Remise",type:"number",main:true}]};
+ assert.deepEqual(paperColumns(wide,false,"fr").map(c=>[c.label,c.money]),[["N°",false],["Date",false],["Montant",true],["Remise",false]]);
+ for(const lang of ["en","fr"]){const v=shown(-12500,set.columns[3],lang,false,day);assert.ok(belowZero(v,true),v);assert.ok(!belowZero(v,false));}
 });
 test("the proxy only reads: the lists and the rows of one list, with checked values",()=>{
  const slot=read("apps/web/app/api/operations/proxy/[...segments]/route.ts").split("proxy slot former records begin")[1].split("proxy slot former records end")[0];

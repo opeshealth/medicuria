@@ -15,7 +15,7 @@ import {api} from "../../../lib/insurance/client";
 import {everyClaim} from "../../../lib/insurance/every-claim";
 import {preparedClaims} from "../../../lib/insurance/prepared-claims";
 import {digestEvidence} from "../../../lib/insurance/evidence";
-import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/insurance/settings";
+import {payerRuleBody,insuranceRefusal,insuranceCodeLabel,claimWord,overAgreementText} from "../../../lib/insurance/settings";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useBilling} from "../ui";
@@ -27,6 +27,7 @@ import {facilityInstant} from "../../../lib/facility-profile";
 import {useMayRead,useMayReadAny} from "../../../lib/app-shell/viewer-access";
 import {usePatientFind} from "./patient-find";
 import {useW} from "./words";
+import {confirmEnding} from "../../ui/confirm-ending";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** End of the chosen day on the hospital's clock, as the instant the service stores; Cameroon time until the hospital profile is read. */
@@ -278,14 +279,18 @@ export function Claims(){
  const [pick,setPick]=useState("");const visits=useVisits(str(older.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
  const doc=(o:Record<string,string>)=>o.dref?.trim()&&sha?[{ref:o.dref.trim(),sha256:sha}]:null;
  const newClaim:Act={id:"newclaim",disabled:no(may("claimPrepare")),label:w("New claim"),icon:<Plus aria-hidden="true"/>,kind:"p",
-  form:{title:w("New claim"),ok:w("Create draft"),onChange:(k,v)=>{older.onChange(k,v);if(k==="doc")setSha("");if(k==="a")setPick(v);},live:()=>older.note,fields:[...older.fields,{k:"a",label:w("Account with cover"),type:"select",options:older.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)})),none:covers.loading||covers.failure?undefined:w(NO_COVER)},
+  form:{title:w("New claim"),ok:w("Create draft"),onChange:(k,v)=>{older.onChange(k,v);if(k==="doc")setSha("");if(k==="a")setPick(v);},live:()=>older.note,fields:[...older.fields,{k:"a",label:w("Account with cover"),type:"select",options:older.rows.filter(cv=>cv.status==="ACTIVE"||cv.status==="ENDED").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)+(cv.status==="ENDED"?" · "+lbl("ENDED",lang)+" "+f.day(cv.coverage_to):"")})),none:covers.loading||covers.failure?undefined:w(NO_COVER)},
    visits.field,{k:"sd",label:w("Service date"),type:"date",optional:true},
    {k:"au",label:w("Approved permission"),type:"select",options:[{v:"",l:w("None needed")},...approved.rows.map(a=>({v:str(a.id),l:short(a.id)+" · "+names(a.patient_ref)+" · "+payerName(a.payer_id)}))],optional:true},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
    run:async o=>{const visit=visits.chosen(o);if(!UUID.test(visit))return w("Enter the visit number (from the patient's record).");const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);
     if(claims.rows.some(x=>x.encounter_ref===visit&&x.status!=="CANCELLED"))return w("This account already has a claim");
     const r=await post("claim-prepare",{encounterRef:visit,coverageId:o.a,authorizationIds:o.au?[o.au]:[],evidence:ev,...(o.sd?{serviceDate:o.sd}:{})});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const panel=(cl:R)=>{const s=str(cl.status);const v={expectedVersion:numv(cl.version)};const id=str(cl.id);const cur=str(cl.currency);const dec=decimalsFor(digits,cur)??0;
-  const d=str(detail.data?.id)===id?detail.data:undefined;const adj=((d?.adjudications as R[]|undefined)??[]);const appeals=((d?.appeals as R[]|undefined)??[]);
+  const d=str(detail.data?.id)===id?detail.data:undefined;const everyAnswer=((d?.adjudications as R[]|undefined)??[]);
+  // An answer refused as wrongly recorded counts for nothing; it is only named while the correct one is awaited.
+  const adj=everyAnswer.filter(a=>a.status!=="REFUSED");const wrongAnswer=s==="SUBMITTED"&&!adj.length?everyAnswer[everyAnswer.length-1]:undefined;
+  const ownPart=cl.insurer_part_minor==null?"":" "+claimWord("insurerPart",lang)+" "+f.money(cl.insurer_part_minor,cur)+".";
+  const appeals=((d?.appeals as R[]|undefined)??[]);
   const lastAdj=adj[adj.length-1];const recorded=adj.filter(a=>a.status==="RECORDED");const denied=isDenied(cl);
   // The drawn red reason: the decision and its denied line codes; after an appeal, only a refused appeal still has one.
   const lastAppeal=appeals.filter(a=>a.status==="DECIDED").pop();const codes=((lastAdj?.denied_lines as R[]|undefined)??[]).map(x=>str(x.code)).filter(Boolean).join(", ");
@@ -298,16 +303,20 @@ export function Claims(){
   // A claim that fails the check is said so, line by line, beside the button: never "Saved".
   prep.form!.run=async()=>{const r=await post("claim-validate/"+id,v);if(!r.ok)return r.msg;
    const wrong=Array.isArray(r.data?.findings)?r.data.findings as R[]:[];
+   const over=(x:R)=>overAgreementText(x,lang,n=>f.money(n,cur));
+   // The claim passed and asks for more than was agreed: the hospital chose to be told, so it is said with both figures.
+   const told=(Array.isArray(r.data?.warnings)?r.data.warnings as R[]:[]).map(over).filter(Boolean);
+   if(!wrong.length&&told.length){done([w("Saved"),...told].join(". "));return "";}
    if(!wrong.length){done(w("Saved"));return "";}
    setTick(x=>x+1);
-   return w("The claim did not pass the check:")+" "+wrong.map(x=>lbl(x.kind,lang)+" ("+[str(x.codeSystem),str(x.code)].filter(Boolean).join(" / ")+")").join("; ");};
+   return w("The claim did not pass the check:")+" "+wrong.map(x=>over(x)??lbl(x.kind,lang)+" ("+[str(x.codeSystem),str(x.code)].filter(Boolean).join(" / ")+")").join("; ");};
   const send=simple("send","Mark submitted",<Send aria-hidden="true"/>,"claim-submit/"+id,"Record that it was sent","Mark submitted",[{k:"r",label:w("Submission reference"),type:"text",optional:true,disabled:w(NOT_KEPT)}],true);
   const cancel=simple("ccancel","Cancel claim",<X aria-hidden="true"/>,"claim-cancel/"+id,"Cancel the claim","Cancel claim",[{k:"why",label:w("Why"),type:"area",optional:true}]);
   send.disabled=no(may("claimSend"));cancel.disabled=no(may("insuranceCancel"));
   const revise:Act={id:"revise",disabled:no(may("claimPrepare")),label:w("Revise"),icon:<Copy aria-hidden="true"/>,form:{title:w("Revise as a new version"),ok:w("Create version"),onChange:k=>{if(k==="doc")setSha("");},
    fields:[{k:"why",label:w("What changes"),type:"area",optional:true,disabled:w(NOT_KEPT)},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
    run:async o=>{const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);if(!d)return w("The claim is still being read. Try again.");const r=await post("claim-revise/"+id,{...v,authorizationIds:(((d?.versions as R[]|undefined)??[]).at(-1)?.authorization_ids as string[]|undefined)??[],evidence:ev});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const adjAct:Act={id:"adj",disabled:no(may("claimAnswer")),label:w("Record adjudication"),icon:<Mail aria-hidden="true"/>,kind:"p",form:{title:w("Insurer's adjudication"),ok:w("Save"),info:w(twoAnswer===true?"Confirmed by a second person.":twoAnswer===false?"To be confirmed afterwards. The person who recorded it may do it.":"Confirmed by a second person, unless your hospital lets one person do both."),onChange:k=>{if(k==="f")setSha("");},
+  const adjAct:Act={id:"adj",disabled:no(may("claimAnswer")),label:w("Record adjudication"),icon:<Mail aria-hidden="true"/>,kind:"p",form:{title:w("Insurer's adjudication"),ok:w("Save"),info:w(twoAnswer===true?"Confirmed by a second person.":twoAnswer===false?"To be confirmed afterwards. The person who recorded it may do it.":"Confirmed by a second person, unless your hospital lets one person do both.")+ownPart,onChange:k=>{if(k==="f")setSha("");},
    fields:[{k:"d",label:w("Decision"),type:"select",options:["PAID","PARTIAL","DENIED"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount approved"),type:"money"},{k:"rm",label:w("Remittance reference"),type:"text"},
     fileField("f",w("Insurer's answer file"),setSha),{k:"codes",label:w("Denied line codes"),type:"text",optional:true}],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Amount approved");if(!sha)return w("Fill in:")+" "+w("Insurer's answer file");
@@ -316,6 +325,9 @@ export function Claims(){
   const confirm:Act={id:"confirm2",disabled:no(may("claimConfirm"),CONFIRMS),label:w("Confirm"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Confirm the adjudication"),ok:w("Confirm"),info:w(twoAnswer===true?"A different person from the one who recorded it.":twoAnswer===false?"The person who recorded it may also confirm it.":"A different person from the one who recorded it, unless your hospital lets one person do both."),
    fields:[{k:"c",label:w("I have seen the insurer's answer"),type:"check"}],run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("I have seen the insurer's answer");
     const r=await post("adjudication-confirm/"+str(recorded[0]?.id),{...v,claimId:id});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
+  const refuseAnswer:Act={id:"refuse2",disabled:may("claimConfirm")||may("claimAnswer")?undefined:claimWord("refuseWho",lang),label:w("Refuse"),icon:<X aria-hidden="true"/>,form:{title:claimWord("refuseTitle",lang),ok:w("Refuse"),icon:<X aria-hidden="true"/>,info:claimWord("refuseInfo",lang),
+   fields:[{k:"why",label:w("Why"),type:"area"}],run:async o=>{const why=o.why.trim();if(!why)return w("Fill in:")+" "+w("Why");
+    const r=await post("adjudication-refuse/"+str(recorded[0]?.id),{...v,claimId:id,reason:why});if(!r.ok)return r.msg;done(w("Refused"));return "";}}};
   const settle:Act={id:"settle",disabled:no(may("claimMoney"),"The finance manager or the insurance officer records the money received."),label:w("Record money"),icon:<Coins aria-hidden="true"/>,kind:"p",form:{title:w("Record the money received"),ok:w("Settle"),info:w("The amount must equal what was accepted."),
    fields:[{k:"amt",label:w("Amount received"),type:"money"},{k:"r",label:w("Bank reference"),type:"text"}],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount received");const r=await post("settlement/"+id,{...v,paymentRef:o.r.trim(),amountMinor:m.minor});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
@@ -325,7 +337,7 @@ export function Claims(){
     {k:"dref",label:w("Documents"),type:"text"},fileField("doc",w("Documents")+" ("+w("file")+")",setSha)],
    run:async o=>{const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);const a=adj.filter(x=>x.status==="CONFIRMED").pop();if(!a)return insuranceRefusal("not_appealable",lang);
     const r=await post("appeal/"+id,{...v,adjudicationId:a.id,groundCode:o.g,evidence:ev});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const appres:Act={id:"appres",disabled:no(may("appealAnswer")),label:w("Appeal outcome"),icon:<Gavel aria-hidden="true"/>,kind:"p",form:{title:w("Outcome of the appeal"),ok:w("Save"),onChange:k=>{if(k==="f")setSha("");},
+  const appres:Act={id:"appres",disabled:no(may("appealAnswer")),label:w("Appeal outcome"),icon:<Gavel aria-hidden="true"/>,kind:"p",form:{title:w("Outcome of the appeal"),ok:w("Save"),info:ownPart.trim()||undefined,onChange:k=>{if(k==="f")setSha("");},
    fields:[{k:"d",label:w("Outcome"),type:"select",options:["OVERTURNED","PARTIAL","UPHELD"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount now approved"),type:"money"},{k:"r",label:w("Reference"),type:"text"},fileField("f",w("Answer file"),setSha)],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount now approved");if(!sha)return w("Fill in:")+" "+w("Answer file");const ap=appeals[appeals.length-1];if(!ap)return insuranceRefusal("not_found",lang);
     const r=await post("appeal-decision/"+str(ap.id),{...v,claimId:id,outcome:o.d,approvedMinor:m.minor,decisionRef:o.r.trim(),decisionSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
@@ -338,11 +350,13 @@ export function Claims(){
    <ol className="cx-steps">{FLOW.map((x,k)=><li key={x} className={k<at?"done":k===at?"now":undefined}>{lbl(x,lang)}</li>)}</ol>
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
    {cl.share_waiting===true&&<Note tone="warn">{w("The insurer's part is not on the bill yet. It is tried again by itself.")}</Note>}
+   {recorded.length>0&&<Note>{claimWord("recordedAmount",lang)+": "+lbl(recorded[0].outcome,lang)+" · "+f.money(recorded[0].approved_minor,cur)+" · "+str(recorded[0].remittance_ref)}</Note>}
+   {wrongAnswer&&<Note tone="warn">{claimWord("refusedBefore",lang)+" "+str(wrongAnswer.refusal_reason)}</Note>}
    {reason&&<Note tone="urg">{reason}</Note>}
    {waits&&<Note tone="warn">{w(asked?.own_decision_allowed===true?"The write-off waits for a decision on Approvals. The person who asked may decide it too.":"The write-off waits for another person on Approvals.")}</Note>}
    {asked?.status==="REJECTED"&&s!=="CANCELLED"&&<Note tone="urg">{w("Write-off refused:")+" "+str(asked.decision_note)}</Note>}
    {asked?.status==="APPROVED"&&<WrittenOff r={asked}/>}
-   <Steps items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&!waits&&appeal,
+   <Steps items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="SUBMITTED"&&recorded.length>0&&refuseAnswer,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&!waits&&appeal,
     s==="APPEALED"&&appres,(s==="DRAFT"||s==="VALIDATED")&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&!waits&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
  const officerPanel=(cl:R)=><><Who n={cl.patient_ref?names(cl.patient_ref):str(cl.patient_word)||"—"} sub={short(cl.id)+" · "+insurerOf(cl)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cl.currency)}</Amount>
   <KV rows={[[w("State"),<Badge key="s" s={lbl(cl.status,lang)} code={cl.status}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"]]}/>
@@ -442,6 +456,9 @@ export function InsurersRules(){
   run:async o=>{if(o.kind!=="APPEAL_GROUND"&&!o.system)return w("Fill in:")+" "+w("Code system");const b=payerRuleBody(o.kind==="APPEAL_GROUND"?{...o,system:"APPEAL",auth:"true"}:{...o,auth:"true"});if(!b)return insuranceRefusal("invalid",lang);
    const r=await post("rule-add/"+o.p,b);if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const cols:Col<R>[]=[{t:w("Insurer"),f:p=><><b>{str(p.name)}</b><small>{str(p.payer_code)}</small></>},{t:w("Pays"),num:true,f:p=>pays(p)},{t:w("Permission needed for"),f:p=>needs(p)},{t:w("Days to claim"),num:true,f:p=>str(p.claim_days)||"—"},{t:w("State"),f:p=><Badge s={st(p)}/>}];
+ const retireRule=async(r:R)=>{
+  if(!await confirmEnding(lang,w("Retire"),[payerName(r.payer_id),ruleWord(str(r.rule_kind)),str(r.code)].filter(Boolean).join(" · "),lang==="fr"?"Cette règle ne s’applique plus aux demandes de cet assureur.":"This rule no longer applies to the claims of this insurer."))return;
+  const x=await post("rule-retire/"+str(r.id),{});done(x.ok?w("Saved"):x.msg);};
  return <Page>
   <Head icon={<Building2 aria-hidden="true"/>} title={w("Insurers & rules")} sub={w(alone?"Insurers, their codes and rules.":"Insurers, their codes and rules. A second person activates.")}><Actions items={[newpay]} open={open} setOpen={setOpen} onDone={done}/></Head>
   {noAdd&&<Note>{noAdd}</Note>}
@@ -453,7 +470,7 @@ export function InsurersRules(){
     <tbody>{allRules.rows.map(r=><tr key={str(r.id)}><td data-l={w("Insurer")}>{payerName(r.payer_id)}</td><td data-l={w("Rule")}>{ruleWord(str(r.rule_kind))}</td><td data-l={w("System")}>{str(r.code_system)}</td><td data-l={w("Code")}><code>{str(r.code)}</code></td><td data-l={w("Description")}>{str(r.description)||"—"}</td>
      <td data-l={w("State")}><Badge s={r.retired_at?"Retired":r.review_status==="PROPOSED"?"Proposed":r.review_status==="REFUSED"?"Refused":"Active"}/></td>
      <td>{!r.retired_at&&r.review_status==="PROPOSED"&&<Btn label={w("Approve")} icon={<CheckCheck aria-hidden="true"/>} kind="p" disabled={!!noApprove} reason={noApprove} onClick={()=>void post("rule-review/"+str(r.id),{decision:"APPROVED"}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}
-      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!noAdd} reason={noAdd} onClick={()=>void post("rule-retire/"+str(r.id),{}).then(x=>done(x.ok?w("Saved"):x.msg))}/>}</td></tr>)}</tbody></table>
+      {!r.retired_at&&r.review_status!=="PROPOSED"&&r.review_status!=="REFUSED"&&<Btn label={w("Retire")} icon={<Archive aria-hidden="true"/>} disabled={!!noAdd} reason={noAdd} onClick={()=>void retireRule(r)}/>}</td></tr>)}</tbody></table>
    {!allRules.rows.length&&<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}
    <Actions items={[addRule]} open={open} setOpen={setOpen} onDone={done}/>
   </Card>

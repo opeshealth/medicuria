@@ -318,17 +318,18 @@ public class LogicalBackupService {
    return new Reply(201,db.one(RR+" WHERE id=?",id));
   });
  }
- /** Approves a restore. Needs the approve right and never the person who asked. */
+ /** Approves a restore. Needs the approve right; another person than the one who asked, unless the hospital chose otherwise (V612). */
  public Reply approveRestore(Actor a,UUID cmd,UUID id,RestoreDecision d){
   a.require(Perm.RESTORE_APPROVE);
   if(d==null||d.expectedVersion()==null)throw new Violation("invalid_restore_request");
   return db.command(a,cmd,"RESTORE_APPROVE|"+id,d,()->{
    Map<String,Object> r=db.rows(RR+" WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
-   if(a.id().toString().equals(String.valueOf(r.get("requestedBy"))))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().toString().equals(String.valueOf(r.get("requestedBy")));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"restore_needs_second_person"))throw new Violation("approver_must_be_independent");
    if(((Number)r.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(r.get("status")))throw new Violation("invalid_transition");
    db.jdbc.update("UPDATE medicuria_reliability.restore_requests SET status='APPROVED',approved_by=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
-   db.audit(a,cmd,"RESTORE",id,"APPROVE","REQUESTED","APPROVED",d.expectedVersion()+1,m());
+   db.audit(a,cmd,"RESTORE",id,alone?"APPROVE_WITHOUT_SECOND_PERSON":"APPROVE","REQUESTED","APPROVED",d.expectedVersion()+1,m());
    return new Reply(200,db.one(RR+" WHERE id=?",id));
   });
  }

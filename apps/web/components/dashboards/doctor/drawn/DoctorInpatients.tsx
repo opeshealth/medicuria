@@ -54,6 +54,8 @@ import {PageMore} from "../PageMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {AdmissionAssessmentDrawn,TransferCoordinationDrawn} from "./DoctorAdtForms";
 import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,useToast,type Lang} from "./Kit";
+import {PrintRowsButton,searchedFor} from "../../../drawn-support/PrintRowsButton";
+import {PrintListLink} from "../../../print-lists/PrintListLink";
 
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null;recordNumber:string|null};
 type Placement={ward:string|null;bed:string|null;/** null: not known. */nurses:string[]|null}|null|"unread";
@@ -433,13 +435,26 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  useEffect(()=>{if(drawer?.kind==="discharge"&&myName)setDisAuthority(a=>a||myName);},[drawer,myName]);
  const sname=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??"—":"—";
  const taskState=(x:Record<string,unknown>)=>["PERFORMED","REVIEWED","CHECKED","VERIFIED"].includes(String(x.status??"").toUpperCase())?<Pill tone="ok">{t.doneW}</Pill>:x.overdue===true?<Pill tone="urg">{t.lateW}</Pill>:<Pill tone="warn">{t.dueW}</Pill>;
+ /** A patient on paper: the name with the record number. */
+ const paperWho=(p:(typeof who)[string]|undefined)=>({text:patientLabel(p?{...p,age:null}:undefined,lang),strong:true,note:p?.number||null});
  const wired={
   1:(q:string)=>{const rows=[...(tasksMine.data??[]).map(x=>({x,mine:true})),...(tasksGiven.data??[]).map(x=>({x,mine:false}))];const pid=(x:Record<string,unknown>)=>String(x.patientId??"").toLowerCase();
-   return {phase:tasksMine.phase==="ready"||tasksGiven.phase==="ready"?"ready" as const:tasksMine.phase,what:t.tasksWhat,rows:rows.filter(({x})=>matches(q,String(x.description??""),taskWho[pid(x)]?.name)).map(({x,mine})=><tr key={String(x.taskId)}>
+   return {phase:tasksMine.phase==="ready"||tasksGiven.phase==="ready"?"ready" as const:tasksMine.phase,what:t.tasksWhat,
+    paper:()=>({warnings:[(tasksMine.phase!=="ready"||tasksGiven.phase!=="ready")&&(lang==="fr"?"Liste incomplète : une partie des affectations n’a pas pu être lue.":"Not the whole list: part of the assignments could not be read.")],
+     rows:rows.filter(({x})=>matches(q,String(x.description??""),taskWho[pid(x)]?.name)).map(({x,mine})=>{const done=["PERFORMED","REVIEWED","CHECKED","VERIFIED"].includes(String(x.status??"").toUpperCase());
+      return [String(x.description??x.categoryDisplay??"—"),UUID.test(pid(x))?paperWho(taskWho[pid(x)]):null,mine?sname(x.assignedBy):t.me,mine?t.me:sname(x.assignedTo),typeof x.dueAt==="string"?showTime(x.dueAt):null,
+       done?t.doneW:x.overdue===true?{text:t.lateW,tone:"urgent" as const}:t.dueW];})}),
+    rows:rows.filter(({x})=>matches(q,String(x.description??""),taskWho[pid(x)]?.name)).map(({x,mine})=><tr key={String(x.taskId)}>
     <td>{String(x.description??x.categoryDisplay??"—")}</td><td>{UUID.test(pid(x))?<PatientWho who={taskWho[pid(x)]} lang={lang}/>:"—"}</td>
     <td>{mine?sname(x.assignedBy):t.me}</td><td>{mine?t.me:sname(x.assignedTo)}</td><td>{typeof x.dueAt==="string"?showTime(x.dueAt):"—"}</td><td>{taskState(x)}</td>
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} href={screenPath("M10-S03")}>{t.open}</Btn></span></td></tr>)};},
-  2:(q:string)=>({phase:occupancy.phase,what:t.whatBeds,rows:(occupancy.data??[]).flatMap(w=>{const b=boards[w.wardId];return Array.isArray(b)?b.map(x=>({w,x})):[];})
+  2:(q:string)=>({phase:occupancy.phase,what:t.whatBeds,
+   paper:()=>({warnings:[(occupancy.data??[]).some(w=>!Array.isArray(boards[w.wardId]))&&(lang==="fr"?"Liste incomplète : les lits d’un ou de plusieurs services n’ont pas été lus.":"Not the whole list: the beds of one or more wards were not read.")],
+    rows:(occupancy.data??[]).flatMap(w=>{const b=boards[w.wardId];return Array.isArray(b)?b.map(x=>({w,x})):[];})
+     .filter(({w,x})=>matches(q,w.name,x.bed,x.patientId?who[x.patientId.toLowerCase()]?.name:null))
+     .map(({w,x})=>[(w.name||w.ward)+" · "+t.bedWord.replace("{b}",x.bed),x.patientId&&UUID.test(x.patientId)?paperWho(who[x.patientId.toLowerCase()]):null,x.assignedAt?showTime(x.assignedAt):null,
+      ({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out} as const)[kind(x)]])}),
+   rows:(occupancy.data??[]).flatMap(w=>{const b=boards[w.wardId];return Array.isArray(b)?b.map(x=>({w,x})):[];})
    .filter(({w,x})=>matches(q,w.name,x.bed,x.patientId?who[x.patientId.toLowerCase()]?.name:null)).map(({w,x})=><tr key={x.bedId}>
     <td><BedMark/>{(w.name||w.ward)+" · "+t.bedWord.replace("{b}",x.bed)}</td><td>{x.patientId&&UUID.test(x.patientId)?<PatientWho who={who[x.patientId.toLowerCase()]} lang={lang}/>:"—"}</td>
     <td>{x.assignedAt?showTime(x.assignedAt):"—"}</td><td>{({occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out} as const)[kind(x)]}</td>
@@ -453,6 +468,10 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  return <Page data-drawn-doctor="inpatients">
   {/* Page actions belong in the heading row, one size, the main one last at the right. */}
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<>
+   {tab==="beds"?<PrintListLink list="beds" className={cx.sm}/>:<PrintRowsButton lang={lang} className={cx.sm} disabled={!ready||!list.length} make={()=>({title:t.title,filters:[tab==="discharges"?t.discharges:t.mine,searchedFor(q,lang)],
+    cols:[t.bed,t.patient,t.mrn,t.day,t.diagnosis,lang==="fr"?"État":"State"],
+    rows:list.map(v=>{const d=dx[v.encounterId];return [where(v),{text:name(v.patientId),strong:true},v.recordNumber||who[v.patientId]?.number||null,daysSince(v.startedAt,now)??null,Array.isArray(d)?d.length?d.join("; "):t.dxNone:d==="unread"?t.dxUnread:null,
+     v.stage==="DISCHARGED"?t.signedInBed:v.stage==="DISCHARGE_PLANNED"?t.planned:seenToday(v)?t.seenToday:t.active];})})}/>}
    <Btn icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn>{theatreOn&&<Btn icon={Scissors} href={screenPath("M14-S01")}>{t.theatre}</Btn>}<Btn icon={FileBadge} onClick={()=>setDrawer({kind:"death"})}>{t.death}</Btn>
    <Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn>
    <Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>

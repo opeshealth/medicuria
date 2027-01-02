@@ -88,7 +88,7 @@ public class StaffService {
    db.jdbc.update("INSERT INTO medicuria_hr.position_headcount_plans(id,cell_id,facility_id,position_id,planned_headcount,reason,proposed_by) VALUES (?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),r.positionId(),r.plannedHeadcount(),r.reason()==null||r.reason().isBlank()?null:r.reason().trim(),a.id());
    db.audit(a,cmd,"HEADCOUNT_PLAN",id,"PROPOSE",null,"PROPOSED",1,m("positionId",r.positionId().toString(),"plannedHeadcount",r.plannedHeadcount()));
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,id,"/workforce/hr/work",DecisionRules.recruitmentJobs(db));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.HEADCOUNT,id,"/workforce/hr/work",DecisionRules.recruitmentJobs(db),DecisionNotices.RECRUITMENT);
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.position_headcount_plans WHERE id=?",id));
   });
  }

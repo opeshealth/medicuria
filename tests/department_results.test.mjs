@@ -24,7 +24,7 @@ function load(relative){
   if(name.endsWith("viewer-access"))return {ViewerAccess:Access,mayRead:r=>held["read."+r]!=="role"};
   if(name==="./Frame")return {usePeople:()=>({t:(en,fr)=>lang==="fr"?fr:en,lang,say(){}})};
   if(name==="./lists")return {fmtDate:v=>v};
-  if(name==="./blocks")return {Btn:({label,onClick})=>React.createElement("button",{onClick},label),Kpis:({children})=>React.createElement("div",null,children)};
+  if(name==="./blocks")return {Btn:({label,onClick})=>React.createElement("button",{onClick},label),Kpis:({children})=>React.createElement("div",null,children),PrintTable:({label})=>React.createElement("button",null,label)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({timeZone:"Africa/Douala"}),facilityZone:()=>"Africa/Douala",facilityToday:()=>TODAY,facilityDayOf:dayOf};
   if(name.startsWith(".")){

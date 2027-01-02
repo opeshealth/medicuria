@@ -23,7 +23,9 @@ type Certificate={expiresAt:string|null;daysLeft:number|null};
 type View={serverTime:string;host:Host;certificate?:Certificate;services:Probe[];
  database:{reachable:boolean;version?:string;sizeBytes?:number;connections?:number;maxConnections?:number;uptimeSeconds?:number};
  /** null: the database that keeps them did not answer. */errors:{telemetryErrors:number|null;openIncidents:number|null};
- /** Missing when the installation did not give its restart rule. */automaticRestart?:boolean};
+ /** Missing when the installation did not give its restart rule. */automaticRestart?:boolean;
+ /** What the services wrote down as failures in 24 hours; missing when the watch on the server was never installed. */failures?:Failures};
+type Failures={checkedAt:string|null;running:boolean;count:number;kinds:{service:string;version:string;type:string;place:string;count:number;firstAt:string;lastAt:string}[]};
 type Failover={configured:boolean;reachable:boolean;standbyReady?:boolean;takeoverSeconds?:number};
 type Read<T>={data?:T;failure?:Failure};
 type State={words:string;tone:Tone};
@@ -143,6 +145,20 @@ function ServiceRow({s,locale}:{s:Probe;locale:Locale}){
  </li>;
 }
 
+/** The failures of the last 24 hours, newest first: what, where in the program, which version, how often and when. The words of the program stay as they are: the supplier needs them. */
+function FailureList({f,locale}:{f:Failures;locale:Locale}){
+ const tr=words(locale);
+ if(f.kinds.length===0)return null;
+ return <>
+  <h3 className={styles.gh}>{tr("Failures in 24 hours","Pannes en 24 heures")} <small>{f.count}</small></h3>
+  <ul className={styles.rows}>{f.kinds.map(k=><li key={[k.service,k.version,k.type,k.place].join()} className={styles.row+" "+own.service}>
+   <div className={styles.what}><h4>{k.service==="several"?tr("Several services","Plusieurs services"):partWord(locale,k.service)}</h4><p className={own.failure}>{k.type}{k.place!=="-"&&<><br/>{k.place}</>}</p></div>
+   <div>{k.count} ×</div>
+   <div className={own.time}>{showTime(k.lastAt)}<small>{tr("First: ","Première : ")+showTime(k.firstAt)}</small><small>{tr("Version ","Version ")+k.version}</small></div>
+  </li>)}</ul>
+ </>;
+}
+
 /** What the server answered, drawn. */
 export function ServerView({data:d,failover,locale,diskFree,busyFrom,fullFrom}:{data:View;failover:Read<Failover>;locale:Locale;diskFree?:number;busyFrom?:number;fullFrom?:number}){
  const tr=words(locale),db=d.database,none=notRead(locale),certificate=certificateState(d.certificate,locale),standby=standbyState(failover,locale);
@@ -162,13 +178,14 @@ export function ServerView({data:d,failover,locale,diskFree,busyFrom,fullFrom}:{
    <Card icon={ShieldCheck} title={tr("Server","Serveur")}><dl>
     <dt>{tr("Security certificate","Certificat de sécurité")}</dt><dd><Pill tone={certificate.tone}>{certificate.words}</Pill></dd>
     {d.certificate?.expiresAt&&<><dt>{tr("Certificate ends on","Fin du certificat")}</dt><dd>{showTime(d.certificate.expiresAt)}</dd></>}
-    <dt>{tr("Errors in 24 hours","Erreurs en 24 heures")}</dt><dd>{d.errors.telemetryErrors??none}</dd>
+    <dt>{tr("Errors in 24 hours","Erreurs en 24 heures")}</dt><dd>{d.failures?d.failures.running?d.failures.count:tr("No longer counted","Ne sont plus comptées"):d.errors.telemetryErrors??none}</dd>
     <dt>{tr("Open incidents","Incidents ouverts")}</dt><dd>{d.errors.openIncidents??none}</dd>
    </dl></Card>
   </div>
   <h3 className={styles.gh}>{tr("Services","Services")} <small>{d.services.filter(s=>s.up).length} / {d.services.length} {tr("up","en marche")}</small></h3>
   {d.services.length===0?<StateMessage kind="unavailable" lang={locale} message={tr("No service is being watched on this installation.","Aucun service n’est surveillé sur cette installation.")}/>
    :<ul className={styles.rows}>{downFirst(d.services).map(s=><ServiceRow key={s.name} s={s} locale={locale}/>)}</ul>}
+  {d.failures&&<FailureList f={d.failures} locale={locale}/>}
   <div className={own.foot}>
    <p className={styles.n}>{tr("A stopped service is started again on the server itself, by the technician. This page cannot do it.","Un service arrêté se redémarre sur le serveur lui-même, par le technicien. Cette page ne peut pas le faire.")} {
     d.automaticRestart===true?tr("Automatic restart is on: a service that ends by itself is started again; one that a person stopped is not. This page cannot tell whether one that hangs is restarted too.","Le redémarrage automatique est activé : un service qui s’arrête de lui-même est relancé ; un service arrêté par une personne ne l’est pas. Cette page ne peut pas dire si un service bloqué est relancé aussi.")

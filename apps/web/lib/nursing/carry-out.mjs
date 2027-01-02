@@ -10,7 +10,7 @@ export const VITAL_CODES=Object.freeze([
  {id:"sys",label:"sys",code:"BP_SYSTOLIC",unit:"mmHg",min:50,max:260},
  {id:"dia",label:"dia",code:"BP_DIASTOLIC",unit:"mmHg",min:30,max:160},
  {id:"hr",label:"hr",code:"HEART_RATE",unit:"/min",min:20,max:250},
- {id:"rr",label:"rr",code:"RESPIRATORY_RATE",unit:"/min",min:4,max:80},
+ {id:"rr",label:"rr",code:"RESPIRATORY_RATE",unit:"/min",min:4,max:150},
  {id:"o2",label:"o2",code:"SPO2_ROOM_AIR",unit:"%",min:40,max:100},
 ]);
 const num=v=>Number(String(v??"").trim().replace(",","."));

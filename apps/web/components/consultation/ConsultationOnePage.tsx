@@ -90,6 +90,8 @@ function Chosen({items,icon:Icon,remove}:{items:{id:string;label:string}[];icon:
 }
 
 export type OnePageProps={
+ /** true while the visit is still being opened and the page is out of sight. */
+ opening?:boolean;
  lang:Lang;view:"one"|"steps";step:number;onStep:(n:number)=>void;patientId:string;
  desk:ConsultationDesk;note:VisitNoteDesk;openForm:(kind:Exclude<DrawerKind,null>)=>void;openBlood:(product?:string)=>void;bloodTurn:number;
  triage:ReactNode;vitals:VitalTile[]|null;safety:ReactNode;
@@ -140,12 +142,13 @@ export function ConsultationOnePage(p:OnePageProps){
  // where the reason, the vital signs and the allergies are.
  const page=useRef<HTMLDivElement>(null),placed=useRef(false);
  useEffect(()=>{
-  if(placed.current||s.phase==="loading")return;
+  // While the visit is still being opened the page is out of sight (EncounterOverview); the cursor waits for it.
+  if(placed.current||s.phase==="loading"||p.opening)return;
   placed.current=true;
   const at=document.activeElement;
   if(view!=="one"||s.phase==="signed"||!window.matchMedia("(min-width:1024px)").matches||(at&&at!==document.body&&!at.matches("main,h1")))return;
   page.current?.querySelector<HTMLTextAreaElement>('[data-note-field="history"]')?.focus({preventScroll:true});
- },[s.phase,view]);
+ },[s.phase,view,p.opening]);
 
  const labs=desk.lab.selected.length,scans=desk.img.exam?1:0,waiting=labs+scans;
  /** Tests go at once; the scan's request opens for the safety questions radiology needs before it may be sent. */
@@ -239,10 +242,10 @@ export function ConsultationOnePage(p:OnePageProps){
   <div className="cv1-col" key="2"><div className="cv1-three">{laboratory}{imaging}{bloodCard}</div>
    {p.noTests&&<label className="cvw-check"><input type="checkbox" checked={p.noTests.on} onChange={e=>p.noTests?.set(e.target.checked)}/>{t.noTests}</label>}{sendBar}</div>,
   <Box key="3" n="4" icon={FlaskConical} title={t.s3} card="results">{failedReads.map((x,i)=><div key={i} className="cv1-say">{x}</div>)}
-   {!both.length?!failedReads.length&&<p className="cv1-muted">{t.noResults}</p>:<div className="cvw-table-wrap"><table className="cvw-table"><thead><tr><th scope="col">{t.request}</th><th scope="col">{t.result}</th><th scope="col">{t.state}</th><th scope="col">{t.open}</th></tr></thead>
+   {!both.length?!failedReads.length&&<p className="cv1-muted">{t.noResults}</p>:<div className="cvw-table-wrap"><table className="cvw-table list-look"><thead><tr><th scope="col">{t.request}</th><th scope="col">{t.result}</th><th scope="col">{t.state}</th><th scope="col">{t.open}</th></tr></thead>
     <tbody>{both.map(r=><tr key={r.key}><td data-label={t.request}><strong>{r.what}</strong></td><td data-label={t.result}>{r.result??"—"}</td><td data-label={t.state}>{r.state}</td><td data-label={t.open}>{r.view??"—"}</td></tr>)}</tbody></table></div>}</Box>,
   <div className="cv1-two" key="4">{diagnosis}{prescription}</div>,
-  <Box key="5" n="6" icon={PenLine} title={t.check} card="check"><div className="cvw-table-wrap"><table className="cvw-table"><thead><tr><th scope="col">{t.part}</th><th scope="col">{t.what}</th></tr></thead><tbody>
+  <Box key="5" n="6" icon={PenLine} title={t.check} card="check"><div className="cvw-table-wrap"><table className="cvw-table list-look"><thead><tr><th scope="col">{t.part}</th><th scope="col">{t.what}</th></tr></thead><tbody>
    {([[t.s1,[s.fields.history,s.fields.examination].filter(x=>x.trim()).join("\n")||t.empty],[t.tests,failedReads[0]??(both.map(x=>x.what).join(", ")||t.empty)],[t.diagnosis,words(p.diagnoses)],[t.rx,words(p.prescriptions)],[t.plan,s.fields.plan.trim()||t.empty]] as [string,ReactNode][])
     .map(([k,v])=><tr key={k}><td data-label={t.part}><strong>{k}</strong></td><td data-label={t.what} className="cv1-lines-text">{v}</td></tr>)}</tbody></table></div>{noteSays}</Box>,
  ][step];

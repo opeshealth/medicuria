@@ -30,9 +30,9 @@ import {ACTIONS,JOBS,MEDICINES_LIST_PAGE,WORDS,figure,fileError,jobsText,lineErr
 import own from "./MedicineOpening.module.css";
 
 type Row=Record<string,unknown>;
-type Check={fileName:string;rowCount:number;errorLines:number;notFilled:number;medicines:number;newBatches:number;controlledLines:number;totalQuantity:string;totalValue:string|null;unvaluedLines:number;
- secondPersonRequired:boolean;approverJobs:string[];reasonConfigured:boolean;alreadySent:Row|null;rows:Row[];rowsShown:number};
-type Listing={items:Row[];mayUpload:boolean;secondPersonRequired:boolean;approverJobs:string[];reasonConfigured:boolean};
+type Check={fileName:string;rowCount:number;errorLines:number;notFilled:number;linesLoadedBefore:number;medicines:number;newBatches:number;controlledLines:number;totalQuantity:string;totalValue:string|null;unvaluedLines:number;
+ secondPersonRequired:boolean;approverJobs:string[];alreadySent:Row|null;rows:Row[];rowsShown:number};
+type Listing={items:Row[];mayUpload:boolean;secondPersonRequired:boolean;approverJobs:string[]};
 type Picked={name:string;content:string;commandId:string};
 type Deciding={id:string;ref:string;accept:boolean;own:boolean;rows:number;commandId:string};
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -60,7 +60,7 @@ export function MedicineOpeningPage(){
  const problem=useCallback((e:unknown)=>fileError(e instanceof Refused?e.code:"pharmacy_unavailable",lang),[lang]);
  const load=useCallback(()=>{
   ask<Listing>("GET",BASE).then(v=>setList({state:"ok",value:{items:Array.isArray(v?.items)?v.items:[],mayUpload:v?.mayUpload===true,secondPersonRequired:v?.secondPersonRequired!==false,
-   approverJobs:Array.isArray(v?.approverJobs)?v.approverJobs:[],reasonConfigured:v?.reasonConfigured!==false}}),()=>setList(o=>o.state==="ok"?o:{state:"failed"}));
+   approverJobs:Array.isArray(v?.approverJobs)?v.approverJobs:[]}}),()=>setList(o=>o.state==="ok"?o:{state:"failed"}));
  },[]);
  useEffect(()=>load(),[load]);
  const name=useCallback((id:string)=>{if(!id)return "—";return colleague(staff,id)?.displayName??w.someone;},[staff,w]);
@@ -134,7 +134,7 @@ export function MedicineOpeningPage(){
   <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={current<=1} onClick={()=>go(current-1)}>{w.previous}</button>
   <span aria-live="polite">{w.page(current,total)}</span>
   <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={current>=total} onClick={()=>go(current+1)}>{w.next}</button></div>;
- const blocked=!check||check.errorLines>0||check.alreadySent!==null||!check.reasonConfigured;
+ const blocked=!check||check.errorLines>0||check.alreadySent!==null;
 
  return <StockShell>
   <Head variant="stock" icon={FileSpreadsheet} title={w.title} sub={w.sub} actions={<>
@@ -144,8 +144,7 @@ export function MedicineOpeningPage(){
   </>}/>
   <p className={cx(css.line,own.narrow)} role="note">{w.desktop}</p>
   {hints&&!hints.mayUpload&&<p className={css.line} role="note">{w.noRight}</p>}
-  {hints&&!hints.reasonConfigured&&<p className={css.crit} role="note">{w.noReason}</p>}
-  {note&&<p className={note.bad?css.crit:css.line} role={note.bad?"alert":"status"}>{note.text}</p>}
+   {note&&<p className={note.bad?css.crit:css.line} role={note.bad?"alert":"status"}>{note.text}</p>}
   {busy==="check"&&<StateMessage kind="loading" lang={lang} message={w.checking}/>}
 
   {check&&picked&&<section className={cx(css.card,css.flush)} aria-label={w.checkTitle+" "+picked.name}>
@@ -153,8 +152,8 @@ export function MedicineOpeningPage(){
    <p className={check.errorLines>0?css.crit:css.line} role="status">{check.errorLines>0?w.hasErrors(check.errorLines):w.clean}</p>
    <p className={css.line}>{w.summary({rows:check.rowCount,medicines:check.medicines,newBatches:check.newBatches,controlled:check.controlledLines,quantity:n(check.totalQuantity),value:check.totalValue?amount(check.totalValue):"",unvalued:check.unvaluedLines,notFilled:check.notFilled})}</p>
    {offList&&<p className={css.line}>{w.addFirst} <Link prefetch={false} className={own.inline} href={MEDICINES_LIST_PAGE}><BookOpen aria-hidden="true" size={16}/>{w.openList}</Link></p>}
+   {check.errorLines===0&&check.linesLoadedBefore>0&&<p className={css.crit} role="alert">{w.loadedBefore(check.linesLoadedBefore)}</p>}
    {check.alreadySent&&<p className={css.crit} role="alert">{w.already(s(check.alreadySent.state))}</p>}
-   {!check.reasonConfigured&&<p className={css.crit} role="alert">{w.noReason}</p>}
    {check.errorLines===0&&!check.alreadySent&&<p className={css.line}>{check.controlledLines>0?w.controlledSecond+" "+w.whoApplies(jobsText(check.approverJobs,lang)):check.secondPersonRequired?w.whoApplies(jobsText(check.approverJobs,lang)):w.oneMay}</p>}
    <div className={css.actions}>
     <button type="button" className={cx("button-primary",css.btn)} disabled={busy!==null||blocked} onClick={()=>void send()}>{check.secondPersonRequired?w.send:w.apply}</button>

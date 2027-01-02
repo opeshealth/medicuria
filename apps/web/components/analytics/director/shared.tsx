@@ -85,12 +85,27 @@ export type Incident={incidentId:string;number?:number|null;immediateAction?:str
  closedAt?:string|null;closedById?:string|null;
  assignedToMe?:boolean;assignmentNote?:string|null;affectedPerson?:string|null;sequenceOfEvents?:string|null;contributingFactors?:string|null;prevention?:string|null;
  witness?:string|null;whyItHappened?:string|null;reviewDueAt?:string|null};
-const incidentsOf=(b:unknown)=>{const l=(b as {incidents?:unknown}|null)?.incidents;return Array.isArray(l)?l as Incident[]:null;};
-export const useIncidents=(on:boolean,tick=0)=>useRead("/api/incidents/proxy/reports?scope=unit&limit=100",on,incidentsOf,tick);
+const INCIDENTS_READ=100;
+/** The latest reports, and `open`: how many of all are not closed. An older service sends no total: a full list then gives none, for it may be cut. */
+export const incidentsOf=(b:unknown)=>{const l=(b as {incidents?:unknown}|null)?.incidents,total=(b as {openTotal?:unknown}|null)?.openTotal;
+ return Array.isArray(l)?Object.assign([...l] as Incident[],{open:typeof total==="number"?total:l.length<INCIDENTS_READ?(l as Incident[]).filter(i=>i.status!=="CLOSED").length:null}):null;};
+export const useIncidents=(on:boolean,tick=0)=>useRead("/api/incidents/proxy/reports?scope=unit&limit="+INCIDENTS_READ,on,incidentsOf,tick);
 /** A list of the director governance service (operations-core V610). The service checks gov:read; a refusal keeps the drawn "Not connected" table. */
 export type GovRow=Record<string,unknown>;
 const itemsOf=(b:unknown)=>{const l=(b as {items?:unknown}|null)?.items;return Array.isArray(l)?l as GovRow[]:null;};
-export const useGovList=(path:"complaints"|"actions"|"budgets",on:boolean,tick=0)=>useRead("/api/operations/proxy/governance/"+path,on,itemsOf,tick);
+/**
+ * The service gives a hundred: the actions by their due day with the done ones among them, the complaints newest first. Once a hundred older ones were
+ * done, an open action fell out of the list and out of the number of overdue ones. So when the list is full, the open ones are asked for on their own.
+ */
+const GOV_OPEN={actions:["OPEN"],complaints:["OPEN","ASSIGNED"],budgets:[]} as Record<string,string[]>;
+export const useGovList=(path:"complaints"|"actions"|"budgets",on:boolean,tick=0)=>{
+ const url="/api/operations/proxy/governance/"+path,all=useRead(url,on,itemsOf,tick),full=Array.isArray(all)&&all.length>=100,[a,b]=GOV_OPEN[path];
+ const first=useRead(url+"?state="+a,on&&full&&!!a,itemsOf,tick),second=useRead(url+"?state="+b,on&&full&&!!b,itemsOf,tick);
+ if(!full||!a)return all;
+ if(!Array.isArray(first))return first;
+ if(b&&!Array.isArray(second))return second;
+ const open=[...first,...(Array.isArray(second)?second:[])];
+ return [...open,...all.filter(x=>x.state!==a&&x.state!==b)];};
 /** A 503 is a refusal only when the part is switched off or not set up. Any other one is a slow or stopped service, never "you may not". */
 const NOT_IN_USE=/not_authorized|not_configured|not_enabled|not_deployed|not_integrated/;
 /** Latest audit events of this facility (audit service GET /events, m34:search; the service scopes to the viewer's cell and facility).

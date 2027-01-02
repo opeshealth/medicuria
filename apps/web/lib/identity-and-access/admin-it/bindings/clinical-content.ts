@@ -3,7 +3,7 @@
  * packages) and validations (Content validation). Rules and validations are two views of the same packages, so they stay in one file.
  */
 import {call as content} from "../../../content/client";
-import {moduleLabel} from "../../../app-shell/workforce-routes.mjs";
+import {moduleLabel,screenPath} from "../../../app-shell/workforce-routes.mjs";
 import {mayRead} from "../../../app-shell/viewer-access";
 import {stateWord as word} from "../../../../components/reliability/state-words";
 import type {Row} from "../model.ts";
@@ -16,7 +16,8 @@ const contentList=async(path:string,query:Record<string,
 const contentPost=async(path:string,body:unknown):Promise<ActResult>=>{
  const r=await content<unknown>("POST",path,{body});return r.ok?{ok:true}:{ok:false,code:r.code};};
 
-export const COMPETENCY:Binding={
+/** Recorded on the governance part of the content approvals, with the qualification, the registration and the evidence. */
+export const COMPETENCY:Binding={makeAt:screenPath("M30-S04")+"?forms=open#competency-form",
  read:async()=>mayRead("competencies")?contentList("governance/competencies"):NOT_YOURS,
  map:(r,ctx)=>{const live=!r.revokedAt&&Date.parse(s(r.validUntil))>Date.now();
   return row(s(r.id),r.revokedAt?"RETIRED":live?"ACTIVE":"CLOSED",

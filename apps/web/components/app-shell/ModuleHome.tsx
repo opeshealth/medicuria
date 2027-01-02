@@ -66,7 +66,7 @@ const T={
 } as const;
 /** Starting points of the platform home (its only content). A workforce role home never lists menu destinations (rule 2.3). */
 const TASKS:readonly StartingTask[]=[
- {id:"M39-S01",icon:MODULE_ICONS.M39,en:"Manage hospital cells",fr:"Gérer les cellules hospitalières",detailEn:"Open deployment and lifecycle operations.",detailFr:"Ouvrez les opérations de déploiement et de cycle de vie."},
+ {id:"M39-S01",icon:MODULE_ICONS.M39,en:"Hospital installations",fr:"Installations des hôpitaux",detailEn:"See each installation and its updates.",detailFr:"Voir chaque installation et ses mises à jour."},
  {id:"M40-S01",icon:MODULE_ICONS.M40,en:"Review service reliability",fr:"Consulter la fiabilité des services",detailEn:"Open monitoring and recovery tools.",detailFr:"Ouvrez les outils de supervision et de reprise."},
  {id:"M34-S01",icon:MODULE_ICONS.M34,en:"Review the audit trail",fr:"Consulter la piste d’audit",detailEn:"Open authorised audit investigations.",detailFr:"Ouvrez les recherches d’audit autorisées."},
  {id:"M35-S01",icon:MODULE_ICONS.M35,en:"Review integrations",fr:"Consulter les intégrations",detailEn:"Open connected-system operations.",detailFr:"Ouvrez les opérations des systèmes connectés."}

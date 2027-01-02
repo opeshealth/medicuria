@@ -39,9 +39,10 @@ final class ProcurementGuards {
   if(n<1)throw new WorkflowViolation("order_lines_required");
   return exact((BigDecimal)rows.getFirst().get("total"));
  }
+ /** The value of the goods accepted at the order prices; goods the inspection refused after the delivery do not count (V1953). */
  static long acceptedMinor(JdbcTemplate jdbc,UUID cell,UUID facility,UUID item){
   BigDecimal total=jdbc.queryForObject(
-   "SELECT coalesce(sum(r.quantity_accepted::numeric*l.unit_price_minor),0) "+
+   "SELECT coalesce(sum(medicuria_operations.m21_receipt_line_accepted(r.cell_id,r.facility_id,r.receipt_id,r.line_no,r.quantity_accepted)::numeric*l.unit_price_minor),0) "+
    "FROM medicuria_operations.procurement_receipt_lines r "+
    "JOIN medicuria_operations.procurement_lines l ON l.cell_id=r.cell_id AND l.facility_id=r.facility_id "+
    "AND l.item_id=r.item_id AND l.line_no=r.line_no "+

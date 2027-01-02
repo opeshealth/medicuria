@@ -19,7 +19,7 @@ Source: `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/R
 - Local monotonic observations are process-local. They do not survive gateway restart; the authoritative directory floor is therefore mandatory on every admission.
 - Current M39 signatures use a single symmetric HMAC key. KMS/key rotation and key identifiers are still outstanding. Do not use the same key in untrusted devices.
 - The verifier does not provide physical provisioning, infrastructure changes, health probes, tenant granting, TLS termination, service discovery, or traffic switching. Those require separate integrations and deployment authorization.
-- A real gateway is **not connected** by this PR. The Java component and unit tests are engineering source only.
+- A real gateway is **not connected**. The Java component and unit tests are engineering source only.
 
 ## Verification / acceptance
 

@@ -42,6 +42,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/observation-device-verification             {commandId,version,required,reason}   (observation:settings_manage; a proposal when the approval mode is on)
  *   POST /api/v1/clinical/observation-device-verification/mode        {commandId,version,secondPerson,reason}  second-person approval on/off (V1062, default off)
  *   POST /api/v1/clinical/observation-device-verification/proposals/{id}/approve|reject   {}  by a person other than the proposer
+ *   GET  /api/v1/clinical/observation-critical-limits/standard        published limits the hospital may still send for approval, with their sources (observation:policy_read)
  *   GET  /api/v1/clinical/observation-critical-limits                 the critical limits in force, for the screens where readings are signed (observation.read)
  *   POST /api/v1/clinical/observation-settings                        {commandId,version,onDutyRole,alertTemplate,reminderMinutes,retryMaxSeconds[,scanMaxAgeSeconds]}
  * Decimal bounds are JSON strings (for example "36.5") so no binary floating point is ever involved.
@@ -50,7 +51,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  public interface Governance { ObservationGovernanceJdbc forActor(TrustedAccessContext actor); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String BASE="/api/v1/clinical/";
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections)|(observation-device-verification)(?:/(mode)|/proposals/("+U+")/(approve|reject))?|(observation-critical-limits))$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections)|(observation-device-verification)(?:/(mode)|/proposals/("+U+")/(approve|reject))?|(observation-critical-limits)(/standard)?)$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:\\-]{1,128}$");
@@ -234,6 +235,12 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
       +",\"secondPerson\":"+d.secondPerson()+",\"modeVersion\":"+d.modeVersion()+",\"pending\":"+pending+"}",rid);
      return;
     }
+    if(limits&&m.group(17)!=null){
+     var o=svc.standardLimits(a);
+     send(x,200,"{\"limits\":["+String.join(",",o.limits().stream().map(l->"{\"code\":"+json(l.code())+",\"unit\":"+json(l.unit())+",\"lower\":"+num(l.lower())+",\"upper\":"+num(l.upper())+",\"ageFromMonths\":"+l.fromMonths()+",\"ageToMonths\":"+l.toMonths()+",\"sourceRef\":"+json(l.sourceRef())+"}").toList())
+      +"],\"sources\":["+String.join(",",o.sources().stream().map(s->"{\"sourceRef\":"+json(s.sourceRef())+",\"title\":"+json(s.title())+",\"year\":"+json(s.year())+",\"url\":"+json(s.url())+"}").toList())+"]}",rid);
+     return;
+    }
     if(limits){
      send(x,200,"{\"limits\":["+String.join(",",svc.criticalLimits(a).stream().map(l->"{\"code\":"+json(l.code())+",\"unit\":"+json(l.unit())+",\"lower\":"+num(l.lower())+",\"upper\":"+num(l.upper())+",\"ageFromMonths\":"+l.fromMonths()+",\"ageToMonths\":"+l.toMonths()+"}").toList())+"]}",rid);return;
     }
@@ -298,7 +305,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
     int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(ObservationAdmissionGuard.Refusal e){
     send(x,422,ClinicalResponse.problem(422,e.reason().toLowerCase(Locale.ROOT)),rid);
-   }catch(SourceUnavailableException e){
+   }catch(SourceUnavailableException e){org.medicuria.http.FailureLog.logFailure(e);
     send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);
    }catch(SecurityException e){
     send(x,404,ClinicalResponse.problem(404,"not_found"),rid);
@@ -307,6 +314,6 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    }catch(IllegalStateException e){
     send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

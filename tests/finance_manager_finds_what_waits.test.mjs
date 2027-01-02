@@ -51,7 +51,9 @@ test("every code in the list is one the service really sends",()=>{
  const dir=new URL("../services/operations-core/src/main/java/org/medicuria/operations/billing/",import.meta.url);
  const java=readdirSync(dir).filter(f=>f.endsWith(".java")).map(f=>readFileSync(new URL(f,dir),"utf8")).join("\n");
  // The database's own refusals (m19_…) are passed on by the service as they are.
- assert.deepEqual(Object.keys(REFUSALS).filter(c=>!c.startsWith("m19_")&&!java.includes('"'+c)),[]);
+ // "invalid_:" stands for every "invalid_"+field of the service that has no sentence of its own.
+ assert.deepEqual(Object.keys(REFUSALS).filter(c=>!c.startsWith("m19_")&&!java.includes(c==="invalid_:"?'bad("invalid_"+':'"'+c)),[]);
+ assert.equal(refusalWords("invalid_reason"),REFUSALS["invalid_:"][0]);
 });
 test("the list of refunds says for whom and by whom, as every other list of requests",()=>{
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java");
@@ -130,7 +132,10 @@ test("the director reads why a supplier bill or a price cannot be approved",()=>
 });
 test("a transfer never received is in no sum of money received, and the daily report counts deposits",()=>{
  const j=f=>read("services/operations-core/src/main/java/org/medicuria/operations/billing/"+f);
- assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,5);
+ assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,7);
+ // The takings of a chosen period leave it out as today's do: payments, deposits and the money given back.
+ const period=j("CashierService.java").split("totals(OperationWorkflow.Actor a,int days,String from,String to)")[1];
+ assert.match(period,/String where="[^"]*"\+ARRIVED_PAYMENT;\s+String kept="[^"]*"\+ARRIVED_DEPOSIT;/);assert.match(period,/String back="[^"]*IS DISTINCT FROM 'NOT_RECEIVED'/);
  assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,6);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,5);
  assert.match(j("BillingPrintService.java"),/e\.getValue\(\)\[0\]\+e\.getValue\(\)\[2\]-e\.getValue\(\)\[1\]/);
 });

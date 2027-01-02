@@ -1,0 +1,236 @@
+{
+ "title": "Triage and emergency intake",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "triage-queue",
+   "name": "See who waits for triage",
+   "who": "Triage nurse",
+   "accept": "The nurse sees everyone waiting, longest wait first, and calls the next patient.",
+   "pages": [
+    "/workforce/triage-team",
+    "/workforce/triage/triage-queue"
+   ],
+   "files": [
+    "apps/web/components/nursing/NurseTriage.tsx",
+    "apps/web/components/dashboards/triage/TriageDashboard.tsx",
+    "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivals.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriagePaymentClearance.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java"
+   ],
+   "tests": [
+    "tests/waiting_for_triage.test.mjs",
+    "tests/triage_dashboard.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ReceptionQueueHttpPgIntegrationTest.java",
+    "tests/front_desk_money_and_doubles.test.mjs"
+   ],
+   "left": [
+    "An older version is still in the code: apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx (other jobs still get it; nurses use NurseTriage.tsx)"
+   ]
+  },
+  {
+   "id": "triage-assessment",
+   "name": "Do a triage and send the patient to the doctor",
+   "who": "Triage nurse",
+   "accept": "The nurse records vital signs and priority, signs, and the patient is in the doctor’s queue.",
+   "pages": [
+    "/workforce/triage/triage-assessment"
+   ],
+   "files": [
+    "apps/web/components/triage/TriageCard.tsx",
+    "apps/web/components/nursing/NurseTriage.tsx",
+    "apps/web/components/triage/TriageAssessmentWorkspace.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/StandardAcuity.java"
+   ],
+   "tests": [
+    "tests/m03_triage_assessment_web.test.mjs",
+    "tests/m03_sign_and_send_web.test.mjs",
+    "tests/triage_one_press.test.mjs",
+    "tests/triage_standard_priorities.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSignAndSendPgIntegrationTest.java"
+   ],
+   "left": [
+    "Under 2 years no usual range for blood pressure is given",
+    "An older version is still in the code: apps/web/components/triage/TriageAssessmentWorkspace.tsx (opened with ?details=1; TriageCard.tsx and NurseTriage.tsx are in use)"
+   ]
+  },
+  {
+   "id": "triage-reassess",
+   "name": "Triage a waiting patient again",
+   "who": "Triage nurse",
+   "accept": "The nurse records new signs for a waiting patient and changes the priority.",
+   "pages": [
+    "/workforce/triage/triage-reassessment"
+   ],
+   "files": [
+    "apps/web/components/nursing/NurseTriageAgain.tsx",
+    "apps/web/components/triage/TriageCommandPanel.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageEscalationRelay.java"
+   ],
+   "tests": [
+    "tests/m03_reassess_handover_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "triage-handover",
+   "name": "Assign waiting patients and hand over",
+   "who": "Triage nurse",
+   "accept": "A nurse gives a waiting patient to a colleague or to another point.",
+   "pages": [
+    "/workforce/triage/queue-assignment-and-handover"
+   ],
+   "files": [
+    "apps/web/components/triage/TriageCommandPanel.tsx",
+    "apps/web/components/triage/ConsultationAssignStep.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationJdbc.java"
+   ],
+   "tests": [
+    "tests/m03_reassess_handover_web.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "triage-doctor-queue",
+   "name": "Call patients from the doctor’s queue",
+   "who": "Doctor",
+   "accept": "The doctor calls, starts, passes on or finishes a patient from the queue.",
+   "pages": [
+    "/workforce?desk=queue"
+   ],
+   "files": [
+    "apps/web/components/triage/ConsultationQueue.tsx",
+    "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx",
+    "apps/web/components/triage/QueueSteps.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationEligibility.java"
+   ],
+   "tests": [
+    "tests/consultation_queue_commands.test.mjs",
+    "tests/one_press_doctor.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationQueueOrderingPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ConsultationMissedCallPgIntegrationTest.java"
+   ],
+   "left": [
+    "The queue shows today only: another day cannot be opened"
+   ]
+  },
+  {
+   "id": "triage-call-screen",
+   "name": "Show and say the called number in the waiting room",
+   "who": "Reception, patients",
+   "accept": "Patients see the called number on the screen of the waiting room.",
+   "pages": [],
+   "files": [
+    "apps/web/components/queue-display/QueueDisplay.tsx",
+    "apps/web/components/consultation/ConsultationPoints.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/it/java/org/medicuria/triage/QueueCallsPgIntegrationTest.java"
+   ],
+   "left": [
+    "A patient cannot be called by SMS: no channel is built"
+   ]
+  },
+  {
+   "id": "triage-priority-rules",
+   "name": "Set the priority rules",
+   "who": "Administrator",
+   "accept": "An administrator proposes the priority rules and another person approves them.",
+   "pages": [],
+   "files": [
+    "apps/web/components/triage/AcuityPolicyGovernance.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAcuityPolicyJdbc.java"
+   ],
+   "tests": [
+    "tests/triage_acuity_policy_bff.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageAcuityPolicyPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "emergency-arrival",
+   "name": "Receive an emergency",
+   "who": "Emergency nurse or doctor",
+   "accept": "Staff open an emergency, for a known or unknown patient, before any payment.",
+   "pages": [
+    "/workforce/triage/emergency-intake"
+   ],
+   "files": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+    "apps/web/components/dashboards/triage/emergency/EdScreens.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyIntakeService.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/PreAlerts.java"
+   ],
+   "tests": [
+    "tests/m03_emergency_intake_web.test.mjs",
+    "tests/emergency_new_hospital.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/triage/PreAlertsTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "emergency-case",
+   "name": "Follow an emergency to its end",
+   "who": "Emergency nurse or doctor",
+   "accept": "Staff follow each patient from resuscitation to leaving and hand over the shift.",
+   "pages": [
+    "/workforce/emergency"
+   ],
+   "files": [
+    "apps/web/components/dashboards/triage/emergency/EmergencyWorkspace.tsx",
+    "apps/web/components/dashboards/triage/emergency/EdCase.tsx",
+    "apps/web/components/dashboards/triage/emergency/EdScreens.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/Resuscitations.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ShiftHandovers.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyCaseEvents.java"
+   ],
+   "tests": [
+    "tests/emergency_resuscitation.test.mjs",
+    "tests/m03_ed_board.test.mjs",
+    "tests/emergency_and_triage_ends.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyCaseEventsPgIntegrationTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/triage/ResuscitationRecordTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/triage/ShiftHandoverRecordTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "emergency-many-casualties",
+   "name": "Receive many casualties at once",
+   "who": "Emergency team",
+   "accept": "The team opens a casualty event, tags each person and closes it with a list.",
+   "pages": [],
+   "files": [
+    "apps/web/components/dashboards/triage/emergency/EmergencyViews.tsx",
+    "services/operations-core/src/main/java/org/medicuria/operations/CasualtyBoard.java",
+    "services/operations-core/src/main/java/org/medicuria/operations/EmergencyStatus.java"
+   ],
+   "tests": [],
+   "left": []
+  },
+  {
+   "id": "triage-old-classes",
+   "name": "Remove the triage code nobody uses",
+   "who": "Programmers",
+   "accept": "The triage package holds only code that runs.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcFence.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
+   ],
+   "tests": [],
+   "left": [
+    "TriageJdbcFence.java and TriageJdbcStore.java are used by nothing"
+   ]
+  }
+ ]
+}

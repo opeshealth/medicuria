@@ -9,7 +9,7 @@ Engineering evidence only; not hospital, clinical or provider acceptance. No liv
 * A fix never changes a trip or vehicle state. An old fix is never shown as current. A vehicle without a fix is `NO_FIX`, never a guessed position.
 
 ## Tests (local, PostgreSQL 18.6, Java 25, restricted runtime role)
-`TransportTrackingPgTest` 5/5; whole operations-core suite 117/117; FORCE-RLS table count 41 (CI check updated from 40).
+`TransportTrackingPgTest`.
 
 ## Not done
 * No vendor mapping for a specific GPS provider (the contract is the generic signed JSON); needs provider credentials and a sandbox.

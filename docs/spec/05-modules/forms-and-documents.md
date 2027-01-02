@@ -47,12 +47,13 @@ Every department prints. The records office and the IT administrator manage temp
 
 ## Settings
 
-52 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
+53 settings, changed on the settings page unless marked. How settings work: [configuration](../04-configuration.md).
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `admin_attachment_max_bytes` | Largest file, in bytes, that can be attached to an administration record | `5242880` |
 | `admin_step_second_person` | A second person confirms the administration steps marked for two people (1 = yes, 0 = no) | `0` |
+| `document_approval_jobs` | Jobs that approve documents and signing keys | `BY_RIGHT` |
 | `document_store_max_bytes` | Largest image or attachment, in bytes, kept in the document store | `10485760` |
 | `document_store_media_types` | File types accepted by the document store | a starting list |
 | `m31.branding.address` | Address | none (the hospital enters it) |

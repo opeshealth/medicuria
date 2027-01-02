@@ -635,7 +635,7 @@ pw_for audit_relay_synthetic_test > "$OUT/audit-relay/db_password"
 printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s","tenant":"%s"}],' "$CELL" "$FACILITY" "$TENANT"
-  printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test","username":"medicuria_audit_relay_runtime","passwordFile":"/run/medicuria/db_password"},'
+  printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test?logServerErrorDetail=false","username":"medicuria_audit_relay_runtime","passwordFile":"/run/medicuria/db_password"},'
   printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-audit-relay","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-audit"},' "$ISSUER"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/medicuria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
@@ -655,12 +655,12 @@ pw_for analytics_feed_synthetic_test > "$OUT/analytics-feed/db_password"
 printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s"}],"analyticsBaseUrl":"http://analytics-core:8098",' "$CELL" "$FACILITY"
-  printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"medicuria_analytics_feed_runtime","passwordFile":"/run/medicuria/db_password"},'
+  printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test?logServerErrorDetail=false","username":"medicuria_analytics_feed_runtime","passwordFile":"/run/medicuria/db_password"},'
   printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-analytics-feed","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-analytics"},"sources":[' "$ISSUER"
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
     database=$(db_for_schema "${pair#*|}") || exit 1
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_analytics_feed_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$database"
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s?logServerErrorDetail=false","username":"medicuria_analytics_feed_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'
@@ -672,7 +672,7 @@ cp "$TMP/truststore.p12" "$OUT/m13-feed-relay/truststore.p12"
 printf '%s' "$M13_FEED_SECRET" > "$OUT/m13-feed-relay/client_secret"
 pw_for pharmacy_synthetic_test > "$OUT/m13-feed-relay/pharmacy_password"
 printf '%s' "$M13_READER_PW" > "$OUT/m13-feed-relay/reader_password"
-printf '{"scopes":[{"cell":"%s","tenant":"%s","facility":"%s"}],"pharmacyBaseUrl":"https://pharmacy-api-synthetic.test:8443","pharmacyDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/pharmacy_synthetic_test","username":"medicuria_pharmacy_runtime","passwordFile":"/run/medicuria/pharmacy_password"},"sourceDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/clinical_synthetic_test","username":"medicuria_m13_feed_reader","passwordFile":"/run/medicuria/reader_password"},"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-m13-feed","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-pharmacy"}}' "$CELL" "$TENANT" "$FACILITY" "$ISSUER" > "$OUT/m13-feed-relay/relay.json"
+printf '{"scopes":[{"cell":"%s","tenant":"%s","facility":"%s"}],"pharmacyBaseUrl":"https://pharmacy-api-synthetic.test:8443","pharmacyDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/pharmacy_synthetic_test?logServerErrorDetail=false","username":"medicuria_pharmacy_runtime","passwordFile":"/run/medicuria/pharmacy_password"},"sourceDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/clinical_synthetic_test?logServerErrorDetail=false","username":"medicuria_m13_feed_reader","passwordFile":"/run/medicuria/reader_password"},"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-m13-feed","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-pharmacy"}}' "$CELL" "$TENANT" "$FACILITY" "$ISSUER" > "$OUT/m13-feed-relay/relay.json"
 
 cat > "$OUT/seed/ids.env" <<EOF
 CELL=$CELL

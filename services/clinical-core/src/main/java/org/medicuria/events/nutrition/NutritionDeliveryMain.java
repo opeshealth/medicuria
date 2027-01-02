@@ -47,6 +47,7 @@ public final class NutritionDeliveryMain {
         options.setProperty("password",Files.readString(Path.of(required(env,"DB_PASSWORD_FILE"))).strip());
         options.setProperty("sslmode","verify-full");
         options.setProperty("sslrootcert",required(env,"DB_CA_FILE"));
+        options.setProperty("logServerErrorDetail","false");
         options.setProperty("connectTimeout","4");
         options.setProperty("socketTimeout","25");
         if (options.getProperty("password").isEmpty()) throw new IllegalArgumentException("missing_database_credential");

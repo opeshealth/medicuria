@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {makeTriageWorklistSession,makeTriageCaseSession,TriageAuditPager}=require('../dist');
+const {makeTriageWorklistSession,makeTriageCaseSession,TriageAuditPager}=require('./from-source.cjs');
 const P='00000000-0000-0000-0000-000000000003',C='00000000-0000-0000-0000-000000000006',D='00000000-0000-0000-0000-000000000007';
 const row=(id=C,rev=1)=>({caseId:id,stage:'WAITING',revision:rev,station:null,assignee:null,arrivedAt:'2026-10-30T14:30:00Z',paused:false,safetyHold:false,manualEscalation:false});
 const event=rev=>({revision:rev,operation:'ARRIVAL_REASON',occurredAt:'2026-10-30T14:31:00Z',digest:'a'.repeat(64)});

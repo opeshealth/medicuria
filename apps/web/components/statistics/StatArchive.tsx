@@ -8,7 +8,8 @@ import {getReportHead,listReportTypes,listReports} from "../../lib/statistics/re
 import type {ReportOutputs,ReportStatus,StatReport} from "../../lib/statistics/reports";
 import {TYPE_KEYS} from "./PrepareReport";
 import {rangeError} from "./periods";
-import {Busy,Fail,Nothing,PageHead,Section,StatProvider,StatusBadge,an,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
+import {Busy,Fail,Nothing,PageHead,Section,StatProvider,StatusBadge,an,fmtDay,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
+import {ListPrint} from "./StatPrint";
 import type {Key} from "./i18n";
 
 type Tab="ALL"|ReportStatus;
@@ -54,7 +55,13 @@ function Body(){
  const keys=types.data&&types.data.length>0?types.data.map(x=>x.key):[...TYPE_KEYS];
  const link=(r:StatReport)=><a href={screenHref("M28-S24","?report="+encodeURIComponent(r.id))}>{typeName(t,lang,r.reportType,types.data)}</a>;
  return <>
-  <PageHead title="title.archive" intro="intro.archive"/>
+  {/* Every report that matches the choice, not only the page on screen. */}
+  <PageHead title="title.archive" intro="intro.archive"><ListPrint paper={!list.data||list.phase==="failed"||shown.length===0?null:{title:t("title.archive"),
+   filters:[type?typeName(t,lang,type,types.data):t("arch.allTypes"),...(tab==="ALL"?[]:[t(("status."+tab) as Key)]),...(from&&!badPeriod?[t("arch.from")+" "+fmtDay(from)]:[]),...(to&&!badPeriod?[t("arch.to")+" "+fmtDay(to)]:[])],
+   warnings:list.data.total>all.length?[t("arch.partial",{shown:all.length,total:list.data.total})]:[],
+   sections:[{type:"table",columns:[t("arch.report"),t("doc.period"),t("doc.revision"),t("doc.status"),t("arch.submitted"),t("arch.acknowledged")],
+    rows:shown.map(r=>[typeName(t,lang,r.reportType,types.data),periodWords(r.periodStart,r.periodEnd),t("doc.revisionNo",{n:r.revisionNo??1}),t(("status."+r.status) as Key),
+     r.submittedAt?fmtTime(lang,r.submittedAt)+(r.submissionRoute?" · "+t(("route."+r.submissionRoute) as Key):""):t("arch.notYet"),r.acknowledgedAt?fmtTime(lang,r.acknowledgedAt):t("arch.notYet")])}]}}/></PageHead>
   <Section id="arch-filter" title={t("arch.filter")}>
    <div className={an.filters}>
     <div className={an.field}>

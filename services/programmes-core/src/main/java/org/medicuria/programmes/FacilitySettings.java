@@ -15,12 +15,16 @@ public class FacilitySettings {
  static final String DECISION_SECOND_PERSON="decision_second_person_required";
  /** Payment differences, the monthly close and payer prices (V110). It protects money: switching it off waits for another person. */
  static final String MONEY_SECOND_PERSON="money_second_person_required";
+ /** What decides what leaves the hospital: connection, policies, switches, mappings, routes, resends, Health ID links, reports to the authority, adapters (V111). */
+ static final String SHARING_SECOND_PERSON="sharing_second_person_required";
+ /** A complaint is reviewed by another person than the one who recorded it (V111). */
+ static final String GRIEVANCE_SECOND_PERSON="grievance_second_person_required";
  /** With 1 the author verifies their own entry of a programme register: going to 1 waits for another person. */
  static final String REGISTER_ALONE="register_single_person_verify";
  /** With 1 the registration desk (right programmes:healthid:read) reads the Health ID a patient already has. With 0 only the holders of programmes:identity:read do. */
  static final String RECEPTION_READS_HEALTH_ID="reception_reads_health_id";
  /** The value of a rule that lets one person do both steps; reaching it takes two people, here and in the database (V110 loose_setting_needs_two). */
- static final Map<String,Long> LOOSE=Map.of(MONEY_SECOND_PERSON,0L,DECISION_SECOND_PERSON,0L,REGISTER_ALONE,1L);
+ static final Map<String,Long> LOOSE=Map.of(MONEY_SECOND_PERSON,0L,DECISION_SECOND_PERSON,0L,REGISTER_ALONE,1L,SHARING_SECOND_PERSON,0L,GRIEVANCE_SECOND_PERSON,0L);
  record Spec(String key,String labelEn,String labelFr,long fallback,long min,long max){}
  static final List<Spec> SPECS=List.of(
   new Spec("send_interval_seconds","Seconds between automatic send passes","Secondes entre deux envois automatiques",30,5,3600),
@@ -51,6 +55,8 @@ public class FacilitySettings {
   new Spec("register_single_person_verify","The author may also verify an entry of a programme register","L'auteur peut aussi vérifier une inscription d'un registre de programme",0,0,1),
   new Spec(DECISION_SECOND_PERSON,"A second person decides in the health programmes","Une seconde personne décide dans les programmes de santé",1,0,1),
   new Spec(MONEY_SECOND_PERSON,"A second person decides on the money of the health programmes","Une seconde personne décide pour l'argent des programmes de santé",1,0,1),
+  new Spec(SHARING_SECOND_PERSON,"A second person decides what leaves the hospital","Une seconde personne décide de ce qui sort de l'hôpital",1,0,1),
+  new Spec(GRIEVANCE_SECOND_PERSON,"A complaint is reviewed by another person than the one who recorded it","Une réclamation est examinée par une autre personne que celle qui l'a enregistrée",1,0,1),
   new Spec("estimate_scheme_share_percent","Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent","Part du tarif approuvé d'un acte couvert payée par le régime dans une estimation, en pourcentage",80,0,100));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
@@ -60,6 +66,11 @@ public class FacilitySettings {
  /** The same, where the first step is kept under another name (a proposal, not the making of the record). */
  static void otherPerson(Actor a,Map<String,Object> row,String firstStep){
   if(a.id().equals(row.get(firstStep))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed")))throw new Violation("second_person_required");
+ }
+ /** A complaint has its own choice, kept beside the one of the other requests. */
+ static void otherPersonOnRequest(Actor a,Map<String,Object> row){
+  if(!"GRIEVANCE".equals(row.get("kind"))){otherPerson(a,row);return;}
+  if(a.id().equals(row.get("createdBy"))&&!Boolean.TRUE.equals(row.get("grievanceSinglePersonAllowed")))throw new Violation("second_person_required");
  }
  /** What the audit record says of a decision; when the author decided alone (allowed by the setting) it says that too. */
  static Map<String,Object> decided(Actor a,Map<String,Object> row,Map<String,Object> detail){return decided(a,row,"createdBy",detail);}

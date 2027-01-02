@@ -71,7 +71,7 @@ test("identity setup and signed-out refusals hide the home, its actions and its 
   assert.match(out,/Sign in to your workspace/);assert.ok(out.includes('href="/login"'));
   for(const html of [setup,out]){
    assert.equal(count(html,/<h1[ >]/g),1);
-   assert.doesNotMatch(html,/data-role-home|data-my-work|data-home-actions|data-role-alerts|data-role-dashboard|class="task"|Record intake|Manage hospital cells|Synthetic staff|href="\/(?:workforce|platform)/);
+   assert.doesNotMatch(html,/data-role-home|data-my-work|data-home-actions|data-role-alerts|data-role-dashboard|class="task"|Record intake|Hospital installations|Synthetic staff|href="\/(?:workforce|platform)/);
   }
  }
 });
@@ -206,7 +206,7 @@ test("platform and workforce homes remain scoped",()=>{
  const statuses={M04:"available",M39:"available",M40:"check",M34:"role",M35:"off",M13:"available"};
  const platform=render(statuses,{},"platform");
  assert.match(platform,/data-shell-home="platform"/);assert.equal(count(platform,/<h1[ >]/g),1);assert.match(platform,/<h1>Platform operations<\/h1>/);
- assert.match(platform,/Manage hospital cells/);assert.ok(platform.includes('href="'+route("M39-S01")+'"'));
+ assert.match(platform,/Hospital installations/);assert.ok(platform.includes('href="'+route("M39-S01")+'"'));
  assert.match(platform,/Review service reliability/);assert.ok(platform.includes('href="'+route("M40-S01")+'"'));
  // Only starts the server reports as open; never a workforce list, action or count.
  assert.doesNotMatch(platform,/Review the audit trail|Review integrations/);
@@ -215,11 +215,11 @@ test("platform and workforce homes remain scoped",()=>{
  const closed=render({M39:"role",M40:"unreachable",M34:"setup",M35:"signin"},{},"platform");
  assert.match(closed,/role="status"[\s\S]*No starting tasks/);assert.doesNotMatch(closed,/class="task"/);
  const staff=render(statuses);
- assert.doesNotMatch(staff,/Manage hospital cells|Review service reliability|class="task"|Platform operations/);
+ assert.doesNotMatch(staff,/Hospital installations|Review service reliability|class="task"|Platform operations/);
 });
 test("confirmed platform users entering the workforce home have one explicit platform destination",()=>{
  const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});
- assert.equal(count(html,/href="\/platform"/g),1);assert.match(html,/Open platform workspace/);assert.doesNotMatch(html,/Manage hospital cells/);
+ assert.equal(count(html,/href="\/platform"/g),1);assert.match(html,/Open platform workspace/);assert.doesNotMatch(html,/Hospital installations/);
  // It takes one of the three places, never a fourth.
  const full=pageActions(render({M39:"available",M37:"available"},{},"workforce","M37"));
  assert.equal(count(full,/<a /g),HOME_ACTION_LIMIT);assert.match(full,/href="\/platform"/);

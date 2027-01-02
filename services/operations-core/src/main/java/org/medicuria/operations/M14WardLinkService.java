@@ -36,7 +36,7 @@ public final class M14WardLinkService {
  }
 
  // ---------------------------------------------------------------- theatre to ward
- /** Every theatre case of one patient, newest first, with the ward's own preparation, the medicines given, the orders after the operation and the handover. */
+ /** Every theatre case of one patient, also one booked under a record that was merged into this one, newest first, with the ward's own preparation, the medicines given, the orders after the operation and the handover. */
  public Map<String,Object> patientCases(Actor a,String patientRef){
   a.require("m14:read");
   String patient=M14PeriopService.text(patientRef,"invalid_patient_ref",1,160);
@@ -44,7 +44,8 @@ public final class M14WardLinkService {
    List<Map<String,Object>> items=new ArrayList<>();
    for(var c:rows("SELECT c.case_id AS \"caseId\",c.state,c.procedure_code AS \"procedureCode\",g.label_en AS \"procedureEn\",g.label_fr AS \"procedureFr\",c.laterality,c.priority,c.room_code AS \"roomCode\",c.scheduled_start AS \"scheduledStart\" "+
     "FROM "+S+"m14_cases c LEFT JOIN "+S+"m14_config_entries g ON g.cell_id=c.cell_id AND g.facility_id=c.facility_id AND g.kind='PROCEDURE' AND g.code=c.procedure_code "+
-    "WHERE c.cell_id=? AND c.facility_id=? AND c.patient_ref=? AND c.state<>'CANCELLED' ORDER BY c.created_at DESC,c.case_id",a.cell(),a.facility(),patient)){
+    "WHERE c.cell_id=? AND c.facility_id=? AND (c.patient_ref=? OR lower(c.patient_ref)=ANY(CASE WHEN ?::text ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN "+S+"patient_records(c.cell_id,c.facility_id,(?::text)::uuid)::text[] END)) "+
+    "AND c.state<>'CANCELLED' ORDER BY c.created_at DESC,c.case_id",a.cell(),a.facility(),patient,patient,patient)){
     UUID id=UUID.fromString((String)c.get("caseId"));
     Map<String,Object> m=new LinkedHashMap<>(theatre.withTheatreCare(a,c));
     m.put("preparation",rows("SELECT "+PREP_COLS+" FROM "+S+"m14_ward_preparations p WHERE p.cell_id=? AND p.facility_id=? AND p.case_id=? ORDER BY p.recorded_at DESC,p.preparation_id LIMIT 1",a.cell(),a.facility(),id).stream().findFirst().orElse(null));
@@ -58,17 +59,29 @@ public final class M14WardLinkService {
  }
 
  /**
-  * The operations moved, postponed by an emergency or cancelled in the last day: the newest change of each, for the clinical service, which knows the ward of
-  * the patient and tells its team. changeId is the id of the audit row, so the reader takes a change once. The reason stays in the case: it can be clinical.
+  * The operations moved, postponed by an emergency or cancelled since the moment the reader names (without one: in the last day), oldest first: the newest
+  * change of each, for the clinical service, which knows the ward of the patient and tells its team. changeId is the id of the audit row, so the reader takes a
+  * change once. readThrough is the moment to ask from next; more says that the list was cut there. operationAt is the time the operation has now, or had when it
+  * was cancelled; empty while it waits for a new one. The reason stays in the case: it can be clinical.
   */
- public Map<String,Object> wardChanges(Actor a){
+ public Map<String,Object> wardChanges(Actor a,String since){
   a.require("m14:request");
-  return store.scoped(a,()->Map.of("items",rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id) e.event_id AS \"changeId\",e.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.surgeon_id AS \"surgeonId\","+
-   "CASE e.action WHEN 'CASE_CANCELLED' THEN 'CANCELLED' WHEN 'CASE_DISPLACED' THEN 'WAITING' ELSE 'MOVED' END AS kind,e.occurred_at AS \"changedAt\" "+
+  Instant asked=M14PeriopService.instant(since,"invalid_since",false);
+  return store.scoped(a,()->{
+   Instant now=jdbc.queryForObject("SELECT clock_timestamp()",java.sql.Timestamp.class).toInstant(),from=asked==null?now.minus(java.time.Duration.ofHours(24)):asked;
+   var found=rows("SELECT * FROM (SELECT DISTINCT ON (e.case_id) e.event_id AS \"changeId\",e.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.surgeon_id AS \"surgeonId\","+
+   "CASE e.action WHEN 'CASE_CANCELLED' THEN 'CANCELLED' WHEN 'CASE_DISPLACED' THEN 'WAITING' ELSE 'MOVED' END AS kind,e.occurred_at AS \"changedAt\","+
+   "CASE WHEN e.action<>'CASE_DISPLACED' THEN c.scheduled_start END AS \"operationAt\" "+
    "FROM "+S+"m14_audit_events e JOIN "+S+"m14_cases c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.case_id=e.case_id "+
-   "WHERE e.cell_id=? AND e.facility_id=? AND e.action IN ('CASE_RESCHEDULED','CASE_DISPLACED','CASE_CANCELLED') AND e.occurred_at>clock_timestamp()-interval '24 hours' "+
-   "ORDER BY e.case_id,e.occurred_at DESC) x ORDER BY \"changedAt\" DESC LIMIT 500",a.cell(),a.facility())));
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.action IN ('CASE_RESCHEDULED','CASE_DISPLACED','CASE_CANCELLED') AND e.occurred_at>=? "+
+   "ORDER BY e.case_id,e.occurred_at DESC) x ORDER BY \"changedAt\",\"changeId\" LIMIT "+(CHANGES+1),a.cell(),a.facility(),java.sql.Timestamp.from(from));
+   boolean more=found.size()>CHANGES;
+   var items=more?found.subList(0,CHANGES):found;
+   return Map.of("items",items,"more",more,"readThrough",more?String.valueOf(items.getLast().get("changedAt")):now.toString());
+  });
  }
+
+ private static final int CHANGES=500;
 
  // ---------------------------------------------------------------- ward to theatre
  /** "Ready for theatre" on the ward nurse's form. The ward right is m14:receive, the one the ward already uses to exchange patients with theatre. */
@@ -118,7 +131,8 @@ public final class M14WardLinkService {
    }
    theatre.audit(a,b.get("commandId"),null,"request:"+id,"THEATRE_REQUESTED",null,"WAITING",null,req);
    // The words carry no patient and no clinical value; the theatre team opens Book a procedure to see who is waiting.
-   theatre.tell(a,theatre.onShift(a,"m14:book","m14:intraop","m14:anaesthesia"),"MATERNITY".equals(source)?"CAESAREAN called: woman sent to theatre / CÉSARIENNE demandée : patiente envoyée au bloc":"EMERGENCY: patient sent to theatre / URGENCE : patient envoyé au bloc",
+   // Somebody must come: when nobody with one of these rights is on shift, all who hold it are told.
+   theatre.tell(a,theatre.onShiftOrAll(a,"m14:book","m14:intraop","m14:anaesthesia"),"MATERNITY".equals(source)?"CAESAREAN called: woman sent to theatre / CÉSARIENNE demandée : patiente envoyée au bloc":"EMERGENCY: patient sent to theatre / URGENCE : patient envoyé au bloc",
     "Open Book a procedure, the patient is waiting there. / Ouvrez Programmer un acte, le patient y attend.");
    return Map.of("requestId",id.toString(),"alreadySent",false);
   });
@@ -142,7 +156,9 @@ public final class M14WardLinkService {
     theatre.audit(a,b.get("commandId"),null,"request:"+id,"THEATRE_REQUEST_CLOSED","WAITING","CLOSED",null,req);
    }
    if(waiting||caseId!=null){
-    var people=caseId==null?theatre.onShift(a,"m14:book","m14:intraop","m14:anaesthesia"):theatre.caseTeamAnd(a,caseId,"m14:book","m14:intraop","m14:anaesthesia");
+    // The people the call reached are told to stand down.
+    var people=new ArrayList<UUID>(theatre.onShiftOrAll(a,"m14:book","m14:intraop","m14:anaesthesia"));
+    if(caseId!=null)people.addAll(theatre.caseTeam(a,caseId));
     theatre.tell(a,people,"MATERNITY".equals(source)?"Caesarean call withdrawn / Demande de césarienne retirée":"Theatre request withdrawn / Demande de bloc retirée",
      caseId==null?"No operation is needed for this request. / Aucune opération n’est nécessaire pour cette demande."
       :"The operation is still booked. Check with the department, then cancel it if needed. / L’opération est toujours programmée. Vérifiez avec le service, puis annulez si nécessaire.");

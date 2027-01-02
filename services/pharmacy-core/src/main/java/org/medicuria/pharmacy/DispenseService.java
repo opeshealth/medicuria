@@ -1045,7 +1045,7 @@ public class DispenseService {
  }
  /** Closes a completed dispense, with no unresolved exception: a different person from the one who handed over, unless the hospital says one is enough. */
  public Reply reconcile(Actor a,UUID key,UUID id){
-  a.require(Perm.EXCEPTION_RESOLVE);
+  people.mayDecide(a,SecondPersonService.PROBLEMS,Perm.EXCEPTION_RESOLVE);
   var ask=people.ask(a,SecondPersonService.PROBLEMS);
   return db.command(a,key,"reconcile",id,()->{
    Map<String,Object> d=lock(id);

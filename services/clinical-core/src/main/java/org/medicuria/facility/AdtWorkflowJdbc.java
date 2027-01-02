@@ -249,12 +249,12 @@ public final class AdtWorkflowJdbc {
      +"FROM encounter_worklist_index i LEFT JOIN LATERAL (SELECT x.ward_asked_id,x.reason,x.recorded_at,x.recorded_by FROM admission_request_details x "
      +"WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.encounter_id=i.encounter_id ORDER BY x.revision DESC LIMIT 1) d ON true "
      +"LEFT JOIN ward_units w ON w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.ward_id=d.ward_asked_id "
-     +"WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage='ACTIVE' AND (i.admission_awaiting_approval OR d.recorded_at IS NOT NULL) "
+     +"WHERE i.tenant_id=? AND i.facility_id=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("i.patient_id",a.permittedPatientIds())+" AND i.stage='ACTIVE' AND (i.admission_awaiting_approval OR d.recorded_at IS NOT NULL) "
      // a stay that holds or held a bed is no longer waiting; a bed given by mistake does not count
      +"AND NOT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id=i.tenant_id AND b.facility_id=i.facility_id AND b.encounter_id=i.encounter_id AND (b.released_at IS NULL OR b.release_reason<>'ASSIGNED_IN_ERROR')) "
      +"AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.encounter_id=i.encounter_id AND o.status='CONFIRMED') "
      +"ORDER BY COALESCE(d.recorded_at,i.updated_at),i.encounter_id LIMIT 101")){
-    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==100){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("patientId",r.getString(2));
@@ -306,9 +306,9 @@ public final class AdtWorkflowJdbc {
    if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,GREATEST("
      +"(SELECT max(d.recorded_at) FROM ward_doctor_rounds d WHERE d.tenant_id=i.tenant_id AND d.facility_id=i.facility_id AND d.encounter_id=i.encounter_id),"
      +"(SELECT max(w.recorded_at) FROM ward_rounds w WHERE w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.encounter_id=i.encounter_id AND w.round_type IN ('PHYSICIAN_ROUND','MULTIDISCIPLINARY') AND w.recorded_by=i.responsible_clinician)) "
-     +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
+     +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("i.patient_id",a.permittedPatientIds())+" AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
      +"AND (i.responsible_clinician=? OR ?::uuid=ANY(i.care_team)) ORDER BY i.encounter_id LIMIT 501")){
-    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==500){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("lastDoctorRoundAt",r.getTimestamp(2)==null?null:r.getTimestamp(2).toInstant().toString());items.add(m);
@@ -732,14 +732,19 @@ public final class AdtWorkflowJdbc {
   for(int i=0;i<items.size();i++){if(System.nanoTime()-until>0)silent[0]=true;Map<String,Object> m=items.get(i);m.put("payment",paymentView(a,UUID.fromString((String)m.get("patientId")),UUID.fromString((String)m.get("encounterId")),asks.get(i),silent));}
   return list;
  }
- /** Stays that have ended: outcomes confirmed by a second person in the last {@code days} days (1-90), newest first, at most 100. Read with bed:read; RLS scopes the facility. */
+ /** Stays that have ended in the last {@code days} days (1-90), newest first, at most 100: the confirmed outcomes, and the stays whose bed was freed for a discharge or a signed
+  * death without an outcome of their own (then the id is that of the bed stay). A death taken back is left out. Read with bed:read; RLS scopes the facility. */
  public Map<String,Object> confirmedOutcomes(TrustedAccessContext a,Instant now,int days){
   need(a,"bed:read");
   if(days<1||days>90)throw new BedOccupancyJdbc.Refused("invalid_request");
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
-   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,confirmed_at FROM encounter_outcomes WHERE status='CONFIRMED' AND confirmed_at>=? AND confirmed_at<=? ORDER BY confirmed_at DESC,outcome_id LIMIT 101")){
-    s.setQueryTimeout(5);s.setTimestamp(1,java.sql.Timestamp.from(now.minus(java.time.Duration.ofDays(days))));s.setTimestamp(2,java.sql.Timestamp.from(now));
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,confirmed_at FROM encounter_outcomes WHERE status='CONFIRMED' AND confirmed_at>=? AND confirmed_at<=?"
+    +" UNION ALL SELECT x.assignment_id,x.encounter_id,x.patient_id,x.release_reason,x.released_at FROM bed_assignments x WHERE x.release_reason IN ('DISCHARGED','DECEASED') AND x.released_at>=? AND x.released_at<=?"
+    +" AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=x.tenant_id AND o.encounter_id=x.encounter_id AND o.status='CONFIRMED')"
+    +" AND NOT EXISTS (SELECT 1 FROM bed_assignments y WHERE y.tenant_id=x.tenant_id AND y.encounter_id=x.encounter_id AND (y.released_at IS NULL OR y.assigned_at>x.assigned_at))"
+    +" AND NOT (x.release_reason='DECEASED' AND "+DeathMarks.correctedSince("x","released_at")+") ORDER BY 5 DESC,1 LIMIT 101")){
+    s.setQueryTimeout(5);for(int i=1;i<4;i+=2){s.setTimestamp(i,java.sql.Timestamp.from(now.minus(java.time.Duration.ofDays(days))));s.setTimestamp(i+1,java.sql.Timestamp.from(now));}
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==100){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("outcome",r.getString(4));

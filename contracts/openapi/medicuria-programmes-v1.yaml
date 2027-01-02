@@ -96,6 +96,82 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /second-jobs:
+    get:
+      operationId: secondJobsView
+      summary: Second jobs view
+      description: Requires programmes:settings:manage.
+      x-permission:
+      - programmes:settings:manage
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: &id002
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied or second_person_required
+          content: *id002
+        '404':
+          description: absent or outside the facility
+          content: *id002
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: secondJobsChoose
+      summary: Second jobs choose
+      description: Requires programmes:settings:manage.
+      x-permission:
+      - programmes:settings:manage
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecondJobsChange'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id002
+        '403':
+          description: permission_denied or second_person_required
+          content: *id002
+        '404':
+          description: absent or outside the facility
+          content: *id002
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /facility-settings:
     get:
       operationId: settingsView
@@ -107,10 +183,7 @@ paths:
       responses:
         '401':
           description: identity_denied or grant_expired
-          content: &id002
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          content: *id002
         '403':
           description: permission_denied or second_person_required
           content: *id002
@@ -6358,6 +6431,16 @@ components:
         commandId:
           type: string
           format: uuid
+    SecondJobsChange:
+      type: object
+      additionalProperties: false
+      properties:
+        jobs:
+          type: string
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
     ConditionRequest:
       type: object
       additionalProperties: false

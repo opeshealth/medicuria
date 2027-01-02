@@ -133,7 +133,7 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
     ClinicalResponse.send(x,added.replayed()?200:201,json(Map.of("attributeId",added.attributeId().toString(),"replay",added.replayed())),rid);
    }catch(PatientIdentityJdbc.Refused r){problem(x,status(r.code()),r.code(),rid);}
    catch(IllegalArgumentException|java.time.DateTimeException e){problem(x,400,"invalid_request",rid);}
-  }catch(RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
  private static void codeResult(HttpExchange x,PatientAttributeService.CodeResult r,UUID rid)throws IOException{
   ClinicalResponse.send(x,r.replayed()?200:201,json(Map.of("codeId",r.codeId().toString(),"status",r.status(),"replay",r.replayed())),rid);

@@ -1,10 +1,10 @@
 /**
  * The client of the patient record: patient and visit are checked in each answer, and a change of patient drops a late one.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {longitudinalClient,ClinicalClientError,clinicalAuditPage,clinicalCaseView,clinicalNoteView}=require('../dist');
+const {longitudinalClient,ClinicalClientError,clinicalAuditPage,clinicalCaseView,clinicalNoteView}=require('./from-source.cjs');
 const U=n=>`10000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={patientId:U(3),encounterId:U(5),revision:2};
 const good={revision:3,auditDigest:'a'.repeat(64),replay:false};

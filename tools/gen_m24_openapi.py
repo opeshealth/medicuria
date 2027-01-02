@@ -3,6 +3,7 @@
 Routes, path/query parameters, request bodies (record components) and the required permission (first Perm.* check in the
 service method) are all read from source, so the contract cannot silently drift. Run: python tools/gen_m24_openapi.py
 """
+import difflib
 import re
 import sys
 from pathlib import Path
@@ -54,7 +55,7 @@ def split_components(s: str):
 
 schemas = {}
 # Records whose fields differ from the record of the same name in another service: the contract names them apart.
-RECORD_NAMES = {("PayrollService", "Decision"): "RunDecision"}
+RECORD_NAMES = {("PayrollService", "Decision"): "RunDecision", ("PayrollService", "StopRequest"): "AllowanceStopRequest"}
 for service, body in services.items():
     # A record may have a body (a shorter constructor); its fields are the same either way.
     for name, comps in re.findall(r"public record (\w+)\(([^{}]*?)\)\s*\{", body):
@@ -154,6 +155,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         # notPaidHere is read only at the approval of a run (PayrollService.decide); the other payroll decisions take the common three fields.
         if op == "runDecision":
             body_ref = RECORD_NAMES[("PayrollService", "Decision")]
+        if op == "allowanceStop":
+            body_ref = RECORD_NAMES[("PayrollService", "StopRequest")]
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
@@ -196,6 +199,11 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     paths.setdefault("/" + path.lstrip("/"), {})[verb.lower()] = operation
 
 schemas["RunDecision"]["properties"]["notPaidHere"]["description"] = "The approver has no staff file and confirms that no line of the run is their own pay; written in the audit."
+schemas["AllowanceStopRequest"]["required"] = ["expectedVersion", "from", "reason"]
+schemas["AllowanceStopRequest"]["properties"]["reason"].update(minLength=1, maxLength=300)
+schemas["AdjustmentRequest"]["properties"]["allowanceTypeId"].update(type=["string", "null"], description="Only for kind ALLOWANCE.")
+schemas["AdjustmentRequest"]["properties"]["repeatUntil"].update(type=["string", "null"], description="Only for kind ALLOWANCE: paid each month until this day, which is after the end of the period.")
+schemas["AllowanceTypeRequest"]["properties"]["cnpsCounted"].update(type=["boolean", "null"], description="Counts for the CNPS base; absent means true.")
 for name in ("GateRequest", "GatePunch"):
     schemas[name]["required"] = list(schemas[name]["properties"])
     schemas[name]["properties"]["scan"]["pattern"] = r"^Medicuria:(GATE|BADGE):1:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
@@ -331,7 +339,10 @@ READ_NOTES = {
     "accountLink": "Whether the staff record is linked to a sign-in account (`linked`) and the latest link request for its staff number. The account reference is never returned. No writes.",
     "rosterRevisions": "Rosters after their first revision (revision > 1) with reviewer and note. Cover between colleagues is `GET /roster-swaps`. No writes.",
     "attendanceImports": "Attendance device imports, one row per import command: `importedAt`, `importedBy`, `records`, `skipped`, `approved`, `disputed`, `fromDate`, `toDate`. Requires `m24:attendance_review` or `m24:attendance_capture`. Derived from the capture audit trail; no writes.",
-    "overtimeList": "Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.",
+    "allowanceStop": "Ends an approved repeating allowance: `from` is the first day it is no longer paid. Months already paid stay. Refused for one's own allowance (`decider_is_subject`). Other refusals: run_already_live, invalid_transition, reason_required, invalid_field (`from`). Answers the pay adjustment.",
+    "overtimeWorked": "Refused for one's own shift (`decider_is_subject`).",
+    "overtimePaid": "Refused for the person who authorised it (`approver_must_be_independent`) and for one's own shift (`decider_is_subject`).",
+    "overtimeList": "Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. `overtimeWorkedAt` and `overtimePaidAt` are the steps overtime-worked and overtime-paid; `mayMarkWorked` and `mayMarkPaid` say whether the caller may take them now. No writes.",
 }
 # 27 December 2026: values that were fixed in the service and are hospital settings now.
 READ_NOTES["changes"] = (READ_NOTES.get("changes", "") + " " + "Each item carries `canDecide` and `singlePersonAllowed`.").strip()
@@ -358,6 +369,16 @@ for _name in ("myWorkday", "myPayslips"):
     READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "`signInId` is the caller's staff ID (or null), `staffNumber` the payroll number.").strip()
 for _name in ("run", "paymentList", "payments", "adjustments", "changes", "accountChanges", "contracts"):
     READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.").strip()
+_OLD = "Rates of the old meaning are refused: `422 pay_rates_old_meaning`, `details` names the components."
+_RUN = "A run carries `plannedPayDate` (date or null)"
+_ADJ = "An adjustment carries allowanceTypeId, taxable, cnpsCounted, repeatUntil and repeatStoppedFrom (dates or null)"
+for _name, _words in {
+    "ruleSet": _OLD, "ruleDecision": "On approval: " + _OLD, "calculate": _OLD, "ruleSets": "`oldMeaning` is true for rates of the old meaning.",
+    "adjustments": _ADJ + ".", "adjustment": _ADJ + "; the full row also has stoppedBy and stoppedAt.",
+    "allowanceTypes": "Each type carries `cnpsCounted`.", "allowanceType": "It carries `cnpsCounted`.", "runs": _RUN + ".",
+    "run": _RUN + " and `thirteenthMonthBase` (BASE, AVERAGE or null). An item of a line's breakdown has `taxable` and `cnps` only when they are false. "
+           "Before approval `leftOut` (schema PayLeftOut) names the staff the run does not pay, with the approved grade and its amount."}.items():
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + _words).strip()
 paths["/departments/{id}/french-name"]["post"]["summary"] = "French name of a department"
 for _path, _item in paths.items():
     for _op in _item.values():
@@ -365,6 +386,7 @@ for _path, _item in paths.items():
             _op["description"] += " " + READ_NOTES[_op["operationId"]]
 # Hand-written operations (routes outside Api.java, richer answers): same path and verb replaces the generated one.
 _extra = yaml.safe_load((ROOT / "tools/gen_m24_openapi_extra.yaml").read_text(encoding="utf-8")) or {}
+_extra_schemas = _extra.pop("schemas", {})
 for _path, _item in _extra.items():
     paths.setdefault(_path, {}).update(_item)
 _uuid, _nuuid, _ntext = {"type": "string", "format": "uuid"}, {"type": ["string", "null"], "format": "uuid"}, {"type": ["string", "null"]}
@@ -379,6 +401,9 @@ schemas["DepartmentRoleResult"] = {"type": "object", "required": ["staffId", "ve
     "department": {"type": "object", "properties": {"id": dict(_uuid), "status": {"type": "string", "enum": ["UNCHANGED", "CHANGED", "WAITING_APPROVAL"]}, "changeId": dict(_nuuid)}},
     "role": {"type": ["object", "null"], "properties": {"role": {"type": "string", "enum": ["HEAD", "ASSISTANT"]}, "status": {"type": "string", "enum": ["UNCHANGED", "APPLIED", "WAITING_APPROVAL"]},
         "changeId": dict(_nuuid), "takesEffect": {"type": "string", "enum": ["NOW", "ON_ACTIVATION", "ON_APPROVAL"]}, "replacesStaffId": dict(_nuuid)}}}}
+_twice = set(_extra_schemas) & set(schemas)
+assert not _twice, f"schemas written by hand and generated: {sorted(_twice)}"
+schemas.update(_extra_schemas)
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
@@ -397,7 +422,7 @@ doc = {
             "At most one live instruction exists per employee and period. Runs are `RECONCILED` only when every payable employee is independently confirmed.\n\n"
             "**Session-bound maker-checker (V002).** The service sets the verified token subject as transaction-local `medicuria.actor`; PostgreSQL triggers refuse any write by the runtime role in which a maker or checker column is not that subject, in which a checker equals the maker (for payroll runs also the submitter), in which a recorded decision identity changes, or in which no actor is present. Overtime authorisation is bound the same way. "
             "**Run variance (S06).** `GET /runs/{id}` includes `variance`: plain deltas against the most recent earlier APPROVED or RECONCILED run for the same employer and country (no tolerance or threshold is encoded; the approver judges). Amounts in different currencies are never subtracted.\n\n"
-            "**Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with optional cap, BRACKETS on gross); rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges` and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.\n\n"
+            "**Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with optional cap, BRACKETS on gross, AMOUNT_BY_BAND: `bands` of `upTo` and `amount`, PERCENT_OF_COMPONENT: `rate` of the deduction named in `of`, which stands before it); BRACKETS may take `less` (`share`, `components`, `amount`) off the gross first, and every deduction may start at `fromGross`. The same types serve deductions; rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges` and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.\n\n"
             "**Idempotency / concurrency.** Every POST needs `Idempotency-Key` (replays return the stored response); transitions carry `expectedVersion` (mismatch is `409 stale_version`)."),
     },
     "servers": [{"url": "/api/v1/hr"}], "security": [{"oidc": []}],
@@ -420,5 +445,13 @@ doc = {
         PERM_CONST[c] for c in ("STAFF_APPROVE", "CONTRACT_APPROVE", "ROSTER_REVIEW", "LEAVE_DECIDE", "RULES_APPROVE", "PAYROLL_APPROVE", "PAYMENT_CONFIRM", "ATTENDANCE_REVIEW", "RECRUITMENT_DECIDE", "SELF_REQUEST_DECIDE"))},
 }
 out = ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml"
-out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8")
+text = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140)
+# --check writes nothing: it says whether the contract in the repository is the one the sources give.
+if "--check" in sys.argv[1:]:
+    was = out.read_text(encoding="utf-8")
+    if was != text:
+        sys.stdout.writelines(list(difflib.unified_diff(was.splitlines(True), text.splitlines(True), "contract", "generated", n=1))[:60])
+        sys.exit("contract is stale: put hand-written routes in tools/gen_m24_openapi_extra.yaml, then run tools/gen_m24_openapi.py")
+    sys.exit(0)
+out.write_text(text, encoding="utf-8")
 print(f"wrote {out.relative_to(ROOT)}: {sum(len(v) for v in paths.values())} operations, {len(schemas)} request schemas, {len(perms)} permissions")

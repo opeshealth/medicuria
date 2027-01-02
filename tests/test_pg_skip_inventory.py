@@ -114,7 +114,7 @@ SWITCH = re.compile(r"\b[A-Z][A-Z0-9_]*PG_TEST\b")
 GUARD = "tools/assert_surefire_ran.py"
 LANE_DEBT_FILE = ROOT / "tools/pg_lane_known_debt.txt"
 # The debt list may only shrink. Lower this number whenever entries are removed; never raise it.
-LANE_DEBT_CEILING = 17
+LANE_DEBT_CEILING = 0
 
 
 def read_workflows(root=ROOT):
@@ -126,13 +126,14 @@ def lane_debt(root=ROOT, req=REQ, parked=None, workflows=None):
     """Everything that lets a PostgreSQL class skip without a CI lane failing, as `kind:name` strings.
 
     workflow:<file>  sets a *_PG_TEST switch but never calls the skip guard
-    class:<Name>     self-skipping class (source scan) named by no tools/pg_required file that a workflow passes to the guard
+    class:<Name>     self-skipping class (source scan) that no workflow gives to the guard: in a tools/pg_required file, by its name on
+                     the guard's line, or as a `class:` of the matrix whose name the guard's line takes from "$..._TEST_CLASS"
     switch:<NAME>    switch read by a service's test sources but set by no workflow, so its classes skip in every lane
     """
     workflows = read_workflows(root) if workflows is None else workflows
     parked = set(KNOWN_FAILING if parked is None else parked)
     debt = set()
-    set_switches, referenced = set(), set()
+    set_switches, referenced, in_a_lane = set(), set(), set()
     for name, text in workflows.items():
         here = {m.group(1) for m in re.finditer(r"\b([A-Z][A-Z0-9_]*PG_TEST)\s*[:=]", text)}
         set_switches |= here
@@ -140,7 +141,10 @@ def lane_debt(root=ROOT, req=REQ, parked=None, workflows=None):
             debt.add(f"workflow:{name}")
         if GUARD in text:
             referenced |= set(re.findall(r"tools/pg_required/([A-Za-z0-9_.-]+\.txt)", text))
-    in_a_lane = set()
+            for line in re.findall(re.escape(GUARD) + r"([^\n]*)", text):
+                in_a_lane |= set(re.findall(r"(?<![\w./$])[A-Z]\w*Test\b", line))
+                if re.search(r'"\$\w*_TEST_CLASS"', line):
+                    in_a_lane |= set(re.findall(r"^\s+class: (\w+)\s*$", text, re.M))
     for ref in referenced:
         if (req / ref).is_file():
             in_a_lane |= set(asr.read_names(req / ref))
@@ -188,6 +192,13 @@ def test_lane_debt_finder_sees_each_kind_of_hole():
         assert lane_debt(tmp, req, parked=(), workflows={"a.yml": full}) == set()
         # naming the inventory without calling the guard does not count as a lane
         assert "class:APgIT" in lane_debt(tmp, req, parked=(), workflows={"a.yml": "# see tools/pg_required/x.txt\n"})
+        # a class by its name, and the classes of a matrix, count only where the guard is called with them
+        (src / "DPgTest.java").write_text('class DPgTest{void s(){assumeTrue("1".equals(System.getenv("MEDICURIA_X_PG_TEST")));}}', encoding="utf-8")
+        named = "  MEDICURIA_X_PG_TEST: '1'\nrun: python3 tools/assert_surefire_ran.py r DPgTest\n"
+        matrix = "  MEDICURIA_X_PG_TEST: '1'\n          - lane: a\n            class: DPgTest\nrun: python3 tools/assert_surefire_ran.py r %s\n"
+        found = lambda text: "class:DPgTest" not in lane_debt(tmp, req, parked=(), workflows={"a.yml": text})
+        assert found(named) and found(matrix % '"$M_TEST_CLASS"') and not found(matrix % "OtherTest")
+        (src / "DPgTest.java").unlink()
         # a parked class still runs and fails its lane; it is not a silent skip
         assert "class:BPgIT" not in lane_debt(tmp, req, parked={"BPgIT"}, workflows={"a.yml": guarded})
 

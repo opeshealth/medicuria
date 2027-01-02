@@ -1,0 +1,158 @@
+{
+  "title": "Transport and ambulances",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "transport-request",
+      "name": "Ask for an ambulance or a transport",
+      "who": "Nurse",
+      "accept": "A nurse asks for an ambulance and an emergency rings at the transport desk at once",
+      "pages": [
+        "/workforce/transport/transport-requests",
+        "/workforce/transport/transport-request"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportRegisterService.java",
+        "services/operations-core/db/migration/V920__m25_drawn_transport_register_cases.sql"
+      ],
+      "tests": [
+        "tests/transport_insurance_referral_repairs.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportRegisterPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/transport/TransportActionsPanel.tsx"
+      ]
+    },
+    {
+      "id": "transport-assign",
+      "name": "Give a vehicle and a crew, and send it",
+      "who": "Transport officer",
+      "accept": "The officer assigns and sends one vehicle; an unpaid planned trip does not leave, an emergency does",
+      "pages": [
+        "/workforce/transport/dispatch-assignment"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportRegisterService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportVehicleDeparture.java",
+        "services/operations-core/db/migration/V1700__m25_vehicle_rules_at_every_departure.sql"
+      ],
+      "tests": [
+        "tests/launch_test_lab_buying_transport_repairs.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportRegisterPgTest.java"
+      ],
+      "left": [
+        "Nothing stops a second trip with a vehicle or crew that is still out",
+        "The crew is written by hand and not chosen from the staff records, so the driver is not told"
+      ]
+    },
+    {
+      "id": "transport-board",
+      "name": "See where the vehicles are",
+      "who": "Transport officer",
+      "accept": "The board shows each vehicle as free or out, as it really is",
+      "pages": [
+        "/workforce/transport",
+        "/workforce/transport/dispatch-board",
+        "/workforce/transport/transport-dispatch-board"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportBoardService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java"
+      ],
+      "tests": [
+        "tests/m25_dispatch_board_frontend.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportTrackingPgTest.java"
+      ],
+      "left": [
+        "The board still shows a vehicle as free when it was sent from the assignment page",
+        "No vehicle tracker is connected: no position is shown",
+        "An older version is still in the code: apps/web/components/transport/TransportBoardPanel.tsx"
+      ]
+    },
+    {
+      "id": "transport-trip",
+      "name": "Record arrival and hand the patient over",
+      "who": "Driver / ambulance crew",
+      "accept": "The driver records arrival and who received the patient, on the phone",
+      "pages": [
+        "/workforce/driver",
+        "/workforce/transport/trips-and-handover",
+        "/workforce/transport/transport-execution-and-handover"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportRegisterService.java"
+      ],
+      "tests": [
+        "tests/one_press_support_steps.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportRegisterPgTest.java"
+      ],
+      "left": [
+        "The phone of the driver does not show the trips sent from the computer pages: it reads only the earlier kind of trip",
+        "A trip that was sent cannot be cancelled",
+        "The check of consent and acceptance before the handover works only for the earlier kind of trip"
+      ]
+    },
+    {
+      "id": "transport-delay",
+      "name": "Report a delay or a problem and settle it",
+      "who": "Driver / ambulance crew",
+      "accept": "A delay is reported, the transport officer resolves it with a note",
+      "pages": [
+        "/workforce/transport/delays-and-exceptions",
+        "/workforce/transport/transport-history-and-exceptions"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportExceptionGuard.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportExceptionPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "transport-fleet",
+      "name": "Keep the vehicles and sign the vehicle check",
+      "who": "Driver / ambulance crew",
+      "accept": "The driver signs one check; a vehicle with an open fault does not leave",
+      "pages": [
+        "/workforce/transport/fleet",
+        "/workforce/transport/vehicle-checks"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportFleetService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportFleetPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "transport-costs",
+      "name": "Record trip costs and print the vehicle report",
+      "who": "Transport officer",
+      "accept": "A cost is approved by another person and the month is printed",
+      "pages": [
+        "/workforce/transport/trip-costs",
+        "/workforce/transport/reports"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-transport.ts",
+        "apps/web/components/office-reports/VehicleUse.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/TransportFleetService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/TransportFleetPgTest.java"
+      ],
+      "left": [
+        "The report on the use of vehicles counts only the earlier kind of trip, not those sent from the assignment page"
+      ]
+    }
+  ]
+}

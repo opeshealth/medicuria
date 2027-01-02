@@ -65,7 +65,9 @@ public class CorrectionRequestService {
      body.remove("expectedVersion");   // the charge may be read again before the decision; its state is checked when the step is carried out
     }
     case "CREDIT_NOTE","PAYER_SHARE"->{
-     Map<String,Object> inv=one("SELECT i.status,i.currency,i.total_minor,i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor AS due,ac.patient_ref FROM "+S+"m19_invoices i JOIN "+S+"m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+     Map<String,Object> inv=one("SELECT i.status,i.currency,i.total_minor,i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor"+
+      // Money of a payment started and not yet confirmed is not given away a second time.
+      "-COALESCE((SELECT sum(p.amount_minor) FROM "+S+"m19_payments p WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status IN('INITIATED','UNKNOWN_PENDING_LOOKUP')),0) AS due,ac.patient_ref FROM "+S+"m19_invoices i JOIN "+S+"m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
       "WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",a,subject);
      if(!"ISSUED".equals(inv.get("status")))throw BillingException.conflict("invoice_not_issued");
      Long bp=kind.equals("PAYER_SHARE")?b.optMinor("percentBp"):null;
@@ -111,7 +113,7 @@ public class CorrectionRequestService {
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.matches("REQUESTED|APPROVED|REJECTED"))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT q.request_id AS \"requestId\",q.kind,q.subject_id AS \"subjectId\",q.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",q.amount_minor AS \"amountMinor\",q.currency,"+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT q.request_id AS \"requestId\",q.kind,q.subject_id AS \"subjectId\",q.patient_ref AS \"patientRef\",l.display_name AS \"patientName\","+BillingCore.kindOf("q.patient_ref")+"q.amount_minor AS \"amountMinor\",q.currency,"+
    "q.reason,q.status,q.requested_by AS \"requestedBy\",q.requested_at AS \"requestedAt\",(q.requested_by=?) AS \"requestedByMe\",q.decided_by AS \"decidedBy\",q.decided_at AS \"decidedAt\",q.decision_note AS \"decisionNote\",q.version "+
    "FROM "+S+"m19_correction_requests q LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=q.cell_id AND l.facility_id=q.facility_id AND l.patient_ref=q.patient_ref "+
    "WHERE q.cell_id=? AND q.facility_id=? AND (?::text IS NULL OR q.status=?) ORDER BY q.requested_at DESC,q.request_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));

@@ -43,6 +43,9 @@ sleep 1 # a set is named by the second
 bash ./backup-nightly.sh || die "the backup failed"
 SET="$(ls -1 "$MEDICURIA_BACKUP_NETWORK_DIR"/medicuria-*.sha256 | sort | tail -n 1)"
 [ -n "$SET" ] || die "no complete set reached the second place"
+# The service user is given the status folder only, while the folder around it is closed to it, as on a server where it belongs to the administrator.
+docker run --rm --network none --user 10001:10001 --entrypoint cat -v "$SITE/sets/status:/status:ro" "$(docker inspect -f '{{.Image}}' "$(docker ps -aq --filter "label=com.docker.compose.project=$P" --filter label=com.docker.compose.service=postgres | head -n 1)")" \
+  /status/medicuria-server.status | grep -x 'last-result=OK' >/dev/null || die "the platform cannot read how the nightly backup ended"
 
 echo "== 3/5 the server is lost: containers, volumes, settings, attachments and its own backups"
 docker ps -aq --filter "label=com.docker.compose.project=$P" | xargs -r docker rm -f -v >/dev/null || die "the containers were not removed"

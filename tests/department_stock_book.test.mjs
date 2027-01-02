@@ -38,6 +38,15 @@ test("the service checks the right and the membership, writes the audit in the s
  assert.match(api,/@RequestMapping\("\/api\/v1\/operations\/M22\/stores\/department-stock"\)/);assert.match(api,/requireAuthoritativeGrant/);
 });
 
+test("goods sent back are in one place: the stores are told of a return, and a return they receive leaves the book",()=>{
+ const s=read(OPS+"DepartmentStockService.java"),c=read(OPS+"StockControlService.java"),page=read("apps/web/components/stock-requests/DepartmentStock.tsx");
+ assert.match(s,/if \("RETURNED"\.equals\(req\.kind\(\)\)\) tellStores\(a, code, /);assert.match(s,/'RETURN','department-stock'/);
+ assert.match(s,/if \(from\.isEmpty\(\)\) return;/,"a batch is never invented");
+ assert.match(s,/fields->>'fromBook' IS NOT NULL", a\.cell\(\), a\.facility\(\), reference\)\.isEmpty\(\)\) return;/,"a return the department wrote is not taken twice");
+ assert.match(c,/if\("ISSUE"\.equals\(kind\)\)DepartmentStockService\.issuedItem\(jdbc,actor,unit,item,[^\n]+\n\s+else DepartmentStockService\.returnedItem\(jdbc,actor,unit,item,/);
+ assert.match(page,/line\.storesTold\?w\.storesTold:w\.storesNotTold/);
+});
+
 test("the contract names the operations, and the proxy lets through exactly those of the browser",()=>{
  const paths=JSON.parse(read("contracts/openapi/medicuria-operations-m22-stock-requests-v1.json")).paths;
  const base="/api/v1/operations/M22/stores/department-stock/{unitCode}";

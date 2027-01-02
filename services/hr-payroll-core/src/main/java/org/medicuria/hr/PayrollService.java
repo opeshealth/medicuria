@@ -30,7 +30,11 @@ public class PayrollService {
   public Decision(long expectedVersion,boolean approve,String note){this(expectedVersion,approve,note,null);}
  }
  public record PeriodRequest(String employerCode,String countryCode,String currency,LocalDate periodStart,LocalDate periodEnd){}
- public record AdjustmentRequest(UUID periodId,UUID staffId,String kind,String amount,String reason,UUID correctsRunId){}
+ public record AdjustmentRequest(UUID periodId,UUID staffId,String kind,String amount,String reason,UUID correctsRunId,UUID allowanceTypeId,LocalDate repeatUntil){
+  public AdjustmentRequest(UUID periodId,UUID staffId,String kind,String amount,String reason,UUID correctsRunId){this(periodId,staffId,kind,amount,reason,correctsRunId,null,null);}
+ }
+ /** from: the first day of the first month in which a repeating allowance is no longer paid. */
+ public record StopRequest(long expectedVersion,LocalDate from,String reason){}
  public record Transition(long expectedVersion){}
  public record ReverseRequest(long expectedVersion,String reason){}
  public record Confirmation(boolean success,String providerRef,String amount,String currency,Instant confirmedAt,String failureReason){}
@@ -50,13 +54,22 @@ public class PayrollService {
  static String canonical(BigDecimal v){return v.setScale(4,java.math.RoundingMode.UNNECESSARY).toPlainString();}
 
  // ---------------------------------------------------------------- rule sets
- public Reply createRuleSet(Actor a,UUID cmd,RuleSetRequest r){
+ /** Rules that do not say how many hours a working month has take the number of the hospital (setting pay_hours_per_month); it is then part of the rules another person approves. */
+ public Reply createRuleSet(Actor a,UUID cmd,RuleSetRequest asked){
   a.require(Perm.RULES_MANAGE);
-  return db.command(a,cmd,"RULES_CREATE",r,()->{
+  return db.command(a,cmd,"RULES_CREATE",asked,()->{
+   RuleSetRequest r=asked;
+   if(r!=null&&r.rules()!=null&&r.rules().get("monthlyHours")==null){
+    Map<String,Object> rules=new LinkedHashMap<>(r.rules());
+    // Nothing saved: 40 hours a week over twelve months, the number the page wrote into new rules before.
+    rules.put("monthlyHours",db.rows("SELECT 1 FROM medicuria_hr.facility_settings WHERE setting_key='pay_hours_per_month'").isEmpty()?"173.33":String.valueOf(FacilitySettings.number(FacilitySettings.current(db),"pay_hours_per_month")));
+    r=new RuleSetRequest(r.countryCode(),r.employerCode(),r.currency(),r.effectiveFrom(),rules,r.sourceReference());
+   }
    if(r==null||r.countryCode()==null||!r.countryCode().matches("[A-Z]{2}")||!Domain.validCode(r.employerCode())||r.currency()==null||!r.currency().matches("[A-Z]{3}")||
       r.effectiveFrom()==null||r.sourceReference()==null||r.sourceReference().isBlank()||r.sourceReference().length()>300)throw new Violation("invalid_rule_set");
    List<String> problems=Domain.validateRules(r.rules(),r.currency());
    if(!problems.isEmpty())throw new Violation("invalid_rule_set",problems);
+   refuseOldMeaning(r.countryCode(),r.rules());
    int next=db.jdbc.queryForObject("SELECT coalesce(max(rule_version),0)+1 FROM medicuria_hr.rule_sets WHERE country_code=? AND employer_code=?",Integer.class,r.countryCode(),r.employerCode());
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_hr.rule_sets(id,cell_id,facility_id,country_code,employer_code,rule_version,currency,effective_from,rules,rules_hash,source_reference,status,created_by,version) VALUES (?,?,?,?,?,?,?,?,?::jsonb,?,?,'DRAFT',?,1)",
@@ -64,6 +77,11 @@ public class PayrollService {
    db.audit(a,cmd,"RULESET",id,"CREATE",null,"DRAFT",1,m("country",r.countryCode(),"employer",r.employerCode(),"ruleVersion",next));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.rule_sets WHERE id=?",id));
   });
+ }
+ /** Rates whose figures mean something else than the form says today are never approved or used for a real run: new ones are proposed and approved. Sets approved before stay as they are. */
+ private static void refuseOldMeaning(Object country,Object rules){
+  @SuppressWarnings("unchecked") List<String> old=Domain.oldMeaning((String)country,(Map<String,Object>)rules);
+  if(!old.isEmpty())throw new Violation("pay_rates_old_meaning",old);
  }
  /** Another person approves or refuses a set of payroll rules. Refused when rules that start on the same day or later are already approved. */
  public Reply decideRuleSet(Actor a,UUID cmd,UUID id,Decision d){
@@ -76,8 +94,10 @@ public class PayrollService {
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
+   if(d.approve())refuseOldMeaning(x.get("countryCode"),x.get("rules"));
+   // Approved rates of the old meaning pay nobody any more, so they do not stand in the way of the ones that replace them.
    if(d.approve())
-    for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_hr.rule_sets WHERE country_code=? AND employer_code=? AND status='APPROVED' AND effective_from>=? FOR UPDATE",x.get("countryCode"),x.get("employerCode"),Date.valueOf((String)x.get("effectiveFrom"))))
+    for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_hr.rule_sets WHERE country_code=? AND employer_code=? AND status='APPROVED' AND effective_from>=? AND NOT medicuria_hr.rule_set_old_meaning(country_code,rules) FOR UPDATE",x.get("countryCode"),x.get("employerCode"),Date.valueOf((String)x.get("effectiveFrom"))))
      throw new Violation("effective_date_conflict",List.of("NEWER_RULES_ALREADY_APPROVED"));
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.rule_sets SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
@@ -88,7 +108,7 @@ public class PayrollService {
  public List<Map<String,Object>> listRuleSets(Actor a){
   // The pay rules name no person: whoever changes the hospital's settings, proposes or approves these rules reads them without the payroll right, which opens the salaries.
   if(!a.has(Perm.SETTINGS_MANAGE)&&!a.has(Perm.RULES_MANAGE)&&!a.has(Perm.RULES_APPROVE))a.require(Perm.PAYROLL_READ);
-  return db.scoped(a,()->db.rows("SELECT id,country_code,employer_code,rule_version,currency,effective_from,rules,rules_hash,source_reference,status,created_by,approved_by,version FROM medicuria_hr.rule_sets ORDER BY country_code,employer_code,rule_version DESC"));
+  return db.scoped(a,()->db.rows("SELECT id,country_code,employer_code,rule_version,currency,effective_from,rules,rules_hash,source_reference,status,created_by,approved_by,version,medicuria_hr.rule_set_old_meaning(country_code,rules) AS old_meaning FROM medicuria_hr.rule_sets ORDER BY country_code,employer_code,rule_version DESC"));
  }
 
  // ---------------------------------------------------------------- periods and adjustments
@@ -116,10 +136,14 @@ public class PayrollService {
    TypedPay.check((String)p.getFirst().get("currency"),r.amount());
    if(!"OPEN".equals(p.getFirst().get("status")))throw new Violation("period_locked");
    if(r.correctsRunId()!=null)requireCorrectable(r.correctsRunId(),r.periodId(),r.staffId());
+   // The tax and CNPS marks are written by the database from the type (V1592); without a type everything counts.
+   if(r.allowanceTypeId()!=null&&(!"ALLOWANCE".equals(r.kind())||db.rows("SELECT 1 FROM medicuria_hr.allowance_types WHERE id=? AND status='APPROVED'",r.allowanceTypeId()).isEmpty()))throw new Violation("invalid_field",List.of("allowanceTypeId"));
+   if(r.repeatUntil()!=null&&(!"ALLOWANCE".equals(r.kind())||db.rows("SELECT 1 FROM medicuria_hr.pay_periods WHERE id=? AND period_end<?",r.periodId(),Date.valueOf(r.repeatUntil())).isEmpty()))throw new Violation("invalid_field",List.of("repeatUntil"));
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.pay_adjustments(id,cell_id,facility_id,period_id,staff_id,kind,amount,reason,requested_by,status,version,corrects_run_id) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',1,?)",
-    id,a.cell(),a.facility(),r.periodId(),r.staffId(),r.kind(),new BigDecimal(r.amount()),r.reason().strip(),a.id(),r.correctsRunId());
+   db.jdbc.update("INSERT INTO medicuria_hr.pay_adjustments(id,cell_id,facility_id,period_id,staff_id,kind,amount,reason,requested_by,status,version,corrects_run_id,allowance_type_id,repeat_until) VALUES (?,?,?,?,?,?,?,?,?,'REQUESTED',1,?,?,?)",
+    id,a.cell(),a.facility(),r.periodId(),r.staffId(),r.kind(),new BigDecimal(r.amount()),r.reason().strip(),a.id(),r.correctsRunId(),r.allowanceTypeId(),r.repeatUntil()==null?null:Date.valueOf(r.repeatUntil()));
    db.audit(a,cmd,"ADJUSTMENT",id,"REQUEST",null,"REQUESTED",1,r.correctsRunId()==null?m("kind",r.kind()):m("kind",r.kind(),"correctsRunId",r.correctsRunId().toString()));
+   DecisionNotices.askOnceADay(db,a,DecisionNotices.PAY_CHANGES,DecisionNotices.PAYROLL);
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.pay_adjustments WHERE id=?",id));
   });
  }
@@ -134,7 +158,7 @@ public class PayrollService {
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    if(db.rows("SELECT 1 FROM medicuria_hr.pay_periods WHERE id=?",periodId).isEmpty())throw new Violation("not_found");
-   return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
+   return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id,x.allowance_type_id,x.taxable,x.cnps_counted,x.repeat_until,x.repeat_stopped_from FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
   });
  }
  /** Decided by another person, never by the one it pays. Approval is refused while the period has a live run, which would not contain it. */
@@ -152,11 +176,37 @@ public class PayrollService {
    // FOR SHARE serialises with calculate(), which holds the period FOR UPDATE: a run cannot appear between this check and the approval
    if(!"OPEN".equals(db.one("SELECT status FROM medicuria_hr.pay_periods WHERE id=? FOR SHARE",x.get("periodId")).get("status")))throw new Violation("period_locked");
    if(d.approve()&&!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",x.get("periodId")).isEmpty())throw new Violation("run_already_live");
+   if(d.approve()&&x.get("repeatUntil")!=null)requireNoLaterRun(x,null);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve()&&x.get("correctsRunId")!=null)requireCorrectable((UUID)x.get("correctsRunId"),(UUID)x.get("periodId"),(UUID)x.get("staffId"));
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.pay_adjustments SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"ADJUSTMENT",id,d.approve()?"APPROVE":"REJECT","REQUESTED",to,d.expectedVersion()+1,m());
+   return new Reply(200,db.one("SELECT * FROM medicuria_hr.pay_adjustments WHERE id=?",id));
+  });
+ }
+
+ /** A run of a later month that already counts would not follow the change. from: only months that start then or later; null: every month after the first. */
+ private void requireNoLaterRun(Map<String,Object> x,LocalDate from){
+  if(!db.rows("SELECT 1 FROM medicuria_hr.pay_periods o JOIN medicuria_hr.pay_periods n ON (n.employer_code,n.country_code,n.currency)=(o.employer_code,o.country_code,o.currency) AND n.period_start>o.period_start "+
+    "JOIN medicuria_hr.payroll_runs r ON r.period_id=n.id AND r.status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED') WHERE o.id=? AND n.period_start<=? AND n.period_end>=?",
+    x.get("periodId"),Date.valueOf((String)x.get("repeatUntil")),Date.valueOf(from==null?LocalDate.of(1900,1,1):from)).isEmpty())throw new Violation("run_already_live");
+ }
+ /** Ends an approved repeating allowance before its last month. Months already paid stay. Never one's own; the row keeps who stopped it. */
+ public Reply stopAllowance(Actor a,UUID cmd,UUID id,StopRequest r){
+  a.require(Perm.PAYROLL_APPROVE);
+  return db.command(a,cmd,"ADJ_STOP|"+id,r,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.pay_adjustments WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(x.get("status"))||x.get("repeatUntil")==null||x.get("repeatStoppedFrom")!=null)throw new Violation("invalid_transition");
+   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",x.get("staffId"),a.id()).isEmpty())throw new Violation("decider_is_subject");
+   if(r.reason()==null||r.reason().isBlank()||r.reason().length()>300)throw new Violation("reason_required");
+   if(r.from()==null||db.rows("SELECT 1 FROM medicuria_hr.pay_periods WHERE id=? AND period_end<?",x.get("periodId"),Date.valueOf(r.from())).isEmpty()||r.from().isAfter(LocalDate.parse((String)x.get("repeatUntil"))))throw new Violation("invalid_field",List.of("from"));
+   requireNoLaterRun(x,r.from());
+   db.jdbc.update("UPDATE medicuria_hr.pay_adjustments SET repeat_stopped_from=?,stopped_by=?,stopped_at=clock_timestamp(),version=version+1 WHERE id=?",Date.valueOf(r.from()),a.id(),id);
+   db.audit(a,cmd,"ADJUSTMENT",id,"STOP","APPROVED","APPROVED",r.expectedVersion()+1,m("from",r.from().toString(),"reason",r.reason().strip()));
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.pay_adjustments WHERE id=?",id));
   });
  }
@@ -171,16 +221,58 @@ public class PayrollService {
  public Reply calculate(Actor a,UUID cmd,UUID periodId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"CALC|"+periodId,m("periodId",periodId.toString()),()->{
+   Figures f=figures(a,periodId,false);
+   String hash=Domain.batchHash(periodId,(String)f.rule().get("rulesHash"),f.hashRows());
+   db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,total_employer_charges,batch_hash,prepared_by,version,attendance_counted_once,planned_pay_date,thirteenth_month_base) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,?,1,true,?,?)",
+    f.run(),a.cell(),a.facility(),periodId,f.rule().get("id"),f.runNo(),f.period().get("currency"),f.lines().size(),f.gross(),f.net(),f.employer(),hash,a.id(),Date.valueOf(f.payDay()),f.thirteenth());
+   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,employer_charges,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",f.lines());
+   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.pay_advance_deductions(id,cell_id,facility_id,run_id,advance_id,repay_month,amount) VALUES (?,?,?,?,?,?,?)",f.taken());
+   db.audit(a,cmd,"PAYROLLRUN",f.run(),"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",f.lines().size(),"batchHash",hash,"ruleSetId",f.rule().get("id").toString(),"paidFromSeveralContracts",f.severalContracts(),"debtsTaken",f.taken().size()));
+   return new Reply(201,runView(f.run(),false));
+  });
+ }
+ /**
+  * The same figures as a run, without keeping any: nothing is written, sent or paid. It also works with rates of the old meaning, and says so, because
+  * a real run with them is refused.
+  */
+ public Map<String,Object> preview(Actor a,UUID periodId){
+  a.require(Perm.PAYROLL_PREPARE);a.require(Perm.PAYROLL_READ);a.requireOthersPay();
+  return db.scoped(a,()->{
+   Figures f=figures(a,periodId,true);
+   Map<Object,Map<String,Object>> people=new HashMap<>();
+   String[] ids=f.lines().stream().map(l->l[4].toString()).toArray(String[]::new);
+   for(Map<String,Object> s:db.rows("SELECT id,staff_number,family_name,given_name FROM medicuria_hr.staff WHERE id::text=ANY(?)",(Object)ids))people.put(s.get("id"),s);
+   List<Map<String,Object>> lines=new ArrayList<>();
+   for(Object[] l:f.lines()){
+    Map<String,Object> s=people.getOrDefault(l[4],Map.of());
+    lines.add(m("staffId",l[4],"staffNumber",s.get("staffNumber"),"familyName",s.get("familyName"),"givenName",s.get("givenName"),"currency",l[6],"gross",((BigDecimal)l[7]).toPlainString(),
+     "totalDeductions",((BigDecimal)l[8]).toPlainString(),"net",((BigDecimal)l[9]).toPlainString(),"employerCharges",((BigDecimal)l[10]).toPlainString()));
+   }
+   Map<String,Object> p=f.period();
+   return m("periodId",periodId,"periodStart",p.get("periodStart"),"periodEnd",p.get("periodEnd"),"currency",p.get("currency"),"staffCount",lines.size(),"totalGross",f.gross().toPlainString(),
+    "totalNet",f.net().toPlainString(),"totalEmployerCharges",f.employer().toPlainString(),"ruleVersion",f.rule().get("ruleVersion"),"oldMeaning",oldMeaning(f.rule()),"plannedPayDate",f.payDay().toString(),"thirteenthMonthBase",f.thirteenth(),"lines",lines,"leftOut",leftOut(periodId,null,ids));
+  });
+ }
+ @SuppressWarnings("unchecked") private static List<String> oldMeaning(Map<String,Object> rule){return Domain.oldMeaning((String)rule.get("countryCode"),(Map<String,Object>)rule.get("rules"));}
+ private record Figures(Map<String,Object> period,Map<String,Object> rule,UUID run,int runNo,List<Object[]> lines,List<Object[]> taken,List<String[]> hashRows,
+  BigDecimal gross,BigDecimal net,BigDecimal employer,int severalContracts,LocalDate payDay,String thirteenth){}
+ /** Works out the pay of an open period and writes nothing. preview: also beside a live run, and with rates of the old meaning. */
+ private Figures figures(Actor a,UUID periodId,boolean preview){
    List<Map<String,Object>> pr=db.rows("SELECT * FROM medicuria_hr.pay_periods WHERE id=? FOR UPDATE",periodId);
    if(pr.isEmpty())throw new Violation("not_found");
    Map<String,Object> p=pr.getFirst();
    if(!"OPEN".equals(p.get("status")))throw new Violation("period_locked");
-   if(!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",periodId).isEmpty())throw new Violation("run_already_live");
+   if(!preview&&!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",periodId).isEmpty())throw new Violation("run_already_live");
    LocalDate from=LocalDate.parse((String)p.get("periodStart")),to=LocalDate.parse((String)p.get("periodEnd"));
-   List<Map<String,Object>> rs=db.rows("SELECT * FROM medicuria_hr.rule_sets WHERE country_code=? AND employer_code=? AND status='APPROVED' AND effective_from<=? ORDER BY effective_from DESC,rule_version DESC LIMIT 1",
+   List<Map<String,Object>> rs=db.rows("SELECT * FROM medicuria_hr.rule_sets WHERE country_code=? AND employer_code=? AND status='APPROVED' AND effective_from<=? ORDER BY effective_from DESC,rule_version DESC",
     p.get("countryCode"),p.get("employerCode"),Date.valueOf(to));
    if(rs.isEmpty())throw new Violation("rules_not_approved");
-   Map<String,Object> rule=rs.getFirst();
+   // The newest rates that mean what the form says today; where all are of the old meaning a real run stops here.
+   Map<String,Object> sound=rs.stream().filter(x->oldMeaning(x).isEmpty()).findFirst().orElse(rs.getFirst());
+   // Rates replace older ones, never newer ones: where rates of the old meaning were approved after these, the month waits for their replacement instead of
+   // being paid with rates the hospital has given up.
+   Map<String,Object> rule=rs.stream().filter(x->((Number)x.get("ruleVersion")).longValue()>((Number)sound.get("ruleVersion")).longValue()&&!oldMeaning(x).isEmpty()).findFirst().orElse(sound);
+   if(!preview)refuseOldMeaning(rule.get("countryCode"),rule.get("rules"));
    // One run uses one approved rule set. Applying the last day's rules to
    // earlier days would calculate payroll under a policy not yet effective.
    if(LocalDate.parse((String)rule.get("effectiveFrom")).isAfter(from))
@@ -189,6 +281,9 @@ public class PayrollService {
    if(!spec.currency().equals(p.get("currency")))throw new Violation("currency_mismatch");
    Set<LocalDate> hol=time.holidays(from,to);
    BigDecimal workingDays=BigDecimal.valueOf(Domain.workingDays(from,to,hol));
+   Map<String,Object> settings=FacilitySettings.current(db);
+   Set<String> cnpsCodes=new HashSet<>(PayCatalogService.codes(settings,"cnps_component_codes"));
+   String thirteenth=PayCalendar.thirteenthBase(db,settings,p);
    // V830: when the overtime-rates register holds approved band rates, overtime is paid band by band (rule-set OVERTIME components then pay nothing).
    Map<String,BigDecimal> bandRate=new HashMap<>();
    for(Map<String,Object> x:db.rows("SELECT band,extra_percent FROM medicuria_hr.overtime_rates WHERE status='APPROVED' AND band IS NOT NULL"))
@@ -275,28 +370,33 @@ public class PayrollService {
     Object contractId=s.days().getLast().contractId();
     if(s.days().size()>1)severalContracts++;
     List<Adjustment> adj=new ArrayList<>();
-    for(Map<String,Object> x:db.rows("SELECT kind,amount FROM medicuria_hr.pay_adjustments WHERE period_id=? AND staff_id=? AND status='APPROVED' ORDER BY created_at,id",periodId,sid))
-     adj.add(new Adjustment((String)x.get("kind"),(BigDecimal)x.get("amount")));
+    // The changes of this month, and the allowances approved in an earlier month that still repeat (V1592).
+    for(Map<String,Object> x:db.rows("SELECT x.kind,x.amount,x.taxable,x.cnps_counted FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.pay_periods o ON o.id=x.period_id WHERE x.staff_id=? AND x.status='APPROVED' "+
+      "AND (x.period_id=? OR (x.repeat_until>=? AND o.period_start<? AND (x.repeat_stopped_from IS NULL OR x.repeat_stopped_from>?) AND (o.employer_code,o.country_code,o.currency)=(?,?,?))) ORDER BY x.created_at,x.id",
+      sid,periodId,Date.valueOf(from),Date.valueOf(from),Date.valueOf(to),p.get("employerCode"),p.get("countryCode"),p.get("currency")))
+     adj.add(new Adjustment((String)x.get("kind"),(BigDecimal)x.get("amount"),Boolean.TRUE.equals(x.get("taxable")),Boolean.TRUE.equals(x.get("cnpsCounted"))));
+    if(thirteenth!=null){
+     // Taxed and with CNPS like other pay: both marks stay on.
+     BigDecimal more=PayCalendar.thirteenth(db,settings,p,sid,thirteenth,spec.monthlyHours());
+     if(more.signum()>0)adj.add(new Adjustment("THIRTEENTH_MONTH",more));
+    }
     PayLine line;
     try{
-     line=Domain.calculate(spec,(String)p.get("currency"),parts,workingDays,adj);
+     line=Domain.calculate(spec,(String)p.get("currency"),parts,workingDays,adj,cnpsCodes);
      PayRecovery.Result back=PayRecovery.take(line,debts(sid,from),spec.scale(),spec.mode());
      line=back.line();
      for(var d:back.taken().entrySet())taken.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,d.getKey(),Date.valueOf(from.withDayOfMonth(1)),d.getValue()});
     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.number()));}
-    List<Map<String,Object>> items=line.items().stream().map(i->m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString())).toList();
+    List<Map<String,Object>> items=line.items().stream().map(i->{
+     Map<String,Object> o=m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString());
+     if(!i.taxable())o.put("taxable",false);
+     if(!i.cnps())o.put("cnps",false);
+     return o;}).toList();
     lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,contractId,line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
     hashRows.add(hashRow(sid,contractId,line.gross(),line.net(),line.employerCharges()));
     totalGross=totalGross.add(line.gross());totalNet=totalNet.add(line.net());totalEmployer=totalEmployer.add(line.employerCharges());
    }
-   String hash=Domain.batchHash(periodId,(String)rule.get("rulesHash"),hashRows);
-   db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,total_employer_charges,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,?,1,true)",
-    runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,totalEmployer,hash,a.id());
-   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,employer_charges,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
-   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.pay_advance_deductions(id,cell_id,facility_id,run_id,advance_id,repay_month,amount) VALUES (?,?,?,?,?,?,?)",taken);
-   db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString(),"paidFromSeveralContracts",severalContracts,"debtsTaken",taken.size()));
-   return new Reply(201,runView(runId,false));
-  });
+   return new Figures(p,rule,runId,runNo,lines,taken,hashRows,totalGross,totalNet,totalEmployer,severalContracts,PayCalendar.payDay(settings,to),thirteenth);
  }
 
  /**
@@ -353,7 +453,7 @@ public class PayrollService {
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,approval_steps=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),steps,id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
    if(steps==3)DecisionNotices.askCheck(db,a,cmd,id);
-   else DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
+   else DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR),DecisionNotices.PAYROLL);
    return new Reply(200,runView(id,false));
   });
  }
@@ -388,7 +488,7 @@ public class PayrollService {
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET checked_by=?,checked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"CHECK","SUBMITTED","SUBMITTED",t.expectedVersion()+1,m("step","CHECKED"));
    // Human Resources too: where the director made the check, only the head of Human Resources can still approve or send back.
-   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll/runs/"+id,List.of(DecisionNotices.Job.DIRECTOR,DecisionNotices.Job.HR));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,id,"/workforce/hr/payroll/runs/"+id,List.of(DecisionNotices.Job.DIRECTOR,DecisionNotices.Job.HR),DecisionNotices.PAYROLL);
    return new Reply(200,runView(id,false));
   });
  }
@@ -485,7 +585,7 @@ public class PayrollService {
    String f=" FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
-   List<Map<String,Object>> rows=db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.submitted_by,r.checked_by,r.approval_steps,r.approved_by,(r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL) AS held_pay_waiting,r.version"+f+w+
+   List<Map<String,Object>> rows=db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.submitted_by,r.checked_by,r.approval_steps,r.approved_by,r.planned_pay_date,(r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL) AS held_pay_waiting,r.version"+f+w+
     " ORDER BY p.period_start DESC,r.run_no DESC LIMIT ? OFFSET ?",args);
    Map<String,Object> settings=FacilitySettings.current(db);
    for(var r:rows)nextSteps(r,settings);
@@ -516,7 +616,7 @@ public class PayrollService {
    r.put("heldPayWaiting",heldOut(r));
    r.put("heldPayIsMine",heldOut(r)&&ownPay(r.get("heldStaffId")));
    r.put("adjustments",db.rows("SELECT id,staff_id,kind,amount,reason,status,requested_by,approved_by,version,corrects_run_id FROM medicuria_hr.pay_adjustments WHERE period_id=? ORDER BY created_at",r.get("periodId")));
-   if(Set.of("CALCULATED","SUBMITTED").contains(r.get("status")))r.put("leftOut",leftOut(r));
+   if(Set.of("CALCULATED","SUBMITTED").contains(r.get("status")))r.put("leftOut",leftOut((UUID)r.get("periodId"),id,new String[0]));
    Map<String,Object> settings=FacilitySettings.current(db);
    nextSteps(r,settings);
    r.put("paymentFile",filesOff(settings).size()<2);
@@ -530,14 +630,16 @@ public class PayrollService {
   * Who this run does not pay although they have not left: suspended, not started, or without a contract in this month; and advances approved but
   * not yet handed over, which are not taken back. Said before the approval, because a missing person has no line to look at.
   */
- private Map<String,Object> leftOut(Map<String,Object> run){
-  Map<String,Object> p=db.one("SELECT period_start,period_end,employer_code,country_code FROM medicuria_hr.pay_periods WHERE id=?",run.get("periodId"));
+ private Map<String,Object> leftOut(UUID period,UUID run,String[] paid){
+  Map<String,Object> p=db.one("SELECT period_start,period_end,employer_code,country_code FROM medicuria_hr.pay_periods WHERE id=?",period);
   Date from=Date.valueOf((String)p.get("periodStart")),to=Date.valueOf((String)p.get("periodEnd"));
   // Somebody under contract with another employer of the group is paid by that employer's run.
-  List<Map<String,Object>> people=db.rows("SELECT s.id AS staff_id,s.staff_number,s.given_name,s.family_name,s.status FROM medicuria_hr.staff s WHERE s.status<>'TERMINATED' "+
-   "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.payroll_lines l WHERE l.run_id=? AND l.staff_id=s.id) "+
+  List<Map<String,Object>> people=db.rows("SELECT s.id AS staff_id,s.staff_number,s.given_name,s.family_name,s.status,g.grade_code,g.grade_amount FROM medicuria_hr.staff s "+
+   // An approved grade with an amount pays nobody by itself: the contract does. Named, so that the missing contract is seen.
+   "LEFT JOIN LATERAL (SELECT g.code AS grade_code,g.base_amount+g.step_amount*x.step AS grade_amount FROM medicuria_hr.staff_grade_assignments x JOIN medicuria_hr.pay_grades g ON g.id=x.grade_id WHERE x.staff_id=s.id AND x.status='APPROVED' ORDER BY x.created_at DESC LIMIT 1) g ON true "+
+   "WHERE s.status<>'TERMINATED' AND NOT EXISTS(SELECT 1 FROM medicuria_hr.payroll_lines l WHERE l.run_id=?::uuid AND l.staff_id=s.id) AND NOT (s.id::text=ANY(?)) "+
    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.contracts c WHERE c.staff_id=s.id AND c.status IN ('ACTIVE','SUPERSEDED','ENDED') AND c.effective_from<=? AND (c.effective_to IS NULL OR c.effective_to>=?) AND (c.employer_code,c.country_code)<>(?,?)) "+
-   "ORDER BY s.staff_number LIMIT 200",run.get("id"),to,from,p.get("employerCode"),p.get("countryCode"));
+   "ORDER BY s.staff_number LIMIT 200",run==null?null:run.toString(),paid,to,from,p.get("employerCode"),p.get("countryCode"));
   Long waiting=db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.pay_advances WHERE status='APPROVED' AND kind IN ('ADVANCE','LOAN') AND paid_out_at IS NULL AND first_month<=?",Long.class,from);
   return m("people",people,"advancesNotPaidOut",waiting==null?0L:waiting);
  }

@@ -60,6 +60,7 @@ Other pages: **Sent out tests** `/workforce/laboratory/sent-out-tests`, **Test C
 | `orderFlow.labAutoAccept` | on |
 | `workflowRules.lab.payment_before_collection` | on |
 | `lab.ownResultValidationAllowed` | 0 (no) |
+| `lab.validatorJobs` | none picked (by rights) |
 | `lab.samePersonMayReceive` | 1 (yes) |
 | `lab.managerMayApproveOwnProposal` | 1 (yes) |
 | `lab.paperRequestCallSecondPerson` | 0 (no) |

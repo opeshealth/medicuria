@@ -1,6 +1,8 @@
 // The flat statistics table: the single source of the screen table, the CSV, the XLSX and the printout, so that they always agree.
 // Pure functions, no browser or framework imports (tests/statistics_data_layer.test.mjs).
 
+import {currencyNameNow} from "../currency-words.ts";
+
 /**
  * @typedef {import("./types").StatResponse} StatResponse
  * @typedef {import("./types").FlatRow} FlatRow
@@ -189,7 +191,7 @@ const DECIMAL=/^(-?)(\d+)(?:\.(\d+))?$/;
 function grouped(value,lang){
  const m=DECIMAL.exec(value);
  if(!m)return value;
- const int=m[2].replace(/\B(?=(\d{3})+(?!\d))/g,lang==="fr"?" ":",");
+ const int=m[2].replace(/\B(?=(\d{3})+(?!\d))/g,"\u202f");// a narrow space in both languages, as on every bill
  return m[1]+int+(m[3]?(lang==="fr"?",":".")+m[3]:"");
 }
 /**
@@ -204,7 +206,7 @@ export function displayValue(row,lang){
  if(row.unit==="PERCENT")return n+(lang==="fr"?" %":"%");
  // A waiting time says its unit: "21.5" alone could be hours.
  if(row.unit==="MINUTES")return n+" min";
- if(row.unit==="AMOUNT"){const currency=row.dims?.currency;return currency?n+" "+currency:n;}
+ if(row.unit==="AMOUNT"){const currency=row.dims?.currency;return currency?n+" "+currencyNameNow(currency,lang):n;}
  return n;
 }
 

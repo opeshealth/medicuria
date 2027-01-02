@@ -32,7 +32,7 @@ export function readHandoff(receipt:unknown):{kind:HandoffKind;pointId:string|nu
 export function arrivalPoint(arrivals:unknown,patientId:string):string|null;
 export function defaultPoint(points:readonly {pointId:string;active:boolean}[]|null|undefined,arrivalPointId:string|null|undefined):string;
 
-export type SendRefusal="signin"|"denied"|"inConsultation"|"alreadyConsulted"|"pointClosed"|"refused";
+export type SendRefusal="signin"|"denied"|"inConsultation"|"alreadyConsulted"|"deceased"|"pointClosed"|"refused";
 export function sendRefusal(status:number,code:string|null):SendRefusal;
 export type SignRefusal="pointClosed"|"e401"|"e404"|"e409"|"e412"|"e422"|"e503";
 export function signRefusal(status:number,withPoint:boolean):SignRefusal;

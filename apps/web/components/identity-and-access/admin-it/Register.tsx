@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import {useContext,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {printRegister} from "../../print/print-register";
+import {PrintListLink} from "../../print-lists/PrintListLink";
 import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
@@ -22,17 +23,17 @@ import {ServerShownAbove} from "../../reliability/ui";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,listColumns,readerWords,registerText,savedWord,stepLabel,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/who-decides";
-import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
+import {why5} from "../../../lib/identity-and-access/admin-it/bindings/shared";
+import type {ActDef,FieldDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {LiveHandRuns} from "../../facility-configuration/control-panel/Backups";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
-import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {UsualTemplates} from "./UsualTemplates";
 import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
-import {useAuthorities,useMayWork} from "./use-work";
+import {useAuthorities,useGrantSteps,useMayWork} from "./use-work";
 import css from "./admin-it.module.css";
 
 type Dlg=FormSpec|null;
@@ -50,6 +51,11 @@ function PlanningNotice({page,lang}:{page:string;lang:"en"|"fr"}){
  </div>;
 }
 
+/** No button restores a server: the page says where that is done. */
+const RestoreNotice=({lang}:{lang:"en"|"fr"})=><p className="fnote" role="note">{lang==="fr"
+ ?"La restauration d’un serveur est une commande lancée sur le serveur lui-même. Cette page guide et enregistre les étapes ; elle ne restaure rien."
+ :"Restoring a server is a command run on the server itself. This page guides and records the steps; it restores nothing."}</p>;
+
 /**
  * The drawing's second-person rule on screen: a step marked "second" is shown disabled, with "Another person must do this.", to the person
  * who did the record's last step (its latest history line, or its requester when there is no history yet). The names are compared as shown,
@@ -61,6 +67,9 @@ function secondBlocked(a:ActDef,r:Row,user:string|null|undefined):boolean{
  return !!last&&last===user;
 }
 const anotherPerson=(lang:"en"|"fr")=>lang==="fr"?"Une autre personne doit le faire.":"Another person must do this.";
+
+/** One button of a record: a step the system carries out, or "Write a note" for every offered step that is only a note. */
+type StepButton={id:string;label:string;icon:string;blocked:boolean;run:()=>void};
 
 /** The forms and tools of a register, shared by its list and its record page. */
 function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Record<string,unknown>[]){
@@ -75,19 +84,43 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const working=binding?.forms?older:null,mayForm=useMayWork(),router=useRouter();
  /** The working form a drawn step opens for this person, or null: then the step is what its wire says. A note kept from an older form has none. */
  const opens=(step:string,row?:Row)=>older&&!row?.note&&binding?.working?.includes(step)&&mayForm("form."+page+"."+step)?older:null;
- /** A step that is only written in the history: its button says so. */
+ /** A step that is only written in the history: its button reads "Write a note". */
  const noteOnly=(a:ActDef,row:Row)=>!!binding?.acts?.[a.id]?.recordOnly&&!opens(a.id,row);
+ /** A job that gives rights is made by those who keep the jobs, in the working form of the page; the drawn form only describes a role. */
+ const grants=useGrantSteps(page==="roles"),makesJobs=page==="roles"&&!!older&&(!grants||grants.includes("APPROVE"));
+ const describeRole=lang==="fr"?"Décrire un rôle":"Describe a role";
+ const createName=s.create?(lang==="fr"?s.create.fr:s.create.en):"";
+ /** What the main button says: the drawn words only when it does what they say. */
+ const createLabel=page==="roles"?(makesJobs?createName:describeRole):binding?.create?.recordOnly&&!opens("create")?t.recordOnly:createName;
  const create=()=>{
-  // A template is written in the designer, which is the working form of its own address.
-  if(page==="templates"&&mayForm("form.templates.create")){router.push(screenPath("M31-S02")+"?forms=open");return;}
+  if(binding?.makeAt){router.push(binding.makeAt);return;}
+  if(makesJobs){older!("role");return;}
   const form=opens("create");if(form){form("create");return;}
+  drawnCreate();
+ };
+ const drawnCreate=()=>{
   const make=binding?.create;if(!make&&working){working("create");return;}const noteOnly=make?.recordOnly;
-  setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f.filter(f=>!make?.without?.includes(f.k)),...(make?.add??[])],load:make?.load,
-  intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):bi(make?.about,lang)||undefined,
+  setDlg(base(page==="roles"?describeRole:createLabel,noteOnly?t.recordOnly:t.save,{fields:[...s.f.filter(f=>!make?.without?.includes(f.k)),...(make?.add??[])],load:make?.load,
+  intro:noteOnly?[t.createNote,t.noteAbout(createName),bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):bi(make?.about,lang)||undefined,
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:noteOnly?t.noted:t.done}:{ok:false as const,code:r.code};}:undefined}));};
- const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!(a.id):!binding?.acts?.[a.id]&&working?working(a.id):setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
-  done:binding?.acts?.[a.id]?.recordOnly?t.noted:undefined,
-  subject:row.title,fields:binding?.acts?.[a.id]?.instead??a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
+ const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!(a.id,row.key):!binding?.acts?.[a.id]&&working?working(a.id):setDlg(base(stepLabel(page,a,lang),stepLabel(page,a,lang),{
+  subject:row.title,fields:binding?.acts?.[a.id]?.instead??a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
+ /** The form of a note. Where several offered steps are only notes there is one button, and the form asks which of them the note is about. */
+ const note=(acts:ActDef[],row:Row)=>{
+  const one=acts.length===1,wires=acts.map(a=>binding!.acts![a.id]);
+  const topics=acts.map(a=>stepLabel(page,a,"en")+"|"+stepLabel(page,a,"fr"));
+  const topic:FieldDef={k:"noteAbout",en:"What the note is about",fr:"Sujet de la note",type:"select",opts:topics.join(";"),req:true};
+  const more=[...new Map(acts.flatMap(a=>a.fields??[]).map(f=>[f.k,one?f:{...f,req:false}])).values()];
+  setDlg(base(t.recordOnly,t.recordOnly,{subject:row.title,row,fields:one?more:[topic,...more],reason:true,confirm:one?acts[0].confirm:undefined,done:t.noted,
+   intro:[t.recordOnlyWhy,one?t.noteAbout(stepLabel(page,acts[0],lang)):"",...wires.map(w=>bi(w.recordOnlyWhy,lang))].filter(Boolean).join(" "),
+   wire:{check:why5,run:async(r,v,c)=>wires[one?0:topics.indexOf(String(v.noteAbout))].run(r,v,c)}}));
+ };
+ /** The buttons of a record: the steps that are carried out first, then one "Write a note" for all that are not. */
+ const buttons=(acts:ActDef[],row:Row,user:string|null|undefined):StepButton[]=>{
+  const notes=acts.filter(a=>noteOnly(a,row)),free=notes.filter(a=>!secondBlocked(a,row,user));
+  return [...acts.filter(a=>!noteOnly(a,row)).map(a=>({id:a.id,label:stepLabel(page,a,lang),icon:a.icon,blocked:!binding?.acts?.[a.id]?.serviceSaysWho&&secondBlocked(a,row,user),run:()=>act(a,row)})),
+   ...(notes.length?[{id:"note",label:t.recordOnly,icon:"pencil",blocked:!free.length,run:()=>note(free,row)}]:[])];
+ };
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. A correction changes no value,
     so it is called a note and asks only for what was wrong. */
  const [trailVersion,setTrailVersion]=useState(0);
@@ -117,7 +150,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   <Toast notice={notice}/>
  </>;
  void role;
- return {create,act,noteOnly,correct,attach,tool,node,say,trailVersion,asked};
+ return {create,createLabel,describe:makesJobs?{label:describeRole,run:drawnCreate}:null,buttons,correct,attach,tool,node,say,trailVersion,asked};
 }
 
 /** Steps the account page above already carries for an account prepared on screen: its approval and its jobs. */
@@ -171,18 +204,23 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
  };
  const acts=<>
   {/* A person whose job may not read this list is not offered to add to it; asking for access is meant for exactly that person. */}
-  {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
+  {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={forms.createLabel} icon="plus" haspopup onClick={forms.create}/>}
+  {canCreate(s,role)&&phase!=="forbidden"&&forms.describe&&<Btn label={forms.describe.label} icon="pencil" haspopup onClick={forms.describe.run}/>}
   {/* A device is added by enrolling it: that form lives on its own page. */}
   {page==="devices"&&canCreate(SPEC.screens.enrolments,role)&&<Btn primary label={bi([SPEC.screens.enrolments.create!.en,SPEC.screens.enrolments.create!.fr],lang)} icon="plus" onClick={()=>router.push(pageHref("enrolments"))}/>}
   {/* A drawn tool is a button only when a service carries it out (bindings: tools). The two that none does, Explore logs and traces and View API
       catalogue, opened a form whose Confirm could never be pressed: they are not shown. */}
   {s.tools.filter(x=>BINDINGS[page]?.tools?.[x.id]).map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
   <OlderFormsButton lang={lang}/>
+  {/* The jobs in plain words, every one of them, stand on a paper of their own. */}
+  {page==="roles"&&phase==="ready"&&<PrintListLink list="jobs-and-rights" className="button-secondary b" label={["Print jobs and rights","Imprimer les postes et droits"]}/>}
+  {phase==="ready"&&<Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:name,filters:[active&&stateText(active,lang),q.trim()].filter(Boolean),table:table()},lang)}/>}
  </>;
  const ready=phase==="ready";
  return <>
   <Head icon={s.icon} title={name} sub={bi(s.sub,lang)} acts={acts} id="admin-it-h"/>
   <PlanningNotice page={page} lang={lang}/>
+  {page==="recovery"&&<RestoreNotice lang={lang}/>}
   {s.note&&<div className="crit" role="alert"><Ico name="alert-triangle"/><div><b>{t.rule}</b><span>{bi(s.note,lang)}</span></div></div>}
   {phase==="none"&&<NotConnected lang={lang} text={t.notConnectedList} why={why}/>}
   {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
@@ -208,15 +246,14 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
    {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
     <thead><tr>{head.map((c,i)=><th key={i} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
     <tbody>{at.rows.map(r=>{
-     const first=stepsFor(page,s,r,role,rights).offered[0];
+     const first=forms.buttons(stepsFor(page,s,r,role,rights).offered,r,user)[0];
      return <tr key={r.key} className={r.urgent?css.urgRow:undefined}>
       {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?((r.short?.[c.k]??cell(r,c))||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {/* The row says the short name, one line per record; the opened record and the form say when a step is only a note. */}
-       {first&&<Btn primary label={stepLabel(page,first,lang)} icon={first.icon} haspopup
-        disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
+       {first&&<Btn primary label={first.label} icon={first.icon} haspopup
+        disabled={first.blocked} title={first.blocked?anotherPerson(lang):undefined} onClick={first.run}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
     :<Empty text={ready?(!rows.length&&bi(BINDINGS[page]?.none,lang)||t.nothing):t.notConnectedList} icon={ready&&!rows.length&&BINDINGS[page]?.none?"info":undefined}/>}
@@ -224,7 +261,6 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
-   <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:name,table:table()},lang)}/>
   </div>
  </>;
 }
@@ -254,8 +290,8 @@ function RecordView({s,page,role,user,row,rights,data,forms,onBack,under}:{under
  const print=()=>printRegister({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
   {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]},lang);
- const buttons=acts.map(a=><Btn key={a.id} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup
-  disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
+ const buttons=forms.buttons(acts,row,user).map((b,i)=><Btn key={b.id} primary={!under&&i===0} label={b.label} icon={b.icon} haspopup
+  disabled={b.blocked} title={b.blocked?anotherPerson(lang):undefined} onClick={b.run}/>);
  return <>
   {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{buttons}
    {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div>{whoTakes}</Card>:<>
@@ -263,12 +299,12 @@ function RecordView({s,page,role,user,row,rights,data,forms,onBack,under}:{under
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&!Number.isNaN(Date.parse(row.at))&&showTime(row.at,{part:"date"})].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup
-     disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
+    {buttons}
     {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
     <OlderFormsButton lang={lang}/>
    </>}/>
+  {page==="recovery"&&<RestoreNotice lang={lang}/>}
   <Card title={t.details}>{whoTakes}<Kv rows={details} missing="—"/>
    {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}
    {row.links&&<div className="cx-row">{row.links.map(l=><Link key={l.href} className="button-secondary b" href={l.href}><Ico name="arrow-right"/><span>{l.label}</span></Link>)}</div>}</Card></>}
