@@ -9,14 +9,14 @@ import {leaveWords} from "../hr/leave-words.ts";
 
 /** What every list needs to know: language, hospital time zone and day, and how the hospital writes a date. */
 export type Env={lang:Lang;zone:string;today:string;day?:(isoDay:string)=>string};
-export type Staff={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
+export type Staff={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;/** Sent only to a job that may read the private part of a staff file. */sex?:string|null};
 export type Department={id:string;code:string;name:string};
 export type Contract={id:string;staffId:string;effectiveFrom:string;effectiveTo:string|null;status:string};
 export type DirectoryEntry={id:string;displayName:string;role:string;department:string;workPhone:string|null};
 export type Directory={items:DirectoryEntry[];workPhoneShown:boolean};
 export type Shift={id:string;templateId:string;templateCode:string;staffId:string|null;staffNumber:string|null;familyName:string|null;startsAt:string;endsAt:string;overtime:boolean};
 export type Roster={id:string;departmentId:string;departmentCode:string;departmentName:string;periodStart:string;periodEnd:string;revision:number;status:string};
-export type Template={id:string;code:string;startTime:string;durationMinutes:number};
+export type Template={id:string;code:string;startTime:string;durationMinutes:number;retired?:boolean};
 export type Leave={id:string;staffId:string;staffNumber:string;givenName:string;familyName:string;departmentId:string;leaveType:string;fromDate:string;toDate:string;days:number|string;status:string};
 export type Clock={id:string;staffId:string;staffNumber:string;familyName:string;workDate:string;clockIn:string;clockOut:string|null;source:string;status:string;correctsId:string|null};
 export type UnitDay={date:string;timeZone:string;unit:{code:string;name:string};items:{staffId:string;staffNumber:string;displayName:string;role:string;shiftId:string;shiftCode:string;startsAt:string;endsAt:string;state:string}[]};
@@ -61,25 +61,42 @@ function byDepartment<T>(e:Env,items:T[],of:(x:T)=>string|null,row:(x:T)=>Cell[]
 const namer=(e:Env,departments:readonly Department[],key:"id"|"code")=>{const m=new Map(departments.map(d=>[d[key],place(e,d.name)]));return (v:string|null)=>v?m.get(v)??null:null;};
 
 const STATE:Record<string,Bi>={ONBOARDING:["Joining","En intégration"],ACTIVE:["Active","Actif"],SUSPENDED:["Suspended","Suspendu"],TERMINATED:["Left","Parti"]};
-const STATE_TONE:Record<string,Tone>={ONBOARDING:"low",ACTIVE:"normal",SUSPENDED:"high",TERMINATED:"muted"};
+const STATE_TONE:Record<string,Tone>={ONBOARDING:"low",SUSPENDED:"high",TERMINATED:"muted"};
 const stateCell=(e:Env,s:string)=>marked(word(e,STATE,s),STATE_TONE[s]);
 /** A loading day is never printed as a hire date: hireDateKnown false means Human Resources has not confirmed it. */
 export const hired=(e:Env,x:{hireDate:string;hireDateKnown?:boolean})=>x.hireDateKnown===false?say(e,"To be confirmed","À confirmer"):dayText(e,x.hireDate);
-const contractText=(e:Env,x:Contract|undefined)=>!x?null:x.effectiveTo?say(e,"Until ","Jusqu’au ")+dayText(e,x.effectiveTo):say(e,"No end date","Sans date de fin");
+/** A contract that has ended is red and one that ends within the hospital's own warning period is amber, both in words too. */
+const contractCell=(e:Env,x:Contract|undefined,warnDays:number|null):Cell=>{
+ if(!x)return null;if(!x.effectiveTo)return say(e,"No end date","Sans date de fin");
+ const day=dayText(e,x.effectiveTo);
+ if(x.effectiveTo<e.today)return {text:say(e,"Ended ","Terminé le ")+day,tone:"danger"};
+ return warnDays!==null&&x.effectiveTo<=addDays(e.today,warnDays)?{text:say(e,"Ends soon: ","Finit bientôt : ")+day,tone:"high"}:say(e,"Until ","Jusqu’au ")+day;
+};
 
 // ---- employees
-export function employeeSheet(e:Env,d:{staff:Staff[];departments:Department[];contracts:Contract[];directory:Directory|null;activeOnly:boolean}):Sheet{
+export function employeeSheet(e:Env,d:{staff:Staff[];departments:Department[];contracts:Contract[];directory:Directory|null;activeOnly:boolean;/** One list in alphabetical order with the department in a column, instead of one group per department. */alphabetical?:boolean;
+ /** The service gave the sex of each person to this job. */sexShown?:boolean;/** The hospital's warning period before a contract ends; null when it could not be read. */warnDays?:number|null}):Sheet{
  const dept=namer(e,d.departments,"code"),contract=new Map(d.contracts.filter(x=>x.status==="ACTIVE").map(x=>[x.staffId,x])),phone=new Map((d.directory?.items??[]).map(x=>[x.id,x.workPhone]));
- const staff=d.staff.filter(x=>!d.activeOnly||x.status==="ACTIVE").sort((a,b)=>order(e)(name(a)??"",name(b)??""));
- const sections=byDepartment(e,staff,x=>dept(x.departmentCode),x=>[name(x),idOf(x),jobTitle(x.positionTitle,e.lang),contractText(e,contract.get(x.id)),hired(e,x),phone.get(x.id)??null,stateCell(e,x.status)]);
+ const staff=d.staff.filter(x=>!d.activeOnly||x.status!=="TERMINATED").sort((a,b)=>order(e)(name(a)??"",name(b)??""));
+ const sections=byDepartment(e,staff,x=>d.alphabetical?"":dept(x.departmentCode),x=>[idOf(x),name(x),...(d.sexShown?[word(e,SEX,x.sex)??{text:say(e,"Not recorded","Non renseigné"),tone:"high" as Tone}]:[]),jobTitle(x.positionTitle,e.lang),
+  ...(d.alphabetical?[dept(x.departmentCode)??{text:noDepartment(e),tone:"danger" as Tone}]:[]),phone.get(x.id)??null,x.status==="TERMINATED"?null:contractCell(e,contract.get(x.id),d.warnDays??null),x.hireDateKnown===false?{text:hired(e,x)!,tone:"high"}:hired(e,x),stateCell(e,x.status)]);
+ if(d.alphabetical)for(const s of sections)delete s.title;
+ const shown=d.alphabetical?new Set(staff.map(x=>x.departmentCode)).size:sections.length,working=staff.filter(x=>x.status!=="TERMINATED"),none=working.filter(x=>!contract.has(x.id)).length,lost=staff.filter(x=>!dept(x.departmentCode)).length;
+ const ended=working.filter(x=>{const to=contract.get(x.id)?.effectiveTo;return !!to&&to<e.today;}).length;
  const unsure=staff.filter(x=>x.hireDateKnown===false).length,count=(s:string)=>staff.filter(x=>x.status===s).length;
- const facts:[string,string][]=[[say(e,"Covers","Contenu"),d.activeOnly?say(e,"Active employees","Employés actifs"):say(e,"All employees, those who have left included","Tous les employés, y compris ceux qui sont partis")],
-  [say(e,"On","À la date du"),dayText(e,e.today)!],[say(e,"Employees","Employés"),numberOf(staff.length)],[say(e,"Departments","Services"),numberOf(sections.length)]];
- if(!d.activeOnly)facts.push([say(e,"By state","Par état"),Object.keys(STATE).filter(count).map(s=>STATE[s][ix(e.lang)]+say(e,": "," : ")+count(s)).join(" · ")]);
+ const facts:[string,string][]=[[say(e,"Covers","Contenu"),d.activeOnly?say(e,"Employees who have not left, suspended and joining ones included","Employés en poste, suspendus et en intégration compris"):say(e,"All employees, those who have left included","Tous les employés, y compris ceux qui sont partis")],
+  [say(e,"On","À la date du"),dayText(e,e.today)!],[say(e,"Employees","Employés"),numberOf(staff.length)],[say(e,"Departments","Services"),numberOf(shown)]];
+ facts.push([say(e,"By state","Par état"),Object.keys(STATE).filter(count).map(s=>STATE[s][ix(e.lang)]+say(e,": "," : ")+count(s)).join(" · ")]);
  if(unsure)facts.push([say(e,"Hire dates to be confirmed","Dates d’embauche à confirmer"),numberOf(unsure)]);
+ if(none)facts.push([say(e,"Without a contract in force","Sans contrat en vigueur"),numberOf(none)]);
+ if(ended)facts.push([say(e,"With a contract past its end","Avec un contrat échu"),numberOf(ended)]);
+ const alerts:string[]=lost?[say(e,"People without a known department: ","Personnes sans service connu : ")+lost+"."]:[];
  const notes=[say(e,"A confidential staff file is on this list only when the person who prints may read it.","Un dossier confidentiel ne figure sur cette liste que si la personne qui imprime peut le lire.")];
- if(!d.directory)notes.push(say(e,"The work telephones could not be read.","Les téléphones professionnels n’ont pas pu être lus."));
- return {cols:[c("Name","Nom","21%"),c("Staff ID","Matricule","11%",{nowrap:true}),c("Job","Poste","21%"),c("Contract","Contrat","14%"),c("Hired","Embauché le","11%",{nowrap:true}),c("Work telephone","Téléphone professionnel","12%",{nowrap:true}),c("State","État","9%",{nowrap:true})],sections,facts,notes};
+ if(!d.directory)alerts.push(say(e,"The work telephones could not be read.","Les téléphones professionnels n’ont pas pu être lus."));
+ else if(!d.directory.workPhoneShown)notes.push(say(e,"The hospital’s settings hide work telephones in the directory.","Les réglages de l’hôpital masquent les téléphones professionnels dans l’annuaire."));
+ if(!d.sexShown)notes.push(say(e,"The sex is left out: only a job that may read the private part of a staff file sees it.","Le sexe ne figure pas : seul un poste qui peut lire la partie privée du dossier le voit."));
+ const a=d.alphabetical;
+ return {cols:[c("Staff ID","Matricule",a?"9%":"10%",{nowrap:true}),c("Name","Nom",a?"18%":"22%"),...(d.sexShown?[c("Sex","Sexe","7%")]:[]),c("Job","Poste",a?"15%":"19%"),...(a?[c("Department","Service","14%")]:[]),c("Work telephone","Téléphone professionnel","10%",{nowrap:true}),c("Contract","Contrat","12%"),c("Hired","Embauché le","9%",{nowrap:true}),c("State","État","7%",{nowrap:true})],sections,facts,notes,...(alerts.length?{alerts}:{})};
 }
 
 // ---- one employee
@@ -159,8 +176,8 @@ export function rosterSheet(e:Env,d:{days:string[];view:"month"|"week";rosters:(
  const month=d.view==="month",used=new Map<string,(Roster&{shifts:Shift[]})[]>(),wanted=new Set(d.days);
  for(const r of rostersFor(d.rosters,d.days) as (Roster&{shifts:Shift[]})[])used.set(r.departmentCode,[...(used.get(r.departmentCode)??[]),r]);
  const person=new Map((d.staff??[]).map(x=>[x.id,x])),onLeave=(id:string,day:string)=>(d.leave??[]).some(l=>l.staffId===id&&l.status==="APPROVED"&&l.fromDate<=day&&l.toDate>=day);
- let planned=0,vacant=0,draft=false;const met=new Map<string,Shift>(),revisions=new Set<string>();let leaveSeen=false;
- const build:{title:string;lines:{name:Cell;id:Cell;cells:(Shift[]|"leave")[]}[]}[]=[];
+ let planned=0,vacant=0,draft=false;const met=new Map<string,Shift>(),revisions=new Set<string>();let leaveSeen=false,offSeen=false;
+ const build:{title:string;lines:{name:Cell;id:Cell;cells:(Shift[]|"leave"|"off")[]}[]}[]=[];
  for(const rosters of used.values()){
   // Each day belongs to one state: a draft never adds shifts to a day that a published roster covers.
   const cover=new Map<string,string>(),shifts=new Map<string,Shift>();
@@ -180,48 +197,53 @@ export function rosterSheet(e:Env,d:{days:string[];view:"month"|"week";rosters:(
   const lines:(typeof build)[number]["lines"]=[...ids].sort((a,b)=>order(e)(a[1].name,b[1].name)).map(([id,p])=>({name:p.name,id:p.id,cells:d.days.map(day=>{
    const own=all.filter(s=>s.staffId===id&&dayOf(e,s.startsAt)===day);
    if(!own.length&&onLeave(id,day)){leaveSeen=true;return "leave" as const;}
+   // A free day is only said of somebody who is on this roster, on a day it covers.
+   if(!month&&!own.length&&cover.has(day)&&all.some(s=>s.staffId===id)){offSeen=true;return "off" as const;}
    return own;})}));
   if(all.some(s=>!s.staffId))lines.push({name:{text:say(e,"Nobody yet","À pourvoir"),tone:"high"},id:null,cells:d.days.map(day=>all.filter(s=>!s.staffId&&dayOf(e,s.startsAt)===day))});
   build.push({title:place(e,rosters[0].departmentName),lines});
  }
  const words=shiftWords(e,[...met.keys()]),template=new Map(d.templates.map(t=>[t.code,t]));
  const span=(s:Shift)=>clock(e,s.startsAt)+"–"+clock(e,s.endsAt);
- const cell=(x:Shift[]|"leave"):Cell=>{
+ const usual=(s:Shift)=>{const t=template.get(s.templateCode),h=t?templateHours(t):null;return !!h&&span(s)===h.start+"–"+h.end;},isNight=(k:string)=>/NIGHT|NUIT/i.test(k);
+ const cell=(x:Shift[]|"leave"|"off"):Cell=>{
+  if(x==="off")return {text:say(e,"Off","Repos"),tone:"muted"};
   if(x==="leave")return month?leaveMark(e):{text:say(e,"Leave","Congé"),tone:"muted"};
   if(!x.length)return null;
   // The same shift open for two people is written 2N.
   const count=new Map<string,Shift[]>();for(const s of x)count.set(s.templateCode,[...(count.get(s.templateCode)??[]),s]);
   return month?{text:[...count].map(([k,g])=>(g.length>1?g.length:"")+words.get(k)!.mark).join(" "),bold:true}
-   :[...count].map(([k,g])=>(g.length>1?g.length+" × ":"")+words.get(k)!.word+" "+span(g[0])+(g.some(s=>s.overtime)?say(e," (overtime)"," (heures sup.)"):"")).join(" + ");
+   // The short name of the shift; its usual times are in the legend, and only other times stand in the box. A night is in capitals, so it is seen without colour.
+   :{text:[...count].map(([k,g])=>{const w=words.get(k)!.word;return (g.length>1?g.length+" × ":"")+(isNight(k)?w.toLocaleUpperCase(e.lang):w)+(usual(g[0])?"":" "+span(g[0]))+(g.some(s=>s.overtime)?say(e," (overtime)"," (heures sup.)"):"");}).join(" + "),bold:true};
  };
  const letters=e.lang==="fr"?["D","L","M","M","J","V","S"]:["S","M","T","W","T","F","S"];
  const head=(day:string):Col=>{const w=utc(day),n=String(w.getUTCDate());
   if(month)return c(n+" "+letters[w.getUTCDay()],n+" "+letters[w.getUTCDay()],"2.4%",{align:"center"});
   const f=(l:string)=>new Intl.DateTimeFormat(l,{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"}).format(w);return c(f("en-GB"),f("fr"),"10.5%");};
  const cols=[c("Name","Nom",month?"17%":"15%"),...(month?[]:[c("Staff ID","Matricule","9%",{nowrap:true})]),...d.days.map(head),...(month?[c("Total","Total","4%",{align:"right"})]:[])];
- const sections=build.sort((a,b)=>order(e)(a.title,b.title)).map(s=>({title:s.title,rows:s.lines.map(l=>[l.name,...(month?[]:[l.id]),...l.cells.map(cell),...(month?[l.cells.reduce((n,x)=>n+(x==="leave"?0:x.length),0)]:[])])}));
+ const sections=build.sort((a,b)=>order(e)(a.title,b.title)).map(s=>({title:s.title,rows:s.lines.map(l=>[l.name,...(month?[]:[l.id]),...l.cells.map(cell),...(month?[l.cells.reduce((n,x)=>n+(typeof x==="string"?0:x.length),0)]:[])])}));
  const states=[...(revisions.has("PUBLISHED")?[say(e,"Published","Publié")]:[]),...(revisions.has("SUBMITTED")?[say(e,"Waiting for approval","En attente d’approbation")]:[]),...(revisions.has("DRAFT")?[say(e,"Draft","Brouillon")]:[])];
  const legend:Sheet["legend"]=[...met].sort((a,b)=>clock(e,a[1].startsAt).localeCompare(clock(e,b[1].startsAt))).map(([code,s])=>{
   const t=template.get(code),h=t?templateHours(t):null,w=words.get(code)!;
-  return {tone:"low" as Tone,text:(month?w.mark+" = ":"")+w.word+" "+(h?h.start+"–"+h.end:span(s))};});
+  return {tone:"low" as Tone,text:(month?w.mark+" = ":"")+(!month&&isNight(code)?w.word.toLocaleUpperCase(e.lang):w.word)+" "+(h?h.start+"–"+h.end:span(s))};});
  if(month&&leaveSeen)legend.push({tone:"muted",text:leaveMark(e)+" = "+say(e,"Approved leave","Congé approuvé")});
- if(sections.length)legend.push({tone:"muted",text:"– = "+say(e,"No shift planned","Aucun service prévu")});
- const notes:string[]=[];
- if(draft)notes.push(say(e,"This roster is not published for every day: the days without a published roster show the one still being prepared.","Ce planning n’est pas publié pour tous les jours : les jours sans planning publié montrent celui en préparation."));
- if(!d.staff)notes.push(say(e,"The staff list could not be read: only people with a shift are shown, by family name.","La liste du personnel n’a pas pu être lue : seules les personnes ayant un service figurent ici, par nom de famille."));
- if(!d.leave)notes.push(say(e,"Leave could not be read and is not marked.","Les congés n’ont pas pu être lus et ne sont pas indiqués."));
- return {cols,sections,legend,notes,facts:[[say(e,"Department","Service"),d.departmentChosen],[say(e,"Period","Période"),month?monthText(e,d.days[0]):dayText(e,d.days[0])+" – "+dayText(e,d.days[d.days.length-1])],
+ if(offSeen)legend.push({tone:"muted",text:say(e,"Off = no shift planned that day","Repos = aucun service prévu ce jour")});
+ if(sections.length)legend.push({tone:"muted",text:"– = "+(month?say(e,"No shift planned","Aucun service prévu"):say(e,"Not on the roster","Pas au planning"))});
+ const notes:string[]=[],alerts:string[]=[];
+ if(draft)alerts.push(say(e,"This roster is not published for every day: the days without a published roster show the one still being prepared.","Ce planning n’est pas publié pour tous les jours : les jours sans planning publié montrent celui en préparation."));
+ if(!d.staff)alerts.push(say(e,"The staff list could not be read: only people with a shift are shown, by family name.","La liste du personnel n’a pas pu être lue : seules les personnes ayant un service figurent ici, par nom de famille."));
+ if(!d.leave)alerts.push(say(e,"Leave could not be read and is not marked.","Les congés n’ont pas pu être lus et ne sont pas indiqués."));
+ return {cols,sections,legend,notes,...(alerts.length?{alerts}:{}),facts:[[say(e,"Department","Service"),d.departmentChosen],[say(e,"Period","Période"),month?monthText(e,d.days[0]):dayText(e,d.days[0])+" – "+dayText(e,d.days[d.days.length-1])],
   [say(e,"State of the roster","État du planning"),states.join(", ")||say(e,"No roster for this period","Aucun planning pour cette période")],[say(e,"Shifts planned","Services prévus"),numberOf(planned)],
   ...(vacant?[[say(e,"Shifts nobody has yet","Services à pourvoir"),numberOf(vacant)] as [string,string]]:[])]};
 }
 
 export function shiftTimesSheet(e:Env,templates:Template[]):Sheet{
  const words=shiftWords(e,templates.map(t=>t.code));
- return {cols:[c("Shift","Service","32%"),c("Starts","Début","16%",{nowrap:true}),c("Ends","Fin","26%",{nowrap:true}),c("Length","Durée","16%",{align:"right",nowrap:true})],
-  sections:[{rows:[...templates].sort((a,b)=>a.startTime.localeCompare(b.startTime)||a.code.localeCompare(b.code)).map(t=>{const h=templateHours(t);
-   return [words.get(t.code)!.word,h.start,h.end+(h.end<=h.start?say(e," the next day"," le lendemain"):""),hours(t.durationMinutes)];})}],
-  facts:[[say(e,"Shifts","Services"),numberOf(templates.length)],[say(e,"On","À la date du"),dayText(e,e.today)!]],
-  notes:templates.length?[say(e,"Shifts that are no longer used are listed too.","Les services qui ne sont plus utilisés figurent aussi sur cette liste.")]:[]};
+ return {cols:[c("Shift","Service","28%"),c("Letter on the month roster","Lettre au planning du mois","14%",{align:"center"}),c("Starts","Début","12%",{nowrap:true}),c("Ends","Fin","18%",{nowrap:true}),c("Length","Durée","10%",{align:"right",nowrap:true}),c("State","État","14%")],
+  sections:[{rows:[...templates].sort((a,b)=>Number(!!a.retired)-Number(!!b.retired)||a.startTime.localeCompare(b.startTime)||a.code.localeCompare(b.code)).map(t=>{const h=templateHours(t);
+   return [{text:words.get(t.code)!.word,bold:true},words.get(t.code)!.mark,h.start,h.end+(h.end<=h.start?say(e," the next day"," le lendemain"):""),hours(t.durationMinutes),t.retired?{text:say(e,"No longer used","Plus utilisé"),tone:"muted"}:say(e,"In use","Utilisé")];})}],
+  facts:[[say(e,"Shifts in use","Services utilisés"),numberOf(templates.filter(t=>!t.retired).length)],[say(e,"On","À la date du"),dayText(e,e.today)!]]};
 }
 
 // ---- who is on duty
@@ -305,12 +327,12 @@ export function licenceSheet(e:Env,d:{credentials:Credential[];staff:Staff[]|nul
 export function departmentSheet(e:Env,d:{heads:Head[];staff:Staff[]|null;directory:Directory|null}):Sheet{
  const phone=new Map((d.directory?.items??[]).map(x=>[x.id,x.workPhone])),active=(code:string)=>d.staff?.filter(x=>x.departmentCode===code&&x.status==="ACTIVE").length??null;
  // The service keeps the name of a head who has moved or left; that person no longer holds the post.
- const post=(id:string|null,who:string|null,current:boolean,must:boolean):Cell=>id&&current?who:id?{text:say(e,"To be named again","À nommer de nouveau"),tone:"high"}:must?{text:say(e,"Not named","Non nommé"),tone:"high"}:null;
+ const post=(id:string|null,who:string|null,current:boolean,must:boolean):Cell=>id&&current?who:id?{text:say(e,"To be named again","À nommer de nouveau"),tone:must?"danger":"high"}:must?{text:say(e,"No head named","Aucun chef nommé"),tone:"danger"}:null;
  const rows=[...d.heads].sort((a,b)=>order(e)(place(e,a.name),place(e,b.name)));
  return {cols:[c("Department","Service","27%"),c("Head of department","Chef de service","24%"),c("Work telephone","Téléphone professionnel","15%",{nowrap:true}),c("Assistant","Adjoint","21%"),c("Active staff","Effectif actif","10%",{align:"right"})],
-  sections:[{rows:rows.map(x=>[place(e,x.name),post(x.headStaffId,x.headName,x.headCurrent,true),x.headStaffId&&x.headCurrent?phone.get(x.headStaffId)??null:null,post(x.assistantStaffId,x.assistantName,x.assistantCurrent,false),active(x.code)])}],
+  sections:[{rows:rows.map(x=>[{text:place(e,x.name),bold:true},post(x.headStaffId,x.headName,x.headCurrent,true),x.headStaffId&&x.headCurrent?phone.get(x.headStaffId)??null:null,post(x.assistantStaffId,x.assistantName,x.assistantCurrent,false),active(x.code)])}],
   facts:[[say(e,"Departments","Services"),numberOf(rows.length)],[say(e,"On","À la date du"),dayText(e,e.today)!],[say(e,"With a head in post","Avec un chef en poste"),numberOf(rows.filter(x=>x.headStaffId&&x.headCurrent).length)],[say(e,"Without a head in post","Sans chef en poste"),numberOf(rows.filter(x=>!x.headStaffId||!x.headCurrent).length)]],
-  notes:[say(e,"Closed departments are not on this list.","Les services fermés ne figurent pas sur cette liste."),...(d.staff?[]:[say(e,"The number of staff could not be read.","L’effectif n’a pas pu être lu.")])]};
+  notes:[say(e,"Closed departments are not on this list.","Les services fermés ne figurent pas sur cette liste.")],...(d.staff&&d.directory?{}:{alerts:[...(d.staff?[]:[say(e,"The number of staff could not be read.","L’effectif n’a pas pu être lu.")]),...(d.directory?[]:[say(e,"The work telephones could not be read.","Les téléphones professionnels n’ont pas pu être lus.")])]})};
 }
 export function jobsSheet(e:Env,d:Establishment):Sheet{
  const rows=[...d.positions].sort((a,b)=>order(e)(jobTitle(a.title,e.lang),jobTitle(b.title,e.lang))),unplanned=rows.filter(x=>x.planned===null).length;
@@ -331,7 +353,7 @@ export function phoneSheet(e:Env,d:{directory:Directory;staff:Staff[]|null}):She
   facts:[[say(e,"People","Personnes"),numberOf(people.length)],[say(e,"With a work telephone","Avec un téléphone professionnel"),numberOf(people.filter(x=>x.workPhone?.trim()).length)],[say(e,"On","À la date du"),dayText(e,e.today)!]],
   notes:[say(e,"Work telephones only. Personal numbers are never on this list.","Téléphones professionnels uniquement. Les numéros personnels ne figurent jamais sur cette liste."),
    ...(d.directory.workPhoneShown?[]:[say(e,"The hospital’s settings hide work telephones in the directory.","Les réglages de l’hôpital masquent les téléphones professionnels dans l’annuaire.")]),
-   ...(d.staff?[]:[say(e,"People who have left may still be on this list: the staff list could not be read.","Des personnes parties peuvent encore figurer ici : la liste du personnel n’a pas pu être lue.")]),
+   ],alerts:[...(d.staff?[]:[say(e,"People who have left may still be on this list: the staff list could not be read.","Des personnes parties peuvent encore figurer ici : la liste du personnel n’a pas pu être lue.")]),
    ...(d.directory.items.length>=DIRECTORY_MOST?[say(e,"The directory gives at most ","L’annuaire donne au plus ")+DIRECTORY_MOST+say(e," people: some may be missing."," personnes : certaines peuvent manquer.")]:[])]};
 }
 const TRAINING:Record<string,Bi>={SUBMITTED:["Requested","Demandée"],PLANNED:["Planned","Planifiée"],DONE:["Done","Effectuée"],MISSED:["Not attended","Non suivie"],REJECTED:["Refused","Refusée"],DUE:["Due","À faire"],EXPIRED:["Expired","Expirée"]};

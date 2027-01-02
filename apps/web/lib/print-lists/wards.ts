@@ -54,14 +54,16 @@ const COHORT:Record<string,Bi>={F:["Women","Femmes"],M:["Men","Hommes"],ANY:["Wo
 const count=(boards:readonly Board[],...s:State[])=>String(boards.reduce((n,b)=>n+b.beds.filter(x=>s.includes(bedState(x))).length,0));
 const asked=(l:Lang,c:Clock):[string,string]=>[say(l,["Situation on","Situation au"]),momentOf(c.now,c)??""];
 
+/** A ward without any bed is most often a mistake in the set-up: it is said in red. */
+const noBeds=(wards:readonly Ward[],l:Lang):{alerts?:string[]}=>wards.length?{alerts:[say(l,["No bed is recorded in: ","Aucun lit enregistré dans : "])+inOrder(wards,l).map(wardName).join(", ")+"."]}:{};
 export function wardsSheet(wards:readonly Ward[],l:Lang,c:Clock):Sheet{
  const sum=(k:"bedsInService"|"bedsOutOfService"|"occupied"|"free")=>wards.reduce((n,w)=>n+w[k],0);
  const all=sum("bedsInService")+sum("bedsOutOfService");
  return {cols:[{label:["Ward","Service"],width:"30%"},{label:["Number","Numéro"],nowrap:true},{label:["Floor and wing","Étage et aile"],width:"20%"},{label:["Beds","Lits"],align:"right"},{label:["Occupied","Occupés"],align:"right"},
    {label:["Free","Libres"],align:"right"},{label:["Out of use","Hors service"],align:"right"}],
-  sections:[{rows:inOrder(wards,l).map((w):Cell[]=>[{text:wardName(w),bold:true},text(w.wardNumber),place(w,l)||null,w.bedsInService+w.bedsOutOfService,w.occupied,{text:String(w.free),tone:w.free>0?"normal":"danger"},w.bedsOutOfService])}],
+  sections:[{rows:inOrder(wards,l).map((w):Cell[]=>[{text:wardName(w),bold:true},text(w.wardNumber),place(w,l)||null,w.bedsInService+w.bedsOutOfService,w.occupied,w.free>0?w.free:{text:"0",tone:"high"},w.bedsOutOfService>0?{text:String(w.bedsOutOfService),tone:"danger"}:0])}],
   facts:[asked(l,c),[say(l,["Wards","Services"]),String(wards.length)],[say(l,["Beds","Lits"]),String(all)],[say(l,["Occupied","Occupés"]),String(sum("occupied"))],[say(l,["Free","Libres"]),String(sum("free"))],[say(l,["Out of use","Hors service"]),String(sum("bedsOutOfService"))]],
-  notes:[say(l,["Free counts every bed in use without a patient, also one that still has to be cleaned or is held for somebody.","« Libres » compte chaque lit en service sans patient, même à nettoyer ou réservé."])]};
+  notes:[say(l,["Free counts every bed in use without a patient, also one that still has to be cleaned or is held for somebody.","« Libres » compte chaque lit en service sans patient, même à nettoyer ou réservé."])],...noBeds(wards.filter(w=>!(w.bedsInService+w.bedsOutOfService)),l)};
 }
 const legend=(l:Lang,...s:State[])=>s.map(x=>({tone:STATES[x].tone??"muted" as Tone,text:say(l,STATES[x].word)}));
 export function bedsSheet(boards:readonly Board[],l:Lang,c:Clock):Sheet{
@@ -70,13 +72,14 @@ export function bedsSheet(boards:readonly Board[],l:Lang,c:Clock):Sheet{
   sections:list.map(b=>({title:heading(b.ward,l),rows:[...b.beds].sort((x,y)=>byWords(l)(x.bed,y.bed)).map((x):Cell[]=>[{text:x.bed,bold:true},stateCell(x,l),COHORT[x.meta?.cohort??""]?say(l,COHORT[x.meta!.cohort!]):null,isolation(x,l)])})),
   facts:[asked(l,c),[say(l,["Beds","Lits"]),String(boards.reduce((n,b)=>n+b.beds.length,0))],[say(l,["Occupied","Occupés"]),count(boards,"occupied")],[say(l,["Free and ready","Libres et prêts"]),count(boards,"free")],
    [say(l,["Free, not ready","Libres, pas prêts"]),count(boards,"clean","cleaning","held")],[say(l,["Out of use","Hors service"]),count(boards,"out")]],
-  legend:legend(l,"free","occupied","clean","out")};
+  legend:legend(l,"free","occupied","clean","out"),
+  notes:[say(l,["“For” and “Isolation” are what the ward recorded for the bed. The room, the type and the price of a bed are not kept in the bed register: write them beside the bed when they matter.","« Pour » et « Isolement » sont ce que le service a noté pour le lit. La chambre, le type et le prix d’un lit ne sont pas tenus dans le registre des lits : notez-les à côté du lit si nécessaire."])],...noBeds(list.filter(b=>!b.beds.length).map(b=>b.ward),l)};
 }
 export function freeBedsSheet(boards:readonly Board[],l:Lang,c:Clock):Sheet{
  const open=boards.map(b=>({ward:b.ward,beds:b.beds.filter(x=>["free","clean","cleaning","held"].includes(bedState(x)))}));
  const s=bedsSheet(open,l,c);
  const none=boards.filter(b=>!open.find(o=>o.ward===b.ward)!.beds.length).map(b=>wardName(b.ward)).sort(byWords(l));
- return {...s,facts:[asked(l,c),[say(l,["Free and ready","Libres et prêts"]),count(open,"free")],[say(l,["To clean","À nettoyer"]),count(open,"clean","cleaning")],[say(l,["Held for a patient","Réservés à un patient"]),count(open,"held")]],
+ return {...s,alerts:undefined,facts:[asked(l,c),[say(l,["Free and ready","Libres et prêts"]),count(open,"free")],[say(l,["To clean","À nettoyer"]),count(open,"clean","cleaning")],[say(l,["Held for a patient","Réservés à un patient"]),count(open,"held")]],
   legend:legend(l,"free","clean"),notes:none.length?[say(l,["No free bed in: ","Aucun lit libre dans : "])+none.join(", ")+"."]:undefined};
 }
 
@@ -119,14 +122,15 @@ export function movementsSheet(day:string,boards:readonly Board[],outcomes:{item
  const who=(id:unknown):Cell[]=>{const p=find(people,id);return [text(p?.legalName),sexWord(p?.administrativeSex,l),age(p,c,l)];};
  const notes=[say(l,["“Placed in a bed” shows the patients who are still in that bed, also after a move from another ward. Somebody who came and left the same day is only under the discharges.",
   "« Installés dans un lit » montre les patients encore dans ce lit, même venus d’un autre service. Une personne arrivée et repartie le même jour figure seulement dans les sorties."])];
- if(!outcomes)notes.push(say(l,["Discharges can be read for the last 90 days only: none are shown for this day.","Les sorties ne peuvent être lues que sur les 90 derniers jours : aucune n’est montrée pour ce jour."]));
+ const alerts:string[]=[];
+ if(!outcomes)alerts.push(say(l,["Discharges can be read for the last 90 days only: none are shown for this day.","Les sorties ne peuvent être lues que sur les 90 derniers jours : aucune n’est montrée pour ce jour."]));
  // The service gives the 100 newest: when they do not reach back past this day, some of it may be missing.
- else if(outcomes.truncated&&facilityDay(oldest,c.zone)>=day)notes.push(say(l,["This list is not complete: the service gives the 100 latest discharges only.","Cette liste n’est pas complète : le système ne donne que les 100 dernières sorties."]));
+ else if(outcomes.truncated&&facilityDay(oldest,c.zone)>=day)alerts.push(say(l,["This list is not complete: the service gives the 100 latest discharges only.","Cette liste n’est pas complète : le système ne donne que les 100 dernières sorties."]));
  notes.push(...nameNote([...placed.map(x=>x.id),...left.map(x=>x.patientId)],people,l));
  return {cols:[{label:["Time","Heure"],nowrap:true,width:"10%"},{label:["Patient","Patient"],width:"30%"},{label:["Sex","Sexe"]},{label:["Age","Âge"],nowrap:true},{label:["Ward and bed","Service et lit"],width:"24%"},{label:["What happened","Mouvement"]}],
   sections:[{title:say(l,["Placed in a bed","Installés dans un lit"]),rows:placed.map((x):Cell[]=>[timeOf(x.at,c),...who(x.id),x.where,{text:say(l,["In the bed","Dans le lit"]),tone:"low"}])},
    {title:say(l,["Discharges and ended stays","Sorties et fins de séjour"]),rows:left.map((x):Cell[]=>{const o=OUTCOMES[x.outcome];return [timeOf(x.confirmedAt,c),...who(x.patientId),null,o?{text:say(l,o.word),tone:o.tone}:say(l,["Stay ended","Séjour terminé"])];})}],
-  facts:[[say(l,["Day","Jour"]),dayText(day,c)??""],[say(l,["Placed in a bed","Installés dans un lit"]),String(placed.length)],[say(l,["Discharges and ended stays","Sorties et fins de séjour"]),outcomes?String(left.length):""]],notes};
+  facts:[[say(l,["Day","Jour"]),dayText(day,c)??""],[say(l,["Placed in a bed","Installés dans un lit"]),String(placed.length)],[say(l,["Discharges and ended stays","Sorties et fins de séjour"]),outcomes?String(left.length):""]],notes,...(alerts.length?{alerts}:{})};
 }
 export type Throughput={days:number;from:string;to:string;wards:{ward:string;admissions:number;discharged:number;deceased:number;transfersOut:number;releasedInError:number}[];facility:{admissions:number;discharged:number;deceased:number;transfersOut:number}};
 export function activitySheet(t:Throughput,wards:readonly Ward[],l:Lang,c:Clock):Sheet{
@@ -147,7 +151,7 @@ export function pointsSheet(points:readonly Point[],doors:readonly Door[]|null,l
  const rows=[...points].sort((a,b)=>Number(b.active)-Number(a.active)||byWords(l)(name(a)??"",name(b)??"")).map((p):Cell[]=>{
   const d=where.get(p.pointId.toLowerCase());
   const staff=(p.staff??[]).filter(s=>text(s.displayName)).map(s=>s.displayName!.trim()+(ROLES[s.role??""]?" ("+say(l,ROLES[s.role!])+")":""));
-  return [{text:name(p)??"",bold:true},text(p.department),...(doors?[text(d?.door),[text(d?.block),text(d?.floor)].filter(Boolean).join(", ")||null]:[]),staff.join(", ")||null,p.active?{text:say(l,["In use","En service"]),tone:"normal"}:{text:say(l,["Closed","Fermé"]),tone:"muted"}];
+  return [{text:name(p)??"",bold:true},text(p.department)??(p.active?{text:say(l,["No department","Sans département"]),tone:"danger"}:null),...(doors?[text(d?.door),[text(d?.block),text(d?.floor)].filter(Boolean).join(", ")||null]:[]),staff.join(", ")||(p.active?{text:say(l,["Nobody named","Personne désignée"]),tone:"high"}:null),p.active?say(l,["In use","En service"]):{text:say(l,["Closed","Fermé"]),tone:"muted"}];
  });
  return {cols:[{label:["Room or point","Salle ou poste"],width:"24%"},{label:["Department","Département"]},...(doors?[{label:["Door","Porte"] as Bi,nowrap:true},{label:["Block, floor","Bloc, étage"] as Bi}]:[]),{label:["Who works there","Qui y travaille"],width:"32%"},{label:["State","État"],nowrap:true}],
   sections:[{rows}],facts:[asked(l,c),[say(l,["Rooms and points","Salles et postes"]),String(points.length)],[say(l,["In use","En service"]),String(points.filter(p=>p.active).length)]],
@@ -168,8 +172,8 @@ export function appointmentsSheet(day:string,items:readonly Appointment[],comple
   sections:[...groups].sort((a,b)=>byWords(l)(a[0],b[0])).map(([title,list])=>({title,rows:list.map((x):Cell[]=>{const s=BOOKED[x.status];
    return [[timeOf(x.startsAt,c),timeOf(x.endsAt,c)].filter(Boolean).join(" – "),personName(people,x.patientRef),sexWord(find(people,x.patientRef)?.administrativeSex,l),VISITS[x.visitType??""]?say(l,VISITS[x.visitType!]):null,s?{text:say(l,s.word),tone:s.tone}:null];})})),
   facts:[[say(l,["Day","Jour"]),dayText(day,c)??""],[say(l,["Appointments","Rendez-vous"]),String(seen.length)],[say(l,["Cancelled or did not come","Annulés ou absents"]),String(seen.filter(x=>["CANCELLED","NO_SHOW"].includes(x.status)).length)]],
-  notes:[...(complete?[]:[say(l,["This list is not complete: more than 100 appointments start at the same moment.","Cette liste n’est pas complète : plus de 100 rendez-vous commencent au même moment."])]),
-   ...(seen.length&&!named?[say(l,["Your job may not see who the patients are.","Votre poste ne peut pas voir l’identité des patients."])]:nameNote(seen.map(x=>x.patientRef),people,l))]};
+  ...(complete?{}:{alerts:[say(l,["This list is not complete: more than 100 appointments start at the same moment.","Cette liste n’est pas complète : plus de 100 rendez-vous commencent au même moment."])]}),
+  notes:[...(seen.length&&!named?[say(l,["Your job may not see who the patients are.","Votre poste ne peut pas voir l’identité des patients."])]:nameNote(seen.map(x=>x.patientRef),people,l))]};
 }
 
 export type Birth={birthId:string;motherPatientId:string;bornAt:string;mode?:string|null;outcome?:string|null;babySex?:string|null;weightGrams?:number|null;apgar1?:number|null;apgar5?:number|null;bloodLossMl?:number|null;babyRecordNo?:string|null;notified?:boolean|null};
@@ -188,5 +192,6 @@ export function birthsSheet(month:string,births:readonly Birth[],people:People,l
    b.outcome==="STILLBIRTH"?{text:say(l,["Stillborn","Mort-né"]),tone:"muted"}:live(b)?{text:say(l,["Live birth","Né vivant"]),tone:"normal"}:null,sexWord(b.babySex,l),b.weightGrams??null,
    b.apgar1==null&&b.apgar5==null?null:(b.apgar1??"–")+" / "+(b.apgar5??"–"),b.bloodLossMl??null,text(b.babyRecordNo),b.notified==null?null:b.notified?say(l,["Yes","Oui"]):{text:say(l,["Not yet","Pas encore"]),tone:"high"}])}],
   facts:[[say(l,["Month","Mois"]),month.slice(5)+"/"+month.slice(0,4)],[say(l,["Births","Naissances"]),String(list.length)],[say(l,["Live births","Nés vivants"]),String(list.filter(live).length)],[say(l,["Stillborn","Mort-nés"]),String(list.filter(b=>b.outcome==="STILLBIRTH").length)],[say(l,["Caesareans","Césariennes"]),String(list.filter(b=>b.mode==="CAESAREAN").length)]],
-  notes:[...(cut?[say(l,["This list is not complete: the service gives the 200 latest births only.","Cette liste n’est pas complète : le système ne donne que les 200 dernières naissances."])]:[]),...nameNote(list.map(b=>b.motherPatientId),people,l)]};
+  ...(cut?{alerts:[say(l,["This list is not complete: the service gives the 200 latest births only.","Cette liste n’est pas complète : le système ne donne que les 200 dernières naissances."])]}:{}),
+  notes:[...nameNote(list.map(b=>b.motherPatientId),people,l)]};
 }

@@ -105,11 +105,11 @@ export function unpricedSheet(codes:Row[],prices:Row[],mappings:Row[]|null,given
  const priced=new Set(prices.map(p=>String(p.chargeCode))),without=codes.filter(c=>c.status==="ACTIVE"&&!priced.has(String(c.code)));
  const met=new Map<string,{r:Row;n:number;last:string}>();
  for(const g of given??[]){const k=g.sourceKind+"|"+g.sourceCode,old=met.get(k),t=String(g.occurredAt??"");if(!old)met.set(k,{r:g,n:1,last:t});else{old.n++;if(Date.parse(t)>Date.parse(old.last))old.last=t;}}
- const cmp=byText(lang),human=(v:unknown)=>{const x=s(v);return x&&!UUID.test(x)?x:null;};
+ const noPrice:Cell={text:at(["No price","Sans prix"],lang),tone:"danger"},cmp=byText(lang),human=(v:unknown)=>{const x=s(v);return x&&!UUID.test(x)?x:null;};
  const done=[...met.values()].map(x=>({name:human(x.r.sourceLabel)??human(x.r.sourceCode)??groupName(KIND_GROUP[String(x.r.sourceKind)],lang),x})).sort((a,b)=>cmp(a.name,b.name));
- return {cols:[{label:["Code","Code"],nowrap:true,width:"18%"},{label:["Service or item","Prestation ou article"]},{label:["Times given","Fois donnée"],align:"right",nowrap:true,width:"12%"},{label:["Last given","Dernière fois"],nowrap:true,width:"14%"}],
-  sections:[...(done.length?[{title:at(["Already given to patients, not billed for lack of a price","Déjà données à des patients, non facturées faute de prix"],lang),rows:done.map(({name,x}):Cell[]=>[human(x.r.sourceCode),name,x.n,when.date(x.last)])}]:[]),
-   ...byGroup(without,mappings,lang,c=>[s(c.code),nameOf(c,lang,c.description_fr),null,null])],
+ return {cols:[{label:["Code","Code"],nowrap:true,width:"18%"},{label:["Service or item","Prestation ou article"]},{label:["Times given","Fois donnée"],align:"right",nowrap:true,width:"12%"},{label:["Last given","Dernière fois"],nowrap:true,width:"14%"},{label:["Price","Prix"],align:"right",nowrap:true,width:"12%"}],
+  sections:[...(done.length?[{title:at(["Already given to patients, not billed for lack of a price","Déjà données à des patients, non facturées faute de prix"],lang),rows:done.map(({name,x}):Cell[]=>[human(x.r.sourceCode),name,x.n,when.date(x.last),noPrice])}]:[]),
+   ...byGroup(without,mappings,lang,c=>[s(c.code),nameOf(c,lang,c.description_fr),null,null,noPrice])],
   facts:[[at(["On the list without a price in force","Sur la liste sans prix en vigueur"],lang),String(without.length)],[at(["Given without a price","Données sans prix"],lang),given?String(given.length):""]],
   notes:given?undefined:[at(["Your job may not read the services already given without a price.","Votre poste ne peut pas lire les prestations déjà données sans prix."],lang)]};
 }
@@ -149,7 +149,8 @@ export function payersSheet(payers:Row[],{lang}:Ctx):Sheet{
  return {cols:[{label:["Insurer or payer","Assureur ou payeur"],width:"17%"},{label:["Code","Code"],width:"8%"},{label:["Plan","Formule"],width:"12%"},{label:["What it covers","Ce qui est couvert"]},{label:["Patient pays","Part du patient"],align:"right",width:"8%"},{label:["Time to claim","Délai de demande"],align:"right",width:"8%"},{label:["Needs permission for","Accord préalable pour"],width:"15%"},{label:["Not covered","Non couvert"],width:"15%"}],
   sections:T.map(([k,t])=>({title:at(t,lang),rows:kept.filter(p=>p.status===k).sort((a,b)=>cmp(s(a.name),s(b.name))||cmp(s(a.plan_name),s(b.plan_name))).map(line)})).filter(x=>x.rows.length),
   facts:[[at(["Insurers and payers","Assureurs et payeurs"],lang),String(kept.length)],[at(["In use","En service"],lang),String(kept.filter(p=>p.status==="ACTIVE").length)]],
-  notes:[...(refused?[at([refused+" refused proposal(s) are left out.",refused+" proposition(s) refusée(s) non reprise(s)."],lang)]:[]),...(payers.length>=PAYER_LIMIT?[cutNote(PAYER_LIMIT,lang,["insurers","assureurs les plus récents"])]:[])]};
+  notes:[...(refused?[at([refused+" refused proposal(s) are left out.",refused+" proposition(s) refusée(s) non reprise(s)."],lang)]:[]),],
+  alerts:payers.length>=PAYER_LIMIT?[cutNote(PAYER_LIMIT,lang,["insurers","assureurs les plus récents"])]:[]};
 }
 export function rulesSheet(payer:Row|undefined,rules:Row[],{lang,when}:Ctx):Sheet{
  const cmp=byText(lang),live=rules.filter(r=>!r.retired_at&&r.review_status!=="REFUSED");
@@ -221,7 +222,8 @@ export function shiftsSheet(reads:ShiftRead[],nameOfStaff:(id:unknown)=>string|n
  return {cols:[{label:["Shift","Poste"],nowrap:true,width:"8%"},{label:["Cashier","Caissier"]},{label:["Opened","Ouvert"],nowrap:true,width:"12%"},{label:["Closed","Fermé"],nowrap:true,width:"12%"},m.col(["Start money","Fonds de caisse"]),m.col(["Refunds paid","Remboursé"]),m.col(["Expected","Attendu"]),m.col(["Counted","Compté"]),{label:["Difference","Écart"],align:"right",nowrap:true},{label:["State","État"],nowrap:true,width:"9%"}],
   sections:[{rows:rows.map((r):Cell[]=>[s(r.shiftNumber),nameOfStaff(r.cashierId),when.time(r.openedAt)?when.date(r.openedAt)+" "+when.time(r.openedAt):null,when.time(r.closedAt)?when.date(r.closedAt)+" "+when.time(r.closedAt):null,m.of(r.openingFloatMinor,r),m.of(r.paidOutMinor,r),m.of(r.expectedCashMinor,r),m.of(r.countedCashMinor,r),gap(r),SHIFT[String(r.status)]?{text:at(SHIFT[String(r.status)][0],lang),tone:SHIFT[String(r.status)][1]}:null])}],
   facts:[[at(["Month","Mois"],lang),monthName(month,lang)],[at(["Shifts opened","Postes ouverts"],lang),String(rows.length)],[at(["Closed","Fermés"],lang),String(rows.filter(r=>r.status==="CLOSED").length)],[at(["Short in all","Total des manques"],lang),short.text(money)??""],[at(["Over in all","Total des excédents"],lang),over.text(money)??""]],
-  notes:[...(cut?[cutNote(100,lang,["shifts","postes les plus récents"])]:[]),...(refused?[at(["Your job reads closed shifts only: open shifts and shifts waiting for the count are not listed.","Votre poste lit seulement les postes fermés : les postes ouverts ou à compter ne sont pas indiqués."],lang)]:[]),
+  alerts:cut?[cutNote(100,lang,["shifts","postes les plus récents"])]:[],
+  notes:[...(refused?[at(["Your job reads closed shifts only: open shifts and shifts waiting for the count are not listed.","Votre poste lit seulement les postes fermés : les postes ouverts ou à compter ne sont pas indiqués."],lang)]:[]),
    ...(rows.some(r=>!nameOfStaff(r.cashierId))?[at(["A cashier shown as – could not be named from the staff list.","Un caissier indiqué par – n’a pas pu être nommé d’après la liste du personnel."],lang)]:[])]};
 }
 
@@ -250,15 +252,15 @@ export function givenSheet(g:Given,{lang,money,when}:Ctx,month:string):Sheet{
   {title:["Discounts waiting for a decision","Remises en attente de décision"],rows:g.discounts,limit:200,date:"requestedAt",amount:"discountRequestedMinor",ref:r=>s(r.description),reason:"discountRequestBasis",status:"REQUESTED",what:["discounts","remises"],oldestLast:false},
   {title:["Insurance claims given up","Demandes d’assurance abandonnées"],rows:g.writeOffs,limit:100,date:"requested_at",amount:"amount_minor",ref:r=>payer.get(String(r.payer_id))??null,reason:"reason",ended:"decided_at",what:["insurance claims given up","demandes abandonnées les plus récentes"],oldestLast:false}];
  const kept=parts.map(p=>({...p,mine:(p.rows??[]).filter(r=>when.day(r[p.date]).startsWith(month)).sort((a,b)=>Date.parse(String(a[p.date]))-Date.parse(String(b[p.date])))}));
- const m=amounts(kept.flatMap(p=>p.mine),money),notes:string[]=[at(["Listed by the day of the request. A refused request is not counted in the totals above.","Liste d’après le jour de la demande. Une demande refusée n’est pas comptée dans les totaux ci-dessus."],lang),
+ const m=amounts(kept.flatMap(p=>p.mine),money),alerts:string[]=[],notes:string[]=[at(["Listed by the day of the request. A refused request is not counted in the totals above.","Liste d’après le jour de la demande. Une demande refusée n’est pas comptée dans les totaux ci-dessus."],lang),
   at(["Discounts already granted are part of each bill; the service keeps no separate list of them.","Les remises déjà accordées sont dans chaque facture ; le service n’en tient pas de liste à part."],lang)];
  for(const p of kept){const r=p.rows;
   if(!r)notes.push(at(["Not shown, your job may not read it or it is not switched on: "+p.title[0]+".","Non indiqué, votre poste ne peut pas le lire ou ce n’est pas activé : "+p.title[1]+"."],lang));
-  else if(r.length>=p.limit&&(!p.oldestLast||when.day(r[r.length-1][p.date])>=month+"-01"))notes.push(cutNote(p.limit,lang,p.what));}
+  else if(r.length>=p.limit&&(!p.oldestLast||when.day(r[r.length-1][p.date])>=month+"-01"))alerts.push(cutNote(p.limit,lang,p.what));}
  const status=(p:Part,r:Row)=>p.status??String(r.status);
  return {cols:[{label:["Asked on","Demandé le"],nowrap:true,width:"11%"},{label:["Reference","Référence"],width:"22%"},{label:["Reason","Motif"]},m.col(["Amount","Montant"],"14%"),{label:["State","État"],nowrap:true,width:"11%"},{label:["Done on","Fait le"],nowrap:true,width:"11%"}],
   sections:kept.map(p=>({title:at(p.title,lang),rows:p.mine.map((r):Cell[]=>{const d=DECISION[status(p,r)];return [when.date(r[p.date]),p.ref(r),s(r[p.reason]),m.of(r[p.amount],r),d?{text:at(d[0],lang),tone:d[1]}:null,p.ended?when.date(r[p.ended]):null];})})).filter(x=>x.rows.length),
-  facts:[[at(["Month","Mois"],lang),monthName(month,lang)],...kept.filter(p=>p.rows).map((p):[string,string]=>{const live=p.mine.filter(r=>status(p,r)!=="REJECTED"),t=live.reduce((x,r)=>x.add(r.currency,r[p.amount]),new Sums()).text(money);return [at(p.title,lang),live.length+(t?" · "+t:"")];})],notes};
+  facts:[[at(["Month","Mois"],lang),monthName(month,lang)],...kept.filter(p=>p.rows).map((p):[string,string]=>{const live=p.mine.filter(r=>status(p,r)!=="REJECTED"),t=live.reduce((x,r)=>x.add(r.currency,r[p.amount]),new Sums()).text(money);return [at(p.title,lang),live.length+(t?" · "+t:"")];})],notes,alerts};
 }
 
 // ---------------------------------------------------------------- 12. left unpaid at night
@@ -273,8 +275,8 @@ export function leftAtNightSheet(left:Row[],more:boolean,nameOfStaff:(id:unknown
   sections:[{rows:rows.map(line)}],
   facts:[[at(["Shown","Affichage"],lang),month?monthName(month,lang)+at([", also those who paid since",", y compris ceux qui ont payé depuis"],lang):at(["Everybody who still owes","Tous ceux qui doivent encore"],lang)],[at(["Patients","Patients"],lang),String(rows.length)],
    [at(["Owed at leaving in all","Total dû à la sortie"],lang),then.text(money)??""],[at(["Owed now in all","Total dû maintenant"],lang),now.text(money)??""]],
+  alerts:more?[cutNote(200,lang,["departures","sorties les plus récentes"])]:[],
   notes:[at(["The ward let these patients leave at night with a written reason. The debt stays on the account. This paper names patients: keep it in the finance office.","Le service a laissé sortir ces patients la nuit avec un motif écrit. La somme reste due sur le compte. Ce document nomme des patients : gardez-le au service financier."],lang),
-   ...(more?[cutNote(200,lang,["departures","sorties les plus récentes"])]:[]),
    ...(rows.some(r=>whole(r.owedMinor)===null||whole(r.owedAtLeavingMinor)===null)?[at(["An amount shown as – is not known, or is in several currencies; it is not in the totals.","Un montant indiqué par – n’est pas connu, ou est en plusieurs devises ; il n’est pas dans les totaux."],lang)]:[]),
    ...(rows.some(r=>!nameOfStaff(r.allowedBy))?[at(["A person shown as – could not be named from the staff list.","Une personne indiquée par – n’a pas pu être nommée d’après la liste du personnel."],lang)]:[])]};
 }
@@ -289,5 +291,6 @@ export function budgetsSheet(rows:Row[],{lang,money}:Ctx):Sheet{
  return {cols:[{label:["Budget","Budget"]},m.col(["Limit","Montant prévu"],"18%"),m.col(["Ordered","Engagé"],"18%"),m.col(["Left","Reste"],"18%"),{label:["Used","Utilisé"],align:"right",nowrap:true,width:"17%"}],
   sections:[{rows:[...rows].sort((a,b)=>cmp(s(a.costCentre),s(b.costCentre))||cmp(cur(a.currency),cur(b.currency))).map((r):Cell[]=>{const u=used(r);return [s(r.costCentre)?words(String(r.costCentre)):null,m.of(r.limitMinor,r),m.of(u.minor,r),m.of(r.remainingMinor,r),u.cell];})}],
   facts:[[at(["Budgets","Budgets"],lang),String(rows.length)],[at(["Limit in all","Total prévu"],lang),limit.text(money)??""],[at(["Left in all","Total restant"],lang),left.text(money)??""]],
-  notes:[at(["Buying budgets: orders cancelled are given back to the budget.","Budgets d’achat : les commandes annulées sont rendues au budget."],lang),...(rows.length>=100?[at(["Not the whole list: the service gives the first 100 budgets only.","Liste incomplète : le service donne seulement les 100 premiers budgets."],lang)]:[])]};
+  notes:[at(["Buying budgets: orders cancelled are given back to the budget.","Budgets d’achat : les commandes annulées sont rendues au budget."],lang)],
+  alerts:rows.length>=100?[at(["Not the whole list: the service gives the first 100 budgets only.","Liste incomplète : le service donne seulement les 100 premiers budgets."],lang)]:[]};
 }

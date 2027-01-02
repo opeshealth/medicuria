@@ -25,10 +25,11 @@ export function PrintSheet({sheet,lang,icon:Mark}:{/** The icon of the list, in 
  return <>
    {!!sheet.facts?.length&&<div className="pl-facts">{sheet.facts.map(([k,v],i)=>{const I=factIcon(k);return <div key={i}><span><I aria-hidden="true"/>{k}</span><b>{v||DASH}</b></div>;})}</div>}
    {!!sheet.legend?.length&&<ul className="pl-legend">{sheet.legend.map((x,i)=><li key={i}><span className={"pl-tone pl-"+x.tone}>{x.text}</span></li>)}</ul>}
+   {sheet.alerts?.map((x,i)=><p key={i} className="pl-alert">{x}</p>)}
    {countRows(sheet)===0?<p className="pl-empty">{fr?"Rien n’est encore enregistré dans cette liste.":"Nothing is recorded in this list yet."}</p>
    :<table className={"pl-table"+(sheet.cols.length>20?" pl-dense":"")+(sheet.blank?" pl-blank":"")}><thead><tr><th scope="col" className="num" style={{width:30}}>{fr?"N°":"No."}</th>{sheet.cols.map((c,i)=>{const I=marks[i];return <th key={i} scope="col" className={cls(i)} style={c.width?{width:c.width}:undefined}>{I&&<I aria-hidden="true"/>}{c.label[fr?1:0]}</th>;})}</tr></thead>
      <tbody>{sheet.sections.map((s,i)=><Fragment key={i}>
-      {s.title&&s.rows.length>0&&<tr className="pl-sec"><td colSpan={sheet.cols.length+1}>{Mark&&<Mark aria-hidden="true"/>}{s.title} ({s.rows.length})</td></tr>}
+      {s.title&&s.rows.length>0&&<tr className="pl-sec"><td colSpan={sheet.cols.length+1}>{Mark&&<Mark aria-hidden="true"/>}{s.title}{sheet.plainGroups?"":" ("+s.rows.length+")"}</td></tr>}
       {s.rows.map((r,j)=><tr key={j}><td className="num">{from[i]+j+1}</td>{sheet.cols.map((_,k)=><td key={k} className={cls(k)}>{beds[k]&&cellText(r[k])!==DASH&&<BedDouble aria-hidden="true"/>}<Value c={r[k]}/></td>)}</tr>)}
      </Fragment>)}</tbody></table>}
    {!!sheet.notes?.length&&<ul className="pl-notes">{sheet.notes.map((n,i)=><li key={i}>{n}</li>)}</ul>}

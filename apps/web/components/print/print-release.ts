@@ -6,6 +6,7 @@
  * Nothing is invented: when the service does not answer, the footer keeps "Not connected".
  */
 import {uuidV4} from "../../lib/uuid.ts";
+import {facilityToday} from "../../lib/facility-profile.ts";
 import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
 import {readPrintBranding} from "./print-branding.ts";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
@@ -88,7 +89,7 @@ const KIND=/^[A-Z][A-Z0-9_]{1,47}$/,REF=/^[A-Za-z0-9._:-]{1,120}$/;
 /** A reference the release service accepts: the record's own id, or, for a list or a sheet without one, its kind and the day. Never a name. */
 export function releaseRef(ref:string|null|undefined,kind:string):string{
  const r=(ref??"").trim();
- return REF.test(r)?r:(kind+"-"+new Date().toISOString().slice(0,10)).slice(0,120);
+ return REF.test(r)?r:(kind+"-"+facilityToday()).slice(0,120);
 }
 /**
  * The print button of every lettered document: records the release (the service counts the copy number), lets the footers show it, then

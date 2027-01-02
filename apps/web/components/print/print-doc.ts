@@ -14,7 +14,7 @@ export type PaperSize="A4"|"A5"|"80mm"|"58mm";
 export type Orientation="portrait"|"landscape";
 /** A value. Nothing recorded (null or empty) prints as a dash; {blank:true} is a line to fill in by hand. A number is written in the paper's language. */
 export type Cell=Say|number|null|undefined|{text:Say|number|null|undefined;/** Bold. */strong?:boolean;/** Smaller words under the value. */note?:Say|null;/** Outside the usual, to be noticed: bold, marked and in the colour of attention. A critical value says tone:"critical". */alert?:boolean;/** Struck through: a value that was corrected later. Say the word too, in `note`. */old?:boolean;/** What the value means (print-colours.ts), from its stored state: a coloured box round a word that says the same. */tone?:Tone;
- /** true: an amount or balance below zero, printed in red. false: its minus is no debt (a discount, the insurance part, a difference). Left out: a figure written with its currency, or in a money column, is red when it is below zero. */negative?:boolean}|{blank:true};
+ /** true: an amount or balance below zero, printed in red. false: its minus is no debt (a discount, the insurance part, a difference). Left out: a figure written with its currency, or in a money column, is red when it is below zero. */negative?:boolean}|{blank:true}|/** An empty square to tick by hand. */{box:true};
 export type {Tone};
 /** Words with a meaning of their own, for a warning or the state of the paper. */
 export type Toned={text:Say;tone?:Tone};
@@ -27,7 +27,8 @@ export type Section=
  |{type:"table";title?:Say;columns:(Say|Column)[];rows:Cell[][];totals?:Cell[][];empty?:Say;note?:Say;
    /** Headings between the rows: each stands before row `before` (0 = the first) and stays with it. */groups?:{before:number;label:Say}[];
    /** What the coloured words mean, above the table. */legend?:{tone:Tone;text:Say}[];
-   /** A sheet to fill in by hand: higher rows, a box round every cell. */byHand?:boolean}
+   /** A sheet to fill in by hand: higher rows, a box round every cell. */byHand?:boolean;
+   /** A list to verify by hand: rows high enough to write in, a line round every cell. */check?:boolean}
  /** A new line starts a new paragraph. */
  |{type:"text";title?:Say;text:Say}
  /** The key figures of a report, side by side. */
@@ -42,9 +43,11 @@ export type Section=
   *  Each outer element stays whole on one page. `html`: one for all, or one for each language. `css`: its own rules, under a class of its own. */
  |{type:"drawing";title?:Say;html:string|Record<PaperLang,string>;css?:string}
  /** What follows starts on a new sheet with the whole letterhead: one slip for each person, for example. */
- |{type:"sheet"};
+ |{type:"sheet";/** With a title of its own: another list in the same print, with its own title box, warnings and running head. */title?:Say;number?:string|null;status?:Say|Toned|null;warnings?:(Say|Toned)[]}
+ /** Places to sign in the middle of a print, for example at the end of each list. They stay with the last rows before them. */
+ |{type:"signs";signs:Sign[]};
 /** A place to sign. With a name it shows who signed and when; without one it is an empty line to sign by hand. */
-export type Sign={label:Say;name?:string|null;at?:Say|null;/** Under the empty line; "Name, signature, date" when absent. */hint?:Say};
+export type Sign={label:Say;name?:string|null;at?:Say|null;/** Under the empty line; "Name, signature, date" when absent. */hint?:Say;/** Lines to fill in by hand, each after its word. Always printed, whatever the hospital chose for empty signature lines. */lines?:Say[]};
 /** How this print is recorded (print-release.ts): the service counts the copies and gives the check code. */
 export type PrintRecordOf={kind:string;ref?:string|null;version?:number;title?:string|null;purpose?:string|null};
 

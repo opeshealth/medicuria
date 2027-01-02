@@ -9,11 +9,12 @@
  * Layout: every part is measured once at its real width, then placed by its height. Look: docs/drawings/0-letterhead.html.
  */
 import {LETTERHEAD_CSS,headNode,qrDataUrl,renderHtml,watermarkNode,type LetterheadModel,type Paper} from "./letterhead-model.ts";
-import {figure,toned,words,type Cell,type Column,type Orientation,type PaperLang,type PaperSize,type PrintDoc,type Say,type Section} from "./print-doc.ts";
+import {figure,toned,words,type Cell,type Column,type Orientation,type PaperLang,type PaperSize,type PrintDoc,type Say,type Section,type Sign} from "./print-doc.ts";
 import {paperFor,type PrintSettings} from "./print-settings.ts";
 import {chartHtml} from "./print-chart.ts";
 import {belowZero,colourVars,isMoney,meaningOf,namesCurrency,STANDARD_COLOURS} from "./print-colours.ts";
 import {escapeText as esc,marked,own} from "./print-text.ts";
+import {LIST_CSS} from "./print-list-css.ts";
 import {markupElement as element,markupNodes} from "./print-markup.ts";
 
 export type PrintJob={doc:PrintDoc;lang:PaperLang;settings:PrintSettings;hospital:LetterheadModel;
@@ -84,6 +85,7 @@ export const PRINT_CSS=LETTERHEAD_CSS+"\n"+[
  ".mp-label{--fs:11px;line-height:1.25}.mp-label .mp-name{font-weight:700;font-size:13px}.mp-label .mp-org{font-size:9px;color:var(--print-muted)}.mp-label .mp-org.big{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--print-ink);border-bottom:1px solid var(--border);padding-bottom:4px;margin-bottom:4px}.mp-label .mp-org img{width:38px;height:38px;object-fit:contain}.mp-label .mp-t :is(th,td){border:0;padding:1px 4px 1px 0!important}.mp-label :is(svg,img){max-width:100%}",
  // A little closer, only when that saves a last sheet with a few lines on it.
  ".mp-root[data-close] .mp-t:not(.hand) :is(th,td){padding-top:3px;padding-bottom:3px}.mp-root[data-close] .mp-t{line-height:1.3}.mp-root[data-close] .mp-h{padding-top:8px}.mp-root[data-close] .mp-sum{padding:4px 0 5px}.mp-root[data-close] .mp-sum dl>div{padding-top:2px;padding-bottom:2px}.mp-root[data-close] .mp-signs{padding-top:8px}.mp-root[data-close] .mp-sign{min-height:76px}.mp-root[data-close] .mp-chart{padding-bottom:6px}",
+ LIST_CSS,
  // The department the paper comes from: under the title, or under the hospital on a label.
  ".mp-dept{display:block;margin-top:2px;font-size:var(--small);font-weight:600;line-height:1.3;color:var(--print-muted)}.mp-label .mp-dept{font-size:10px;margin:0}",
  // Reading on the screen: the same words without the sheet. Never printed.
@@ -110,6 +112,7 @@ function shape(cell:Cell,lang:PaperLang,money?:boolean):Shape{
  const o=cell!==null&&typeof cell==="object"&&!("en" in cell)?cell:{text:cell};
  // A space that does not break is a place left empty on purpose, for a sheet filled in by hand.
  if("text" in o&&o.text==="\u00a0")return {text:" ",html:"",say:"",number:false,strong:false};
+ if("box" in o)return {text:" ",html:`<span class="mp-square"></span>`,say:`<span class="mp-square"></span>`,number:false,strong:false};
  if("blank" in o)return {text:" ",html:`<span class="mp-blank"></span>`,say:`<span class="mp-blank"></span>`,number:false,strong:false};
  const isNumber=typeof o.text==="number",text=isNumber?(Number.isFinite(o.text)?figure(o.text as number,lang):""):words(o.text as Say|null|undefined,lang).trim();
  const strong=!!("strong" in o&&o.strong),tone="tone" in o&&text?o.tone:undefined,alert="alert" in o&&!!o.alert&&!!text&&!tone,less=!!text&&("negative" in o&&o.negative!==undefined?o.negative:belowZero(text,money)),note="note" in o&&o.note?words(o.note,lang):"",said="old" in o&&o.old&&text?`<s>${esc(text)}</s>`:esc(text||"—");
@@ -145,7 +148,7 @@ function table(s:Extract<Section,{type:"table"}>,lang:PaperLang,stacked:boolean)
   const rest=cols.slice(1),line=(r:Shape[],c="")=>`<tr class="o ${c}"><td colspan="${rest.length}">${r[0].html}</td></tr><tr>${r.slice(1).map((x,i)=>`<td class="${i===rest.length-1?"n":at[i+1]}">${x.html}</td>`).join("")}</tr>`;
   return `<table class="mp-t"><thead><tr class="o"><th colspan="${rest.length}">${esc(words(cols[0].label,lang))}</th></tr><tr>${rest.map((c,i)=>`<th scope="col" class="${i===rest.length-1?"n":at[i+1]}">${esc(words(c.label,lang))}</th>`).join("")}</tr></thead><tbody data-pairs="2">${body.map((r,i)=>group(i,rest.length)+line(r)).join("")}${sums.map(r=>`<tr class="t"><td colspan="${rest.length-1}">${r[0].html}</td><td class="n">${r[r.length-1].html}</td></tr>`).join("")}</tbody></table>`;
  }
- return `<table class="mp-t${s.byHand?" hand":""}">${cols.some(c=>c.width)?`<colgroup>${cols.map(c=>`<col${c.width?` style="width:${c.width}%"`:""}>`).join("")}</colgroup>`:""}<thead><tr>${cols.map((c,i)=>`<th scope="col"${cls(i)}>${short(words(c.label,lang))}</th>`).join("")}</tr></thead><tbody>${body.map((r,i)=>group(i,cols.length)+`<tr>${cells(r)}</tr>`).join("")}${sums.map(r=>`<tr class="t">${r.map((x,i)=>`<td${cls(i)}>${x.text?x.html:""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+ return `<table class="mp-t${s.byHand?" hand":""}${s.check?" check":""}">${cols.some(c=>c.width)?`<colgroup>${cols.map(c=>`<col${c.width?` style="width:${c.width}%"`:""}>`).join("")}</colgroup>`:""}<thead><tr>${cols.map((c,i)=>`<th scope="col"${cls(i)}>${short(words(c.label,lang))}</th>`).join("")}</tr></thead><tbody>${body.map((r,i)=>group(i,cols.length)+`<tr>${cells(r)}</tr>`).join("")}${sums.map(r=>`<tr class="t">${r.map((x,i)=>`<td${cls(i)}>${x.text?x.html:""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 /** A line of the sums under a table. The lines before the result are parts added and taken off (a discount, the insurance part): only the result is a debt when it
  *  is below zero, or a line that says so itself. */
@@ -169,14 +172,18 @@ function parts(s:Section,job:PrintJob,roll:boolean,columns:1|2):{title?:Say;part
   case "totals":return {title:s.title,parts:[block(`<div class="mp-sum"><dl>${s.rows.map((r,i)=>`<div${r.strong?` class="g"`:""}><dt>${esc(words(r.label,lang))}</dt><dd>${sumOf(r,i===s.rows.length-1,lang)}</dd></div>`).join("")}</dl></div>`)]};
   case "notes":return {title:s.title,parts:s.items.map(x=>({kind:"text",html:`<p class="mp-li"><span>${esc(words(x,lang))}</span></p>`}))};
   case "drawing":return {title:s.title,parts:[block(typeof s.html==="string"?s.html:s.html[lang])]};
+  case "signs":{const html=signBoxes(s.signs,job.settings,lang);return {parts:html?[block(html)]:[]};}
   case "sheet":return {parts:[]};
  }
 }
 function signsHtml(doc:PrintDoc,s:PrintSettings,lang:PaperLang):string{
- const all=doc.signs==="standard"?[{label:own("prepared",lang)},{label:own("stamp",lang)}] as {label:Say;name?:string|null;at?:Say|null;hint?:Say}[]:doc.signs??[];
- // A signature that was given always prints; only the empty lines are the hospital's choice.
- const shown=all.filter(x=>s.signatureLines||x.name);
- return shown.length?`<div class="mp-signs" style="grid-template-columns:repeat(${Math.min(shown.length,3)},minmax(0,1fr))">${shown.map(x=>`<div class="mp-sign"><b>${esc(words(x.label,lang))}</b>${x.name?`<div><strong>${esc(x.name)}</strong>${esc(words(x.at,lang))}</div>`:`<span>${esc(x.hint?words(x.hint,lang):own("hint",lang))}</span>`}</div>`).join("")}</div>`:"";
+ const all=doc.signs==="standard"?[{label:own("prepared",lang)},{label:own("stamp",lang)}] as Sign[]:doc.signs??[];
+ return signBoxes(all,s,lang);
+}
+function signBoxes(all:Sign[],s:PrintSettings,lang:PaperLang):string{
+ // A signature that was given always prints, and so does a box that is there to be filled in; only the other empty lines are the hospital's choice.
+ const shown=all.filter(x=>s.signatureLines||x.name||x.lines?.length);
+ return shown.length?`<div class="mp-signs" style="grid-template-columns:repeat(${Math.min(shown.length,3)},minmax(0,1fr))">${shown.map(x=>`<div class="mp-sign"><b>${esc(words(x.label,lang))}</b>${x.lines?.length?`<div class="mp-lines">${x.lines.map(l=>`<p><i>${esc(words(l,lang))}</i><u></u></p>`).join("")}</div>`:x.name?`<div><strong>${esc(x.name)}</strong>${esc(words(x.at,lang))}</div>`:`<span>${esc(x.hint?words(x.hint,lang):own("hint",lang))}</span>`}</div>`).join("")}</div>`:"";
 }
 export const paperOf=(job:PrintJob):PaperSize=>job.paper??job.doc.paper??paperFor(job.doc.kind,job.settings);
 
@@ -230,7 +237,9 @@ function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean
  // A stored copy carries its own lines (doc.footLines): what the hospital wrote in its settings later never stands on it.
  const job=asked.doc.record==="stored"?{...asked,hospital:{...asked.hospital,hours:null,footer:null}}:asked;
  const {doc,settings:s,lang}=job,paper=paperOf(job),roll=isRoll(paper),label=doc.kind==="label";
- root.className="mp-root";root.lang=lang==="both"?"fr":lang;
+ // A list prints plain: no seal behind the text, no filled or outlined box round a value (print-list-css.ts).
+ const list=doc.kind==="list";
+ root.className="mp-root"+(list?" mp-list":"");root.lang=lang==="both"?"fr":lang;
  Object.assign(root.dataset,{text:s.textSize,colour:s.colour,lines:s.tableLines,view:root.dataset.view??"paper"});
  root.style.setProperty("--zoom","1");
  // The hospital's colours; "Black only" keeps the ones of the styles.
@@ -250,14 +259,15 @@ function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean
  const measure=root.appendChild(element(d,`<div class="mp-measure mc-lh-paper${roll?" mp-roll":""}" data-size="${paper}"></div>`));
  const put=(html:string)=>{const u=element(d,`<div class="mp-unit"></div>`);u.append(...markupNodes(d,html));measure.append(u);return u;};
  measure.style.width=inner()+"px";
- const made=doc.sections.map(x=>{const p=parts(x,job,roll,paper==="A5"?1:2);return {title:p.title?put(heading(p.title,lang)):null,parts:p.parts.map(q=>({kind:q.kind,node:put(q.html)})),isSum:x.type==="totals",type:x.type};});
+ const made=doc.sections.map(x=>{const p=parts(x,job,roll,paper==="A5"?1:2);return {title:p.title?put(heading(p.title,lang)):null,parts:p.parts.map(q=>({kind:q.kind,node:put(q.html)})),isSum:x.type==="totals"||x.type==="signs",type:x.type,sheet:x.type==="sheet"?x:null};});
  const lists=made.flatMap(m=>m.parts.filter(p=>p.kind==="rows").map(p=>p.node.querySelector<HTMLTableElement>("table.mp-t:not(.mp-kv)")).filter((t):t is HTMLTableElement=>!!t));
  if(free&&lists.some(t=>tooWide(t,inner()))){orientation="landscape";measure.style.width=inner()+"px";}
  lists.forEach(t=>fixColumns(d,t,inner()));
 
  // Head and foot of the first sheet and of the others.
  const letter=letterOf(),hospital=doc.plain?"":renderHtml(headNode(s.logo?job.hospital:{...job.hospital,emblem:""},letter,lang==="both"?"fr":lang)).replace(s.logo?"\u0000":/<img[^>]*mc-lh-emblem[^>]*>/,"");
- const first=put(hospital+titleHtml(job,letter)+openingHtml(job,roll)),next=put((s.letterheadPages==="EVERY"?hospital+`<div style="height:8px"></div>`:"")+runningHtml(job,letter,s.letterheadPages!=="EVERY"&&!doc.plain)),foot=put(footHtml(job,letter));
+ const headsOf=(j:PrintJob)=>[put(hospital+titleHtml(j,letter)+openingHtml(j,roll)),put((s.letterheadPages==="EVERY"?hospital+`<div style="height:8px"></div>`:"")+runningHtml(j,letter,s.letterheadPages!=="EVERY"&&!doc.plain))];
+ let [first,next]=headsOf(job);const foot=put(footHtml(job,letter));
  const height=roll?Infinity:(orientation==="landscape"?SIZES[paper][0]:SIZES[paper][1])*MM;
  const capOf=(head:HTMLElement)=>height-2*top-high(head)-high(foot)-1;
  const signs=signsHtml(doc,s,lang),signNode=signs?put(signs):null;
@@ -266,8 +276,8 @@ function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean
  let body!:HTMLElement,room=0,empty=true;
  const turn=(whole=!pages.length)=>{
   const head=whole?first:next,page=element(d,`<section class="mp-page mc-lh-paper${roll?" mp-roll":""}" data-size="${paper}" style="width:${widthMm()}mm;${roll?"":`height:calc(${height/MM}mm - .4px);`}padding:${top}px ${side}px"></section>`);
-  if(job.hospital.sealWatermark&&!doc.plain&&!roll)page.append(...markupNodes(d,renderHtml(watermarkNode(job.hospital))));
-  if(doc.mark)page.append(element(d,`<div class="mp-mark" aria-hidden="true">${esc(doc.mark).replace(doc.mark.includes(" / ")?" / ":" · ","<br>")}</div>`));
+  if(job.hospital.sealWatermark&&!doc.plain&&!roll&&!list)page.append(...markupNodes(d,renderHtml(watermarkNode(job.hospital))));
+  if(doc.mark&&!list)page.append(element(d,`<div class="mp-mark" aria-hidden="true">${esc(doc.mark).replace(doc.mark.includes(" / ")?" / ":" · ","<br>")}</div>`));
   page.append(head.cloneNode(true));
   body=page.appendChild(element(d,`<div class="mp-body"></div>`));
   page.append(...[...foot.cloneNode(true).childNodes]);
@@ -276,11 +286,17 @@ function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean
  const place=(node:HTMLElement,h:number)=>{body.append(node);room-=h;empty=false;};
  turn();
  made.forEach((m,at)=>{
-  if(m.type==="sheet"){if(!empty)turn(true);return;}
+  if(m.type==="sheet"){
+   const own=m.sheet;
+   if(own?.title)[first,next]=headsOf({...job,doc:{...doc,title:own.title,number:own.number??doc.number,status:own.status,warnings:own.warnings,period:undefined,filters:undefined,subject:undefined,meta:undefined}});
+   if(!empty||own?.title)turn(true);
+   return;
+  }
   let title=m.title;
   const open=(need:number)=>{if(!empty&&room<need+(title?high(title):0))turn();if(title){place(title.cloneNode(true) as HTMLElement,high(title));title=null;}};
   // The sums under a table keep its last two rows with them.
-  const tail=made[at+1]?.isSum?made[at+1].parts.reduce((n,p)=>n+high(p.node),0):0;
+  // Boxes to sign stay with them too, over what stands between the two.
+  const tail=made[at+1]?.isSum?[...made[at+1].parts,...(made[at+1].type==="signs"?m.parts.slice(m.parts.findIndex(p=>p.kind==="rows")+1):[])].reduce((n,p)=>n+high(p.node),0):0;
   // A chart stands on the same sheet as the table of its own figures, unless that would leave a third of a sheet empty: the table then
   // begins under the chart when there is room for some of its rows. A table that starts on the next sheet takes the title of its chart with it.
   const table=made[at+1];
@@ -370,6 +386,8 @@ function tooWide(t:HTMLTableElement,room:number):boolean{
  const n=t.tHead!.rows[0].cells.length;
  // Eight columns or more turn as soon as they are folded; fewer only when most rows would be three lines high.
  const body=t.tBodies[0];
+ // A list to verify keeps room to write: it turns before its words are folded much.
+ if(t.classList.contains("check")&&(n>=8||natural>room*1.3))return true;
  return n>=8&&natural>room*1.1||n>=5&&high(body)/body.rows.length>62;
 }
 /** Reads the widths the browser chose for the whole table and fixes them, so that the columns stand at the same place on every sheet. */
@@ -424,7 +442,7 @@ function layOutLabel(d:Document,root:HTMLElement,sheets:HTMLElement,rule:HTMLSty
 /** The same words to read on a small screen: no letterhead, no marks, no footer, no page breaks. */
 function readView(d:Document,job:PrintJob):HTMLElement{
  const view=element(d,`<div class="mp-read"></div>`);
- view.append(...markupNodes(d,titleHtml(job,"a4")+openingHtml(job,true)+job.doc.sections.map(x=>{const p=parts(x,job,false,1);return heading(p.title,job.lang)+p.parts.map(q=>`<div class="mp-wide">${q.html}</div>`).join("");}).join("")+signsHtml(job.doc,job.settings,job.lang)));
+ view.append(...markupNodes(d,titleHtml(job,"a4")+openingHtml(job,true)+job.doc.sections.map(x=>{const p=parts(x,job,false,1);return (x.type==="sheet"&&x.title?`<h2 class="mp-h">${esc(words(x.title,job.lang," · "))}</h2>`+(x.warnings??[]).map(toned).map(w=>`<p class="mp-warn mp-is-${meaningOf(w.tone??"attention")}">${esc(words(w.text,job.lang," · "))}</p>`).join(""):heading(p.title,job.lang))+p.parts.map(q=>`<div class="mp-wide">${q.html}</div>`).join("");}).join("")+signsHtml(job.doc,job.settings,job.lang)));
  return view;
 }
 
@@ -445,7 +463,7 @@ export function stampSheets(root:HTMLElement,rel:{copyNumber:number;verification
   if(src){const img=d.createElement("img");img.className="mc-lh-qr-img";img.src=src;img.alt=scan;img.width=58;img.height=58;q.replaceChildren(img);}
   else{const box=d.createElement("span");box.className="mc-lh-qr-box";box.textContent=rel.verificationCode;q.replaceChildren(box);}
  });
- if(duplicate&&rel.copyNumber>1)root.querySelectorAll(".mp-page").forEach(p=>{if(p.querySelector(".mp-mark"))return;const x=element(d,`<div class="mp-mark" data-second="" aria-hidden="true"></div>`);x.append(...duplicate.split(" · ").flatMap((w,i)=>i?[d.createElement("br"),w]:[w]));p.prepend(x);});
+ if(duplicate&&rel.copyNumber>1&&!root.classList.contains("mp-list"))root.querySelectorAll(".mp-page").forEach(p=>{if(p.querySelector(".mp-mark"))return;const x=element(d,`<div class="mp-mark" data-second="" aria-hidden="true"></div>`);x.append(...duplicate.split(" · ").flatMap((w,i)=>i?[d.createElement("br"),w]:[w]));p.prepend(x);});
 }
 /** As many sets of sheets as the hospital prints at once. The further sets are on the paper only, never in the preview. */
 export function withCopies(root:HTMLElement,copies:number):()=>void{
