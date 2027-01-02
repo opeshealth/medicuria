@@ -45,7 +45,7 @@ export function listPaper({sheet,title,id,reference,date,lang,landscape,signs,ch
 }
 
 /** One list of a print of several: its sheet, or why it is not there, in words. */
-export type Part={id:string;title:string;group:string;reference:string;landscape?:boolean}&({sheet:Sheet}|{reason:string});
+export type Part={id:string;title:string;group:string;reference:string;landscape?:boolean;/** What was chosen for this list, e.g. the ward: said on the cover and above the list. */choice?:string}&({sheet:Sheet}|{reason:string});
 /** Several lists as one print: a cover that names every list asked for, then each list from a new sheet with its own title. One that could not be read is named, never printed as empty. */
 export function togetherPaper({parts,reference,date,lang,check}:{parts:Part[];reference:string;date:string;lang:Lang;check:boolean}):PrintDoc{
  const i=lang==="fr"?1:0,t=(en:string,fr:string)=>i?fr:en,status:Say|undefined=check?VERIFY.title[i]:undefined;
@@ -53,10 +53,10 @@ export function togetherPaper({parts,reference,date,lang,check}:{parts:Part[];re
  const title=t("Lists of the hospital","Listes de l’hôpital"),name=title+(check?" · "+VERIFY.title[i]:"");
  const cover:Section[]=[{type:"facts",rows:[[t("Lists asked for","Listes demandées"),parts.length],[t("Lists in this print","Listes imprimées ici"),read.length],[t("Lines in all","Lignes en tout"),lines],[t("Lists not printed","Listes non imprimées"),missing?{text:missing,tone:"urgent"}:0]]},
   {type:"table",title:t("What this print holds","Contenu de cette impression"),columns:[{label:t("No.","N°"),align:"right",nowrap:true},{label:t("List","Liste"),width:33},{label:t("Department","Service"),width:20},{label:t("Reference","Référence"),width:18},{label:t("Lines","Lignes"),align:"right",width:7},{label:t("State","État"),width:18}],
-   rows:parts.map((p,k):PaperCell[]=>"sheet" in p?[k+1,{text:p.title,strong:true},p.group,p.reference,countRows(p.sheet),p.sheet.alerts?.length?{text:t("Printed, not complete","Imprimée, incomplète"),tone:"urgent"}:t("Printed","Imprimée")]
+   rows:parts.map((p,k):PaperCell[]=>"sheet" in p?[k+1,{text:p.title+(p.choice?" ("+p.choice+")":""),strong:true},p.group,p.reference,countRows(p.sheet),p.sheet.alerts?.length?{text:t("Printed, not complete","Imprimée, incomplète"),tone:"urgent"}:t("Printed","Imprimée")]
     :[k+1,{text:p.title,strong:true},p.group,null,null,{text:t("Not printed. ","Non imprimée. ")+p.reason,tone:"critical"}])}];
  return {kind:"list",title,number:reference,date,status,...(check?{paper:"A4" as const}:{}),...(read.some(p=>p.landscape)?{orientation:"landscape" as const}:{}),file:name+" "+reference,
   warnings:missing?[{text:t(missing===1?"One list is not in this print. It is named below.":missing+" lists are not in this print. They are named below.",missing===1?"Une liste manque dans cette impression. Elle est nommée ci-dessous.":missing+" listes manquent dans cette impression. Elles sont nommées ci-dessous."),tone:"critical"}]:undefined,
-  sections:[...cover,...read.flatMap((p):Section[]=>[{type:"sheet",title:p.title,number:p.reference,status,warnings:warningsOf(p.sheet)},...listSections(p.sheet,check,lang)])],
+  sections:[...cover,...read.flatMap((p):Section[]=>[{type:"sheet",title:p.title+(p.choice?" · "+p.choice:""),number:p.reference,status,warnings:warningsOf(p.sheet)},...listSections(p.sheet,check,lang)])],
   record:{kind:"LIST_SET",ref:reference,title:name+" "+reference}};
 }

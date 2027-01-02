@@ -99,3 +99,6 @@ test("diagnoses: only the pages of the chapter are read, and a hospital without 
  const none=a.diagnosesSheet(null,e,[],"en",c);assert.match(none.notes[0],/No ICD-10/);assert.equal(none.facts[2][1],"");
  assert.equal(a.CHAPTERS.length,22);
 });
+test("service points: doors that were not read are said in red",()=>{
+ const r=a.servicePointsSheet({stations:null,points:[],doors:null,bookable:[],plan:null},"en",c);assert.match(r.alerts[0],/doors and floors/);
+});

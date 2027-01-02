@@ -116,7 +116,7 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
  const save=()=>{setTried(true);if(Object.values(bad).some(Boolean))return;
   void post(PATH,{personId:v.who,startsOn:v.from,endsOn:v.to,decisions:v.what,reason:v.why.trim()},
    data?.settings?.second_person?tr("Saved. It starts when a second person has confirmed it.","Enregistré. Cela commence dès qu’une seconde personne l’a confirmé."):tr("Saved. The person gets a message.","Enregistré. La personne reçoit un message."));};
- const both=earlierOverlaps(rows.map(x=>({...x,open:open(x),decisions:hr.find(h=>x.from==="HR"&&h.id===x.id)?.decisions})),v.from,v.to,v.what) as Row[];
+ const both=earlierOverlaps(rows.map(x=>({...x,open:open(x),decisions:hr.find(h=>x.from==="HR"&&h.id===x.id)?.decisions})),v.from,v.to,v.what) as unknown as Row[];
  const days=Number(rules.days),wrong={namers:!rules.namers.length,days:!Number.isInteger(days)||days<1||days>366,what:!rules.what.length,why:rules.why.trim().length<5};
  const saveRules=()=>{setTried(true);if(Object.values(wrong).some(Boolean)||!data)return;
   void post(PATH+"/settings",{version:data?.settings?.version,namers:rules.namers,maxDays:days,decisions:rules.what,secondPerson:rules.second,reason:rules.why.trim()},tr("Saved.","Enregistré."));};

@@ -249,12 +249,12 @@ public final class AdtWorkflowJdbc {
      +"FROM encounter_worklist_index i LEFT JOIN LATERAL (SELECT x.ward_asked_id,x.reason,x.recorded_at,x.recorded_by FROM admission_request_details x "
      +"WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.encounter_id=i.encounter_id ORDER BY x.revision DESC LIMIT 1) d ON true "
      +"LEFT JOIN ward_units w ON w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.ward_id=d.ward_asked_id "
-     +"WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage='ACTIVE' AND (i.admission_awaiting_approval OR d.recorded_at IS NOT NULL) "
+     +"WHERE i.tenant_id=? AND i.facility_id=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("i.patient_id",a.permittedPatientIds())+" AND i.stage='ACTIVE' AND (i.admission_awaiting_approval OR d.recorded_at IS NOT NULL) "
      // a stay that holds or held a bed is no longer waiting; a bed given by mistake does not count
      +"AND NOT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id=i.tenant_id AND b.facility_id=i.facility_id AND b.encounter_id=i.encounter_id AND (b.released_at IS NULL OR b.release_reason<>'ASSIGNED_IN_ERROR')) "
      +"AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.encounter_id=i.encounter_id AND o.status='CONFIRMED') "
      +"ORDER BY COALESCE(d.recorded_at,i.updated_at),i.encounter_id LIMIT 101")){
-    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==100){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("patientId",r.getString(2));
@@ -306,9 +306,9 @@ public final class AdtWorkflowJdbc {
    if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,GREATEST("
      +"(SELECT max(d.recorded_at) FROM ward_doctor_rounds d WHERE d.tenant_id=i.tenant_id AND d.facility_id=i.facility_id AND d.encounter_id=i.encounter_id),"
      +"(SELECT max(w.recorded_at) FROM ward_rounds w WHERE w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.encounter_id=i.encounter_id AND w.round_type IN ('PHYSICIAN_ROUND','MULTIDISCIPLINARY') AND w.recorded_by=i.responsible_clinician)) "
-     +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
+     +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("i.patient_id",a.permittedPatientIds())+" AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
      +"AND (i.responsible_clinician=? OR ?::uuid=ANY(i.care_team)) ORDER BY i.encounter_id LIMIT 501")){
-    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
     try(ResultSet r=s.executeQuery()){while(r.next()){
      if(items.size()==500){truncated=true;break;}
      Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("lastDoctorRoundAt",r.getTimestamp(2)==null?null:r.getTimestamp(2).toInstant().toString());items.add(m);

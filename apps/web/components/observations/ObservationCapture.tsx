@@ -30,6 +30,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";
 import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft} from "../../lib/observations/vital-set.mjs";
+import {POSSIBLE} from "../../lib/triage-vitals.mjs";
 
 /** M06-S01 Vital signs and observations. The record service decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
@@ -223,12 +224,12 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   const iso=facilityInputToIso(at||facilityNowInput());
   if(!iso){setPhase("invalid");return;}
   const bounds:[string,string,number,number,string,string][]=[
-   [vitals.rr,"RESPIRATORY_RATE",0,120,"/min",lang==="fr"?"Fréquence respiratoire (0–120 /min)":"Respiratory rate (0–120 /min)"],
+   [vitals.rr,"RESPIRATORY_RATE",POSSIBLE.respRate.min,POSSIBLE.respRate.max,"/min",lang==="fr"?"Fréquence respiratoire (0–80 /min)":"Respiratory rate (0–80 /min)"],
    [vitals.spo2,vitals.onO2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",0,100,"%",lang==="fr"?"SpO2 (0–100 %)":"SpO2 (0–100 %)"],
    [vitals.sbp,"BP_SYSTOLIC",20,300,"mmHg",lang==="fr"?"PA systolique (20–300 mmHg)":"Systolic BP (20–300 mmHg)"],
-   [vitals.dbp,"BP_DIASTOLIC",10,220,"mmHg",lang==="fr"?"PA diastolique (10–220 mmHg)":"Diastolic BP (10–220 mmHg)"],
+   [vitals.dbp,"BP_DIASTOLIC",10,POSSIBLE.diastolic.max,"mmHg",lang==="fr"?"PA diastolique (10–200 mmHg)":"Diastolic BP (10–200 mmHg)"],
    [vitals.hr,"HEART_RATE",0,300,"/min",lang==="fr"?"Pouls / FC (0–300 /min)":"Heart rate (0–300 /min)"],
-   [vitals.temp,"BODY_TEMPERATURE",25,46,"°C",lang==="fr"?"Température (25–46 °C)":"Temperature (25–46 °C)"],
+   [vitals.temp,"BODY_TEMPERATURE",POSSIBLE.temperature.min,POSSIBLE.temperature.max,"°C",lang==="fr"?"Température (20–45 °C)":"Temperature (20–45 °C)"],
    // Same codes, units and typing-error ranges as the triage form (lib/triage-vitals.mjs) and the single-observation presets.
    [vitals.o2flow,"OXYGEN_FLOW_RATE",0.1,70,"L/min",lang==="fr"?"Débit d’oxygène (0,1–70 L/min)":"Oxygen flow rate (0.1–70 L/min)"],
    [vitals.pain,"PAIN_SCORE",0,10,"/10",lang==="fr"?"Score de douleur (0–10)":"Pain score (0–10)"],

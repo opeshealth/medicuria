@@ -1,0 +1,178 @@
+{
+  "title": "Procurement and suppliers",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "procurement-request",
+      "name": "Ask for a purchase",
+      "who": "Procurement officer",
+      "accept": "A purchase request with three items is written, closed, opened again and sent for approval",
+      "pages": [
+        "/workforce/procurement",
+        "/workforce/procurement/purchase-requisitions",
+        "/workforce/procurement/reorder",
+        "/workforce/procurement/procurement-requisitions",
+        "/workforce/procurement/requisition-editor"
+      ],
+      "files": [
+        "apps/web/components/stock-office/PurchaseActions.tsx",
+        "apps/web/components/stock-office/PurchaseList.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementFormsService.java"
+      ],
+      "tests": [
+        "apps/web/components/stock-office/purchase-records.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementFormsPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/ProcurementPanel.tsx"
+      ]
+    },
+    {
+      "id": "procurement-quotes",
+      "name": "Compare quotations",
+      "who": "Procurement officer",
+      "accept": "Two quotations stand side by side and the chosen one leads to the order",
+      "pages": [
+        "/workforce/procurement/quotations"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementFormsPgTest.java",
+        "apps/web/components/stock-office/purchase-records.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "procurement-approve",
+      "name": "Approve or refuse a purchase",
+      "who": "Hospital director",
+      "accept": "Another person approves one request; the person who asked is refused",
+      "pages": [
+        "/workforce/procurement/purchase-approval"
+      ],
+      "files": [
+        "apps/web/components/ProcurementPanel.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementDecisions.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementTwoSignatures.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/ApprovalsTwoSignaturesPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementSodDbPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/billing/DecisionJobsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "procurement-order",
+      "name": "Send a purchase order",
+      "who": "Procurement officer",
+      "accept": "The order is printed with supplier, items and total and marked as sent",
+      "pages": [
+        "/workforce/procurement/purchase-orders",
+        "/workforce/procurement/purchase-order"
+      ],
+      "files": [
+        "apps/web/components/stock-office/OrderSentButton.tsx",
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java"
+      ],
+      "tests": [
+        "apps/web/components/stock-office/order-sent.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementPgTest.java"
+      ],
+      "left": [
+        "The order goes to the supplier on paper: nothing is sent electronically"
+      ]
+    },
+    {
+      "id": "procurement-match",
+      "name": "Match order, delivery and invoice",
+      "who": "Procurement officer",
+      "accept": "An invoice with a wrong amount does not match and cannot be paid",
+      "pages": [
+        "/workforce/procurement/invoice-matching",
+        "/workforce/procurement/three-way-match",
+        "/workforce/procurement/goods-receipt-and-invoice-matching"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementGuards.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementService.java",
+        "services/operations-core/db/migration/V1953__m21_refused_goods_are_replaced_once.sql"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementExtPgTest.java"
+      ],
+      "left": [
+        "An order takes one invoice only: a supplier who sends several invoices for one order cannot be entered as such",
+        "An older version is still in the code: apps/web/components/ProcurementExtPanel.tsx"
+      ]
+    },
+    {
+      "id": "procurement-pay",
+      "name": "Pay a supplier and read the statement",
+      "who": "Finance manager",
+      "accept": "A matched invoice is paid once; pressing again does not pay twice",
+      "pages": [
+        "/workforce/procurement/supplier-statements"
+      ],
+      "files": [
+        "apps/web/components/stock-office/SupplierProfile.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/SupplierPaymentsDocumentsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "procurement-suppliers",
+      "name": "Keep suppliers, their papers and contracts",
+      "who": "Procurement officer",
+      "accept": "A supplier is entered with one document, approved by another person, and can then be ordered from",
+      "pages": [
+        "/workforce/procurement/suppliers",
+        "/workforce/procurement/supplier-categories",
+        "/workforce/procurement/contracts",
+        "/workforce/procurement/supplier-directory-and-qualification"
+      ],
+      "files": [
+        "apps/web/components/stock-office/SupplierProfile.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementGovernanceService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java"
+      ],
+      "tests": [
+        "tests/m21_governance_screens_web.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementGovernancePgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/SupplierPaymentsDocumentsPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/ProcurementGovernancePanel.tsx"
+      ]
+    },
+    {
+      "id": "procurement-budgets",
+      "name": "Set budgets and see what is left",
+      "who": "Finance manager",
+      "accept": "An order lowers the budget of the department, and a refused order gives it back",
+      "pages": [
+        "/workforce/procurement/budgets"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/ProcurementExtPgTest.java"
+      ],
+      "left": []
+    }
+  ]
+}

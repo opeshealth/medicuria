@@ -15,7 +15,7 @@ import org.medicuria.workflowrules.WorkflowRules;
  * M06 local alerts on PostgreSQL (V160 + R160, decision 22). record() runs on the connection that writes the measurement. After that the alert is a facility work item:
  *  - it stays open until somebody acknowledges it AND somebody documents an action; the two steps can come in either order. The recorder may not acknowledge it when the hospital asks for a second person (rule OBSERVATION_ALERT_SECOND_PERSON);
  *  - an alert with no responsible clinician belongs to the on-duty team from the start, and any open critical alert can be sent to that team again;
- *  - handoff ACCEPTED means M37 took the message. It says nothing about a person having read it.
+ *  - handoff ACCEPTED means the message is in somebody's inbox at M37. It says nothing about a person having read it.
  */
 public final class ObservationAlertJdbc {
  public static final String READ="observation:alert_read",ACK="observation:alert_acknowledge",ACT="observation:alert_act",ESCALATE="observation:alert_escalate";
@@ -124,12 +124,16 @@ public final class ObservationAlertJdbc {
    escalate(c,a,x,command,now);
   });
  }
- /** The relay's reminder: true when the alert is resolved, so that nothing is left to remind of. A message still on its way to M37 is retried by itself and is not doubled. */
+ /**
+  * The relay's reminder: true when the alert is resolved, so that nothing is left to remind of. A message still on its way is retried by itself and is not
+  * doubled; one that did not reach the responsible doctor in the time of a reminder goes to the on-duty team, once.
+  */
  boolean remind(TrustedAccessContext relay,UUID alert,Instant now){
   return tx(c->{
    var x=SafetySql.one(c,"SELECT "+COLUMNS+" FROM observation_alerts WHERE tenant_id=? AND facility_id=? AND alert_id=? FOR UPDATE",ObservationAlertJdbc::row,relay.tenantId(),relay.facilityId(),alert).orElseThrow(()->new Refused("not_found"));
    if(x.resolved())return true;
-   if(!"ACCEPTED".equals(x.handoff())||x.handoffAt().plusSeconds(60L*FacilitySafetySettings.current(c,relay).values().reminderMinutes()).isAfter(now))return false;
+   boolean arrived="ACCEPTED".equals(x.handoff());
+   if(!arrived&&"ON_DUTY_TEAM".equals(x.route())||(arrived?x.handoffAt():x.raisedAt()).plusSeconds(60L*FacilitySafetySettings.current(c,relay).values().reminderMinutes()).isAfter(now))return false;
    UUID command=UUID.randomUUID();
    escalate(c,relay,x,command,now);
    SafetyAudit.record(c,relay,x.patient(),"M06","observation.alert.remind",command,AUTHORITY,"OK",null);
@@ -163,7 +167,11 @@ public final class ObservationAlertJdbc {
    });
   }catch(Refused r){SafetyAudit.recordRefusal(connections,a,null,"M06",operation,command,AUTHORITY,r.code());throw r;}
  }
- /** Notes that M37 accepted the message of this event. A message that a later escalation replaced changes nothing. */
+ /** Whether the alert still waits for the message of this event: it is open and no later escalation took its place. */
+ boolean waitsFor(TrustedAccessContext relay,UUID alert,UUID event){
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM observation_alerts WHERE tenant_id=? AND facility_id=? AND alert_id=? AND handoff_event=? AND NOT(acknowledged_by IS NOT NULL AND action_by IS NOT NULL)",r->1,relay.tenantId(),relay.facilityId(),alert,event)).isPresent();
+ }
+ /** Notes that the message of this event is in somebody's inbox. A message that a later escalation replaced changes nothing. */
  void accepted(TrustedAccessContext relay,UUID alert,UUID event,String reference,Instant now){
   tx(c->SafetySql.exec(c,"UPDATE observation_alerts SET handoff_status='ACCEPTED',handoff_ref=?,handoff_at=? WHERE tenant_id=? AND facility_id=? AND alert_id=? AND handoff_event=? AND handoff_status='PENDING'",
    reference,now,relay.tenantId(),relay.facilityId(),alert,event));

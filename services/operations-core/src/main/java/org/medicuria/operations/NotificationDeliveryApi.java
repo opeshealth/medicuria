@@ -88,6 +88,9 @@ public final class NotificationDeliveryApi {
  @PostMapping("/api/v1/operations/connectors/M37/inbox/read")
  public Map<String,Object> markRead(@RequestBody ReadRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("read",service.markRead(actor(jwt),r==null?null:r.itemIds()));}
+ /** Whether the message the caller sent with this command is in somebody's inbox yet: {itemId, state, reached}. */
+ @GetMapping("/api/v1/operations/connectors/M37/reached/{commandId}")
+ public Map<String,Object> reached(@PathVariable UUID commandId,@AuthenticationPrincipal Jwt jwt){return service.reached(actor(jwt),commandId);}
  /** Raised, delivered, read, forwarded, escalated and acknowledged, each with its time and person, for a message in the caller's inbox. */
  @GetMapping("/api/v1/operations/connectors/M37/{itemId}/history")
  public List<Map<String,Object>> history(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){return service.history(actor(jwt),itemId);}

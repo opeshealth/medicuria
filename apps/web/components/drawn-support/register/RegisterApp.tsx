@@ -295,7 +295,7 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
    {head(<>
     {create&&mayCreate&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}><CreateIcon aria-hidden="true"/><span>{create.l[lang]}</span></button>}
     <button type="button" className="button-secondary b" disabled={!list.length} onClick={printList}><Printer aria-hidden="true"/><span>{r.printList}</span></button>
-    {id==="units"&&<><PrintListLink list="blood-stock" className="button-secondary b" label={["Print blood stock","Imprimer le stock de sang"]}/><PrintListLink list="blood-products" className="button-secondary b" label={["Print blood products","Imprimer les produits sanguins"]}/></>}
+    {screen.id==="units"&&<><PrintListLink list="blood-stock" className="button-secondary b" label={["Print blood stock","Imprimer le stock de sang"]}/><PrintListLink list="blood-products" className="button-secondary b" label={["Print blood products","Imprimer les produits sanguins"]}/></>}
     {classic}
    </>)}
    {phaseLine}

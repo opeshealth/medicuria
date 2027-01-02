@@ -15,7 +15,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Relays critical observation alerts from the clinical outbox to M37's governed MESSAGE workflow, after the measurement and its alert have committed.
  * The message names identifiers only: no value, code or patient name. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message.
  * The on-duty role, the M37 template, the reminder interval and the longest retry interval are facility settings (FacilitySafetySettings), read for each event.
- * Whatever M37 answers, an undelivered alert is retried and never dead-lettered. Until M37 accepts it the local alert reads "nobody alerted".
+ * Whatever M37 answers, an undelivered alert is retried and never dead-lettered. Until its message is in somebody's inbox the local alert reads "nobody alerted".
  */
 public final class CriticalAlertRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
@@ -80,6 +80,11 @@ public final class CriticalAlertRelay implements ClinicalOutboxDispatcher.Sink {
    else if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))||!body.get().get("fields").equals(answer.get("fields")))
     throw new IllegalStateException("M37 answer");
    else reference="m37:"+UUID.fromString((String)answer.get("id"));
+   if(!M37Reach.of(writer,sender,e.eventId()).reached()){
+    // A later escalation, or a resolved alert, must not wait behind this message.
+    if(!alerts.apply(sender).waitsFor(sender,e.aggregateId(),e.eventId()))return;
+    throw new ClinicalOutboxDispatcher.Unavailable("M37_NOT_REACHED",M37Reach.askAgain(e.attempt()));
+   }
    alerts.apply(sender).accepted(sender,e.aggregateId(),e.eventId(),reference,clock.instant());
   }catch(RuntimeException x){
    LOG.log(System.Logger.Level.ERROR,"M06 critical alert not handed to M37 (event "+e.eventId()+", attempt "+e.attempt()+"); it is retried and stays open on the local worklist");

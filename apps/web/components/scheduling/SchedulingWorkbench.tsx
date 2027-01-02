@@ -390,7 +390,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const loadDay=useCallback(async(quiet=false)=>{
   if(screen!=="M02-S01"||!/^\d{4}-\d{2}-\d{2}$/.test(dayDate))return;
   // The day of the hospital, not of this computer.
-  const from=dayStart(dayDate,zone??hospital.timeZone);
+  const clock=zone??hospital.timeZone;if(!clock)return;
+  const from=dayStart(dayDate,clock);
   if(!Number.isFinite(from.getTime()))return;
   const query={from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100},asked=++dayAsked.current;
   const [r,offered]=await Promise.all([api<Day>("GET","appointments/day",{query}),api<Page>("GET","slots/page",{query})]);

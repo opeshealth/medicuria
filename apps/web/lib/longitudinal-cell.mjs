@@ -17,9 +17,11 @@ const noteStatuses=new Set(["DRAFT","REVIEW","READY","SIGNED","AMENDED","ENTERED
 const measurementStatuses=new Set(["CAPTURED","PENDING","VERIFIED","CORRECTED","INVALIDATED","REJECTED"]);
 const fixedResources=new Map([
  ["summary","encounter.read"],["audit","encounter.audit.read"],["note-index","note.read"],
- ["observations","observation.read"],["note","note.read"],["lineage","observation.read"]
+ ["observations","observation.read"],["observation-lists","observation.read"],["note","note.read"],["lineage","observation.read"]
 ]);
 const maxRead=32768;
+/** Room for a full page of readings (100 of about 340 bytes), for each code asked. */
+const maxList=49152,MOST_CODES=24;
 const keys=(v,expected)=>v&&typeof v==="object"&&!Array.isArray(v)&&
  Object.keys(v).sort().join(",")===expected.slice().sort().join(",");
 const validText=(s,max,mayBeEmpty=true)=>typeof s==="string"&&s.length<=max&&(mayBeEmpty||s.trim().length>0)&&!/\u0000/.test(s);
@@ -83,12 +85,16 @@ const validLineage=(b,requested)=>keys(b,["lineage"])&&Array.isArray(b.lineage)&
  b.lineage.every(x=>x.replaces===null||b.lineage.some(p=>p.id===x.replaces))&&
  b.lineage.every(x=>!x.replaces||x.replaces!==x.id);
 
+/** One list for each code, in the order asked, each held to the same rules as a list asked alone. */
+const validObservationLists=(b,limit,codes)=>keys(b,["lists"])&&Array.isArray(b.lists)&&b.lists.length===codes.length&&
+ b.lists.every((x,i)=>keys(x,["code","observations","nextCursor"])&&x.code===codes[i]&&validObservations({observations:x.observations,nextCursor:x.nextCursor},limit,x.code));
+
 /** Checks the question for one kind of patient record read. Null refuses it; only paged kinds take a page and a limit. */
 export function parseLongitudinalParams(resource,query){
  if(!fixedResources.has(resource)||!query||typeof query!=="object"||Array.isArray(query))return null;
  const allowed={
   summary:[],audit:["afterRevision","limit"],"note-index":["afterId","limit"],
-  observations:["code","limit","afterId"],note:[],lineage:[]
+  observations:["code","limit","afterId"],"observation-lists":["codes","limit"],note:[],lineage:[]
  }[resource];
  if(Object.keys(query).some(k=>!allowed.includes(k))||
   Object.entries(query).some(([,value])=>typeof value!=="string"))return null;
@@ -96,6 +102,11 @@ export function parseLongitudinalParams(resource,query){
  if(resource==="observations"){
   if(!codePattern.test(query.code||""))return null;
   result.code=query.code;
+ }
+ if(resource==="observation-lists"){
+  const codes=String(query.codes??"").split(",");
+  if(codes.length>MOST_CODES||new Set(codes).size!==codes.length||!codes.every(c=>codePattern.test(c)))return null;
+  result.codes=codes;
  }
  if(resource==="audit"){
   if(query.afterRevision!==undefined&&(!numeric.test(query.afterRevision)||Number(query.afterRevision)>2147483647))return null;
@@ -105,7 +116,7 @@ export function parseLongitudinalParams(resource,query){
   if(!validUuid(query.afterId))return null;
   result.afterId=query.afterId;
  }
- if(["audit","note-index","observations"].includes(resource)){
+ if(["audit","note-index","observations","observation-lists"].includes(resource)){
   if(query.limit!==undefined&&(!/^[1-9][0-9]{0,2}$/.test(query.limit)||Number(query.limit)>100))return null;
   result.limit=query.limit===undefined?50:Number(query.limit);
  }
@@ -116,6 +127,7 @@ export function validateLongitudinalSource(resource,body,params,identifiers){
  if(resource==="audit")return validAudit(body,params.afterRevision,params.limit);
  if(resource==="note-index")return validNoteIndex(body,params.limit);
  if(resource==="observations")return validObservations(body,params.limit,params.code);
+ if(resource==="observation-lists")return validObservationLists(body,params.limit,params.codes);
  if(resource==="note")return validNote(body)&&body.id===identifiers.memberId;
  if(resource==="lineage")return validLineage(body,identifiers.memberId);
  return false;
@@ -156,8 +168,10 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  const suffix=resource==="note"?"/notes/"+memberId:resource==="lineage"?"/observations/"+memberId+"/lineage":"/"+resource;
  const q=resource==="audit"?"?afterRevision="+query.afterRevision+"&limit="+query.limit:
   resource==="note-index"?"?limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):
-  resource==="observations"?"?code="+encodeURIComponent(query.code)+"&limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):"";
- const source=await safeFetch(scope.origin,base+suffix+q,scope.staff.bearer,scope.fetcher,{maxBytes:maxRead,extraHeaders:ASK_HEADER,refusalCodes:["reason_required"]});
+  resource==="observations"?"?code="+encodeURIComponent(query.code)+"&limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):
+  resource==="observation-lists"?"?codes="+query.codes.map(encodeURIComponent).join(",")+"&limit="+query.limit:"";
+ const maxBytes=resource==="observations"?maxList:resource==="observation-lists"?maxList*query.codes.length:maxRead;
+ const source=await safeFetch(scope.origin,base+suffix+q,scope.staff.bearer,scope.fetcher,{maxBytes,extraHeaders:ASK_HEADER,refusalCodes:["reason_required"]});
  // A record marked by the privacy officer: the page asks for the reason and reads again.
  if(source.code==="reason_required")return new Response(JSON.stringify({status:409,code:source.code,patientId:patientId.toLowerCase()}),{status:409,headers:{"Cache-Control":"no-store","Content-Type":"application/json; charset=utf-8"}});
  if(source.status!==200)return reject(source.status===401?401:source.status===404?404:503,"clinical_resource_unavailable");

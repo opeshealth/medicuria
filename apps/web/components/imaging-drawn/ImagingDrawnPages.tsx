@@ -799,7 +799,7 @@ function ContrastPage(){
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(s=>s.itemId===sel)??shown[0];
  const cols=[t.itemName,t.itemKind,t.onHandLabel,t.minimumLabel,lang==="fr"?"Lot et expiration":"Lot and expiry",t.stateLabel,t.action];
- const printLines=all.map(s=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)],tones:expired(s)?{4:"critical" as const,5:"critical" as const}:low(s)?{5:"attention" as const}:undefined}));
+ const printLines:PrintLine[]=all.map((s):PrintLine=>({key:s.itemId,cells:[s.name,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,String(s.onHand),String(s.minimum),s.lot+(s.expiryDate?" · "+s.expiryDate:""),stockState(s)],tones:expired(s)?{4:"critical" as const,5:"critical" as const}:low(s)?{5:"attention" as const}:undefined}));
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<><PrintListLink list="imaging-stock" className={cx("button-secondary",css.btn)}/><FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>

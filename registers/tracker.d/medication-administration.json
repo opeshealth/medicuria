@@ -1,0 +1,119 @@
+{
+  "title": "Medication administration",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "dose-giving-round",
+      "name": "See the doses due on the round",
+      "who": "Nurse",
+      "accept": "A medicine the doctor signed is in the nurse's list at the right round time",
+      "pages": [
+        "/workforce/medication-nurse",
+        "/workforce/medication-administration/medication-administration-record"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseMedicationRound.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java",
+        "services/clinical-core/src/main/java/org/medicuria/medication/DoseTimes.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/MedicationWorklistHttpPgIntegrationTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/medication/DoseTimesTest.java",
+        "tests/nurse_medication_round.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx (other jobs than the nurse still see it at the same address)"
+      ]
+    },
+    {
+      "id": "dose-giving-bedside-check",
+      "name": "Check patient and medicine at the bed and record the dose as given",
+      "who": "Nurse",
+      "accept": "A nurse gives one dose with the second person; it shows as given once, with name and time",
+      "pages": [
+        "/workforce/medication-administration/bedside-dose-verification",
+        "/workforce/medication-administration/administration-recording"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseMedicationRound.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/DoseAdministrationPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/M08IssuanceToM09RecordPgIntegrationTest.java",
+        "tests/nurse_medication_round.test.mjs",
+        "tests/m09_medication_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "dose-giving-not-given",
+      "name": "Record a dose as omitted, refused or held",
+      "who": "Nurse",
+      "accept": "A refused dose is kept with its reason and the doctor is told",
+      "pages": [
+        "/workforce/medication-administration/omitted-refused-or-held-dose"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseMedicationRound.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/DoseAdministrationPgIntegrationTest.java",
+        "tests/doses_not_given_are_named.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "dose-giving-controlled",
+      "name": "Give a controlled medicine with a witness",
+      "who": "Nurse and witness",
+      "accept": "A controlled medicine is refused without the witness and their PIN, and kept with both names",
+      "pages": [],
+      "files": [
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/WitnessPinProof.java",
+        "services/clinical-core/src/main/java/org/medicuria/medication/MedicationWitnessList.java",
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/DoseAdministrationPgIntegrationTest.java"
+      ],
+      "left": [
+        "The button \"Print controlled register\" on the medication record cannot be pressed"
+      ]
+    },
+    {
+      "id": "dose-giving-correct",
+      "name": "Correct a dose that was recorded wrongly",
+      "who": "Nurse",
+      "accept": "The correction stands beside the first entry, which stays readable",
+      "pages": [
+        "/workforce/medication-administration/administration-correction"
+      ],
+      "files": [
+        "apps/web/components/nursing/NurseMedicationRound.tsx",
+        "apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/doseadministration/DoseAdministrationPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "dose-giving-ward-stock",
+      "name": "Lower the stock of the ward by the dose given",
+      "who": "Nurse and ward manager",
+      "accept": "After one dose is given the stock of the ward is lower by that dose, once",
+      "pages": [],
+      "files": [
+        "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseStockRelay.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/DepartmentStockService.java"
+      ],
+      "tests": [
+        "tests/department_stock_dose_use.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

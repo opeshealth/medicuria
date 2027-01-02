@@ -473,13 +473,13 @@ public final class ConsultationJdbc {
   if(points.isEmpty())return new LiveQueue(List.of(),0);
   return tx(c->{
    String sql="WITH live AS ("+ENTRY+"WHERE e.point_id=ANY(?) AND e.state IN "+LIVE+"), "
-     +"eligible AS (SELECT * FROM live WHERE ? OR patient_id=ANY(?)), "
+     +"eligible AS (SELECT * FROM live WHERE ? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("live.patient_id",permittedPatients.orElse(Set.of()))+"), "
      +"counts AS (SELECT (SELECT count(*) FROM live)-(SELECT count(*) FROM eligible) AS hidden) "
      +"SELECT eligible.*,counts.hidden FROM counts LEFT JOIN eligible ON true "
      +"ORDER BY eligible.emergency DESC,eligible.queued_at,eligible.entry_id";
    Array pointIds=c.createArrayOf("uuid",points.toArray(UUID[]::new));
    try(var statement=c.prepareStatement(sql)){
-    Array patientIds=c.createArrayOf("uuid",permittedPatients.orElse(Set.of()).toArray(UUID[]::new));
+    Array patientIds=org.medicuria.registration.api.PatientScopeSql.listed(c,permittedPatients.orElse(Set.of()));
     try{
      statement.setArray(1,pointIds);
      statement.setBoolean(2,permittedPatients.isEmpty());

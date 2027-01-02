@@ -15,5 +15,6 @@ A new hospital gets all of this from `install-hospital.sh`. An installation made
 | 8 | The database in a named volume | [NAMED_DATABASE_VOLUME.md](../../../deploy/recovery/NAMED_DATABASE_VOLUME.md), after step 5 | The system stops for the move. Choose a quiet hour |
 | 9 | When the certificates end | `bash $S/renew-certificates.sh` shows them, also the one of the web address. Renew with `--apply` after a backup | Showing: none. Renewing: the stack restarts once |
 | 10 | Corrected identities and deaths reach scheduling | Nothing by hand: the next `deploy/release/deploy.sh` makes the service login. After it, `check-links.sh` shows no line about scheduling | None |
+| 11 | Failures of the services | add to live.env: `MEDICURIA_BACKUP_HOST_DIR=/opt/medicuria/backups` (step 3), then `MEDICURIA_HOSPITAL_ENV=/opt/medicuria/live.env bash $S/error-watch.sh --install` (away again: `--remove`). After five minutes the Server page lists them | None |
 
 The settings file of step 4 goes into the encrypted set. When it holds a password, it is protected as the secrets are.

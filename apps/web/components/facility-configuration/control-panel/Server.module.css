@@ -3,6 +3,7 @@
 .service>:first-child{grid-column:1/-1}
 .time{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .time small{display:block;font-size:14px}
+.failure{overflow-wrap:anywhere}
 .report{grid-column:1/-1;justify-self:start}
 .report:empty{display:none}
 .foot{display:grid;gap:12px;justify-items:start}

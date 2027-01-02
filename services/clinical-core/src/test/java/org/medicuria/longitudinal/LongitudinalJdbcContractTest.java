@@ -32,6 +32,7 @@ public final class LongitudinalJdbcContractTest {
    missingReceipt=false,missingOutbox=false,wrongHead=false,casConflict=false,outboxUnavailable=false,
    malformedCiphertext=false,duplicateEvent=false,sqlFailure=false;
   FakePg(State initial){scope=initial.scope;current=new State(initial);}
+  final List<String> caseLocks=new ArrayList<>();
   final LongitudinalEnvelopeCrypto.KeyResolver keys=new LongitudinalEnvelopeCrypto.KeyResolver(){
    public String activeId(){return keyId;}public SecretKey activeKey(){return key;}
    public SecretKey resolve(String id){if(!id.equals("clinical-key-v1")&&!id.equals("clinical-key-v2"))throw new SecurityException("key unknown");return key;}
@@ -111,6 +112,7 @@ public final class LongitudinalJdbcContractTest {
     for(int i=0;i<4;i++)check(Objects.equals(args.get(i+1),values[i]));
     if(scopeMismatch)values[2]=UUID.randomUUID().toString();rows.add(values);
    }else if(sql.startsWith("SELECT revision,key_id,encrypted_snapshot,audit_head")){
+    caseLocks.add(sql.substring(sql.lastIndexOf("FOR ")));
     if(!missingCase&&Objects.equals(args.get(1),scope.tenant())&&Objects.equals(args.get(2),scope.facility())&&
        Objects.equals(args.get(3),scope.patient())&&Objects.equals(args.get(4),scope.encounter())){
      byte[] clear=LongitudinalSnapshotCodec.encode(current);LongitudinalEnvelopeCrypto.Envelope encrypted;
@@ -142,6 +144,12 @@ public final class LongitudinalJdbcContractTest {
  static State initial(){var f=new ClinicalVerticalBatchTest.F();f.active();return f.state();}
  static void read(){var f=new FakePg(initial());State s=f.adapter().transaction(f.scope,tx->tx.loadLocked());
   check(s.revision==f.current.revision&&s.scope.equals(f.scope));check(f.commits==1&&f.rollbacks==0&&f.scopeInstalls==1);
+  check(f.caseLocks.equals(List.of("FOR UPDATE")));
+  State shared=f.adapter().transaction(f.scope,tx->tx.loadShared());
+  check(shared.revision==s.revision&&f.caseLocks.equals(List.of("FOR UPDATE","FOR SHARE")));
+  // A picture read with the shared lock can never be the base of a saved step.
+  denied(()->f.adapter().transaction(f.scope,tx->{State next=tx.loadShared();next.revision++;tx.saveAtomically(next,next.events.get(next.events.size()-1),next.receipts.values().iterator().next());return null;}));
+  check(f.caseUpdates==0);
  }
  static void write(){var f=new FakePg(initial());Actor actor=new Actor(ClinicalVerticalBatchTest.A,Set.of("encounter.write"));
   long before=f.current.revision;var r=EncounterActions.run(new ClinicalCaseCore(f.adapter()),f.scope,actor,

@@ -9,7 +9,7 @@ JAVA=(ROOT/'services/clinical-core/src/main/java/org/medicuria/longitudinal/Long
 class TestM040506Contract(unittest.TestCase):
  def test_route_parity(self):
   p=SPEC['paths'];self.assertEqual(len(p),7)
-  for suffix in ('commands','summary','audit','notes/{noteId}','observations','note-index','observations/{observationId}/lineage'):
+  for suffix in ('commands','summary','audit','notes/{noteId}','observations','observation-lists','note-index','observations/{observationId}/lineage'):
    self.assertTrue(any(k.endswith('/'+suffix) for k in p))
    self.assertIn(suffix.split('/')[0],JAVA)
  def test_command_has_no_actor_provenance_or_client_scope(self):

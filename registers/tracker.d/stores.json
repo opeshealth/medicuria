@@ -1,0 +1,334 @@
+{
+  "title": "Stores",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "stores-opening-stock",
+      "name": "Load the opening stock from Excel",
+      "who": "Storekeeper",
+      "accept": "The storekeeper fills ten lines in the template, sends them, another leader applies them, and the quantities are right",
+      "pages": [
+        "/workforce/stores/opening-stock"
+      ],
+      "files": [
+        "apps/web/components/stores/opening-stock/OpeningStockPage.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/OpeningStockService.java",
+        "services/operations-core/db/migration/V1870__m22_opening_stock_from_excel.sql",
+        "services/operations-core/db/migration/V1950__m22_opening_stock_same_line_once.sql"
+      ],
+      "tests": [
+        "tests/opening_stock_from_excel.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/OpeningStockPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/domain/OpeningStockFileTest.java"
+      ],
+      "left": [
+        "The printed list shows the job of who sent and applied it, not the name"
+      ]
+    },
+    {
+      "id": "stores-items",
+      "name": "Keep the items, shelves and reorder levels",
+      "who": "Storekeeper",
+      "accept": "The storekeeper adds an item with its shelf and reorder level, and finds it again with its stock card",
+      "pages": [
+        "/workforce/stores",
+        "/workforce/stores/items",
+        "/workforce/stores/stores-and-bins",
+        "/workforce/stores/stores-inventory",
+        "/workforce/stores/batches-and-expiry",
+        "/workforce/stores/batch-trace",
+        "/workforce/stores/scan",
+        "/workforce/stores/kits"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "apps/web/components/stock-office/StockLivePages.tsx",
+        "apps/web/components/stock-office/StockDetailPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockLinkedRecordsService.java"
+      ],
+      "tests": [
+        "tests/m22_stock_class_parity.test.mjs",
+        "tests/pharmacy_stock_pages.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockOfficeCommandsPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/OperationsWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "stores-receive",
+      "name": "Receive a delivery and inspect it",
+      "who": "Storekeeper",
+      "accept": "A delivery of two items is received with batch and expiry date, inspected, and the balance is right",
+      "pages": [
+        "/workforce/stores/receiving-queue",
+        "/workforce/stores/stores-receipt",
+        "/workforce/stores/donations",
+        "/workforce/stores/supplier-returns"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockStepActions.tsx",
+        "apps/web/components/stock-office/receiving.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeCommandsService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/ShortDatedDelivery.java"
+      ],
+      "tests": [
+        "tests/stock_recall_and_receiving.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockOfficeCommandsPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/ShortDatedDeliveryTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/StoresControlPanel.tsx"
+      ]
+    },
+    {
+      "id": "stores-ask",
+      "name": "Ask the stores for something for my department",
+      "who": "Nurse",
+      "accept": "A nurse asks for gloves and the request stands in the queue of the storekeeper without a telephone call",
+      "pages": [
+        "/workforce/stock-requests",
+        "/workforce/stock-requests/new",
+        "/workforce/stores/my-requests"
+      ],
+      "files": [
+        "apps/web/components/stock-requests/StockRequestForm.tsx",
+        "apps/web/components/stock-requests/StockRequestList.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockRequestService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/MedicineRequestService.java"
+      ],
+      "tests": [
+        "tests/stores_request_in_inventory.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockRequestDraftReceiptPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/MedicineRequestPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-issue",
+      "name": "Approve, pick and issue a request",
+      "who": "Storekeeper",
+      "accept": "The storekeeper issues one request, prints the issue note, and the balance goes down once",
+      "pages": [
+        "/workforce/stores/request-queue",
+        "/workforce/stores/picking-queue",
+        "/workforce/stores/approval-queue",
+        "/workforce/stores/issue-notes",
+        "/workforce/stores/stock-request-and-issue"
+      ],
+      "files": [
+        "apps/web/components/stores/StockRequestQueue.tsx",
+        "apps/web/components/stores/StockRequestRecord.tsx",
+        "apps/web/components/stores/StockApprovalQueue.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockRequestService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockApprovers.java"
+      ],
+      "tests": [
+        "tests/settings_for_stores_one_person.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockRequestDraftReceiptPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockSecondPersonPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-confirm",
+      "name": "Confirm what the department received",
+      "who": "Nurse",
+      "accept": "The nurse confirms what arrived; the person who issued it is refused",
+      "pages": [
+        "/workforce/stores/deliveries-to-confirm",
+        "/workforce/stores/issued-vs-received"
+      ],
+      "files": [
+        "apps/web/components/stores/StockRequestQueue.tsx",
+        "apps/web/components/stores/ShortDeliveries.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockRequestService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/StockRequestDraftReceiptPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-department-stock",
+      "name": "Keep the stock book of a department",
+      "who": "Ward manager",
+      "accept": "A confirmed delivery and a dose given both show in the book of the ward, and a count corrects it",
+      "pages": [
+        "/workforce/stock-requests/department-stock"
+      ],
+      "files": [
+        "apps/web/components/stock-requests/DepartmentStock.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/DepartmentStockService.java",
+        "services/operations-core/db/migration/V1850__m22_department_stock_book.sql",
+        "services/operations-core/db/migration/V1851__m22_department_stock_dose_use.sql"
+      ],
+      "tests": [
+        "tests/department_stock_book.test.mjs",
+        "tests/department_stock_dose_use.test.mjs",
+        "tests/ward_orders_from_department_stock.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/DepartmentStockPgTest.java"
+      ],
+      "left": [
+        "The stock of a department has no batch or expiry date per article",
+        "The head is not told when an article runs low: it shows on the page only",
+        "A medicine the ward gives from its own stock is not charged to the patient by itself"
+      ]
+    },
+    {
+      "id": "stores-move",
+      "name": "Transfer, return and lend stock",
+      "who": "Storekeeper",
+      "accept": "A transfer is received for less than was sent, with a reason, and the rest stands again where it came from",
+      "pages": [
+        "/workforce/stores/transfers",
+        "/workforce/stores/returns",
+        "/workforce/stores/loans-and-consignment",
+        "/workforce/stores/stock-transfer-and-return"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnForms.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeFormsService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockLifecycleService.java",
+        "services/operations-core/db/migration/V1952__m22_transfer_short_or_sent_back.sql"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/StockOfficeFormsPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockLifecyclePgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-count",
+      "name": "Count stock and correct differences",
+      "who": "Storekeeper",
+      "accept": "A count that differs leads to a correction with a reason, decided by another person",
+      "pages": [
+        "/workforce/stores/stock-counts",
+        "/workforce/stores/adjustments",
+        "/workforce/stores/count-reconciliation",
+        "/workforce/stores/stock-count-and-adjustment"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockLivePages.tsx",
+        "apps/web/components/stock-office/count-decision.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockControlService.java"
+      ],
+      "tests": [
+        "apps/web/components/stock-office/count-decision.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockControlPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockSecondPersonPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-recall",
+      "name": "Hold, recall and destroy a batch",
+      "who": "Storekeeper",
+      "accept": "A recalled batch cannot be issued, and every department that received it is asked",
+      "pages": [
+        "/workforce/stores/recall-and-quarantine",
+        "/workforce/stores/disposal",
+        "/workforce/stores/quality-complaints"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockLifecycle.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockLifecycleService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockControlService.java"
+      ],
+      "tests": [
+        "tests/stock_recall_and_receiving.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockLifecyclePgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockControlPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-checks",
+      "name": "Watch the cold room, inspect the stores and keep the controlled register",
+      "who": "Storekeeper",
+      "accept": "A temperature out of range is written down, and the batches concerned are held until somebody else decides",
+      "pages": [
+        "/workforce/stores/cold-chain",
+        "/workforce/stores/cold-chain/print",
+        "/workforce/stores/store-inspections",
+        "/workforce/stores/controlled-register"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeFormsService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/StockOfficeFormsPgTest.java"
+      ],
+      "left": [
+        "Temperatures are typed by hand: no sensor is connected"
+      ]
+    },
+    {
+      "id": "stores-wards",
+      "name": "Watch what the wards hold and use",
+      "who": "Storekeeper",
+      "accept": "The storekeeper sets one par level and sees what a ward used in the month",
+      "pages": [
+        "/workforce/stores/ward-par-levels",
+        "/workforce/stores/ward-consumption"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java"
+      ],
+      "tests": [
+        "tests/stock_figures_one_meaning.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/StockOfficeCommandsPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-month",
+      "name": "Value the stock, close the month and print reports",
+      "who": "Finance manager",
+      "accept": "The finance manager signs one closed month and the stock value agrees with the ledger",
+      "pages": [
+        "/workforce/stores/period-close",
+        "/workforce/stores/stock-ledger",
+        "/workforce/stores/stock-and-accounts",
+        "/workforce/stores/reports",
+        "/workforce/stores/audit-trail"
+      ],
+      "files": [
+        "apps/web/components/stock-office/StockValuation.tsx",
+        "apps/web/components/stock-office/StockFinancePosting.tsx",
+        "apps/web/components/stock-office/StockReportTabs.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/AverageCost.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java"
+      ],
+      "tests": [
+        "tests/stock_figures_one_meaning.test.mjs",
+        "tests/print_lists_stores.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/billing/StoresJournalImportPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "stores-settings",
+      "name": "Choose how the stores work",
+      "who": "Storekeeper",
+      "accept": "A changed setting stands after reload and the page follows it",
+      "pages": [
+        "/workforce/stores/settings",
+        "/workforce/stores/help"
+      ],
+      "files": [
+        "apps/web/components/stock-office/stock-settings.ts",
+        "apps/web/components/stock-office/StockOfficePages.tsx"
+      ],
+      "tests": [
+        "apps/web/components/stock-office/stock-settings.test.mjs",
+        "tests/settings_for_stores_one_person.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

@@ -2,19 +2,9 @@
 
 All 40 modules and the health programmes, with how far each one is. The stage comes from the top of each module page. When it changes there, change it here.
 
-## The stages
+## How far each feature is
 
-| Stage | Meaning | Modules now |
-|---|---|---|
-| 0 Not built | No working service or page | 0 |
-| 1 Written | A main step is missing or not connected | 8 |
-| 2 Built | Every main step works in the code | 8 |
-| 3 Checked | Automatic tests with a real database cover the main steps, and it is on the demo | 25 |
-| 4 Tried by staff | A member of the hospital's staff did the main work without help | 0 |
-| 5 In daily use | A full week at the hospital without paper beside it | 0 |
-| 6 Done | The head of the department ticked every box of "Done when" | 0 |
-
-In doubt, the lower stage counts. Only the hospital gives stages 4 to 6. No stage is a clinical, legal or production approval. The full rule: [quality and release](../06-quality-and-release.md), section 2. What is missing: [not built, not proven](../12-not-built-not-proven.md).
+[The tracker](../TRACKER.md) says it, feature by feature, worked out from the code, the tests and the proof. The stage below is a summary of the whole module; where the two differ, the tracker is right. No stage and no level is a clinical, legal or production approval.
 
 ## The modules
 
@@ -66,7 +56,7 @@ In doubt, the lower stage counts. Only the hospital gives stages 4 to 6. No stag
 
 ## The order in which places open
 
-The next place opens only when the one before has worked for a full day ([the goal](../../GOAL-2026-12-30.md), section 6).
+The next place opens only when the one before has worked for a full day ([the goal](../../GOAL.md), section 6).
 
 1. Reception and cashier, triage and doctor
 2. Laboratory

@@ -8,19 +8,20 @@ The short version for people and agents. The full rules are in [AGENTS.md](../..
 |---|---|
 | Folder | `D:\Medicuria`, on the branch `main`. No copies, no extra worktrees |
 | Writer at a time | Helpers work inside the task of the main session, each on their own files |
-| Goal, plan and list of work | [The goal for 30 December](../GOAL-2026-12-30.md). Do not start a second list, plan or handover |
+| Goal, order of work and timeline | [The goal](../GOAL.md). Do not start a second list, plan or handover |
+| State of each feature | [The tracker](TRACKER.md), made by `tools/tracker.py` from `registers/tracker.d/` ([how it works](../../registers/tracker.d/README.md)). Levels are worked out, never typed |
 | Specification | This folder, from [START-HERE.md](START-HERE.md) |
 
 ## The order of a piece of work
 
-1. **Pull**, and read the line in the goal.
+1. **Pull**, and find the feature in the tracker: `python tools/tracker.py next` lists what is left, in the order the hospital needs it.
 2. **Look first.** Search the code, then the demo. Extend what exists.
 3. **Change a small piece**, in the order given in [how to change](10-how-to-change.md).
-4. **Test it** ([quality](06-quality-and-release.md)). For a page: signed in as the job that uses it, in English and French, wide and narrow.
-5. **Correct the pages that describe it** in the same pull request: the module page, and the workflow page when staff work differently.
-6. **Pull request and merge** the same day, when the checks on GitHub pass.
+4. **Test it** with `python tools/check.py` ([quality](06-quality-and-release.md)). For a page: signed in as the job that uses it, in English and French, wide and narrow.
+5. **Correct what describes it** in the same pull request: the feature in `registers/tracker.d/`, the module page, and the workflow page when staff work differently.
+6. **Pull request and merge** the same day, when the checks pass. The checks on GitHub do not run at present: run them [on your own computer](../quality/LOCAL_CI.md) and write the result in the pull request.
 7. **Demo, then live**, with a backup first ([operations](09-operations.md)). Check sign-in after each.
-8. **Update** the goal page and [not built, not proven](12-not-built-not-proven.md). Say what is proven and what is not.
+8. **Record the proof** in the tracker, run `python tools/tracker.py write`, and correct [not built, not proven](12-not-built-not-proven.md). Say what is proven and what is not.
 9. **Clean up:** no loose change, open pull request, temporary file or left-over image.
 
 ## Helpers (sub-agents)

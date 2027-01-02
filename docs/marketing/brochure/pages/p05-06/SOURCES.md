@@ -1,5 +1,7 @@
 # Pages 5 and 6: claims and sources (revision 2, readable type and clean colour)
 
+> **Before a reprint, check every claim again.** Written in December 2026. Some sources named here were removed since: the first specification (`docs/authority/`), `docs/program/STATUS.md`, `docs/certification/STANDARDS_MAP.md`, `docs/deployment-manager/USER_SPECIFICATION.md` and the old laboratory, theatre and blood bank workbenches. A count of screens from the first specification must not be used.
+
 Paths are relative to the repository root. The same sources appear as HTML comments next to each claim in both HTML files.
 
 ## Page 5: running the whole hospital

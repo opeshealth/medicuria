@@ -1,5 +1,7 @@
 # Pages 9 and 10: sources
 
+> **Before a reprint, check every claim again.** Written in December 2026. Some sources named here were removed since: the first specification (`docs/authority/`), `docs/program/STATUS.md`, `docs/certification/STANDARDS_MAP.md`, `docs/deployment-manager/USER_SPECIFICATION.md` and the old laboratory, theatre and blood bank workbenches. A count of screens from the first specification must not be used.
+
 Folder is still `p07-08`. The pages were renumbered: getting started is now folio 9, the back cover is folio 10. Files: `index.en.html`, `index.fr.html` (two pages each). Facts are also cited in HTML comments next to the text. Paths are relative to the repository root.
 
 ## Page 9: Getting started

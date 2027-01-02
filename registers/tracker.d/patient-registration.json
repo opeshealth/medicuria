@@ -1,0 +1,222 @@
+{
+ "title": "Patient registration",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "registration-new-patient",
+   "name": "Register a new patient",
+   "who": "Reception",
+   "accept": "Reception registers a new patient, with reason and consultation point, in one form and one save.",
+   "pages": [
+    "/workforce?desk=register",
+    "/workforce/patients/new",
+    "/workforce/patients/new-patient-registration"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionPages.tsx",
+    "apps/web/components/registry/RegistrationForm.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java"
+   ],
+   "tests": [
+    "tests/reception_one_press.test.mjs",
+    "tests/reception_new_hospital.test.mjs",
+    "tests/phone_fields_and_reception_grid.test.mjs",
+    "tests/reception_answer_lost.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientRegistryHttpPgIntegrationTest.java"
+   ],
+   "left": [
+    "Similar patients are looked for only when Save is pressed, not while the name is typed",
+    "No photo of the patient can be stored",
+    "An older version is still in the code: apps/web/components/registry/RegistrationForm.tsx (the other jobs still get it; reception uses ReceptionPages.tsx)"
+   ]
+  },
+  {
+   "id": "registration-find-patient",
+   "name": "Find a patient",
+   "who": "Reception and care staff",
+   "accept": "Staff find the right patient by name, number, telephone or old file number.",
+   "pages": [
+    "/workforce/patients",
+    "/workforce/patients/patient-search",
+    "/workforce/workspace/global-patient-search"
+   ],
+   "files": [
+    "apps/web/components/registry/PatientSearch.tsx",
+    "apps/web/components/app-shell/GlobalSearchModal.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientLookupIndexer.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientAttributeService.java"
+   ],
+   "tests": [
+    "tests/m01_patient_search_web.test.mjs",
+    "tests/patient_live_search.test.mjs",
+    "tests/patient_number_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientLookupIndexPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientNumberPgIntegrationTest.java"
+   ],
+   "left": [
+    "A search in another hospital is refused: the service answers that it is not built (IdentityExtensionStubHttpHandler.java)"
+   ]
+  },
+  {
+   "id": "registration-identity-profile",
+   "name": "Read and complete the identity page of a patient",
+   "who": "Reception, nurse",
+   "accept": "Staff open a patient and read or add telephone, address, next of kin and document.",
+   "pages": [
+    "/workforce/patients/patient-identity-profile"
+   ],
+   "files": [
+    "apps/web/components/registry/PatientIdentityPanel.tsx",
+    "apps/web/components/registry/PatientAttributes.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientAttributeService.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/IdentityExtensionStubHttpHandler.java"
+   ],
+   "tests": [
+    "tests/patient-search-and-identity-profile.test.mjs",
+    "tests/m01_attributes_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientAttributePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java"
+   ],
+   "left": [
+    "Legal guardianship cannot be recorded: the service answers that it is not built (a parent can be written as a contact)",
+    "The link to the national Health ID is not built"
+   ]
+  },
+  {
+   "id": "registration-correct-details",
+   "name": "Correct the details of a patient",
+   "who": "Reception, records",
+   "accept": "Staff correct a name, sex or birth date and the former value stays in the history.",
+   "pages": [
+    "/workforce/patients/demographic-correction"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java"
+   ],
+   "tests": [
+    "tests/reception_launch_round2.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "registration-identity-proof",
+   "name": "Check and issue proof of identity",
+   "who": "Reception",
+   "accept": "Staff record which document was seen and hand the patient a card that can be checked.",
+   "pages": [
+    "/workforce?desk=documents"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionOutputs.tsx",
+    "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+    "apps/web/components/registry/IdentityProofIssue.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityProofService.java"
+   ],
+   "tests": [
+    "tests/m01_identity_proof_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientReversalAndProofPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "registration-duplicates",
+   "name": "Settle a patient registered twice",
+   "who": "Records",
+   "accept": "Records staff compare two records, merge them with a second person, and can undo the merge.",
+   "pages": [
+    "/workforce/patients/duplicate-identity-review",
+    "/workforce/patients/merge-approval-and-lineage"
+   ],
+   "files": [
+    "apps/web/components/records/RecordsScreen.tsx",
+    "apps/web/components/registry/MergeGovernance.tsx",
+    "apps/web/components/registry/MergeReversal.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientMergeReversal.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientReversalAndProofPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java"
+   ],
+   "left": [
+    "An older version is still in the code: apps/web/components/registry/RegistryWorkbench.tsx (the earlier duplicate and merge pages, opened with ?view=detailed; RecordsScreen.tsx is in use)"
+   ]
+  },
+  {
+   "id": "registration-reception-home",
+   "name": "See the day at reception",
+   "who": "Reception",
+   "accept": "Reception sees who arrived, who waits and what to do next, from one home page.",
+   "pages": [
+    "/workforce/reception"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionDesk.tsx",
+    "apps/web/components/dashboards/office/ReceptionPages.tsx"
+   ],
+   "tests": [
+    "tests/reception_records_day_work.test.mjs",
+    "tests/reception_launch_test_fixes.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "registration-arrivals",
+   "name": "Record an arrival and send the patient on",
+   "who": "Reception",
+   "accept": "Reception records an arrival, chooses the consultation point and prints the ticket.",
+   "pages": [
+    "/workforce?desk=arrivals"
+   ],
+   "files": [
+    "apps/web/components/dashboards/office/ReceptionDesk.tsx",
+    "apps/web/components/check-in/CheckIn.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivals.java"
+   ],
+   "tests": [
+    "tests/consultation_check_in.test.mjs",
+    "tests/consultation_arrivals.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/triage/ReceptionQueueHttpPgIntegrationTest.java"
+   ],
+   "left": [
+    "Removing a ticket that was paid asks for a tick only: no refund request reaches the cashier by itself"
+   ]
+  },
+  {
+   "id": "registration-death-mark",
+   "name": "Mark a patient as deceased",
+   "who": "Records, doctor",
+   "accept": "After a death is recorded, every page says that the patient is deceased.",
+   "pages": [],
+   "files": [
+    "apps/web/components/registry/DeathMark.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientDeathMarks.java"
+   ],
+   "tests": [
+    "tests/patient_deceased_is_said.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "registration-old-classes",
+   "name": "Remove the registration code nobody uses",
+   "who": "Programmers",
+   "accept": "The registration package holds only code that runs.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAtomicAppend.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewAdmission.java"
+   ],
+   "tests": [],
+   "left": [
+    "54 older review classes in services/clinical-core/src/main/java/org/medicuria/registration are used by nothing that runs, among them ReviewAtomicAppend.java and RegistrationReviewAdmission.java"
+   ]
+  }
+ ]
+}

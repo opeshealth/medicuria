@@ -249,6 +249,41 @@ class History:
         work.close()
         (self.folder / "work.db").unlink()
 
+    def only_in_older_exports(self, lab, files):
+        """Reports that older exports still held and the newest one no longer has. Each is a record of its own, marked removed, never joined to a valid
+        request or report. A file holds one JSON list a line: table, id, row. The files are given oldest first; the latest state of a row counts."""
+        rows = {}
+        for file in files:
+            with open(file, encoding="utf-8") as f:
+                for table, key, row in map(json.loads, f):
+                    rows[table, str(key)] = row
+        n, spec = lab["lines"], dict(lab["result"], part="laboratory-older", table=lab["pairs"][0]["result"])
+        here = {str(x) for x, in self.db.execute('SELECT "%s" FROM "%s"' % (spec["id"], spec["table"]))}
+        lines = collections.defaultdict(list)
+        for (table, key), row in sorted(rows.items(), key=lambda x: (x[0][0], int(x[0][1]) if x[0][1].isdigit() else 0, x[0][1])):
+            if table == n["table"]:
+                lines[str(row[n["report"]])].append([text(row[c], 1000) for c in (n["test"], n["value"], n["reference"], n["remark"])])
+        report, of_lines = self.report[spec["table"] + " (only in older exports)"], self.report[n["table"] + " (only in older exports)"]
+        for (table, key), row in rows.items():
+            if table != spec["table"]:
+                continue
+            report["rows"] += 1
+            if key in here:
+                report["not written"]["is in the newest export"] += 1
+                continue
+            held = lines.pop(key, [])
+            of_lines["rows"] += len(held)
+            full = [v for v in held if v[1] or v[3]]
+            if self.write(spec, row, self.fields(spec, row), full, "REMOVED", ":older-export"):
+                report["written"] += 1
+                of_lines["written"] += len(full)
+                if len(held) > len(full):
+                    of_lines["not written"]["a line of the form without a result or a remark"] += len(held) - len(full)
+        left = sum(map(len, lines.values()))
+        of_lines["rows"] += left
+        if left:
+            of_lines["not written"]["its report is not among the missing ones"] += left
+
     def close(self):
         for part in list(self.held):
             self.flush(part)
@@ -262,13 +297,17 @@ class History:
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("source"), args.add_argument("plan"), args.add_argument("folder"), args.add_argument("--patients", type=int)
+    args.add_argument("--older", nargs="+", help="only the reports that these rows of older exports hold and the newest export does not")
     args = args.parse_args()
     plan = json.loads(pathlib.Path(args.plan).read_text("utf-8"))
     history = History(args.source, plan, pathlib.Path(args.folder), args.patients)
-    for spec in plan["records"]:
-        history.table(spec)
-    if plan.get("laboratory"):
-        history.laboratory(plan["laboratory"])
+    if args.older:
+        history.only_in_older_exports(plan["laboratory"], args.older)
+    else:
+        for spec in plan["records"]:
+            history.table(spec)
+        if plan.get("laboratory"):
+            history.laboratory(plan["laboratory"])
     history.close()
 
 

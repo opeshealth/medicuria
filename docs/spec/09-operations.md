@@ -23,7 +23,7 @@ For the hospital's IT person. **One installation serves one hospital, on its own
 
 **After the installation.** Enter the hospital's name and seal, departments, wards, beds, prices, tests, normal ranges and critical limits. Give each person a named account. Lock the accounts that came with the installation.
 
-**Release.** One version is one commit. GitHub builds it once and the server downloads it; a server can also build it itself, or receive it on a disk where there is no internet. First comes a rehearsal on a copy of the data (`--rehearse`) and a dry run (`--dry-run`), which change nothing. The script then works in this order:
+**Release.** One version is one commit. The server downloads the images that GitHub built, makes them itself from the same commit while the workflows on GitHub do not run, or receives them on a disk where there is no internet. First comes a rehearsal on a copy of the data (`--rehearse`) and a dry run (`--dry-run`), which change nothing. The script then works in this order:
 
 ```mermaid
 flowchart LR
@@ -39,7 +39,7 @@ flowchart LR
 | Where | Command |
 |---|---|
 | Demo, on the owner's computer, in Git Bash | `bash deploy/release/deploy.sh "$(git rev-parse HEAD)" --target demo` |
-| Live, on the server, in the release folder of that commit | `bash deploy/live/deploy-release.sh <full commit>`, first with `--rehearse`, then with `--dry-run` |
+| Live, on the server, in the release folder of that commit | `bash deploy/live/deploy-release.sh <full commit>`, first with `--rehearse`, then with `--dry-run`. Images made on the server: [release guide](../../deploy/release/README.md) |
 | Go back, demo | `bash deploy/release/rollback.sh --target demo` |
 | Go back, live | `bash deploy/live/rollback-release.sh <the commit that was deployed>` |
 
@@ -50,6 +50,31 @@ Choose a quiet hour for live. What the server must have ready is written at the 
 **Backup.** Every night, and before each release: all databases, the keys, the documents and the settings, encrypted. It is copied to a second place when one is set. A set is complete only when its `.sha256` file exists. **A set cannot be opened without the passphrase.** Two people keep it away from the server.
 
 **Restore.** One database: from the Backups screen; one person asks, another approves. It goes into a separate empty database, so the working one is not changed. The whole server: `restore-server.sh`, first with `--check`. Work done after the backup is entered again from paper.
+
+**Failures.** Every five minutes `error-watch.sh` reads what the services, the web server and the browsers wrote about failures. It keeps the kind, the place in the program, the version, the count and the time. **It never keeps the message of a failure, because that can hold patient data.** It runs beside the services, so it cannot slow the work of staff.
+
+| What goes wrong | Where the IT administrator sees it |
+|---|---|
+| A failure in a service, the web server or a page in the browser; a service that ended and came back; too little memory | Control panel, **Server and services**, "Failures in 24 hours" |
+| Ten failures within an hour (`errors_warn_per_hour`), or the watch itself has stopped | The same page, and a message |
+| A service does not answer, the disk or the memory is almost full, a backup failed or is late, a certificate ends | The same page or **Backups**, and a message |
+| Slow answers | In the list as `slow_answers` |
+| The whole server is off | **Nobody is told.** This needs a second machine |
+
+| Step, in `deploy/synthetic` on the server | Command |
+|---|---|
+| Switch on (a new hospital has it) | `MEDICURIA_BACKUP_HOST_DIR` must be in the settings file, then `MEDICURIA_HOSPITAL_ENV=<settings file> bash error-watch.sh --install` |
+| Look now | `MEDICURIA_HOSPITAL_ENV=<settings file> bash error-watch.sh` |
+| Switch off | the same with `--remove` |
+
+*Optional: search failures over 30 days.* GlitchTip is a small program that speaks the Sentry protocol (MIT licence). It runs inside the hospital and needs up to 768 MB of memory: **do not start it on a server with less than 2 GB free.**
+
+1. Put `MEDICURIA_ERRORS_DB_PASSWORD` and `MEDICURIA_ERRORS_SECRET_KEY`, each made with `openssl rand -hex 32`, in `/opt/medicuria/errors.env` (`chmod 600`).
+2. `docker compose --env-file /opt/medicuria/errors.env -f compose.errors.yaml up -d`
+3. From your computer: `ssh -L 8089:127.0.0.1:8089 <server>`, open `http://127.0.0.1:8089`, register the first person (after that nobody else can), make a project and copy its DSN.
+4. Add `MEDICURIA_ERROR_RECEIVER_DSN=<the DSN>` to the settings file, then `MEDICURIA_HOSPITAL_ENV=<settings file> bash error-watch.sh --test`.
+
+An address outside the hospital's own network is refused. Empty means off. To remove it: `docker compose -f compose.errors.yaml down`. The Sentry program library is not used: the services only write to their own log, so a receiver that is down can hold up nothing, and pages do not get heavier.
 
 **When the system is down.** Staff write on the paper sheets printed beforehand and enter them later: [offline work](../workflows/22-offline-and-phones.md).
 

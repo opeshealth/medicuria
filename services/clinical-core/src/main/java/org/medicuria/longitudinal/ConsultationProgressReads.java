@@ -32,8 +32,8 @@ final class ConsultationProgressReads {
  static String list(ConsultationSummaryHttpHandler.Connections connections,TrustedAccessContext a,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Instant now)throws SQLException{
   var visits=new ArrayList<Visit>();
   if(!a.permittedPatientIds().isEmpty())try(Connection c=connections.open(a)){
-   try(PreparedStatement p=c.prepareStatement(ConsultationWorkReads.OWN_OPEN_VISITS)){
-    p.setQueryTimeout(10);p.setObject(1,a.tenantId());p.setObject(2,a.facilityId());p.setObject(3,a.actorId());p.setArray(4,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));p.setInt(5,MAX_VISITS);
+   try(PreparedStatement p=c.prepareStatement(ConsultationWorkReads.ownOpenVisits(a.permittedPatientIds()))){
+    p.setQueryTimeout(10);p.setObject(1,a.tenantId());p.setObject(2,a.facilityId());p.setObject(3,a.actorId());p.setArray(4,org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()));p.setInt(5,MAX_VISITS);
     try(ResultSet r=p.executeQuery()){while(r.next())visits.add(new Visit(r.getObject(1,UUID.class),r.getObject(2,UUID.class)));}
    }
    c.rollback();

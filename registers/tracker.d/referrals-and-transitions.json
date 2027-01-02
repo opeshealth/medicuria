@@ -1,0 +1,128 @@
+{
+  "title": "Referrals and transitions",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "referrals-write",
+      "name": "Write a referral, print the letter and send it",
+      "who": "Doctor",
+      "accept": "A doctor writes a referral, chooses the hospital, and the letter prints with the reason and the treatment",
+      "pages": [
+        "/workforce/referrals/referral-preparation"
+      ],
+      "files": [
+        "apps/web/components/dashboards/doctor/pages/ReferralsPage.tsx",
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralRegisterStore.java"
+      ],
+      "tests": [
+        "tests/referral_receiving_hospitals.test.mjs",
+        "tests/referral_consent_choice.test.mjs",
+        "tests/doctor_referral_limits_are_settings.test.mjs",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralRegisterPgTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/referrals/ReferralWorkbench.tsx"
+      ]
+    },
+    {
+      "id": "referrals-list",
+      "name": "See all referrals and what waits for an answer",
+      "who": "Medical records officer",
+      "accept": "Every open referral stands in the list with its urgency and deadline",
+      "pages": [
+        "/workforce/referrals",
+        "/workforce/referral-team",
+        "/workforce/referrals/referral-worklist",
+        "/workforce/referrals/records/record"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/RegisterReminderRelay.java"
+      ],
+      "tests": [
+        "tests/m16_referrals_web.test.mjs",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralDetailWorklistIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "referrals-receive",
+      "name": "Answer a referral from another hospital",
+      "who": "Doctor",
+      "accept": "A received referral is accepted with the person, the place and the day, or refused with a reason",
+      "pages": [
+        "/workforce/referrals/referral-acceptance-review"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReceivedReferralsApi.java"
+      ],
+      "tests": [
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReceivedReferralsIntegrationTest.java",
+        "tests/insurance_referral_steps_offered.test.mjs"
+      ],
+      "left": [
+        "A referral that arrives on paper is typed in by hand: no other hospital is connected"
+      ]
+    },
+    {
+      "id": "referrals-handover",
+      "name": "Hand the patient over and ask for a vehicle",
+      "who": "Nurse",
+      "accept": "The transport desk sees the request when the patient leaves by ambulance",
+      "pages": [
+        "/workforce/referrals/transition-handover"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralRegisterStore.java"
+      ],
+      "tests": [
+        "tests/transport_insurance_referral_repairs.test.mjs",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralRegisterPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "referrals-close",
+      "name": "Write down the answer and close the referral",
+      "who": "Doctor",
+      "accept": "The answer of the other hospital is written down and the referral closes with it",
+      "pages": [
+        "/workforce/referrals/referral-follow-up-and-closure"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralRegisterStore.java"
+      ],
+      "tests": [
+        "tests/one_press_support_steps.test.mjs",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralRegisterPgTest.java",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "referrals-reports",
+      "name": "Print the referral register and count referrals",
+      "who": "Medical records officer",
+      "accept": "The referrals of one month are printed and counted",
+      "pages": [
+        "/workforce/referrals/desk/reports"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-referrals.ts",
+        "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStatistics.java"
+      ],
+      "tests": [
+        "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralStatisticsPgIntegrationTest.java",
+        "services/referrals-core/src/test/java/org/medicuria/referrals/StatisticsReportTest.java"
+      ],
+      "left": [
+        "A patient who arrives with a paper letter is counted only when somebody writes the arrival as a referral"
+      ]
+    }
+  ]
+}

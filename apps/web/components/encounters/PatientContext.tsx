@@ -58,7 +58,7 @@ function usePatientIdentity(patient:string):Who|"unread"|null{
  return who?.patient===patient?who:unread===patient&&patient?"unread":null;
 }
 
-export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disabled=false,visitRequired=true,autoSelectSingle=true,visitListKey="",onVisitsLoaded,details,lockVisit=true,compact=false,leading,children}:{
+export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disabled=false,visitRequired=true,autoSelectSingle=true,visitListKey="",onVisitsLoaded,details,lockVisit=true,compact=false,deceased:dead,leading,children}:{
  idPrefix:string;lang:Lang;patient:string;encounter:string;onChange:(next:PatientVisit)=>void;disabled?:boolean;
  /** Extra words for the banner, already worded for the reader (for example weight and priority on the prescription). */
  details?:string;
@@ -73,11 +73,15 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
  children?:ReactNode;
  /** true when the page shows the patient itself (the patient page's summary card): once a visit is open the banner shrinks to its buttons. */
  compact?:boolean;
+ /** For the compact row: the death mark, when the page has read it with the name. Left out, it is read here. */
+ deceased?:boolean;
  /** Placed before the buttons in the compact row, for example the way back to the queue. */
  leading?:ReactNode;
 }){
  const t=text[lang];
- const identity=usePatientIdentity(patient),who=identity==="unread"?null:identity,flag=usePatientSafetyFlag(uuid.test(patient)?patient:undefined,lang);
+ // The compact row names nobody: the page's own card reads the patient and the allergies and says them. Only the note of a death is read here.
+ const bare=compact&&uuid.test(encounter);
+ const identity=usePatientIdentity(bare?"":patient),who=identity==="unread"?null:identity,flag=usePatientSafetyFlag(!bare&&uuid.test(patient)?patient:undefined,lang);
  if(!uuid.test(patient))return <Panel title={t.choose} description={t.chooseHint}>
   <fieldset disabled={disabled} className="form-section"><legend className="visually-hidden">{t.choose}</legend>
    <PatientPicker id={idPrefix+"-patient"} lang={lang} value={patient} onChange={id=>onChange({patient:id,encounter:""})}/>
@@ -88,8 +92,8 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
  const changeVisit=!lockVisit&&visitRequired&&uuid.test(encounter)&&<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient,encounter:""})}><CalendarSearch className="icon-md" aria-hidden="true"/>{t.changeVisit}</button>;
  const change=<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient:"",encounter:""})}><UserRoundPen className="icon-md" aria-hidden="true"/>{t.change}</button>;
  // The page's own card names the patient, so the compact row adds no second banner (owner design 2026-12-12: no duplicates).
- const deceased=<DeceasedNote patient={patient} lang={lang} known={who?.deceased===true}/>;
- if(compact&&uuid.test(encounter))return <>{deceased}<div data-patient-context={idPrefix} data-compact style={{display:"flex",flexWrap:"wrap",gap:"var(--space-2)",alignItems:"center",justifyContent:"space-between"}}>
+ const deceased=<DeceasedNote patient={patient} lang={lang} known={bare?dead:who?.deceased===true}/>;
+ if(bare)return <>{deceased}<div data-patient-context={idPrefix} data-compact style={{display:"flex",flexWrap:"wrap",gap:"var(--space-2)",alignItems:"center",justifyContent:"space-between"}}>
   {leading}<span style={{display:"flex",flexWrap:"wrap",gap:"var(--space-2)"}}>{changeVisit}{change}</span>
  </div></>;
  return <div data-patient-context={idPrefix}>

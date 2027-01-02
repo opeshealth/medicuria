@@ -28,7 +28,7 @@ const measurement={id:observationId,code:"8310-5",value:"36.8",unit:"Cel",measur
 const lineageRow={...measurement,verifier:otherId,device:null};
 const audit={history:[{revision:2,operation:"encounter.open",at:"2026-11-05T14:00:00Z",digest:"b".repeat(64)}],nextRevision:null};
 const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true,parent:null}],nextId:null};
-const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement],nextCursor:null},note,lineage:{lineage:[lineageRow]}};
+const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement],nextCursor:null},note,lineage:{lineage:[lineageRow]},"observation-lists":{lists:[{code:"8310-5",observations:[measurement],nextCursor:null},{code:"BP:SYS",observations:[],nextCursor:null}]}};
 const json=(payload,status=200)=>new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store, private"}});
 function upstream({overrides={},onFetch=()=>{},failAt=null}={}){
  return async (url,init)=>{
@@ -37,7 +37,7 @@ function upstream({overrides={},onFetch=()=>{},failAt=null}={}){
   if(url.endsWith("/api/v1/patients/"+patient))return json({patientId:patient,identityStatus:"verified",revision:3});
   if(failAt==="clinical")return json({status:503,code:"not_integrated"},503);
   const tail=url.includes("/encounters/"+encounter+"/")?url.split("/encounters/"+encounter+"/")[1]:"";
-  const key=tail.startsWith("notes/")?"note":tail.includes("/lineage")?"lineage":tail.startsWith("observations?")?"observations":
+  const key=tail.startsWith("notes/")?"note":tail.includes("/lineage")?"lineage":tail.startsWith("observations?")?"observations":tail.startsWith("observation-lists?")?"observation-lists":
    tail.startsWith("audit?")?"audit":tail.startsWith("note-index")?"note-index":tail;
   return key in source?json(key in overrides?overrides[key]:source[key]):json({status:404,code:"not_found"},404);
  };
@@ -108,6 +108,17 @@ test("code-filtered observation timeline validates source and rejects corrupt sc
  assert.equal(wrongCode.status,503);
  const injection=await readLongitudinal(request("observations","?code=x&code=y"),patient,encounter,"observations",null,{env,fetcher:upstream()});
  assert.equal(injection.status,400);
+});
+test("several codes in one read: the codes are checked and sent on once, and an answer that is not exactly those codes is refused",async()=>{
+ const ask=(query,overrides,onFetch)=>readLongitudinal(request("observation-lists",query),patient,encounter,"observation-lists",null,{env,fetcher:upstream({overrides,onFetch})});
+ const seen=[],res=await ask("?codes=8310-5,BP:SYS&limit=100",{},u=>seen.push(u));
+ assert.equal(res.status,200);assert.deepEqual((await res.json()).data.lists,source["observation-lists"].lists);
+ assert.equal(seen.filter(u=>u.includes("/observation-lists?codes=8310-5,BP%3ASYS&limit=100")).length,1);
+ for(const bad of ["","?codes=","?codes=a,a","?codes=a,,b","?codes=a;drop","?codes=a&afterId="+otherId,"?codes="+Array.from({length:25},(_,i)=>"c"+i).join(",")])
+  assert.equal((await ask(bad,{})).status,400,bad);
+ const [first,second]=source["observation-lists"].lists;
+ for(const lists of [[first],[second,first],[first,{...second,code:"OTHER"}],[{...first,observations:[{...measurement,code:"OTHER"}]},second],[first,{code:second.code,observations:[]}]])
+  assert.equal((await ask("?codes=8310-5,BP:SYS",{"observation-lists":{lists}})).status,503);
 });
 test("observation cursor: afterId is validated, forwarded, and nextCursor must match the last row of a full page",async()=>{
  assert.equal(parseLongitudinalParams("observations",{code:"8310-5",afterId:otherId}).afterId,otherId);

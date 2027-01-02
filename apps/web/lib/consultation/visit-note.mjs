@@ -48,18 +48,21 @@ export function createVisitNote(io,{delay=2500,retry=15000}={}){
  const revisionIn=r=>r.status===200&&Number.isSafeInteger(r.body?.data?.revision)&&r.body.data.revision>=0?r.body.data.revision:null;
 
  /** A note and the visit's revision that belong together: the revision is read before and after, so old text is never paired with a newer one. */
- async function readNote(id){
+ async function readNote(id,first=null){
   let status=0;
   for(let i=0;i<3;i++){
-   const before=await io.read("summary"),a=revisionIn(before);
+   // `first`: this read of the visit was already on its way before the note was looked for; only a repeated round asks again.
+   const before=await(i===0&&first||io.read("summary")),a=revisionIn(before);
    if(a===null)return {status:before.status===200?0:before.status};
-   const n=id?await io.read("notes/"+id):null;
-   if(n&&n.status!==200)return {status:n.status};
+   // No note to compare with: one read of the visit gives the revision.
+   if(!id)return {status:200,revision:a,note:null};
+   const n=await io.read("notes/"+id);
+   if(n.status!==200)return {status:n.status};
    const after=await io.read("summary"),b=revisionIn(after);
    if(b===null)return {status:after.status===200?0:after.status};
    if(a!==b){status=409;continue;}
-   const d=n?.body?.data;
-   if(id&&(!d||d.id!==id||typeof d.status!=="string"))return {status:0};
+   const d=n.body?.data;
+   if((!d||d.id!==id||typeof d.status!=="string"))return {status:0};
    return {status:200,revision:b,note:id?{status:d.status,confidential:d.confidential===true,secondReview:d.secondReviewRequired===true,
     fields:{...empty(),title:String(d.title??""),...Object.fromEntries(SECTIONS.map(k=>[k,String(d.sections?.[k]??"")]))}}:null};
   }
@@ -80,9 +83,10 @@ export function createVisitNote(io,{delay=2500,retry=15000}={}){
  async function load(){
   if(loaded&&(isDirty()||s.phase==="conflict"))return true;
   if(!loaded)put({phase:"loading",refusal:null});
-  const found=await ownDraft();
+  // The visit's revision and the list of its notes are asked for together; the writing area opens when both are here.
+  const visit=io.read("summary"),found=await ownDraft();
   if(found.status!==200)return loaded?true:refuse(found.status);
-  const r=await readNote(found.id);
+  const r=await readNote(found.id,visit);
   if(r.status!==200)return loaded?true:refuse(r.status);
   // Typed while a re-read was on its way: the page's text stays, the next saving sorts it out.
   if(loaded&&isDirty())return true;

@@ -197,7 +197,7 @@ export function OpeningStockPage(){
    <div className={css.cardHead}><h2>{w.linesOf} {open.ref}</h2></div>
    {open.rows===null?<StateMessage kind="loading" lang={lang} message={w.reading}/>:
     <Table caption={w.linesOf+" "+open.ref} cols={w.lineCols} numeric={[0,9,10,11]} rows={open.rows.map(r=>({key:s(r.line),cells:[
-     s(r.line),<Pill key="p" tone={r.loadedBefore===true?"warn":s(r.action)==="CREATE_ITEM"?"info":"done"}>{r.loadedBefore===true?w.loadedMark:pick(ACTIONS[s(r.action)]??["",""],lang)}</Pill>,s(r.code),
+     s(r.line),<Pill key="p" tone={r.loadedBefore===true?"waiting":s(r.action)==="CREATE_ITEM"?"info":"done"}>{r.loadedBefore===true?w.loadedMark:pick(ACTIONS[s(r.action)]??["",""],lang)}</Pill>,s(r.code),
      <span key="n">{s(r.name)}{lang==="fr"&&s(r.nameFr)?<small className={own.sub}>{s(r.nameFr)}</small>:null}</span>,
      pick(CLASS_NAMES.get(s(r.category))??[s(r.category),s(r.category)],lang),s(r.unit),s(r.location),s(r.batch)||"—",r.expiryDate?day(s(r.expiryDate)):"—",
      n(r.quantity).toLocaleString(lang==="fr"?"fr-FR":"en-GB"),money(r.unitCostMinor,list.state==="ok"?list.value.items.find(i=>s(i.importId)===open.id)?.currency:null),

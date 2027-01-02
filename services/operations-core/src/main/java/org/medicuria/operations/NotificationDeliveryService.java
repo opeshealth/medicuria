@@ -720,12 +720,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(("role:"+MANAGEMENT).equals(l.recipientRef()))return;
   try{
    store.scoped(a,()->{
-    var rows=jdbc.queryForList("SELECT i.fields->>'title' AS title,n.template_ref FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
+    var rows=jdbc.queryForList("SELECT i.fields->>'title' AS title,i.fields->>'escalationRef' AS reference,n.template_ref FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
      "AND i.facility_id=n.facility_id AND i.id=n.item_id WHERE n.cell_id=? AND n.facility_id=? AND n.item_id=? AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' "+
      "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.workforce_grants g WHERE g.cell_id=i.cell_id AND g.facility_id=i.facility_id AND g.actor_id=i.created_by AND g.active "+
      "AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[])",a.cell(),a.facility(),l.itemId());
     if(rows.isEmpty())return Boolean.FALSE;
-    UUID command=UUID.nameUUIDFromBytes(("m37-management-copy|"+l.itemId()).getBytes(StandardCharsets.UTF_8));
+    // A reminder of the same observation alert is the same event: management is told of it once.
+    String event=(String)rows.getFirst().get("reference");
+    UUID command=UUID.nameUUIDFromBytes(("m37-management-copy|"+(event!=null&&event.startsWith(REPEATED)?event:l.itemId())).getBytes(StandardCharsets.UTF_8));
     Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
      Integer.class,a.cell(),a.facility(),a.actor(),command);
     if(seen!=null&&seen>0)return Boolean.FALSE;
@@ -853,7 +855,12 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   List<String> bodies=jdbc.queryForList("SELECT body FROM medicuria_operations.notification_templates "+
    "WHERE cell_id=? AND facility_id=? AND template_ref=? AND active ORDER BY (locale=?) DESC LIMIT 1",String.class,
    a.cell(),a.facility(),j.template(),j.locale()); // a text that exists in the other language only is still sent, never held back
-  if(bodies.isEmpty())return new Prepared(null,"template_missing");
+  // The inbox shows the message's own title and words, never the template. A missing text holds back what leaves the hospital, not a colleague's alert.
+  if(bodies.isEmpty()){
+   if(external)return new Prepared(null,"template_missing");
+   LOG.warn("m37.template_missing_internal item={} template={}",j.item(),j.template());
+   return new Prepared(INBOX_TEXT,null,escalation(a,j.item()));
+  }
   List<Map<String,Object>> f=jdbc.queryForList("SELECT fields->>'severity' AS severity,fields->>'dueAt' AS due "+
    "FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),j.item());
   Map<String,String> vars=new HashMap<>();
@@ -865,7 +872,24 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    if(f.getFirst().get("due")!=null)vars.put("dueAt",f.getFirst().get("due").toString());
   }
   try{return new Prepared(NotificationTemplates.render(bodies.getFirst(),vars,j.channel()),null,escalation(a,j.item()));}
-  catch(WorkflowViolation e){return new Prepared(null,e.getMessage());}
+  catch(WorkflowViolation e){return external?new Prepared(null,e.getMessage()):new Prepared(INBOX_TEXT,null,escalation(a,j.item()));}
+ }
+ private static final String INBOX_TEXT="Open Medicuria to read this message. / Ouvrez Medicuria pour lire ce message.";
+ /**
+  * Whether the message the caller sent with this command is in somebody's inbox. Taken by M37 is not the same: a message waits while nobody is in the
+  * role, and may be refused. A service asks this before it tells the sender "sent". Only the caller's own command; anything else is not found.
+  */
+ public Map<String,Object> reached(OperationWorkflow.Actor a,UUID command){
+  a.require("m37:create");
+  return store.scoped(a,()->{
+   var r=jdbc.queryForList("SELECT n.item_id,n.state,n.delivered_at FROM medicuria_operations.command_idempotency k JOIN medicuria_operations.notification_jobs n "+
+    "ON n.cell_id=k.cell_id AND n.facility_id=k.facility_id AND n.item_id=k.item_id WHERE k.cell_id=? AND k.facility_id=? AND k.actor_id=? AND k.command_id=?",
+    a.cell(),a.facility(),a.actor(),command);
+   if(r.isEmpty())throw new WorkflowViolation("not_found");
+   String state=String.valueOf(r.getFirst().get("state"));
+   return Map.of("itemId",r.getFirst().get("item_id"),"state",state,
+    "reached",r.getFirst().get("delivered_at")!=null||Set.of("DELIVERED","ESCALATED","ACKNOWLEDGED").contains(state));
+  });
  }
 
  // ---------------------------------------------------------------- role recipients (role:KEY)
@@ -1458,7 +1482,26 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
-  return store.scoped(a,()->inboxRows(a,before,beforeId,limit,itemId));
+  return store.scoped(a,()->itemId!=null?inboxRows(a,before,beforeId,limit,itemId):oncePerEvent(a,before,beforeId,limit));
+ }
+ /** The reference of an observation alert (m06:patient/encounter/observation). Each reminder of it is a new message with the same reference. */
+ private static final String REPEATED="m06:";
+ /**
+  * One page of the inbox in which an observation alert stands once per person: the newest message of it, whether or not that one was acknowledged. The
+  * older reminders keep their record. The page is filled up, so a short page still means the end of the list.
+  */
+ private List<Map<String,Object>> oncePerEvent(OperationWorkflow.Actor a,Instant before,UUID beforeId,int limit){
+  List<Map<String,Object>> out=new ArrayList<>();Set<String> seen=new HashSet<>();Instant at=before;UUID id=beforeId;
+  while(true){
+   var page=inboxRows(a,at,id,limit,null);
+   for(var row:page){
+    String event=(String)row.get("reference");
+    if(event!=null&&event.startsWith(REPEATED)&&!seen.add(row.get("sender_ref")+"|"+event))continue;
+    out.add(row);if(out.size()==limit)return out;
+   }
+   if(page.size()<limit)return out;
+   var last=page.getLast();at=((Timestamp)last.get("created_at")).toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);id=(UUID)last.get("item_id");
+  }
  }
  /**
   * The inbox read, inside the caller's scoped transaction. read_at is the caller's own read mark; it is deliberately not called "read", because a

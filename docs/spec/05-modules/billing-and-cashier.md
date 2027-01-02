@@ -47,6 +47,7 @@ Captures charges, issues invoices, takes payments at the cash desk, handles refu
 - **Counter sale of the pharmacy.** A customer who is not a patient buys medicines at the pharmacy. The pharmacy sends the sale, and its bill waits at the cashier like any other: same price list as the prescriptions, same payment, receipt, refund, shift, daily totals and ledger. The lists and papers show the customer's name, or "Counter sale / Vente au comptoir". It is never a patient's debt, and no insurer, credit or deposit can be put on it. An unpaid sale is cancelled by a picked job (`counter_sale_cancel_by`: whoever sells at the counter); `counter_sale_cancel_second_person`, off, makes it a request that another person decides; once money was taken it is a refund, and from the approval of a refund nothing may be handed over on it. The pharmacy reads a whole page of sales in one question. Discounts on it are off (`counter_sale_discounts_allowed`). The hospital can refuse counter sales (`counter_sales_accepted`, on).
 - A price change is decided by another person (`price_needs_second_person`, on). A refusal keeps its reason. An approved new price ends the old one on the same day, so no day is without a price.
 - The ledger gives SYSCOHADA statements.
+- What a patient paid in the hospital's former system (payments and deposits with lines, number, time, cashier, amount and discount) can be loaded once and is then read on the patient's record (Bills & payments) and on the account at the cashier (V1992). It needs the right that opens a bill, and each opening is recorded. It is history: it is in no account, total, debt or ledger. Written; the table and the loading were tried on a local database, the screens were not.
 - Printed here: invoice, payment receipt, refund slip, shift report, daily cashier report and the other billing papers. A receipt without an approved template prints and is marked "not official". Every other paper is refused until its template is approved.
 
 ## Before the first patient
@@ -212,7 +213,7 @@ How settings work: [configuration](../04-configuration.md).
 
 - Service: operations-core. Contracts: 3 files.
 <!-- BEGIN FROM MODULE-MAP -->
-- Tables (61, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
+- Tables (62, in the database of operations-core, schema `medicuria_operations`): `m19_*`.
 - Sends: own outbox with a relay (RelayService); no receiver is shipped.
 - Receives: clinical and pharmacy work to charge, read by ChargeCaptureWorker; specialty sessions from M17; insurer shares from M20.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).

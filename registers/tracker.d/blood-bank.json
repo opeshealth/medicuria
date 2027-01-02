@@ -1,0 +1,215 @@
+{
+  "title": "Blood bank",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "blood-bank-donor",
+      "name": "Register a donor and collect a bag",
+      "who": "Blood bank scientist",
+      "accept": "A donor outside the limits is refused and another gives a bag with its number",
+      "pages": [
+        "/workforce/blood-bank/donors-and-collection"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodDonorStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodDonorPgTest.java",
+        "tests/blood_drawn_create_forms.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "blood-bank-screen",
+      "name": "Take in a bag, test it and release it",
+      "who": "Blood bank scientist",
+      "accept": "A bag stays in quarantine until its tests are recorded and a second person releases it",
+      "pages": [
+        "/workforce/blood-bank/blood-unit-intake-and-screening"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodWorkflow.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/blood_register_steps.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)"
+      ]
+    },
+    {
+      "id": "blood-bank-stock",
+      "name": "See the bags in stock and when they expire",
+      "who": "Blood bank scientist",
+      "accept": "The stock shows each bag with group, place and expiry, and a bag can be put on hold",
+      "pages": [
+        "/workforce/blood-bank",
+        "/workforce/blood-bank-team",
+        "/workforce/blood-bank/blood-unit-inventory"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "apps/web/components/blood-bank/BloodDrawnPages.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/m15_blood_web.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)"
+      ]
+    },
+    {
+      "id": "blood-bank-request",
+      "name": "Ask for blood and answer the request",
+      "who": "Doctor and blood bank scientist",
+      "accept": "The blood bank sees the right patient, product and number of bags, and answers",
+      "pages": [
+        "/workforce/blood-bank/blood-requests"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodRequestStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodRequestPgTest.java",
+        "tests/blood_drawn_create_forms.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "blood-bank-cross-match",
+      "name": "Record the group and the cross-match, and reserve a bag",
+      "who": "Blood bank scientist",
+      "accept": "A second person validates, the one who recorded is refused, and only a matching bag is reserved",
+      "pages": [
+        "/workforce/blood-bank/compatibility-and-reservation"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/blood_second_check.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)",
+        "A blood sample older than its days is only warned about, unless the hospital chooses to refuse it"
+      ]
+    },
+    {
+      "id": "blood-bank-issue",
+      "name": "Issue a bag and take it back",
+      "who": "Blood bank scientist",
+      "accept": "A bag for an unpaid outpatient is not issued, a bag for an emergency is, and a returned bag is reviewed",
+      "pages": [
+        "/workforce/blood-bank/blood-unit-issue-and-return"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "apps/web/components/blood-bank/EmergencyReleases.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/one_press_lab_imaging_blood.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)"
+      ]
+    },
+    {
+      "id": "blood-bank-bedside",
+      "name": "Check the bag at the bed with a witness",
+      "who": "Two nurses",
+      "accept": "A bag that does not match the wristband cannot be started",
+      "pages": [
+        "/workforce/blood-bank/bedside-transfusion-verification"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "apps/web/components/nursing/NurseTransfusion.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/blood_bedside_and_retries.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)"
+      ]
+    },
+    {
+      "id": "blood-bank-transfusion",
+      "name": "Follow the transfusion and report a reaction",
+      "who": "Nurse and doctor",
+      "accept": "A reaction stops the transfusion, and the doctor and the blood bank see it",
+      "pages": [
+        "/workforce/blood-bank/transfusion-monitoring-and-reaction",
+        "/workforce/blood-bank/transfusion-reactions"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "apps/web/components/nursing/NurseTransfusion.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodApiPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/blood_second_check.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/blood-bank/BloodBankWorkbench.tsx (the earlier working screen, opened with ?classic=1)"
+      ]
+    },
+    {
+      "id": "blood-bank-discard",
+      "name": "Discard a bag and keep the register",
+      "who": "Blood bank scientist",
+      "accept": "A discarded bag leaves the stock and stands in the register with its reason",
+      "pages": [
+        "/workforce/blood-bank/discard-register"
+      ],
+      "files": [
+        "apps/web/components/drawn-support/register/connect-blood.ts",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodWorkflow.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/blood/BloodWorkflowTest.java",
+        "tests/blood_register_steps.test.mjs"
+      ],
+      "left": [
+        "Discarding a bag asks for a reason but for no witness"
+      ]
+    },
+    {
+      "id": "blood-bank-rules",
+      "name": "Set the rules for tests, matching and storage",
+      "who": "Head of the blood bank",
+      "accept": "The rules are proposed by one person, approved by another and used for the next bag",
+      "pages": [],
+      "files": [
+        "apps/web/components/blood-bank/BloodPolicySettings.tsx",
+        "apps/web/components/blood-bank/BloodFirstSetup.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodApi.java"
+      ],
+      "tests": [
+        "tests/blood_first_rules.test.mjs",
+        "tests/theatre_blood_open_on_new_hospital.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

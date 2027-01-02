@@ -35,7 +35,7 @@ Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](..
 Limits you should know:
 
 - The journey of point 4 records in the browser, from the web application's routes. A line counts for the contract only when the web route hands the service's answer through unchanged. It does not cover every operation, and it cannot see the service's response headers. [SANDBOX.md](SANDBOX.md) gives the details.
-- This page reports no result of a run of that journey. On 12 December 2026 its workflow was on the branch of this work and not yet on the main branch. Read the workflow's runs on GitHub for results.
+- This page reports no result of a run of that journey. Run it on your own computer: [SANDBOX.md](SANDBOX.md).
 - Today the only caller of the service is the Medicuria web application's own server. No outside client has called these operations. [SANDBOX.md](SANDBOX.md) explains why.
 - A passing test is engineering evidence. It is not clinical acceptance and it is not approval for use in a hospital.
 
@@ -81,7 +81,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m04-bed-occupancy-v1.json`](../../contracts/openapi/medicuria-m04-bed-occupancy-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m04-encounter-worklist-v1.json`](../../contracts/openapi/medicuria-m04-encounter-worklist-v1.json) | 3.1.0 | 1.2.0 |
 | [`medicuria-m04-transfer-details-v1.json`](../../contracts/openapi/medicuria-m04-transfer-details-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.1.0 | 0.62.0 |
+| [`medicuria-m040506-restricted-v1.json`](../../contracts/openapi/medicuria-m040506-restricted-v1.json) | 3.1.0 | 0.63.0 |
 | [`medicuria-m05-attachments-authority-v1.json`](../../contracts/openapi/medicuria-m05-attachments-authority-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m05-consultation-summary-v1.json`](../../contracts/openapi/medicuria-m05-consultation-summary-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-m05-diagnoses-v1.json`](../../contracts/openapi/medicuria-m05-diagnoses-v1.json) | 3.1.0 | 1.0.0 |

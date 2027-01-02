@@ -19,7 +19,7 @@ final class ConsultationHistoryReads {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
  private static final Pattern QUERY=Pattern.compile("^page=(0|[1-9][0-9]{0,3})&size=([1-9][0-9]?|100)(?:&patients=("+U+"(?:,"+U+"){0,"+(MAX_PATIENTS-1)+"}))?$");
  /** The caller's signed visits; a note later marked as entered in error is not a consultation. Binds: tenant, facility, signer, patients. */
- private static final String MINE="FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND status IS DISTINCT FROM 'ENTERED_IN_ERROR' AND patient_id=ANY(?)";
+ private static String mine(Set<UUID> patients){return "FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND status IS DISTINCT FROM 'ENTERED_IN_ERROR' AND "+org.medicuria.registration.api.PatientScopeSql.permitted("note_signature_worklist_index.patient_id",patients);}
 
  /** What was asked: the page, its size and, when a name was searched, the patients it matched (null: every patient). */
  record Request(int page,int size,Set<UUID> patients){}
@@ -36,16 +36,16 @@ final class ConsultationHistoryReads {
  private record Row(UUID patient,long count,java.time.Instant last,UUID encounter){}
  /** One page as JSON, latest consultation first; the total is the number of patients, so the page can always say how many there are. */
  static String page(Connection c,TrustedAccessContext a,Request q)throws SQLException{
-  Set<UUID> scope=new LinkedHashSet<>(a.permittedPatientIds());
-  if(q.patients()!=null)scope.retainAll(q.patients());
-  Array patients=c.createArrayOf("uuid",scope.toArray());
+  Set<UUID> scope=a.permittedPatientIds();
+  if(q.patients()!=null){scope=new LinkedHashSet<>(q.patients());scope.retainAll(a.permittedPatientIds());}
+  Array patients=org.medicuria.registration.api.PatientScopeSql.listed(c,scope);
   long total;
-  try(PreparedStatement p=c.prepareStatement("SELECT count(DISTINCT patient_id) "+MINE)){
+  try(PreparedStatement p=c.prepareStatement("SELECT count(DISTINCT patient_id) "+mine(scope))){
    bind(p,a,patients);
    try(ResultSet r=p.executeQuery()){r.next();total=r.getLong(1);}
   }
   var rows=new ArrayList<Row>();
-  try(PreparedStatement p=c.prepareStatement("WITH mine AS (SELECT patient_id,encounter_id,max(signed_at) AS signed_at "+MINE+" GROUP BY patient_id,encounter_id) "
+  try(PreparedStatement p=c.prepareStatement("WITH mine AS (SELECT patient_id,encounter_id,max(signed_at) AS signed_at "+mine(scope)+" GROUP BY patient_id,encounter_id) "
     +"SELECT patient_id,count(*),max(signed_at),(array_agg(encounter_id ORDER BY signed_at DESC,encounter_id))[1] FROM mine GROUP BY patient_id ORDER BY max(signed_at) DESC,patient_id LIMIT ? OFFSET ?")){
    bind(p,a,patients);p.setInt(5,q.size());p.setLong(6,(long)q.page()*q.size());
    try(ResultSet r=p.executeQuery()){while(r.next())rows.add(new Row(r.getObject(1,UUID.class),r.getLong(2),r.getTimestamp(3).toInstant(),r.getObject(4,UUID.class)));}

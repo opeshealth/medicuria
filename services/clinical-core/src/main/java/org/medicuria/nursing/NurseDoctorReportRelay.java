@@ -18,7 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
  * The message carries a fixed bilingual title and sentence, never a name or a clinical word: the doctor's page reads the report itself, where
  * the permissions apply. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message.
  * raisedBy names who called: M37 never gives them their own call, and tells them when nobody received or answered it.
- * Whatever goes wrong, the event is tried again and never dead-lettered; until M37 has it, the report says it was not delivered and the nurse is told to call.
+ * Whatever goes wrong, the event is tried again and never dead-lettered; until its message is in somebody's inbox, the report says it was not delivered and the nurse is told to call.
  */
 public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one CriticalAlertRelay uses). */
@@ -87,7 +87,9 @@ public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Si
    if(reply.status()==409&&answer.get("error") instanceof String held&&Set.of("idempotency_result_superseded","idempotency_collision").contains(held))id=null;
    else if(reply.status()==201&&"M37".equals(answer.get("module"))&&"MESSAGE".equals(answer.get("recordType"))&&e.facilityId().toString().equals(answer.get("facility")))id=UUID.fromString((String)answer.get("id"));
    else throw new IllegalStateException("M37 answer");
-   reports.delivered(sender,e.aggregateId(),e.eventId(),id,clock.instant());
+   var there=M37Reach.of(writer,sender,e.eventId());
+   if(!there.reached())throw new ClinicalOutboxDispatcher.Unavailable("REPORT_NOT_REACHED",M37Reach.askAgain(e.attempt()));
+   reports.delivered(sender,e.aggregateId(),e.eventId(),id==null?there.message():id,clock.instant());
   }catch(RuntimeException x){
    LOG.log(System.Logger.Level.ERROR,"M10 report to the doctor not handed over (event "+e.eventId()+", attempt "+e.attempt()+"); it is tried again");
    throw new ClinicalOutboxDispatcher.Unavailable("REPORT_NOT_DELIVERED");

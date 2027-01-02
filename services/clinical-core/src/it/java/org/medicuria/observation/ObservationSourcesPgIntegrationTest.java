@@ -53,7 +53,7 @@ final class ObservationSourcesPgIntegrationTest {
 
  /** M30, M36 and M37 in memory. */
  private final class Peers implements ServiceReader {
-  boolean contentDown,devicesDown,alertsDown,loseAnswer;
+  boolean contentDown,devicesDown,alertsDown,loseAnswer,nobodyThere;
   String packageStatus="APPROVED",hash,deviceState="ACTIVE",modelDecision="APPROVED",mappingDecision="APPROVED",associationState="ACTIVE",mappedUnit=UNIT,ends;
   boolean selfMapped,selfVerified,twoOpen;UUID associated=patient;Instant starts=Instant.now().minusSeconds(3600);
   final UUID device=UUID.randomUUID(),model=UUID.randomUUID(),pack=UUID.randomUUID(),author=UUID.randomUUID(),clinical=UUID.randomUUID(),policy=UUID.randomUUID();
@@ -73,6 +73,11 @@ final class ObservationSourcesPgIntegrationTest {
   private String approval(String role,UUID who){return "{\"role\":"+q(role)+",\"decision\":\"APPROVE\",\"reviewerId\":"+q(who)+",\"expiresAt\":"+q(Instant.now().plusSeconds(3600))+",\"revokedAt\":null}";}
   @Override public Optional<Object> get(TrustedAccessContext a,String path){
    unlocked(a);
+   if(path.startsWith("/api/v1/operations/connectors/M37/reached/")){
+    if(alertsDown)throw new SafetyRefused("unavailable");
+    String command=path.substring(path.lastIndexOf('/')+1);
+    return messages.containsKey(command)?Optional.of(json("{\"itemId\":"+q(UUID.nameUUIDFromBytes(command.getBytes(StandardCharsets.UTF_8)))+",\"state\":"+q(nobodyThere?"QUEUED":"DELIVERED")+",\"reached\":"+!nobodyThere+"}")):Optional.empty();
+   }
    if(path.startsWith("/api/v1/content/")?contentDown:devicesDown)throw new SafetyRefused("unavailable");
    try{
     if(path.equals("/api/v1/content/activations/active"))
@@ -268,6 +273,17 @@ final class ObservationSourcesPgIntegrationTest {
   // a correction that is itself critical raises its own alert and keeps the first one
   invalidated(named);UUID fixed=UUID.randomUUID();send(nurse,"observation.capture_correction",with(capture(fixed,CODE,UNIT,"103",now().minusSeconds(5)),"priorId",named.toString()));
   assertNotEquals(alert(named).alertId(),alert(fixed).alertId());
+ }
+
+ @Test void anAlertThatM37HoldsIsNotReportedAsArrivedAndGoesToTheOnDutyTeam()throws Exception{
+  limit(CODE);send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
+  var relay=relay();peers.nobodyThere=true;UUID id=captured("101");
+  for(int i=0;i<12;i++)round(relay);
+  var a=alert(id);assertEquals("PENDING",a.handoff(),"taken by M37, in nobody's inbox");
+  assertEquals("ON_DUTY_TEAM",a.route(),"it did not reach the responsible doctor, so the team is called");
+  assertEquals(2,peers.messages.size(),"one message for the doctor and one for the team, however often the relay asks");
+  peers.nobodyThere=false;round(relay);round(relay);
+  assertEquals("ACCEPTED",alert(id).handoff());assertEquals(2,peers.messages.size());
  }
 
  @Test void theFacilitySettingsApplyAtOnceAndAnOpenAlertIsSentAgain()throws Exception{

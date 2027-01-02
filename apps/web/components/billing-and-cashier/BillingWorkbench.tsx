@@ -107,7 +107,9 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
 
  const refreshQueue=useCallback(()=>setQueueTick(n=>n+1),[]);
  // A slow answer is waited for: starting again every 4 seconds would stop each one before it arrives.
- useAutoRefresh(()=>{if(!queueBusy.current)refreshQueue();},atDesk,4000);
+ // Every 4 seconds only the short mark of the bills is asked; the rows are read again when it is another one.
+ const watch=useMemo(()=>watchList(()=>call<{mark?:string}>("GET","worklists/unpaid/mark"),()=>queueBusy.current),[]);watchRef.current=watch;
+ useAutoRefresh(()=>watch.look(refreshQueue),atDesk,4000);
  useEffect(()=>{
   return onQueueChanged(()=>refreshQueue());
  },[refreshQueue]);

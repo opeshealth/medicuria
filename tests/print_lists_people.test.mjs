@@ -86,8 +86,8 @@ test("duty roster of a month: one letter a day, legend with the times, leave, va
 test("duty roster of a week: words and hours, also without the staff list",()=>{
  const days=weekOf("2026-12-03");assert.deepEqual([days[0],days[6]],["2026-11-30","2026-12-06"]);
  const s=rosterSheet(en,{days,view:"week",templates,staff:null,leave:null,departmentChosen:"Nursing",rosters:[roster(61,"PUBLISHED","2026-11-30","2026-12-06",[shift(72,"NIGHT",id(1),"2026-12-02",{overtime:true}),shift(73,"DAY",null,"2026-12-03")])]});
- clean(s);assert.equal(s.cols.length,9);const [zang,open]=lines(s);assert.deepEqual(zang.slice(0,2),["Zang","N1"]);assert.equal(zang[4],"NIGHT (overtime)");assert.equal(zang[5],"Off");assert.equal(open[0],"Nobody yet");assert.equal(open[5],"Day");assert.equal(open[4],"–");
- const key=s.legend.map(x=>x.text);assert.ok(key.includes("NIGHT 19:00–07:00"));assert.ok(key.includes("Off = no shift planned that day"));
+ clean(s);assert.equal(s.cols.length,9);const [zang,open]=lines(s);assert.deepEqual(zang.slice(0,2),["Zang","N1"]);assert.equal(zang[4],"NIGHT (overtime)");assert.equal(zang[5],"–","leave was not read, so nobody is called off");assert.equal(open[0],"Nobody yet");assert.equal(open[5],"Day");assert.equal(open[4],"–");
+ const key=s.legend.map(x=>x.text);assert.ok(key.includes("NIGHT 19:00–07:00"));
  assert.equal(s.alerts.length,2);
  const odd=rosterSheet(en,{days,view:"week",templates,staff,leave:[],departmentChosen:"Nursing",rosters:[roster(61,"PUBLISHED","2026-11-30","2026-12-06",[shift(72,"DAY",id(1),"2026-12-02",{endsAt:"2026-12-02T12:00:00Z"})])]});
  assert.equal(lines(odd).find(r=>r[0]==="Zang Paul")[4],"Day 07:00–13:00","other times than usual stand in the box");assert.equal(lines(odd).find(r=>r[0]==="Fon Grace")[4],"–","nobody is called off who has no shift on the roster");
@@ -143,4 +143,11 @@ test("training: sessions and mandatory courses, never the cost",()=>{
  const t=(n,kind,status,fields)=>({id:id(n),kind,staffId:id(1),status,fields,staffNumber:"N1",givenName:"Paul",familyName:"Zang",departmentCode:"NUR"});
  const s=trainingSheet(fr,{training:[t(91,"training","DONE",{course:"Wound care",kind:"CPD",date:"2026-05-01",cost:"75000"}),t(92,"mandatory","DUE",{course:"FIRE",due:"2027-01-01"})],staff,departments});clean(s);
  assert.deepEqual(lines(s),[["Zang Paul","MED-1","Soins infirmiers","Wound care","Continue","01/05/2026","–","–","Effectuée"],["Zang Paul","MED-1","Soins infirmiers","Sécurité incendie","Obligatoire","01/01/2027","–","–","À faire"]]);assert.doesNotMatch(JSON.stringify(s),/75000/);
+});
+test("roster: nobody is called off when leave could not be read or when they work in another department",()=>{
+ const days=weekOf("2026-12-02"),ward=roster(61,"PUBLISHED","2026-11-30","2026-12-06",[shift(72,"DAY",id(1),"2026-12-02")]);
+ const other={...roster(64,"PUBLISHED","2026-11-30","2026-12-06",[shift(79,"DAY",id(1),"2026-12-03")]),departmentCode:"LAB",departmentName:"Laboratory"};
+ const sheet=(leave,rosters)=>rosterSheet(en,{days,view:"week",templates,staff:null,leave,departmentChosen:"",rosters}),row=(leave,rosters)=>lines(sheet(leave,rosters))[0];
+ assert.ok(sheet([],[ward]).legend.some(x=>x.text==="Off = no shift planned that day"));
+ assert.equal(row([],[ward])[5],"Off");assert.notEqual(row(null,[ward])[5],"Off","leave was not read");assert.notEqual(row([],[ward,other])[5],"Off","works in the laboratory that day");
 });

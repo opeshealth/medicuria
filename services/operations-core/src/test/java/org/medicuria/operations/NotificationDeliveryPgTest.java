@@ -690,7 +690,7 @@ final class NotificationDeliveryPgTest {
   var worker=new NotificationDispatchWorker(rig.svc,runtime(),10000);
   assertTrue(worker.runOnce()>=2);
   assertEquals("DELIVERED",state(one));assertEquals("DELIVERED",state(two));
-  assertNotEquals("DELIVERED",state(noTemplate),"a message without an active template is refused exactly as the dispatch button refuses it");
+  assertEquals("DELIVERED",state(noTemplate),"the inbox shows the message itself: a missing template never stops an internal message");
   assertTrue(admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND actor_id=?",Integer.class,one,NotificationDispatchWorker.DISPATCH_PRINCIPAL)>0,"the delivery is recorded under the worker");
   assertEquals(0,worker.runOnce(),"nothing is delivered twice");
  }

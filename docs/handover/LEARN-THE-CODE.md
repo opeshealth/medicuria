@@ -18,7 +18,7 @@ Words you do not know are in the [glossary](../spec/11-glossary.md). Nothing her
 | `deploy/` | Installation, release, backup. `deploy/synthetic` is an old name: real installations use its files too |
 | `tests/`, `tools/` | Web and contract tests; scripts that check or generate files |
 | `docs/` | Documentation. Start at [docs/README.md](../README.md). The approved drawings are in `docs/drawings` |
-| `.github/workflows` | The automatic checks |
+| `.github/workflows` | The automatic checks. They do not run on GitHub at present: [run them here](../quality/LOCAL_CI.md) |
 
 The services you meet first:
 
@@ -157,6 +157,7 @@ Examples for the laboratory. Run them from the top folder.
 | Contract against the code | `python -m unittest tests.test_m11_laboratory_contract` | Python |
 | TypeScript | `npm run lint` | `npm ci` first |
 | Java | in `services/clinical-core`: `mvn -B -ntp test -Dtest='Lab*'` | Java 25 and Maven |
+| Everything that your change needs | `python tools/check.py` | Docker for Java |
 | The whole check | `python tools/local_ci.py --only m11-laboratory-gated-ci` | Docker; one run at a time |
 
 - Java tests that use the database are **skipped** without PostgreSQL and the values in `.github/workflows/m11-laboratory-gated-ci.yml`.
@@ -179,7 +180,7 @@ Practise with one sentence: `Every list prints on the hospital's letterhead` in 
 5. If the page needs a new address of a service, change the contract, the service and the web gate too.
 6. Run the tests of that part and `npm run lint`.
 7. Look at it signed in, on a computer and at phone width, in both languages. Save, reload, and try with a job that must be refused.
-8. Correct the module's page in `docs/spec/05-modules` (stage, next step, gaps, settings), then commit, open a pull request and wait for green checks.
+8. Correct the module's page in `docs/spec/05-modules` (gaps, settings) and its feature in `registers/tracker.d`. Run `python tools/check.py`, then commit and open a pull request.
 
 A failed read must say that it failed. It must never look like an empty list or a zero.
 
@@ -191,7 +192,6 @@ Principle: back up, rehearse on a copy, change one group of services after anoth
 |---|---|
 | How the release script works, and going back | [deploy/release/README.md](../../deploy/release/README.md) |
 | Release and deploy, step by step | [RELEASE-AND-DEPLOY.md](../operations/RELEASE-AND-DEPLOY.md) |
-| The last release plan, with its order and reasons | [RELEASE-2026-12-23.md](../deployment-manager/operations/RELEASE-2026-12-23.md) |
 | Daily running and failures | [RUNBOOK.md](../deployment-manager/operations/RUNBOOK.md) |
 | A new hospital | [INSTALL-HOSPITAL.md](../deployment-manager/operations/INSTALL-HOSPITAL.md) |
 | Backup and restore in hospital words | [backup, release and going back](../workflows/24-backup-release-and-going-back.md) |
@@ -230,7 +230,7 @@ About half of each day is reading, half is trying. Use only an installation for 
 | 7 | [Configuration](../spec/04-configuration.md), section 4 | Follow one setting from register to page | Say where its default, value and check are |
 | 8 | [Quality and release](../spec/06-quality-and-release.md), section 7 here | Run the laboratory tests. Break a rule on your branch, see a test fail, put it back | Tell failed, skipped and passed apart |
 | 9 | [Interface](../spec/03-ui.md), section 8 | Change the practice sentence in both languages, up to a pull request | Make a small change alone |
-| 10 | [Operations](../spec/09-operations.md), section 9 | Read the last release plan. Say aloud what each step protects | Explain going back, and what it does not return |
+| 10 | [Operations](../spec/09-operations.md), section 9 | Read how the [release script](../../deploy/release/README.md) works. Say aloud what each step protects | Explain going back, and what it does not return |
 
 With days left over: read a second module from [the module table](../spec/05-modules/README.md) in the same way. Pharmacy is a good choice, because it
 has its own service. Rehearse a restore on a copy with the person who holds the server; never try it first on a working hospital.
@@ -247,7 +247,7 @@ Answers: sections 2, 3, 5, 10 and 9.
 
 ## 12. Before you change real things
 
-- Read [the goal](../GOAL-2026-12-30.md), [what is not built and not proven](../spec/12-not-built-not-proven.md) and the [testing guide](TESTING-GUIDE-2026-12-26.md).
+- Read [the goal](../GOAL.md), [what is not built and not proven](../spec/12-not-built-not-proven.md) and the [testing guide](TESTING-GUIDE.md).
 - The repository is public. No passwords, keys, server addresses, patient data or staff names in code, commits or reports.
 - Modules behind Issue #71 stay behind their two installation values. Never invent an authorisation reference.
 - Money, messages to outside people and deleting hospital data need the clear yes of the person responsible.

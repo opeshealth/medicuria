@@ -58,6 +58,15 @@ final class ObservationSourcesTest {
   for(String t:List.of("observation.alert.acknowledged","observation.alert.action_recorded"))assertTrue(CriticalAlertRelay.request(event(t,id,null),FacilitySafetySettings.DEFAULTS).isEmpty());
   assertThrows(IllegalStateException.class,()->CriticalAlertRelay.request(event("observation.alert.other",id,null),FacilitySafetySettings.DEFAULTS));
  }
+ @Test void takenByM37IsNotReached(){
+  UUID command=UUID.randomUUID();var sender=new org.medicuria.security.TrustedAccessContext(TENANT,FACILITY,UUID.randomUUID(),Set.of(),Set.of());
+  var answer=new HashMap<String,Object>(Map.of("itemId",fixed(7).toString(),"state","QUEUED","reached",false));
+  org.medicuria.safety.ServiceReader m37=(a,path)->path.equals("/api/v1/operations/connectors/M37/reached/"+command)?Optional.of(answer):Optional.empty();
+  assertFalse(org.medicuria.safety.M37Reach.of(m37,sender,command).reached());
+  answer.put("state","DELIVERED");answer.put("reached",true);
+  assertEquals(new org.medicuria.safety.M37Reach(fixed(7),true),org.medicuria.safety.M37Reach.of(m37,sender,command));
+  assertFalse(org.medicuria.safety.M37Reach.of(m37,sender,UUID.randomUUID()).reached(),"a message M37 does not know reached nobody");
+ }
  @Test void theRelayStartsOnlyWithCompleteSettings(){
   var warnings=new ArrayList<String>();
   assertNull(CriticalAlertRelay.configured(Map.of(),()->null,a->null,CELL,TENANT,Clock.systemUTC(),warnings));

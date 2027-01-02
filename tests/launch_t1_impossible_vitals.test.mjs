@@ -39,7 +39,7 @@ test("the nurse is told in both languages, before the confirmation is asked",()=
  assert.ok(refuse>0&&refuse<ask);
 });
 test("the service refuses the same figures as the web",()=>{
- const java=read("services/clinical-core/src/main/java/org/medicuria/triage/TriageVitalLimits.java");
+ const java=read("services/clinical-core/src/main/java/org/medicuria/observation/api/PossibleVitals.java");
  const code={temperature:"BODY_TEMPERATURE",systolic:"BP_SYSTOLIC",diastolic:"BP_DIASTOLIC",heartRate:"HEART_RATE",respRate:"RESPIRATORY_RATE"};
  for(const [key,c] of Object.entries(code))assert.ok(java.includes(`"${c}",of("${POSSIBLE[key].min}","${POSSIBLE[key].max}")`),c);
  assert.ok(java.includes(`SATURATION=of("${POSSIBLE.spo2.min}","${POSSIBLE.spo2.max}")`));

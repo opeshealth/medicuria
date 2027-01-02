@@ -122,6 +122,7 @@ if [ "$windows" = 1 ]; then echo "Windows: the backup runs from your own daily t
 else
   bash ./backup-schedule.sh --install || { echo "STOPPED: the nightly backup is not scheduled."; exit 1; }
   bash ./restart-unhealthy.sh --install || echo "WARNING: a service that hangs is not restarted by itself. Run: bash restart-unhealthy.sh --install"
+  bash ./error-watch.sh --install || echo "WARNING: failures of the services are not shown to the administrator. Run: bash error-watch.sh --install"
 fi
 echo "== 4/6 who receives urgent alerts, and the texts of the messages"
 bash ./set-urgent-alert-receivers.sh --apply || { echo "STOPPED: urgent alerts have no receivers. Repair the reason above and run: bash set-urgent-alert-receivers.sh --apply && bash check-links.sh"; exit 1; }

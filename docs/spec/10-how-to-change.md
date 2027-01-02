@@ -6,7 +6,7 @@ For developers. Rules: [AGENTS.md](../../AGENTS.md). First tour of the code: [LE
 
 1. Look whether it exists. Search the words on the screen, the table and the contract. Extend; do not build twice.
 2. Order of work: **contract, migration, service, web proxy, screen, tests, module page.**
-3. Every change to what a module does also corrects its page in `docs/spec/05-modules/`: the stage, the next step, the gaps, the settings.
+3. Every change to what a module does also corrects its feature in `registers/tracker.d/` and its page in `docs/spec/05-modules/`: the work, the gaps, the settings.
 
 ## A migration
 
@@ -80,5 +80,6 @@ Put it in `tests/` or in the service's test folder, and name it in a workflow: t
 ## Before the pull request
 
 - [ ] The tests of the change pass, and fail without the change
+- [ ] `python tools/check.py` and `python tools/tracker.py verify` pass
 - [ ] The module page in [05-modules](05-modules/README.md) and the workflow page still tell the truth
 - [ ] No name, key, address or patient data

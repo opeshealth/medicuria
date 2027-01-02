@@ -1,0 +1,211 @@
+{
+  "title": "Surgery and theatre",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "theatre-book",
+      "name": "Ask for an operation and give it a room and a time",
+      "who": "Surgeon",
+      "accept": "An operation is booked with side, room and time and stands on the schedule; an emergency may take the room",
+      "pages": [
+        "/workforce/theatre",
+        "/workforce/surgery/theatre-schedule",
+        "/workforce/surgery/surgical-booking"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+        "apps/web/components/surgery-and-theatre/TheatreHome.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14Service.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "tests/theatre_one_form_steps.test.mjs",
+        "tests/maternity_theatre_day_repairs.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-readiness",
+      "name": "Check that the patient is ready",
+      "who": "Theatre nurse",
+      "accept": "Without consent or payment a planned patient cannot be made ready, and the page says what is missing",
+      "pages": [
+        "/workforce/surgery/preoperative-readiness"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+        "apps/web/components/surgery-and-theatre/CasePatientSteps.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14Service.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M14PeriopRulesTest.java",
+        "tests/m14_ui_logic.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-safety-counts",
+      "name": "Do the safety checklist and the counts",
+      "who": "Theatre nurse",
+      "accept": "With a last count that does not match, the operation cannot be closed",
+      "pages": [],
+      "files": [
+        "apps/web/components/surgery-and-theatre/PeriopCards.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14PeriopService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14PeriopRulesTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "tests/theatre_one_form_steps.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-anaesthesia",
+      "name": "Keep the anaesthesia record",
+      "who": "Anaesthetist",
+      "accept": "Assessment, readings and medicines are still there after the page is opened again, and a wrong line is corrected with a reason",
+      "pages": [
+        "/workforce/surgery/anesthesia-assessment-and-record"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14PeriopService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "tests/theatre_forms_time_and_refusal.test.mjs"
+      ],
+      "left": [
+        "No reading comes from the anaesthesia machine: each one is typed"
+      ]
+    },
+    {
+      "id": "theatre-operation-record",
+      "name": "Record the operation and sign the summary",
+      "who": "Surgeon",
+      "accept": "The summary signed by the surgeon prints with the right patient, operation and side",
+      "pages": [
+        "/workforce/surgery/intraoperative-record"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+        "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14CaseRecordsService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14OperativeSummaryService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M14CaseTimesRulesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-recovery",
+      "name": "Hand the patient over from recovery",
+      "who": "Recovery nurse and ward nurse",
+      "accept": "The patient leaves the list of theatre only when the named ward nurse accepts",
+      "pages": [
+        "/workforce/surgery/recovery-and-handover"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14Service.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14SurgeryPgTest.java",
+        "tests/theatre_labour_and_release_rights.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-instrument-sets",
+      "name": "Follow instrument sets and give them to an operation",
+      "who": "Theatre nurse",
+      "accept": "Only a sterile set that is not out of date can be given to an operation",
+      "pages": [
+        "/workforce/surgery/instrument-sets"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+        "apps/web/components/surgery-and-theatre/CaseSterileSets.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14CssdService.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14CssdPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M14CssdRulesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-steriliser",
+      "name": "Run a steriliser cycle and release its load",
+      "who": "Sterilisation staff",
+      "accept": "A load is released by a second person; after a failed test no cycle starts and the sets to check again are listed",
+      "pages": [
+        "/workforce/surgery/steriliser-cycles",
+        "/workforce/surgery/sterilisers"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14CssdService.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14CssdRules.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/M14CssdPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/M14CssdRulesTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-notices",
+      "name": "Be told at once about an emergency or a caesarean",
+      "who": "Theatre staff",
+      "accept": "The staff on shift see an emergency booking without searching for it",
+      "pages": [],
+      "files": [
+        "apps/web/components/surgery-and-theatre/TheatreNotices.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14WardLinkService.java"
+      ],
+      "tests": [
+        "tests/theatre_notices.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-registers",
+      "name": "Print the registers of theatre",
+      "who": "Head of theatre",
+      "accept": "The register of one month prints every operation that was done",
+      "pages": [
+        "/workforce/surgery/registers",
+        "/workforce/surgery/help"
+      ],
+      "files": [
+        "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx",
+        "apps/web/components/surgery-and-theatre/theatre-papers.ts"
+      ],
+      "tests": [
+        "tests/ward_theatre_mortuary_lists_stay_true.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "theatre-setup",
+      "name": "Set rooms, operations, checklist and rules",
+      "who": "Head of theatre",
+      "accept": "The usual list is proposed by one person and approved by another, and booking opens",
+      "pages": [],
+      "files": [
+        "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/M14Api.java"
+      ],
+      "tests": [
+        "tests/theatre_standard_list.test.mjs",
+        "tests/m14_intent_and_config.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

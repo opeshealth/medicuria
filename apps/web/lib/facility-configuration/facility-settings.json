@@ -56317,6 +56317,37 @@
   ]
  },
  {
+  "key": "m40.server.errorReceiver",
+  "module": "M40",
+  "labelEn": "Address of the failure receiver inside the hospital (empty = none)",
+  "labelFr": "Adresse du récepteur de pannes dans l'hôpital (vide = aucun)",
+  "helpEn": "Optional. Failures of the platform are also sent to a page where the technician can search them over weeks. Without it, the Server page still lists those of the last 24 hours.",
+  "helpFr": "Facultatif. Les pannes de la plateforme sont aussi envoyées à une page où le technicien peut les chercher sur plusieurs semaines. Sans elle, la page Serveur liste toujours celles des dernières 24 heures.",
+  "type": "string",
+  "default": "",
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Empty: nothing is sent. An address outside a private network is refused, so nothing about the hospital leaves it. The receiver needs up to 768 MB of memory.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  },
+  "topic": [
+   "Server and certificate",
+   "Serveur et certificat",
+   2
+  ]
+ },
+ {
   "key": "server_watch_enabled",
   "module": "M40",
   "labelEn": "Warn the administrator when the server needs attention (1 = on, 0 = off)",
@@ -56350,6 +56381,38 @@
    "Serveur et certificat",
    2
   ]
+ },
+ {
+  "key": "errors_warn_per_hour",
+  "module": "M40",
+  "labelEn": "Failures in the services within an hour before a warning (0 = none)",
+  "labelFr": "Pannes des services en une heure avant une alerte (0 = aucune)",
+  "helpEn": "The administrator gets one message a day when the services fail at least this many times within an hour. 0: no message; the Server page still lists the failures.",
+  "helpFr": "L’administrateur reçoit un message par jour quand les services tombent en panne au moins ce nombre de fois en une heure. 0 : aucun message ; la page Serveur liste toujours les pannes.",
+  "findEn": "errors crash monitoring failures",
+  "findFr": "erreurs plantage surveillance pannes",
+  "type": "INTEGER",
+  "default": 10,
+  "min": 0,
+  "max": 100000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "A single failure is listed, not sent; ten within an hour are felt by staff. Needs error-watch.sh on the server.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "errors_warn_per_hour"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=errors_warn_per_hour.value",
+   "screen": "module"
+  }
  },
  {
   "key": "disk_warn_free_pct",

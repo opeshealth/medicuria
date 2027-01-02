@@ -1,0 +1,288 @@
+{
+  "title": "Laboratory",
+  "needed": "second",
+  "features": [
+    {
+      "id": "laboratory-take-order",
+      "name": "Find a doctor's order or register a paper request",
+      "who": "Laboratory scientist",
+      "accept": "A scientist finds the order a doctor just sent and registers one paper request from outside, alone",
+      "pages": [
+        "/workforce/laboratory",
+        "/workforce/laboratory/laboratory-orders",
+        "/workforce/laboratory/laboratory-request",
+        "/workforce/laboratory/orders/record",
+        "/workforce/laboratory/patients"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "apps/web/components/lab/LabDrawnPages.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabOrderService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabOrderFlowPgIntegrationTest.java",
+        "tests/lab_drawn_pages.test.mjs",
+        "tests/m11_lab_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-collect-sample",
+      "name": "Take the sample and print its label",
+      "who": "Laboratory scientist or nurse",
+      "accept": "The sample of a paid patient is taken and labelled; an unpaid outpatient is stopped and an emergency patient is not",
+      "pages": [
+        "/workforce/laboratory/specimen-collection"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "apps/web/components/nursing/NurseSamples.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabOrderService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabOrderFlowPgIntegrationTest.java",
+        "tests/m11_lab_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-receive-sample",
+      "name": "Receive a sample or reject it with a reason",
+      "who": "Laboratory scientist",
+      "accept": "One sample is received and one is rejected with its reason, and the ward sees the rejection",
+      "pages": [
+        "/workforce/laboratory/specimen-receipt-and-rejection"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabOrderService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabPgIntegrationTest.java",
+        "tests/m11_lab_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-enter-result",
+      "name": "Enter the result of a sample",
+      "who": "Laboratory scientist",
+      "accept": "A scientist enters one real result alone, and a second person finds it waiting for validation",
+      "pages": [
+        "/workforce/laboratory/laboratory-bench-worklist",
+        "/workforce/laboratory/result-entry"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabResultService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabPgIntegrationTest.java",
+        "tests/lab_training_repairs.test.mjs"
+      ],
+      "left": [
+        "The list of tests does not say whether a result is a number or a text: the scientist chooses at every entry",
+        "No analyser sends its results yet: every value is typed"
+      ]
+    },
+    {
+      "id": "laboratory-validate-release",
+      "name": "Validate a result and release the printed report",
+      "who": "Laboratory scientist or manager",
+      "accept": "A second person validates, the person who entered the value is refused, and the report prints with the right patient and normal ranges",
+      "pages": [
+        "/workforce/laboratory/result-verification-and-release",
+        "/workforce/laboratory/results"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabResultService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabReportService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabPgIntegrationTest.java",
+        "tests/lab_validator_jobs.test.mjs",
+        "tests/lab_part_results_reach_doctor.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-correct-report",
+      "name": "Correct a report that was released",
+      "who": "Laboratory manager",
+      "accept": "A released value is corrected with a reason, the first value stays readable, and the doctor is told",
+      "pages": [
+        "/workforce/laboratory/laboratory-report-and-amendment"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabReportService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabReadyNotices.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabNotificationRelayPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-critical-value",
+      "name": "Tell the doctor about a critical value",
+      "who": "Laboratory scientist and doctor",
+      "accept": "A value beyond the limit reaches the doctor at once, and the telephone call and the confirmation are kept",
+      "pages": [
+        "/workforce/laboratory/critical-result-acknowledgement"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabFlow.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabCriticalService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabCriticalSweepWorker.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabCriticalSweepWorkerTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabPatientCallPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/laboratory/LabFollowersPgIntegrationTest.java"
+      ],
+      "left": [
+        "A test without an approved critical limit raises no alert by itself: the scientist marks the value as critical and telephones"
+      ]
+    },
+    {
+      "id": "laboratory-analyser-results",
+      "name": "Review results that came from an analyser",
+      "who": "Laboratory scientist",
+      "accept": "A result sent by an analyser is matched to its sample and accepted or rejected",
+      "pages": [
+        "/workforce/laboratory/analyser-results"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabAnalyserSendout.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabAnalyserInboxService.java"
+      ],
+      "tests": [
+        "tests/m11_lab_web.test.mjs"
+      ],
+      "left": [
+        "No analyser is connected, so this list stays empty"
+      ]
+    },
+    {
+      "id": "laboratory-sent-out",
+      "name": "Send a test to an outside laboratory and attach its answer",
+      "who": "Laboratory scientist",
+      "accept": "A sample leaves with its dispatch list, and the answer is typed by one person and attached by another",
+      "pages": [
+        "/workforce/laboratory/sent-out-tests"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabAnalyserSendout.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSendoutService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/test/java/org/medicuria/laboratory/LabSendoutValidationTest.java",
+        "tests/m11_lab_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-quality-control",
+      "name": "Record a quality control and stop a failing analyser",
+      "who": "Laboratory scientist",
+      "accept": "A failed control stops the analyser, and it works again only after every level in use has passed",
+      "pages": [
+        "/workforce/laboratory/quality-control",
+        "/workforce/laboratory/equipment"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabQualityEquipment.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabQcService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabQcPlanService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabEquipmentService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/test/java/org/medicuria/laboratory/LabQcServiceTest.java"
+      ],
+      "left": [
+        "The list of tests does not say which analyser runs which test: a test the stopped analyser runs but that was never entered on it is not held back"
+      ]
+    },
+    {
+      "id": "laboratory-stock",
+      "name": "Follow reagents and ask the store for more",
+      "who": "Laboratory scientist",
+      "accept": "A scientist sees what runs low and sends a request that the store receives",
+      "pages": [
+        "/workforce/laboratory/reagents-and-inventory",
+        "/workforce/laboratory/stock-requests"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabReagentsReports.tsx",
+        "apps/web/app/workforce/laboratory/stock-requests/page.tsx"
+      ],
+      "tests": [
+        "tests/lab_drawn_pages.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-registers-reports",
+      "name": "Print the daily register and the reports",
+      "who": "Laboratory manager",
+      "accept": "The register of one day prints with every released result of that day",
+      "pages": [
+        "/workforce/laboratory/reports"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabDailyRegister.tsx",
+        "apps/web/components/lab/drawn/LabReagentsReports.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabReportService.java"
+      ],
+      "tests": [
+        "tests/print_lists_laboratory.test.mjs"
+      ],
+      "left": [
+        "The daily register reads only the newest validated requests up to a fixed limit: an older day can be incomplete, and the paper says so",
+        "By day of reception the register leaves out requests that are not fully validated"
+      ]
+    },
+    {
+      "id": "laboratory-team-tasks",
+      "name": "Share the work of the laboratory team",
+      "who": "Laboratory manager",
+      "accept": "The manager gives a task to a colleague, who sees it and closes it",
+      "pages": [
+        "/workforce/laboratory/team-and-tasks"
+      ],
+      "files": [
+        "apps/web/components/lab/drawn/LabTeamSettings.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabTaskService.java"
+      ],
+      "tests": [
+        "tests/lab_drawn_pages.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "laboratory-tests-and-rules",
+      "name": "Keep the tests, normal ranges, critical limits and rules",
+      "who": "Laboratory manager",
+      "accept": "A test with its normal range and critical limit is proposed by one person, approved by another, and used at the next result",
+      "pages": [
+        "/workforce/laboratory/test-catalog",
+        "/workforce/laboratory/settings"
+      ],
+      "files": [
+        "apps/web/components/lab/LabDrawnPages.tsx",
+        "apps/web/components/lab/drawn/LabTeamSettings.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabConfigService.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabStandardLimits.java",
+        "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/test/java/org/medicuria/laboratory/LabConfigCatalogueDetailsTest.java",
+        "tests/m11_lab_settings.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

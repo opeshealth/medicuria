@@ -1,0 +1,273 @@
+{
+  "title": "Pharmacy dispensing",
+  "needed": "third",
+  "features": [
+    {
+      "id": "pharmacy-queue",
+      "name": "See the prescriptions to prepare",
+      "who": "Pharmacist",
+      "accept": "A prescription signed by a doctor appears by itself with the right patient, medicine and quantity",
+      "pages": [
+        "/workforce/pharmacy",
+        "/workforce/pharmacy/dispensing-queue"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "apps/web/components/pharmacy/drawn/NotReceived.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/OrderDeliveryService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/FeedRelayUnitTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/FeedRelayHttpPgIntegrationTest.java",
+        "tests/pharmacy_drawn_pages.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/pharmacy/PharmacyWorkbench.tsx (other jobs than the pharmacist still see it at the same address)",
+        "The detail of a prescription never shows until which day it is valid"
+      ]
+    },
+    {
+      "id": "pharmacy-review",
+      "name": "Review a prescription and decide",
+      "who": "Pharmacist",
+      "accept": "A prescription with an allergy or interaction is accepted or refused with a reason, and the doctor sees it",
+      "pages": [
+        "/workforce/pharmacy/clinical-release-review"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/AllergyReads.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/ReviewCancelPgIntegrationTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/AllergyReadsTest.java",
+        "tests/pharmacy_review_state.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-dispense",
+      "name": "Prepare a medicine and print its label",
+      "who": "Pharmacist or technician",
+      "accept": "The medicine is prepared from the batch that expires first and the label shows patient, medicine and how to take it",
+      "pages": [
+        "/workforce/pharmacy/dispensing-workbench"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/dispense.tsx",
+        "apps/web/components/pharmacy/drawn/DispenseSheet.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/PharmacyPgIntegrationTest.java",
+        "tests/dispense_in_one.test.mjs",
+        "tests/pharmacy_dispense_sheet.test.mjs",
+        "tests/pharmacy_dose_line.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/pharmacy/PharmacyWorkbench.tsx (it is still the page where a pharmacist decides a substitution)"
+      ]
+    },
+    {
+      "id": "pharmacy-hand-over",
+      "name": "Hand the medicine over and explain it",
+      "who": "Pharmacist",
+      "accept": "A paid patient receives the medicine; an unpaid outpatient is held and an emergency is not",
+      "pages": [
+        "/workforce/pharmacy/dispensing-handover"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "apps/web/components/pharmacy/drawn/dispense.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpMedicinePayments.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/CountsCounsellingService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/PaymentGroundTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/PharmacyPgIntegrationTest.java",
+        "tests/pharmacy_patient_name_before_giving.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-problems",
+      "name": "Settle a problem: wrong, missing, stopped",
+      "who": "Pharmacist",
+      "accept": "A problem is written by one person, decided by another and closed",
+      "pages": [
+        "/workforce/pharmacy/dispensing-exceptions"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ExceptionService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/SecondPersonService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/SecondPersonJobsPgIntegrationTest.java",
+        "tests/pharmacy_second_person.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-controlled",
+      "name": "Hand over and destroy controlled medicines with a witness",
+      "who": "Pharmacist and witness",
+      "accept": "Without the second person and the witness the medicine is neither handed over nor destroyed",
+      "pages": [],
+      "files": [
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/WitnessPin.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ControlledNames.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StockService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/ControlledNamesTest.java",
+        "tests/pharmacy_witness_pin.test.mjs",
+        "tests/pharmacy_expired_and_controlled.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-stock",
+      "name": "See stock by batch and expiry, count it and receive medicines",
+      "who": "Pharmacist",
+      "accept": "After a delivery and a hand-over the stock of the batch is right to the unit",
+      "pages": [
+        "/workforce/pharmacy/medication-stock-and-expiry"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "apps/web/components/pharmacy/PharmacyStockPages.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StockService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/SupplyService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/PharmacyPgIntegrationTest.java",
+        "tests/pharmacy_receive_delivery.test.mjs",
+        "tests/pharmacy_stock_pages.test.mjs",
+        "tests/pharmacy_one_stock_rule.test.mjs"
+      ],
+      "left": [
+        "The page of a batch never shows which purchase order it came from"
+      ]
+    },
+    {
+      "id": "pharmacy-returns",
+      "name": "Take back medicines and write off expired ones",
+      "who": "Pharmacist",
+      "accept": "Expired boxes are written off by one person and approved by another, and the certificate prints",
+      "pages": [
+        "/workforce/pharmacy/medication-receipt-return-and-adjustment"
+      ],
+      "files": [
+        "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StockService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/SupplierFollowUpService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/PharmacyPgIntegrationTest.java",
+        "tests/pharmacy_missing_buttons.test.mjs",
+        "tests/pharmacy_expired_and_controlled.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-opening-stock",
+      "name": "Load the opening stock from Excel",
+      "who": "Pharmacist",
+      "accept": "A filled file loads once after approval, and wrong lines are named and nothing is half loaded",
+      "pages": [
+        "/workforce/pharmacy/opening-stock"
+      ],
+      "files": [
+        "apps/web/app/workforce/pharmacy/opening-stock",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/MedicineOpeningService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/MedicineOpeningFile.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/MedicineOpeningPgIntegrationTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/MedicineOpeningFileTest.java",
+        "tests/pharmacy_opening_stock_from_excel.test.mjs"
+      ],
+      "left": [
+        "The pharmacy keeps no cost with its stock: the cost typed in the file stays on the lines of the file only"
+      ]
+    },
+    {
+      "id": "pharmacy-counter-sale",
+      "name": "Sell a medicine without a prescription",
+      "who": "Pharmacist",
+      "accept": "A marked medicine is sold, paid, handed over and its slip printed",
+      "pages": [
+        "/workforce/pharmacy/counter-sales"
+      ],
+      "files": [
+        "apps/web/app/workforce/pharmacy/counter-sales",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/CounterSaleService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpCounterSaleBilling.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/CounterSalePgIntegrationTest.java",
+        "tests/pharmacy_counter_sales.test.mjs"
+      ],
+      "left": [
+        "A return does not ask which batch came back: it is booked on the batches that were given",
+        "The statistics of medicines used do not count what was sold at the counter"
+      ]
+    },
+    {
+      "id": "pharmacy-departments",
+      "name": "Supply departments from the pharmacy",
+      "who": "Pharmacist",
+      "accept": "What a department confirmed as received leaves the stock of the pharmacy once",
+      "pages": [],
+      "files": [
+        "apps/web/components/pharmacy/drawn/DepartmentSupplies.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DepartmentSupplyService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/DepartmentSupplyPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "pharmacy-medicine-rules",
+      "name": "Say how each medicine may be given: controlled, largest quantity, sold freely",
+      "who": "Head pharmacist",
+      "accept": "A medicine with its rule approved can be reserved at once",
+      "pages": [],
+      "files": [
+        "apps/web/components/pharmacy/MedicineReferenceForms.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/MedicineReferenceService.java",
+        "apps/web/components/pharmacy/PharmacySettings.tsx",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/MedicineReferencePgIntegrationTest.java",
+        "tests/pharmacy_medicine_codes.test.mjs"
+      ],
+      "left": [
+        "A medicine without an approved rule stands in the queue and cannot be reserved"
+      ]
+    },
+    {
+      "id": "pharmacy-reports",
+      "name": "Read and print the reports of the pharmacy",
+      "who": "Head pharmacist",
+      "accept": "The report of yesterday shows what was given and left in stock, and prints",
+      "pages": [],
+      "files": [
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
+        "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StatisticsService.java",
+        "apps/web/components/pharmacy/PharmacyPrints.tsx"
+      ],
+      "tests": [
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/StatisticsPgIntegrationTest.java",
+        "services/pharmacy-core/src/test/java/org/medicuria/pharmacy/StatisticsReportTest.java",
+        "tests/print_lists_pharmacy.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

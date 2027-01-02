@@ -103,4 +103,5 @@ How settings work: [configuration](../04-configuration.md).
 | Contracts (`contracts/openapi/`) | `medicuria-m040506-restricted-v1.json`, `medicuria-m06-observation-governance-v1.json` |
 | Screens | M06-S01, M06-S02, M06-S03, M06-S04, M06-S05 |
 
+- 2 January 2027 (written, not checked): several measurements of one visit can be read together (`observation-lists`, up to 24 codes, one read record). The consultation page uses it; the other pages still ask code by code.
 - 28 December 2026 (written, not checked): the observation lists use the one list look (`table.list-rows`).

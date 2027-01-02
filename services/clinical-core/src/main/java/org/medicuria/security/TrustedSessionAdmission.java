@@ -30,7 +30,7 @@ public final class TrustedSessionAdmission {
   */
  public interface FencedPrivilegeSource extends PrivilegeSource,SessionEpochFence {}
  public record Privileges(Set<String> capabilities,Set<UUID> patientIds,boolean facilityActive,boolean shiftActive) {
-  public Privileges {capabilities=Set.copyOf(capabilities);patientIds=Set.copyOf(patientIds);}
+  public Privileges {capabilities=Set.copyOf(capabilities);patientIds=FacilityPatients.unchangeable(patientIds);}
  }
  private final IdentityVerifier verifier;private final PrivilegeSource privileges;
  private final String issuer,audience;

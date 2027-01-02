@@ -563,7 +563,7 @@ public final class MedicationJdbc extends MedicationSupport {
   gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:lifecycle");need(a,"medication:read");
   record Row(UUID order,UUID patient,int version,UUID entry,long formulary,String display){}
   final int max=500;
-  var found=tx(c->SafetySql.query(c,"SELECT o.order_id,o.patient_id,o.current_version,v.formulary_entry_id,v.formulary_version,v.medication_display FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND (? OR o.patient_id=ANY(?)) ORDER BY o.updated_at DESC,o.order_id LIMIT "+(max+1),
+  var found=tx(c->SafetySql.query(c,"SELECT o.order_id,o.patient_id,o.current_version,v.formulary_entry_id,v.formulary_version,v.medication_display FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",a.permittedPatientIds())+") ORDER BY o.updated_at DESC,o.order_id LIMIT "+(max+1),
    r->new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getInt(3),r.getObject(4,UUID.class),r.getLong(5),r.getString(6)),a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
   Map<String,Optional<String>> answers=new HashMap<>();List<Object> held=new ArrayList<>();long checked=0,notChecked=0;
   for(Row r:found.size()>max?found.subList(0,max):found){
@@ -663,7 +663,7 @@ public final class MedicationJdbc extends MedicationSupport {
   return m;
  }
  /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
- private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
+ private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds());}
  private static boolean outside(TrustedAccessContext a,UUID patient){return !MedicationModel.inScope(a,patient);}
  /** The orders of one patient (every status), or with patient null the facility's drafts, signed and held orders the caller may see. Needs medication:read. At most 200 rows, newest first. */
  public List<Map<String,Object>> worklist(TrustedAccessContext a,UUID patient){
@@ -675,7 +675,7 @@ public final class MedicationJdbc extends MedicationSupport {
    return rows;});
   // stayEnded: the visit of the order is over (discharged, died, bed given back). The row stays, since the pharmacy and the doctor still read a discharge
   // prescription here; a ward list leaves it out, so no nurse is asked to give a dose to a patient who has gone home.
-  return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+","+org.medicuria.facility.api.StayReads.ended("o")+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",
+  return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+","+org.medicuria.facility.api.StayReads.ended("o")+WORK_FROM+" AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",a.permittedPatientIds())+") AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",
    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));m.put("stayEnded",r.getBoolean(14));return m;},a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
  }
  /**
@@ -699,7 +699,7 @@ public final class MedicationJdbc extends MedicationSupport {
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{
-   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a));
+   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",a.permittedPatientIds())+") AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a));
    List<Map<String,Object>> out=new ArrayList<>();
    for(var row:rows){
     Map<String,Object> m=new LinkedHashMap<>(row);
@@ -757,7 +757,7 @@ public final class MedicationJdbc extends MedicationSupport {
    long hours=(Long)setting.get("reviewAfterHours");
    var cutoff=java.sql.Timestamp.from(now.minusSeconds(hours*3600L));
    return SafetySql.query(c,"SELECT "+WORK_COLS+",(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED')"
-     +WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status='AUTHORIZED' AND o.updated_at<? ORDER BY o.updated_at LIMIT 200",
+     +WORK_FROM+" AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("o.patient_id",a.permittedPatientIds())+") AND o.status='AUTHORIZED' AND o.updated_at<? ORDER BY o.updated_at LIMIT 200",
     r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(14);m.put("startedAt",started==null?null:started.toInstant().toString());
      m.put("reviewDueAt",r.getTimestamp(6).toInstant().plusSeconds(hours*3600L).toString());return m;},
     a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a),cutoff);

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria M04–M06 restricted clinical HTTP",
-    "version": "0.62.0",
+    "version": "0.63.0",
     "description": "Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification"
   },
   "servers": [
@@ -662,6 +662,205 @@
                         "null"
                       ],
                       "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request envelope"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Unavailable or not disclosed"
+          },
+          "409": {
+            "description": "Stale revision or invalid clinical transition"
+          },
+          "422": {
+            "description": "Malformed or unsupported command"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/encounters/{encounterId}/observation-lists": {
+      "get": {
+        "summary": "Authorized first page of several observation codes from one reading of the encounter; each code continues with its own cursor on observations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "codes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "description": "1 to 24 different codes with commas between them"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One list for each requested code, in the order asked; rows and nextCursor as on observations. A code without readings has an empty list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lists"
+                  ],
+                  "properties": {
+                    "lists": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 24,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "code",
+                          "observations",
+                          "nextCursor"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          "observations": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "code",
+                                "value",
+                                "unit",
+                                "measuredAt",
+                                "status",
+                                "replaces",
+                                "sourceType",
+                                "interpretation"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "maxLength": 128
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 256
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                "measuredAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CAPTURED",
+                                    "PENDING",
+                                    "VERIFIED",
+                                    "CORRECTED",
+                                    "INVALIDATED",
+                                    "REJECTED"
+                                  ]
+                                },
+                                "replaces": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "uuid"
+                                },
+                                "sourceType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DEVICE_VERIFIED",
+                                    "MANUAL_ENTRY",
+                                    "PATIENT_REPORTED",
+                                    "UNTYPED"
+                                  ]
+                                },
+                                "interpretation": {
+                                  "type": "string",
+                                  "enum": [
+                                    "UNAVAILABLE",
+                                    "NOT_EVALUATED",
+                                    "NO_CRITICAL_LIMIT_BREACHED",
+                                    "CRITICAL_LOW",
+                                    "CRITICAL_HIGH"
+                                  ]
+                                },
+                                "author": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "uuid",
+                                  "description": "Staff member who captured the reading (the drawn Observations 'By' column). Optional for older servers."
+                                }
+                              }
+                            }
+                          },
+                          "nextCursor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        }
+                      }
                     }
                   }
                 }

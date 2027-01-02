@@ -1,6 +1,6 @@
 # M36-S05 Run authorized diagnostic
 
-UI/UX Master v1.1 line 1041 requires the operator action "Run authorized diagnostic". M36 stays closed behind the Issue #71 gate in the
+An operator can ask a gateway for a signed diagnostic. M36 stays closed behind the Issue #71 gate in the
 browser proxy and in the service. This is engineering behaviour, not clinical or device acceptance.
 
 ## Sequence

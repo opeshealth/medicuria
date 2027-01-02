@@ -79,10 +79,16 @@ public final class LongitudinalJdbcPersistence implements Persistence {
    * Opens the visit and locks its row until the transaction ends, so two steps on one visit follow each other. Null when there is no such visit. A
    * picture that does not fit its row is refused.
    */
-  @Override public State loadLocked(){
+  @Override public State loadLocked(){State s=load("FOR UPDATE");loaded=s==null?null:new State(s);return s;}
+  /**
+   * For a read: the row is held against a writer until the transaction ends, so the picture and its ledger belong together, but the other reads of
+   * the same visit go on beside it. `loaded` stays empty, so saveAtomically refuses after it.
+   */
+  @Override public State loadShared(){return load("FOR SHARE");}
+  private State load(String lock){
    if(loadedOnce)throw new IllegalStateException("aggregate already loaded");loadedOnce=true;
    String sql="SELECT revision,key_id,encrypted_snapshot,audit_head FROM medicuria_longitudinal_cases_quarantine "+
-    "WHERE tenant_id=? AND facility_id=? AND patient_id=? AND encounter_id=? FOR UPDATE";
+    "WHERE tenant_id=? AND facility_id=? AND patient_id=? AND encounter_id=? "+lock;
    try(PreparedStatement p=db.prepareStatement(sql)){
     p.setQueryTimeout(10);bind(p,scope,1);
     try(ResultSet rows=p.executeQuery()){
@@ -96,8 +102,7 @@ public final class LongitudinalJdbcPersistence implements Persistence {
       throw new SecurityException("clinical scope/digest mismatch");
      if(rows.next())throw new SecurityException("ambiguous aggregate rows");
      verifyLedger(s);
-     loaded=new State(s);
-     return new State(s);
+     return s;
     }
    }catch(SQLException e){throw new IllegalStateException("scoped case unavailable",e);}
   }

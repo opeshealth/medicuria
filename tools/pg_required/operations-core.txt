@@ -86,6 +86,7 @@ ReceptionArrivalChargesPgTest
 StockLifecyclePgTest
 PriceListPgTest
 ArchivePgTest
+FormerPaymentPgTest
 CancelledServicesPgTest
 PrescriptionChargesPgTest
 ServicePaymentsPgTest

@@ -119,11 +119,7 @@ public class BackupDestinations {
  /** What backup-nightly.sh wrote down about things only the server itself can see. Empty when it never ran or the folder cannot be read. */
  Map<String,String> serverStatus(){
   Map<String,String> out=new HashMap<>();
-  List<Path> places=new ArrayList<>();
-  if(statusDir!=null)places.add(statusDir);
-  // Scripts from before January 2027 wrote it into the backup folder itself.
-  for(var d:destinations)if("LOCAL_DISK".equals(d.kind())){places.add(root(d).resolve("status"));places.add(root(d));}
-  for(Path place:places){
+  for(Path place:statusPlaces()){
    Path file=place.resolve("medicuria-server.status");
    if(!Files.isReadable(file))continue;
    try{for(String line:Files.readAllLines(file,java.nio.charset.StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}return out;}
@@ -131,6 +127,16 @@ public class BackupDestinations {
   }
   return out;
  }
+ /** The folders in which the scripts of the server leave word for the platform. */
+ private List<Path> statusPlaces(){
+  List<Path> places=new ArrayList<>();
+  if(statusDir!=null)places.add(statusDir);
+  // Scripts from before January 2027 wrote it into the backup folder itself.
+  for(var d:destinations)if("LOCAL_DISK".equals(d.kind())){places.add(root(d).resolve("status"));places.add(root(d));}
+  return places;
+ }
+ /** The failures of the services as error-watch.sh wrote them down; null when it was never installed here. */
+ ServerErrors.Seen serverErrors(){return ServerErrors.read(statusPlaces());}
  static final Set<String> OUTSIDE=Set.of("OK","FAILED","NONE","NOT_WANTED");
  static final Set<String> RESULTS=Set.of("OK","FAILED");
  /**

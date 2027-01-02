@@ -1,0 +1,315 @@
+{
+  "title": "Imaging and radiology",
+  "needed": "first weeks",
+  "features": [
+    {
+      "id": "imaging-ask",
+      "name": "Ask for an examination with its safety questions",
+      "who": "Doctor",
+      "accept": "A doctor asks for one examination with its safety answers, and imaging sees it at once",
+      "pages": [
+        "/workforce/radiology",
+        "/workforce/radiology/imaging-requests",
+        "/workforce/radiology/imaging-request-and-screening",
+        "/workforce/radiology/new-order",
+        "/workforce/radiology/requests/record"
+      ],
+      "files": [
+        "apps/web/components/imaging/ImagingWorkbench.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingHttpPgIntegrationTest.java",
+        "tests/m12_imaging_web.test.mjs",
+        "tests/imaging_forms_launch_repairs.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-vet",
+      "name": "Accept a request or send it back, and decide a risky safety answer",
+      "who": "Radiologist",
+      "accept": "A request with a possible pregnancy waits for a decision, and no scan is recorded before it",
+      "pages": [
+        "/workforce/radiology/request-queue",
+        "/workforce/radiology/screening-review"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "tests/imaging_arrival_safety.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-book",
+      "name": "Book a room and a time",
+      "who": "Receptionist or radiographer",
+      "accept": "One press books the examination in a room approved for it, and a second press makes no double",
+      "pages": [
+        "/workforce/radiology/schedule",
+        "/workforce/radiology/imaging-schedule"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/BookSlot.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/M02AppointmentReader.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingConnectedPgIntegrationTest.java",
+        "tests/imaging_booking_and_names.test.mjs"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/imaging/ImagingWorkbench.tsx (the page Imaging schedule; the drawn page Schedule does the same work)"
+      ]
+    },
+    {
+      "id": "imaging-check-in",
+      "name": "Check the patient in, with or without a booking",
+      "who": "Receptionist or radiographer",
+      "accept": "A paid patient without a booking is checked in; an unpaid outpatient waits, an emergency does not",
+      "pages": [
+        "/workforce/radiology/arrival-queue",
+        "/workforce/radiology/patients"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingWalkInPgIntegrationTest.java",
+        "tests/imaging_arrival_safety.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-scan",
+      "name": "Record the scan and its dose",
+      "who": "Radiographer",
+      "accept": "A radiographer records one scan with its dose, and it appears in the reporting queue",
+      "pages": [
+        "/workforce/radiology/scanning-queue",
+        "/workforce/radiology/acquisition-worklist"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging/ImagingWorkbench.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "tests/m12_imaging_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-images",
+      "name": "Open the images of an examination",
+      "who": "Radiologist or doctor",
+      "accept": "The doctor opens the images of the right patient from the request",
+      "pages": [
+        "/workforce/radiology/studies-and-images",
+        "/workforce/radiology/study-viewer-launch"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ReportKit.tsx",
+        "apps/web/components/imaging/ImagingWorkbench.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/IhePacsViewer.java",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/DicomModalityWorklist.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingConnectedPgIntegrationTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/imaging/DicomModalityWorklistStationTest.java"
+      ],
+      "left": [
+        "No image archive and no scanner is connected: images are seen only when a file was added by hand",
+        "The viewer tools on the page (zoom, measure) cannot be pressed"
+      ]
+    },
+    {
+      "id": "imaging-report",
+      "name": "Write, verify and correct a report",
+      "who": "Radiologist",
+      "accept": "The radiologist writes and verifies a report, a radiographer is refused, and the asking doctor gets the message",
+      "pages": [
+        "/workforce/radiology/reporting-queue",
+        "/workforce/radiology/radiology-report-editor",
+        "/workforce/radiology/verification-queue",
+        "/workforce/radiology/radiology-verification-and-amendment"
+      ],
+      "files": [
+        "apps/web/components/imaging/ImagingWorkbench.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "tests/m12_report_context.browser.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-critical",
+      "name": "Tell the doctor about a critical finding",
+      "who": "Radiologist",
+      "accept": "The doctor is told, and somebody else is told when nobody confirms in time",
+      "pages": [
+        "/workforce/radiology/critical-findings"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingEscalationWorker.java",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingEscalationWorkerTest.java",
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingFollowersPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-hand-out",
+      "name": "Give the printed report to the patient",
+      "who": "Receptionist",
+      "accept": "The report is handed out once; after a correction the page says the patient holds an older one",
+      "pages": [
+        "/workforce/radiology/results-to-release"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "tests/lab_imaging_blood_pharmacy_papers.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-payment",
+      "name": "See what is paid and keep the prices of examinations",
+      "who": "Receptionist or imaging manager",
+      "accept": "A paid request shows as paid, and a changed price is used for the next request",
+      "pages": [
+        "/workforce/radiology/payment-and-cover",
+        "/workforce/radiology/tariffs"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx"
+      ],
+      "tests": [
+        "tests/walk_imaging_pages.test.mjs",
+        "tests/m12_imaging_web.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-machines",
+      "name": "Keep rooms and machines and their maintenance",
+      "who": "Head of imaging",
+      "accept": "A fault is reported, the machine is out of service, and nobody can book it",
+      "pages": [
+        "/workforce/radiology/rooms-and-machines",
+        "/workforce/radiology/maintenance-and-qc"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingPgIntegrationTest.java",
+        "tests/walk_imaging_pages.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-radiation",
+      "name": "Follow doses, badges and repeated images",
+      "who": "Head of imaging",
+      "accept": "The dose register of a day and the badge readings of a month print with the right names",
+      "pages": [
+        "/workforce/radiology/radiation-dose-log",
+        "/workforce/radiology/staff-dose-badges",
+        "/workforce/radiology/repeat-and-reject"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx"
+      ],
+      "tests": [
+        "tests/walk_imaging_pages.test.mjs",
+        "tests/print_lists_imaging.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-stock",
+      "name": "Follow contrast and consumables",
+      "who": "Radiographer",
+      "accept": "Using one bottle lowers the count by one",
+      "pages": [
+        "/workforce/radiology/contrast-and-consumables"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx"
+      ],
+      "tests": [
+        "tests/walk_imaging_pages.test.mjs"
+      ],
+      "left": []
+    },
+    {
+      "id": "imaging-registers",
+      "name": "Print registers, reports and the audit trail",
+      "who": "Head of imaging",
+      "accept": "The register of one month prints complete, or says that it is not",
+      "pages": [
+        "/workforce/radiology/registers",
+        "/workforce/radiology/reports",
+        "/workforce/radiology/audit-trail",
+        "/workforce/radiology/help"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnPrint.tsx"
+      ],
+      "tests": [
+        "tests/print_lists_imaging.test.mjs"
+      ],
+      "left": [
+        "A register or report made from a full list holds only the first 200 rows, and says so"
+      ]
+    },
+    {
+      "id": "imaging-rules",
+      "name": "Set examinations, questions, report templates and rules",
+      "who": "Head of imaging",
+      "accept": "A new examination with its questions is proposed, approved by a second person and can then be asked for",
+      "pages": [
+        "/workforce/radiology/approvals",
+        "/workforce/radiology/settings"
+      ],
+      "files": [
+        "apps/web/components/imaging-drawn/ImagingDrawnPages.tsx",
+        "apps/web/components/imaging-drawn/ImagingDrawnForms.tsx",
+        "apps/web/components/imaging/ImagingCommissioning.tsx",
+        "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java"
+      ],
+      "tests": [
+        "services/clinical-core/src/it/java/org/medicuria/imaging/ImagingCommissioningPgIntegrationTest.java",
+        "tests/m12_imaging_workflow_rules.test.mjs"
+      ],
+      "left": []
+    }
+  ]
+}

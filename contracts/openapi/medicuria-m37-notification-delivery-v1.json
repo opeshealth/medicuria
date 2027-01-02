@@ -2396,6 +2396,105 @@
         }
       }
     },
+    "/api/v1/operations/connectors/M37/reached/{commandId}": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_reached",
+        "summary": "Whether the message the caller sent with this command is in somebody's inbox yet. Taken by M37 is not the same: a message waits while nobody is in the role",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:create",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS; only a command of the caller",
+        "parameters": [
+          {
+            "name": "commandId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "itemId",
+                    "state",
+                    "reached"
+                  ],
+                  "properties": {
+                    "itemId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "reached": {
+                      "type": "boolean",
+                      "description": "true once the message is in at least one inbox"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/connectors/M37/{itemId}/history": {
       "get": {
         "operationId": "NotificationDeliveryApi_history",

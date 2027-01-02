@@ -10,10 +10,10 @@ export const MOST_PAGES=50;
  * Every row of such a list, page after page; null when a page failed, a page mark came back twice, or the list does not end within MOST_PAGES.
  * get(address) gives the body, or null when it was not read.
  */
-export async function everyPage(address,get,kind=kindOf(address)){
+export async function everyPage(address,get,kind=kindOf(address),first=null){
  const [list,mark,param]=PAGED[kind],rows=[],seen=new Set();
  for(let page=0,next="";page<MOST_PAGES;page++){
-  const data=(await get(address+(next?(address.includes("?")?"&":"?")+param+"="+encodeURIComponent(next):"")))?.data;
+  const data=page===0&&first?first:(await get(address+(next?(address.includes("?")?"&":"?")+param+"="+encodeURIComponent(next):"")))?.data;
   if(!Array.isArray(data?.[list]))return null;
   rows.push(...data[list]);
   if(data[mark]==null||data[mark]==="")return rows;
@@ -25,6 +25,22 @@ export async function everyPage(address,get,kind=kindOf(address)){
 }
 /** Every reading of one code of a visit, oldest first; null when not all of them were read. */
 export const allReadings=(base,code,get)=>everyPage(base+"/observations?code="+encodeURIComponent(code)+"&limit=100",get,"observations");
+/**
+ * Every reading of several codes of one visit, by code, asked for together: the visit is opened once for all of them instead of once for each.
+ * Only a code with more than one page is asked again, for its further pages. null for a code that was not read in full. A service that does not know
+ * the joint read yet (404) is asked code by code; any other failure is a failure of all of them. ask(address) gives {status,body}.
+ */
+export async function readingsOfCodes(base,codes,ask){
+ const body=async address=>{const r=await ask(address);return r.status===200?r.body:null;};
+ const r=await ask(base+"/observation-lists?codes="+codes.map(encodeURIComponent).join(",")+"&limit=100");
+ const lists=r.status===200?r.body?.data?.lists:null,whole=Array.isArray(lists);
+ if(!whole&&r.status!==404)return Object.fromEntries(codes.map(code=>[code,null]));
+ return Object.fromEntries(await Promise.all(codes.map(async code=>{
+  const first=whole?lists.find(x=>x?.code===code):null;
+  if(whole&&!first)return [code,null];
+  return [code,await everyPage(base+"/observations?code="+encodeURIComponent(code)+"&limit=100",body,"observations",first)];
+ })));
+}
 /**
  * The newest reading kept under one of the codes. The service answers oldest first, a page at a time, so every page is read: the first row alone
  * is the reading of the admission. A page that fails makes the whole answer "not read". get(address) gives the body, or null when it was not read.

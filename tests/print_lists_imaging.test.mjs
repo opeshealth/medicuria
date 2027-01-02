@@ -101,3 +101,6 @@ test("implants of a month of the hospital's calendar, corrected lines left out",
  assert.deepEqual(kept.map(x=>x.implantId),["1","3"]);
  const s=every(L.implantSheet("fr",f,"2026-12",kept,list,null));assert.equal(rows(s)[0][0],"01/12/2026");assert.equal(fact(s,"Mois"),"décembre 2026");assert.equal(s.notes.length,1);
 });
+test("a price that cannot be written is not called missing",()=>{
+ const s=JSON.stringify(L.imagingPriceSheet("en",f,[price],[]));assert.match(s,/Price not read/);assert.doesNotMatch(s,/No price/);
+});

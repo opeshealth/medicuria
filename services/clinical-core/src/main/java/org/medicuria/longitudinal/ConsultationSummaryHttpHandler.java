@@ -93,13 +93,13 @@ public final class ConsultationSummaryHttpHandler {
    long[] days=new long[7];var diagnoses=new StringBuilder();
    if(!actor.permittedPatientIds().isEmpty()){
     try(Connection c=connections.open(actor)){
-     Array scope=c.createArrayOf("uuid",actor.permittedPatientIds().toArray());
-     try(PreparedStatement p=c.prepareStatement("SELECT code_system,code,max(display),count(*) FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND recorded_by=? AND status='ACTIVE' AND recorded_at>=? AND patient_id=ANY(?) GROUP BY code_system,code ORDER BY count(*) DESC,code LIMIT "+TOP)){
+     Array scope=org.medicuria.registration.api.PatientScopeSql.listed(c,actor.permittedPatientIds());
+     try(PreparedStatement p=c.prepareStatement("SELECT code_system,code,max(display),count(*) FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND recorded_by=? AND status='ACTIVE' AND recorded_at>=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("encounter_diagnoses.patient_id",actor.permittedPatientIds())+" GROUP BY code_system,code ORDER BY count(*) DESC,code LIMIT "+TOP)){
       p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setTimestamp(4,Timestamp.from(monthStart));p.setArray(5,scope);
       try(ResultSet r=p.executeQuery()){int n=0;while(r.next()){if(n++>0)diagnoses.append(',');
        diagnoses.append("{\"codeSystem\":").append(json(r.getString(1))).append(",\"code\":").append(json(r.getString(2))).append(",\"display\":").append(json(r.getString(3))).append(",\"count\":").append(r.getLong(4)).append('}');}}
      }
-     try(PreparedStatement p=c.prepareStatement("SELECT encounter_id,min(signed_at) FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND signed_at>=? AND patient_id=ANY(?) GROUP BY encounter_id")){
+     try(PreparedStatement p=c.prepareStatement("SELECT encounter_id,min(signed_at) FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND signed_at>=? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("note_signature_worklist_index.patient_id",actor.permittedPatientIds())+" GROUP BY encounter_id")){
       p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setTimestamp(4,Timestamp.from(weekStart));p.setArray(5,scope);
       try(ResultSet r=p.executeQuery()){while(r.next()){int d=r.getTimestamp(2).toInstant().atZone(z).getDayOfWeek().getValue()-1;days[d]++;}}
      }

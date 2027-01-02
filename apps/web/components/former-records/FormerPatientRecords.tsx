@@ -123,5 +123,5 @@ export function FormerLaboratory({lang}:{lang:Lang}){
  return <section className={css.card} aria-label={t.register}><h2>{t.register}</h2><Line>{t.note}</Line>
   <div className={css.tools}><label className={css.filter}>{t.from}<DateInput type="date" value={days.from} onChange={e=>setDays(d=>({...d,from:e.target.value}))}/></label>
    <label className={css.filter}>{t.to}<DateInput type="date" value={days.to} onChange={e=>setDays(d=>({...d,to:e.target.value}))}/></label></div>
-  {wrong?<p className={css.crit} role="alert">{t.range}</p>:<Pages of={pages} lang={lang} empty={t.nothing} names={id=>patientLabel(identities,id,lang)}/>}</section>;
+  {wrong?<p className={css.crit} role="alert">{t.range}</p>:<Pages of={pages} lang={lang} empty={t.nothing} names={id=>patientLabel(identities[id],lang)}/>}</section>;
 }

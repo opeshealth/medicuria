@@ -1,6 +1,6 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
-// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi, CorrectionRequestApi, ServicePaymentsApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
+// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi, CorrectionRequestApi, ServicePaymentsApi, FormerPaymentApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
 // so no screen can call a route the service does not serve. "settings" is the one exception: the proxy sends it to the M19 facility settings.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies|service-tariffs)";
@@ -8,7 +8,7 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "price-list/item-changes", "consultation-fees/setup", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", "payments/totals", `payments/${uuid}`,
- "worklists/(?:unpaid|uninvoiced|unpriced|without-price|quantity-missing|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|insurer-shares|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
+ "worklists/(?:unpaid(?:/mark)?|uninvoiced|unpriced|without-price|quantity-missing|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|insurer-shares|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
  "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export|checks)", `deposits/${uuid}/applications`, "ledger/movements/[A-Za-z0-9_.:-]{1,40}", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "medicine-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment", "payment-states",
  // Pharmacy batch cost and margin (PharmacyBatchCostApi, contract medicuria-operations-m19-batch-cost-v1); m19:read.
  "batch-cost",
@@ -17,7 +17,9 @@ const GET_ROUTES = [
  // Inpatients whose bed waits for the cashier (V1325); billing readers, and the jobs that may release a patient.
  "discharges/waiting",
  // What a patient record still holds before a merge closes it (MergeCheckApi, contract medicuria-merge-check-v1); numbers only, m19:merge_check.
- `merge-check/${uuid}`
+ `merge-check/${uuid}`,
+ // What a patient paid in the hospital's former system (FormerPaymentApi): history, for reading only; m19:read.
+ `former-payments/${uuid}`
 ].map(re);
 const POST_ROUTES = [
  `discharges/${uuid}/release`,

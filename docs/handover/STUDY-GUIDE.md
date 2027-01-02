@@ -6,7 +6,7 @@ Nobody has walked through this guide on the screens yet: if a name is different,
 This guide teaches the pages. It does not teach medicine, and it is not a clinical, legal or production approval. The hospital's own procedures come first.
 
 - One kind of work, step by step: [workflows](../workflows/README.md).
-- Testing with boxes to tick: [testing guide](TESTING-GUIDE-2026-12-26.md).
+- Testing with boxes to tick: [testing guide](TESTING-GUIDE.md).
 - How the program is built: [learn the code](LEARN-THE-CODE.md).
 
 ## 1. Before you start
@@ -349,7 +349,7 @@ Read: [offline and phones](../workflows/22-offline-and-phones.md), [printing](..
 
 ## 20. The whole visit, together
 
-Do this last, with one person at each desk. Use the five journeys of the [testing guide](TESTING-GUIDE-2026-12-26.md): write down where a journey stops.
+Do this last, with one person at each desk. Use the five journeys of the [testing guide](TESTING-GUIDE.md): write down where a journey stops.
 
 ```text
 Outpatient   Reception -> cashier -> triage -> doctor -> cashier -> laboratory and imaging -> doctor -> cashier -> pharmacy

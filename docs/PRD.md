@@ -1,6 +1,6 @@
 # Medicuria: product requirements
 
-What the product is, for whom, and what it has to do. This is the only requirements document. How it is built is in the [specification](spec/README.md), what opens first is in [the goal](GOAL-2026-12-30.md), and what is missing or untried is in [not built, not proven](spec/12-not-built-not-proven.md).
+What the product is, for whom, and what it has to do. This is the only requirements document. How it is built is in the [specification](spec/README.md), what opens first is in [the goal](GOAL.md), and what is missing or untried is in [not built, not proven](spec/12-not-built-not-proven.md).
 
 **How to read it.** "Must" marks a decision of the owner; the newest decision wins. Everything else describes the intended product, and may be improved without a new decision. Nothing here is a clinical, legal or production approval.
 
@@ -154,7 +154,7 @@ Each line can be tested by a person at the screen. The full behaviour is in the 
 
 ## 8. What success is
 
-The first success is the one in [the goal](GOAL-2026-12-30.md): a patient who walks in is registered, pays, is seen, and leaves with a printed receipt, entered by the hospital's own staff. After that:
+The first success is the one in [the goal](GOAL.md): a patient who walks in is registered, pays, is seen, and leaves with a printed receipt, entered by the hospital's own staff. After that:
 
 - each further department works a full day in Medicuria before the next one opens;
 - the cash in the drawer agrees with the system at the end of each day;
@@ -162,7 +162,7 @@ The first success is the one in [the goal](GOAL-2026-12-30.md): a patient who wa
 - staff change a rule themselves in the control panel, without a developer;
 - a restored backup holds the same patients, payments and results.
 
-A feature counts as done when a person has used it and seen it work, in both languages, and somebody without the right was refused.
+A feature counts as done only when a member of the hospital's staff did the work with it alone. What comes before that is in [quality and release](spec/06-quality-and-release.md).
 
 ## 9. Open decisions of the owner
 

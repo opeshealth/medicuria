@@ -15,8 +15,8 @@ import org.medicuria.reliability.domain.Domain.Actor;
 import org.medicuria.reliability.domain.Domain.Perm;
 
 /**
- * Tells the administrator before the server stops, without anybody looking at the Health screen: a service that no longer answers, a disk that
- * fills up, database connections that run out, a certificate near its end, a backup that is late, failed or cannot be seen, and a copy that is not made. One notice per subject and day, through
+ * Tells the administrator before the server stops, without anybody looking at the Health screen: a service that no longer answers, many failures in
+ * the services, a memory that is full, a disk that fills up, database connections that run out, a certificate near its end, a backup that is late, failed or cannot be seen, and a copy that is not made. One notice per subject and day, through
  * the same channel as a failed backup (BackupAlerts). It only reads; it restarts and deletes nothing. A figure that cannot be read gives no
  * notice. The limits are facility settings.
  */
@@ -45,14 +45,19 @@ public class ServerWatch {
   if(scopes.isEmpty())return 0;
   List<Finding> shared=services(health.probes.stream().map(health::probe).toList().stream().map(java.util.concurrent.CompletableFuture::join).toList());
   Map<String,Object> host=health.host();
+  ServerErrors.Seen errors=destinations.serverErrors();
   Instant certificate=health.certificateEnd().join(),now=db.clock.instant();
   int sent=0;
+  Boolean memoryFull=null;
   for(var s:scopes){
    Actor watcher=new Actor(WATCHER,s.cell(),s.facility(),Set.of(Perm.BACKUP_READ,Perm.HEALTH_READ));
    Map<String,Object> settings=db.scoped(watcher,()->FacilitySettings.current(db));
    if(FacilitySettings.number(settings,"server_watch_enabled")!=1)continue;
    List<Finding> found=new ArrayList<>(shared);
+   if(memoryFull==null)memoryFull=memoryFull(host,FacilitySettings.number(settings,"memory_warn_pct"));
    found.addAll(disks(host,FacilitySettings.number(settings,"disk_warn_free_pct")));
+   if(memoryFull)found.add(new Finding("memory","The memory of the server is almost full; the platform becomes slow or a service stops / La mémoire du serveur est presque pleine ; la plateforme ralentit ou un service s'arrête"));
+   found.addAll(failures(errors,now,FacilitySettings.number(settings,"errors_warn_per_hour")));
    found.addAll(certificate(certificate,now,FacilitySettings.number(settings,"certificate_warn_days")));
    found.addAll(connections(watcher,FacilitySettings.number(settings,"saturation_warn_pct")));
    if(FacilitySettings.number(settings,"backup_auto_enabled")==1)found.addAll(lateBackups(watcher,now,FacilitySettings.number(settings,"backup_full_interval_hours"),FacilitySettings.number(settings,"backup_late_after_hours")));
@@ -112,6 +117,21 @@ public class ServerWatch {
     :"Less than "+warnFreePct+" % is free on the server disk / Moins de "+warnFreePct+" % libres sur le disque du serveur"));
   }
   return out;
+ }
+
+ private boolean memoryHigh;
+ /** True at the second look in a row above the limit: one busy minute is no fault. Memory that cannot be read is none either. */
+ boolean memoryFull(Map<String,Object> host,long warnPct){
+  boolean before=memoryHigh;
+  memoryHigh=host.get("memoryTotalBytes") instanceof Long total&&host.get("memoryAvailableBytes") instanceof Long free&&total>0&&(total-free)*100.0/total>=warnPct;
+  return before&&memoryHigh;
+ }
+ /** Many failures of the services within one hour, or the watch on the server that counts them has stopped. Zero switches the first one off. */
+ static List<Finding> failures(ServerErrors.Seen seen,Instant now,long limit){
+  if(seen==null)return List.of();
+  if(!ServerErrors.running(seen,now))return List.of(new Finding("error-watch","Failures of the services are no longer counted: the watch on the server stopped / Les pannes des services ne sont plus comptées : la surveillance du serveur s'est arrêtée"));
+  long n=seen.since(now.minus(Duration.ofHours(1)));
+  return limit==0||n<limit?List.of():List.of(new Finding("errors",n+" failures in the services within an hour; see Server and services / "+n+" pannes dans les services en une heure ; voir Serveur et services"));
  }
 
  static List<Finding> certificate(Instant ends,Instant now,long warnDays){

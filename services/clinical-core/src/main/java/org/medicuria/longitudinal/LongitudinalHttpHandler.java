@@ -31,7 +31,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   }
   public record Route(UUID patient,UUID encounter,String resource,UUID member,Map<String,String> query) {}
   private static final Pattern ROOT=Pattern.compile(
-    "/api/v1/clinical/patients/([0-9a-f-]{36})/encounters/([0-9a-f-]{36})/(commands|summary|audit|note-index|observations(?:/[0-9a-f-]{36}/lineage)?|notes(?:/[0-9a-f-]{36})?)");
+    "/api/v1/clinical/patients/([0-9a-f-]{36})/encounters/([0-9a-f-]{36})/(commands|summary|audit|note-index|observation-lists|observations(?:/[0-9a-f-]{36}/lineage)?|notes(?:/[0-9a-f-]{36})?)");
   /** True when this handler owns the path; the production router dispatches on it. */
   public static boolean handles(String rawPath){return rawPath!=null&&ROOT.matcher(rawPath).matches();}
   private final BearerAdmission bearer;
@@ -79,8 +79,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           String key=item.substring(0,i),value=item.substring(i+1);
           if(!(resource.equals("audit")&&Set.of("afterRevision","limit").contains(key))&&
              !(resource.equals("observations")&&Set.of("code","limit","afterId").contains(key))&&
+             !(resource.equals("observation-lists")&&Set.of("codes","limit").contains(key))&&
              !(resource.equals("note-index")&&Set.of("afterId","limit").contains(key)))return null;
-          if(options.containsKey(key)||value.length()>180||value.isEmpty())return null;
+          if(options.containsKey(key)||value.length()>(key.equals("codes")?1024:180)||value.isEmpty())return null;
+          if(key.equals("codes")){value=URLDecoder.decode(value,StandardCharsets.UTF_8);if(codeList(value)==null)return null;}
           if(resource.equals("observations")&&key.equals("code")){
             value=URLDecoder.decode(value,StandardCharsets.UTF_8);
             if(value.indexOf('%')>=0||value.indexOf('+')>=0||value.length()>128||value.isBlank())return null;
@@ -89,9 +91,26 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         }
       }
       if(resource.equals("observations")&&!options.containsKey("code"))return null;
+      if(resource.equals("observation-lists")&&!options.containsKey("codes"))return null;
       if((resource.equals("note-index")||resource.equals("observations"))&&options.containsKey("afterId"))canonicalUuid(options.get("afterId"));
       return new Route(patient,encounter,resource,member,Map.copyOf(options));
     }catch(RuntimeException e){return null;}
+  }
+  private static final Pattern CODE=Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}");
+  /** The codes of observation-lists: 1 to 24 different ones with commas between them; null when it is anything else. */
+  private static List<String> codeList(String value){
+    List<String> codes=List.of(value.split(",",-1));
+    return codes.size()>24||Set.copyOf(codes).size()!=codes.size()||!codes.stream().allMatch(c->CODE.matcher(c).matches())?null:codes;
+  }
+  private static String observationList(LongitudinalAuthenticatedGateway.ObservationPage page){
+    return "\"observations\":["+String.join(",",page.rows().stream().map(o->"{\"id\":"+json(o.id().toString())+
+      ",\"code\":"+json(o.code())+",\"value\":"+json(o.value())+
+      ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
+      ",\"status\":"+json(o.status().name())+
+      ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
+      ",\"sourceType\":"+json(o.sourceType())+",\"interpretation\":"+json(o.interpretation())+
+      ",\"author\":"+(o.author()==null?"null":json(o.author().toString()))+"}").toList())+"],\"nextCursor\":"+
+      (page.nextCursor()==null?"null":json(page.nextCursor().toString()));
   }
   private static long boundedLong(Map<String,String> q,String field,long fallback,long max){
     String value=q.get(field);if(value==null)return fallback;
@@ -151,7 +170,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
       String capability=switch(route.resource){
         case "commands" -> "encounter.write"; // operation-specific proof is resolved after strict parsing
         case "summary" -> "encounter.read";case "audit" -> "encounter.audit.read";
-        case "notes","note-index" -> "note.read";case "observations","observation-lineage" -> "observation.read";
+        case "notes","note-index" -> "note.read";case "observations","observation-lists","observation-lineage" -> "observation.read";
         default -> throw new IllegalArgumentException("unknown route");
       };
       LongitudinalStrictJson.Body body=null;
@@ -202,6 +221,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
            ",\"author\":"+json(n.author().toString())+",\"signedAt\":"+(n.signedAt()==null?"null":json(n.signedAt().toString()))+
            ",\"confidential\":"+n.confidential()+",\"secondReviewRequired\":"+n.secondReviewRequired()+",\"parent\":"+(n.parent()==null?"null":json(n.parent().toString()))+"}").toList())+
            "],\"nextId\":"+(page.nextId()==null?"null":json(page.nextId().toString()))+"}";
+      }else if(route.resource.equals("observation-lists")){
+        int limit=(int)boundedLong(route.query(),"limit",50,100);
+        var lists=gateway.observationLists(identity.get(),proof.get(),scope,codeList(route.query().get("codes")),limit,now);
+        response="{\"lists\":["+String.join(",",lists.entrySet().stream().map(e->"{\"code\":"+json(e.getKey())+","+observationList(e.getValue())+"}").toList())+"]}";
       }else if(route.resource.equals("observation-lineage")){
         var rows=gateway.observationLineage(identity.get(),proof.get(),scope,route.member(),now);
         response="{\"lineage\":["+String.join(",",rows.stream().map(o->"{\"id\":"+json(o.id().toString())+
@@ -224,14 +247,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         String code=route.query().get("code");int limit=(int)boundedLong(route.query(),"limit",50,100);
         UUID cursor=route.query().containsKey("afterId")?canonicalUuid(route.query().get("afterId")):null;
         var page=gateway.observationPage(identity.get(),proof.get(),scope,code,cursor,limit,now);
-        response="{\"observations\":["+String.join(",",page.rows().stream().map(o->"{\"id\":"+json(o.id().toString())+
-          ",\"code\":"+json(o.code())+",\"value\":"+json(o.value())+
-          ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
-          ",\"status\":"+json(o.status().name())+
-          ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
-          ",\"sourceType\":"+json(o.sourceType())+",\"interpretation\":"+json(o.interpretation())+
-          ",\"author\":"+(o.author()==null?"null":json(o.author().toString()))+"}").toList())+"],\"nextCursor\":"+
-          (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
+        response="{"+observationList(page)+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);
     }catch(ObservationAdmissionGuard.Refusal ex){reject(x,422,ex.reason().toLowerCase(Locale.ROOT),requestId);}

@@ -22,7 +22,7 @@ public record TrustedAccessContext(
     public TrustedAccessContext {
         if (tenantId == null || facilityId == null || actorId == null) throw new IllegalArgumentException("Missing authenticated scope");
         capabilities = Set.copyOf(capabilities);
-        permittedPatientIds = Set.copyOf(permittedPatientIds);
+        permittedPatientIds = permittedPatientIds instanceof FacilityPatients f && f.of(tenantId, facilityId) ? f : Set.copyOf(permittedPatientIds);
         jobs = Set.copyOf(jobs);
     }
 }

@@ -84,7 +84,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(actor.permittedPatientIds().isEmpty()||(only!=null&&!actor.permittedPatientIds().contains(only))){ClinicalResponse.send(x,200,"{\"items\":[],\"nextAfter\":null}",rid);return;}
    // responsible_me / team_me say whether the caller is the visit's responsible clinician or on its care team; other clinicians' identifiers are never returned.
    StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance,"
-     +"responsible_clinician IS NOT DISTINCT FROM ?::uuid,?::uuid=ANY(care_team) FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND "+(chart?"patient_id IN "+ChartRecords.CHART:"patient_id=ANY(?)"));
+     +"responsible_clinician IS NOT DISTINCT FROM ?::uuid,?::uuid=ANY(care_team) FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND "+(chart?"patient_id IN "+ChartRecords.CHART:org.medicuria.registration.api.PatientScopeSql.permitted("encounter_worklist_index.patient_id",actor.permittedPatientIds())));
    if(mine)sql.append(" AND (responsible_clinician=? OR ?::uuid=ANY(care_team))");
    if(only!=null&&!chart)sql.append(" AND patient_id=?");
    if(stage!=null)sql.append(" AND stage=?");
@@ -102,7 +102,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
     int i=1;
     p.setObject(i++,actor.actorId());p.setObject(i++,actor.actorId());
     p.setObject(i++,actor.tenantId());p.setObject(i++,actor.facilityId());
-    if(chart)p.setObject(i++,only);else p.setArray(i++,c.createArrayOf("uuid",actor.permittedPatientIds().toArray()));
+    if(chart)p.setObject(i++,only);else p.setArray(i++,org.medicuria.registration.api.PatientScopeSql.listed(c,actor.permittedPatientIds()));
     if(mine){p.setObject(i++,actor.actorId());p.setObject(i++,actor.actorId());}
     if(only!=null&&!chart)p.setObject(i++,only);
     if(stage!=null)p.setString(i++,stage);

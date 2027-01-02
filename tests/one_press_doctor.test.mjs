@@ -107,6 +107,19 @@ test("Consult on a row starts that patient's ticket and opens the chart: no list
  assert.equal(page.host.querySelector("[data-list]"),null);assert.equal(dom.window.location.search,"");
  await page.close();
 });
+test("while the visit is being opened its chart is asked for but not shown; a refusal takes it away",async()=>{
+ for(const status of [200,403]){
+  serve({queue:[ticket({state:"IN_CONSULTATION"})]});
+  let release;const held=new Promise(go=>{release=go;}),real=globalThis.fetch;
+  globalThis.fetch=async(input,init)=>{if(/longitudinal\/.*\/summary$/.test(String(input?.url??input))){await held;if(status!==200)return new Response("{}",{status});}return real(input,init);};
+  const page=await consult(),chart=()=>page.host.querySelector("[data-chart]");
+  assert.ok(chart(),"it reads already");assert.ok(chart().closest("[hidden]"),"nothing of it is shown before the visit is confirmed");
+  assert.ok(page.host.querySelector("[data-visit-status=loading]").textContent,"the page says that it is opening");
+  release();await wait();
+  if(status===200)assert.equal(chart().closest("[hidden]"),null);else assert.equal(chart(),null);
+  await page.close();
+ }
+});
 test("a queue that could not be read still opens the patient, and creates nothing",async()=>{
  serve({queueDown:true});const page=await consult();
  assert.deepEqual(calls,[]);assert.ok(page.host.querySelector("[data-picker]"));

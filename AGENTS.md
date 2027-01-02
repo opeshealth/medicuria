@@ -1,6 +1,6 @@
 # Medicuria: instructions for every agent
 
-**The goal: the first hospital works with Medicuria on 30 December 2026.** Plan, checklist and the meaning of "done": [docs/GOAL-2026-12-30.md](docs/GOAL-2026-12-30.md). It is the only list of work. What the product must do: [docs/PRD.md](docs/PRD.md). How it is made, and the stage of every module: [docs/spec](docs/spec/README.md).
+**The goal: the first hospital works with Medicuria.** Order of work, timeline and the meaning of "complete", "bug" and "gap": [docs/GOAL.md](docs/GOAL.md). Where each feature stands and what is left: [the tracker](docs/spec/TRACKER.md). What the product must do: [docs/PRD.md](docs/PRD.md). How it is made, and the stage of every module: [docs/spec](docs/spec/README.md).
 
 The first specification (architecture v2.1, UI/UX v1.1, 261 or 273 screens, batches, checkpoints, 1,857 acceptance items) was rejected by the owner and removed on 28 December 2026. Do not bring it back from the history and do not measure anything against it. The owner's words, the approved drawings and this file decide.
 
@@ -23,6 +23,9 @@ The first specification (architecture v2.1, UI/UX v1.1, 261 or 273 screens, batc
 ## 3. How we work
 - One folder: `D:\Medicuria`, on `main`. No extra worktrees, clones, export folders or long-lived branches. **Never create folders anywhere on the computer** for this project: no copies, exports, worktrees or sessions with their own worktree. The only other folder is the backup folder `D:\MedicuriaBackups` (the newest demo backup, and the nightly GitHub copy in `github-nightly`). Scratch files go in the session's temporary scratchpad and are removed when done.
 - One writer in the folder at a time. Pull before you start.
+- **Plan, build, verify.** `/plan` before code (which feature in the tracker, what exists, how we will know), `/verify` before the word "ready", `/release` for the demo and live. The steps are in `.claude/skills/`; an agent without these commands reads the files.
+- `python tools/check.py` is the check for everything that changed. `python tools/tracker.py verify` fails when a feature lost a file or page, or claims what it cannot prove.
+- One feature, one version: new code takes the place of the old in the same change, and the tracker points to it.
 - Each piece of work: small change, test, commit, PR, merge the same day, deploy to the demo and live (backup first), push.
 - At the end of a task, leave no uncommitted work and no open PR. Unreviewed work goes to a pushed branch, never loose in the folder.
 - Before building, check the code, the demo and the live system. Do not build what already exists: extend it.
@@ -34,9 +37,9 @@ The first specification (architecture v2.1, UI/UX v1.1, 261 or 273 screens, batc
 - Sub-agents: 4 by default, more only when the owner asks. Each owns its own files. Sub-agents never build, run Docker, commit or push; the main session does.
 - When the owner says to work alone, do not stop to ask about demo changes. Back up, apply, note it, continue.
 
-**Every pull request** that changes what a module does also corrects its page in `docs/spec/05-modules/`: the stage, the next step, the gaps. Migration numbers are unique per service, and a merged migration is never edited: add a new one.
+**Every pull request** that changes what a module does also corrects its feature in `registers/tracker.d/` (files, what is left, proof), runs `python tools/tracker.py write`, and corrects the module page where staff work differently. Migration numbers are unique per service, and a merged migration is never edited: add a new one.
 
-**Words we use honestly.** *Written*: the code exists. *Checked*: automatic checks with a real database pass, and it was seen working on the demo, in English and French, wide and narrow, with save and reload, a repeated request that makes no double, and a wrong role refused. *Done*: a member of staff did the work with it. Never say "finished", "tested by hand" or "live" for less. Report the commit, what changed for the user, exact results, and what is not proven. All stages: [quality and release](docs/spec/06-quality-and-release.md).
+**Words we use honestly.** The levels of the tracker are the only ones: PARTIAL, BUILT, TESTED (automatic checks, with a real database where there is one), SEEN (used by hand on the demo, English and French, save and reload, a repeated request that makes no double, a wrong role refused) and ACCEPTED (a member of staff did the work with it). Only ACCEPTED is "complete" or "done", and only the hospital gives it. Never say "finished", "tested by hand" or "live" for less. Report the commit, what changed for the user, exact results, and what is not proven. More: [quality and release](docs/spec/06-quality-and-release.md).
 
 ## 4. Configurable, never hardcoded
 - Every blocker, check, approval and hospital value is a setting. It gets an industry-standard default, is chosen at installation and can be changed later by administrators.
@@ -79,12 +82,12 @@ The first specification (architecture v2.1, UI/UX v1.1, 261 or 273 screens, batc
 
 ## 8. Git identity
 - Commit as `Claude (for opeshealthsystems) <290550585+opeshealthsystems@users.noreply.github.com>`. Push and open PRs with the opeshealthsystems account (`gh auth token -u opeshealthsystems`), never exerateanalytical.
-- End every commit message with: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (use the model you actually are).
+- End every commit message with: `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` (use the model you actually are).
 - End every PR description with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 - Repository: https://github.com/opeshealth/medicuria. Branch from `main`, PRs target `main`.
 
 ## 9. One of each
-- One goal and list: `docs/GOAL-2026-12-30.md`. One product document: `docs/PRD.md`. One specification: `docs/spec/`. One set of drawings: `docs/drawings/`.
-- Replace a page, never add a second one beside it. No status files, trackers, handovers per day, evidence folders or plans in the repository. What ran and what was tried stands in the pull request.
+- One goal and timeline: `docs/GOAL.md`. One tracker: `registers/tracker.d/`, shown in `docs/spec/TRACKER.md` (owner's order, 2 January 2027). One product document: `docs/PRD.md`. One specification: `docs/spec/`. One set of drawings: `docs/drawings/`.
+- Replace a page, never add a second one beside it. No other status files or trackers, no handovers per day, evidence folders or plans in the repository. What ran and what was tried stands in the pull request.
 - The repository is public: what the hospital still lacks, its lists and the state of the live system stay in the owner's private notes.
 - Where anything conflicts with this file or with the owner's own words, this file and the owner win.

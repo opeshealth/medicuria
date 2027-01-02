@@ -32,6 +32,7 @@ public class FacilitySettings {
   SettingSpec.number("backup_auto_verify","Automatic checking of each backup","Vérification automatique de chaque sauvegarde",1,0,1),
   // Read by ServerWatch, which tells the administrator before the server stops.
   SettingSpec.number("server_watch_enabled","Warn the administrator when the server needs attention","Prévenir l'administrateur quand le serveur demande une intervention",1,0,1),
+  SettingSpec.number("errors_warn_per_hour","Failures in the services within an hour before a warning (0 = none)","Pannes des services en une heure avant une alerte (0 = aucune)",10,0,100000),
   SettingSpec.number("disk_warn_free_pct","Disk warning when less than this share is free (%)","Alerte disque quand il reste moins de cette part libre (%)",20,1,90),
   SettingSpec.number("certificate_warn_days","Days before the server certificate ends to start warning","Jours avant la fin du certificat du serveur pour commencer à prévenir",30,1,365),
   SettingSpec.number("nightly_backup_max_age_hours","Hours without a new nightly backup set before a warning (0 = not used)","Heures sans nouvelle sauvegarde de nuit avant une alerte (0 = non utilisé)",30,0,720),

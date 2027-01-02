@@ -33,6 +33,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {ConsultationRecord} from "./ConsultationRecord";
 import {FormerPatientRecords,useFormerCounts} from "../former-records/FormerPatientRecords";
+import {FormerPayments} from "../former-records/FormerPayments";
 import {RecordTimeline} from "./RecordTimeline";
 import {
  UUID,codeWords,listOf,moreNotes,parseDiagnoses,parseDosage,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,parseVisits,str,timeOf,useParsed,useReads,VISIT_VITALS,vitalRows,type NoteRef,type Row
@@ -127,7 +128,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const SPE=useMayRead("specialty")?`/api/specialty/proxy/list?limit=100&patient=${p}`:null;
  // The documents written for this patient, over every visit: numbers and states here, the titles only once the tab is opened.
  const DOC=`${OWN_DOCUMENTS_API}?scope=numbers&patient=${p}&page=0&size=100`;
- const mayChild=useMayRead("maternity");
+ const mayChild=useMayRead("maternity"),mayBills=useMayRead("billing");
  const mayFollowUp=useMayRead("programmeFollowUp"),mayRestricted=useMayRead("restrictedSpecialty");
  const base1=useReads([VIS,MED,LAB,REF,IR,IS,PDX,SPE,DOC]);
  const clinics=useParsed(base1,SPE,b=>Array.isArray(b)?(b as Row[]).filter(x=>str(x.patient_ref).toLowerCase()===p):null);
@@ -338,6 +339,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    tabIndex={tab===key?0:-1} className={r.tab} onClick={()=>setTab(key)} onKeyDown={ev=>{if(ev.key==="ArrowRight"){ev.preventDefault();move(i+1);}else if(ev.key==="ArrowLeft"){ev.preventDefault();move(i-1);}}}><I aria-hidden="true"/>{t.tabs[key]}</button>)}</div>
   <section id="pr-panel" role="tabpanel" aria-labelledby={"pr-tab-"+tab} className={r.box}>{content[tab]()}
    {/* Vaccines and growth of a child, with the right of the maternity records; on the screen only, it has its own printout. */}
+   {tab==="bills"&&mayBills&&former&&<FormerPayments patientId={p} lang={lang}/>}
    {tab==="vitals"&&mayChild&&<details className={m.more}><summary>{lang==="fr"?"Vaccins et croissance de l’enfant":"Child vaccines and growth"}</summary><ChildHealth patientId={p} lang={lang}/></details>}</section>
   <div ref={sheet} className={r.sheet+" "+r.off} aria-hidden="true">
    <h2 data-no-print="">{t.completeRecord}</h2><p data-no-print="">{name}{facts?" · "+facts:""} · {showDate(Date.now(),lang)}</p>

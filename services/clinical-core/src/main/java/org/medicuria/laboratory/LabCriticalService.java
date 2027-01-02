@@ -253,10 +253,10 @@ public final class LabCriticalService {
     // The value that took its place, when it was corrected or withdrawn after the alert.
     + "LEFT JOIN LATERAL (SELECT coalesce(x.value_numeric::text, x.value_text) AS val, x.unit, x.value_kind AS kind FROM lab_results x WHERE x.tenant_id = r.tenant_id AND x.facility_id = r.facility_id AND x.order_id = r.order_id "
     + "AND (x.supersedes_id = r.result_id OR x.amends_result_id = r.result_id) AND x.status IN ('ENTERED','VERIFIED') ORDER BY x.entered_at DESC, x.result_id LIMIT 1) nv ON true "
-    + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "AND (?::uuid IS NULL OR n.order_id = ?::uuid) "
+    + "WHERE (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("n.patient_id",a.permittedPatientIds())+" OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "AND (?::uuid IS NULL OR n.order_id = ?::uuid) "
     + "ORDER BY " + rank + ", n.notification_id LIMIT 200" + (openOnly ? ") shown ORDER BY created_at, notification_id" : ""),
     LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit", "ackChannel", "toldStaffId", "resultState", "validatedAt", "replacedByValue", "replacedByUnit", "replacedByKind", "outsideDoctorName", "outsideDoctorPhone"),
-    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack"), orderId, orderId);
+    facilityWide(a), org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()), a.actorId(), a.capabilities().contains("lab:critical_ack"), orderId, orderId);
    if (rows.isEmpty()) return rows;
    Map<String, List<Map<String, Object>>> calls = new HashMap<>();
    Object[] ids = rows.stream().map(m -> UUID.fromString((String) m.get("notificationId"))).toArray();

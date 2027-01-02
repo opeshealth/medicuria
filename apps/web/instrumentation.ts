@@ -14,3 +14,10 @@ export async function register():Promise<void>{
  const {initializeProductionStaffIdentity}=await import("./lib/staff-identity-production-startup.mjs");
  await initializeProductionStaffIdentity();
 }
+
+/** Next.js calls this for every failure while a page, a route or an action is answered. Only its kind and place go into the log (lib/error-report.mjs). */
+export async function onRequestError(error:unknown,_request:unknown,context:{routePath?:string}):Promise<void>{
+ const {logError}=await import("./lib/error-report.mjs");
+ const e=error as {name?:unknown;stack?:unknown}|null;
+ logError({where:"server",name:e?.name,stack:e?.stack,path:context?.routePath});
+}

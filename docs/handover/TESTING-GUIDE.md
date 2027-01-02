@@ -1,6 +1,6 @@
 # Testing guide for hospital staff
 
-For 24 and 25 December 2026, before the hospital starts on 26 December. It describes the second release of 24 December. First five journeys across departments, then one table for each job.
+For the days before the hospital starts. It was written for the release of 24 December 2026; a later version can differ in small things. First five journeys across departments, then one table for each job.
 
 Report faults on the [bug sheet](BUG-SHEET.md).
 

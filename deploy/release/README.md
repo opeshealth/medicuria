@@ -1,8 +1,8 @@
 # Release deploy from prebuilt images
 
-A release is one git commit. CI publishes one image per service as `ghcr.io/opeshealth/medicuria-<image>:<full sha>`
+A release is one git commit. Each service has one image, `ghcr.io/opeshealth/medicuria-<image>:<full sha>`
 (list: `registers/published-images.json`, written by the release workflow). Demo, live and every hospital **pull** those
-images; nothing is compiled on the server. Expected time: 5–10 minutes (pull 1–4, backup 1–2, migrations under 1, swaps about
+images. While the workflows on GitHub do not run, no new image is published: the server makes its own, see "Live without a registry". Expected time of a release that pulls: 5–10 minutes (pull 1–4, backup 1–2, migrations under 1, swaps about
 30–60 s per changed service).
 
 Files:
@@ -36,6 +36,30 @@ Reads `/opt/medicuria/live.env`; compose files `compose.yaml compose.e2e.yaml co
 compose.identity.yaml compose.images.yaml`; backups to `/opt/medicuria/backups`. Set `MEDICURIA_COMPOSE_PROJECT` if the live
 project is not `medicuria-synthetic`. Point `current` at the release folder after success, as before.
 If the GHCR packages are private, the server needs `docker login ghcr.io` once with a read-only token (never stored in the repo).
+
+### Live without a registry: the server makes its own images
+
+`deploy/live/deploy-release.sh` runs the script above and keeps the earlier images for going back. `<sha>` is the full commit.
+
+```bash
+R=/opt/medicuria/releases/<sha>          # the git archive of <sha>, unpacked, checksums compared
+echo <sha> > $R/.release-sha; cd $R
+bash deploy/live/build-images.sh <sha>                                          # 1. repeat until it ends with "done"
+bash deploy/live/deploy-release.sh <sha> --images-local --rehearse --backup /opt/medicuria/backups/<file>.sql.gz   # 2.
+bash deploy/live/deploy-release.sh <sha> --images-local --dry-run                # 3. read the list
+L=/opt/medicuria/backups/release-<sha>.log                                      # 4. the release, in tmux
+tmux new -d -s release "bash deploy/live/deploy-release.sh <sha> --images-local >> $L 2>&1; echo ended with exit code \$? >> $L"
+tail -F $L                                 # look at it; Ctrl-C ends only the looking
+```
+
+- Before the commit, run `bash deploy/release/release-files.sh write`. A forgotten file is then named before anything is built.
+- **Never run step 4 in the bare SSH session.** Without `tmux`, use `systemd-run --unit=medicuria-release --collect --working-directory=$R --setenv=HOME=$HOME -p KillMode=mixed -p TimeoutStopSec=1h -p StandardOutput=append:$L -p StandardError=append:$L bash deploy/live/deploy-release.sh <sha> --images-local`. It is good when the log says `== live runs <sha>`.
+- To stop it: `tmux send-keys -t release C-c`, or `systemctl stop medicuria-release`. Once is enough: the step at hand is finished, then the script goes back. Never use `kill -9`: then nothing goes back, and you run `bash deploy/release/rollback.sh --target live --images-local`.
+- `build-images.sh` makes one image at a time and touches no container. It stops below 1.2 GB of free memory or 12 GB of disk; the same command then goes on. It leaves out the type check of the web app, so use it only for a commit whose checks passed. Build in a quiet hour.
+- **Keep every release folder that a running image names in its label, and the one `current` points to.** An unchanged image is used again from there. This lists them: `docker ps -q | xargs docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' | sort | uniq -c`.
+- The rehearsal needs about 2.5 GB of free memory. It tries the database, not the services, the sign-in or the screens.
+- The release does not start while a service is `NOT-READY` or unhealthy. Repair it first.
+- To undo a finished release: `bash deploy/live/rollback-release.sh <sha> --images-local`. The migrations stay. Some services then stay on the new version, because the earlier one cannot work with the new database; the script says which. Undo files in `services/<service>/db/undo` are never run by a script: read one first, highest number first.
 
 ## What it does, in order
 1. Preflight: no other release is running on the machine (a lock, where `flock` exists: every Linux server); every SQL file under `services/*/db` has a place (migrator, sign-in list, identity list, capture grant), or the script names it and does not start; checkout is at `<sha>` with no local changes under `deploy/`; compose renders; every image exists (`docker manifest inspect`); ≥10 GB free (`MEDICURIA_DEPLOY_MIN_FREE_GB`). Records the image of every running service in `release-previous-<stamp>.env`.

@@ -49,7 +49,7 @@ import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
  ADDABLE,addWardCheck,bedInHand,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,madeToday,observationEntries,ordersOf,overdue,
- readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,withoutHeld,worryOf,WARD_ROUND_TEXT,
+ readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,unusualFields,validateCheck,withoutHeld,worryOf,WARD_ROUND_TEXT,
  type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type StayEntry,type Values,type Worry,
 } from "./ward-round.mjs";
 import {readAllergies} from "../../lib/dashboards/read-allergies";
@@ -357,6 +357,8 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  /** The sign-in under which the open check was begun. */
  const begunUnder=useRef<string|null>(null);
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
+ /** The unusual values the person was asked about, by field: pressing Save again with the same value says it is right. */
+ const askedAbout=useRef<Record<string,string>>({});
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
  /** One id for the round of one saved set of vital signs. */
@@ -405,7 +407,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[plan,chart]);
  useEffect(()=>{if(kind)formRef.current?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[kind]);
- const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;};
+ const choose=(k:CheckId)=>{begunUnder.current=observationSessionBoundary();setKind(k);setValues(initialValues(k));setErrors({});setFormMsg(null);obsDraft.current=null;entryDraft.current=null;askedAbout.current={};};
  const set=(id:string,v:string|boolean)=>{setValues(p=>({...p,[id]:v}));setErrors(e=>{const n={...e};delete n[id];return n;});};
  const summary=(k:CheckId,v:Values)=>{
   if(k==="glucose")v={...v,value:String(inChartUnits(k,v,glucoseUnit).value)+" mmol/L"};
@@ -497,6 +499,12 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
   if(!kind||!check||busy||check.record==="notes")return;
   const v=validateCheck(kind,inChartUnits(kind,values,glucoseUnit));
   if(!v.ok){setErrors(v.errors);setFormMsg(firstError(v.errors));return;}
+  const odd=unusualFields(kind,values).filter(id=>askedAbout.current[id]!==String(values[id]));
+  if(odd.length){
+   for(const id of odd)askedAbout.current[id]=String(values[id]);
+   setErrors(Object.fromEntries(odd.map(id=>[id,"unusual"])));setFormMsg(odd.map(id=>fill(t.unusual,{f:label(kind+"_"+id)})).join(" "));return;
+  }
+  setErrors({});
   setBusy(true);setFormMsg(null);setStatus("");
   try{
    // On a shared computer: what one person typed is never recorded in the name of the person who signed in after them.

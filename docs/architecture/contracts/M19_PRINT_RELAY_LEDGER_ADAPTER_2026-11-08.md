@@ -1,8 +1,8 @@
 # M19 printables P10/P11/DOC-M19-07, outbox relay and the M20 HTTP ledger adapter (2026-11-08)
 
-**Built at the product owner's direction. Source for this module was unknown (Issue #71). DO NOT MERGE until the independent Issue #71 reviewer has authorized it. Not claimed complete.** Stacks on PR #290 (`work/claude3-m19-build-2026-11-08`); extends `M19_BUILD_AND_LEDGER_INTERFACE_2026-11-08.md`.
+In the code since November 2026. The independent Issue #71 review is outstanding. The whole module is on its page: [billing and cashier](../../spec/05-modules/billing-and-cashier.md).
 
-Migrations `V124`-`V126` (V127-V129 were later used by the remaining-printables follow-up, see `M19_REMAINING_PRINTABLES_2026-11-08.md`). Service: `services/operations-core`, package `org.medicuria.operations.billing`.
+Migrations `V124`-`V126` (V127-V129: the other documents). Service: `services/operations-core`, package `org.medicuria.operations.billing`.
 
 ## 1. Printable documents (V124, `BillingPrintService`, `PrintApi`)
 | Code | Document | Source | Grant |
@@ -11,7 +11,7 @@ Migrations `V124`-`V126` (V127-V129 were later used by the remaining-printables 
 | P11 | Payment receipt | CONFIRMED payment with its receipt | `m19:print` |
 | DOC-M19-07 | Account statement (optional period) | account | `m19:print` |
 
-DOC-M19-03, -04, -05, -06, -08, -09 were NOT built in this PR; they are built in the follow-up `M19_REMAINING_PRINTABLES_2026-11-08.md`.
+DOC-M19-03, -04, -05, -06, -08 and -09 came with V127 to V129.
 
 * Template TEXT (issuer legal name, tax identifier, address, series label, footer, legal notice) is maker-checker configuration (`m19:config` creates, a different `m19:config_approve` actor activates, ACTIVE rows are frozen by trigger, one ACTIVE per code and language). It ships EMPTY. With no ACTIVE template generation fails closed: HTTP 422 `print_template_not_configured:<code>:<locale>`. No legal or tax wording exists anywhere in code or migrations; tax is shown only as the code, basis-point rate and amounts already stored on the lines.
 * Structural labels (the catalog section/field names) exist in EN and FR. `locale` is mandatory (`en`|`fr`); each language needs its own approved template.
@@ -29,20 +29,17 @@ Delivery of `m19_outbox` events to approved consumers, **at least once**.
 * Webhook request: `POST` JSON `{eventId,eventType,entityType,entityId,createdAt,payload}`, headers `Idempotency-Key`, `X-M19-Event-Id`, `X-M19-Event-Type`, `X-M19-Delivery-Id`, `X-M19-Fence`, `X-M19-Attempt`, `X-M19-Signature: sha256=<hex HMAC-SHA256 of the body>`. 2xx = delivered; 408/425/429/5xx and network errors = retry; other 4xx = permanent. Redirects are not followed.
 * Endpoints (`/api/v1/operations/M19/billing/relay`): `GET|POST /consumers`, `POST /consumers/{id}/approve|retire`, `GET /deliveries?state=`, `GET /dead-letters`, `POST /deliveries/{id}/requeue`.
 
-## 3. M20 ledger adapter (V126, `chargesForEncounter`, `settleClaim`, test-sourced `HttpBillingLedgerAdapter`)
-M20's own seam (`services/insurance-core` on `work/claude3-m20-build-2026-11-08`) is `org.medicuria.insurance.BillingLedgerPort { chargesForEncounter(cell,facility,encounterRef); postPayerSettlement(cell,facility,claimId,amountMinor,currency,paymentRef,commandId) }`, defaulting to `Unavailable` ("billing_ledger_unavailable"). M19 now serves both calls over HTTP:
+## 3. M20 ledger adapter (V126, `chargesForEncounter`, `settleClaim`, `HttpBillingLedgerAdapter`)
+M20's own seam (`services/insurance-core`) is `org.medicuria.insurance.BillingLedgerPort { chargesForEncounter(cell,facility,encounterRef); postPayerSettlement(cell,facility,claimId,amountMinor,currency,paymentRef,commandId) }`, defaulting to `Unavailable` ("billing_ledger_unavailable"). M19 now serves both calls over HTTP:
 
 | M20 call | M19 endpoint | Grant | Notes |
 |---|---|---|---|
 | `chargesForEncounter` | `GET /api/v1/operations/M19/billing/ledger/encounters/{encounterRef}/charges` | `m19:read` | POSTED/INVOICED charges of the encounter's accounts. `unitMinor*quantity==totalMinor`; a discount is folded into an exact unit price or the call fails `charge_not_representable` (409). `codeSystem` comes from the charge code's configured `codeSystem` (maker-checker, ships empty): missing = 422 `code_system_not_configured:<code>`. Also `mixed_currency` (409), `encounter_not_found` (404). `snapshotRef` = SHA-256 of charge ids, versions, amounts. `taxMinor` is informational. |
 | `postPayerSettlement` | `POST .../ledger/claims/{claimRef}/settlements` body `{amountMinor,currency,paymentRef}`, header `Idempotency-Key`=`commandId` | `m19:payer` | Settles the ONE live ALLOCATED payer share whose `claimRef` equals the M20 claim id (allocated earlier through `POST .../ledger/invoices/{id}/allocations`). Amount and currency must equal the allocation exactly (`settlement_amount_mismatch`: short/over payment is a finance decision M19 does not make); none = 404 `claim_allocation_not_found`; several = 409 `claim_allocation_ambiguous`. Response `postingRef` = the PAYER_SETTLEMENT journal id. Posting and invoice update are one transaction; the invoice becomes SETTLED when `paid + payerSettled = total`. |
 
-Adapter: `services/operations-core/src/test/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java` implements M20's port (the port file and a `Problem` stub next to it are test copies). To wire M20: copy that one file into `services/insurance-core` and register it as the `BillingLedgerPort` bean when `medicuria.insurance.billing-ledger.base-url` is set and a bearer-token supplier from the verified session seam exists (M20 owner's change; this PR does not touch M20). **Fail closed**: no URL, no supplier, blank token, any transport error, 5xx, 401 or 403 => `Problem("billing_ledger_unavailable")`; 4xx business answers => `Problem("billing_ledger_rejected:<m19 code>")`. M19 takes cell, facility and grants only from the verified bearer token (the port's cell/facility arguments are not sent). The adapter mints and stores no credential. The M20 service principal needs a current workforce grant with `m19:read` and `m19:payer`.
+Adapter: `services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java` implements M20's port. `BillingLedgerConfig` uses it when `medicuria.insurance.billing-ledger.base-url` is set ([settings](../../../services/insurance-core/README.md)). `services/operations-core` keeps a copy for its tests. **Fail closed**: no URL, no supplier, blank token, any transport error, 5xx, 401 or 403 => `Problem("billing_ledger_unavailable")`; 4xx business answers => `Problem("billing_ledger_rejected:<m19 code>")`. M19 takes cell, facility and grants only from the verified bearer token (the port's cell/facility arguments are not sent). The adapter mints and stores no credential. The M20 service principal needs a current workforce grant with `m19:read` and `m19:payer`.
 
-Also available to M20 from the earlier PR: invoice reads, allocate/settle/release by allocation id.
-
-## Verification
-PostgreSQL 16.2, not 18.6; CI pending. Database `r4_m19`. Exact counts are in the PR.
+Also available to M20: invoice reads, allocate/settle/release by allocation id.
 
 ## Not built / external
-Payment provider adapter and sandbox acceptance; DOC-M19-03/04/05/06/08/09; legal and tax template wording and approval of the P10/P11 layouts (facility finance and legal); relay consumer endpoints and secrets (integration owner); short/over-pay and partial payer settlement policy; web screens for printing and relay administration (not built; the module's browser proxy allow-list deliberately still does NOT expose the print, relay or ledger-by-claim routes, so they are service-to-service/API only).
+Payment provider adapter and sandbox acceptance; legal and tax template wording and approval of the P10/P11 layouts (facility finance and legal); relay consumer endpoints and secrets (integration owner); short/over-pay and partial payer settlement policy; web screens for printing and relay administration (not built; the module's browser proxy allow-list deliberately still does NOT expose the print, relay or ledger-by-claim routes, so they are service-to-service/API only).

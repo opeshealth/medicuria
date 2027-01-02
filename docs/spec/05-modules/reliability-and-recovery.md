@@ -21,6 +21,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 - The recovery pages guide and record the steps; the work itself is done on the server.
 - The pages show health, free space, late backups and warnings. A service that hangs is restarted.
 - **Health** also shows "Links between services": what waits, since when, and messages nobody received. They can be sent again, or marked as told another way with the name and time.
+- **Server and services** lists the failures of the last 24 hours: service, kind, place in the program, version, count and time, never a word about a patient. The administrator is told when many come within an hour and when the memory is almost full. It works once `error-watch.sh` is installed on the server: [operations](../09-operations.md).
 - An incident is recorded, followed, solved, and confirmed by a second person.
 
 ## Screens
@@ -37,7 +38,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 
 ## Settings
 
-46 settings.
+48 settings.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -60,6 +61,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 | `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | on a page |
 | `error_rate_crit_pct` | Error rate critical level (%) | `5` | on a page |
 | `error_rate_warn_pct` | Error rate warning level (%) | `1` | on a page |
+| `errors_warn_per_hour` | Failures in the services within an hour before a warning (0 = none) | `10` | on a page |
 | `failover_max_lag_kb` | Most data (KB) the standby may be behind and still take over | `1024` | on a page |
 | `failover_synchronous` | Confirm every save on both database servers (1 = on, 0 = off) | `1` | on a page |
 | `failover_takeover_seconds` | Seconds without contact before the standby database takes over | `30` | on a page |
@@ -68,6 +70,7 @@ Watches the services, makes backups, restores them safely and records incidents.
 | `latency_crit_ms` | Response time critical level (ms) | `2000` | on a page |
 | `latency_warn_ms` | Response time warning level (ms) | `800` | on a page |
 | `m40.backupPolicies` | Backup policies | none (the hospital enters it) | on a page |
+| `m40.server.errorReceiver` | Address of the failure receiver inside the hospital (empty = none) | empty | at installation |
 | `m40.server.memoryLimits` | Memory limit for each service (1 = on, 0 = off) | `0` | at installation |
 | `m40.server.nightFreeSpaceGb` | Free space the nightly backup must leave on its disk (GB, 0 = not checked) | `2` | at installation |
 | `m40.server.restartHungPerHour` | Restarts an hour of a service that no longer answers (0 = never) | `3` | at installation |
@@ -103,6 +106,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- The list of failures has not been seen with a real server yet, nor the optional receiver (GlitchTip) started.
 - Copies in the second places are never removed by the platform when their keeping time is over: that place fills up in the end, and the administrator is then told.
 - When the whole server is down nobody is told by it: a check from outside needs a place the hospital chooses.
 - Restoring a whole server on a real spare machine. It is rehearsed on GitHub with invented data only.

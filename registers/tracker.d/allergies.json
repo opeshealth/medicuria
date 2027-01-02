@@ -1,0 +1,118 @@
+{
+ "title": "Allergies",
+ "needed": "first days",
+ "features": [
+  {
+   "id": "allergy-read",
+   "name": "See the allergies of a patient",
+   "who": "Doctor, nurse, pharmacist",
+   "accept": "Staff see at once the allergies of a patient, or that nobody asked yet.",
+   "pages": [
+    "/workforce/allergy-team",
+    "/workforce/allergies/allergy-summary"
+   ],
+   "files": [
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyHttpHandler.java"
+   ],
+   "tests": [
+    "tests/m07_allergies_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyHttpPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "allergy-record",
+   "name": "Record an allergy or no known allergy",
+   "who": "Nurse, doctor",
+   "accept": "Staff record an allergy, its reaction and its gravity during the visit.",
+   "pages": [
+    "/workforce/allergies/allergy-entry"
+   ],
+   "files": [
+    "apps/web/components/allergies/AllergyDrawer.tsx",
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java"
+   ],
+   "tests": [
+    "tests/m07_allergies_web.test.mjs",
+    "tests/allergy_words_and_finish_gate.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
+   ],
+   "left": [
+    "An allergy written in free words may not be recognised when a medicine is prescribed"
+   ]
+  },
+  {
+   "id": "allergy-review",
+   "name": "Go through the allergies with the patient",
+   "who": "Nurse, doctor",
+   "accept": "Staff confirm the list with the patient and it shows who did it and when.",
+   "pages": [
+    "/workforce/allergies/allergy-reconciliation"
+   ],
+   "files": [
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java"
+   ],
+   "tests": [
+    "tests/m07_allergies_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "allergy-history",
+   "name": "Read the history of an allergy",
+   "who": "Doctor, nurse",
+   "accept": "Staff read every change to an allergy with its author.",
+   "pages": [
+    "/workforce/allergies/allergy-detail-and-history"
+   ],
+   "files": [
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "allergy-correct",
+   "name": "Correct or withdraw an allergy",
+   "who": "Doctor",
+   "accept": "A wrong allergy is withdrawn with a reason and stays in the history.",
+   "pages": [
+    "/workforce/allergies/allergy-status-correction",
+    "/workforce/records/allergy-status-correction"
+   ],
+   "files": [
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "apps/web/components/records/RecordsScreen.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java"
+   ],
+   "tests": [
+    "tests/m07_allergies_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "allergy-to-kitchen",
+   "name": "Tell the kitchen about allergies",
+   "who": "Kitchen, ward nurse",
+   "accept": "The kitchen sees the allergies of a patient with the diet.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyFeedProjection.java"
+   ],
+   "tests": [
+    "tests/diet_order_allergies.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/NutritionContextDeliveryPgIntegrationTest.java"
+   ],
+   "left": []
+  }
+ ]
+}

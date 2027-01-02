@@ -8,6 +8,7 @@ import org.medicuria.observation.ObservationPorts.*;
 
 /**
  * Pre-admission check for observation commands. It never classifies, interprets or diagnoses: it only
+ *  - refuses a vital sign no living person can have (PossibleVitals, the same rule as triage), whoever sends it and even after a release,
  *  - refuses unknown codes/units WHEN a terminology source is configured. When that source or the policy store cannot answer, the measurement is still admitted and marked
  *    as not interpreted: a missing answer is never read as a normal one, and never a reason to lose the measurement (decision 22),
  *  - refuses an unregistered/revoked device WHEN a device registry is configured (fail closed when unavailable),
@@ -61,6 +62,7 @@ public final class ObservationAdmissionGuard {
  public ObservationAdmissionGuard(TerminologySource terminology,PolicySource policies,DeviceSourceRegistry devices,DeviceVerificationSource deviceRule){
   this.terminology=terminology;this.policies=policies;this.devices=devices;this.deviceRule=deviceRule;
  }
+ public static final String IMPOSSIBLE_VALUE="IMPOSSIBLE_VALUE";
  public static final String DEVICE_READING_UNVERIFIED="DEVICE_READING_UNVERIFIED";
  /** Captures without a governed policy remain available. Device verification still requires a registry. */
  public static ObservationAdmissionGuard unconfigured(){return new ObservationAdmissionGuard(null,null,null);}
@@ -87,6 +89,7 @@ public final class ObservationAdmissionGuard {
   Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(operation);Objects.requireNonNull(in);Objects.requireNonNull(now);
   if(operation.equals("observation.attach_device"))return devices==null?Decision.ADMIT:checkDevice(tenant,facility,in.get("device"));
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
+  if(org.medicuria.observation.api.PossibleVitals.impossible(in.get("code"),in.get("value")))return Decision.reject(IMPOSSIBLE_VALUE);
   // A reading that names the device it came from waits for a second person when the facility says so (V1061). A released item is that review.
   String device=in.get("device");
   if(!reviewedRelease&&deviceRule!=null&&device!=null&&!device.isBlank()){

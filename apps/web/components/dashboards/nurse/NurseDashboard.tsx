@@ -81,6 +81,7 @@ import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans,useStayReasons} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
+import {impossible} from "../../../lib/triage-vitals.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {ReportChart} from "../../reports/ReportParts";
 import {dayWord} from "../../reports/report-model";
@@ -2061,6 +2062,9 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   * meanwhile nothing is sent, and the nurse is asked to look at the chart first. */
  const saveToObservations=async()=>{
   if(!target||!complete||review||writing.current)return;
+  // The one rule of every vital-sign form (lib/triage-vitals.mjs): a value no living person can have is never sent.
+  if(([["respRate",rr],["spo2",spo2],["systolic",sbp],["heartRate",hr],["temperature",temp]] as const).some(([key,value])=>impossible(key,value))){
+   setSaveMsg({kind:"err",text:lang==="fr"?"Une de ces valeurs est impossible chez une personne vivante. Corrigez-la.":"No living person can have one of these values. Correct it."});return;}
   const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;
   const boundary=observationSessionBoundary();
   const current=()=>mounted.current&&observationSessionBoundary()===boundary;

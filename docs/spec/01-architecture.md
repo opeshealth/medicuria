@@ -129,7 +129,7 @@ No new backend in another language, and no new business rule or SQL in the web a
 In force today:
 
 - Every module, package and table has one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module uses another only through its `api` package or through events, never its tables.
-- CI (`architecture-boundaries.yml`) runs `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py`. A new breach fails. A repaired one must leave its baseline in the same change, so the lists only shrink.
+- `python tools/check.py` and the workflow `architecture-boundaries.yml` run `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py`. A new breach fails. A repaired one must leave its baseline in the same change, so the lists only shrink.
 - The baseline still holds 239 breaches of module boundaries (`registers/module-boundaries-baseline.json`).
 - ArchUnit is allowed for tests only; no service uses it yet.
 
@@ -259,9 +259,9 @@ sequenceDiagram
 ## 9. Deployment
 
 - **One installation per hospital**, on the hospital's own server, with docker compose. Files: `deploy/synthetic/`. The word "synthetic" is an old name; the same files install a real hospital.
-- Images are normally built once by GitHub and downloaded by the server. A server can also make them itself, one at a time, from the same commit (`deploy/live/build-images.sh`).
+- One image per service and commit. GitHub can build them and the server then downloads them; while the workflows on GitHub do not run, the server makes them itself, one at a time, from the same commit (`deploy/live/build-images.sh`).
 - Optional parts: a second database copy with failover (`compose.ha.yaml`), two copies of the busiest services (`compose.scale.yaml`), a local picture archive (`deploy/pacs`).
-- A Helm chart exists (`deploy/production/chart`). It is checked in CI and has not run a hospital.
+- A Helm chart exists (`deploy/production/chart`). A workflow checks it; it has not run a hospital.
 - Managing several sites (tenant and cell fleet module) is an option, not the default.
 - How to install, update, go back, back up and restore: [09-operations.md](09-operations.md).
 

@@ -78,5 +78,31 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "m40.server.errorReceiver",
+  "module": "M40",
+  "labelEn": "Address of the failure receiver inside the hospital (empty = none)",
+  "labelFr": "Adresse du récepteur de pannes dans l'hôpital (vide = aucun)",
+  "helpEn": "Optional. Failures of the platform are also sent to a page where the technician can search them over weeks. Without it, the Server page still lists those of the last 24 hours.",
+  "helpFr": "Facultatif. Les pannes de la plateforme sont aussi envoyées à une page où le technicien peut les chercher sur plusieurs semaines. Sans elle, la page Serveur liste toujours celles des dernières 24 heures.",
+  "type": "string",
+  "default": "",
+  "allowed": [],
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Empty: nothing is sent. An address outside a private network is refused, so nothing about the hospital leaves it. The receiver needs up to 768 MB of memory.",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Set at installation as MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). No settings screen: it belongs to the server, not to a service.",
+  "gapFr": "Défini à l'installation par MEDICURIA_ERROR_RECEIVER_DSN (error-watch.sh, compose.errors.yaml). Pas d'écran de paramètres : il concerne le serveur, pas un service.",
+  "web": {
+   "read": ""
+  }
  }
 ]

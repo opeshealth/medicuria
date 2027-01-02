@@ -1,0 +1,261 @@
+{
+ "title": "Encounters, admission and beds",
+ "needed": "first weeks",
+ "features": [
+  {
+   "id": "stay-visit-list",
+   "name": "See open visits and one visit",
+   "who": "Nurse, doctor",
+   "accept": "Staff find an open visit and read where the patient is and what is still open.",
+   "pages": [
+    "/workforce/admissions/encounter-worklist",
+    "/workforce/admissions/encounter-overview"
+   ],
+   "files": [
+    "apps/web/components/encounters/EncounterWorklist.tsx",
+    "apps/web/components/encounters/EncounterOverview.tsx",
+    "apps/web/components/encounters/EncounterCommands.tsx",
+    "apps/web/components/encounters/StayOpenWork.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/StayOpenWork.java"
+   ],
+   "tests": [
+    "tests/m04_encounter_screens_web.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/EncounterWorklistPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/StayOpenWorkPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-admit",
+   "name": "Admit a patient",
+   "who": "Doctor, ward nurse",
+   "accept": "A doctor asks for an admission and the ward gives the patient a bed.",
+   "pages": [
+    "/workforce/admissions/admission-assessment"
+   ],
+   "files": [
+    "apps/web/components/encounters/AdmitDrawer.tsx",
+    "apps/web/components/wards-maternity/WardDialogs.tsx",
+    "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/StayDetails.java"
+   ],
+   "tests": [
+    "tests/admission_asked_again.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/wardlist/StayDetailsPgIntegrationTest.java"
+   ],
+   "left": [
+    "An admission reason longer than 500 characters is cut without a word in the stay (WardDialogs.tsx, InpatientRecord.tsx)"
+   ]
+  },
+  {
+   "id": "stay-bed-board",
+   "name": "See and manage the beds",
+   "who": "Ward nurse",
+   "accept": "The ward sees free, taken, reserved and dirty beds and changes their state.",
+   "pages": [
+    "/workforce/admissions/bed-board",
+    "/workforce/wards/[ward]"
+   ],
+   "files": [
+    "apps/web/components/beds/BedBoard.tsx",
+    "apps/web/components/beds/WardPage.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/WardBoardJdbc.java"
+   ],
+   "tests": [
+    "tests/m04_ward_page.test.mjs",
+    "tests/release_bed_same_patient.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-ward-home",
+   "name": "Run the day of a ward",
+   "who": "Ward manager, nurse",
+   "accept": "The ward sees its patients, orders, tasks, handover and registers on its own pages.",
+   "pages": [
+    "/workforce/ward-manager",
+    "/workforce/wards/views/home",
+    "/workforce/wards/views/patients",
+    "/workforce/wards/views/handover",
+    "/workforce/wards/views/orders",
+    "/workforce/wards/views/registers",
+    "/workforce/wards/views/newborn",
+    "/workforce/wards/views/stock",
+    "/workforce/wards/views/transfers",
+    "/workforce/wards/views/discharges",
+    "/workforce/wards/views/settings"
+   ],
+   "files": [
+    "apps/web/components/wards-maternity/WardsHome.tsx",
+    "apps/web/components/wards-maternity/WardScreens.tsx",
+    "apps/web/components/wards-maternity/WardLists.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/WardRegisterCounts.java",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/WardTaskRules.java"
+   ],
+   "tests": [
+    "tests/one_press_wards.test.mjs",
+    "tests/ward_walk_repairs.test.mjs",
+    "tests/print_lists_wards.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-inpatient-record",
+   "name": "Keep the record of an inpatient",
+   "who": "Ward nurse, doctor",
+   "accept": "Staff open an inpatient and read and write the whole stay on one page.",
+   "pages": [
+    "/workforce/wards/views/record"
+   ],
+   "files": [
+    "apps/web/components/wards-maternity/InpatientRecord.tsx",
+    "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/StayDetails.java"
+   ],
+   "tests": [
+    "tests/ward_record.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/wardlist/StayDetailsPgIntegrationTest.java"
+   ],
+   "left": [
+    "A round note written from this page is kept with the six bedside checks as not done, although nobody was asked"
+   ]
+  },
+  {
+   "id": "stay-ward-round",
+   "name": "Do the ward round",
+   "who": "Nurse, doctor",
+   "accept": "A nurse goes from patient to patient and saves signs and checks for each.",
+   "pages": [
+    "/workforce/admissions/ward-round"
+   ],
+   "files": [
+    "apps/web/components/nursing/WardRound.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/WardBoardJdbc.java"
+   ],
+   "tests": [
+    "tests/ward_round.test.mjs",
+    "tests/one_press_wards.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-transfer",
+   "name": "Move a patient to another ward or hospital",
+   "who": "Doctor, ward nurse",
+   "accept": "A patient is moved with a handover and the receiving ward accepts.",
+   "pages": [
+    "/workforce/admissions/transfer-coordination"
+   ],
+   "files": [
+    "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx",
+    "apps/web/components/beds/AdtPanel.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/TransferDetails.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/it/java/org/medicuria/facility/TransferDetailsPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-discharge",
+   "name": "Discharge a patient",
+   "who": "Doctor, ward nurse, cashier",
+   "accept": "The discharge is planned, authorised and paid, and the bed becomes free.",
+   "pages": [
+    "/workforce/admissions/discharge-planning",
+    "/workforce/admissions/discharge-authorization"
+   ],
+   "files": [
+    "apps/web/components/encounters/DischargeDrawer.tsx",
+    "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx",
+    "apps/web/components/beds/PaymentWait.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/wardlist/DischargePlan.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/DischargePaymentCheck.java"
+   ],
+   "tests": [
+    "tests/discharge_waits_for_cashier.test.mjs",
+    "tests/launch_ward_discharge_findings.test.mjs",
+    "services/clinical-core/src/it/java/org/medicuria/facility/DischargePaymentPgIntegrationTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/wardlist/DischargePlanTest.java"
+   ],
+   "left": [
+    "The medicines proposed for the discharge plan are cut at 1,800 characters without a word (DoctorAdtForms.tsx)"
+   ]
+  },
+  {
+   "id": "stay-maternity",
+   "name": "Follow a pregnancy, a labour and a birth",
+   "who": "Midwife",
+   "accept": "The midwife records antenatal visits, labour and the newborn.",
+   "pages": [
+    "/workforce/wards/maternity"
+   ],
+   "files": [
+    "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+    "apps/web/components/wards-maternity/ChildHealth.tsx"
+   ],
+   "tests": [
+    "tests/maternity_admit_in_labour_takes_bed.test.mjs",
+    "tests/maternity_new_hospital.test.mjs",
+    "tests/maternity_antenatal_card_fields.test.mjs",
+    "tests/child_health_and_specialty_record.test.mjs"
+   ],
+   "left": [
+    "The growth of a child is not compared with reference curves",
+    "A fetal monitor cannot be connected: values are typed"
+   ]
+  },
+  {
+   "id": "stay-death",
+   "name": "Record a death",
+   "who": "Doctor, ward nurse",
+   "accept": "A doctor records a death and the stay ends with it.",
+   "pages": [],
+   "files": [
+    "apps/web/components/deaths/DeathRegister.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/DeathConfirmationHttpHandler.java"
+   ],
+   "tests": [
+    "tests/launch_ward_discharge_findings.test.mjs"
+   ],
+   "left": []
+  },
+  {
+   "id": "stay-ward-setup",
+   "name": "Set up wards and beds",
+   "who": "Administrator",
+   "accept": "An administrator creates wards, rooms and beds without a programmer.",
+   "pages": [],
+   "files": [
+    "apps/web/components/beds/WardSetupPanel.tsx",
+    "apps/web/components/beds/WardAdminPanel.tsx",
+    "services/clinical-core/src/main/java/org/medicuria/facility/WardSetupJdbc.java"
+   ],
+   "tests": [],
+   "left": []
+  },
+  {
+   "id": "stay-old-classes",
+   "name": "Remove the ward code nobody uses",
+   "who": "Programmers",
+   "accept": "The facility package holds only code that runs.",
+   "pages": [],
+   "files": [
+    "services/clinical-core/src/main/java/org/medicuria/facility/FacilityDirectory.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/FacilityLifecycle.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/LocationMovePolicy.java"
+   ],
+   "tests": [],
+   "left": [
+    "Nine older classes in services/clinical-core/src/main/java/org/medicuria/facility are used by nothing that runs, among them FacilityDirectory.java, FacilityLifecycle.java and LocationMovePolicy.java"
+   ]
+  }
+ ]
+}

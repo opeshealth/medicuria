@@ -56,7 +56,7 @@ import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import {PatientSummaryCard} from "./PatientSummaryCard";
 import {DoctorPharmacyQuestions} from "../pharmacy/DoctorPharmacyQuestions";
 import type {TriageRead} from "../triage/QueueTriageRecord";
-import {allReadings,everyPage} from "../../lib/clinical/vitals-line.mjs";
+import {everyPage,readingsOfCodes} from "../../lib/clinical/vitals-line.mjs";
 import {withTriageReadings} from "../../lib/consultation/triage-vitals.mjs";
 import {triageRows} from "../../lib/consultation/triage-rows.mjs";
 import {triageNews} from "../../lib/triage-news.mjs";
@@ -71,6 +71,8 @@ type ReadStatus="loading"|"ready"|"denied"|"unavailable";
 /** The consultation page (2-doctor.html): everything on one page, the same one step at a time, or the full record with its tabs. */
 export type ConsultView="one"|"steps"|"record";
 export type ConsultPage={
+ /** The visit itself is not confirmed yet: the chart reads, out of sight. */
+ opening?:boolean;
  view:ConsultView;setView:(v:ConsultView)=>void;
  /** The triage answers as rows, and the record they were read from (its measurements fill the vital signs until the visit has its own). */
  triage:ReactNode;triageRead:TriageRead|null;
@@ -520,12 +522,12 @@ export default function ConsultationOverview({
 
    // 5. Vitals observations (all 12 codes)
    const codes=VITALS.flatMap(v=>v.codes);
-   const reads=codes.map(code=>allReadings(base.slice(0,-1),code,a=>getJson(a,signal)).then(rows=>{
+   const vitalsRead=readingsOfCodes(base.slice(0,-1),codes,a=>fetchStatus(a,signal)).then(read=>{
     if(signal.aborted)return;
     // A sign that was not read in full leaves the page and is named as not read: an older value never stays there as the latest one.
-    setObsUnread(prev=>{if(prev.has(code)===!rows)return prev;const next=new Set(prev);if(rows)next.delete(code);else next.add(code);return next;});
-    setObs(prev=>{if(rows?.length)return {...prev,[code]:rows};if(!(code in prev))return prev;const {[code]:_gone,...rest}=prev;return rest;});
-   }));
+    setObsUnread(new Set(codes.filter(code=>!read[code])));
+    setObs(Object.fromEntries(codes.filter(code=>read[code]?.length).map(code=>[code,read[code] as Obs[]])));
+   });
 
    // 6. Encounter diagnoses
    const dxRead=fetchStatus("/api/diagnoses/proxy/lineage/"+encodeURIComponent(encounterId),signal).then(r=>{
@@ -663,7 +665,7 @@ export default function ConsultationOverview({
     setImgStatus("ready");
    });
 
-   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,doseRead,labRead,imgRead]);
+   await Promise.allSettled([place,allergyRead,noteIndex,vitalsRead,dxRead,longRead,medRead,doseRead,labRead,imgRead]);
    if(!signal.aborted)setDone(true);
   })();
   return()=>abort.abort();
@@ -1390,7 +1392,7 @@ export default function ConsultationOverview({
    onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev.filter(x=>x.orderId!==rx.orderId)]);setMedStatus("ready");afterSave("rx","meds");}}
    onLabSaved={ord=>{setLabOrders(prev=>[{...ord,tests:ord.tests.map(code=>({code,name:""})),encounter:encounterId},...prev]);setLabStatus("ready");afterSave("lab","diagnostics");}}
    onImgSaved={req=>{setImgRequests(prev=>[{...req,encounter:encounterId},...prev]);setImgStatus("ready");afterSave("img","diagnostics");}}
-  >{page?desk=>page.view==="record"?null:<ConsultationOnePage lang={locale} view={page.view==="steps"?"steps":"one"} step={step} onStep={setStep} patientId={patientId} desk={desk} note={note} openForm={setDrawer}
+  >{page?desk=>page.view==="record"?null:<ConsultationOnePage opening={page.opening} lang={locale} view={page.view==="steps"?"steps":"one"} step={step} onStep={setStep} patientId={patientId} desk={desk} note={note} openForm={setDrawer}
     openBlood={product=>setBloodForm({product})} bloodTurn={bloodTurn} triage={page.triage} vitals={pageVitals} safety={safety} diagnoses={dxLines} prescriptions={rxLines} labs={labLines} scans={scanLines}
     holds={{note:stateOf("note")==="saved"||written.created,tests:stateOf("lab")==="saved"||stateOf("img")==="saved",dx:stateOf("dx")==="saved",rx:stateOf("rx")==="saved"||("lines" in rxLines&&!!rxLines.lines?.length)}}
     noTests={page.noTests} onUnsent={page.onUnsent} actions={barActions} finish={finishAction??dischargeLink(t.a_discharge)}/>:undefined}</ConsultationDrawers>

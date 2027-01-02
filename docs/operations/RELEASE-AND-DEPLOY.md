@@ -3,43 +3,27 @@
 Plain-English guide for the owner and the operators. It explains how a change reaches the demo, live and the
 hospitals, how often hospitals are updated, and what to do when an update fails.
 
-## Why this changed
-
-Until December 2026 every deploy compiled the whole system on a laptop and could take hours. A hospital system
-should not be built on the machine that runs it. From now on GitHub builds each change once, publishes ready-made
-images, and every server (demo, live, each hospital) only downloads and starts them. A normal update then takes
-minutes, and every site runs exactly the same tested images.
-
 ## How a change flows
 
 1. **Pull request.** Work goes on a short branch and opens a pull request to `main`.
-2. **Checks.** The `release-gate` workflow runs the fast checks on every pull request: migration numbering
-   (`tools/check_migration_order.py`), module boundaries, no hardcoded hospital settings, facility settings and job
-   menus up to date, module acceptance records, and the web TypeScript compile. The other existing workflows
-   (backend tests, browser tests) run as before. A red check blocks the merge.
-3. **Merge.** Once the checks pass the pull request is merged to `main`.
-4. **Images published.** The `publish-images` workflow builds each service image once and publishes it to the
-   GitHub container registry (GHCR), tagged with the commit (`<sha>`). Nothing is compiled on a server.
-5. **Deploy pulls.** On the server, `deploy/release/deploy.sh <sha>` downloads the images for that commit. It does
-   the following, in order, and stops at the first failure:
-   - **Backup:** `pg_dumpall` and the secrets volume to the backups folder (`/opt/medicuria/backups` on live).
-   - **Migrations:** applies the new database migrations. The migrator refuses files that are out of order.
+2. **Checks.** `python tools/check.py` runs what the change needs. **The workflows on GitHub do not run at present.** Their jobs run on your own
+   computer with `python tools/local_ci.py` ([local checks](../quality/LOCAL_CI.md)). Nothing is merged with a red check.
+3. **Merge** to `main`.
+4. **Images.** One image per service and commit. The `publish-images` workflow publishes them to the GitHub container registry (GHCR) when it runs.
+   While it does not, the server makes them from the same commit with `deploy/live/build-images.sh`.
+5. **Deploy.** `deploy/release/deploy.sh <sha>` does the following, in order, and stops at the first failure:
+   - **Backup:** `pg_dumpall` and the secrets volume to the backups folder (`/opt/medicuria/backups` on live), read back in full.
+   - **Migrations:** tried on a copy first, then applied. The migrator refuses files that are out of order.
    - **Swap:** starts the new containers one service at a time and waits until each is ready.
-   - **Sign-in check:** a staff member must be able to sign in, and the public pages must answer from outside.
-   - **Rollback:** if any step after the backup fails, the previous release (the `current` link) is started
-     again. The database is **not** put back by itself: if a
-     migration already ran, somebody decides whether to restore the backup taken in the first step.
+   - **Sign-in check:** the sign-in page must answer, and the services must accept real tokens.
+   - **Going back:** if a step after the first swap fails, the earlier services are started again. The database is **not** put back.
 
-The demo (https://medicuria.hospital:13443) and live (app.medicuria.com) use the same steps; only their
-settings files differ (see AGENTS.md section 7).
+The commands, with and without a registry, are in [deploy/release/README.md](../../deploy/release/README.md). The demo and live use the same steps;
+only their settings files differ (see AGENTS.md section 7).
 
-## Live without outages: `deploy/live/deploy-release.sh` (20 December 2026)
+## Live without outages: `deploy/live/deploy-release.sh`
 
-Until now live was updated by building every image on the Contabo server (4 vCPU, 8 GB), which held the CPU at
-100% for minutes and slowed every screen, then recreating services, which made each one disappear for one to two
-minutes. Both stop with this path.
-
-1. **GitHub builds, the server only downloads.** `publish-images.yml` runs on every push to `main` (and by hand,
+1. **With the registry: GitHub builds, the server only downloads.** When the workflows run, `publish-images.yml` runs on every push to `main` (and by hand,
    with `services` = a list, `all`, or empty to detect changes). It builds only the services whose files changed,
    pushes `ghcr.io/opeshealth/medicuria-<service>:<sha>` and `:main` with the workflow's own `GITHUB_TOKEN`, and
    points `<sha>` at the existing `:main` image for every unchanged service, so every commit has a full set.
@@ -78,7 +62,6 @@ minutes. Both stop with this path.
   so every `:main` image exists.
 - First image-based deploy on live: the databases were migrated by hand with psql, so run once with
   `--baseline-ledger` (see `deploy/release/README.md`).
-- Retire the old `/opt/medicuria/live-<sha>.sh` build scripts; do not build images on the server again.
 
 ## Release cadence for hospitals
 
@@ -89,23 +72,12 @@ minutes. Both stop with this path.
 - **Outside clinic hours.** Updates are applied at night or at weekends in the hospital's own time zone (default
   Africa/Douala), never during a busy clinic. Emergency and ward services keep running; the swap is one service at
   a time and each update starts with a backup.
-- The demo and live are updated after every merge; hospitals get the monthly release.
+- The demo is updated after a merge, and live when the release was seen to work on the demo; other hospitals get the monthly release.
 
 ## Installing a new hospital
 
-A new hospital installs from the same published images; nothing is compiled on site.
-
-1. Prepare the site using [deploy/production/REQUIRED_INPUTS.md](../../deploy/production/REQUIRED_INPUTS.md):
-   server, network, certificates, backup storage and key custody.
-2. Install Docker, copy the release files and the hospital's settings file (hospital name, seal, fees, roles,
-   time zone) chosen at installation. Every value can be changed later by administrators.
-3. Run the same pull-based deploy for the chosen release. It creates the databases, runs every migration from
-   the start, and checks sign-in.
-4. `deploy/installer/` today holds only a hardware inventory helper (`redfish_inventory.py`, with tests), used to
-   record the server's hardware during site preparation. It is not yet a full installer; the steps above are the
-   current path.
-5. For sites with poor internet, the images can be downloaded once and carried on a disk (`docker save` /
-   `docker load`), so the hospital never needs to build anything.
+One command installs everything: `deploy/synthetic/install-hospital.sh`. What to prepare, each step, and updates without internet are in
+[INSTALL-HOSPITAL.md](../deployment-manager/operations/INSTALL-HOSPITAL.md).
 
 ## Document store: where images and attachments are kept
 
@@ -250,6 +222,6 @@ matches the row already in `medicuria_migrator.applied`. Re-running R003 is not 
 3. **If sign-in still fails**, restore the backup taken at the start of that deploy (see
    [deploy/production/BACKUP_RESTORE_RUNBOOK.md](../../deploy/production/BACKUP_RESTORE_RUNBOOK.md)) and start the
    previous release.
-4. **Record it.** Note the commit, the step that failed and the error in the tracker, then fix it with a normal
+4. **Record it.** Write the commit, the step that failed and the error in the pull request of the repair, and fix it with a normal
    pull request. Do not patch files by hand on the server.
 5. **Tell the hospital** if staff noticed an interruption, with the time it started and ended.

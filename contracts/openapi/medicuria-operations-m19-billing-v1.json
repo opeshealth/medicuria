@@ -20,6 +20,121 @@
    }
   },
   "schemas": {
+   "FormerPayments": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "total",
+     "offset",
+     "payments"
+    ],
+    "properties": {
+     "total": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "payments": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "paymentId",
+        "kind",
+        "number",
+        "at",
+        "currency",
+        "amountMinor",
+        "discountMinor",
+        "cashier",
+        "sourceCode",
+        "lines"
+       ],
+       "properties": {
+        "paymentId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "kind": {
+         "enum": [
+          "PAYMENT",
+          "DEPOSIT"
+         ]
+        },
+        "number": {
+         "type": "string",
+         "maxLength": 40,
+         "description": "The former system's own number."
+        },
+        "at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "currency": {
+         "type": "string",
+         "pattern": "^[A-Z]{3}$"
+        },
+        "amountMinor": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "discountMinor": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "cashier": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "sourceCode": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The former system's own code of the payment; its meaning is not known."
+        },
+        "lines": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "kind",
+           "name",
+           "quantity",
+           "priceMinor"
+          ],
+          "properties": {
+           "kind": {
+            "type": "string"
+           },
+           "name": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "quantity": {
+            "type": "integer"
+           },
+           "priceMinor": {
+            "type": "integer"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
    "DischargeAnswer": {
     "type": "object",
     "required": [
@@ -925,6 +1040,79 @@
      }
     },
     "description": "accountKind is PATIENT or COUNTER_SALE: a pharmacy counter sale has no patient, patientRef is then the id of the sale and customerName and customerPhone are what the customer gave, or null."
+   }
+  },
+  "/api/v1/operations/M19/billing/former-payments/{patientRef}": {
+   "get": {
+    "operationId": "FormerPaymentApi_get_former_payments_patientRef",
+    "tags": [
+     "FormerPaymentApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "FormerPaymentApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and response fields",
+    "x-browser-reachable": true,
+    "x-java-service-method": "FormerPaymentApi.of",
+    "x-required-permission": "m19:read",
+    "description": "What one patient paid in the hospital's former system (V1992), newest first: history for reading only, never part of an account, a total or a debt. Each page given is recorded in m19_bill_reads (FORMER_PAYMENTS) in the same transaction.",
+    "parameters": [
+     {
+      "name": "patientRef",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "One page.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormerPayments"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid page."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     }
+    }
    }
   },
   "/api/v1/operations/M19/billing/accounts/{id}": {
@@ -8704,6 +8892,50 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/worklists/unpaid/mark": {
+   "get": {
+    "description": "{mark}: a short mark of everybody's open bills. The same mark means the same bills, amounts, order and emergencies, so a desk asks for it every few seconds and reads worklists/unpaid again only when it is another one. It names no patient, so no disclosure is recorded. The ward and the copied name of a patient are not part of it.",
+    "operationId": "BillingApi_get_worklists_unpaid_mark",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "worklists.unpaidMark",
+    "x-required-permission": "m19:read",
+    "parameters": [],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."

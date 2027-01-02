@@ -1,0 +1,168 @@
+{
+ "title": "Insurance and claims",
+ "needed": "first weeks",
+ "features": [
+  {
+   "id": "insurance-home",
+   "name": "See the insurance work of the day",
+   "who": "Insurance officer",
+   "accept": "The officer sees what waits: cover to check, requests, claims.",
+   "pages": [
+    "/workforce/insurance",
+    "/workforce/insurance-team",
+    "/workforce/insurance/desk/reports",
+    "/workforce/insurance/desk/settings",
+    "/workforce/insurance/desk/help"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/InsuranceRoute.tsx",
+    "apps/web/components/drawn-support/register/RegisterApp.tsx",
+    "apps/web/components/drawn-support/register/RegisterPages.tsx"
+   ],
+   "tests": [
+    "tests/m20_insurance_web.test.mjs"
+   ],
+   "left": [
+    "Two sets of pages do the same work: the insurance desk (drawn-support/register) and the working pages (billing-and-cashier/cx/Insurance.tsx); one must stay"
+   ]
+  },
+  {
+   "id": "insurance-payers",
+   "name": "Keep insurers, plans and agreements",
+   "who": "Insurance officer, administrator",
+   "accept": "The officer records an insurer, its plans and what was agreed.",
+   "pages": [
+    "/workforce/insurance/payers-and-plans",
+    "/workforce/insurance/desk/payers-and-plans"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java"
+   ],
+   "tests": [
+    "tests/insurance_cover_dates_and_insurers.test.mjs",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsurancePgIntegrationTest.java",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsuranceRegisterPgTest.java"
+   ],
+   "left": []
+  },
+  {
+   "id": "insurance-cover",
+   "name": "Check the cover of a patient",
+   "who": "Reception, insurance officer",
+   "accept": "Staff record the card and the answer of the insurer before care.",
+   "pages": [
+    "/workforce/insurance/payer-eligibility-review",
+    "/workforce/insurance/desk/eligibility"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+   ],
+   "tests": [
+    "tests/insurance_cover_dates_and_insurers.test.mjs",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsurancePgIntegrationTest.java"
+   ],
+   "left": [
+    "No insurer is connected: the officer asks outside the program and types the answer"
+   ]
+  },
+  {
+   "id": "insurance-authorisation",
+   "name": "Ask for an agreement before care and follow it",
+   "who": "Insurance officer",
+   "accept": "The officer writes a request and records the answer and its limits.",
+   "pages": [
+    "/workforce/insurance/payer-authorization-request",
+    "/workforce/insurance/authorization-tracking",
+    "/workforce/insurance/desk/authorisation-requests",
+    "/workforce/insurance/desk/authorisation-tracking"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "apps/web/components/drawn-support/register/connect-insurance.ts",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java"
+   ],
+   "tests": [
+    "tests/transport_insurance_referral_repairs.test.mjs",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsuranceRegisterPgTest.java"
+   ],
+   "left": [
+    "Several claims under one agreement are not added up, so together they can pass the agreed amount"
+   ]
+  },
+  {
+   "id": "insurance-claim",
+   "name": "Prepare a claim",
+   "who": "Insurance officer",
+   "accept": "The officer makes a claim from the bills of a visit without typing them again.",
+   "pages": [
+    "/workforce/insurance/claim-preparation",
+    "/workforce/insurance/desk/claim-preparation"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/SameBill.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java"
+   ],
+   "tests": [
+    "tests/visit_payment_and_claims.test.mjs",
+    "tests/insurer_share_as_agreed_web.test.mjs",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/SameBillTest.java",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/BillingLedgerAdapterPgTest.java"
+   ],
+   "left": [
+    "A claim made on the insurance desk is not compared with the agreement"
+   ]
+  },
+  {
+   "id": "insurance-answers",
+   "name": "Send a claim and record the answer",
+   "who": "Insurance officer",
+   "accept": "The officer records that a claim was sent and what the insurer accepted.",
+   "pages": [
+    "/workforce/insurance/claim-submission-and-adjudication",
+    "/workforce/insurance/desk/submission-and-answers"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java"
+   ],
+   "tests": [
+    "tests/m20_insurance_web.test.mjs",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsurancePgIntegrationTest.java"
+   ],
+   "left": [
+    "Claims are not sent by the program: the officer prints or sends them outside it",
+    "Only the newest 100 claims are shown in some lists"
+   ]
+  },
+  {
+   "id": "insurance-settlement",
+   "name": "Appeal and record the payment of an insurer",
+   "who": "Insurance officer, accountant",
+   "accept": "The officer appeals a refusal and the payment reaches the patient’s bill.",
+   "pages": [
+    "/workforce/insurance/claim-appeal-and-settlement",
+    "/workforce/insurance/desk/appeals-and-settlement"
+   ],
+   "files": [
+    "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java",
+    "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java"
+   ],
+   "tests": [
+    "services/insurance-core/src/test/java/org/medicuria/insurance/InsuranceRegisterPgTest.java",
+    "services/insurance-core/src/test/java/org/medicuria/insurance/BillingLedgerAdapterPgTest.java"
+   ],
+   "left": [
+    "Payments written on the insurance desk before migration V1321 were not carried to the bills"
+   ]
+  }
+ ]
+}

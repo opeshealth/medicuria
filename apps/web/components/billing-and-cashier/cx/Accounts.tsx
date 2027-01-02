@@ -28,6 +28,7 @@ import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useA
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
+import {FormerPayments} from "../../former-records/FormerPayments";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {moneyRefusal,refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
@@ -251,6 +252,8 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    <Btn label={w("Interim bill")} icon={<FileText aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/preview-summary",w("Interim bill"))}/>
    {stay?.bedInfo!=null&&<Btn label={w("Discharge receipt")} icon={<DoorOpen aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/discharge-receipt",w("Discharge receipt"))}/>}
    <Btn label={w("Charge request")} icon={<ClipboardList aria-hidden="true"/>} onClick={()=>print("print/charge-requests",w("Service charge request"),{accountId:id})}/></Row>
+  {/* What this patient paid in the former system: history, read only when asked for. */}
+  {!isCounterSale(a)&&!!patientRefOf(a)&&<FormerPayments patientId={patientRefOf(a)} lang={lang}/>}
   {pr.node}
  </>;
 }

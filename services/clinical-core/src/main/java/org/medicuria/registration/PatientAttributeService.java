@@ -513,11 +513,13 @@ public final class PatientAttributeService {
   return searched(a,now,(c,ids)->{
    List<Map<String,Object>> items=new ArrayList<>();
    String words="(SELECT array_agg(w ORDER BY w) FROM unnest(string_to_array(%s,' ')) w)";
-   try(PreparedStatement s=c.prepareStatement("WITH q AS MATERIALIZED (SELECT "+nameKey("?::text")+" AS k), "+
-    "n AS (SELECT d.tenant_id,d.patient_id,"+nameKey("d.legal_name")+" AS k FROM patient_registration_demographics d WHERE d.tenant_id=? AND d.facility_id=? AND d.legal_name IS NOT NULL) "+
+   // name_key is nameKey(legal_name), kept by the database beside the name (V1699). A word is letters and digits only, so it holds no wildcard.
+   try(PreparedStatement s=c.prepareStatement("WITH w AS MATERIALIZED (SELECT "+nameKey("?::text")+" AS k), "+
+    "q AS MATERIALIZED (SELECT w.k,ARRAY(SELECT '%'||x||'%' FROM unnest(string_to_array(w.k,' ')) x) AS parts FROM w), "+
+    "n AS (SELECT d.tenant_id,d.patient_id,d.name_key AS k FROM patient_registration_demographics d WHERE d.tenant_id=? AND d.facility_id=? AND d.name_key IS NOT NULL) "+
     "SELECT m.patient_id,m.identity_status,m.revision,"+words.formatted("n.k")+"="+words.formatted("q.k")+" AS same_name FROM q CROSS JOIN n "+
     "JOIN patient_master_index m ON m.tenant_id=n.tenant_id AND m.patient_id=n.patient_id "+
-    "WHERE m.identity_status<>'MERGED' AND q.k<>'' AND NOT EXISTS(SELECT 1 FROM unnest(string_to_array(q.k,' ')) w WHERE position(w IN n.k)=0) "+
+    "WHERE m.identity_status<>'MERGED' AND q.k<>'' AND n.k LIKE ALL(q.parts) "+
     "ORDER BY same_name DESC,n.k,m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
     bind(s,name,a.tenantId(),a.facilityId());
     try(ResultSet r=s.executeQuery()){while(r.next())items.add(hit(r,ids,r.getBoolean(4)?"SAME_NAME":"NAME_CONTAINS"));}
@@ -731,12 +733,14 @@ public final class PatientAttributeService {
   */
  public List<Map<String,Object>> searchByRecordPrefix(TrustedAccessContext a,String prefix,Instant now){
   if(prefix==null||!prefix.matches("[0-9a-fA-F]{8}"))throw no("invalid_lookup");
-  String like=prefix.toLowerCase(Locale.ROOT)+"%";
+  // The first block is the top of the reference: a range of the primary key, where a comparison as text read every patient.
+  String head=prefix.toLowerCase(Locale.ROOT);
+  UUID first=UUID.fromString(head+"-0000-0000-0000-000000000000"),last=UUID.fromString(head+"-ffff-ffff-ffff-ffffffffffff");
   return searched(a,now,(c,ids)->{
    List<Map<String,Object>> items=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT patient_id,identity_status,revision FROM patient_master_index "+
-    "WHERE tenant_id=? AND home_facility_id=? AND patient_id::text LIKE ? AND identity_status<>'MERGED' ORDER BY patient_id LIMIT "+MAX_SEARCH_RESULTS)){
-    bind(s,a.tenantId(),a.facilityId(),like);
+    "WHERE tenant_id=? AND home_facility_id=? AND patient_id BETWEEN ? AND ? AND identity_status<>'MERGED' ORDER BY patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    bind(s,a.tenantId(),a.facilityId(),first,last);
     try(ResultSet r=s.executeQuery()){while(r.next()){UUID p=r.getObject(1,UUID.class);ids.add(p);Map<String,Object> m=new LinkedHashMap<>();
      m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis","RECORD_REFERENCE_PREFIX");items.add(m);}}
    }

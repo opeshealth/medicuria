@@ -147,6 +147,30 @@
    "reason": "Most characters of the opening-hours line, as the database column (V1395); not a time."
   },
   {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ServerErrors.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The watch on the server looks every five minutes; without a look for this long it has stopped. Not a hospital choice."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ServerErrors.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The list and its title show the failures of 24 hours, which is also what the server keeps."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ServerWatch.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The hour in which failures are counted; how many of them give a warning is the setting errors_warn_per_hour."
+  },
+  {
    "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelay.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(2)",

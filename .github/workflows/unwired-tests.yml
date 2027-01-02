@@ -590,6 +590,8 @@ jobs:
             apps/web/lib/hr/people/staff-edit.test.mjs \
             apps/web/lib/hr/run-steps.test.mjs \
             deploy/synthetic/e2e/no-patient-data-in-logs.test.mjs \
+            deploy/synthetic/errors/errors.test.mjs \
+            apps/web/lib/error-report.test.mjs \
             deploy/synthetic/e2e/worker-health.test.mjs
       - name: Shared package tests, read from its source, and the preview volume helper
         run: |

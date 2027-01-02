@@ -1160,9 +1160,9 @@ public final class ImagingJdbc {
   if(!Set.of("open","all").contains(state))throw new ImagingRefusal("invalid_filter");
   return tx((c,ref)->{
    backfillCriticalAlerts(c,a,ref);escalateDueAlerts(c,a,ref,now);
-   String sql="SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE (a.recipient_id=? OR a.patient_id=ANY(?) OR (a.escalated_at IS NOT NULL AND ?))"
+   String sql="SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE (a.recipient_id=? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("a.patient_id",a.permittedPatientIds())+" OR (a.escalated_at IS NOT NULL AND ?))"
     +("open".equals(state)?" AND a.status='OPEN'":"")+" ORDER BY (a.status='OPEN') DESC,a.raised_at DESC,a.alert_id LIMIT 200";
-   var found=rows(c,sql,a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),escalatedTo(a,true));
+   var found=rows(c,sql,a.actorId(),org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()),escalatedTo(a,true));
    return alertRows(c,found,a);
   });
  }
@@ -1678,8 +1678,8 @@ public final class ImagingJdbc {
    // The reports the doctor asked for, until this doctor read them; and those of the patients in the doctor's care, until somebody of the care team did.
    case "results"->rows(c,"SELECT r.request_id,(r.requester_id=?) AS requested_by_me,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,v.version_id,v.version_no,v.kind,v.amendment_reason_code,v.critical_finding,v.verified_at FROM imaging_requests r"
     +" CROSS JOIN LATERAL (SELECT * FROM imaging_report_versions x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.request_id=r.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) v"
-    +" WHERE (r.requester_id=? OR ? AND r.patient_id=ANY(?)) AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text AND (e.actor_id=? OR r.requester_id<>?))"
-    +" ORDER BY v.critical_finding DESC,(r.requester_id=?) DESC,v.verified_at,v.version_id LIMIT 200",a.actorId(),a.actorId(),a.capabilities().contains("imaging:request"),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),a.actorId(),a.actorId(),a.actorId());
+    +" WHERE (r.requester_id=? OR ? AND "+org.medicuria.registration.api.PatientScopeSql.permitted("r.patient_id",a.permittedPatientIds())+") AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text AND (e.actor_id=? OR r.requester_id<>?))"
+    +" ORDER BY v.critical_finding DESC,(r.requester_id=?) DESC,v.verified_at,v.version_id LIMIT 200",a.actorId(),a.actorId(),a.capabilities().contains("imaging:request"),org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds()),a.actorId(),a.actorId(),a.actorId());
    case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
    case "patient-identifiers"->ownAllowed(c,a,mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a));
    // 08-H6, 08-H7: each request also says where its latest report stands, so a returned report or an unfinished amendment is found by its author.

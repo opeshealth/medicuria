@@ -59,14 +59,16 @@ export function amount(lang:Lang,minor:number|null|undefined,currency:string,cur
 const priceCol=(currencies:string[]):Col=>({label:currencies.length===1?["Price ("+currencyNameNow(currencies[0],"en")+")","Prix ("+currencyNameNow(currencies[0],"fr")+")"]:["Price","Prix"],align:"right",nowrap:true,width:"17%"});
 
 const noPrice=(lang:Lang):Cell=>({text:at(lang,["No price","Sans prix"]),tone:"danger"});
+/** The price exists, but the currency list that says how to write it could not be read. */
+const unreadPrice=(lang:Lang):Cell=>({text:at(lang,["Price not read","Prix non lu"]),tone:"high"});
 
 export function examSheet(lang:Lang,f:Fmt,exams:Exam[],prices:Price[]|null,currencies:unknown):Sheet{
- const money=[...new Set((prices??[]).map(p=>p.currency))],priced=new Map<string,Set<string>>();
+ const money=[...new Set((prices??[]).map(p=>p.currency))],priced=new Map<string,Set<string>>(),unread=new Set<string>();
  for(const p of prices??[]){
-  const a=amount(lang,p.unitPriceMinor,p.currency,currencies);if(a===null)continue;
+  const a=amount(lang,p.unitPriceMinor,p.currency,currencies);if(a===null){for(const code of p.sourceCodes??[])unread.add(code);continue;}
   for(const code of p.sourceCodes??[]){const s=priced.get(code)??new Set<string>();s.add(money.length===1?a:a+" "+currencyNameNow(p.currency,lang));priced.set(code,s);}
  }
- const shown=prices!==null&&exams.some(e=>priced.has(e.refCode));
+ const shown=prices!==null&&exams.some(e=>priced.has(e.refCode)||unread.has(e.refCode));
  const rows=[...exams].sort((a,b)=>alpha(lang)(named(lang,a.examEn,a.examFr),named(lang,b.examEn,b.examFr)));
  const kind=(e:Exam)=>MODALITY[e.modality]?e.modality:"";
  const notes:string[]=[];
@@ -74,7 +76,7 @@ export function examSheet(lang:Lang,f:Fmt,exams:Exam[],prices:Price[]|null,curre
  else if(!shown&&exams.length)notes.push(at(lang,["No price is linked to these examinations yet. See the imaging price list.","Aucun prix n’est encore lié à ces examens. Voir la liste des prix de l’imagerie."]));
  const cols:Col[]=[{label:["Code","Code"],width:"12%",nowrap:true},{label:["Examination","Examen"]},{label:["Name in French","Nom en anglais"],width:shown?"33%":"41%"},...(shown?[priceCol(money)]:[])];
  const sections=grouped(lang,rows,kind,k=>at(lang,MODALITY[k]??OTHER_EXAMS),Object.keys(MODALITY),e=>[e.refCode||null,named(lang,e.examEn,e.examFr),other(lang,e.examEn,e.examFr),
-  ...(shown?[priced.has(e.refCode)?[...priced.get(e.refCode)!].join(" / "):noPrice(lang)]:[])]);
+  ...(shown?[priced.has(e.refCode)?[...priced.get(e.refCode)!].join(" / "):unread.has(e.refCode)?unreadPrice(lang):noPrice(lang)]:[])]);
  return {cols,sections,notes,facts:[[at(lang,["What it covers","Contenu"]),at(lang,["Examinations this hospital offers","Examens proposés par cet hôpital"])],[at(lang,DATE),plainDay(today(f),f)??""],
   [at(lang,["Number of examinations","Nombre d’examens"]),String(exams.length)],[at(lang,["Types of examination","Types d’examen"]),String(sections.length)]]};
 }
@@ -83,7 +85,7 @@ export function imagingPriceSheet(lang:Lang,f:Fmt,prices:Price[],currencies:unkn
  const money=[...new Set(prices.map(p=>p.currency))],taxed=prices.some(p=>typeof p.taxRateBp==="number"&&p.taxRateBp>0);
  const rows=[...prices].sort((a,b)=>alpha(lang)(named(lang,a.description,a.descriptionFr),named(lang,b.description,b.descriptionFr))).map(p=>{
   const a=amount(lang,p.unitPriceMinor,p.currency,currencies);
-  return [p.chargeCode,named(lang,p.description,p.descriptionFr),a===null?noPrice(lang):money.length===1?a:a+" "+currencyNameNow(p.currency,lang),
+  return [p.chargeCode,named(lang,p.description,p.descriptionFr),a===null?unreadPrice(lang):money.length===1?a:a+" "+currencyNameNow(p.currency,lang),
    ...(taxed?[typeof p.taxRateBp==="number"?new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:2}).format(p.taxRateBp/100)+" %":null]:[]),dayOf(p.effectiveFrom,f)] as Cell[];});
  return {cols:[{label:["Code","Code"],width:"14%",nowrap:true},{label:["Examination","Examen"]},priceCol(money),...(taxed?[{label:["Tax","Taxe"],align:"right",nowrap:true,width:"10%"} as Col]:[]),{label:["In force since","En vigueur depuis"],width:"16%",nowrap:true}],
   sections:[{rows}],facts:[[at(lang,["What it covers","Contenu"]),at(lang,["Imaging prices in force","Prix de l’imagerie en vigueur"])],[at(lang,DATE),plainDay(today(f),f)??""],

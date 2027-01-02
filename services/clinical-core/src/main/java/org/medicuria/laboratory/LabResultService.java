@@ -388,13 +388,13 @@ public final class LabResultService {
   */
  public List<Map<String, Object>> pending(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> { var patients = c.createArrayOf("uuid", a.permittedPatientIds().toArray());
+  return k.tx(c -> { var patients = org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds());
    // The late results are found first, so the release rule of the database is asked for those few only.
    var rows = query(c, "WITH late AS MATERIALIZED (SELECT v.tenant_id,v.facility_id,v.result_id,v.order_id,v.amends_result_id FROM lab_reports rp "
-    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR v.patient_id = ANY(?)) "
+    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("v.patient_id",a.permittedPatientIds())+") "
     + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
     + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=v.result_id)), "
-    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR e.patient_id = ANY(?)) "
+    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("e.patient_id",a.permittedPatientIds())+") "
     + "UNION ALL SELECT l.tenant_id,l.facility_id,l.result_id FROM late l WHERE l.amends_result_id IS NOT NULL OR lab_order_reportable(l.tenant_id,l.facility_id,l.order_id,true)) "
     + "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
     + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
@@ -437,11 +437,11 @@ public final class LabResultService {
     + "(r.status = 'AMENDED' OR EXISTS (SELECT 1 FROM lab_results n WHERE n.tenant_id=r.tenant_id AND n.facility_id=r.facility_id AND n.amends_result_id=r.result_id AND n.status IN ('ENTERED','VERIFIED'))) "
     + "FROM lab_results r LEFT JOIN LATERAL (SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id ORDER BY rp.report_version DESC LIMIT 1) lr ON true "
     + "LEFT JOIN lab_report_results rr ON rr.tenant_id=r.tenant_id AND rr.facility_id=r.facility_id AND rr.report_id=lr.report_id AND rr.result_id=r.result_id "
-    + "WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) "
+    + "WHERE r.order_id = ANY(?) AND (? OR "+org.medicuria.registration.api.PatientScopeSql.permitted("r.patient_id",a.permittedPatientIds())+") "
     + "ORDER BY r.order_id, (CASE WHEN rr.result_id IS NOT NULL THEN 0 WHEN r.status='VERIFIED' THEN 1 WHEN r.status='ENTERED' THEN 2 ELSE 3 END), "
     + "(SELECT min(f.entered_at) FROM lab_results f WHERE f.tenant_id=r.tenant_id AND f.facility_id=r.facility_id AND f.order_id=r.order_id AND f.test_code=r.test_code AND f.analyte_code=r.analyte_code), r.entered_at DESC, r.result_id",
    LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status", "beingCorrected"),
-   c.createArrayOf("uuid", ids.toArray()), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+   c.createArrayOf("uuid", ids.toArray()), facilityWide(a), org.medicuria.registration.api.PatientScopeSql.listed(c,a.permittedPatientIds())));
  }
 
  /**

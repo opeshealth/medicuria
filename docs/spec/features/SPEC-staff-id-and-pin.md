@@ -33,7 +33,7 @@ The main consequence: there is no production place that checks a password today.
 
 ### D1. Where passwords and PINs are checked — recommended: a Medicuria staff sign-in service
 
-A new small service, `services/staff-signin` (Java 21, same build as the other services), that is the hospital's own OIDC issuer for staff. It owns the staff credential tables, the sign-in page, the PIN gate and the delay after wrong tries, and issues the same tokens the web already accepts. The web's OIDC client code does not change. The synthetic issuer keeps its persona buttons for the demo only, behind a setting, and gains the same staff ID form backed by demo credentials.
+A new small service, `services/staff-signin` (Java 25, same build as the other services), that is the hospital's own OIDC issuer for staff. It owns the staff credential tables, the sign-in page, the PIN gate and the delay after wrong tries, and issues the same tokens the web already accepts. The web's OIDC client code does not change. The synthetic issuer keeps its persona buttons for the demo only, behind a setting, and gains the same staff ID form backed by demo credentials.
 
 Alternatives:
 - (b) Adopt Keycloak as the identity provider and write a PIN authenticator plugin for it. Industry-standard, has MFA and federation built in, but is a large new dependency (about 1 GB RAM on an 8 GB server) and a Java plugin to maintain.
@@ -97,7 +97,7 @@ Recommended: keep the old numbers on record as "previous staff number" and give 
 
 ## Tech stack
 
-- Java 21 services with Maven, Postgres with row-level security, Flyway-style numbered migrations.
+- Java 25 services with Maven, Postgres with row-level security, Flyway-style numbered migrations.
 - Next.js web (`apps/web`), Node test runner (`tests/*.test.mjs`).
 - New dependency needed for argon2id in Java: BouncyCastle `bcprov-jdk18on` (asks first; it is the usual choice and has no further dependencies).
 
@@ -107,7 +107,7 @@ Recommended: keep the old numbers on record as "previous staff number" and give 
 Java service tests:  mvn -q -f services/<service>/pom.xml test
 Web unit tests:      node --test tests/<file>.test.mjs
 Web build:           npm --prefix apps/web run build
-Local CI (one at a time, never overlapping):  python scripts/local_ci.py
+Local CI (one at a time, never overlapping):  python tools/local_ci.py
 ```
 
 ## Project structure (planned)

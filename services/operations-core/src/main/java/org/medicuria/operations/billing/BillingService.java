@@ -638,9 +638,16 @@ public class BillingService implements BillingLedgerPort {
    "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
    "WHERE l.cell_id=? AND l.facility_id=? AND (s.u IS NULL OR j.posted_at<s.u) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
    span.from(),span.until(),a.cell(),a.facility()));
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
-   "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
-   "WHERE l.cell_id=? AND l.facility_id=? GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",a.cell(),a.facility()));
+  // The whole ledger: a line has no currency, its journal has. While every journal is in one currency the lines are added up alone; only a hospital with two
+  // reads the journal of each line. PostgreSQL runs one of the two parts. The accounts are named after the adding up.
+  return core.scoped(a,()->core.jdbc.queryForList("WITH k AS MATERIALIZED (SELECT min(currency) AS lo,max(currency) AS hi FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=?),"+
+   "t AS (SELECT (SELECT lo FROM k) AS currency,l.account_code,sum(l.debit_minor) AS debit,sum(l.credit_minor) AS credit FROM medicuria_operations.m19_journal_lines l "+
+   "WHERE l.cell_id=? AND l.facility_id=? AND (SELECT lo=hi FROM k) GROUP BY l.account_code "+
+   "UNION ALL SELECT j.currency,l.account_code,sum(l.debit_minor),sum(l.credit_minor) FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
+   "WHERE l.cell_id=? AND l.facility_id=? AND (SELECT lo<>hi FROM k) GROUP BY j.currency,l.account_code) "+
+   "SELECT t.currency,t.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS \"accountType\",t.debit AS \"debitMinor\",t.credit AS \"creditMinor\" "+
+   "FROM t JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=? AND x.facility_id=? AND x.code=t.account_code ORDER BY t.currency,t.account_code",
+   a.cell(),a.facility(),a.cell(),a.facility(),a.cell(),a.facility(),a.cell(),a.facility()));
  }
  public List<Map<String,Object>> journals(OperationWorkflow.Actor a,String sourceType,UUID sourceId){return journals(a,sourceType,sourceId,null,null);}
  /** Journals, newest first; optionally only one kind (CHARGE_POST, PAYMENT, REFUND, ...) or only journals with a line on one ledger account. */

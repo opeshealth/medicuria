@@ -1,5 +1,7 @@
 # Pages 3-4 (clinical journey): sources
 
+> **Before a reprint, check every claim again.** Written in December 2026. Some sources named here were removed since: the first specification (`docs/authority/`), `docs/program/STATUS.md`, `docs/certification/STANDARDS_MAP.md`, `docs/deployment-manager/USER_SPECIFICATION.md` and the old laboratory, theatre and blood bank workbenches. A count of screens from the first specification must not be used.
+
 Paths are relative to the repository root. Module and screen names come from the registers; behaviour statements come from the code named in each row. No figures, customers, dates or prices are used on these pages. The only counts printed are "eight stages" (the brochure's own page plan) and the five bedside checks drawn in the illustration.
 
 ## Structure

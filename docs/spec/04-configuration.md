@@ -14,13 +14,13 @@ Medicuria is installed in many hospitals, each with its own server. **Anything t
 
 ## 2. How settings work today
 
-- The register has **941 settings** (28 December 2026). `python tools/build_facility_settings.py --check` counts them. Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
+- The register has **1,072 settings** (2 January 2027). `python tools/build_facility_settings.py --check` counts them. Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
 - Files: `registers/facility-settings.json` and one file per subject in `registers/facility-settings.d/`. `python tools/build_facility_settings.py` joins them into the list the web app shows. A hand edit of that list is overwritten.
 - The value itself is kept by the service that uses it, with every earlier version, the person, the time and the reason.
 - `tools/check_hardcoded_settings.py` fails when a hospital value is written in code. A constant that is truly not a hospital choice goes into `registers/hardcoded-settings-allowlist.json` with its reason.
-- **926 can be changed on a screen.** 15 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
-- Most changes apply at once. 12 need a restart of the service; the entry says so (`effect`).
-- 93 settings are marked as safety checks. Loosening one asks again with a warning.
+- **1,055 can be changed on a screen.** One is not connected yet. 16 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
+- Most changes apply at once. 10 need a restart of the service; the entry says so (`effect`).
+- 96 settings are marked as safety checks. Loosening one asks again with a warning.
 
 **Where a person changes them**
 

@@ -78,7 +78,15 @@ public final class LongitudinalSupplementalReadsTest {
    status(f.get("/observations?code=local%3Apulse&afterId="+ids[0]+"&afterId="+ids[1]),404);
    status(f.get("/observations?code=local%3Apulse&limit=101"),422);
    status(f.getWith(null,URI.create(f.base+"/observations?code=local%3Apulse&afterId="+ids[0])),401);
-   f.allowProof=false;status(f.get("/observations?code=local%3Apulse&afterId="+ids[0]),404);
+   // several codes in one reading of the visit: each with its own rows and cursor, a code without readings is an empty list
+   var lists=f.get("/observation-lists?codes=local:pulse,local:temp,local:none&limit=2");status(lists,200);
+   ok(lists.body().startsWith("{\"lists\":[{\"code\":\"local:pulse\",\"observations\":[{\"id\":\""+ids[1]+"\""));
+   ok(lists.body().contains("\"nextCursor\":\""+ids[3]+"\"},{\"code\":\"local:temp\"")&&lists.body().contains("\"value\":\"37\""));
+   ok(lists.body().endsWith("{\"code\":\"local:none\",\"observations\":[],\"nextCursor\":null}]}"));
+   for(String bad:List.of("","?codes=","?codes=a,a","?codes=a,,b","?codes=a%20b","?code=a","?codes=a&afterId="+ids[0]))status(f.get("/observation-lists"+bad),404);
+   status(f.get("/observation-lists?codes=a&limit=101"),422);
+   status(f.getWith(null,URI.create(f.base+"/observation-lists?codes=a")),401);
+   f.allowProof=false;status(f.get("/observations?code=local%3Apulse&afterId="+ids[0]),404);status(f.get("/observation-lists?codes=a"),404);
   }
  }
  public static void main(String[] args)throws Exception{

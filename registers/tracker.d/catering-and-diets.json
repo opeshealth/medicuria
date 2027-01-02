@@ -1,0 +1,141 @@
+{
+  "title": "Catering and diets",
+  "needed": "later",
+  "features": [
+    {
+      "id": "catering-patients",
+      "name": "See which patient gets which diet",
+      "who": "Dietitian",
+      "accept": "The kitchen sees patient, ward, bed and diet without being told",
+      "pages": [
+        "/workforce/nutrition",
+        "/workforce/dietitian",
+        "/workforce/nutrition/worklist",
+        "/workforce/nutrition/patients-and-diets",
+        "/workforce/nutrition/dietary-patient-worklist"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/WorklistService.java"
+      ],
+      "tests": [
+        "tests/drawn_support_clinics_records.test.mjs",
+        "tests/m26_nutrition_frontend.test.mjs",
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": [
+        "An older version is still in the code: apps/web/components/nutrition/Worklist.tsx"
+      ]
+    },
+    {
+      "id": "catering-order",
+      "name": "Order a diet and check it against allergies",
+      "who": "Dietitian",
+      "accept": "The dietitian writes a diet, opens the page again and it is there; an allergy stops it",
+      "pages": [
+        "/workforce/nutrition/orders",
+        "/workforce/nutrition/diet-orders",
+        "/workforce/nutrition/dietary-order"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java"
+      ],
+      "tests": [
+        "tests/allergy_words_and_finish_gate.test.mjs",
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": [
+        "Taking back a diet and closing the diets of patients who left can be done only on the earlier page",
+        "The printed diet order is marked as a sample",
+        "An older version is still in the code: apps/web/components/nutrition/Orders.tsx"
+      ]
+    },
+    {
+      "id": "catering-production",
+      "name": "Plan and cook the meals",
+      "who": "Kitchen staff",
+      "accept": "The kitchen plans one meal, cooks it, prints the kitchen sheet, and adds a late patient",
+      "pages": [
+        "/workforce/nutrition/production",
+        "/workforce/nutrition/meal-production",
+        "/workforce/nutrition/meal-production-plan"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/ProductionService.java"
+      ],
+      "tests": [
+        "tests/m26_nutrition_frontend.test.mjs",
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": [
+        "Cancelling a plan and printing the kitchen sheet can be done only on the earlier page",
+        "An older version is still in the code: apps/web/components/nutrition/Production.tsx"
+      ]
+    },
+    {
+      "id": "catering-deliver",
+      "name": "Deliver a tray and have it confirmed",
+      "who": "Kitchen staff",
+      "accept": "A tray reaches the right patient and the ward confirms it; a fasting patient gets none and the page says why",
+      "pages": [
+        "/workforce/nutrition/delivery",
+        "/workforce/nutrition/meal-delivery",
+        "/workforce/nutrition/meal-delivery-and-acknowledgement"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/DeliveryService.java",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java"
+      ],
+      "tests": [
+        "tests/m26_print_binding.test.mjs",
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": [
+        "A tray stays blocked until two limits are entered: the longest age of an allergy check and the length of a meal service",
+        "The ward nurse has no right and no menu line to confirm a tray: only the kitchen can",
+        "The printed tray paper is marked as a sample",
+        "An older version is still in the code: apps/web/components/nutrition/Delivery.tsx"
+      ]
+    },
+    {
+      "id": "catering-substitute",
+      "name": "Replace a food in a meal",
+      "who": "Dietitian",
+      "accept": "The kitchen proposes another food and a second person decides",
+      "pages": [
+        "/workforce/nutrition/meal-substitutions"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/ProductionService.java"
+      ],
+      "tests": [
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "catering-incident",
+      "name": "Report and close a kitchen incident",
+      "who": "Kitchen staff",
+      "accept": "A wrong tray is reported, taken back and replaced, and another person closes the incident",
+      "pages": [
+        "/workforce/nutrition/kitchen-incidents"
+      ],
+      "files": [
+        "apps/web/components/support-clinics/connections-18.ts",
+        "services/nutrition-core/src/main/java/org/medicuria/nutrition/DeliveryService.java"
+      ],
+      "tests": [
+        "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java"
+      ],
+      "left": [
+        "A nurse cannot report a wrong tray here: only the kitchen and the dietitian can"
+      ]
+    }
+  ]
+}

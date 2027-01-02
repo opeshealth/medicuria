@@ -1,6 +1,6 @@
 # M08 one-use medication release ticket: interface contract for M13 (and W7/W8)
 
-**[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]** Contract version `1`. Published ahead of the M08 implementation so the M13 pharmacy-core worker and other consumers can build against a fixed definition. It is an engineering interface. It is not clinical approval, and it supplies no clinical value: every expiry, rule and threshold below is governed configuration that ships empty and refuses.
+**[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]** Contract version `1`. The M08 side is built in `org.medicuria.medication.MedicationRelease`. It is an engineering interface. It is not clinical approval, and it supplies no clinical value: every expiry, rule and threshold below is governed configuration that ships empty and refuses.
 
 Basis: docs/spec/01-architecture.md, section 5 (clinical safety execution rules). Safety read side: `org.medicuria.safety.PatientSafetyState`.
 
@@ -10,7 +10,7 @@ Basis: docs/spec/01-architecture.md, section 5 (clinical safety execution rules)
 | M08 (clinical-core) | clinical eligibility, tickets, the release decision, stop instructions | hold stock, record a physical movement |
 | M13 (pharmacy-core) | `dispense_id`, reservation, stock movement, physical handover | decide eligibility, read or write `patient_safety_state`, keep a private safety store, infer success after a lost response |
 
-M13 never takes the safety lock itself. Architecture section 22.2 steps 3 and 4 run inside clinical-core, which calls `PatientSafetyState.lockAndRead` on M13's behalf. This narrows the row in section 6.5 of the M07 contract, which listed M13 as reading the snapshot: pharmacy-core is a separate service with its own database and cannot hold a row lock in clinical-core.
+M13 never takes the safety lock itself. Issue (4.1) and consume (4.2) run inside clinical-core, which calls `PatientSafetyState.lockAndRead` on M13's behalf. Pharmacy-core is a separate service with its own database and cannot hold a row lock in clinical-core.
 
 ## 2. Transport and identity
 * HTTP on the clinical-core origin, base path `/api/v1/medication`. JSON, closed bodies (an unknown field is 400), `Content-Type: application/json`.
@@ -35,7 +35,7 @@ Quantities are exact. There is no rounding and no unit conversion: a unit that d
 
 ## 4. Operations
 
-### 4.1 Issue (22.2 step 3)
+### 4.1 Issue
 `POST /orders/{orderId}/release-tickets`, capability `medication:release:request`
 ```
 { "commandId": uuid, "dispenseId": uuid, "orderVersion": int, "patientId": uuid, "reservationDigest": hex64, "proposedQuantity": Quantity }
@@ -51,7 +51,7 @@ Quantity accounting is per order: consumed tickets plus live unexpired tickets p
 
 Drug interaction review (added 2026-12-08, additive): before a ticket is issued, the order version as it is now is screened against the patient's other AUTHORIZED or HELD orders using only the hospital's ACTIVE `M08_INTERACTION_CONTENT` (maker/checker governed; ships empty). A CLEAR screening needs nothing more. Otherwise the pharmacy must have recorded a review of this exact order version, against the same content version and the same findings, through `POST /orders/{orderId}/interaction-reviews` (capability `medication:release:request`; body `commandId`, `ifVersion`, optional `acknowledgement` = `SCREENING_NOT_CONFIGURED` when no list is approved, optional `overrideReasonCode` from the list's approved reasons). Without it issue refuses `409 interaction_review_required`. A finding whose action is BLOCK refuses `409 interaction_contraindicated` and can never be released. `GET /orders/{orderId}/interaction-screen` (capability `medication:read`) shows the current screening and the latest pharmacy review. M13 passes both codes through unchanged.
 
-### 4.2 Consume (22.2 step 4, the serialization point)
+### 4.2 Consume (the serialization point)
 `POST /release-tickets/{ticketId}/consume`, capability `medication:release:consume`
 ```
 { "commandId": uuid, "dispenseId": uuid, "orderVersion": int, "reservationDigest": hex64 }
@@ -69,14 +69,14 @@ Refusals that do not use up the ticket: `409 ticket_binding_mismatch` (dispense 
 
 A ticket decides once. Consuming a decided ticket with a different `commandId` is `409 ticket_already_decided`, and no new decision is written.
 
-### 4.3 Query after a lost response (22.2 step 5)
+### 4.3 Query after a lost response
 `GET /release-decisions/by-dispense/{dispenseId}`, capability `medication:release:read`
 ```
 { "ticket": {...as 4.1...}, "decision": {...as 4.2, carrying decisionId, ticketId and dispenseId, without replay...}|null, "handover": {...}|null, "stop": {...}|null }
 ```
 `404 not_found` means no ticket exists for that id. A `503` means unknown, never "no". M13 must not issue another ticket to get past uncertainty.
 
-### 4.4 Handover confirmation (22.2 step 6)
+### 4.4 Handover confirmation
 `POST /release-tickets/{ticketId}/handover-confirmation`, capability `medication:release:confirm`
 ```
 { "commandId": uuid, "dispenseId": uuid, "handedOverBy": uuid, "occurredAt": instant, "dispensedQuantity": Quantity }
@@ -142,12 +142,12 @@ Any code not listed must be treated as "no release".
 ## 8. Governed configuration (ships empty)
 | Item | Owner | Empty behaviour |
 |---|---|---|
-| Ticket lifetime (`M08_RELEASE_POLICY.ticketTtlSeconds`). The 60 seconds in architecture 22.2 is a proposal for clinical review and is not shipped | clinical safety lead | `503 release_policy_unconfigured` |
+| Ticket lifetime (`M08_RELEASE_POLICY.ticketTtlSeconds`). A value of 60 seconds was proposed for clinical review and is not shipped | clinical safety lead | `503 release_policy_unconfigured` |
 | Rule package | prescribing lead | `503 rule_package_unconfigured` |
 | Safety input registry | safety platform content owner | `503 safety_registry_unconfigured` |
 | Drug interaction list (`M08_INTERACTION_CONTENT`) | prescribing lead and pharmacy lead | Screening is NOT_CONFIGURED: nothing is checked, the prescriber and the pharmacist must acknowledge that, and issue needs the pharmacy's acknowledged review (`409 interaction_review_required`) |
 
-The unconfirmed-consumption exception and its escalation (architecture 22.2, proposed 60 seconds and 5 minutes) are M13 operational behaviour on configuration M13 owns; they are not in this contract.
+The unconfirmed-consumption exception and its escalation (proposed: 60 seconds and 5 minutes) are M13 operational behaviour on configuration M13 owns; they are not in this contract.
 
 ## 9. Change control
 A breaking change creates version 2 of this file. Additive response fields are not breaking, so consumers must ignore fields they do not know. Request bodies stay closed.

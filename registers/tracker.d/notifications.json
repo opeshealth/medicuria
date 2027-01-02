@@ -1,0 +1,127 @@
+{
+  "title": "Notifications",
+  "needed": "first days",
+  "features": [
+    {
+      "id": "notifications-inbox",
+      "name": "Read my messages and alerts",
+      "who": "Any member of staff",
+      "accept": "A person finds a new alert in the bell, opens it, and lands on the patient or task; a colleague cannot see it",
+      "pages": [
+        "/workforce/notifications/notification-inbox"
+      ],
+      "files": [
+        "apps/web/components/app-shell/NotificationBell.tsx",
+        "apps/web/components/dashboards/doctor/drawn/DoctorNotifications.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"
+      ],
+      "tests": [
+        "tests/notification_bell_panel.test.mjs",
+        "tests/m37_notifications_web.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationInboxPgTest.java"
+      ],
+      "left": [
+        "A phone receives nothing while the app is closed",
+        "An older version is still in the code: apps/web/components/notifications/PersonalInbox.tsx"
+      ]
+    },
+    {
+      "id": "notifications-acknowledge",
+      "name": "Acknowledge an urgent alert",
+      "who": "Doctor",
+      "accept": "A critical alert is acknowledged with a note; reading it alone does not count",
+      "pages": [
+        "/workforce/notifications/notification-detail-and-acknowledgement"
+      ],
+      "files": [
+        "apps/web/components/notifications/InboxNotificationDetail.tsx",
+        "apps/web/components/notifications/HomeUrgentAlerts.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"
+      ],
+      "tests": [
+        "tests/critical_alert_announced.test.mjs",
+        "tests/own_job_rights_and_critical_alert.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationDeliveryPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "notifications-escalate",
+      "name": "Repeat and pass on an alert nobody answers",
+      "who": "Doctor",
+      "accept": "An unanswered critical alert comes back after ten minutes and reaches the second jobs",
+      "pages": [
+        "/workforce/notifications/delivery-failures-and-escalation"
+      ],
+      "files": [
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationSweepWorker.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/OnDutyRoster.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/RecipientDirectory.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"
+      ],
+      "tests": [
+        "tests/alert_cover_by_job_and_rota.test.mjs",
+        "tests/emergency_alerts_and_escalation.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationRoleRecipientPgTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/OnDutyRosterHttpTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "notifications-failures",
+      "name": "Follow up a message that did not arrive",
+      "who": "IT administrator",
+      "accept": "A message that could not be delivered is seen, sent again, or the way the person was told is written down",
+      "pages": [
+        "/workforce/notifications-team",
+        "/workforce/notifications/delivery-failures-and-escalation"
+      ],
+      "files": [
+        "apps/web/components/notifications/NotificationWorkbench.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java"
+      ],
+      "tests": [
+        "tests/m37_notifications_web.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationDeliveryPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "notifications-routes",
+      "name": "Choose who is told, and the words",
+      "who": "IT administrator",
+      "accept": "The jobs for one alert are changed, and the next alert reaches the new people",
+      "pages": [
+        "/workforce/notifications/communication-template-and-routing"
+      ],
+      "files": [
+        "apps/web/components/notifications/RoleRoutes.tsx",
+        "apps/web/components/notifications/UrgentAlertReceivers.tsx",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationTemplates.java"
+      ],
+      "tests": [
+        "tests/alert_cover_by_job_and_rota.test.mjs",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationRouteDecisionPgTest.java"
+      ],
+      "left": []
+    },
+    {
+      "id": "notifications-outside",
+      "name": "Send an SMS or e-mail outside Medicuria",
+      "who": "IT administrator",
+      "accept": "One test message reaches a telephone",
+      "pages": [],
+      "files": [
+        "services/operations-core/src/main/java/org/medicuria/operations/HttpsNotificationDispatcher.java",
+        "services/operations-core/src/main/java/org/medicuria/operations/NotificationDispatchWorker.java"
+      ],
+      "tests": [
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationReliabilityUnitTest.java",
+        "services/operations-core/src/test/java/org/medicuria/operations/NotificationSpringWiringTest.java"
+      ],
+      "left": [
+        "No SMS or e-mail provider is connected: messages stay inside Medicuria"
+      ]
+    }
+  ]
+}

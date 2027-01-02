@@ -297,7 +297,6 @@ const KNOWN:Record<string,Pair>={
  transfer_same_location:p("The stock is already in this location. Choose another destination.","Le stock est déjà à cet emplacement. Choisissez une autre destination."),
  supplier_answer_already_recorded:p("The supplier’s answer is already recorded. Reload the page to see it.","La réponse du fournisseur est déjà enregistrée. Rechargez la page pour la voir."),
  controlled_through_pharmacy:p("A controlled medicine is asked for at the pharmacy, not here. Remove it from this request.","Un médicament contrôlé se demande à la pharmacie, pas ici. Retirez-le de cette demande."),
- picked_jobs_without_holder:p("Nobody in the hospital holds the jobs you picked, so nobody could decide. Pick a job that someone holds. Nothing was saved.","Personne dans l’hôpital n’occupe les postes choisis : personne ne pourrait décider. Choisissez un poste occupé. Rien n’a été enregistré."),
  workforce_revision_required:p("Your access has to be checked again. Reload the page, or sign in again.","Votre accès doit être vérifié de nouveau. Rechargez la page ou reconnectez-vous."),
  claim_allocation_not_found:p("The insurer’s share of this bill was not found. Reload the bill and try again.","La part de l’assureur sur cette facture est introuvable. Rechargez la facture et réessayez."),
  idempotency_key_is_not_the_sale:p("This sale could not be recognised. Reload the page and check whether it was saved before selling again.","Cette vente n’a pas pu être reconnue. Rechargez la page et vérifiez si elle est enregistrée avant de vendre de nouveau."),

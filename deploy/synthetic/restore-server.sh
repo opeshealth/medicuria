@@ -135,5 +135,5 @@ bash ./check-links.sh || say "WARNING: links between services are missing (see a
 echo "RESTORED from the set $STAMP (UTC). Before staff use it:"
 echo "  1. sign in as the administrator, open a patient, a result and an attachment;"
 echo "  2. bash renew-certificates.sh        shows when the certificates of the old server end"
-echo "  3. bash backup-schedule.sh --install and bash restart-unhealthy.sh --install   (the schedules stay on the old server)"
+echo "  3. bash backup-schedule.sh --install and bash restart-unhealthy.sh --install and bash error-watch.sh --install   (the schedules stay on the old server)"
 echo "  4. enter from paper what was done after the set was made."

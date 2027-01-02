@@ -27,6 +27,7 @@ import {StoredDocuments} from "../document-store/StoredDocuments";
 import {GOES_STRAIGHT,MAIN_ACTIONS,PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tabOfForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
 import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft,type VitalSetResult} from "../../lib/observations/vital-set.mjs";
+import {impossible} from "../../lib/triage-vitals.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
 import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
@@ -284,6 +285,10 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(Date.parse(at)>Date.now()+60_000)return tr(l,["The time of the measurement is in the future. Check the date and the time.","L’heure de la mesure est dans le futur. Vérifiez la date et l’heure."]);
    const readings:[string,string,string][]=[["BODY_TEMPERATURE",String(v.temp).replace(",","."),"°C"],["BP_SYSTOLIC",bp[1],"mmHg"],["BP_DIASTOLIC",bp[2],"mmHg"],["HEART_RATE",String(v.hr),"/min"],["RESPIRATORY_RATE",String(v.rr),"/min"],
     [v.air==="On oxygen"?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",String(v.spo2).replace(",","."),"%"]];
+   // The one rule of every vital-sign form: a value no living person can have is never sent.
+   const wrong=([["temperature",readings[0][1],["Temperature","Température"]],["systolic",bp[1],["Blood pressure","Tension artérielle"]],["diastolic",bp[2],["Blood pressure","Tension artérielle"]],
+    ["heartRate",readings[3][1],["Pulse","Pouls"]],["respRate",readings[4][1],["Breathing rate","Fréquence respiratoire"]],["spo2",readings[5][1],["SpO2","SpO2"]]] as [string,string,[string,string]][]).find(([key,value])=>impossible(key,value));
+   if(wrong)return tr(l,wrong[2])+" "+wrong[1]+tr(l,[": no living person can have this value. Correct it."," : aucune personne vivante ne peut avoir cette valeur. Corrigez-la."]);
    if(v.air!=="On oxygen"&&v.air!=="In room air")return tr(l,["Say if SpO2 was measured in room air or on oxygen.","Indiquez si la SpO2 a été mesurée à l’air ambiant ou sous oxygène."]);
    const base="/api/clinical/longitudinal/"+p+"/"+e;
    const t=tryOf(v);

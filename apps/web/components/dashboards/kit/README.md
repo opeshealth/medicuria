@@ -2,7 +2,7 @@
 
 The shared building blocks of every Medicuria screen. Import from `components/dashboards/kit` (`import {Panel,Button,StateMessage} from "../kit";`).
 
-**Authority:** `docs/ui/UI_RULES.md`. It replaces every older UI manual. This guide only says how to follow it with the kit.
+**Authority:** [Styling](../../../../../docs/spec/styling.md). This guide only says how to follow it with the kit.
 
 ## Rules for screen code
 

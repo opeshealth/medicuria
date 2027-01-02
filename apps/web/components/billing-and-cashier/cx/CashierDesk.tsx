@@ -17,6 +17,7 @@ import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Prin
 import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import {announceQueueChanged,onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call} from "../../../lib/billing-and-cashier/client";
+import {watchList} from "../../../lib/billing-and-cashier/watch-list";
 import {keptCommands} from "../../../lib/uuid";
 import {moneyIntent,paymentIntent,paymentUnanswered} from "../../../lib/billing-and-cashier/money-intent";
 import {itemName} from "../../../lib/billing-and-cashier/price-list";
@@ -89,8 +90,12 @@ export function CashierDesk(){
  const noPrice=usePriceMissing([tick]);
  const shifts=useGet<Row[]>("shifts",{status:"OPEN"},[tick]);
  const pays=useGet<unknown>("payments/totals",{days:1},[tick]);
- // A read still on its way is left to finish: starting again every 4 seconds stopped each slow answer, and the desk stayed on "Loading".
- useAutoRefresh(()=>{if(!unpaid.loading)unpaid.reload();},!open,4000);useAutoRefresh(shifts.reload,!open);
+ // Every 4 seconds only the short mark of the bills is asked, and the list (up to 5 reads) is read again when it is another one. Every 30 seconds it is read
+ // again in any case, for what the mark does not hold (the ward, a corrected name). A read still on its way is always left to finish.
+ const reading=useRef(unpaid.loading);reading.current=unpaid.loading;
+ const watch=useMemo(()=>watchList(()=>call<{mark?:string}>("GET","worklists/unpaid/mark"),()=>reading.current),[]);
+ useEffect(()=>{if(unpaid.failure)watch.forget();},[unpaid.failure,watch]);
+ useAutoRefresh(()=>watch.look(unpaid.reload),!open,4000);useAutoRefresh(()=>{if(!reading.current)unpaid.reload();shifts.reload();},!open);
  useEffect(()=>onQueueChanged(()=>{unpaid.reload();shifts.reload();}),[unpaid.reload,shifts.reload]);
  const names=usePatientNames([...unpaid.items,...listOf(wanted.data)].filter(i=>!i.patientName&&!isCounterSale(i)).map(i=>str(i.patientRef)));
  // The bill of a counter sale names its customer, or says "Counter sale": there is no patient behind it.
