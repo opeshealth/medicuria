@@ -23,4 +23,15 @@ export const PAGE_PRINT_CSS="@media print{"
  +"[class*=\"dw-\"] button.cx-kpi[type=\"button\"]{display:flex!important}[class*=\"dw-\"] button.cx-line[type=\"button\"]{display:flex!important}"
  +"[class*=\"dw-\"] .cx-tb tr{break-inside:avoid}[class*=\"dw-\"] .cx-tb thead{display:table-header-group}[class*=\"dw-\"] table.cx-tb{break-inside:auto}"
  +"[class*=\"dw-\"] :is(.cx-cols,.cx-donut,.cx-bar2) *{-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+ // No glow on a page printed as it is read: no seal behind the words, no shadow, no tint under a table or a card. Charts keep their colours.
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is([class*=\"glass\"],[class*=\"seal\"],[data-seal-home])::before{display:none!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content *:not(:where(.mc-lh *,.mc-lh-paper,.mc-lh-paper *)){box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is(table,thead,tbody,tfoot,tr,th,td,.pill,.chip):not(:where(.mc-lh *,.mc-lh-paper,.mc-lh-paper *)){background:transparent!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content thead :is(th,th *):not(:where(.mc-lh *,.mc-lh-paper,.mc-lh-paper *)){color:#073656!important}"
+ // White words on a filled pill would vanish with the fill: navy, and red or amber where the pill says danger or warning.
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is(.pill,.chip):not(:where(.mc-lh *,.mc-lh-paper,.mc-lh-paper *)){color:#073656!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is(.pill.urg){color:#B42318!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is(.pill.warn){color:#8A4B00!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :is(.pill,.chip):not(:where(.mc-lh *,.mc-lh-paper,.mc-lh-paper *)){border:0!important;border-radius:0!important;padding:0!important;font-weight:700!important}"
+ +"body:not(:has(#cx-preview .pv-paper)):not(:has(.rsheet)) #app-content :has(>table){overflow:visible!important;max-block-size:none!important}"
  +"}";

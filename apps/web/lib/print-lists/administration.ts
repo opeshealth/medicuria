@@ -6,7 +6,8 @@ import {KINDS,areaName,kindLabel} from "../hospital-areas/areas.mjs";
 import type {Area} from "../hospital-areas/areas.mjs";
 import {allergenKnown,allergenName} from "../nutrition/allergens.ts";
 import {enumLabel} from "../nutrition/i18n.ts";
-import {byWords,dateOf,dayText,momentOf,say,text,type Clock} from "./wards.ts";
+import {departmentName,jobTitle,titleIn} from "../service-names.ts";
+import {byWords,dateOf,dayText,momentOf,say,text,type Clock,type Door,type Point} from "./wards.ts";
 import type {Bi,Cell,Lang,Sheet,Tone} from "../../components/print-lists/types.ts";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,13 +16,20 @@ const asked=(l:Lang,c:Clock):[string,string]=>[say(l,["Situation on","Situation 
 type Word={word:Bi;tone?:Tone};
 const cell=(l:Lang,x:Word|undefined):Cell=>x?{text:say(l,x.word),tone:x.tone}:null;
 
-export type Organisation={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId?:string|null}[]};
-export function departmentsSheet(o:Organisation,l:Lang,c:Clock):Sheet{
+export type Organisation={departments:{id:string;code:string;name:string;nameFr?:string|null}[];positions:{id:string;code:string;title:string;departmentId?:string|null}[]};
+/** Only open departments have a line here; a department that is not among them is closed. */
+export type DepartmentHead={id:string;headStaffId:string|null;headName:string|null;headCurrent:boolean};
+export function departmentsSheet(o:Organisation,l:Lang,c:Clock,heads:readonly DepartmentHead[]|null=null):Sheet{
  const posts=new Map<string,string[]>();
- for(const p of o.positions)if(p.departmentId)posts.set(p.departmentId,[...posts.get(p.departmentId)??[],p.title]);
- return {cols:[{label:["Department or service","Département ou service"],width:"34%"},{label:["Posts in it","Postes"],align:"right",width:"9%"},{label:["Names of the posts","Intitulés des postes"]}],
-  sections:[{rows:[...o.departments].sort((a,b)=>byWords(l)(a.name,b.name)).map((d):Cell[]=>{const p=[...new Set(posts.get(d.id)??[])].sort(byWords(l));return [{text:d.name,bold:true},(posts.get(d.id)??[]).length,p.join(", ")||null];})}],
-  facts:[asked(l,c),[say(l,["Departments and services","Départements et services"]),String(o.departments.length)],[say(l,["Posts","Postes"]),String(o.positions.length)]]};
+ for(const p of o.positions)if(p.departmentId)posts.set(p.departmentId,[...posts.get(p.departmentId)??[],jobTitle(p.title,l)]);
+ const head=new Map((heads??[]).map(h=>[h.id,h])),closed=(id:string)=>!!heads&&!head.has(id),named=(id:string)=>{const h=head.get(id);return h?.headStaffId&&h.headCurrent?h.headName:null;};
+ // Both names are printed, since both are to be checked: the one in the register and the French one.
+ const list=[...o.departments].sort((a,b)=>Number(closed(a.id))-Number(closed(b.id))||byWords(l)(a.name,b.name)),without=list.filter(d=>heads&&!closed(d.id)&&!named(d.id)).length;
+ return {cols:[{label:["Department or service","Département ou service"],width:"22%"},{label:["French name","Nom en français"],width:"20%"},...(heads?[{label:["Head of department","Chef de service"] as Bi,width:"18%"}]:[]),{label:["Jobs in it","Postes"],align:"right",width:"8%"},{label:["Names of the jobs","Intitulés des postes"]}],
+  sections:[{rows:list.map((d):Cell[]=>{const p=[...new Set(posts.get(d.id)??[])].sort(byWords(l)),fr=text(d.nameFr)??departmentName(d.name,"fr");
+   return [{text:d.name,bold:true},fr,...(heads?[closed(d.id)?{text:say(l,["Closed","Fermé"]),tone:"muted" as Tone}:named(d.id)??{text:say(l,["No head named","Aucun chef nommé"]),tone:"danger" as Tone}]:[]),(posts.get(d.id)??[]).length,p.join(", ")||null];})}],
+  facts:[asked(l,c),[say(l,["Departments and services","Départements et services"]),String(o.departments.length)],[say(l,["Jobs","Postes"]),String(o.positions.length)],...(heads?[[say(l,["Without a head","Sans chef"]),String(without)] as [string,string]]:[])],
+  ...(heads?{}:{alerts:[say(l,["The heads of department could not be read.","Les chefs de service n’ont pas pu être lus."])]})};
 }
 
 export type Names=ReadonlyMap<string,string>;
@@ -33,20 +41,50 @@ export function areasSheet(areas:readonly Area[],links:{wards:Names|null;points:
   sections:KINDS.map(k=>({title:kindLabel(k.kind,l),rows:areas.filter(a=>a.kind===k.kind).sort((a,b)=>byWords(l)(areaName(a,l),areaName(b,l)))
    .map((a):Cell[]=>[{text:areaName(a,l),bold:true},...shown.map(x=>a[x.ids].map(id=>x.names!.get(id.toLowerCase())).filter((n):n is string=>!!n).sort(byWords(l)).join(", ")||null)])})).filter(s=>s.rows.length),
   facts:[asked(l,c),[say(l,["Areas in use","Espaces en service"]),String(areas.length)]],
-  notes:left.length?[say(l,["Left out, because your job may not read it: ","Non affiché, car votre poste ne peut pas le lire : "])+left.map(x=>say(l,[x.label[0],x.label[1]])).join(", ")+"."]:undefined};
+  alerts:left.length?[say(l,["Left out, because your job may not read it: ","Non affiché, car votre poste ne peut pas le lire : "])+left.map(x=>say(l,[x.label[0],x.label[1]])).join(", ")+"."]:undefined};
 }
 
-export type PlanNode={key:string;recordType:string;status:string;title:string;parentKey?:string|null};
+export type PlanNode={key:string;recordType:string;status:string;title:string;parentKey?:string|null;departmentRef?:string|null;/** What the place is, as it was chosen: "Counter" or "Counter|Guichet". */areaKind?:string|null};
 const PLAN:Record<string,Word>={DRAFT:{word:["In preparation","En préparation"],tone:"high"},REVIEWED:{word:["Checked, not in use yet","Vérifié, pas encore en service"],tone:"low"},PUBLISHED:{word:["In use","En service"],tone:"normal"},SUPERSEDED:{word:["Replaced","Remplacé"],tone:"muted"},RETIRED:{word:["Withdrawn","Retiré"],tone:"muted"},
  SERVICE_PUBLISHED:{word:["In use","En service"],tone:"normal"},SERVICE_RETIRED:{word:["Withdrawn","Retiré"],tone:"muted"}};
 const planState=(s:string):Word=>PLAN[s]??(s.startsWith("SERVICE_")?{word:["In preparation","En préparation"],tone:"high"}:{word:["Other state","Autre état"],tone:"muted"});
+/** The kinds of place the administrator chooses from; any other word is printed as it was typed. */
+const PLACE_KINDS:Record<string,Bi>={Ward:["Ward","Service d’hospitalisation"],"Consulting room":["Consulting room","Cabinet"],Counter:["Counter","Guichet"],Theatre:["Theatre","Bloc"],Store:["Store","Magasin"],Organisation:["Organisation","Organisation"],Site:["Site","Site"],Department:["Department","Service"]};
+const placeKind=(n:PlanNode,l:Lang)=>{const k=human(n.areaKind);if(!k)return null;const w=PLACE_KINDS[k.split("|")[0]];return w?say(l,w):titleIn(k,l);};
+const nodeTitle=(t:unknown,l:Lang)=>{const x=human(t);return x?titleIn(x,l):null;};
+const PLAN_CUT:Bi=["This list is not complete: the system gives the 500 latest entries only.","Cette liste n’est pas complète : le système ne donne que les 500 dernières entrées."];
 export function placesSheet(nodes:readonly PlanNode[],truncated:boolean,l:Lang,c:Clock):Sheet{
  const title=new Map(nodes.map(n=>[n.key,n.title]));
- const rows=(service:boolean)=>nodes.filter(n=>(n.recordType==="SERVICE")===service).sort((a,b)=>byWords(l)(a.title,b.title)).map((n):Cell[]=>[{text:human(n.title)??"",bold:true},human(title.get(n.parentKey??"")),cell(l,planState(n.status))]);
- return {cols:[{label:["Name","Nom"],width:"44%"},{label:["Belongs to","Fait partie de"],width:"32%"},{label:["State","État"]}],
+ const rows=(service:boolean)=>nodes.filter(n=>(n.recordType==="SERVICE")===service).sort((a,b)=>byWords(l)(titleIn(a.title,l),titleIn(b.title,l))).map((n):Cell[]=>[{text:nodeTitle(n.title,l)??"",bold:true},placeKind(n,l),nodeTitle(title.get(n.parentKey??""),l),cell(l,planState(n.status))]);
+ return {cols:[{label:["Name","Nom"],width:"36%"},{label:["Kind","Type"],width:"18%"},{label:["Belongs to","Fait partie de"],width:"26%"},{label:["State","État"]}],
   sections:[{title:say(l,["Places and rooms","Lieux et salles"]),rows:rows(false)},{title:say(l,["Services","Services"]),rows:rows(true)}],
   facts:[asked(l,c),[say(l,["Places, rooms and services","Lieux, salles et services"]),String(nodes.length)]],
-  notes:truncated?[say(l,["This list is not complete: the system gives the 500 latest entries only.","Cette liste n’est pas complète : le système ne donne que les 500 dernières entrées."])]:undefined};
+  ...(truncated?{alerts:[say(l,PLAN_CUT)]}:{})};
+}
+
+export type Station={nameEn?:string|null;nameFr?:string|null};
+/** A clinic, room or imaging room that appointments are booked in. */
+export type Bookable={resource_code?:string|null;resource_type?:string|null;status?:string|null;name_en?:string|null;name_fr?:string|null;location?:string|null};
+const BOOKABLE:Record<string,Bi>={CLINIC:["Clinic with appointments","Consultation sur rendez-vous"],ROOM:["Room with appointments","Salle sur rendez-vous"],IMAGING:["Imaging room","Salle d’imagerie"]};
+/** Every place the services know where patients are served. A part that was not read is null and is named in red. */
+export function servicePointsSheet(d:{stations:{configured:boolean;stations:readonly Station[]}|null;points:readonly Point[]|null;doors:readonly Door[]|null;bookable:readonly Bookable[]|null;plan:{nodes:readonly PlanNode[];truncated:boolean}|null},l:Lang,c:Clock):Sheet{
+ const both=(en:unknown,fr:unknown)=>(l==="fr"?text(fr):text(en))??text(en)??text(fr),used=say(l,["In use","En service"]),closed:Cell={text:say(l,["Closed","Fermé"]),tone:"muted"};
+ const door=new Map((d.doors??[]).map(x=>[x.pointId.toLowerCase(),x])),order=(a:Cell[],b:Cell[])=>byWords(l)((a[0] as {text:string}).text,(b[0] as {text:string}).text);
+ const where=(x:Door|undefined)=>x?[x.door&&say(l,["Door ","Porte "])+x.door,x.block,x.floor&&say(l,["floor ","étage "])+x.floor].filter(Boolean).join(", ")||null:null;
+ const unnamed=say(l,["Name not recorded","Nom non enregistré"]),name=(v:string|null):Cell=>v?{text:v,bold:true}:{text:unnamed,tone:"danger"};
+ const titles=new Map((d.plan?.nodes??[]).map(n=>[n.key,n.title]));
+ const sections=[
+  {title:say(l,["Triage","Triage"]),rows:(d.stations?.stations??[]).map((s):Cell[]=>[name(both(s.nameEn,s.nameFr)),say(l,["Triage point","Poste de triage"]),null,null,used])},
+  {title:say(l,["Consultation rooms and points","Salles et postes de consultation"]),rows:(d.points??[]).map((p):Cell[]=>[name(both(p.nameEn,p.nameFr)),say(l,["Consultation","Consultation"]),text(p.department)??(p.active?{text:say(l,["No department","Sans département"]),tone:"danger"}:null),where(door.get(p.pointId.toLowerCase())),p.active?used:closed])},
+  {title:say(l,["Clinics and rooms with appointments","Consultations et salles sur rendez-vous"]),rows:(d.bookable??[]).filter(r=>BOOKABLE[r.resource_type??""]).map((r):Cell[]=>[name(both(r.name_en,r.name_fr)),say(l,BOOKABLE[r.resource_type!]),null,human(r.location),!r.status||r.status==="ACTIVE"?used:closed])},
+  {title:say(l,["Counters, rooms and other places in the plan of the hospital","Guichets, salles et autres lieux du plan de l’hôpital"]),rows:(d.plan?.nodes??[]).filter(n=>n.recordType!=="SERVICE"&&!["Organisation","Site","Department"].includes((n.areaKind??"").split("|")[0])).map((n):Cell[]=>[name(nodeTitle(n.title,l)),placeKind(n,l),null,nodeTitle(titles.get(n.parentKey??""),l),cell(l,planState(n.status))])},
+ ].map(s=>({...s,rows:s.rows.sort(order)})).filter(s=>s.rows.length);
+ const unread=[d.stations?null:say(l,["triage","triage"]),d.points?null:say(l,["consultation rooms","salles de consultation"]),d.bookable?null:say(l,["clinics with appointments","consultations sur rendez-vous"]),d.plan?null:say(l,["plan of the hospital","plan de l’hôpital"])].filter(Boolean);
+ const alerts=[...(unread.length?[say(l,["Could not be read, or your job may not see it: ","Non lu, ou non visible pour votre poste : "])+unread.join(", ")+"."]:[]),...(d.plan?.truncated?[say(l,PLAN_CUT)]:[])];
+ return {cols:[{label:["Service point","Point de service"],width:"30%"},{label:["Kind","Type"],width:"18%"},{label:["Department","Département"],width:"18%"},{label:["Place","Emplacement"],width:"20%"},{label:["State","État"]}],sections,
+  facts:[asked(l,c),[say(l,["Service points","Points de service"]),String(sections.reduce((n,s)=>n+s.rows.length,0))]],...(alerts.length?{alerts}:{}),
+  notes:[say(l,["Cash desks, pharmacy counters and sample collection points have no register of their own: they are on this list only when the administrator recorded them in the plan of the hospital. Write the missing ones by hand.","Les caisses, les guichets de pharmacie et les points de prélèvement n’ont pas de registre propre : ils ne figurent ici que si l’administrateur les a enregistrés dans le plan de l’hôpital. Ajoutez à la main ceux qui manquent."]),
+   ...(d.stations&&!d.stations.configured?[say(l,["No triage point has been named: the system uses one common point.","Aucun poste de triage n’a été nommé : le système utilise un poste commun."])]:[])]};
 }
 
 export type Account={staff_id:string;given_name:string;family_name:string;state:string;sign_in_locked?:boolean;jobs:{name_en:string;name_fr:string;status:string;department_id?:string|null;department_head?:boolean}[]};
@@ -60,13 +98,15 @@ export function accountsSheet(accounts:readonly Account[],limit:number,departmen
   const jobs=a.jobs.filter(j=>["ACTIVE","PENDING","NOT_STARTED"].includes(j.status));
   const names=jobs.map(j=>(l==="fr"?j.name_fr:j.name_en)+(j.department_head?say(l,[" (head)"," (responsable)"]):"")+(JOB_NOTE[j.status]?" ("+say(l,JOB_NOTE[j.status])+")":""));
   const where=[...new Set(jobs.map(j=>departments?.get((j.department_id??"").toLowerCase())).filter((x):x is string=>!!x))];
-  return [{text:[a.family_name,a.given_name].filter(Boolean).join(" "),bold:true},a.staff_id,names.join(", ")||null,...(departments?[where.join(", ")||null]:[]),a.sign_in_locked?{text:say(l,["Locked","Verrouillé"]),tone:"danger" as Tone}:cell(l,ACCOUNTS[a.state])];
+  // Somebody who works here with a job but without a department is a gap in the register.
+  const lost=a.state==="active"&&jobs.length>0;
+  return [a.staff_id,{text:[a.family_name,a.given_name].filter(Boolean).join(" "),bold:true},names.join(", ")||null,...(departments?[where.join(", ")||(lost?{text:say(l,["No department","Sans département"]),tone:"danger" as Tone}:null)]:[]),a.sign_in_locked?{text:say(l,["Locked","Verrouillé"]),tone:"danger" as Tone}:cell(l,ACCOUNTS[a.state])];
  });
  const n=(s:string)=>String(accounts.filter(a=>a.state===s).length);
- return {cols:[{label:["Name","Nom"],width:"26%"},{label:["Staff number","Matricule"],nowrap:true},{label:["Job","Poste"],width:"28%"},...(departments?[{label:["Department","Département"] as Bi}]:[]),{label:["State","État"]}],sections:[{rows}],
+ return {cols:[{label:["Staff number","Matricule"],nowrap:true,width:"14%"},{label:["Name","Nom"],width:"24%"},{label:["Job","Poste"],width:"26%"},...(departments?[{label:["Department","Département"] as Bi}]:[]),{label:["State","État"]}],sections:[{rows}],
   facts:[asked(l,c),[say(l,["Accounts","Comptes"]),String(accounts.length)],[say(l,["Active","Actifs"]),n("active")],[say(l,["Waiting for approval","En attente d’approbation"]),n("waiting_for_approval")]],
-  notes:[say(l,["These are the accounts made on the staff accounts page. Accounts installed with the system are not in this list.","Ce sont les comptes créés sur la page des comptes du personnel. Les comptes installés avec le système n’y figurent pas."]),
-   ...(accounts.length>=limit?[say(l,["This list is not complete: the system gives the latest accounts only, at most ","Cette liste n’est pas complète : le système ne donne que les derniers comptes, au plus "])+limit+"."]:[])]};
+  notes:[say(l,["These are the accounts made on the staff accounts page. Accounts installed with the system are not in this list.","Ce sont les comptes créés sur la page des comptes du personnel. Les comptes installés avec le système n’y figurent pas."])],...(accounts.length>=limit||!departments?{alerts:[...(departments?[]:[say(l,["The departments could not be read.","Les départements n’ont pas pu être lus."])]),
+   ...(accounts.length>=limit?[say(l,["This list is not complete: the system gives the latest accounts only, at most ","Cette liste n’est pas complète : le système ne donne que les derniers comptes, au plus "])+limit+"."]:[])]}:{})};
 }
 
 export type Job={code:string;name_en:string;name_fr:string;has_head_rights:boolean;password_only:boolean;permissions?:string[]};
@@ -114,7 +154,7 @@ const ASSET:Record<string,Word>={REGISTERED:{word:["Registered, not accepted yet
 const SAFETY:Record<string,Word>={LOW:{word:["Low","Faible"]},MEDIUM:{word:["Medium","Moyen"]},HIGH:{word:["High","Élevé"]},CRITICAL:{word:["Critical","Critique"]}};
 /** The most entries one equipment read gives through the browser. */
 export const EQUIPMENT_READ=100;
-/** Two reads together: `assets` (name and state, up to 100) and `items` (place, make and serial number, the 100 changed last). `counts` is every asset held, so a cut list is noticed. */
+/** Two reads together: `assets` (name and state, up to 100) and `items` (place, make and serial number, every page). `counts` is every asset held, so a cut list is noticed. */
 export function equipmentSheet(items:readonly Item[],assets:readonly AssetRow[]|null,counts:readonly AssetCount[]|null,due:readonly Due[]|null,l:Lang,c:Clock):Sheet{
  const full=new Map(items.filter(x=>x.recordType==="ASSET").map(x=>[x.id,x]));
  type One={id:string;title:string|null;status:string;safety:string;f:Record<string,unknown>|null};
@@ -130,27 +170,27 @@ export function equipmentSheet(items:readonly Item[],assets:readonly AssetRow[]|
  const place=(x:One)=>human(x.f?.locationRef);
  const nowhere=say(l,["Place not recorded","Emplacement non enregistré"]);
  const groups=new Map<string,One[]>();for(const x of list){const p=place(x)??nowhere;groups.set(p,[...groups.get(p)??[],x]);}
- const complete=total===null?items.length<EQUIPMENT_READ||(assets!==null&&assets.length<EQUIPMENT_READ):list.length>=total;
+ const complete=total===null||list.length>=total;
  return {cols:[{label:["Equipment","Équipement"],width:"26%"},{label:["Make and model","Marque et modèle"],width:"20%"},{label:["Serial number","N° de série"]},{label:["Risk class","Classe de risque"]},{label:["State","État"]},...(known?[{label:["Next maintenance","Prochaine maintenance"] as Bi,nowrap:true}]:[])],
   sections:[...groups].sort((a,b)=>Number(a[0]===nowhere)-Number(b[0]===nowhere)||byWords(l)(a[0],b[0])).map(([title,xs])=>({title,rows:xs.map((x):Cell[]=>[{text:x.title??"",bold:true},[human(x.f?.manufacturer),human(x.f?.model)].filter(Boolean).join(" ")||null,human(x.f?.serial),
    SAFETY[x.safety]?say(l,SAFETY[x.safety].word):null,cell(l,ASSET[x.status]),...(known?[when(x.id)]:[])])})),
   facts:[asked(l,c),[say(l,["Equipment on this list","Équipements sur cette liste"]),String(list.length)],...(total===null?[]:[[say(l,["Equipment recorded in all","Équipements enregistrés au total"]),String(total)] as [string,string]]),
    [say(l,["In use","En service"]),String(list.filter(x=>x.status==="ACTIVE").length)],[say(l,["Under maintenance","En maintenance"]),String(list.filter(x=>x.status==="MAINTENANCE").length)]],
-  notes:[...(complete?[]:[say(l,["This list is not complete: the system gives 100 entries at most in one read.","Cette liste n’est pas complète : le système donne 100 entrées au plus par lecture."])]),
+  ...(complete&&known&&!bare?{}:{alerts:[...(complete?[]:[say(l,["This list is not complete: fewer pieces of equipment were read than are recorded.","Cette liste n’est pas complète : moins d’équipements ont été lus qu’il n’y en a d’enregistrés."])]),
    ...(bare?[say(l,["Place, make and serial number could not be read for: ","Emplacement, marque et numéro de série non lus pour : "])+bare+"."]:[]),
-   ...(!known?[say(l,["The maintenance dates could not be read.","Les dates de maintenance n’ont pas pu être lues."])]:[say(l,["Next maintenance: planned visits from 90 days ago to 9 months ahead.","Prochaine maintenance : visites prévues depuis 90 jours et sur les 9 mois à venir."])]),
-   ...(due&&due.length>=EQUIPMENT_READ?[say(l,["Only the first 100 planned visits could be read: a missing date does not mean that no maintenance is planned.","Seules les 100 premières visites prévues ont pu être lues : une date absente ne signifie pas qu’aucune maintenance n’est prévue."])]:[])]};
+   ...(known?[]:[say(l,["The maintenance dates could not be read.","Les dates de maintenance n’ont pas pu être lues."])])]}),
+  notes:[...(!known?[]:[say(l,["Next maintenance: planned visits from 90 days ago to 9 months ahead.","Prochaine maintenance : visites prévues depuis 90 jours et sur les 9 mois à venir."])])]};
 }
 
 export type Vehicle={registration:string;kind:string;insuranceUntil?:string|null;nextServiceOn?:string|null;status:string;statusNote?:string|null};
 export function vehiclesSheet(vehicles:readonly Vehicle[],today:string,l:Lang,c:Clock):Sheet{
  const past=(d:string|null|undefined):Cell=>{const t=dayText(d,c);return t&&String(d)<today?{text:t+say(l,[" – past"," – dépassé"]),tone:"danger"}:t;};
  const rows=(k:string)=>vehicles.filter(v=>(v.kind==="AMBULANCE")===(k==="AMBULANCE")).sort((a,b)=>byWords(l)(a.registration,b.registration)).map((v):Cell[]=>[{text:v.registration,bold:true},
-  v.status==="IN_SERVICE"?{text:say(l,["In service","En service"]),tone:"normal"}:v.status==="OUT_OF_SERVICE"?{text:say(l,["Out of service","Hors service"]),tone:"danger"}:null,past(v.insuranceUntil),past(v.nextServiceOn),text(v.statusNote)]);
+  v.status==="IN_SERVICE"?{text:say(l,["In service","En service"]),tone:"normal"}:v.status==="OUT_OF_SERVICE"?{text:say(l,["Out of service","Hors service"]),tone:"danger"}:null,past(v.insuranceUntil)??{text:say(l,["Not recorded","Non renseigné"]),tone:"high"},past(v.nextServiceOn),text(v.statusNote)]);
  return {cols:[{label:["Registration","Immatriculation"],nowrap:true,width:"17%"},{label:["State","État"],width:"16%"},{label:["Insured until","Assuré jusqu’au"],nowrap:true},{label:["Next service","Prochain entretien"],nowrap:true},{label:["Remark","Remarque"],width:"28%"}],
   sections:[{title:say(l,["Ambulances","Ambulances"]),rows:rows("AMBULANCE")},{title:say(l,["Other vehicles","Autres véhicules"]),rows:rows("UTILITY")}],
   facts:[asked(l,c),[say(l,["Vehicles","Véhicules"]),String(vehicles.length)],[say(l,["In service","En service"]),String(vehicles.filter(v=>v.status==="IN_SERVICE").length)]],
-  notes:vehicles.length>=EQUIPMENT_READ?[say(l,["This list is not complete: the system gives 100 vehicles at most.","Cette liste n’est pas complète : le système donne 100 véhicules au plus."])]:undefined};
+  ...(vehicles.length>=EQUIPMENT_READ?{alerts:[say(l,["This list is not complete: the system gives 100 vehicles at most.","Cette liste n’est pas complète : le système donne 100 véhicules au plus."])]}:{})};
 }
 
 export type Setting={key:string;type:string;labelEn:string;labelFr:string;value:unknown;default?:unknown;min?:number;max?:number};
