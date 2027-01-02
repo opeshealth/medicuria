@@ -125,4 +125,13 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   if(!emergency.isEmpty()){Set<UUID> all=new HashSet<>(patients==null?Set.of():patients);all.addAll(emergency);patients=all;}
   return Optional.of(new TrustedSessionAdmission.Privileges(grant.get().permissions(),patients==null?Set.of():patients,true,grant.get().onShift(now)));
  }
- @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity id,Instant now)
+ @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity id,Instant now){
+  var grant=load(id.tenant(),id.facility(),id.actor());
+  return grant.isPresent()&&grant.get().current(now);
+ }
+
+ private Optional<Grant> of(TrustedAccessContext a){return load(a.tenantId(),a.facilityId(),a.actorId());}
+ @Override public boolean facilityActive(TrustedAccessContext a){return of(a).isPresent();}
+ @Override public boolean shiftValid(TrustedAccessContext a,Instant now){return of(a).filter(g->g.onShift(now)).isPresent();}
+ @Override public boolean grantsCurrent(TrustedAccessContext a,Instant now){return of(a).filter(g->g.current(now)).isPresent();}
+}

@@ -36,13 +36,14 @@ export function overtimeBandWords(s:PaySettings):{first:[string,string];next:[st
  return {first:a===undefined?["Weekday, first hours","Semaine, premières heures"]:a===1?["Weekday, first hour","Semaine, 1re heure"]:[`Weekday, first ${a} hours`,`Semaine, ${a} premières h`],
   next:b===undefined?["Weekday, next hours","Semaine, heures suivantes"]:b===1?["Weekday, next hour","Semaine, heure suivante"]:[`Weekday, next ${b} hours`,`Semaine, ${b} h suivantes`]};
 }
-/** The CNPS figures of the settings as the rates form starts with them. They are a proposal: pay follows the approved rates only. */
+/** The CNPS and income tax figures of the settings as the rates form starts with them. They are a proposal: pay follows the approved rates only. */
 export function proposedCnps(s:PaySettings):Record<string,string>{
  const out:Record<string,string>={};
- for(const [field,key] of [["cnpsEmp","cnps_pension_employee_bp"],["cnpsEr","cnps_pension_employer_bp"],["family","cnps_family_employer_bp"],["accident","cnps_accident_employer_bp"]])
+ for(const [field,key] of [["cnpsEmp","cnps_pension_employee_bp"],["cnpsEr","cnps_pension_employer_bp"],["family","cnps_family_employer_bp"],["accident","cnps_accident_employer_bp"],["proExp","irpp_professional_expenses_bp"],["cac","cac_on_irpp_bp"]])
   {const bp=s?.[key];if(bp!==undefined)out[field]=String(bp/100);}
  // A ceiling of 0 would cut every contribution to nothing, so it is never proposed.
  if(s?.cnps_ceiling)out.cnpsCap=String(s.cnps_ceiling);
+ for(const [field,key] of [["allowance","irpp_yearly_allowance"],["taxFrom","salary_tax_from_gross"]]){const v=s?.[key];if(v!==undefined)out[field]=String(v);}
  return out;
 }
 /** The month (YYYY-MM) that lies n months from the hospital's present month. */
@@ -106,5 +107,6 @@ export function latestRun<T extends Pick<Run,"status"|"periodEnd"|"runNo">>(item
 export const money=(x:string|null|undefined,cur:string|undefined,fmt:(s:string)=>string)=>x===null||x===undefined||x===""?"—":`${fmt(String(x))}${cur?` ${String(cur).trim()}`:""}`;
 
 /** A starting point for a new rule set, in the currency entered on the form (no currency is assumed). */
-export const exampleRules=(currency:string)=>JSON.stringify({schemaVersion:1,currency,rounding:{mode:"HALF_UP",scale:0},monthlyHours:"173.33",components:[
+/** The hours of a working month are left out: the service writes the number of the hospital (pay_hours_per_month) into the new rules. */
+export const exampleRules=(currency:string)=>JSON.stringify({schemaVersion:1,currency,rounding:{mode:"HALF_UP",scale:0},components:[
   {code:"HOUSING",kind:"EARNING",type:"FIXED",amount:"0"},{code:"OT",kind:"EARNING",type:"OVERTIME",multiplier:"1.5"}]},null,1);

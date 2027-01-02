@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {sidebarHierarchy}=require('../dist');
+const {sidebarHierarchy}=require('./from-source.cjs');
 const ctx={shell:'workforce',grantedCapabilities:new Set(['workspace:patients']),licensedModules:new Set(['M01'])};
 const id='00000000-0000-4000-8000-000000000001';
 test('sidebar is root-only, child detail receives generic breadcrumb',()=>{

@@ -267,7 +267,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    const savedMeta=r.data.meta??next;const metaRevision=r.data.metaRevision;
    setEvsMeta(m=>({...m,[b.bedId]:savedMeta}));
    setBeds(list=>list.map(x=>x.bedId===b.bedId?{...x,meta:savedMeta,metaRevision,waitsForCleaning:x.waitsForCleaning&&savedMeta.evs!=="CLEAN"}:x));
-   setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision}:cur);
+   setBed(cur=>cur?.bedId===b.bedId?{...cur,meta:savedMeta,metaRevision,waitsForCleaning:cur.waitsForCleaning&&savedMeta.evs!=="CLEAN"}:cur);
    setNotice(t.success);
   }else{
    setNotice(refusedMessage(t.denied,r.error,lang));

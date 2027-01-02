@@ -11,6 +11,102 @@
  },
  "entries": [
   {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageFromDays\": 14",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageFromDays\": 3",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageFromDays\": 365",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageFromDays\": 6",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 13",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 2",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 27",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 364",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 5",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageFromDays\": 5844",
+   "count": 14,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "duration",
+   "text": "ageToDays\": 5843",
+   "count": 9,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
+   "file": "services/clinical-core/src/main/resources/laboratory/standard-critical-limits.json",
+   "kind": "hospital_name",
+   "text": "Nationwide Children's Hospital",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Age bands and source name of published critical limits, offered to the laboratory and in force only once approved"
+  },
+  {
    "file": "apps/web/lib/dashboards/doctor.mjs",
    "kind": "duration",
    "text": "OLD_AFTER_HOURS=6",
@@ -105,6 +201,14 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How long the last good list stays on screen, marked with its time, while the service does not answer; after that the page says it could not be read."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/PickedJobHolders.java",
+   "kind": "duration",
+   "text": "COPY_MINUTES=5",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the picks in force are copied to the identity database for a warning. It decides nothing and refuses nothing."
   },
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInLimiter.java",
@@ -6216,10 +6320,18 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/M14WardLinkService.java",
    "kind": "duration",
-   "text": "interval '24 hours'",
+   "text": "Duration.ofHours(24)",
    "count": 1,
    "category": "technical_timeout",
-   "reason": "How far back the clinical service can catch up on changed operations after an outage; each change is still told once. A technical window, not a hospital choice."
+   "reason": "What is answered when the reader names no moment to read from (an earlier version of the clinical service). A technical window, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The last day of changed operations is always read again, so a patient who came to a bed since is told of too; after an outage the reading starts where it last ended. Each change is told once. A technical window, not a hospital choice."
   },
   {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/BookingChanges.java",

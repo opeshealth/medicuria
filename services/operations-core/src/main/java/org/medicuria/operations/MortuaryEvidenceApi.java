@@ -38,9 +38,12 @@ public class MortuaryEvidenceApi {
   long version=((Number)m.get("expected_version")).longValue();
   if(caseId==null?!(version==0&&"RECEIVE".equals(action)):(version<1||"RECEIVE".equals(action)))throw refuse("invalid_evidence_request");
   if(caseId!=null){
-   var rows=jdbc.queryForList("SELECT decedent_ref,version FROM medicuria_operations.mortuary_cases WHERE case_id=?",caseId);
+   var rows=jdbc.queryForList("SELECT decedent_ref,version,released_at FROM medicuria_operations.mortuary_cases WHERE case_id=?",caseId);
    if(rows.size()!=1||!decedent.equals(rows.getFirst().get("decedent_ref")))throw refuse("not_found");
-   if(((Number)rows.getFirst().get("version")).longValue()!=version)throw refuse("stale_version");
+   // The identification belongs to version 1 for good, and every release step asks that it is valid today. While the body is here it can be issued
+   // again (by two people, like the first); without this a body whose paper expired could never leave.
+   boolean renewed="IDENTIFY".equals(action)&&"IDENTITY_VERIFIED".equals(kind)&&version==1&&rows.getFirst().get("released_at")==null;
+   if(((Number)rows.getFirst().get("version")).longValue()!=version&&!renewed)throw refuse("stale_version");
   }
   UUID receiver=optionalUuid(m,"receiving_staff_id"),witness=optionalUuid(m,"witness_staff_id");
   if(who.id().equals(receiver)||who.id().equals(witness))throw refuse("independent_checker_required");

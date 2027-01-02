@@ -539,7 +539,7 @@ public class TimeService {
    boolean byHead=DepartmentService.requireSwapDecider(db,a,ro);
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
+   HrLimits.alone(db,a,"roster_swap_requests",x,x.get("requestedBy"),"decider_must_be_independent");   // the roster rule, stamped on the request (V1580)
    if(DepartmentService.isSelf(db,x.get("staffId"),x.get("colleagueStaffId")))throw new Violation("decider_is_subject");   // never one's own swap, whoever asked for it
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    UUID shift=(UUID)x.get("shiftId");
@@ -1306,7 +1306,8 @@ public class TimeService {
  private static final Set<String> OVERTIME_STATUSES=Set.of("REQUESTED","AUTHORIZED");
  /**
   * Overtime: rostered shifts carrying the overtime flag. REQUESTED until a second person authorises it; {@code worked} is true once an
-  * APPROVED attendance record overlaps the shift.
+  * APPROVED attendance record overlaps the shift. {@code overtimeWorkedAt} and {@code overtimePaidAt} are the two steps below; mayMarkWorked and
+  * mayMarkPaid say whether the caller may take them now, by the same rules as the steps.
   */
  public Map<String,Object> listOvertime(Actor a,UUID staff,String status,int page,int size){
   a.require(Perm.ROSTER_READ);
@@ -1320,7 +1321,12 @@ public class TimeService {
     "JOIN medicuria_hr.staff s ON s.id=sh.staff_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
+   args.addAll(0,List.of(a.has(Perm.ATTENDANCE_CAPTURE),Timestamp.from(db.clock.instant()),a.has(Perm.PAYROLL_PREPARE),a.id()));
+   String notMine="sh.staff_id NOT IN (SELECT me.id FROM medicuria_hr.self_staff() me)";
    return db.pageOf(db.rows("SELECT sh.id,sh.roster_id,r.status AS roster_status,sh.staff_id,s.staff_number,s.given_name,s.family_name,t.code AS template_code,sh.starts_at,sh.ends_at,"+
+    "sh.overtime_worked_at,sh.overtime_paid_at,"+
+    "(?::boolean AND sh.overtime_authorized_at IS NOT NULL AND sh.overtime_worked_at IS NULL AND sh.ends_at<=? AND "+notMine+") AS may_mark_worked,"+
+    "(?::boolean AND sh.overtime_worked_at IS NOT NULL AND sh.overtime_paid_at IS NULL AND sh.overtime_authorized_by IS DISTINCT FROM ?::uuid AND "+notMine+") AS may_mark_paid,"+
     "CASE WHEN sh.overtime_authorized_by IS NULL THEN 'REQUESTED' ELSE 'AUTHORIZED' END AS status,sh.overtime_authorized_by,sh.overtime_authorized_at,"+
     "EXISTS(SELECT 1 FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=sh.staff_id AND ar.status='APPROVED' AND ar.clock_in<sh.ends_at "+
     "AND coalesce(ar.clock_out,ar.clock_in)>sh.starts_at) AS worked"+f+w+" ORDER BY sh.starts_at DESC,sh.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);

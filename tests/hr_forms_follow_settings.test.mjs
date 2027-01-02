@@ -31,8 +31,9 @@ test("the step form follows the highest step of the chosen grade",()=>{
 test("the CNPS settings fill in the form for new rates, and their help says that pay follows the approved rates",()=>{
  assert.deepEqual(proposedCnps({cnps_pension_employee_bp:420,cnps_pension_employer_bp:420,cnps_family_employer_bp:700,cnps_accident_employer_bp:175,cnps_ceiling:750000}),
   {cnpsEmp:"4.2",cnpsEr:"4.2",family:"7",accident:"1.75",cnpsCap:"750000"});
+ assert.deepEqual(proposedCnps({irpp_professional_expenses_bp:3000,irpp_yearly_allowance:500000,salary_tax_from_gross:62000,cac_on_irpp_bp:1000}),{proExp:"30",cac:"10",allowance:"500000",taxFrom:"62000"});
  assert.deepEqual(proposedCnps(null),{});assert.deepEqual(proposedCnps({cnps_ceiling:0}),{},"a ceiling of 0 is never proposed");
- for(const k of ["cnps_pension_employee_bp","cnps_pension_employer_bp","cnps_family_employer_bp","cnps_accident_employer_bp","cnps_ceiling"]){
+ for(const k of ["cnps_pension_employee_bp","cnps_pension_employer_bp","cnps_family_employer_bp","cnps_accident_employer_bp","cnps_ceiling","irpp_professional_expenses_bp","irpp_yearly_allowance","salary_tax_from_gross","cac_on_irpp_bp"]){
   assert.match(setting("payroll-printouts",k).helpEn,/only when those rates are approved/,k);assert.match(setting("payroll-printouts",k).helpFr,/que lorsque ces taux sont approuvés/,k);}
  assert.match(setting("hr-leave-settings","leave_days_earned_per_year").helpEn,/Leave types that exist.*do not change/);
 });

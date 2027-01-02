@@ -24,6 +24,8 @@ import {PaymentWait} from "./PaymentWait";
 import {isDischargeWait,stayPaymentWords,type DischargeWaitCode,type StayPayment} from "../../lib/beds/discharge-payment.mjs";
 import {DetailPanel} from "../ui/DetailPanel";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {currencyDigits} from "../../lib/currency-words";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
@@ -237,7 +239,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
    {current?.clearance&&uuid.test(f.patient)&&<div className={"cx-note "+(current.clearance.cleared?"ok":"warn")+" "+bb.clearanceBox} data-cleared={current.clearance.cleared?"true":"false"}>
     <div className={bb.clearanceMeta}>
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
-     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(current.clearance.netPayableMinor)} ${currencyName(current.clearance.currency)}`}</strong>
+     <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${formatMinor(current.clearance.netPayableMinor,currencyDigits(current.clearance.currency),currencyName(current.clearance.currency),lang)}`}</strong>
     </div>
     {billingOn&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
    </div>}

@@ -15,6 +15,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {StandardValuesNote} from "./StandardValuesNote";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
@@ -120,7 +121,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [patient,setPatient]=useState(""),[kase,setKase]=useState("");
  const [info,setInfo]=useState<Info|null>(null),[labels,setLabels]=useState<Label[]|null|undefined>(undefined);
- const [labelsGap,setLabelsGap]=useState<""|"role"|"failed">("");
+ const [labelsGap,setLabelsGap]=useState<""|"role"|"failed">(""),[standard,setStandard]=useState(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [stale,setStale]=useState(false);
  const [f,setF]=useState({priority:"",reason:"",findings:"",reviseReason:"",clinician:"",destination:"",note:"",declineReason:"",absentReason:""});
@@ -216,7 +217,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    // "Not published" is said only when the service answered so. A refusal and a failed reading have their own words.
    if(res.status!==200){setLabelsGap(res.status===403||res.status===404?"role":"failed");return;}
    const v=await res.json();
-   setLabels(v&&v.active?v.active.labels as Label[]:null);
+   setStandard(v?.active?.standard===true);setLabels(v&&v.active?v.active.labels as Label[]:null);
   }catch{setLabelsGap("failed");}
  }
  async function load(){
@@ -261,7 +262,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const need=(...v:string[])=>v.every(x=>x.trim().length>0);
  const priorityLabel=info?.priority?(lang==="fr"?info.priority.labelFr:info.priority.labelEn)??info.priority.code:null;
  const labelSelect=(id:string,value:string,onChange:(v:string)=>void)=>labels===undefined?labelsGap==="role"?<StateMessage kind="unavailable" message={t.x.noRole}/>:labelsGap?<StateMessage kind="unavailable" message={t.labelsUnread} action={<button type="button" className={cx.secondary} onClick={()=>void loadLabels()}><RefreshCw size={20} aria-hidden="true"/>{t.retry}</button>}/>:<StateMessage kind="loading" message={t.loadingLabels}/>:labels===null?<StateMessage kind="unavailable" message={t.noPolicy}/>:
-  <label className={styles.field} htmlFor={id}>{t.s04.newPriority}<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">-</option>{labels.map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select></label>;
+  <><StandardValuesNote show={standard} lang={lang}/><label className={styles.field} htmlFor={id}>{t.s04.newPriority}<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">-</option>{labels.map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select></label></>;
  const title=isS05?t.s05.title:t.s04.title;
  const stage=info?.stage??"";
  const overdue=!!info&&(info.overdue||(!!info.reassessmentDueAt&&Date.parse(info.reassessmentDueAt)<Date.now()));

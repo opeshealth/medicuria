@@ -107,7 +107,7 @@ test("I18N-02/I18N-10/SY-12: portal refusals use the bilingual sentences, money 
  assert.equal(w.portalMoney("1000","XAF","fr",[{code:"XAF",en:"CFA francs",fr:"francs CFA"}]).replace(/\s/g," "),"1 000 francs CFA");
  assert.equal(w.portalMoney("5","XAF","en",[{code:"XAF",en:"",fr:"x"}]),"5 XAF");
  assert.ok(!/FCFA/.test(readFileSync(new URL("../apps/web/lib/patient-portal/words.ts",import.meta.url),"utf8")),"no currency name fixed in code");
- assert.equal(w.portalMoney("1250000.50","XAF","en"),"1,250,000.50 XAF");
+ assert.equal(w.portalMoney("1250000.50","XAF","en"),"1\u202f250\u202f000.50 XAF");
  assert.equal(w.portalMoney("abc","EUR","en"),"abc EUR");
  assert.equal(w.portalMoney(undefined,"XAF","en"),"");
 });

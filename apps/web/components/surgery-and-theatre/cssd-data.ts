@@ -53,14 +53,16 @@ export function useCssd<T>(path:string|null,live=false){
 }
 
 /** A register read page by page (limit 100, the proxy cap, + offset) until a short page, at most 50 pages, so a register is never cut at the first 100. */
-export function useCssdPaged<T extends {items:unknown[]}>(path:string){
+export function useCssdPaged<T extends {items:unknown[]}>(path:string|null,live=false){
  const [phase,setPhase]=useState<Phase>("loading");const [data,setData]=useState<T|null>(null);
- const load=useCallback(async(signal?:AbortSignal)=>{
-  let all:T|null=null;
+ const reading=useRef(0);
+ const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
+  if(!path)return;
+  const mine=++reading.current;let all:T|null=null;
   for(let page=0;page<50;page++){
    const r=await get<T>(`${path}${path.includes("?")?"&":"?"}limit=100&offset=${page*100}`,signal);
-   if(signal?.aborted)return;
-   if(!r.ok){setPhase(phaseOf(r.status,r.error));return;}
+   if(signal?.aborted||mine!==reading.current)return;
+   if(!r.ok){if(!quiet||r.status===401||r.status===403)setPhase(phaseOf(r.status,r.error));return;}
    const items=Array.isArray(r.data?.items)?r.data.items:[];
    all=all?(Object.assign({},all,{items:[...all.items,...items]}) as T):r.data;
    if(items.length<100)break;
@@ -68,6 +70,7 @@ export function useCssdPaged<T extends {items:unknown[]}>(path:string){
   setData(all);setPhase("ready");
  },[path]);
  useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ useAutoRefresh(()=>load(undefined,true),live&&!!path&&phase==="ready");
  return {phase,data,reload:()=>load()};
 }
 

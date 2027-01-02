@@ -78,3 +78,15 @@ test("vehicle names come from the vehicles, laboratory reasons from the full cou
  const lab=read("components/lab/drawn/LabReagentsReports.tsx");assert.match(lab,/rows:pairs\(rows\(data\.rejectedReasons\)/);assert.match(lab,/note:cutNote\|\|undefined/);
  assert.match(read("components/surgery-and-theatre/TheatreRegisters.tsx"),/unreadOf\(opsRead\)\?\?unreadOf\(cancelRead\)/);
 });
+test("a register printed from a part of a list says so, and a destruction names its witness",async()=>{
+ const {readFileSync}=await import("node:fs"),src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const hr=src("apps/web/components/hr/people/Reports.tsx");
+ assert.match(hr,/foot\(leave\.rows\.length,leave\.total\)/);assert.match(hr,/foot\(st\.rows\.length,st\.total\)/);assert.match(hr,/This register is not complete/);
+ assert.match(src("apps/web/components/hr/people/ListPage.tsx"),/data\.capped\?t\(`This list is not complete/);
+ const desk=src("apps/web/components/dashboards/office/ReceptionPages.tsx");
+ assert.match(desk,/day\.day\.truncated\?\{note:/);assert.equal(desk.match(/registerSheet\(todaysArrivals\(ctx\.day\),[a-z.]+,ctx\.day\)/g)?.length,2);
+ const money=src("apps/web/components/billing-and-cashier/cx/Reports.tsx");
+ assert.match(money,/type:"find" as const,find:findAccount/);assert.match(money,/type:"find" as const,find:findInvoice/);assert.match(money,/Only the first 200 are shown\./);
+ assert.match(src("services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java"),/f\.form_kind='DESTRUCTION' AND f\.subject_id=d\.disposal_id/);
+ assert.match(src("apps/web/components/stock-office/StockDetailPages.tsx"),/nameOf\(lines\[0\]\.witnessId\)/);
+});

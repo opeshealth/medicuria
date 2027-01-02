@@ -3,6 +3,61 @@
  "forms": [
   {
    "settings": {
+    "claim_over_agreement": "settings.key=claim_over_agreement.value"
+   },
+   "read": "/api/insurance/proxy/register-settings",
+   "write": {
+    "path": "/api/insurance/proxy/register-setting-propose",
+    "secondPerson": true,
+    "fixed": {
+     "key": "claim_over_agreement"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "choice",
+      "labelEn": "A claim above what the insurer agreed to",
+      "labelFr": "Une demande au-dessus de ce que l’assureur a accordé",
+      "type": "select",
+      "currentPath": "settings.key=claim_over_agreement.value",
+      "asText": true,
+      "required": true,
+      "options": [
+       "WARN",
+       "REFUSE",
+       "OFF"
+      ],
+      "optionLabels": {
+       "WARN": [
+        "Warn the person",
+        "Avertir la personne"
+       ],
+       "REFUSE": [
+        "Refuse the claim",
+        "Refuser la demande"
+       ],
+       "OFF": [
+        "Do not compare",
+        "Ne pas comparer"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m31.nativeProvider": "settings.nativeProvider",
     "m31.externalProvider": "settings.externalProvider",
     "m31.keyDaysMax": "settings.keyDaysMax"
@@ -3060,6 +3115,63 @@
   },
   {
    "settings": {
+    "m34.audit.reviewJobs": "jobs"
+   },
+   "read": "/api/audit/proxy/review-settings",
+   "write": {
+    "path": "/api/audit/proxy/review-settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "jobs",
+      "labelEn": "Jobs that review exports, holds and retention of the audit record",
+      "labelFr": "Postes qui examinent les exports, les gels et la conservation du journal d’audit",
+      "type": "text",
+      "required": true,
+      "tick": [
+       "BY_RIGHT",
+       "JOB_HOSPITAL_DIRECTOR",
+       "JOB_IT_ADMINISTRATOR",
+       "JOB_MEDICAL_DIRECTOR",
+       "JOB_PRIVACY_AUDIT_OFFICER"
+      ],
+      "optionLabels": {
+       "BY_RIGHT": [
+        "Everybody who holds the right",
+        "Toute personne qui a le droit"
+       ],
+       "JOB_HOSPITAL_DIRECTOR": [
+        "Hospital director",
+        "Directeur de l’hôpital"
+       ],
+       "JOB_IT_ADMINISTRATOR": [
+        "IT administrator",
+        "Administrateur informatique"
+       ],
+       "JOB_MEDICAL_DIRECTOR": [
+        "Medical director",
+        "Directeur médical"
+       ],
+       "JOB_PRIVACY_AUDIT_OFFICER": [
+        "Privacy and audit officer",
+        "Agent de confidentialité et d’audit"
+       ]
+      }
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.emergencyAccess.directorReviews": "values.drv"
    },
    "read": "/api/identity-and-access/workforce/settings",
@@ -3922,6 +4034,7 @@
   "m33.emergencyAccess.pinRecheck",
   "workflowRules.registration.merge_second_person",
   "workflowRules.registration.identity_second_person",
+  "workflowRules.triage.standard_levels_until_confirmed",
   "workflowRules.triage.priority_policy_second_person",
   "workflowRules.triage.first_look_before_call",
   "workflowRules.triage.triage_before_consultation",

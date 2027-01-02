@@ -336,4 +336,4 @@ export function programmePageReference(id:string,lang:Lang){
  return null;
 }
 /** Only for static programme explanations, not actual clinical or financial codes. */
-export function programmeDisplayText(value:string,lang:Lang){return specificationLabel(value,lang).replace(/\b(?:X|UHC|MAL|SUR|FIN)-F-P\d{2}\b/g,id=>programmePageReference(id,lang)?.label??(lang==="fr"?"Page du programme":"Programme page"));}
+export function programmeDisplayText(value:string,lang:Lang){return specificationLabel(value,lang).replace(/\b(?:X|UHC|MAL|SUR|FIN)-F-P\d{2}\b/g,id=>programmePageReference(id,lang)?.label??(lang==="fr"?"Page du programme":"Programme page"));}

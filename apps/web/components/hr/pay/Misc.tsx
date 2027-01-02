@@ -126,7 +126,7 @@ export function Reports(){
 
 /* ---------------------------------------------------------------- settings */
 /** Kept for later: no calculation reads these yet. The page says so and shows them without a way to change them. */
-const NOT_USED=new Set(["day","cut","m13","cur","hours"]);
+const NOT_USED=new Set(["day","cut","m13","cur"]);
 const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:string;descFr?:string;rows:{k:string;type:"number"|"toggle"|"select"|"lock"|"text";en:string;fr:string;unit?:[string,string];helpEn?:string;helpFr?:string}[]}[]=[
  {id:"cal",icon:CalendarDays,en:"Pay calendar",fr:"Calendrier de paie",rows:[
   {k:"day",type:"number",en:"Pay day of the month",fr:"Jour de paie"},{k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour"},

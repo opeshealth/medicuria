@@ -1,10 +1,10 @@
 /**
  * The list of notes and the history of corrections: only known fields, the right patient and a sound order.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {longitudinalClient,clinicalNoteIndex,clinicalObservationLineage}=require('../dist');
+const {longitudinalClient,clinicalNoteIndex,clinicalObservationLineage}=require('./from-source.cjs');
 const U=n=>`10000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={patientId:U(3),encounterId:U(5),revision:2};
 const goodIndex={notes:[{id:U(8),status:'DRAFT',title:'Synthetic case note',confidential:false}],nextId:null};

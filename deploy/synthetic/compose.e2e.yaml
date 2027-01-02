@@ -419,7 +419,7 @@ services:
       MEDICURIA_PORTAL_STAFF_NOTICES_CLIENT_IDS: medicuria-synthetic-m18-notices
       MEDICURIA_PORTAL_STAFF_NOTICES_AUDIENCES: medicuria-synthetic-operations
       MEDICURIA_PORTAL_STAFF_NOTICES_CLIENT_SECRET_FILES: /run/medicuria/notices_client_secret
-      MEDICURIA_PORTAL_DISPATCHER_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
+      MEDICURIA_PORTAL_DISPATCHER_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test?logServerErrorDetail=false
       MEDICURIA_PORTAL_DISPATCHER_USER: medicuria_portal_dispatcher
       MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE: /run/medicuria/dispatcher_password
 

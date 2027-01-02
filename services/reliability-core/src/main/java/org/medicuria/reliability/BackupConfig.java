@@ -112,7 +112,7 @@ public class BackupConfig {
   Properties p=new Properties();
   if(user!=null)p.setProperty("user",user);
   p.setProperty("password",password);
-  p.setProperty("loginTimeout","10");p.setProperty("connectTimeout","10");p.setProperty("tcpKeepAlive","true");
+  p.setProperty("loginTimeout","10");p.setProperty("connectTimeout","10");p.setProperty("tcpKeepAlive","true");p.setProperty("logServerErrorDetail","false");
   return p;
  }
  Connection reader(Target t)throws SQLException{return DriverManager.getConnection(t.jdbcUrl(),login(t.readerUser(),password(t.readerSecretRef())));}

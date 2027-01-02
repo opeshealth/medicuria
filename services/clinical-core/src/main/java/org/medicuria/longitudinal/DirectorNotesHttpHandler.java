@@ -88,7 +88,7 @@ public class DirectorNotesHttpHandler {
    ClinicalResponse.send(x,200,m.group(2)==null?list(a,m.group(1),now):one(a,m.group(1),UUID.fromString(m.group(2)),UUID.fromString(m.group(3)),now),rid);
   }catch(RecordReasonRequired ask){ClinicalResponse.send(x,409,ask.problem(),rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
-   catch(SQLException|RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+   catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"service_unavailable",rid);}
  }
  /** The reader for this one patient and nothing else: only the right to read notes, so a confidential note stays closed. */
  private static TrustedAccessContext reader(TrustedAccessContext a,UUID patient){

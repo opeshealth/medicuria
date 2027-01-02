@@ -14,6 +14,7 @@ export const payWay=(v:unknown,fr:boolean)=>PAY_WAYS[text(v)]?.[fr?1:0]??"—";
 export const REFUSED:Record<string,Pair>={
  supplier_payment_needs_match:["This invoice is not matched with its order and its delivery yet. Match it first.","Cette facture n’est pas encore rapprochée de sa commande et de sa livraison. Rapprochez-la d’abord."],
  supplier_payment_same_person:["Another person must record this payment: you recorded the invoice, asked for the goods or received them.","Une autre personne doit enregistrer ce paiement : vous avez saisi la facture, demandé ou reçu les articles."],
+ supplier_payment_goods_refused:["Goods of this order were refused. No more is paid than the accepted goods are worth, until the replacement is accepted.","Des marchandises de cette commande ont été refusées. On ne paie pas plus que la valeur des marchandises acceptées, jusqu’à l’acceptation du remplacement."],
  supplier_payment_exceeds_balance:["This is more than what is still to pay on this invoice.","C’est plus que le reste à payer sur cette facture."],
  supplier_payment_ref_taken:["A payment already has this reference.","Un paiement porte déjà cette référence."],
  supplier_invoice_not_found:["This invoice was not found.","Cette facture est introuvable."],

@@ -29,6 +29,8 @@ type Adapter={path:string;query?:Record<string,string|number>;items?:(d:any)=>It
  /** When the list needs more than one read (for example the latest pay period first). Returns the raw response the items() reader takes. */
  load?:(signal?:AbortSignal)=>Promise<Result<any>>};
 const listOf=(d:any):Item[]=>d?.items??(Array.isArray(d)?d:[]);
+/** Overtime is worked and paid when somebody marked it so; a clock record over the same hours is not that step. An older service says only the clock record. */
+const overtimeStatus=(x:Item)=>s(x.overtimePaidAt)?"PAID":s(x.overtimeWorkedAt)||x.overtimeWorkedAt===undefined&&x.worked===true?"WORKED":remap({REQUESTED:"SUBMITTED",AUTHORIZED:"AUTHORISED"})(x.status);
 /** Changes of employment: the service says whether this person may answer (canDecide). Without the word (an older service) the drawn jobs count. */
 const answers=(r:Row,x:Item,...steps:string[]):Row=>{if(typeof x.canDecide==="boolean"&&s(x.status)==="REQUESTED")r.may=Object.fromEntries(steps.map(k=>[k,x.canDecide as boolean]));return r;};
 const changesOf=(kinds:string[])=>(d:any)=>(d?.items??[]).filter((x:Item)=>kinds.includes(s(x.kind)));
@@ -96,7 +98,9 @@ const ADAPTERS:Record<string,Adapter>={
   r.f={date:day(x.periodStart),shift:[s(x.departmentCode),x.revision?"rev. "+s(x.revision):""].filter(Boolean).join(" · "),by:"",why:s(x.reviewNote)};return r;}},
  "attendance-imports":{path:"attendance/imports",map:x=>{const n=Number(x.records)||0,ok=Number(x.approved)||0;const r=base({...x,createdAt:x.importedAt},n>0&&ok===n?"APPLIED":"UPLOADED");
   r.f={name:[day(x.fromDate),day(x.toDate)].filter(Boolean).join(" → "),rows:s(x.records),errors:s(x.skipped)};return r;}},
- overtime:{path:"overtime",map:x=>{const r=base({...x,createdAt:x.startsAt},x.worked===true?"WORKED":remap({REQUESTED:"SUBMITTED",AUTHORIZED:"AUTHORISED"})(x.status));
+ overtime:{path:"overtime",map:x=>{const r=base({...x,createdAt:x.startsAt},overtimeStatus(x));
+  // Who may take the two last steps is said by the service. Without the word (an older service) the drawn jobs count.
+  if(typeof x.mayMarkPaid==="boolean")r.may={worked:x.mayMarkWorked===true,pay:x.mayMarkPaid};
   r.f={date:dayAt(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
  visitors:{path:"visitors/passes",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
   r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel),code:s(x.code)};return r;}},

@@ -17,7 +17,7 @@ CELL=$(grep -v '^#' "$S/issuer/personas.txt" | head -1 | cut -d'|' -f6)
 if [ ! -f "$S/staff-signin/service.env" ]; then
   PW=$(hex); REDEEM=$(hex)
   cat > "$S/staff-signin/service.env" <<EOF
-export MEDICURIA_SIGNIN_JDBC_URL='jdbc:postgresql://postgres:5432/signin_synthetic_test?sslmode=require'
+export MEDICURIA_SIGNIN_JDBC_URL='jdbc:postgresql://postgres:5432/signin_synthetic_test?sslmode=require&logServerErrorDetail=false'
 export MEDICURIA_SIGNIN_DB_USER='medicuria_signin_runtime'
 export MEDICURIA_SIGNIN_DB_PASSWORD='$PW'
 export MEDICURIA_SIGNIN_CELL='$CELL'

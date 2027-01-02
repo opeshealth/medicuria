@@ -24,7 +24,7 @@ public final class SyntheticDeploymentConfig {
  private static final Pattern AUDIENCE=Pattern.compile("^medicuria-synthetic-[a-z0-9-]{2,60}$");
  private static final Pattern ISSUER_KID=Pattern.compile("^synthetic-test-[A-Za-z0-9_-]{4,60}$");
  private static final Pattern DATA_KEY_ID=Pattern.compile("^synthetic-test-key-[A-Za-z0-9._-]{1,40}$");
- private static final Pattern JDBC=Pattern.compile("^jdbc:postgresql://([A-Za-z0-9.\\-\\[\\]:]+)(?::([0-9]{1,5}))?/([A-Za-z0-9_\\-]+)$");
+ private static final Pattern JDBC=Pattern.compile("^jdbc:postgresql://([A-Za-z0-9.\\-\\[\\]:]+)(?::([0-9]{1,5}))?/([A-Za-z0-9_\\-]+)(?:\\?logServerErrorDetail=false)?$");
 
  private final String issuer,audience,issuerKid,thumbprint,dataKeyId,jdbcUrl,dbUser,dbPassword,bindHost,webHost;
  private final BigInteger modulus;private final byte[] dataKey;private final Path rosterFile;private final int port;

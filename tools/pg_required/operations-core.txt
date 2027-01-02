@@ -108,3 +108,4 @@ DepartmentStockPgTest
 OpeningStockPgTest
 MoneyAtTheSameTimePgTest
 MoneySafetyPgTest
+FolioPgTest

@@ -122,7 +122,10 @@ export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
   label:[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Priority","Priorité"),d.priority]],
   consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),yes(d.contrastRequired,fr)],
    ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,yes(a,fr)]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
-  critrec:alerts.length?[...base,...alerts.flatMap((a,i)=>[[w("Alert","Alerte")+" "+(i+1),a.state??a.status],[w("Raised at","Signalée le"),at(a.raisedAt)],[w("Acknowledged at","Accusée le"),at(a.acknowledgedAt)]] as [string,unknown][])]:[],
+  critrec:alerts.length?[...base,...alerts.flatMap((a,i)=>[[w("Alert","Alerte")+" "+(i+1),a.state??a.status],[w("Doctor to be told","Médecin à prévenir"),a.recipientName],[w("Raised at","Signalée le"),at(a.raisedAt)],
+   // Each call, with who was reached: the record must show that a person was told.
+   ...((a.attempts??[]) as Rec[]).map((x,n)=>[w("Call","Appel")+" "+(n+1),[at(x.attemptedAt),x.methodCode,x.outcomeCode,x.attemptedBy?w("by ","par ")+str(x.attemptedBy):"",x.reachedStaffId?w("reached: ","joint : ")+str(x.reachedStaffId):""].map(str).filter(Boolean).join(" · ")]),
+   [w("Passed on at","Transmise le"),at(a.escalatedAt)],[w("Acknowledged at","Accusée le"),at(a.acknowledgedAt)],[w("Acknowledged by","Accusée par"),a.acknowledgedBy]] as [string,unknown][])]:[],
   handover:d.releasedAt?[...base,[w("Released to","Remis à"),hand.code],[w("Report version","Version du compte rendu"),hand.version],[w("Collector","Personne qui récupère"),hand.who],[w("Identity checked","Identité vérifiée"),yes(hand.checked,fr)],[w("Released at","Remis le"),at(hand.when)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   cd:acq?[...base,[w("Study instance UID","UID de l’étude"),acq.studyInstanceUid],[w("Series / images","Séries / images"),str(acq.numberOfSeries)+" / "+str(acq.numberOfInstances)],[w("Performed at","Réalisé le"),at(acq.performedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   doserec:acq?[...base,[w("Performed at","Réalisé le"),at(acq.performedAt)],["CTDIvol (mGy)",acq.ctdiVolMgy],["DLP (mGy·cm)",acq.dlpMgyCm],["DAP (Gy·cm²)",acq.dapGyCm2],[w("Fluoroscopy (s)","Scopie (s)"),acq.fluoroSeconds],[w("Contrast agent","Produit de contraste"),acq.contrastAgent],[w("Contrast volume (mL)","Volume de contraste (mL)"),acq.contrastVolumeMl]]:[],
@@ -131,19 +134,21 @@ export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
  return (rows[k]??[]).map(([a,b]):[string,string]=>[a,str(b)]).filter(([,b])=>b!=="").map(([a,b],i)=>({key:k+i,cells:[a,b]}));
 }
 /** The record in words, for paper: people by name, codes as words, no internal reference. */
-function readable(d:Rec,lang:Lang,patient:string,requester:string):Rec{
+function readable(d:Rec,lang:Lang,patient:string,requester:string,person:(id:string)=>string):Rec{
+ const who=(v:unknown)=>v?person(str(v)):"";
  const w=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):v;
  return {...d,patientId:patient,requesterId:requester,modalityCode:MODALITY[lang][modOf(str(d.modalityCode))],priority:w(d.priority),screeningState:w(d.screeningState),releasedToCode:w(d.releasedToCode),
   handovers:((d.handovers??[]) as Rec[]).map(h=>({...h,releasedToCode:w(h.releasedToCode)})),
   screeningAnswers:Object.fromEntries(Object.entries(answers(d.screeningAnswers)).map(([q,a])=>[stateLabel(q,lang),a])),
   bookings:((d.bookings??[]) as Rec[]).map(b=>({...b,resourceRef:/^[0-9a-f]{8}-/i.test(str(b.resourceRef))?"":b.resourceRef})),
-  criticalAlerts:((d.criticalAlerts??[]) as Rec[]).map(a=>({...a,state:w(a.state??a.status)}))};
+  criticalAlerts:((d.criticalAlerts??[]) as Rec[]).map(a=>({...a,state:w(a.state??a.status),acknowledgedBy:who(a.acknowledgedBy),
+   attempts:((a.attempts??[]) as Rec[]).map(x=>({...x,methodCode:w(x.methodCode),outcomeCode:w(x.outcomeCode),attemptedBy:who(x.attemptedBy),reachedStaffId:who(x.reachedStaffId)}))}))};
 }
 /** part: "steps" is the strip alone, "record" the images and the documents of the request's own page, without the viewer tools that no service answers. */
 export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,onViewer,detail,part}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;/** Left out where the job may not open the viewer. */pacsHref?:string;onViewer?:()=>void;detail?:Rec;part?:"steps"|"record"}){
  const fr=lang==="fr",at=STEPS.findIndex(s=>s[2].includes(state));
  const patient=str(detail?.patientId),people=usePatientIdentities(patient?[patient]:[]),staff=useStaffNames();
- const paper=detail&&readable(detail,lang,[people[patient]?.name,recordNumber(patient)].filter(Boolean).join(" · "),staffName(staff,str(detail.requesterId),lang));
+ const paper=detail&&readable(detail,lang,[people[patient]?.name,recordNumber(patient)].filter(Boolean).join(" · "),staffName(staff,str(detail.requesterId),lang),id=>staffName(staff,id,lang));
  // As drawn, only the documents this request can fill; a request already paid needs no payment notice.
  const docs=DOCS.flatMap(([k,en,f])=>{const lines=k==="report"||!paper||k==="paynote"&&paymentKind(detail??{})==="paid"?[]:studyDocLines(k,paper,fr);return k==="report"?verified?[{k,name:fr?f:en,lines}]:[]:lines.length?[{k,name:fr?f:en,lines}]:[];});
  const steps=<ol className="steps" aria-label={fr?"Étapes de la demande":"Order steps"}>{STEPS.map(([en,f],i)=><li key={en} className={i<at?"done":i===at?"now":undefined}>{i<at?"✓":i+1+"."} {fr?f:en}</li>)}</ol>;

@@ -42,7 +42,9 @@ NOTES = {
                             "409 substitution_same_product when it is the prescribed medicine under another code. "
                             "A changed medicine has its own dose (doseValue, doseUnitCode: what the patient takes each time) and its own quantity (how much is given in all, in the unit of the "
                             "prescription): 422 substitution_dose_required without them. The label and the ward get this dose, and the supply is counted against this quantity."),
-    "configPropose": ("422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved."),
+    "configPropose": ("422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved. "
+                      "422 picked_jobs_without_holder: nobody with an active account holds any of the jobs picked with SECOND_PERSON_JOBS_*, OPENING_STOCK_APPROVERS or COUNTER_SALE_SELLERS, "
+                      "_MARKERS or _RETURNERS (an empty list passes). 503 job_holders_unavailable: who holds them could not be read. Both only where the service is connected to the identity database."),
     "feedLift": ("The prescribing service checked the order again after the change that stopped this supply, and it passed. stopNumber says which stop of this supply it ends. The stop ends only "
                  "while the supply still waits and nobody has started to settle it. 409 stop_not_received: the stop itself has not arrived yet, send again."),
     "movementList": "Every movement waiting for a second person, then the 200 latest decided ones.",

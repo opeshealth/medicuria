@@ -29,6 +29,7 @@ import {useWaitingArrivals} from "../../lib/triage/use-waiting-arrivals";
 import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency,type WaitingArrival} from "../../lib/triage/waiting-arrivals.mjs";
 import {waitText} from "../../lib/wait-text";
 import {emergencyCodes,priorityWords,routineCodes} from "../../lib/triage/next-patient.mjs";
+import {StandardValuesNote} from "../triage/StandardValuesNote";
 import {MoreDetails} from "../lab/MoreDetails";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {doctorRoomsFirst,hasDoctor,roomLabel,roomWarning,usualRoom,type RoomStaff} from "../../lib/consultation-rooms.mjs";
@@ -220,12 +221,12 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // F-11: a list that could not be read is said, with a way to read it again; it never looks like an empty list.
  const [unreadLists,setUnreadLists]=useState<string[]>([]),[again2,setAgain2]=useState(0);
  /** The hospital has no approved list of priorities: the service then refuses every one, so the nurse is told before the signature, not after. */
- const [noPriorityList,setNoPriorityList]=useState(false);
+ const [noPriorityList,setNoPriorityList]=useState(false),[standardList,setStandardList]=useState(false);
  const missed=(list:string,failed:boolean)=>setUnreadLists(l=>failed?(l.includes(list)?l:[...l,list]):l.filter(x=>x!==list));
  // The priority names, only for a job that may read them; the others see the recorded codes.
  const may=usePriorityRight();
  useEffect(()=>{
-  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {labels?:Label[]}|null|undefined;setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
+  if(may)void readList("acuity-labels").then(v=>{if(v){const active=v.active as {standard?:boolean;labels?:Label[]}|null|undefined;setStandardList(active?.standard===true);setLabels(active&&Array.isArray(active.labels)?active.labels:null);setNoPriorityList(!active);}missed("priorities",!v);});
  },[may,again2]);
  useEffect(()=>{
   void load();
@@ -574,6 +575,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
      {canSend&&points.length?opt("to",t.narrative.sendTo,Send,[...(sendTo?[]:[["",t.choose] as [string,string]]),...points.map(p=>[p.pointId,roomLabel(p,L)] as [string,string])],sendTo):<div className={s.field}><label className={s.label} htmlFor="nt-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label><select className={s.in} id="nt-to" aria-describedby="nt-to-why"><option>{pointsUnread||t.noPoint}</option></select><span id="nt-to-why" className={s.sr}>{canSend?pointsUnread||t.noPoint:t.noRight}</span></div>}
     </div>
     {roomNote?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-room-without-doctor=""><TriangleAlert aria-hidden="true"/>{roomNote}</p>:null}
+    <StandardValuesNote show={standardList} lang={L}/>
     {noPriorityList?<p className={s.pill+" "+s.warn} role="status" data-tone="urg" data-no-priority-list=""><TriangleAlert aria-hidden="true"/>{t.noPriorityList}</p>:null}
     {listsNote}
     <EscalationReminder key={row.caseId} lang={L} readings={typed} months={months} escalated={row.manualEscalation===true} onEscalate={reason=>escalateNow(row,reason)} disabled={busy} className={s.g}/>

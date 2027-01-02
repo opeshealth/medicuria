@@ -46,6 +46,22 @@ class AcuityPolicyContract(unittest.TestCase):
             src = (CC / 'src/main/java/org/medicuria/triage' / f).read_text()
             self.assertNotRegex(src, r'(?i)"(red|orange|yellow|green|blue|immediate|emergent|urgent|resuscitation)"', f)
 
+    def test_the_standard_levels_are_the_published_ones_and_always_marked(self):
+        java = CC / 'src/main/java/org/medicuria/triage'
+        scale = (java / 'StandardAcuity.java').read_text(encoding='utf-8')
+        levels = re.findall(r'Label\("(P\d)",(\d),"([^"]+)","([^"]+)",(null|\d+\*MINUTE)\)', scale)
+        self.assertEqual([(c, r, en, t) for c, r, en, _, t in levels], [
+            ('P1', '1', 'Resuscitation', 'null'), ('P2', '2', 'Emergent', '15*MINUTE'), ('P3', '3', 'Urgent', '30*MINUTE'),
+            ('P4', '4', 'Less urgent', '60*MINUTE'), ('P5', '5', 'Non-urgent', '120*MINUTE')])
+        self.assertRegex(scale, r'\)\),true\);', 'the list says that it is the standard one')
+        self.assertIn('"standard\\":true', HANDLER)
+        self.assertIn('policy.standard()', (java / 'ConsultationHttpHandler.java').read_text(encoding='utf-8'))
+        store = (java / 'TriageAcuityPolicyJdbc.java').read_text(encoding='utf-8')
+        self.assertIn('WorkflowRule.TRIAGE_STANDARD_LEVELS_UNTIL_CONFIRMED)?Optional.of(StandardAcuity.POLICY):Optional.empty()', store)
+        up = (CC / 'db/migration/V1670__m03_standard_priorities_until_confirmed.sql').read_text(encoding='utf-8')
+        self.assertIn("('triage.standard_levels_until_confirmed', true, 100000)", up)
+        self.assertNotRegex(up, r'(?i)INSERT\s+INTO|\bGRANT\b')
+
     def test_gateway_enforcement_is_wired_to_priority_actions_only(self):
         g = (CC / 'src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java').read_text()
         self.assertIn('policy.require(input.text())', g)

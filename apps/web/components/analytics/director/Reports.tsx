@@ -73,7 +73,7 @@ export function reportsPage(w:Director){
   [past?tr("Money received that day","Encaissements de ce jour"):tr("Money received today","Encaissements du jour"),summaryFigure(todaySum,"receivedMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
   [past?tr("Paid back to patients that day","Remboursé aux patients ce jour-là"):tr("Paid back to patients today","Remboursé aux patients ce jour"),Array.isArray(todaySum)&&todaySum.some(x=>x.paidBackMinor==null)?tr("Not recorded","Non enregistré"):summaryFigure(todaySum,"paidBackMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
   ...(past?[]:[
-  [tr("Requests waiting","Demandes en attente"),inbox&&typeof inbox==="object"?String(inbox.items.length):notRead],
+  [tr("Requests waiting","Demandes en attente"),inbox&&typeof inbox==="object"?String(inbox.items.length)+(/* One source gives at most 100 requests (ApprovalsInbox.LIMIT): at that number there may be more. */[...new Set(inbox.items.map(x=>x.source))].some(k=>inbox.items.filter(x=>x.source===k).length>=100)?"+":""):notRead],
   [tr("Incidents open","Incidents ouverts"),Array.isArray(incidents)&&incidents.open!==null?String(incidents.open):notRead],
   [tr("Ward cupboards below their level","Armoires de service sous leur seuil"),lowStock===null?notRead:String(lowStock)],
   [tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),typeof stockShort.stores==="number"?String(stockShort.stores):notRead],

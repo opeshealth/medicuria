@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {triageClient,triageDecodeAuditPage,triageDecodeSummary,TriageTransportError,makeTriageCaseSession}=require('../dist');
+const {triageClient,triageDecodeAuditPage,triageDecodeSummary,TriageTransportError,makeTriageCaseSession}=require('./from-source.cjs');
 const P='00000000-0000-0000-0000-000000000003',C='00000000-0000-0000-0000-000000000006',D='00000000-0000-0000-0000-000000000007';
 const digest='a'.repeat(64);
 const summary=(id=C,revision=1)=>({caseId:id,stage:'WAITING',revision,station:null,assignee:null,arrivedAt:'2026-10-30T14:30:00Z',paused:false,safetyHold:false,manualEscalation:false});

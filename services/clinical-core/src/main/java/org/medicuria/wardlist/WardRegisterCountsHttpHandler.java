@@ -51,6 +51,6 @@ public final class WardRegisterCountsHttpHandler {
     try(Connection c=connections.forActor(a).open()){try{out=WardRegisterCounts.read(c,a,d,now);c.commit();}catch(java.sql.SQLException|RuntimeException e){c.rollback();throw e;}}
     send(x,200,org.medicuria.facility.NurseShiftAssignmentHttpHandler.render(out),rid);
    }catch(StayDetails.Refused r){int st="permission_denied".equals(r.code())?403:422;send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
-  }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(java.sql.SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

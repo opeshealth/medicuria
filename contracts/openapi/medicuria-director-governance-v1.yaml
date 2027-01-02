@@ -324,6 +324,7 @@ paths:
                 type: object
                 required: [items, count, unavailable]
                 properties:
+                  viewer: {type: string, format: uuid, description: "Sign-in account of the caller, so that a page can leave out the caller's own requests in lists of other services."}
                   count: {type: integer}
                   unavailable: {type: array, items: {enum: [M19, M24, M31]}}
                   items:

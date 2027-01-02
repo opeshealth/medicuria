@@ -94,6 +94,9 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals(open,f.handovers(receiver).inbox(receiver).getFirst().get("dueDoseIds"),"the ward handover names them too");
  }
 
+ private static NursingHandoverJdbc.WardPatient wardWords(UUID encounter,UUID patient){
+  return new NursingHandoverJdbc.WardPatient(encounter,patient,null,"synthetic words",null,null,"synthetic next step",null,null,null);
+ }
  /** A whole ward: one press hands over every patient who is not waiting already, and one press of the receiver accepts them all, with each one's tasks. */
  @Test void aWardOfSeveralPatientsIsHandedOverAndAccepted()throws Exception{
   var f=fixture();var st=f.admitted();var st2=f.admittedTo(st.ward());var waiting=f.admittedTo(st.ward());
@@ -104,10 +107,16 @@ final class NursingHandoverPgIntegrationTest {
   for(UUID t:tasks)f.tasks(sender).assign(sender,UUID.randomUUID(),t,sender.actorId(),1,f.now);
   hs.submit(sender,UUID.randomUUID(),waiting.encounter(),waiting.patient(),receiver.actorId(),sbar(),List.of(),f.now);
   UUID cmd=UUID.randomUUID();
-  var w=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  // The nurse also wrote for the patient who already waits and for one who left the bed meanwhile: both are named with the reason.
+  UUID goneStay=UUID.randomUUID(),gone=UUID.randomUUID();
+  var wrote=List.of(wardWords(waiting.encounter(),waiting.patient()),wardWords(goneStay,gone));
+  var w=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),wrote,f.now);
+  var expected=java.util.Set.of(new NursingHandoverJdbc.LeftOut(waiting.encounter(),waiting.patient(),"HANDOVER_OPEN"),new NursingHandoverJdbc.LeftOut(goneStay,gone,"NOT_IN_BED"));
+  assertEquals(2,w.leftOut().size());assertEquals(expected,java.util.Set.copyOf(w.leftOut()));
   assertEquals(2,w.patientCount(),"the patient who already waits for the receiver is left out");
   assertEquals(2L,f.count("SELECT count(*) FROM nursing_handovers WHERE ward_batch_id=?",w.batchId()));
-  var again=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now);
+  var again=hs.submitWard(sender,cmd,st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),wrote,f.now);
+  assertEquals(expected,java.util.Set.copyOf(again.leftOut()),"a retry after a lost answer names them too");
   assertTrue(again.replayed());assertEquals(w.batchId(),again.batchId());
   refused("handover_open_exists",()->hs.submitWard(sender,UUID.randomUUID(),st.ward(),receiver.actorId(),null,null,sbar(),null,List.of(),null,List.of(),List.of(),f.now));
   UUID ack=UUID.randomUUID();

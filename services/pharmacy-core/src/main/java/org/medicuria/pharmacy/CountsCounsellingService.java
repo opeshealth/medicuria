@@ -198,6 +198,8 @@ public class CountsCounsellingService {
   people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
   var ask=people.ask(a,SecondPersonService.STOCK);
+  String gone="SELECT DISTINCT batch_id FROM "+S+"stock_count_lines WHERE count_id=? AND variance<0 AND "+S+"reason_names_destruction(reason_code)";
+  var list=b.approve()&&!db.scoped(a,()->db.rows(gone,id)).isEmpty()?people.medicinesList(a):null;
   return db.command(a,key,"count.decide",List.of(id,b),()->{
    Map<String,Object> head=db.one("SELECT status,started_by,scope_label FROM "+S+"stock_counts WHERE count_id=? FOR UPDATE",id);
    if(!"WAITING_APPROVAL".equals(head.get("status")))throw new Violation("invalid_transition");
@@ -205,6 +207,8 @@ public class CountsCounsellingService {
    // Any controlled medicine in the count, with or without a difference, keeps the second person.
    boolean both=people.check(a,ask,starter,"approver_must_be_independent",()->db.rows("SELECT DISTINCT batch_id FROM "+S+"stock_count_lines WHERE count_id=?",id).stream().map(l->Db.uuid(l.get("batchId"))).toList());
    String to=b.approve()?"APPROVED":"REJECTED";
+   // A count is no way around the witness of a destruction: damaged or expired controlled medicines leave by a stock movement (V1589).
+   if(b.approve())for(Map<String,Object> l:db.rows(gone,id))if(people.everControlled(a,list,Db.uuid(l.get("batchId"))))throw new Violation("count_destroys_controlled");
    List<Map<String,Object>> diffs=db.rows("SELECT batch_id,location_code,unit,variance FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 ORDER BY batch_id,location_code",id);
    Map<String,UUID> movementConfigs=new HashMap<>();
    Map<String,String> movementReasons=new HashMap<>();

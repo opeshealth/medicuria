@@ -286,6 +286,6 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    String user=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId();
    ClinicalResponse.send(x,200,list(user,q,actor,kind,fStation0,fAfter0,now),rid);
   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
-   catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
+   catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);fail(x,503,"service_unavailable",rid);}
  }
 }

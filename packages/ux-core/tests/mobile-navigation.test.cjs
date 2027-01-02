@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {mobileTabGates,requestMobileTab}=require('../dist');
+const {mobileTabGates,requestMobileTab}=require('./from-source.cjs');
 test('both apps expose exactly four stable destinations with More at end',()=>{
  for(const shell of ['staff','patient']){const items=mobileTabGates(shell,false,new Set());
   assert.equal(items.length,4);assert.equal(items[3].id,'more');

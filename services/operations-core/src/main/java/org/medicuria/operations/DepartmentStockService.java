@@ -102,6 +102,18 @@ public final class DepartmentStockService {
     + "fields->>'unit' AS unit FROM medicuria_operations.items WHERE id=?", item);
   receivedItem(jdbc, a, unit, item, (String) i.get("title"), (String) i.get("unit"), quantity, cut(reference, 40));
  }
+ /**
+  * A part put in on a repair leaves the book of the department. Right after its receipt (arrived) it always does; before a request is made, only when the
+  * department holds enough of it. False when nothing was written. Runs in the transaction of the repair or the receipt.
+  */
+ static boolean usedOnRepair(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, UUID item, long quantity, String reference, boolean arrived) {
+  String key = "ITEM:" + item;
+  if (held(jdbc, a, unit, key) < quantity) { if (arrived) throw new WorkflowViolation("insufficient_department_stock"); return false; }
+  var b = jdbc.queryForMap("SELECT item_name,unit FROM medicuria_operations.department_stock_balances WHERE cell_id=? AND facility_id=? AND unit_code=? AND item_key=?",
+    a.cell(), a.facility(), unit, key);
+  write(jdbc, a, UUID.randomUUID(), unit, key, item, null, (String) b.get("item_name"), (String) b.get("unit"), "USED", -quantity, cut(reference, 40), null, null, null);
+  return true;
+ }
  /** A medicine the department confirmed as arrived (the receipt of a medicine request). Runs in the transaction of the receipt. */
  static void receivedMedicine(JdbcTemplate jdbc, OperationWorkflow.Actor a, String unit, String code, String name, String itemUnit, long quantity, String requestNo) {
   write(jdbc, a, UUID.randomUUID(), unit, medicineKey(code, name), null, code, cut(name, 240), cut(itemUnit, 40), "RECEIVED", quantity, requestNo, null, null, null);
@@ -386,4 +398,19 @@ public final class DepartmentStockService {
   String cols = "SELECT item_key,item_id,medicine_code,item_name,unit,dose_unit,dose_per_unit FROM medicuria_operations.department_stock_balances "
     + "WHERE cell_id=? AND facility_id=? AND unit_code=? ";
   if (code != null) {
-   var rows = jdbc.queryForList(cols + "AND upper(medicine_code)=? ORDER BY quantity DESC,item_key LIMIT 
+   var rows = jdbc.queryForList(cols + "AND upper(medicine_code)=? ORDER BY quantity DESC,item_key LIMIT 1 FOR UPDATE", a.cell(), a.facility(), unit, code);
+   if (!rows.isEmpty()) return rows.getFirst();
+  }
+  String plain = plainName(name);
+  if (plain.isEmpty()) return null;
+  for (var r : jdbc.queryForList(cols + "AND item_key LIKE 'MED:%' ORDER BY quantity DESC,item_key FOR UPDATE", a.cell(), a.facility(), unit))
+   if (plain.equals(plainName((String) r.get("item_name")))) return r;
+  return null;
+ }
+ private void writeDose(OperationWorkflow.Actor a, UUID id, String unit, String key, UUID item, String medicine, String name, String itemUnit, String kind,
+   long change, UUID writer, DoseUse u, String label) {
+  jdbc.update("INSERT INTO medicuria_operations.department_stock_movements (movement_id,cell_id,facility_id,unit_code,item_key,item_id,medicine_code,"
+    + "item_name,unit,kind,quantity,balance_after,actor_id,dose_ref,dose_seq,patient_ref,patient_label,ward_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)",
+    id, a.cell(), a.facility(), unit, key, item, medicine, name, itemUnit, kind, change, writer, u.doseId(), u.seq(), u.patientId(), label, cut(u.wardCode(), 32));
+ }
+}

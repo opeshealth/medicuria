@@ -109,6 +109,11 @@ final class TriageSyntheticFlowPgIntegrationTest {
   var r=call("POST",root+"/commands",token,cmd(rev,action,extra));assertEquals(200,r.statusCode(),action+" "+r.body());
   int next=Integer.parseInt(field(r.body(),"revision"));assertEquals(rev+1,next,action);return next;
  }
+ /** This hospital offers no priority before it confirmed a list (V1670 switched off). */
+ private void noStandardLevels()throws Exception{
+  var admin=who(fac,UUID.randomUUID(),Set.of("clinical:workflow_rules"),Set.of());
+  try(Connection c=scoped(admin).open()){org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),"triage.standard_levels_until_confirmed",null,false,"HOSPITAL_POLICY",Instant.now());c.commit();}
+ }
  private void activateSyntheticPolicy()throws Exception{
   var maker=who(fac,UUID.randomUUID(),GOV,Set.of());var checker=who(fac,UUID.randomUUID(),GOV,Set.of());var s=store();
   var p=s.propose(maker,UUID.randomUUID(),new TriageAcuityPolicyJdbc.Proposal("SYNTHETIC TEST CONFIGURATION - not a clinical policy",List.of(
@@ -171,7 +176,8 @@ final class TriageSyntheticFlowPgIntegrationTest {
   people.compute(tok("STRANGER"),(t,a)->who(a.facilityId(),a.actorId(),a.capabilities(),Set.of(patient)));// patient granted, but another facility
   String root="/api/v1/triage/patients/"+patient+"/cases/"+kase;String nurseTok=tok("NURSE");
   int rev=1;
-  // ---- before any policy exists: priority is refused (fail closed), nothing is written
+  // ---- before any policy exists, with the standard levels off: priority is refused (fail closed), nothing is written
+  noStandardLevels();
   rev=step(root,nurseTok,rev,"QUEUE_ENQUEUE",",\"reference\":\""+station+"\"");
   rev=step(root,nurseTok,rev,"QUEUE_CALL","");
   rev=step(root,nurseTok,rev,"ASSESSMENT_BEGIN","");

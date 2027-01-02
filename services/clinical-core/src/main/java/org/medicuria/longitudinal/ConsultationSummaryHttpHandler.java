@@ -109,6 +109,6 @@ public final class ConsultationSummaryHttpHandler {
    var week=new StringBuilder();
    for(int d=0;d<7;d++){if(d>0)week.append(',');week.append("{\"day\":\"").append(monday.plusDays(d)).append("\",\"count\":").append(days[d]).append('}');}
    ClinicalResponse.send(x,200,"{\"zone\":"+json(z.getId())+",\"monthStart\":\""+first+"\",\"weekStart\":\""+monday+"\",\"diagnosesThisMonth\":["+diagnoses+"],\"consultationsThisWeek\":["+week+"]}",rid);
-  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 }

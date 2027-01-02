@@ -522,7 +522,7 @@ public final class OpeningStockService {
     + "SELECT x.cell_id,x.facility_id,x.item_id,round(CASE WHEN c.weighted_avg_minor IS NULL OR x.held<=0 THEN x.worth/x.qty "
     + "ELSE (c.weighted_avg_minor*x.held+x.worth)/(x.held+x.qty) END,4),?::char(3),clock_timestamp() FROM ("
     + "SELECT l.cell_id,l.facility_id,l.item_id,sum(l.quantity)::numeric AS qty,sum(l.quantity::numeric*l.unit_cost_minor) AS worth,"
-    + "COALESCE((SELECT sum(b.on_hand) FROM " + M + "stock_balances b WHERE b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.item_id=l.item_id),0)::numeric AS held "
+    + "" + AverageCost.COUNTED.formatted("l") + "::numeric AS held "
     + "FROM " + lines + " AND l.unit_cost_minor IS NOT NULL GROUP BY l.cell_id,l.facility_id,l.item_id) x "
     + "LEFT JOIN " + M + "stock_item_costs c ON c.cell_id=x.cell_id AND c.facility_id=x.facility_id AND c.item_id=x.item_id "
     + "ON CONFLICT (cell_id,facility_id,item_id) DO UPDATE SET weighted_avg_minor=EXCLUDED.weighted_avg_minor,currency=EXCLUDED.currency,updated_at=clock_timestamp()",

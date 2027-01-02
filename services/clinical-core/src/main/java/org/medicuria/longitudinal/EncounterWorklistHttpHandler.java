@@ -137,6 +137,6 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    }
    out.append("],\"nextAfter\":").append(next==null?"null":"\""+next+"\"").append('}');
    ClinicalResponse.send(x,200,out.toString(),rid);
-  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 }

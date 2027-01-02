@@ -424,6 +424,6 @@ lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equal
     var index=autoIndex;
     if(index!=null)index.request(a,isWrite);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

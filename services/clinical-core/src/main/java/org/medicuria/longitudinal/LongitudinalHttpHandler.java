@@ -242,6 +242,6 @@ public final class LongitudinalHttpHandler implements HttpHandler {
      catch(SecurityException ex){reject(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reject(x,422,"invalid_request",requestId);}
      catch(IllegalStateException ex){reject(x,409,"state_conflict",requestId);}
-     catch(RuntimeException ex){reject(x,503,"service_unavailable",requestId);}
+     catch(RuntimeException ex){org.medicuria.http.FailureLog.logFailure(ex);reject(x,503,"service_unavailable",requestId);}
   }
 }

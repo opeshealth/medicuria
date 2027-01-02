@@ -11,7 +11,7 @@ import {Empty,Pill,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {THEATRE_ROUTES,setPath} from "./theatre-routes";
-import {cssdError,newCommand,post,setStateWord,useCssd,type CssdSet} from "./cssd-data";
+import {cssdError,newCommand,post,setStateWord,useCssd,useCssdPaged,type CssdSet} from "./cssd-data";
 
 type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:string|null;cycleId:string|null;cycleCode:string|null;cycleState:string|null};
 
@@ -19,8 +19,8 @@ type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:str
 export function CaseSterileSets({caseId,lang,canReserve=true}:{caseId:string;lang:L;/** Only the jobs the service lets reserve a set, while the operation is not over. */canReserve?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<CaseSet[]>("cases/"+encodeURIComponent(caseId)+"/sets");
- const sterile=useCssd<{items:CssdSet[];today:string}>(canReserve?"cssd/sets?state=STERILE&limit=100":null);
  const [command,setCommand]=useState<string|null>(null);
+ const sterile=useCssdPaged<{items:CssdSet[];today:string}>(canReserve?"cssd/sets?state=STERILE":null,!command);
  const offered=(sterile.data?.items??[]).filter(s=>!s.reservedCaseId&&!!s.sterileUntil&&s.sterileUntil>=(sterile.data?.today??""));
  const rows=list.data??[];
  return <>

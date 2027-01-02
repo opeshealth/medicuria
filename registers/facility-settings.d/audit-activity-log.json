@@ -47,5 +47,55 @@
   "min": 1,
   "max": 720,
   "table": "medicuria_audit.activity_settings.department_max_age_hours"
+ },
+ {
+  "key": "m34.audit.reviewJobs",
+  "module": "M34",
+  "scope": "facility",
+  "readApi": "GET /api/v1/audit/review-settings",
+  "writeApi": "POST /api/v1/audit/review-settings",
+  "screenId": "M34-S01",
+  "permission": "m34:activity_all",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "Jobs that review exports, holds and retention of the audit record",
+  "labelFr": "Postes qui examinent les exports, les gels et la conservation du journal d’audit",
+  "helpEn": "These jobs approve an export, end a hold and decide on keeping records. The person who asked never decides. Each of them also needs the right to review.",
+  "helpFr": "Ces postes approuvent un export, lèvent un gel et décident de la conservation. La personne qui a demandé ne décide jamais. Chacun doit aussi avoir le droit d’examiner.",
+  "type": "text",
+  "default": "BY_RIGHT",
+  "ownerService": "audit-core",
+  "basis": "Standing order of the owner, 2 January 2027: who decides is a setting. BY_RIGHT keeps what the service did before. The second person is no setting. The pick is written on each request and checked by the database (audit-core V012).",
+  "table": "medicuria_audit.review_settings.review_jobs",
+  "tick": [
+   "BY_RIGHT",
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR",
+   "JOB_MEDICAL_DIRECTOR",
+   "JOB_PRIVACY_AUDIT_OFFICER"
+  ],
+  "optionLabels": {
+   "BY_RIGHT": [
+    "Everybody who holds the right",
+    "Toute personne qui a le droit"
+   ],
+   "JOB_HOSPITAL_DIRECTOR": [
+    "Hospital director",
+    "Directeur de l’hôpital"
+   ],
+   "JOB_IT_ADMINISTRATOR": [
+    "IT administrator",
+    "Administrateur informatique"
+   ],
+   "JOB_MEDICAL_DIRECTOR": [
+    "Medical director",
+    "Directeur médical"
+   ],
+   "JOB_PRIVACY_AUDIT_OFFICER": [
+    "Privacy and audit officer",
+    "Agent de confidentialité et d’audit"
+   ]
+  }
  }
 ]

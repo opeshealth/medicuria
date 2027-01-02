@@ -112,6 +112,6 @@ public final class PatientCallHttpHandler {
    }catch(ConsultationJdbc.Refused e){refuse(x,status(e.code()),e.code(),rid);}
    catch(IllegalArgumentException|NullPointerException e){refuse(x,400,"invalid_request",rid);}
    catch(SecurityException e){refuse(x,404,"not_found",rid);}
-  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"service_unavailable",rid);}
  }
 }

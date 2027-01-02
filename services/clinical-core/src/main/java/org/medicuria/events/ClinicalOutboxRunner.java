@@ -126,7 +126,7 @@ public final class ClinicalOutboxRunner {
  public static void stopAll(){
   for(var stop:List.copyOf(LOOPS)){
    LOOPS.remove(stop);
-   try{stop.close();}catch(Exception e){System.getLogger("org.medicuria.events").log(System.Logger.Level.WARNING,"An outbox loop did not stop cleanly",e);}
+   try{stop.close();}catch(Exception e){System.getLogger("org.medicuria.events").log(System.Logger.Level.WARNING,"An outbox loop did not stop cleanly: "+org.medicuria.http.FailureLog.words(e));}
   }
  }
 }

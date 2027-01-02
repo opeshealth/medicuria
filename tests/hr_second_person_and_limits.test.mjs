@@ -70,6 +70,6 @@ test("who asks for leave reads the hospital's notice; without one nothing is sai
 });
 test("a pay setting that no calculation reads says so on the control panel",()=>{
  const all=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
- for(const key of ["pay_day_of_month","payroll_cutoff_day","thirteenth_month_enabled","pay_hours_per_month","pay_currency"]){
+ for(const key of ["pay_day_of_month","payroll_cutoff_day","thirteenth_month_enabled","pay_currency"]){
   const s=all.find(x=>x.key===key);assert.match(s.helpEn,/not used? .*yet|not used yet/i);assert.match(s.helpFr,/pas (?:\S+ )?encore/i);assert.match(s.labelEn,/not in use yet/);}
 });

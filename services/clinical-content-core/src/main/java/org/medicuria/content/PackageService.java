@@ -218,7 +218,7 @@ public class PackageService {
    if(r.validForDays()<1||r.validForDays()>Math.min(365,GovernanceService.approvalMaxDays(db)))throw new Violation("invalid_validity");
    Map<String,Object> p=lock(id,r.expectedVersion());
    if(!"IN_REVIEW".equals(p.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(p.get("authorId")))throw new Violation("reviewer_must_be_independent");
+   if(GovernanceService.needsAnother(a,p,"authorId"))throw new Violation("reviewer_must_be_independent");
    if(!db.rows("SELECT 1 FROM medicuria_content.approvals WHERE package_id=? AND revoked_at IS NULL AND (role=? OR reviewer_id=?)",id,role,a.id()).isEmpty())
     throw new Violation("duplicate_record");
    Instant now=db.clock.instant();

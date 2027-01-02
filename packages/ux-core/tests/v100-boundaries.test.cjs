@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {PatientRequestFence,allowedOfflineAction,verifiedCellEndpoint}=require('../dist/index.js');
+const {PatientRequestFence,allowedOfflineAction,verifiedCellEndpoint}=require('./from-source.cjs');
 test('patient-bound response: active epoch only',()=>{
  const fence=new PatientRequestFence();const a=fence.begin('patient-1','facility-1');
  assert.equal(fence.accepts(a,'patient-1','facility-1',true),true);

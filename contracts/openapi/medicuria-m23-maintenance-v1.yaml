@@ -250,7 +250,7 @@ paths:
     get:
       tags: [Work-order references]
       operationId: listMaintenancePartsUsed
-      summary: List bounded spare-part usage references recorded against the scoped work order
+      summary: List the spare parts recorded on the work order, each with the number and state of its stock request (requestNo, requestStatus)
       x-medicuria-permission: m23:read
       parameters: [{$ref: '#/components/parameters/WorkOrderId'}, {$ref: '#/components/parameters/Limit'}]
       responses:
@@ -260,7 +260,11 @@ paths:
     post:
       tags: [Work-order references]
       operationId: addMaintenancePartUsage
-      summary: Record a spare-part usage reference without decrementing M22 inventory
+      summary: Record a spare part used on a repair; a part that is a stock item is asked from the stores
+      description: >-
+        With the M22 setting work_order_part_asks_stores (1 as shipped) a part whose code or name is one stock item makes a stock request, unless the maintenance
+        department still holds it. The answer says which in stores - ASKED (with requestNo), FROM_DEPARTMENT, NOT_A_STOCK_ITEM, ALREADY_ISSUED or OFF. This call
+        never lowers the stock of the stores (stockDecremented is false); their issue of the request does, once.
       x-medicuria-permission: m23:pm_record
       parameters: [{$ref: '#/components/parameters/WorkOrderId'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PartUsageRequest'}}}}
@@ -433,7 +437,7 @@ components:
         lotRef: {type: string, maxLength: 160}
         quantity: {type: number, exclusiveMinimum: 0, maximum: 1000000, multipleOf: 0.001}
         unit: {type: string, pattern: '^[A-Za-z0-9._-]{1,16}$'}
-        stockMovementRef: {type: string, maxLength: 160, description: Optional unverified reference to M22 stock movement; no inventory decrement}
+        stockMovementRef: {type: string, maxLength: 160, description: 'Optional reference of the M22 stock movement that already issued the part. With it no request to the stores is made.'}
         commandId: {$ref: '#/components/schemas/CommandId'}
     HoldRequest:
       type: object

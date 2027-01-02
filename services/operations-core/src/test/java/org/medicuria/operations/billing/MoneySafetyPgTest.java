@@ -114,6 +114,18 @@ final class MoneySafetyPgTest {
   f.balancedLedger();
  }
 
+ /** A list or an export that stops says so, and stops at the same rows each time. */
+ @Test void aListThatStopsSaysSo(){
+  ready();var d=new Desk(false);var f=d.f;UUID owes=f.id(f.invoice(f.issuedInvoice()),"accountId");
+  assertEquals(false,d.ledger.subledger(f.cashierA,"PATIENTS","XTS").get("truncated"));
+  assertEquals(false,d.ledger.exportJournals(f.cashierA,"XTS",null,null).get("truncated"));
+  host.admin().update("INSERT INTO medicuria_operations.m19_accounts(cell_id,facility_id,account_id,patient_ref,currency,created_by) SELECT ?,?,gen_random_uuid(),gen_random_uuid(),'XTS',? FROM generate_series(1,500)",f.cell,f.fac,UUID.randomUUID());
+  var cut=d.ledger.subledger(f.cashierA,"PATIENTS","XTS");var items=(List<?>)cut.get("items");
+  assertEquals(true,cut.get("truncated"));assertEquals(500,items.size());
+  assertEquals(2200L,n(((Map<?,?>)items.getFirst()).get("balanceMinor")),"who owes most stays on the list: "+owes);
+  assertEquals(items,d.ledger.subledger(f.cashierA,"PATIENTS","XTS").get("items"));
+ }
+
  /** The takings of an open shift leave out a transfer found not received, as the closing and the reports do. */
  @Test void theTakingsOfAnOpenShiftLeaveOutMoneyThatNeverArrived(){
   ready();var d=new Desk(false);var f=d.f;f.openShift(f.cashierA,0);
@@ -147,4 +159,7 @@ final class MoneySafetyPgTest {
   code("idempotency_collision",()->f.billing.settleClaim(press,claim.toString(),2200,"XTS","BANK-2",null,payer,patient,shown));
   assertEquals("SETTLED",f.invoice(inv).get("status"));assertEquals(2200L,d.net("A_CLEAR"));assertEquals(0L,d.net("A_AR"));
   // The same money under another claim finds nothing left to pay.
-  assertThrows(RuntimeException.class,()->f.billing.se
+  assertThrows(RuntimeException.class,()->f.billing.settleClaim(f.c(f.payer),UUID.randomUUID().toString(),2200,"XTS","BANK-1",null,payer,patient,shown));
+  assertEquals(2200L,d.net("A_CLEAR"));f.balancedLedger();
+ }
+}

@@ -16,7 +16,7 @@
 import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,Truck,X,type LucideIcon} from "lucide-react";
+import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,PackageCheck,Plus,Printer,SlidersHorizontal,Thermometer,Truck,Undo2,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {numberAnswers} from "../settings/ModuleSettingsPanel";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
@@ -167,7 +167,8 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
   chipOf: r => [str(r.state) === "IN_TRANSIT" ? 1 : 2],
   cells: (r, w, lang) => [str(r.referenceCode), <span key="i">{str(r.title)}<small className={css.sub}>{str(r.lot)}</small></span>,
    (str(r.fromBin) + " → " + str(r.toBin)), num(r.quantity) ?? "—",
-   str(r.state) === "IN_TRANSIT" ? pill(lang === "fr" ? "En transit" : "In transit", "warn") : pill(lang === "fr" ? "Reçu" : "Received", "ok")],
+   str(r.state) === "IN_TRANSIT" ? pill(lang === "fr" ? "En transit" : "In transit", "warn") : str(r.state) === "RETURNED" ? pill(lang === "fr" ? "Renvoyé au départ" : "Sent back", "warn")
+   : num(r.receivedQuantity) !== null && num(r.receivedQuantity) !== num(r.quantity) ? pill(lang === "fr" ? `Reçu ${num(r.receivedQuantity)} sur ${num(r.quantity)}` : `Received ${num(r.receivedQuantity)} of ${num(r.quantity)}`, "warn") : pill(lang === "fr" ? "Reçu" : "Received", "ok")],
   knownChips: [0, 1, 2]},
  returns: {path: "M22/stores/reports/returns-review?limit=100",
   chipOf: r => [str(r.conditionCode) || r.waiting === true ? -1 : 1, (num(r.heldQuantity) ?? 0) > 0 ? 3 : -1],
@@ -795,7 +796,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    {page === "disposal" && <DisposalActions key={str(sel.disposalId)} row={sel} lang={lang} onDone={status => { if (status) setSel(o => o && {...o, status}); setTick(t => t + 1); }}/>}
    {page === "ward-par-levels" && str(sel.parId) && <><CupboardAction parId={str(sel.parId)} lang={lang} onDone={() => setTick(t => t + 1)}/>
     {(num(sel.toTopUp) ?? 0) > 0 && <TopUpRequestAction row={sel} lang={lang}/>}</>}
-   {page === "transfers" && str(sel.state) === "IN_TRANSIT" && str(sel.transferId) && <ReceiveTransferAction transferId={str(sel.transferId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
+   {page === "transfers" && str(sel.state) === "IN_TRANSIT" && str(sel.transferId) && <ReceiveTransferAction key={str(sel.transferId)} sent={num(sel.quantity) ?? 0} from={str(sel.fromBin)} transferId={str(sel.transferId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "supplier-returns" && str(sel.creditState) === "EXPECTED" && str(sel.returnId) && <CreditAction returnId={str(sel.returnId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "items" && str(sel.itemId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/items/" + str(sel.itemId) + "/stock-card"}>{lang === "fr" ? "Fiche de stock" : "Stock card"}<ArrowRight aria-hidden="true"/></Link></p>}
    {page === "transfers" && str(sel.transferId) && <p className={css.line}><Link className={css.link} href={"/workforce/stores/transfers/" + str(sel.transferId) + "/print"}>{lang === "fr" ? "Bon de transfert (imprimer)" : "Transfer note (print)"}<ArrowRight aria-hidden="true"/></Link></p>}
@@ -1230,14 +1231,26 @@ function TopUpRequestAction({row, lang}: {row: Row; lang: Lang}) {
    : <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go()}>{lang === "fr" ? "Demander le complément" : "Request top-up"}</button>}</div>;
 }
 /** The receiving store confirms a transfer; until then the goods are in transit. */
-function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; lang: Lang; onDone: () => void}) {
+/** What arrived is counted; what did not arrive, or goods sent back, stand again in the place they left. */
+function ReceiveTransferAction({transferId, sent, from, lang, onDone}: {transferId: string; sent: number; from: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
+ const [came, setCame] = useState(String(sent)); const [why, setWhy] = useState(""); const fr = lang === "fr";
+ const count = /^\d+$/.test(came.trim()) ? Number(came.trim()) : NaN, whole = count === sent, reason = why.trim().length >= 5;
+ const send = async (step: "receive" | "return") => {
+  setBusy(true); setProblem(null);
+  try { await post(OFFICE + "transfers/" + transferId + "/" + step, {commandId: uuidV4(), note: why.trim() || null, ...(step === "receive" ? {quantity: count} : {})}); onDone(); }
+  catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
+ };
  return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={async () => {
-   setBusy(true); setProblem(null);
-   try { await post(OFFICE + "transfers/" + transferId + "/receive", {commandId: uuidV4()}); onDone(); }
-   catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
-  }}>{lang === "fr" ? "Confirmer la réception" : "Confirm receipt"}</button></div>;
+  <div className={css.bar}>
+   <label className={css.filter}>{fr ? `Quantité arrivée (envoyée : ${sent})` : `Quantity that arrived (sent: ${sent})`}<input className={css.select} inputMode="numeric" value={came} onChange={e => setCame(e.target.value)}/></label>
+   <label className={css.filter}>{fr ? "Motif (s’il en manque, ou pour renvoyer)" : "Reason (when some is missing, or to send back)"}<input className={css.select} value={why} maxLength={500} onChange={e => setWhy(e.target.value)}/></label>
+  </div>
+  {!whole && count > 0 && count < sent && <p className={css.line} role="status">{fr ? `Les ${sent - count} manquants reviennent dans le stock de ${from}, où ils sont recherchés ou passés en perte.` : `The ${sent - count} missing go back to the stock of ${from}, where they are found or written off.`}</p>}
+  <div className={css.bar}>
+   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy || !(count >= 1 && count <= sent) || (!whole && !reason)} onClick={() => void send("receive")}><PackageCheck aria-hidden="true"/>{fr ? "Confirmer la réception" : "Confirm receipt"}</button>
+   <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy || !reason} onClick={() => void send("return")}><Undo2 aria-hidden="true"/>{fr ? `Tout renvoyer à ${from}` : `Send all back to ${from}`}</button>
+  </div></div>;
 }
 /** Records the supplier's credit note for returned goods. */
 function CreditAction({returnId, lang, onDone}: {returnId: string; lang: Lang; onDone: () => void}) {
@@ -1272,7 +1285,8 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  useEffect(() => {
   void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
-  void readRows(BUY + "orders?limit=100").then(r => { const waiting = r.state === "ok" ? r.rows.filter(isOpenOrder) : []; if (r.state === "ok") setOrders(waiting); setGaps({"open-orders": r.state !== "ok" ? "failed" : waiting.length ? undefined : "empty"}); });
+  void readRows(BUY + "orders?limit=100").then(r => { // A closed order with refused goods still waits for their replacement.
+   const waiting = r.state === "ok" ? [...r.rows.filter(isOpenOrder), ...r.rows.filter(x => !isOpenOrder(x) && (num(x.replacementLeft) ?? 0) > 0)] : []; if (r.state === "ok") setOrders(waiting); setGaps({"open-orders": r.state !== "ok" ? "failed" : waiting.length ? undefined : "empty"}); });
  }, []);
  const me = useCurrentStaff(), directory = useStaffDirectory(); const [rules, setRules] = useState<{key?: string; value?: unknown}[] | null>(null); const [people, setPeople] = useState<Row[] | "failed" | null>(null);
  // Short-dated goods need a reason, and who accepts them is a setting: the hospital's limits, its rule and the people who may be named.

@@ -29,6 +29,7 @@ import {useAuthorities,useGrantSteps} from "./use-work";
 import {StatePill,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
 import {Btn,Card,Dialog,Empty,Head,Ico,Kv,Pages,PhaseMessage,Pill,Toast} from "./ui";
 import {useAdminData} from "./useAdminData";
+import {PicksLeft} from "../PicksLeft";
 import css from "./admin-it.module.css";
 
 const day=(iso:string|null|undefined,l:Lang)=>iso?showDate(iso,l):"";
@@ -245,6 +246,7 @@ function EndJobDialog({job,lang,onClose,onDone}:{job:AccountJob;lang:Lang;onClos
  const send=async()=>{if(why.trim().length<5){setError(refusalText(lang,"reason_required"));return;}setBusy(true);const r=await endJob(job.assignment_id,why.trim());setBusy(false);if(r.ok)onDone();else setError(refusalText(lang,r.code));};
  return <Dialog title={t("End this job","Mettre fin au poste")} onClose={onClose} closeLabel={t("Close","Fermer")}><form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
   <p><b>{jobName(job,lang)}</b></p><p className="fnote">{t("It ends at once: the person is signed out and loses the rights of this job.","Effet immédiat : la personne est déconnectée et perd les droits de ce poste.")}</p>
+  <PicksLeft kind="job" of={job.assignment_id} lang={lang}/>
   <label><span>{t("Reason","Motif")} *</span><textarea rows={3} maxLength={300} value={why} aria-required="true" onChange={e=>setWhy(e.target.value)}/></label>
   <p role="alert">{error}</p><Btn type="submit" primary label={busy?t("Sending…","Envoi…"):t("End this job","Mettre fin au poste")} icon="check" disabled={busy}/></form></Dialog>;
 }

@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {duplicateStatus,VolatileRegistrationSession,RegistrationContextFence,registrationActionPresentation}=require('../dist/index.js');
+const {duplicateStatus,VolatileRegistrationSession,RegistrationContextFence,registrationActionPresentation}=require('./from-source.cjs');
 test('P02-B0037 review UI never discloses candidate identity/count or enables submission',()=>{
  for(const state of ['NOT_CHECKED','REVIEW_REQUIRED','REVIEW_PENDING','RESOLVED_SERVER_SIDE','UNKNOWN'])for(const lang of ['en','fr']){
   const x=duplicateStatus(state,lang);assert.equal(x.canSubmit,false);assert.ok(x.status.length>3&&x.instruction.length>5);

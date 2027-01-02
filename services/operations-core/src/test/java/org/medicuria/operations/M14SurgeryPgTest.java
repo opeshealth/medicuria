@@ -656,6 +656,16 @@ final class M14SurgeryPgTest {
   assertEquals("capability_denied",code(()->e.s.closeCase(e.a(e.p2,"m14:read","m14:recovery"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic","expectedVersion",v))));
   assertEquals("COMPLETED",e.s.closeCase(e.a(e.p3,"m14:perform"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic, ventilated","expectedVersion",v)).get("state"));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_case_closures SET note='changed' WHERE case_id=?",icu));
+  // V1990: a wrong line of the medicines given is still corrected, once; a new medicine is not added when the operation is over.
+  var jdbc=new JdbcTemplate(shared);var periop=new M14PeriopService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime"),jdbc,e.s);
+  var g=new Env();g.fullConfig();UUID done=g.toRecovery();var gives=g.a(g.p2,"m14:read","m14:anaesthesia");String at=java.time.Instant.now().minusSeconds(60).toString();
+  var line=periop.recordMedication(gives,done,cmd("kind","FLUID","name","Synthetic fluid","dose","500 mL","route","IV","givenAt",at,"givenBy",g.p2.toString()));
+  g.s.closeCase(g.a(g.p3,"m14:perform"),done,cmd("outcome","INTENSIVE_CARE","note","synthetic, ventilated","expectedVersion",g.version(done)));
+  assertEquals("m14_periop_wrong_case_state",code(()->periop.recordMedication(gives,done,cmd("kind","FLUID","name","Another fluid","dose","500 mL","route","IV","givenAt",at,"givenBy",g.p2.toString()))));
+  java.util.function.Supplier<Map<String,Object>> right=()->cmd("kind","FLUID","name","Synthetic fluid","dose","250 mL","route","IV","givenAt",at,"givenBy",g.p2.toString(),"correctsId",line.get("entryId"),"correctionReason","synthetic wrong volume");
+  periop.recordMedication(gives,done,right.get());
+  assertEquals("m14_periop_already_corrected",code(()->periop.recordMedication(gives,done,right.get())));
+  assertEquals(2,((java.util.List<?>)periop.medications(gives,done).get("items")).size());
   var f=new Env();f.fullConfig();
   UUID table=f.toPreOp();f.check(table,"TIME_OUT","TO1");f.teamAndFirstCount(table);
   f.s.startProcedure(f.A(),table,cmd("expectedVersion",3));

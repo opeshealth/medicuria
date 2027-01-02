@@ -162,11 +162,11 @@ test("finance shows invoices, today's payments in configured currency digits, di
  const {loaded}=await loadAll(board,all,ok);
  const t=text(render(board,all,loaded));
  assert.match(t,/1 payment has an unknown outcome/);assert.match(t,/1 invoice dispute is open/);assert.match(t,/1 prior authorisation is past/);
- assert.match(t,/Receipts today 2/,"yesterday's and unconfirmed payments are excluded");assert.match(t,/Collected: 42,500 XAF/);
+ assert.match(t,/Receipts today 2/,"yesterday's and unconfirmed payments are excluded");assert.match(t,/Collected: 42\s500 XAF/);
  const day={...loaded,totals:{...loaded.totals,body:{currencies:[{currency:"XAF",todayMinor:5000,todayReceipts:1,todayDepositsMinor:3000,todayDepositReceipts:2,todayGivenBackMinor:1000}]}}};
- assert.match(text(render(board,all,day)),/Receipts today 3 Collected: 8,000 XAF · Given back: 1,000 XAF/,"deposits are money received; what was paid back is said beside it");
- assert.match(t,/Open invoices 2/);assert.match(t,/Patient balance due: 135,000 XAF/);
- assert.match(t,/Submitted 2 100,000 XAF/,"claims grouped by status with their amount");
+ assert.match(text(render(board,all,day)),/Receipts today 3 Collected: 8\s000 XAF · Given back: 1\s000 XAF/,"deposits are money received; what was paid back is said beside it");
+ assert.match(t,/Open invoices 2/);assert.match(t,/Patient balance due: 135\s000 XAF/);
+ assert.match(t,/Submitted 2 100\s000 XAF/,"claims grouped by status with their amount");
  assert.match(t,/SYN-INV-0032/);assert.match(t,/Disputed/);assert.match(t,/Overdue/);
  assert.equal(office.formatMinor(123456,2,"EUR","fr"),"1 234,56 EUR");
  assert.deepEqual(office.sumByCurrency([{a:1,currency:"XAF"},{a:2,currency:"EUR"},{a:3,currency:"XAF"},{a:1.5,currency:"XAF"}],"a"),[{currency:"EUR",minor:2},{currency:"XAF",minor:4}],"currencies are never added together");

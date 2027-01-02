@@ -291,7 +291,9 @@ public final class NursingHandoverJdbc {
   });
  }
  // ---- V515 whole-ward batches, scoped lists, role notes and settings ----
- public record WardResult(UUID batchId,String status,boolean replayed,int patientCount){}
+ public record WardResult(UUID batchId,String status,boolean replayed,int patientCount,List<LeftOut> leftOut){}
+ /** A patient the ward handover does not hold, so that the nurse's words for them are never lost unseen. */
+ public record LeftOut(UUID encounterId,UUID patientId,String reason){}
  public record WardPatient(UUID encounterId,UUID patientId,String stability,String situation,String background,String assessment,String recommendation,List<String> todos,String waitingFor,List<UUID> outstandingTasks){}
  private static void needAny(TrustedAccessContext a,String... caps){
   Refused last=null;
@@ -369,12 +371,16 @@ public final class NursingHandoverJdbc {
   List<BedRow> bedsPreRead;
   try{var board=bedApi.bedsOfWard(a,wardId);bedsPreRead=new ArrayList<>();for(var m:board){Object e=m.get("encounterId"),p=m.get("patientId");if(e!=null&&p!=null)bedsPreRead.add(new BedRow(UUID.fromString(String.valueOf(e)),UUID.fromString(String.valueOf(p))));}}
   catch(BedOccupancyJdbc.Refused r){throw new Refused("not_found".equals(r.code())?"invalid_ward":r.code());}
+  // Everybody the nurse wrote for and everybody in a bed of the ward: who of them is not in the handover is named in the answer.
+  Map<UUID,UUID> stays=new LinkedHashMap<>();Set<UUID> inBed=new HashSet<>();
+  for(BedRow bed:bedsPreRead){stays.put(bed.encounter(),bed.patient());inBed.add(bed.encounter());}
+  for(WardPatient p:patients)stays.putIfAbsent(p.encounterId(),p.patientId());
   return NursingDb.tx(connections,c->{
    try(PreparedStatement s=c.prepareStatement("SELECT batch_id,status,patient_count,ward_id,sender_id,receiver_id FROM nursing_ward_handovers WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
      if(!wardId.equals(r.getObject(4,UUID.class))||!a.actorId().equals(r.getObject(5,UUID.class))||!receiver.equals(r.getObject(6,UUID.class)))throw new Refused("command_id_reused");
-     return new WardResult(r.getObject(1,UUID.class),r.getString(2),true,r.getInt(3));
+     UUID batch=r.getObject(1,UUID.class);return new WardResult(batch,r.getString(2),true,r.getInt(3),leftOut(c,batch,stays,inBed));
     }}
    }
    // occupied beds were pre-read through the M04 beds API (bedsPreRead)
@@ -418,8 +424,23 @@ public final class NursingHandoverJdbc {
      a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift.shiftId(),sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,dosesJson,batchId,wardId,stab,todosJson,pWaiting,batchId,senderShift.check());
    }
    NursingDb.outbox(c,a,"nursing_ward_handover",batchId,1,"nursing_ward_handover.submitted",command,authRef,null);
-   return new WardResult(batchId,"SUBMITTED",false,going.size());
+   return new WardResult(batchId,"SUBMITTED",false,going.size(),leftOut(c,batchId,stays,inBed));
   });
+ }
+ /**
+  * Of these stays, those the ward handover does not hold, with the reason: NOT_IN_BED (no longer in a bed of the ward), HANDOVER_OPEN (an earlier
+  * handover still waits for its receiver) or NOT_INCLUDED (a retry only: the patient came to the ward, or the earlier handover was decided, since).
+  */
+ private static List<LeftOut> leftOut(Connection c,UUID batch,Map<UUID,UUID> stays,Set<UUID> inBed)throws SQLException{
+  List<LeftOut> out=new ArrayList<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT COALESCE(bool_or(ward_batch_id=?),false),COALESCE(bool_or(status='SUBMITTED'),false) FROM nursing_handovers WHERE encounter_id=?")){
+   s.setQueryTimeout(5);
+   for(var stay:stays.entrySet()){
+    s.setObject(1,batch);s.setObject(2,stay.getKey());
+    try(ResultSet r=s.executeQuery()){r.next();if(!r.getBoolean(1))out.add(new LeftOut(stay.getKey(),stay.getValue(),!inBed.contains(stay.getKey())?"NOT_IN_BED":r.getBoolean(2)?"HANDOVER_OPEN":"NOT_INCLUDED"));}
+   }
+  }
+  return out;
  }
  /** Accepts a ward handover: every open patient handover in it, and the listed tasks of each. Only the named receiver may. */
  public WardResult ackWard(TrustedAccessContext a,UUID command,UUID batchId,Instant now){
@@ -433,7 +454,7 @@ public final class NursingHandoverJdbc {
    }
    if(command.equals(decisionCommand)){
     if(!a.actorId().equals(decidedBy))throw new Refused("command_id_reused");
-    return new WardResult(batchId,status,true,count);
+    return new WardResult(batchId,status,true,count,List.of());
    }
    if(a.actorId().equals(sender))throw new Refused("maker_checker_violation");
    if(!a.actorId().equals(receiver))throw new Refused("not_designated_receiver");
@@ -455,7 +476,7 @@ public final class NursingHandoverJdbc {
    if(NursingDb.exec(c,"UPDATE nursing_ward_handovers SET status='ACKNOWLEDGED',decision_command_id=?,decided_by=?,decided_at=?,decision_shift_id=?,decision_authorization_ref=?,decision_shift_check=? WHERE batch_id=?",
     command,a.actorId(),now,shift.shiftId(),authRef,shift.check(),batchId)!=1)throw new Refused("already_decided");
    NursingDb.outbox(c,a,"nursing_ward_handover",batchId,2,"nursing_ward_handover.acknowledged",command,authRef,null);
-   return new WardResult(batchId,"ACKNOWLEDGED",false,count);
+   return new WardResult(batchId,"ACKNOWLEDGED",false,count,List.of());
   });
  }
  /**

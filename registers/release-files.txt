@@ -944,6 +944,7 @@ services/identity/db/oidc_replay_roles_rls_v1.sql
 services/identity/db/oidc_replay_state_candidate.sql
 services/identity/db/operations_staff_job_holders_sync_v1.sql
 services/identity/db/operations_workforce_grants_sync_authority_v1.sql
+services/identity/db/picked_jobs_v1.sql
 services/identity/db/rights_ceiling_v1.sql
 services/identity/db/staff_account_approval_v1.sql
 services/identity/db/staff_administrator_authority_v1.sql

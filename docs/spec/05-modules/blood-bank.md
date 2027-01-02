@@ -25,6 +25,8 @@ Registers and screens blood units, keeps inventory, crossmatches, issues units a
 - In an emergency blood can be released before the full tests. It is reviewed afterwards.
 - The second check in the blood bank may be done by a qualified colleague; with `blood_second_check_by_colleague` at 0, only by the head.
 - Two checks at the bedside come before the transfusion. A reaction stops it and is reported.
+- A reaction reported after the bag was finished waits on the doctor's list of open reactions like the others.
+- The bedside page and the emergency releases are read again every 30 seconds. A read without an answer keeps what is shown and typed.
 - A discarded bag needs a reason.
 - Printed here: cross-match sheet, issue and collection sheet, transfusion record, reaction report. They are marked as working copies.
 

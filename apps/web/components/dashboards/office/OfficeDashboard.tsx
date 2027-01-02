@@ -2,6 +2,7 @@
 /** Home of the office jobs at /workforce, such as admissions, and the way to the reception and billing homes. Reads the lists the session may open; an
  * action is offered only with the matching permission, and the service checks it again. */
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
+import {useCurrencyName} from "../../../lib/billing-and-cashier/currency-name";
 import {BedMark} from "../../ui/BedMark";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -414,7 +415,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
   const value=Number(minor??0);
   const c=typeof curRaw==="string"&&curRaw?curRaw:null;
   if(!c||typeof ctx.digits[c]!=="number")return Number.isFinite(value)?String(value):"—";
-  return formatMinor(value,ctx.digits[c],c,ctx.lang)??String(value);
+  return formatMinor(value,ctx.digits[c],ctx.named?.(c)??c,ctx.lang)??String(value);
  };
 
  const runPreview=async(r:Record<string,unknown>)=>{
@@ -615,10 +616,11 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh,who,job,staffId}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void;who?:ReceptionWho;job?:FinanceJob|null;staffId?:string|null}){
  useFacilityProfile();
+ const currencyName=useCurrencyName(lang);// the hospital's own name of the currency; the code when this job may not read it
  // A reception desk page (?desk=queue, points, ...) carries its own visible title (Head h1): the hidden "My work" title is the home's only.
  const deskParams=useSearchParams();
  const deskPage=(RECEPTION_VIEWS as readonly string[]).includes(deskParams?.get("desk")??"");
- const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
+ const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},named:currencyName,when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
  const actions:HomeAction[]=officeActions(board,statuses,workArea).flatMap((a:{screen:string;key?:string;query?:string;en:string;fr:string})=>{const base=route(a.screen);

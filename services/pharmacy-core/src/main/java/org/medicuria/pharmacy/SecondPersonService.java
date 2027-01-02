@@ -107,6 +107,19 @@ public class SecondPersonService {
     UUID.randomUUID(),a.cell(),a.facility(),product,String.join(",",codes),a.id());
   }
  }
+ /** The medicines list, read before the transaction for a step that has to know whether a medicine is controlled. Null when it could not be read. */
+ List<MedicineCodes.Entry> medicinesList(Actor a){return medicines.entries(a);}
+ /**
+  * Inside the transaction: whether the medicine of this batch is or ever was controlled, by a rule under any of its codes or by its name. A list that should be
+  * there and cannot be read, and a code of two medicines, count as controlled: then the destruction of it asks for a witness instead of being let through.
+  */
+ boolean everControlled(Actor a,List<MedicineCodes.Entry> list,UUID batch){
+  if(list==null&&medicines.connected())return true;
+  if(!Boolean.FALSE.equals(db.jdbc.queryForObject("SELECT "+S+"batch_ever_controlled(?,?,?)",Boolean.class,a.cell(),a.facility(),batch)))return true;
+  MedicineCodes.Match match=MedicineCodes.match(list,(String)db.one("SELECT product_code FROM "+S+"batches WHERE batch_id=?",batch).get("productCode"));
+  return match.ambiguous()||!Collections.disjoint(match.codes(),MedicineCodes.controlledByName(list))
+    ||!Boolean.FALSE.equals(db.jdbc.queryForObject("SELECT "+S+"ever_controlled(?,?,string_to_array(?,','))",Boolean.class,a.cell(),a.facility(),String.join(",",match.codes())));
+ }
  /** The supplier's answer, written by procurement: the person who proposed keeps out of it as above; the pick of jobs is about the approval of the claim, not about this record. */
  boolean checkRecorder(Actor a,Ask ask,Object first,String refusal){return check(a,ask,first,refusal,()->List.of(),false);}
  /** Any new version of the control rule of a medicine that is or was controlled here needs two people, whatever the setting says. */

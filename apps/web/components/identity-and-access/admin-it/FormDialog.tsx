@@ -11,6 +11,7 @@ import type {Ctx,Wire} from "../../../lib/identity-and-access/admin-it/bindings"
 import type {ActResult} from "../../../lib/identity-and-access/admin-it/bindings/shared";
 import {SAYS} from "../../../lib/identity-and-access/admin-it/refusals";
 import {refusal} from "../AccessFrame";
+import {PicksLeft} from "../PicksLeft";
 import {showTime} from "../../../lib/facility-profile";
 
 /** What a form needs: the drawn fields, the box for a reason, the confirmation, and what sending it does (nothing, when it is not connected). */
@@ -75,6 +76,7 @@ export function FormDialog({spec,lang,ctx,onClose,onDone}:{spec:FormSpec;lang:La
   </div>:<form className="cx-form" noValidate onSubmit={submit} aria-label={spec.title}>
    {spec.subject&&<p><b>{spec.subject}</b></p>}
    {spec.intro&&<p className="fnote">{spec.intro}</p>}
+   {wire?.endsAccount&&spec.row&&<PicksLeft kind="account" of={spec.row.key} lang={lang}/>}
    {load&&!lists&&<p className="fnote" role="status">{t.listsLoading}</p>}
    {listFailed&&<p className="fnote" role="alert">{say(listFailed)}</p>}
    {!waiting&&fields.map(f=><Field key={f.k} f={f} lang={lang} value={values[f.k]} onChange={set(f.k)}/>)}

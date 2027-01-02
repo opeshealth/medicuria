@@ -104,7 +104,7 @@ test("outside laboratories and send-outs: words, late results, no patient",()=>{
  const x=outsideLabs({labs:[{name:"Zeta",testsDone:null,telephone:null,status:"PROPOSED"},{name:"Centre Pasteur",testsDone:"PCR",telephone:"+237 222",status:"ACTIVE"}],lang:"fr"});
  assert.deepEqual(flat(x),[["Centre Pasteur","PCR","+237 222","Approuvé"],["Zeta","–","–","En attente d’approbation"]]);
  const y=sentOut({sendouts:[{sendoutNo:"SO-1",patientId:"p-secret",testText:"HIV PCR",outsideLabName:"Centre Pasteur",reasonCode:"NOT_DONE_ON_SITE",resultDueOn:"2026-12-20",quotedPrice:"15000.00",status:"SENT",requestedAt:"2026-12-18T08:00:00Z",events:[]}],lang:"en",fmt,currency:"XAF"});
- assert.deepEqual(flat(y),[["2026-12-18 08:00","SO-1","HIV PCR","Not done on site","Late: 20/12/2026","15,000","Sent"]]);
+ assert.deepEqual(flat(y),[["2026-12-18 08:00","SO-1","HIV PCR","Not done on site","Late: 20/12/2026","15\u202f000","Sent"]]);
  assert.ok(!JSON.stringify(y).includes("p-secret"));
 });
 test("every list: as many cells as columns, both languages, and empty answers do not break it",()=>{

@@ -164,7 +164,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
     {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
     {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
-   {noted&&<p className="fnote">{noted}</p>}
+   {noted&&<p className="fnote" role="status">{noted}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>
    {reason&&<p id={reasonId} className={styles.reason}>{reason}</p>}

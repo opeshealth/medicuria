@@ -10,6 +10,8 @@ import type {ReactNode} from "react";
 import {Banner,Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,ListTools,NcTable,NotConnected,Pill,Table,Timeline} from "../../dashboards/dw/dw";
 import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {showTime} from "../../../lib/facility-profile";
+import {showMoney} from "../../../lib/hr/client";
+import {currencyNameNow} from "../../../lib/currency-words";
 import {Busy} from "../../statistics/ui";
 import {PAGE,type DRow,dmy,AttachmentsCard} from "./shared";
 import {keepsNote,movesMoney,refusable} from "./decisions";
@@ -122,7 +124,7 @@ export function approvalsPage(w:Director){
    <div><Card title={tr("History","Historique")} id="ap-h"><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={apStory}/></Card>
     {payRunId&&<Card title={tr("Payroll","Paie")} id="ap-pay">
      {payRun===null?<Busy/>
-      :typeof payRun==="object"?(r=>{const big=(v:unknown)=>v==null||v===""?"—":Number(v).toLocaleString(L==="fr"?"fr-FR":"en-GB")+" "+String(r.currency??"").trim();
+      :typeof payRun==="object"?(r=>{const big=(v:unknown)=>v==null||v===""?"—":showMoney(String(v),L)+" "+currencyNameNow(String(r.currency??""),L==="fr"?"fr":"en").trim();
        const gross=Number(r.totalGross),net=Number(r.totalNet);const va=(r.variance??null) as DRow|null;
        const prevNet=va&&va.basis==="EARLIER_APPROVED_RUN"&&va.totalNetDelta!=null?net-Number(va.totalNetDelta):null;
        return <Kv rows={[[tr("Staff","Personnel"),<span key="c" className="tnum">{String(r.staffCount??"—")}</span>],

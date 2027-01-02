@@ -11,7 +11,7 @@ import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M03 acuity policy governance on PostgreSQL (V035 + R036): versioned policy with maker-checker reviewed activation (reviewer differs from
- * proposer; activation retires the previous ACTIVE version in the same transaction). NO built-in labels, ranks or intervals. Idempotent by command
+ * proposer; activation retires the previous ACTIVE version in the same transaction). NO built-in labels, ranks or intervals here: while nothing is confirmed {@link StandardAcuity} answers, marked as such. Idempotent by command
  * id, outbox event in the same transaction, tenant/facility/actor only from the trusted context bound to the connection.
  */
 public final class TriageAcuityPolicyJdbc implements TriageAcuityPolicy.Source {
@@ -164,14 +164,18 @@ public final class TriageAcuityPolicyJdbc implements TriageAcuityPolicy.Source {
    return out;
   });
  }
- /** ACTIVE policy of the actor's facility. Database failure throws (callers fail closed); no ACTIVE policy yields empty. */
+ private static Optional<TriageAcuityPolicy> untilConfirmed(Connection c,TrustedAccessContext a)throws SQLException{
+  return WorkflowRules.on(c,a,WorkflowRule.TRIAGE_STANDARD_LEVELS_UNTIL_CONFIRMED)?Optional.of(StandardAcuity.POLICY):Optional.empty();
+ }
+ /** ACTIVE policy of the actor's facility. Database failure throws (callers fail closed). No ACTIVE policy yields the standard
+  * levels, marked as not confirmed, or nothing where the hospital switched them off (rule triage.standard_levels_until_confirmed, V1670). */
  @Override public Optional<TriageAcuityPolicy> active(TrustedAccessContext a){
   try{
    return tx(a,c->{
     UUID id;int version;
     try(PreparedStatement s=c.prepareStatement("SELECT policy_id,version FROM triage_acuity_policy_versions WHERE status='ACTIVE'")){
      s.setQueryTimeout(5);
-     try(ResultSet r=s.executeQuery()){if(!r.next())return Optional.<TriageAcuityPolicy>empty();id=r.getObject(1,UUID.class);version=r.getInt(2);}
+     try(ResultSet r=s.executeQuery()){if(!r.next())return untilConfirmed(c,a);id=r.getObject(1,UUID.class);version=r.getInt(2);}
     }
     List<TriageAcuityPolicy.Label> labels=new ArrayList<>();
     try(PreparedStatement s=c.prepareStatement("SELECT label_code,rank,label_en,label_fr,reassess_after_seconds FROM triage_acuity_labels WHERE policy_id=? ORDER BY rank")){

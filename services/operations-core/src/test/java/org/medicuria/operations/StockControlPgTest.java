@@ -456,10 +456,11 @@ final class StockControlPgTest {
   var s=new StockControlService(st,jdbc);var requests=new StockRequestService(st,jdbc);var book=new DepartmentStockService(st,jdbc,requests);
   requests.assignMember(actor(checker,"m22:configure"),"NURSING_WARD",new StockRequestService.MemberRequest(maker,"HEAD",UUID.randomUUID()));
   var w=actor(maker,"m22:request","m22:reserve","m22:issue","m22:return","m22:read");
-  for(UUID i:List.of(item,other))st.scoped(w,()->{DepartmentStockService.receivedItem(jdbc,w,"NURSING_WARD",i,"Synthetic item","box",10,"REQ-0001");return null;});
+  st.scoped(w,()->{DepartmentStockService.receivedItem(jdbc,w,"NURSING_WARD",other,"Synthetic item","box",10,"REQ-0001");return null;});
   st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
   st.moveStock(w,item,new OperationsStore.StockMovementRequest("ISSUE","D1","B1",10,"ISSUE-DEP-1",itemVersion(item),UUID.randomUUID()));
   s.recordCustody(w,admin().queryForObject("SELECT movement_id FROM medicuria_operations.stock_movements WHERE item_id=? AND movement='ISSUE'",UUID.class,item),ward(null));
+  assertEquals(10L,departmentHolds(item),"a voucher without a request enters the book of the department");
   // The department writes it: the stores see one waiting return, with the batch and the bin of the issue.
   var back=new DepartmentStockService.NewMovement("ITEM:"+item,"RETURNED",4,"Not needed any more",UUID.randomUUID());
   assertEquals(true,book.record(w,"NURSING_WARD",back).get("storesTold"));

@@ -133,6 +133,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- Destruction certificate (2 January 2027): written, not opened in a browser. Returns and waste prints it for a medicine approved to be destroyed. **No witness is recorded when a controlled medicine is destroyed**: the paper names who wrote and who approved, and leaves the witness to be written by hand. The record of the witness, with the PIN, is still to be built in the pharmacy service and its database.
 - Opening stock of medicines from Excel, written 2 January 2027 (pharmacy V1583, `MedicineOpeningService`, page `/workforce/pharmacy/opening-stock`): its tests with a real database pass (2 January 2027), with a file of 5,000 lines; the page was not opened in a browser and the template was not opened in Excel (its structure was checked by a script). Known limits: the unit cost is kept on the file's lines only, in the hospital's currency, because the pharmacy's stock register holds no cost; the unit of a medicine is typed by staff when the pharmacy has no batch of it yet (units are never guessed); staff names do not print on the list of an applied file, only the job.
 - 28 December 2026, written and not yet checked on the demo: ward orders supplied from department stock are left out of the queue (V1640 of clinical-core; the feed relay notes them as left out, `DEPARTMENT_STOCK_ORDER`). The step "Taken from the ward stock" of the nurse (pharmacy stock places, `ward_stock_uses`) stays for orders the pharmacy holds; it is not offered for an order the department supplies.
 - Controlled medicines of ward orders still come to the queue (clinical V1641), unless the hospital switches `workflowRules.medication.ward_controlled_from_department_stock` on.
@@ -151,5 +152,6 @@ How settings work: [configuration](../04-configuration.md).
 |---|---|
 | Module ID | M13 |
 | File stem | pharmacy-dispensing |
+| Who holds which job, asked before a pick of jobs is saved, and the copy of the picks (not set: not asked, a warning in the log) | `MEDICURIA_M13_STAFF_IDENTITY_DB_URL`, `_DB_USER`, `_DB_PASSWORD`, `_CELL_ID` |
 | Issue #71 gate | `MEDICURIA_M13_ENABLED` and `MEDICURIA_M13_AUTHORIZATION_REF` |
 | Contracts (`contracts/openapi/`) | `medicuria-m13-pharmacy-admin-requests-v1.yaml`, `medicuria-m13-pharmacy-counter-sales-v1.yaml`, `medicuria-m13-pharmacy-medicine-reference-v1.yaml`, `medicuria-m13-pharmacy-order-deliveries-v1.yaml`, `medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`, `medicuria-m13-pharmacy-v1.json` |

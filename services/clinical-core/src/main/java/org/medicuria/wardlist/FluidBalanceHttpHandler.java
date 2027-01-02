@@ -102,7 +102,7 @@ public final class FluidBalanceHttpHandler {
     send(x,o.replayed()?200:201,"{\"entryId\":\""+o.entryId()+"\",\"replayed\":"+o.replayed()+"}",rid);
    }catch(FluidBalance.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
-  }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(java.sql.SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
  private static Instant time(Map<String,Object> body,String key){
   if(body.get(key)==null)return null;
@@ -127,6 +127,6 @@ public final class FluidBalanceHttpHandler {
    TrustedAccessContext a=identity.get();final Instant f=from,t=to;
    try{FluidBalance.checkRead(a);send(x,200,org.medicuria.facility.NurseShiftAssignmentHttpHandler.render(tx(a,c->FluidBalance.totals(c,a,f,t))),rid);}
    catch(FluidBalance.Refused r){int st="invalid_period".equals(r.code())?400:statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
-  }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(java.sql.SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

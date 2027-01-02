@@ -57,14 +57,14 @@ public class SyncService {
   });
  }
  Map<String,Object> contract(UUID id){return db.one("SELECT id,operation_type,record_type,owner_domain,offline_allowed,requires_safety_gate,mergeable,max_queue_age_minutes,status,created_by,approved_by,version FROM medicuria_offline.contracts WHERE id=?",id);}
- /** Approves or rejects the rules for one kind of offline work. Never by their author. */
+ /** Approves or rejects the rules for one kind of offline work. By another person than their author, unless the hospital lets one person do both. */
  public Reply decideContract(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.CONTRACT_APPROVE);req(d);
   return db.command(a,cmd,"CONTRACT_DECIDE|"+id,d,()->{
    Map<String,Object> c=db.rows("SELECT * FROM medicuria_offline.contracts WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(c.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(c.get("createdBy")))throw new Violation("approver_must_be_independent");
+   if(FacilitySettings.needsAnother(a,c,"createdBy"))throw new Violation("approver_must_be_independent");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_offline.contracts SET status=?,approved_by=?,version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"CONTRACT",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
@@ -135,10 +135,10 @@ public class SyncService {
   String code=normalizeCode(r.verificationCode());
   if(code.length()!=10)throw new Violation("invalid_verification_code");
   return db.command(a,cmd,"DEVICE_VERIFY|"+id,Map.of("id",id.toString(),"codeDigest",Db.sha(code)),()->{
-   Map<String,Object> d=db.rows("SELECT status,version,registered_by,enrollment_code_hash,enrollment_expires_at,enrollment_attempts,enrollment_command_id,session_minutes FROM medicuria_offline.devices WHERE id=? FOR UPDATE",id)
+   Map<String,Object> d=db.rows("SELECT status,version,registered_by,bound_user,single_person_allowed,enrollment_code_hash,enrollment_expires_at,enrollment_attempts,enrollment_command_id,session_minutes FROM medicuria_offline.devices WHERE id=? FOR UPDATE",id)
     .stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(!"PENDING".equals(d.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(d.get("registeredBy")))throw new Violation("enrollment_checker_must_be_independent");
+   if(FacilitySettings.needsAnother(a,d,"registeredBy")||(a.id().equals(d.get("registeredBy"))&&a.id().equals(d.get("boundUser"))))throw new Violation("enrollment_checker_must_be_independent");
    Instant now=db.clock.instant();
    long v=((Number)d.get("version")).longValue();
    int attempts=((Number)d.get("enrollmentAttempts")).intValue();
@@ -453,7 +453,7 @@ public class SyncService {
    Map<String,Object> c=db.rows("SELECT * FROM medicuria_offline.commands WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)c.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if(!PENDING.equals(c.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(c.get("authorId")))throw new Violation("confirmer_must_be_independent");
+   if(FacilitySettings.needsAnother(a,c,"authorId"))throw new Violation("confirmer_must_be_independent");
    Map<String,Object> k=db.rows("SELECT owner_domain FROM medicuria_offline.contracts WHERE operation_type=? AND record_type=?",c.get("operationType"),c.get("recordType")).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(!r.ownerDomain().trim().equals(k.get("ownerDomain")))throw new Violation("domain_mismatch");
    Map<String,Object> h=db.rows("SELECT * FROM medicuria_offline.record_heads WHERE record_type=? AND record_key=? FOR UPDATE",c.get("recordType"),c.get("recordKey")).stream().findFirst().orElseThrow(()->new Violation("not_found"));
@@ -557,11 +557,11 @@ public class SyncService {
   if("OTHER".equals(r.reasonCode())&&(r.note()==null||r.note().trim().length()<5))throw new Violation("reason_required");
   if(r.note()!=null&&r.note().length()>500)throw new Violation("invalid_resolution");
   return db.command(a,cmd,"CONFLICT_RESOLVE|"+id,r,()->{
-   Map<String,Object> x=db.rows("SELECT x.*,c.author_id,c.payload_hash,c.fields FROM medicuria_offline.conflicts x JOIN medicuria_offline.commands c ON c.id=x.command_row WHERE x.id=? FOR UPDATE OF x",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   Map<String,Object> x=db.rows("SELECT x.*,c.author_id,c.single_person_allowed,c.payload_hash,c.fields FROM medicuria_offline.conflicts x JOIN medicuria_offline.commands c ON c.id=x.command_row WHERE x.id=? FOR UPDATE OF x",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if(!"OPEN".equals(x.get("status")))throw new Violation("invalid_transition");
    if(!SettingSpec.codesOf(FacilitySettings.current(db).get("conflict_reasons")).contains(r.reasonCode()))throw new Violation("reason_required");
-   if(a.id().equals(x.get("authorId")))throw new Violation("resolver_must_be_independent");
+   if(FacilitySettings.needsAnother(a,x,"authorId"))throw new Violation("resolver_must_be_independent");
    UUID headId=(UUID)x.get("headId");
    Map<String,Object> h=lockHead(headId);
    long headV=((Number)h.get("headVersion")).longValue(),epoch=((Number)h.get("ownershipEpoch")).longValue();

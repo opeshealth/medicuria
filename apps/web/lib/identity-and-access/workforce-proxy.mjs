@@ -2,6 +2,7 @@
 // and the form body sent there. The person and facility come from the verified session only; a body naming them is refused.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
+const staffId = /^[A-Z]{2,6}-[0-9]{6}-[0-9]$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
 const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit", "erjobs"];
@@ -15,6 +16,8 @@ export function target(method, segments) {
   // Staff accounts (owner order, 22 December 2026): the jobs that can be given, the accounts made on screen, one account.
   if (method === "GET" && segments.length === 1 && ["staff-jobs", "staff-accounts", "people", "sign-ins", "director-stand-ins"].includes(a)) return `/internal/workforce/${a}`;
   if (method === "GET" && segments.length === 2 && a === "staff-accounts" && uuid.test(b)) return `/internal/workforce/staff-accounts/${b}`;
+  // Which decisions are left without anybody once this account, this person (staff ID) or this one job ends.
+  if (method === "GET" && segments.length === 3 && a === "staff-picks" && (["account", "job"].includes(b) ? uuid.test(c) : b === "staff" && staffId.test(c))) return `/internal/workforce/staff-picks/${b}/${c}`;
   if (method === "GET") return segments.length === 1 && (a === "lifecycle" || a === "settings") ? `/internal/workforce/${a}` : null;
   if (method !== "POST") return null;
   // Who stands in for the hospital director, for every service: name, confirm or refuse, end, and the hospital's rules for it.

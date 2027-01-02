@@ -31,6 +31,11 @@ public final class DischargePlanTest {
   String sql=Files.readString(find("services/clinical-core/db/migration/V822__m04_discharge_plan_lines.sql"));
   ok(sql.contains("<= "+DischargePlan.MAX_GOING_TO)&&sql.contains("<= "+DischargePlan.MAX_MEDICINES)&&sql.contains("<= "+DischargePlan.MAX_FOLLOW_UP),"V822 bounds equal Java");
   ok(sql.contains("FORCE ROW LEVEL SECURITY")&&sql.contains("append-only"),"V822 RLS and append-only");
+  for(String file:List.of("DischargePlan","StayDetails","TransferDetails","FluidBalance")){
+   String src=Files.readString(find("services/clinical-core/src/main/java/org/medicuria/wardlist/"+file+".java"));
+   int insert=src.lastIndexOf("s.executeUpdate()"),audit=src.indexOf("SafetyAudit.record(c,a,patient,"),saved=src.indexOf("return new Outcome(false,");
+   ok(insert>0&&audit>insert&&saved>audit,file+" writes its audit record in the transaction of the change");
+  }
   System.out.println("DischargePlanTest "+n+" checks passed");
  }
 }

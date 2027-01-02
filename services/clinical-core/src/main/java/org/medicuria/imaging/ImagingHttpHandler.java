@@ -275,7 +275,7 @@ public final class ImagingHttpHandler implements HttpHandler {
   }catch(ImagingRefusal r){
    int st=statusFor(r.code());send(x,st,problem(st,r.code()),rid);
   }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
-  }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,problem(503,"unavailable"),rid);}
  }
 
  private static void reply(HttpExchange x,ImagingJdbc.Result r,String idName,UUID rid)throws IOException{

@@ -183,7 +183,7 @@ public class SupplyService {
     }
     List<Object> args=new ArrayList<>(codes);args.add(db.ts(start));args.add(db.ts(end));
     // Moves between two stores of the pharmacy do not change what the hospital holds, so they are not lines of the register.
-    List<Map<String,Object>> lines=dispenses.disclosed(a,"CONTROLLED_REGISTER",db.whole("SELECT b.product_code,b.unit,b.batch_no,l.entry_type,l.on_hand_delta AS change,l.location_code,l.actor_id,l.created_at AS at,coalesce(h.witness_id,r.decided_by,CASE WHEN y.proposed_by<>y.settled_by THEN y.settled_by END) AS witness_id,"+
+    List<Map<String,Object>> lines=dispenses.disclosed(a,"CONTROLLED_REGISTER",db.whole("SELECT b.product_code,b.unit,b.batch_no,l.entry_type,l.on_hand_delta AS change,l.location_code,l.actor_id,l.created_at AS at,coalesce(h.witness_id,r.witness_id) AS witness_id,coalesce(r.decided_by,CASE WHEN y.proposed_by IS NOT NULL THEN y.settled_by END) AS decided_by,"+
      "coalesce(r.proposed_by,y.proposed_by) AS proposed_by,coalesce(r.source_ref,NULLIF(concat_ws(' ',y.unit_code,y.reference),'')) AS source_ref,r.reason_code,h.recipient_ref,h.recipient_name,d.dispense_id,d.given_in_error_at,o.patient_ref,o.patient_label FROM "+S+"stock_ledger l "+
      "JOIN "+S+"batches b ON b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.batch_id=l.batch_id "+
      "LEFT JOIN "+S+"dispenses d ON d.cell_id=l.cell_id AND d.facility_id=l.facility_id AND d.dispense_id=l.dispense_id "+

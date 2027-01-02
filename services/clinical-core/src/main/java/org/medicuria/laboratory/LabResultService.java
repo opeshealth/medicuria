@@ -91,8 +91,8 @@ public final class LabResultService {
   String interp = null;
   if (crit != null) {
    BigDecimal lo = (BigDecimal) crit[1], hi = (BigDecimal) crit[2];
-   if (lo != null && v.compareTo(lo) < 0) interp = "CRITICAL_LOW";
-   else if (hi != null && v.compareTo(hi) > 0) interp = "CRITICAL_HIGH";
+   if (lo != null && v.compareTo(lo) < ((boolean) crit[3] ? 1 : 0)) interp = "CRITICAL_LOW";
+   else if (hi != null && v.compareTo(hi) > ((boolean) crit[4] ? -1 : 0)) interp = "CRITICAL_HIGH";
   }
   if (interp == null && ref != null) {
    BigDecimal lo = (BigDecimal) ref[1], hi = (BigDecimal) ref[2];

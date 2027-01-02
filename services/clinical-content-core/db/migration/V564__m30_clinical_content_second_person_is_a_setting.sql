@@ -1,0 +1,80 @@
+-- V564 - M30: the second person for clinical content is a setting of the hospital (owner order, 2 January 2027). Additive; apply after V563 and before the
+-- service build that uses it. Both ship on, as before.
+--   content_second_person  another person than the author approves a medicine of the hospital list or a match of two codes, and puts content in use.
+--   package_second_person  the author of a prescribing rule package gives neither of its two reviews. Off: the author may give one of them; the other
+--                          still comes from somebody else, because one person never gives both (approvals_one_per_reviewer).
+-- The choice is written on the record when it is made and checked there by the database. Whoever switched the second person off gets no use of it for their
+-- own records. Unchanged and no setting: the governance review that opens a gated module, and the confirmation of a reviewer's competence.
+BEGIN;
+SET LOCAL lock_timeout='10s';
+ALTER TABLE medicuria_content.governance_settings
+ ADD COLUMN content_second_person boolean NOT NULL DEFAULT true,
+ ADD COLUMN package_second_person boolean NOT NULL DEFAULT true;
+CREATE FUNCTION medicuria_content.stamp_single_person() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $fn$
+DECLARE s jsonb;
+BEGIN
+ -- TG_ARGV: the setting, and the column that names the person of the first step.
+ IF TG_OP='UPDATE' THEN
+  IF NEW.single_person_allowed IS DISTINCT FROM OLD.single_person_allowed THEN
+   RAISE EXCEPTION 'm30_immutable_record: the rule for a second person is kept as recorded' USING ERRCODE='integrity_constraint_violation'; END IF;
+  RETURN NEW;
+ END IF;
+ SELECT to_jsonb(g) INTO s FROM medicuria_content.governance_settings g WHERE g.cell_id=NEW.cell_id AND g.facility_id=NEW.facility_id ORDER BY g.revision DESC LIMIT 1;
+ NEW.single_person_allowed:=coalesce((s->>TG_ARGV[0])='false' AND s->>'actor_id' IS DISTINCT FROM to_jsonb(NEW)->>TG_ARGV[1],false);
+ RETURN NEW;
+END $fn$;
+REVOKE ALL ON FUNCTION medicuria_content.stamp_single_person() FROM PUBLIC;
+ALTER TABLE medicuria_content.formulary_entries ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
+CREATE TRIGGER formulary_entries_stamp_single_person BEFORE INSERT OR UPDATE ON medicuria_content.formulary_entries FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_single_person('content_second_person','author_id');
+ALTER TABLE medicuria_content.concept_mappings ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
+CREATE TRIGGER concept_mappings_stamp_single_person BEFORE INSERT OR UPDATE ON medicuria_content.concept_mappings FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_single_person('content_second_person','proposed_by');
+ALTER TABLE medicuria_content.code_system_versions ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
+CREATE TRIGGER code_system_versions_stamp_single_person BEFORE INSERT OR UPDATE ON medicuria_content.code_system_versions FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_single_person('content_second_person','imported_by');
+ALTER TABLE medicuria_content.rule_packages ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
+CREATE TRIGGER rule_packages_stamp_single_person BEFORE INSERT OR UPDATE ON medicuria_content.rule_packages FOR EACH ROW EXECUTE FUNCTION medicuria_content.stamp_single_person('package_second_person','author_id');
+ALTER TABLE medicuria_content.formulary_entries DROP CONSTRAINT formulary_approver_independent,
+ ADD CONSTRAINT formulary_approver_independent CHECK(approver_id IS NULL OR approver_id <> author_id OR single_person_allowed);
+ALTER TABLE medicuria_content.concept_mappings DROP CONSTRAINT mapping_checker_independent,
+ ADD CONSTRAINT mapping_checker_independent CHECK(decided_by IS NULL OR decided_by <> proposed_by OR single_person_allowed);
+-- The rule of V001 for an approval, with the choice written on the package.
+CREATE OR REPLACE FUNCTION medicuria_content.protect_package() RETURNS trigger LANGUAGE plpgsql AS $t$
+BEGIN
+ IF TG_OP = 'DELETE' THEN
+  RAISE EXCEPTION 'm30_immutable_record: rule packages are never deleted' USING ERRCODE='integrity_constraint_violation';
+ END IF;
+ IF OLD.status <> 'DRAFT' AND (NEW.definition IS DISTINCT FROM OLD.definition OR NEW.definition_hash IS DISTINCT FROM OLD.definition_hash
+    OR NEW.package_key IS DISTINCT FROM OLD.package_key OR NEW.version_no IS DISTINCT FROM OLD.version_no
+    OR NEW.effective_from IS DISTINCT FROM OLD.effective_from OR NEW.effective_to IS DISTINCT FROM OLD.effective_to
+    OR NEW.depends_on IS DISTINCT FROM OLD.depends_on OR NEW.author_id IS DISTINCT FROM OLD.author_id
+    OR NEW.source_attribution IS DISTINCT FROM OLD.source_attribution)
+ THEN RAISE EXCEPTION 'm30_immutable_record: package content is immutable after draft' USING ERRCODE='integrity_constraint_violation'; END IF;
+ IF NEW.status <> OLD.status AND NOT (
+    (OLD.status = 'DRAFT' AND NEW.status IN ('VALIDATED','VALIDATION_FAILED'))
+    OR (OLD.status = 'VALIDATED' AND NEW.status = 'IN_REVIEW')
+    OR (OLD.status = 'IN_REVIEW' AND NEW.status IN ('APPROVED','REJECTED','REVOKED'))
+    OR (OLD.status = 'APPROVED' AND NEW.status IN ('REVOKED','RETIRED')))
+ THEN RAISE EXCEPTION 'm30_invalid_transition: package % -> %', OLD.status, NEW.status USING ERRCODE='integrity_constraint_violation'; END IF;
+ -- approval is only reachable with live clinical AND policy sign-offs from two different, non-author reviewers
+ IF NEW.status = 'APPROVED' AND OLD.status <> 'APPROVED' AND (
+    SELECT count(DISTINCT a.role) FROM medicuria_content.approvals a
+     WHERE a.package_id = NEW.id AND a.decision = 'APPROVE' AND a.revoked_at IS NULL
+       AND a.definition_hash = NEW.definition_hash AND (a.reviewer_id <> NEW.author_id OR NEW.single_person_allowed)) <> 2
+ THEN RAISE EXCEPTION 'm30_approval_incomplete: package needs clinical and policy sign-off' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN NEW;
+END $t$;
+-- Who puts content in use was checked by the service only. Going back to content that was in use before stays open to everybody with that right.
+CREATE FUNCTION medicuria_content.activation_second_person() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $fn$
+DECLARE author uuid; alone boolean;
+BEGIN
+ IF EXISTS(SELECT 1 FROM medicuria_content.activations x WHERE x.cell_id=NEW.cell_id AND x.facility_id=NEW.facility_id AND x.subject_type=NEW.subject_type AND x.subject_id=NEW.subject_id) THEN
+  RETURN NEW; END IF;
+ IF NEW.subject_type='RULE_PACKAGE' THEN SELECT r.author_id,r.single_person_allowed INTO author,alone FROM medicuria_content.rule_packages r WHERE r.id=NEW.subject_id;
+ ELSIF NEW.subject_type='FORMULARY' THEN SELECT r.author_id,r.single_person_allowed INTO author,alone FROM medicuria_content.formulary_entries r WHERE r.id=NEW.subject_id;
+ ELSE SELECT r.imported_by,r.single_person_allowed INTO author,alone FROM medicuria_content.code_system_versions r WHERE r.id=NEW.subject_id; END IF;
+ IF author=NEW.activated_by AND NOT coalesce(alone,false) THEN
+  RAISE EXCEPTION 'm30_second_person: another person than the author puts content in use' USING ERRCODE='integrity_constraint_violation'; END IF;
+ RETURN NEW;
+END $fn$;
+REVOKE ALL ON FUNCTION medicuria_content.activation_second_person() FROM PUBLIC;
+CREATE TRIGGER activations_second_person BEFORE INSERT ON medicuria_content.activations FOR EACH ROW EXECUTE FUNCTION medicuria_content.activation_second_person();
+COMMIT;

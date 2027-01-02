@@ -4,6 +4,7 @@
  */
 import type {Bi,Cell,Col,Lang,Section,Sheet} from "../../components/print-lists/types.ts";
 import {facilityDay,showDateTime} from "../facility-format.ts";
+import {formatMinor} from "../billing-and-cashier/format.ts";
 import {decimalsFor,decimalsFromCurrencyList} from "../billing-and-cashier/amount.ts";
 
 /** How the hospital writes dates, and its time zone. now is the moment of the read. */
@@ -47,11 +48,11 @@ const machineWord=(lang:Lang,code:unknown)=>at(lang,MACHINE[String(code??"").toU
 
 export type Exam={refCode:string;examEn:string;examFr:string|null;modality:string;modalityCode:string};
 export type Price={chargeCode:string;description:string|null;descriptionFr:string|null;unit:string|null;currency:string;unitPriceMinor:number;taxRateBp?:number|null;effectiveFrom?:string|null;sourceCodes?:string[]};
-/** 15 000 or 15,000. null when the hospital's currency list does not say how many decimals the currency has. */
+/** 15 000, as at the cash desk. null when the hospital's currency list does not say how many decimals the currency has. */
 export function amount(lang:Lang,minor:number|null|undefined,currency:string,currencies:unknown):string|null{
  const d=decimalsFor(decimalsFromCurrencyList(currencies),currency);
  if(d===null||typeof minor!=="number"||!Number.isFinite(minor))return null;
- return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{minimumFractionDigits:d,maximumFractionDigits:d}).format(minor/10**d).replace(/[\u202f\u00a0]/g,"\u00a0");
+ return formatMinor(Math.round(minor),d,"",lang);
 }
 /** The amount heading carries the currency when there is one; with several, each amount carries its own. */
 const priceCol=(currencies:string[]):Col=>({label:currencies.length===1?["Price ("+currencies[0]+")","Prix ("+currencies[0]+")"]:["Price","Prix"],align:"right",nowrap:true,width:"17%"});

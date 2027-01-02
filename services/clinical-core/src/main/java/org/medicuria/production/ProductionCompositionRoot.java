@@ -738,4 +738,9 @@ public final class ProductionCompositionRoot {
   try{
    if(!org.medicuria.boot.ClinicalCoreApplication.runtimeAccepted(runtime))throw no("clinical_runtime_invalid");
    cfg=ProductionConfig.fromEnvironment(System.getenv());
-   a=assembleAndStartWorkers(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.roster
+   a=assembleAndStartWorkers(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.rosterDb(),"MEDICURIA_DB_POOL_SIZE_ROSTER",4),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
+  }catch(ProductionStartupRefused r){System.err.println("clinical-core refused to start: "+r.code());System.exit(78);return;}
+  var host=serve(cfg,a);
+  System.err.println("clinical-core listening on "+cfg.bindHost()+":"+host.port()+" (Spring Boot runtime)");
+ }
+}

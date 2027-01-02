@@ -194,6 +194,21 @@ class StaffAccountController {
   ResponseEntity<String> account(Form f, String accountId) {
     return asAdministrator(f, (actor, fac) -> one(actor, fac, path(accountId), 200));
   }
+  private static final java.util.regex.Pattern STAFF_ID = java.util.regex.Pattern.compile("^[A-Z]{2,6}-[0-9]{6}-[0-9]$");
+  /**
+   * Which decisions the hospital picked jobs for would be left without anybody once this account, this person (by staff ID) or this one job ends
+   * (picked_jobs_v1.sql). Said before the press; it never stops the step. Names of decisions only.
+   */
+  @GetMapping("/internal/workforce/staff-picks/{kind}/{ref}")
+  ResponseEntity<String> picks(HttpServletRequest q, @PathVariable String kind, @PathVariable String ref) { return picks(Form.of(q), kind, ref); }
+  ResponseEntity<String> picks(Form f, String kind, String ref) {
+    return asAdministrator(f, (actor, fac) -> {
+      String what = switch (kind) { case "account" -> "ACCOUNT"; case "job" -> "JOB"; case "staff" -> "STAFF"; default -> throw new Bad(404, "not_found"); };
+      if (!("STAFF".equals(what) ? STAFF_ID : REF).matcher(ref).matches()) throw new Bad(404, "not_found");
+      return answer(200, Map.of("leftWithout", new AdminSettingsStore.RawJson(
+          identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.picks_left_without(?,?,?,?,?)::text", cell.get(), fac, actor, what, ref)))));
+    });
+  }
   private ResponseEntity<String> one(UUID actor, UUID fac, UUID account, int status) throws Exception {
     var found = read(actor, fac, account);
     return found.isEmpty() ? answer(404, Map.of("error", "not_found")) : answer(status, Map.of("account", found.get(0)));

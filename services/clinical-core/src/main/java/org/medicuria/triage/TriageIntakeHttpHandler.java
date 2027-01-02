@@ -68,6 +68,6 @@ public final class TriageIntakeHttpHandler implements HttpHandler {
      catch(SecurityException e){reply(x,404,"not_found",requestId);}
      catch(TriagePatientDeceased e){reply(x,409,TriagePatientDeceased.CODE,requestId);}
      catch(TriageCommandConflict e){reply(x,409,"state_conflict",requestId);}
-     catch(RuntimeException e){reply(x,503,"service_unavailable",requestId);}
+     catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);reply(x,503,"service_unavailable",requestId);}
   }
 }

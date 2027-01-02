@@ -44,6 +44,54 @@ class DomainRulesTest {
   assertEquals(java.util.Set.of(),jobs.apply(java.util.Set.of(Perm.DEPARTMENT_HEAD_MANAGE,Perm.SETTINGS_MANAGE,Perm.STAFF_READ)));
   assertEquals(java.util.Set.of(),jobs.apply(java.util.Set.of(Perm.STAFF_MANAGE,Perm.STAFF_READ)));
  }
+ /**
+  * Worked Cameroon examples. CNPS 4.2 % and 7 % to a ceiling of 750,000, accident 1.75 % on the whole pay (CLEISS, 1 January 2024); income tax on
+  * gross less 30 %, less CNPS, less 500,000 a year, at 10, 15, 25 and 35 % to 2, 3 and 5 million a year, nothing below 62,000 a month; CAC 10 % of
+  * that tax (DGI). The broadcasting fee carries only its two highest bands; its lower bands are left at 0 here.
+  */
+ @SuppressWarnings("unchecked")
+ static Map<String,Object> cameroon(){
+  Map<String,Object> irpp=comp("IRPP","DEDUCTION","BRACKETS","brackets",List.of(br("166667","0.10"),br("250000","0.15"),br("416667","0.25"),br(null,"0.35")),
+   "less",Map.of("share","0.3","components",List.of("CNPS"),"amount","41666.6667"),"fromGross","62000");
+  return rules("XAF","HALF_UP",0,"173.33",comp("CNPS","DEDUCTION","PERCENT_OF_GROSS","rate","0.042","cap","31500"),
+   comp("CNPS_EMP","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.042","cap","31500"),comp("CNPS_PF","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.07","cap","52500"),
+   comp("CNPS_AT","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.0175"),comp("CFC","DEDUCTION","PERCENT_OF_GROSS","rate","0.01","fromGross","62000"),
+   comp("CFC_EMP","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.015"),comp("FNE","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.01"),irpp,
+   comp("CAC","DEDUCTION","PERCENT_OF_COMPONENT","of","IRPP","rate","0.10"),
+   comp("RAV","DEDUCTION","AMOUNT_BY_BAND","bands",List.of(Map.of("upTo","900000","amount","0"),Map.of("upTo","1000000","amount","12350"),Map.of("amount","13000"))));
+ }
+ static Map<String,String> lines(PayLine l){Map<String,String> m=new HashMap<>();for(LineItem i:l.items())m.put(i.code(),i.amount().toPlainString());return m;}
+ @Test void cameroonPayWorkedByHand(){
+  // 200,000: taxable 140,000 - 8,400 - 41,666.67 = 89,933.33, at 10 %.
+  PayLine small=calc(cameroon(),"MONTHLY","200000",none());
+  assertEquals(Map.of("BASIC","200000","CNPS","8400","CFC","2000","IRPP","8993","CAC","899","CNPS_EMP","8400","CNPS_PF","14000","CNPS_AT","3500","CFC_EMP","3000","FNE","2000"),lines(small));
+  assertEquals("179708",small.net().toPlainString());
+  // 1,000,000: taxable 700,000 - 31,500 - 41,666.67 = 626,833.33; 16,666.70 + 12,499.95 + 41,666.75 + 73,558.22 = 144,391.62.
+  PayLine large=calc(cameroon(),"MONTHLY","1000000",none());
+  assertEquals(Map.of("BASIC","1000000","CNPS","31500","CFC","10000","IRPP","144392","CAC","14439","RAV","12350","CNPS_EMP","31500","CNPS_PF","52500","CNPS_AT","17500","CFC_EMP","15000").size()+1,lines(large).size());
+  assertEquals("144392",lines(large).get("IRPP"));assertEquals("14439",lines(large).get("CAC"));assertEquals("12350",lines(large).get("RAV"));
+  assertEquals("52500",lines(large).get("CNPS_PF"));assertEquals("17500",lines(large).get("CNPS_AT"));
+  assertEquals("787319",large.net().toPlainString());assertEquals("126500",large.employerCharges().toPlainString());
+  assertEquals("13000",lines(calc(cameroon(),"MONTHLY","1000001",none())).get("RAV"));
+  // 60,000 is below the threshold: the pension contribution only.
+  PayLine low=calc(cameroon(),"MONTHLY","60000",none());
+  assertEquals("57480",low.net().toPlainString());assertFalse(lines(low).containsKey("IRPP"));assertFalse(lines(low).containsKey("CFC"));
+ }
+ /** Contributions count the pay that is really paid. */
+ @Test void unpaidLeaveCarriesNoContributionsOrTax(){
+  // 400,000 less 11 of 22 days is the pay of 200,000, with the same deductions as a salary of 200,000.
+  PayLine half=calc(cameroon(),"MONTHLY","400000",new PeriodInputs(BigDecimal.ZERO,BigDecimal.ZERO,new BigDecimal("11"),new BigDecimal("22"),List.of()));
+  assertEquals("400000",half.gross().toPlainString());assertEquals("8400",lines(half).get("CNPS"));assertEquals("8993",lines(half).get("IRPP"));assertEquals("179708",half.net().toPlainString());
+  PayLine none=calc(cameroon(),"MONTHLY","400000",new PeriodInputs(BigDecimal.ZERO,BigDecimal.ZERO,new BigDecimal("22"),new BigDecimal("22"),List.of()));
+  assertEquals(0,none.net().signum());assertEquals(0,none.employerCharges().signum());
+ }
+ @SuppressWarnings("unchecked")
+ @Test void aTaxOnATaxStandsAfterIt(){
+  Map<String,Object> irpp=comp("IRPP","DEDUCTION","BRACKETS","brackets",List.of(br(null,"0.1"))),cac=comp("CAC","DEDUCTION","PERCENT_OF_COMPONENT","of","IRPP","rate","0.1");
+  assertEquals(List.of(),Domain.validateRules(rules("XAF","HALF_UP",0,"160",irpp,cac),"XAF"));
+  assertEquals(List.of("UNKNOWN_COMPONENT:CAC"),Domain.validateRules(rules("XAF","HALF_UP",0,"160",cac,irpp),"XAF"));
+  assertEquals(List.of("LAST_BAND_NOT_OPEN:RAV"),Domain.validateRules(rules("XAF","HALF_UP",0,"160",comp("RAV","DEDUCTION","AMOUNT_BY_BAND","bands",List.of(Map.of("upTo","10","amount","1")))),"XAF"));
+ }
  @SuppressWarnings("unchecked")
  @Test void exactDecimalArithmeticWithoutBinaryFloatingPointError(){
   var r=rules("XXX","HALF_UP",2,"160",comp("A","EARNING","FIXED","amount","0.10"),comp("B","EARNING","FIXED","amount","0.20"),comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.10"));

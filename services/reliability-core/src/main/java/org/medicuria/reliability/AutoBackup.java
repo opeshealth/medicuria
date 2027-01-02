@@ -42,7 +42,7 @@ public class AutoBackup {
 
  @Scheduled(initialDelayString="${medicuria.reliability.backup.auto-initial-delay-ms:60000}",fixedDelayString="${medicuria.reliability.backup.auto-check-ms:60000}")
  public void tick(){
-  try{run();}catch(RuntimeException e){log.warn("automatic backup check failed: {}",e.getMessage());}
+  try{run();}catch(RuntimeException e){log.warn("automatic backup check failed: {}",FailureWords.of(e));}
  }
  /** One pass over every facility and target. Returns the number of backups taken. A failing target is retried after the hospital's wait (backup_retry_minutes), and never stops the others. */
  public int run(){
@@ -54,7 +54,7 @@ public class AutoBackup {
    Duration retry=Duration.ofMinutes(FacilitySettings.number(settings,"backup_retry_minutes"));
    if(FacilitySettings.number(settings,"backup_auto_enabled")!=1){
     // No automatic backups, but the ones people start by hand are still checked.
-    if(verify)for(String target:cfg.names())try{check(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked: {}",target,e.getMessage());}
+    if(verify)for(String target:cfg.names())try{check(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked: {}",target,FailureWords.of(e));}
     continue;
    }
    for(String target:cfg.names()){
@@ -80,7 +80,7 @@ public class AutoBackup {
      failed.put(key,now);
      // One notice per target and day, however often the attempt is repeated.
      alerts.send(s.facility(),id("auto-backup-notice|failed|"+key+"|"+java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)),"Automatic backup of "+target+" failed; it is retried every "+retry.toMinutes()+" minutes","backup-target:"+target);
-     log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,retry.toMinutes(),e.getMessage());
+     log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,retry.toMinutes(),FailureWords.of(e));
     }
    }
    if(destinations!=null)destinations.autoCopy(new Actor(COPIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ)));
@@ -124,7 +124,7 @@ public class AutoBackup {
    }
    try{
     if(Files.deleteIfExists(cfg.archive(LogicalBackupService.fileOf(b)))){removed++;log.info("removed the archive of backup {} ({})",b.get("id"),b.get("status"));}
-   }catch(IOException|RuntimeException e){log.warn("could not remove the archive of backup {}: {}",b.get("id"),e.getMessage());}
+   }catch(IOException|RuntimeException e){log.warn("could not remove the archive of backup {}: {}",b.get("id"),FailureWords.of(e));}
   }
   return removed;
  }

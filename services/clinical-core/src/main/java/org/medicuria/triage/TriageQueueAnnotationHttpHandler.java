@@ -79,6 +79,6 @@ public final class TriageQueueAnnotationHttpHandler implements HttpHandler {
       ClinicalResponse.send(x,200,head+"\"cases\":["+String.join(",",answer.stream().map(TriageQueueAnnotationHttpHandler::entry).toList())+"]}",request);
     }catch(SecurityException ex){fail(x,404,"not_found",request);}
      catch(IllegalArgumentException ex){fail(x,422,"invalid_request",request);}
-     catch(RuntimeException ex){fail(x,503,"service_unavailable",request);}
+     catch(RuntimeException ex){org.medicuria.http.FailureLog.logFailure(ex);fail(x,503,"service_unavailable",request);}
   }
 }

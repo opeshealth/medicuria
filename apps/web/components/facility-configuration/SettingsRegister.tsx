@@ -193,6 +193,7 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
     {s.clinical&&secondPerson&&<Badge tone="info">{t.secondPerson}</Badge>}{governed&&!(s.clinical&&secondPerson)&&<Badge tone="info">{t.secondPerson}</Badge>}{waiting&&<Badge tone="warning">{t.awaitingSecond}</Badge>}
     {s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>}
    {help&&<p className={styles.note}>{rowLine(help,on)}</p>}
+   {s.key==="lab.validatorJobs"&&(data as {validatorJobHoldersChecked?:boolean}|null|undefined)?.validatorJobHoldersChecked===false&&<p className={styles.note} role="status">{t.holdersUnchecked}</p>}
   </div>
   {inline?<SettingControl key={(own?.version??"")+"|"+inline.value} s={s} name={name} inline={inline} choices={choices} waits={waits} locale={locale} reload={reload} onSaved={sent=>{setDone(sent?t.sent:t.savedChange);reload();}}/>:
    <div className={styles.control}>

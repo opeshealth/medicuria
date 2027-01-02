@@ -2325,6 +2325,32 @@ class HrPgIntegrationTest {
   assertEquals("invalid_transition",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(done),true,null))),"a decision is final");
   assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM medicuria_hr.roster_swap_requests"));
  }
+ /** V1580: a swap follows roster_second_person_required; never a swap of one's own, and a request that waits keeps its rule. */
+ @Test void aSwapFollowsTheRosterRuleForASecondPerson(){
+  UUID s1=activeStaff("SP1","400000"),s2=activeStaff("SP2","400000"),s3=activeStaff("SP3","400000");
+  UUID tpl=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("SPD","07:00",480)))));LocalDate d=LocalDate.parse("2026-12-07");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d,d.plusDays(2)))));
+  UUID[] shift=new UUID[3];for(int i=0;i<3;i++)shift[i]=id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,i==2?s3:s1,d.plusDays(i),false)))));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",rosterMgrId,s3);
+  Actor both=a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ);
+  Map<String,Object> old=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift[0],s2,"synthetic reason"))));
+  setting("roster_second_person_required",0);
+  assertEquals("decider_must_be_independent",code(()->time.decideSwap(both,k(),id(old),new TimeService.Decision(ver(old),true,null))),"a request that waits keeps its rule");
+  Map<String,Object> next=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift[1],s2,"synthetic reason"))));
+  assertEquals("APPROVED",body(ok(time.decideSwap(both,k(),id(next),new TimeService.Decision(ver(next),true,null)))).get("status"));
+  Map<String,Object> own=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s3,shift[2],s2,"synthetic reason"))));
+  assertNotEquals("NO_ERROR",code(()->time.decideSwap(both,k(),id(own),new TimeService.Decision(ver(own),true,null))),"never one's own swap");
+ }
+ /** New pay rules that do not say how many hours a working month has take the number of the hospital, and only then. */
+ @Test void newPayRulesTakeTheHoursOfAWorkingMonthFromTheSetting(){
+  Map<String,Object> rules=new HashMap<>(synthRules());rules.remove("monthlyHours");
+  assertEquals("173.33",hours(rules));setting("pay_hours_per_month",160);assertEquals("160",hours(rules));
+  rules.put("monthlyHours","150");assertEquals("150",hours(rules),"rules that say it keep their own number");
+ }
+ private String hours(Map<String,Object> rules){
+  Map<String,Object> r=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2026-01-01"),rules,"synthetic"))));
+  return admin.queryForObject("SELECT rules->>'monthlyHours' FROM medicuria_hr.rule_sets WHERE id=?",String.class,id(r));
+ }
  @Test void readOnlyHrListsAreScopedRefuseTheWrongRoleAndWriteNothing()throws Exception{
   UUID s1=activeStaff("RL01","500000");
   // a fixed-term contract ending in 30 days
@@ -3444,13 +3470,30 @@ class HrPgIntegrationTest {
   assertEquals("invalid_transition",code(()->time.overtimeWorked(attendance,k(),shift)),"not authorised yet");
   ok(time.authorizeOvertime(rosterRev,k(),shift));
   assertEquals("invalid_transition",code(()->time.overtimeWorked(attendance,k(),shift)),"the shift has not ended");
+  // What the list says each person may do is what the steps then accept.
+  java.util.function.BiFunction<Actor,String,Object> says=(who,field)->((Map<?,?>)((List<?>)time.listOvertime(who,s1,null,0,25).get("items")).getFirst()).get(field);
+  Actor clerk=a(attendance.id(),Perm.ROSTER_READ,Perm.ATTENDANCE_CAPTURE),payer=a(prep.id(),Perm.ROSTER_READ,Perm.PAYROLL_PREPARE);
+  assertEquals(false,says.apply(clerk,"mayMarkWorked"),"the shift has not ended");
   clock.now=Instant.parse("2026-12-08T08:00:00Z");
   UUID w=k(),own=k();Actor worker=a(own,Perm.ATTENDANCE_CAPTURE,Perm.PAYROLL_PREPARE);link(s1,own);
   assertEquals("decider_is_subject",code(()->time.overtimeWorked(worker,k(),shift)),"nobody marks their own overtime as worked");
+  Actor reading=a(own,Perm.ROSTER_READ,Perm.ATTENDANCE_CAPTURE,Perm.PAYROLL_PREPARE);
+  assertEquals(true,says.apply(clerk,"mayMarkWorked"));assertEquals(false,says.apply(reading,"mayMarkWorked"));assertEquals(false,says.apply(payer,"mayMarkPaid"),"not worked yet");
   ok(time.overtimeWorked(attendance,w,shift));ok(time.overtimeWorked(attendance,w,shift));
   assertEquals("decider_is_subject",code(()->time.overtimePaid(worker,k(),shift)),"nobody marks their own overtime as paid");
   assertEquals("approver_must_be_independent",code(()->time.overtimePaid(a(rosterRevId,Perm.PAYROLL_PREPARE),k(),shift)));
+  assertEquals(true,says.apply(payer,"mayMarkPaid"));assertEquals(false,says.apply(reading,"mayMarkPaid"));
+  assertEquals(false,says.apply(a(rosterRevId,Perm.ROSTER_READ,Perm.PAYROLL_PREPARE),"mayMarkPaid"),"the person who authorised it");
+  // Who is left to do it: the identity service is asked about everybody but the worker and the authoriser, and its silence is not taken for an answer.
+  Set<UUID> asked=new HashSet<>();
+  Map<String,Object> left=new OvertimePayers(db,(c,f,jobs,except)->{assertEquals(cell,c);assertEquals(facility,f);assertEquals(OvertimePayers.JOBS,jobs);asked.addAll(except);return false;}).of(payer,shift);
+  assertEquals(false,left.get("somebodyCan"));assertEquals(Set.of(own,rosterRevId),asked);
+  OvertimePayers silent=new OvertimePayers(db,(c,f,jobs,except)->{throw new java.io.IOException("away");});
+  assertNull(silent.of(payer,shift).get("somebodyCan"));
+  assertEquals("permission_denied",code(()->silent.of(prep,shift)));assertEquals("not_found",code(()->silent.of(payer,k())));
+  assertEquals("not_found",code(()->silent.of(new Actor(payer.id(),cell,UUID.randomUUID(),payer.grants()),shift)),"another hospital's overtime");
   assertEquals("PAID",body(ok(time.overtimePaid(prep,k(),shift))).get("status"));
+  assertNotNull(says.apply(payer,"overtimePaidAt"));assertEquals(false,says.apply(payer,"mayMarkPaid"),"once");
   // swap accepted by the colleague, not by anyone else
   clock.now=Instant.parse("2026-12-01T08:00:00Z");
   LocalDate d2=LocalDate.parse("2026-12-14");

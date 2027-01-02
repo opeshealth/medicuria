@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.9.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.10.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -1465,6 +1465,7 @@ This operation takes no body.
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care or has no current consent, or because the consent check gave no answer. |
 | `consentUnanswered` | yes | whole number, at least 0 | Patients whose tickets are counted in hidden only because the consent check gave no answer. Reading the list again may show them. Never says who they are. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, also with scope=mine-in-consultation. |
+| `standardPriorities` | yes | true or false | True when a priority is shown and the levels are the published standard ones, in use until the hospital confirms its own (rule triage.standard_levels_until_confirmed). The screen says so. |
 
 No other member is sent.
 
@@ -1550,7 +1551,8 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
   "assignedPoints": 1,
   "hidden": 0,
   "consentUnanswered": 0,
-  "truncated": false
+  "truncated": false,
+  "standardPriorities": false
 }
 ```
 
@@ -1603,7 +1605,8 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
   "assignedPoints": 1,
   "hidden": 0,
   "consentUnanswered": 0,
-  "truncated": false
+  "truncated": false,
+  "standardPriorities": false
 }
 ```
 
@@ -3180,6 +3183,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.10.0
+
+Additive: the doctor's queue and the caller's own consultations say in standardPriorities that the priorities shown are the published standard levels, which the hospital has not confirmed yet; no member and no problem code was removed.
 
 ### Version 1.9.0
 

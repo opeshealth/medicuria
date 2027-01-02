@@ -90,9 +90,9 @@ test("numbers are formatted with integer arithmetic and unknown is never shown a
  assert.equal(client.percentText("0.1235", "en"), "12.4%");
  assert.equal(client.percentText(null, "en"), "—");
  assert.equal(client.percentText("abc", "en"), "—");
- assert.equal(client.plainText("1234567", "en"), "1,234,567");
- assert.equal(client.plainText("1234567.5000", "en"), "1,234,567.5");
- assert.equal(client.plainText("1234567.0000", "en"), "1,234,567");
+ assert.equal(client.plainText("1234567", "en"), "1\u202f234\u202f567");
+ assert.equal(client.plainText("1234567.5000", "en"), "1\u202f234\u202f567.5");
+ assert.equal(client.plainText("1234567.0000", "en"), "1\u202f234\u202f567");
  assert.equal(client.plainText(null, "en"), "—");
  const base = {unit: "COUNT", value: "42", numerator: "42"};
  assert.equal(client.showValue({...base, state: "OK"}, "en"), "42");

@@ -151,6 +151,11 @@ final class M14CssdPgTest {
   assertEquals(0,((List<?>)e.s.listSets(other,null,null).get("items")).size());
   var reader=e.a(e.p2,Set.of("m14:read"));
   assertEquals(1,((List<?>)e.s.listSets(reader,null,null).get("items")).size());
+  // The second page goes on after the first, so a set past the first page is never missing from a choice.
+  String next=e.packedSet();
+  assertEquals(1,((List<?>)e.s.listSets(reader,"PACKED",1,0).get("items")).size());
+  assertEquals(next,((Map<?,?>)((List<?>)e.s.listSets(reader,"PACKED",1,1).get("items")).getFirst()).get("setId"));
+  assertEquals("invalid_offset",code(()->e.s.listSets(reader,null,1,-1)));
   assertThrows(WorkflowViolation.class,()->e.s.createSet(reader,cmd("name","x","pieces",1)));
   assertThrows(WorkflowViolation.class,()->e.s.addSteriliser(e.a(e.p2,Set.of("m14:read","m14:readiness")),cmd("name","x","maintenanceDue",LocalDate.now().toString())));
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.m14_cssd_set_events WHERE set_id=?",UUID.fromString(set)));

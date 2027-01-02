@@ -1,0 +1,37 @@
+{
+ "about": "Critical limits of published lists, offered to the head of laboratory and in force only once approved. lower and upper are the numbers of the source; includes means that the number itself is critical. Ages are whole days since birth, both ends included.",
+ "sources": [
+  {"id": "RCPATH", "sourceRef": "Standard value: RCPath G158, version 2, May 2026", "title": "The Royal College of Pathologists, Best practice recommendations: The communication of critical and unexpected pathology results (G158), version 2", "year": "2026", "url": "https://www.rcpath.org/asset/BB86B370-1545-4C5A-B5826A2C431934F5/"},
+  {"id": "NATIONWIDE", "sourceRef": "Standard value: Nationwide Children's Hospital, Critical Values MED-CLIN-FS-10, November 2026", "title": "Nationwide Children's Hospital, Laboratory Services, Critical Values (MED-CLIN-FS-10)", "year": "2026", "url": "https://www.nationwidechildrens.org/-/media/nch/specialties/laboratory-services/live-sitecore-lab-services-documents/critical-laboratory-values.pdf"}
+ ],
+ "limits": [
+  {"analytes": ["NA", "SODIUM"], "units": ["mmol/L", "mEq/L"], "lower": "120", "includesLower": true, "upper": "160", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["NA", "SODIUM"], "units": ["mmol/L", "mEq/L"], "lower": "130", "includesLower": true, "upper": "160", "includesUpper": true, "ageFromDays": 0, "ageToDays": 5843, "source": "RCPATH"},
+  {"analytes": ["K", "POTASSIUM"], "units": ["mmol/L", "mEq/L"], "lower": "2.5", "includesLower": true, "upper": "6.5", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["K", "POTASSIUM"], "units": ["mmol/L", "mEq/L"], "lower": "3.0", "includesLower": false, "upper": "7.0", "includesUpper": false, "ageFromDays": 0, "ageToDays": 364, "source": "NATIONWIDE"},
+  {"analytes": ["K", "POTASSIUM"], "units": ["mmol/L", "mEq/L"], "lower": "3.0", "includesLower": false, "upper": "6.0", "includesUpper": false, "ageFromDays": 365, "ageToDays": 5843, "source": "NATIONWIDE"},
+  {"analytes": ["UREA", "UREE"], "units": ["mmol/L"], "lower": null, "includesLower": false, "upper": "30", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["UREA", "UREE"], "units": ["mmol/L"], "lower": null, "includesLower": false, "upper": "10", "includesUpper": true, "ageFromDays": 0, "ageToDays": 5843, "source": "RCPATH"},
+  {"analytes": ["CREA", "CREAT", "CREATININE"], "units": ["umol/L", "µmol/L", "μmol/L"], "lower": null, "includesLower": false, "upper": "354", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["CREA", "CREAT", "CREATININE"], "units": ["umol/L", "µmol/L", "μmol/L"], "lower": null, "includesLower": false, "upper": "200", "includesUpper": true, "ageFromDays": 0, "ageToDays": 5843, "source": "RCPATH"},
+  {"analytes": ["GLU", "GLUC", "GLUCOSE", "GLYCEMIA", "GLYCEMIE"], "units": ["mmol/L"], "lower": "2.5", "includesLower": true, "upper": "25", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["GLU", "GLUC", "GLUCOSE", "GLYCEMIA", "GLYCEMIE"], "units": ["mmol/L"], "lower": "2.5", "includesLower": true, "upper": "15", "includesUpper": true, "ageFromDays": 0, "ageToDays": 5843, "source": "RCPATH"},
+  {"analytes": ["GLU", "GLUC", "GLUCOSE", "GLYCEMIA", "GLYCEMIE"], "units": ["mg/dL"], "lower": "40", "includesLower": false, "upper": "300", "includesUpper": false, "ageFromDays": 0, "ageToDays": 2, "source": "NATIONWIDE"},
+  {"analytes": ["GLU", "GLUC", "GLUCOSE", "GLYCEMIA", "GLYCEMIE"], "units": ["mg/dL"], "lower": "50", "includesLower": false, "upper": "350", "includesUpper": false, "ageFromDays": 3, "ageToDays": 5843, "source": "NATIONWIDE"},
+  {"analytes": ["CA_ADJ", "CA_CORR", "ADJUSTED_CALCIUM", "CORRECTED_CALCIUM", "CALCIUM_CORRIGE"], "units": ["mmol/L"], "lower": "1.5", "includesLower": true, "upper": "3.5", "includesUpper": true, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["MG", "MAGNESIUM"], "units": ["mmol/L"], "lower": "0.4", "includesLower": true, "upper": null, "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["PHOS", "PO4", "PHOSPHATE"], "units": ["mmol/L"], "lower": "0.3", "includesLower": true, "upper": null, "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["HCO3", "BICARBONATE"], "units": ["mmol/L", "mEq/L"], "lower": "10", "includesLower": true, "upper": null, "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["TBIL", "BILT", "BIL_T", "TOTAL_BILIRUBIN", "BILIRUBIN_TOTAL", "BILIRUBINE_TOTALE"], "units": ["umol/L", "µmol/L", "μmol/L"], "lower": null, "includesLower": false, "upper": "300", "includesUpper": true, "ageFromDays": 0, "ageToDays": 27, "source": "RCPATH"},
+  {"analytes": ["TBIL", "BILT", "BIL_T", "TOTAL_BILIRUBIN", "BILIRUBIN_TOTAL", "BILIRUBINE_TOTALE"], "units": ["mg/dL"], "lower": null, "includesLower": false, "upper": "15", "includesUpper": true, "ageFromDays": 0, "ageToDays": 5, "source": "NATIONWIDE"},
+  {"analytes": ["TBIL", "BILT", "BIL_T", "TOTAL_BILIRUBIN", "BILIRUBIN_TOTAL", "BILIRUBINE_TOTALE"], "units": ["mg/dL"], "lower": null, "includesLower": false, "upper": "12", "includesUpper": true, "ageFromDays": 6, "ageToDays": 13, "source": "NATIONWIDE"},
+  {"analytes": ["TBIL", "BILT", "BIL_T", "TOTAL_BILIRUBIN", "BILIRUBIN_TOTAL", "BILIRUBINE_TOTALE"], "units": ["mg/dL"], "lower": null, "includesLower": false, "upper": "5", "includesUpper": true, "ageFromDays": 14, "ageToDays": 5843, "source": "NATIONWIDE"},
+  {"analytes": ["HB", "HGB", "HEMOGLOBIN", "HAEMOGLOBIN", "HEMOGLOBINE"], "units": ["g/L"], "lower": "70", "includesLower": false, "upper": "190", "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["HB", "HGB", "HEMOGLOBIN", "HAEMOGLOBIN", "HEMOGLOBINE"], "units": ["g/dL"], "lower": "7.0", "includesLower": false, "upper": "19.0", "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["HB", "HGB", "HEMOGLOBIN", "HAEMOGLOBIN", "HEMOGLOBINE"], "units": ["g/dL"], "lower": "7.0", "includesLower": true, "upper": "22.5", "includesUpper": false, "ageFromDays": 0, "ageToDays": 5843, "source": "NATIONWIDE"},
+  {"analytes": ["HB", "HGB", "HEMOGLOBIN", "HAEMOGLOBIN", "HEMOGLOBINE"], "units": ["g/L"], "lower": "70", "includesLower": true, "upper": "225", "includesUpper": false, "ageFromDays": 0, "ageToDays": 5843, "source": "NATIONWIDE"},
+  {"analytes": ["NEUT", "NEUT_ABS", "NEUTROPHILS", "NEUTROPHILES"], "units": ["G/L", "10^9/L", "x10^9/L", "×10^9/L", "10*9/L", "10⁹/L", "×10⁹/L"], "lower": "0.5", "includesLower": false, "upper": "50", "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["LYMPH", "LYMPH_ABS", "LYMPHOCYTES"], "units": ["G/L", "10^9/L", "x10^9/L", "×10^9/L", "10*9/L", "10⁹/L", "×10⁹/L"], "lower": null, "includesLower": false, "upper": "50", "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"},
+  {"analytes": ["PLT", "PLATELETS", "PLAQUETTES"], "units": ["G/L", "10^9/L", "x10^9/L", "×10^9/L", "10*9/L", "10⁹/L", "×10⁹/L"], "lower": "30", "includesLower": false, "upper": "1000", "includesUpper": false, "ageFromDays": 5844, "ageToDays": null, "source": "RCPATH"}
+ ]
+}

@@ -415,7 +415,11 @@ class InsurancePgIntegrationTest{
   assertEquals("stale_version",code(()->store.setPayerStatus(who(CHECKER),key(),payer,1,"SUSPENDED")));
   Actor foreign=new Actor(ADMIN,CELL,UUID.randomUUID(),ALL);
   assertTrue(store.payers(foreign,50).isEmpty());
-  assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
+  UUID cov=coverage(payer),enc=UUID.randomUUID(),auth=approvedAuth(eligible(cov),enc),claim=submittedClaim(cov,enc,auth);
+  assertFalse(store.claims(who(ADMIN),null,50).isEmpty());assertNotNull(store.claim(who(ADMIN),claim));assertNotNull(store.authorization(who(ADMIN),auth));
+  assertTrue(store.claims(foreign,null,50).isEmpty());assertTrue(store.authorizations(foreign,null,50).isEmpty());
+  assertEquals("not_found",code(()->store.claim(foreign,claim)),"a claim of this hospital does not exist for another one");
+  assertEquals("not_found",code(()->store.authorization(foreign,auth)));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
   // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
   // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests, V1289 the insurer shares that wait.

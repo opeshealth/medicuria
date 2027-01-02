@@ -753,7 +753,13 @@ public final class SyntheticTestCompositionRoot {
      ClinicalResponse.send(x,201,"{\"provisioned\":true}",rid);
     }catch(SecurityException e){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);}
      catch(IllegalStateException e){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);}
-   }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+   }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
   }
  }
- /** TEST-ONLY: the M01 lookup key of the synthetic stack, HMAC-SHA256 of a fixed label under the synthetic
+ /** TEST-ONLY: the M01 lookup key of the synthetic stack, HMAC-SHA256 of a fixed label under the synthetic data key. */
+ static byte[] syntheticLookupKey(byte[] dataKey){
+  try{var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(dataKey,"HmacSHA256"));
+   return mac.doFinal("medicuria-synthetic-m01-lookup-key".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}
+  catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
+ }
+}

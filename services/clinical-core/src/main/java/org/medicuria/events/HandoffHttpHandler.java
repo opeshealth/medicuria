@@ -105,6 +105,6 @@ public final class HandoffHttpHandler {
     var o=tx(a,c->HandoffStatus.sendAgain(c,a,command,event));
     send(x,o.replayed()?200:201,"{\"eventId\":\""+o.eventId()+"\",\"status\":\"WAITING\",\"replayed\":"+o.replayed()+"}",rid);
    }catch(HandoffStatus.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
-  }catch(SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

@@ -25,7 +25,7 @@ import type {Cell} from "../print/print-doc";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
 import {csv,dash,screenForState,useTheatreCases,type Phase} from "./theatre-data";
-import {cssdError,newCommand,post,useCssd,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type EquipmentRecords,type Machines,type Programme,type SetDetails} from "./cssd-data";
+import {cssdError,newCommand,post,useCssd,useCssdPaged,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type EquipmentRecords,type Machines,type Programme,type SetDetails} from "./cssd-data";
 
 /** What the history of a set, a cycle or a steriliser says was done, in words (the codes of the service, V538 and V1290, and of its audit). */
 const ACTION_WORDS:Record<string,[string,string]>={CREATED:["Set added","Boîte ajoutée"],CLEANED:["Cleaned","Nettoyée"],PACKED:["Packed","Emballée"],LOADED:["Loaded into the steriliser","Chargée dans le stérilisateur"],
@@ -59,15 +59,17 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
  /** One-click steps of the set page: one command per intent (set, version, target), kept until saved or refused, so a retry after a lost reply replays it. */
  const [intent,setIntent]=useState<{key:string;command:string}|null>(null);
  const [stepErr,setStepErr]=useState("");const [stepBusy,setStepBusy]=useState(false);
- const sets=useCssd<{items:CssdSet[];today:string}>(view==="sets"||view==="cycles"?"cssd/sets?limit=100":null);
- const cycles=useCssd<{items:CssdCycle[];programmes:Programme[]}>(view==="cycles"||view==="sterilisers"?"cssd/cycles?limit=100":null);
- const machines=useCssd<Machines>(view==="sterilisers"||view==="cycles"?"cssd/sterilisers":null);
- const bio=useCssd<BioTests>(view==="sterilisers"?"cssd/biological-tests":null);
+ // Read again every half minute, not while a form or a step is open: the version the person looked at is the one the step is checked against.
+ const live=!form&&!stepBusy;
+ const sets=useCssdPaged<{items:CssdSet[];today:string}>(view==="sets"||view==="cycles"?"cssd/sets":null,live);
+ const cycles=useCssd<{items:CssdCycle[];programmes:Programme[]}>(view==="cycles"||view==="sterilisers"?"cssd/cycles?limit=100":null,live);
+ const machines=useCssd<Machines>(view==="sterilisers"||view==="cycles"?"cssd/sterilisers":null,live);
+ const bio=useCssd<BioTests>(view==="sterilisers"?"cssd/biological-tests":null,live);
  // Only who keeps the theatre settings adds a steriliser or links it to its equipment record; the others are not asked for a list they may not read.
  const mayAdd=useMayRead("theatreSettingsPropose");
  const equipment=useCssd<EquipmentRecords>(view==="sterilisers"&&mayAdd?"cssd/equipment-records":null);
- const setDetail=useCssd<SetDetails>(view==="set"&&id?"cssd/sets/"+encodeURIComponent(id):null);
- const cycleDetail=useCssd<CycleDetails>(view==="cycle"&&id?"cssd/cycles/"+encodeURIComponent(id):null);
+ const setDetail=useCssd<SetDetails>(view==="set"&&id?"cssd/sets/"+encodeURIComponent(id):null,live);
+ const cycleDetail=useCssd<CycleDetails>(view==="cycle"&&id?"cssd/cycles/"+encodeURIComponent(id):null,live);
  const refs=[...(setDetail.data?.usedFor??[]),...(cycleDetail.data?.patients??[])].map(u=>u.patientRef);
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
@@ -302,8 +304,8 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
 
 /** Counts for the sterilisation technician's home tiles and cycle card (TheatreHome), from the same reads. */
 export function useCssdHome(enabled:boolean){
- const sets=useCssd<{items:CssdSet[]}>(enabled?"cssd/sets?limit=100":null);
- const cycles=useCssd<{items:CssdCycle[];programmes:Programme[]}>(enabled?"cssd/cycles?limit=100":null);
+ const sets=useCssdPaged<{items:CssdSet[]}>(enabled?"cssd/sets":null,true);
+ const cycles=useCssd<{items:CssdCycle[];programmes:Programme[]}>(enabled?"cssd/cycles?limit=100":null,true);
  const by=useMemo(()=>{const m:Record<string,number>={};for(const s of sets.data?.items??[])m[s.state]=(m[s.state]??0)+1;return m;},[sets.data]);
  return {sets,cycles,by};
 }

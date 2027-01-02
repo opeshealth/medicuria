@@ -172,6 +172,12 @@
           "type": "string",
           "maxLength": 400
          },
+         "includesLower": {
+          "type": "boolean"
+         },
+         "includesUpper": {
+          "type": "boolean"
+         },
          "lowerBound": {
           "type": "string",
           "maxLength": 400
@@ -238,6 +244,45 @@
         }
        }
       }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/config/standard-critical-limits": {
+   "get": {
+    "operationId": "listStandardCriticalLimits",
+    "summary": "Standard critical limits for adults and children from published lists (named in sources), for the active blood tests of the hospital in the unit of their active reference range. To be confirmed: a limit is in force only once proposed and approved like any other. A line that has or had a critical limit entered by the hospital is not offered (V1693)",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
      }
     }
    }

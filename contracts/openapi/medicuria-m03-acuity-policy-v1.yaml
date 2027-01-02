@@ -3,7 +3,8 @@ info:
   title: Medicuria M03 acuity policy governance contract
   version: 0.1.0
   description: Internal evidence-only contract. The labels, ranks and reassessment intervals are entered by a
-    hospital governance proposal and activated by a different person; none is built in. Requires verified production
+    hospital governance proposal and activated by a different person. Until one is active the published standard levels
+    answer, marked with standard true, unless the rule triage.standard_levels_until_confirmed is off. Requires verified production
     OIDC/RLS/clinical review before deployment. No clinical approval is implied.
 servers:
 - url: https://{cellHost}
@@ -20,7 +21,7 @@ paths:
       - bearerAuth: []
       responses:
         '200':
-          description: Active policy or null, plus version history when permitted
+          description: Active policy, or the standard levels (standard true) while none is active, or null where the hospital switched those off; plus version history when permitted
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AcuityPolicyView'}
@@ -126,6 +127,8 @@ components:
           properties:
             policyId: {type: string, format: uuid}
             version: {type: integer}
+            standard: {type: boolean, description: Present and true only for the standard levels, which nobody in the hospital has confirmed. Every screen that shows a priority says so.}
+            sourceRef: {type: string, description: With standard only. The publication the standard levels come from.}
             labels:
               type: array
               items:

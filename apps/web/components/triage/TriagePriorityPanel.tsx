@@ -9,6 +9,7 @@ import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {StandardValuesNote} from "./StandardValuesNote";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {answerLostText} from "../../lib/clinical/server-message";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
@@ -38,6 +39,7 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
  const t=TEXT[lang];
  const [labels,setLabels]=useState<Label[]|null|undefined>(undefined);
  const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState<"loading"|"ready"|"failed">("loading"),[truncated,setTruncated]=useState(false),[unchecked,setUnchecked]=useState(0);
+ const [standard,setStandard]=useState(false);
  const [caseId,setCaseId]=useState(""),[priority,setPriority]=useState(""),[busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<""|"done"|"maker"|"refused"|"lost">("");
  const commands=useRef(new Map<string,string>());
@@ -52,7 +54,8 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
    if(!live)return;
    setLabelsFailed(r.status!==200&&![401,403,404].includes(r.status));
    if(r.status!==200)return;
-   const v=await r.json() as {active?:{labels?:Label[]}|null};
+   const v=await r.json() as {active?:{standard?:boolean;labels?:Label[]}|null};
+   if(live)setStandard(v.active?.standard===true);
    if(live)setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{if(live)setLabelsFailed(true);}
  })();return()=>{live=false;};},[may,labelsAsk]);
@@ -97,6 +100,7 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
   <StateMessage kind="unavailable" message={t.labelsUnread} action={<button type="button" className={styles.secondary} onClick={()=>setLabelsAsk(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/></section>:null;
  return <><form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
   <h2><ShieldCheck aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
+  <StandardValuesNote show={standard} lang={lang}/>
   {labels===null?<StateMessage kind="unavailable" message={t.noPolicy}/>:
    state==="loading"?<StateMessage kind="loading" message={t.loading}/>:
    state==="failed"?<StateMessage kind="error" message={t.failed} action={<button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>:

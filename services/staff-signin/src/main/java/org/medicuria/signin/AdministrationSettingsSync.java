@@ -17,6 +17,8 @@ final class AdministrationSettingsSync {
   private final Supplier<UUID> cell;
   private final StaffAdminController identity;
   private final CredentialStore store;
+  /** When the picks are looked at next; only the one background thread uses it. */
+  private long picksAt = System.nanoTime();
   AdministrationSettingsSync(Supplier<UUID> cell, StaffAdminController identity, CredentialStore store) { this.cell = cell; this.identity = identity; this.store = store; }
 
   /** One copy; true when the identity database had other values. */
@@ -96,6 +98,22 @@ final class AdministrationSettingsSync {
   }
 
   /**
+   * Decisions whose picked jobs nobody holds any more: one notice a day to the administrators, by the hospital's own day. Looked at every
+   * ten minutes; the identity database writes it once a day. Without picked_jobs_v1.sql nothing is told.
+   */
+  void tellEmptyPicks() throws Exception {
+    if (System.nanoTime() - picksAt < 0) return;
+    picksAt = System.nanoTime() + TimeUnit.MINUTES.toNanos(10);
+    UUID c = cell.get();
+    var day = java.time.LocalDate.now(java.time.ZoneId.of(store.timeZone(c)));
+    identity.inTx(c, db -> {
+      if ("true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.picked_job_notices(uuid,date)') IS NOT NULL)::text")))
+        StaffAdminController.one(db, "SELECT medicuria_identity.picked_job_notices(?,?)::text", c, day);
+      return "";
+    });
+  }
+
+  /**
    * Starts the copy on its own background thread. Without the identity database nothing is copied and a warning is logged; a failed copy is tried
    * again at the next turn.
    */
@@ -108,6 +126,8 @@ final class AdministrationSettingsSync {
       catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "emergency access length and access review not copied this time (" + e.getClass().getSimpleName() + ")"); }
       try { sync.renewEndedAccess(); }
       catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "ended access not renewed this time (" + e.getClass().getSimpleName() + ")"); }
+      try { sync.tellEmptyPicks(); }
+      catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "decisions without anybody not checked this time (" + e.getClass().getSimpleName() + ")"); }
     }, 0, 15, TimeUnit.SECONDS);
   }
 }

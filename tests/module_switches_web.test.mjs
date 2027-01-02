@@ -190,7 +190,7 @@ const pages=(dir="apps/web/app/workforce",path="/workforce")=>readdirSync(new UR
 const AREA_MODULES={"access-admin":"M33","activity-log":"M34",analytics:"M28",audit:"M34",billing:"M19","blood-bank":"M15",clinical:"shared",content:"M30",devices:"M36",emergency:"M03",fleet:"M39","former-records":"shared",
  gate:"M24","given-to-me":"M40","hospital-areas":"shared",hr:"M24",incidents:"M40",insurance:"M20",integrations:"M35",laboratory:"M11",maintenance:"M23",mortuary:"M27","my-profile":"shared",nutrition:"M26",offline:"M38",operations:"shared",
  patients:"M01",pharmacy:"M13",prescriptions:"M08","print-lists":"shared",printables:"shared",privacy:"M32",procurement:"M21",programmes:"PROGRAMMES",radiology:"M12",records:"M01",referrals:"M16",registers:"shared",reliability:"M40",revenue:"M19",
- scheduling:"M02",specialties:"M17","stock-requests":"M22",stores:"M22","support-clinics":"M17+M23+M26+M28",surgery:"M14",transport:"M25",wards:"M04+M10"};
+ scheduling:"M02",specialties:"M17","stand-in":"shared","stock-requests":"M22",stores:"M22","support-clinics":"M17+M23+M26+M28",surgery:"M14",transport:"M25",wards:"M04+M10"};
 const OWN={"/workforce/hr/accounts":"M33","/workforce/hr/accounts/sample":"M33","/workforce/prescriptions/medicines/sample":"M30","/workforce/prescriptions/medicines/record":"M30","/workforce/laboratory/stock-requests":"M11,M22","/workforce/analytics/director":"shared"};
 const said=path=>{const groups=modulesOfPage(path);return groups&&(groups.map(g=>g.join("+")).join(",")||"shared");};
 test("every staff page has a decided module",()=>{

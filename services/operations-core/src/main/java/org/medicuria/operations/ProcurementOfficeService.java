@@ -105,6 +105,10 @@ public final class ProcurementOfficeService {
     // V980 drawn forms: approval, rejection or cancellation of the order (latest first); the order row stays as recorded.
     + "(SELECT f.form_kind FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id AND f.subject_id=o.item_id"
     + " AND f.form_kind IN('ORDER_APPROVAL','ORDER_REJECTION','ORDER_CANCEL') ORDER BY f.recorded_at DESC LIMIT 1) AS \"decision\","
+    // Refused goods the supplier may still replace, also after the order was closed (V1953); 0 on an order that was refused or cancelled.
+    + "CASE WHEN i.status NOT IN('RECEIVED','MATCHED','CLOSED') OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id"
+    + " AND f.subject_id=o.item_id AND f.form_kind IN('ORDER_REJECTION','ORDER_CANCEL')) THEN 0 ELSE COALESCE((SELECT sum(medicuria_operations.m21_line_to_receive(l.cell_id,l.facility_id,l.item_id,l.line_no))"
+    + " FROM medicuria_operations.procurement_lines l WHERE l.cell_id=o.cell_id AND l.facility_id=o.facility_id AND l.item_id=o.item_id),0) END AS \"replacementLeft\","
     + ORDER_EXTRA
     + " FROM medicuria_operations.procurement_orders o JOIN medicuria_operations.items i"
     + "  ON i.cell_id=o.cell_id AND i.facility_id=o.facility_id AND i.id=o.item_id"
@@ -247,7 +251,7 @@ public final class ProcurementOfficeService {
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
     // Received value: from the match when there is one, else from the goods accepted so far at the order price; empty while nothing arrived.
-    + "o.amount_minor AS \"orderedMinor\",COALESCE(m.accepted_minor,(SELECT sum(rl.quantity_accepted::numeric*l.unit_price_minor)::bigint"
+    + "o.amount_minor AS \"orderedMinor\",COALESCE(m.accepted_minor,(SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)::numeric*l.unit_price_minor)::bigint"
     + " FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
     + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
     + " WHERE rl.cell_id=v.cell_id AND rl.facility_id=v.facility_id AND rl.item_id=v.item_id)) AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
@@ -279,7 +283,7 @@ public final class ProcurementOfficeService {
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_documents d WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.supplier_id=i.id AND d.valid_until<medicuria_operations.hospital_today()),0) AS \"expiredDocuments\","
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_supplier_contracts c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.supplier_id=i.id),0) AS contracts,"
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS orders,"
-    + "COALESCE((SELECT sum(o.amount_minor) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS \"spendMinor\","
+    + "COALESCE((SELECT sum(o.amount_minor) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id AND f.subject_id=o.item_id AND f.form_kind IN('ORDER_REJECTION','ORDER_CANCEL'))),0) AS \"spendMinor\","
     // V980 drawn forms: registration approval (PENDING until a second person approves) and a supplier change waiting confirmation.
     + "(SELECT f.state FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_REGISTRATION') AS \"approvalState\","
     + "EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=i.cell_id AND f.facility_id=i.facility_id AND f.subject_id=i.id AND f.form_kind='SUPPLIER_EDIT' AND f.state='PENDING') AS \"changePending\","
@@ -305,10 +309,10 @@ public final class ProcurementOfficeService {
  /** All framework contracts of the facility, joined to the supplier name. */
  public List<Map<String, Object>> contracts(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
-  return q(a, "SELECT c.contract_id::text AS \"contractId\",c.supplier_id::text AS \"supplierId\","
+  return store.scoped(a, () -> jdbc.queryForList("SELECT c.contract_id::text AS \"contractId\",c.supplier_id::text AS \"supplierId\","
     + "s.fields->>'title' AS \"supplierTitle\",c.contract_ref AS \"contractRef\",c.currency,"
     + "c.ceiling_minor AS \"ceilingMinor\",c.valid_from::text AS \"validFrom\",c.valid_until::text AS \"validUntil\","
-    + "CASE WHEN e.ended_on IS NOT NULL OR COALESCE(x.new_end,c.valid_until)<medicuria_operations.hospital_today() THEN 'ENDED' WHEN COALESCE(x.new_end,c.valid_until)<=medicuria_operations.hospital_today()+30 THEN 'ENDING_SOON' ELSE 'RUNNING' END AS state,"
+    + "CASE WHEN e.ended_on IS NOT NULL OR COALESCE(x.new_end,c.valid_until)<medicuria_operations.hospital_today() THEN 'ENDED' WHEN COALESCE(x.new_end,c.valid_until)<=medicuria_operations.hospital_today()+?::int THEN 'ENDING_SOON' ELSE 'RUNNING' END AS state,"
     // V980 drawn forms: an extension moves the end date forward, an end closes the contract; the signed row stays as recorded.
     + "COALESCE(e.ended_on,x.new_end,c.valid_until)::text AS \"effectiveUntil\",e.ended_on IS NOT NULL AS ended"
     + " FROM medicuria_operations.procurement_supplier_contracts c"
@@ -318,7 +322,7 @@ public final class ProcurementOfficeService {
     + "  AND f.subject_id=c.contract_id AND f.form_kind='CONTRACT_END') e ON true"
     + " LEFT JOIN medicuria_operations.items s"
     + "  ON s.cell_id=c.cell_id AND s.facility_id=c.facility_id AND s.id=c.supplier_id"
-    + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.valid_until,c.contract_ref LIMIT ?", a.cell(), a.facility(), limit);
+    + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.valid_until,c.contract_ref LIMIT ?", (int) FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "contract_ending_soon_days"), a.cell(), a.facility(), limit));
  }
  /** Returns to suppliers across orders. A credit note is expected; none is claimed (finance not connected). */
  public List<Map<String, Object>> supplierReturns(OperationWorkflow.Actor a, int limit) {
@@ -338,9 +342,12 @@ public final class ProcurementOfficeService {
   * valid today; "ending soon" when the latest valid contract ends within the M21 setting contract_ending_soon_days (bound first).
   */
  static final String CONTRACT_STATE =
-  "(SELECT CASE WHEN max(c.valid_until) IS NULL THEN 'NO_CONTRACT' WHEN max(c.valid_until)<=medicuria_operations.hospital_today()+?::int THEN 'ENDING_SOON' ELSE 'UNDER_CONTRACT' END"
-  + " FROM medicuria_operations.procurement_supplier_contracts c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.supplier_id=i.id"
-  + " AND c.valid_from<=medicuria_operations.hospital_today() AND c.valid_until>=medicuria_operations.hospital_today()) AS \"contractState\",";
+  "(SELECT CASE WHEN max(c.until) IS NULL THEN 'NO_CONTRACT' WHEN max(c.until)<=medicuria_operations.hospital_today()+?::int THEN 'ENDING_SOON' ELSE 'UNDER_CONTRACT' END"
+  // The end as it stands now: an extension moves it, and a contract that was ended does not count from that day on.
+  + " FROM (SELECT c.cell_id,c.facility_id,c.supplier_id,c.valid_from,LEAST(COALESCE((SELECT max((f.fields->>'newEnd')::date) FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=c.cell_id AND f.facility_id=c.facility_id AND f.subject_id=c.contract_id AND f.form_kind='CONTRACT_EXTEND'),c.valid_until),"
+  + "(SELECT min(f.recorded_at)::date-1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=c.cell_id AND f.facility_id=c.facility_id AND f.subject_id=c.contract_id AND f.form_kind='CONTRACT_END')) AS until"
+  + "  FROM medicuria_operations.procurement_supplier_contracts c) c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.supplier_id=i.id"
+  + " AND c.valid_from<=medicuria_operations.hospital_today() AND c.until>=medicuria_operations.hospital_today()) AS \"contractState\",";
  /** Per-supplier statement figures from recorded orders, invoices, receipts and returns. */
  public List<Map<String, Object>> supplierStatements(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
@@ -349,7 +356,7 @@ public final class ProcurementOfficeService {
   return jdbc.queryForList("SELECT i.id::text AS \"supplierId\",i.fields->>'title' AS title,i.status,"
     + CONTRACT_STATE
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS orders,"
-    + "COALESCE((SELECT sum(o.amount_minor) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS \"orderedMinor\","
+    + "COALESCE((SELECT sum(o.amount_minor) FROM medicuria_operations.procurement_orders o WHERE o.cell_id=i.cell_id AND o.facility_id=i.facility_id AND o.supplier_ref=i.id::text AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id AND f.subject_id=o.item_id AND f.form_kind IN('ORDER_REJECTION','ORDER_CANCEL'))),0) AS \"orderedMinor\","
     + "COALESCE((SELECT sum(v.amount_minor) FROM medicuria_operations.procurement_invoices v JOIN medicuria_operations.procurement_orders o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id WHERE v.cell_id=i.cell_id AND v.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS \"invoicedMinor\","
     + "COALESCE((SELECT count(*) FROM medicuria_operations.procurement_returns r JOIN medicuria_operations.procurement_orders o ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id WHERE r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND o.supplier_ref=i.id::text),0) AS returns,"
     + "min(o.currency) AS currency"
@@ -366,7 +373,7 @@ public final class ProcurementOfficeService {
    long tol = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "match_tolerance_percent");
    var rows = jdbc.queryForList("SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.status,"
      + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",o.amount_minor AS \"orderedMinor\","
-     + "COALESCE((SELECT sum(rl.quantity_accepted*l.unit_price_minor) FROM medicuria_operations.procurement_receipt_lines rl"
+     + "COALESCE((SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)*l.unit_price_minor) FROM medicuria_operations.procurement_receipt_lines rl"
      + " JOIN medicuria_operations.procurement_lines l ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
      + " WHERE rl.cell_id=i.cell_id AND rl.facility_id=i.facility_id AND rl.item_id=i.id),0) AS \"acceptedMinor\","
      + "v.amount_minor AS \"invoiceMinor\",v.currency,"
@@ -402,7 +409,7 @@ public final class ProcurementOfficeService {
     + "t.spent AS \"spentMinor\",t.waiting AS \"onOrderMinor\" FROM medicuria_operations.procurement_budgets u LEFT JOIN LATERAL ("
     + "SELECT sum(x.spent)::bigint AS spent,sum(CASE WHEN x.released THEN 0 ELSE GREATEST(x.amount-COALESCE(x.spent,0),0) END)::bigint AS waiting FROM ("
     + "SELECT c.amount_minor AS amount,EXISTS(SELECT 1 FROM medicuria_operations.procurement_budget_releases z WHERE z.cell_id=c.cell_id AND z.facility_id=c.facility_id AND z.item_id=c.item_id) AS released,"
-    + "(SELECT sum(rl.quantity_accepted::numeric*l.unit_price_minor) FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
+    + "(SELECT sum(medicuria_operations.m21_receipt_line_accepted(rl.cell_id,rl.facility_id,rl.receipt_id,rl.line_no,rl.quantity_accepted)::numeric*l.unit_price_minor) FROM medicuria_operations.procurement_receipt_lines rl JOIN medicuria_operations.procurement_lines l"
     + " ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
     + " WHERE rl.cell_id=c.cell_id AND rl.facility_id=c.facility_id AND rl.item_id=c.item_id AND rl.quantity_accepted>0) AS spent"
     + " FROM medicuria_operations.procurement_budget_commitments c WHERE c.cell_id=u.cell_id AND c.facility_id=u.facility_id AND c.cost_centre=u.cost_centre AND c.currency=u.currency) x) t ON true"
@@ -418,11 +425,15 @@ public final class ProcurementOfficeService {
   String currency = r.currency() == null ? "" : r.currency().trim().toUpperCase(Locale.ROOT);
   if (!currency.matches("[A-Z]{3}")) throw new WorkflowViolation("invalid_budget");
   return store.scoped(a, () -> {
-   var prev = jdbc.queryForList("SELECT cost_centre FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND facility_id=?"
+   var prev = jdbc.queryForList("SELECT limit_minor FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND facility_id=?"
      + " AND cost_centre=? AND currency=?", a.cell(), a.facility(), centre, currency);
-   if (prev.isEmpty())
+   // The limit of a budget is never changed: another amount is refused, not silently answered with the old one.
+   if (!prev.isEmpty() && StockOfficeService.num(prev.getFirst().get("limit_minor")) != r.limitMinor()) throw new WorkflowViolation("budget_already_set");
+   if (prev.isEmpty()) {
     jdbc.update("INSERT INTO medicuria_operations.procurement_budgets (cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor)"
       + " VALUES (?,?,?,?,?,0)", a.cell(), a.facility(), centre, currency, r.limitMinor());
+    registerAudit(a, "BUDGET_PROVISIONED", r.commandId(), "budget|" + centre + "|" + currency + "|" + r.limitMinor());
+   }
    return jdbc.queryForMap("SELECT cost_centre AS \"costCentre\",currency,limit_minor AS \"limitMinor\","
      + "committed_minor AS \"committedMinor\",released_minor AS \"releasedMinor\",(limit_minor-committed_minor+released_minor) AS \"remainingMinor\""
      + " FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=?",
@@ -529,6 +540,11 @@ public final class ProcurementOfficeService {
    Long paid = jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.procurement_supplier_payments"
      + " WHERE cell_id=? AND facility_id=? AND invoice_ref=?", Long.class, a.cell(), a.facility(), invoice);
    if (!reversal && (paid == null ? 0 : paid) + r.amountMinor() > amount) throw new WorkflowViolation("supplier_payment_exceeds_balance");
+   // Goods refused after the invoice was matched are not paid until their replacement is accepted (V1953).
+   if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 1) {
+    Long most = jdbc.queryForObject("SELECT medicuria_operations.m21_payment_limit(?,?,?)", Long.class, a.cell(), a.facility(), v.get("item_id"));
+    if (most != null && (paid == null ? 0 : paid) + r.amountMinor() > most) throw new WorkflowViolation("supplier_payment_goods_refused");
+   }
    if (!jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_supplier_payments WHERE cell_id=? AND facility_id=? AND payment_ref=?",
      a.cell(), a.facility(), pref).isEmpty()) throw new WorkflowViolation("supplier_payment_ref_taken");
    UUID id = UUID.randomUUID();
@@ -700,8 +716,11 @@ public final class ProcurementOfficeService {
   return store.scoped(a, () -> {
    var rows = jdbc.queryForList("SELECT state FROM medicuria_operations.procurement_supplier_categories WHERE category_id=? FOR UPDATE", id);
    if (rows.size() != 1) throw new WorkflowViolation("not_found");
-   jdbc.update("UPDATE medicuria_operations.procurement_supplier_categories SET state=? WHERE category_id=?",
-     retire ? "RETIRED" : "ACTIVE", id);
+   String to = retire ? "RETIRED" : "ACTIVE";
+   if (!to.equals(rows.getFirst().get("state"))) {
+    jdbc.update("UPDATE medicuria_operations.procurement_supplier_categories SET state=? WHERE category_id=?", to, id);
+    registerAudit(a, retire ? "SUPPLIER_CATEGORY_RETIRED" : "SUPPLIER_CATEGORY_RESTORED", commandId, "supplier-category|" + id + "|" + to);
+   }
    return supplierCategoryView(id);
   });
  }

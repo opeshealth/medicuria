@@ -1,5 +1,5 @@
 const {test}=require('node:test');const a=require('node:assert/strict');
-const {ClinicalApiClient,patientHttpPorts,PatientSwitchCoordinator}=require('../dist');
+const {ClinicalApiClient,patientHttpPorts,PatientSwitchCoordinator}=require('./from-source.cjs');
 const id='123e4567-e89b-42d3-a456-426614174000';
 test('P02-B0015 patient switch clears sensitive data and checks actual server response',async()=>{
  const events=[];

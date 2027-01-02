@@ -79,6 +79,29 @@ async function syncJobHolders(feedClient,writerClient,cell,fac){
   return Number((await writerClient.query("SELECT medicuria_operations.apply_staff_job_holders($1,$2,$3::jsonb) AS changed",[cell,fac,JSON.stringify(rows)])).rows[0]?.changed??0);
  });
 }
+/**
+ * Which jobs the hospital picked for each decision of operations (facility_settings, V1940 and V1941) -> medicuria_identity.picked_jobs, so that the
+ * page that ends a job can say what is left without anybody, and the administrators are told. The setting stays in operations. Its own
+ * transactions, as above.
+ */
+async function syncPickedJobs(feedClient,writerClient,cell,fac){
+ // Inside a transaction: the login itself has no right to look into the schema.
+ const known=await inTx(feedClient,"medicuria_identity_grant_feed_reader",()=>feedClient.query("SELECT to_regprocedure('medicuria_identity.note_picked_jobs(uuid,uuid,text,jsonb)') IS NOT NULL AS known"));
+ if(known.rows[0]?.known!==true)return;
+ const rows=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
+  await guc(writerClient,"medicuria.cell",cell);
+  await guc(writerClient,"medicuria.facility",fac);
+  return (await writerClient.query("SELECT setting_key,value #>> '{}' AS jobs FROM medicuria_operations.facility_settings WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows;
+ });
+ // As decision_job_words (V1940): a text that lost its form counts as the shipped one, by right.
+ const words=v=>/^(BY_RIGHT|JOB_[A-Z_]{2,44})(,(BY_RIGHT|JOB_[A-Z_]{2,44}))*$/.test(v??"")?v.split(","):["BY_RIGHT"];
+ const picks=Object.fromEntries(rows.map(r=>[r.setting_key,words(r.jobs)]));
+ await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
+  await guc(feedClient,"medicuria.cell",cell);
+  await guc(feedClient,"medicuria.facility",fac);
+  await feedClient.query("SELECT medicuria_identity.note_picked_jobs($1,$2,'OPERATIONS',$3::jsonb)",[cell,fac,JSON.stringify(picks)]);
+ });
+}
 const NOT_INSTALLED=["42P01","42501","42883"]; // no such table, not allowed yet, no such function
 export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},onJobHolders=()=>{},deactivateUnfed=false,keepSourceRef=null,now=Date.now}){
  if(!feedClient||!writerClient||feedClient===writerClient)throw new Error("distinct_feed_and_writer_clients_required");
@@ -135,6 +158,8 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalCl
   for(const fac of byFac.keys()){
    try{onJobHolders(fac,{changed:await syncJobHolders(feedClient,writerClient,cell,fac)});}
    catch(e){if(NOT_INSTALLED.includes(e?.code))onJobHolders(fac,{skipped:e.code});else failures.add("job_holders_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
+   try{await syncPickedJobs(feedClient,writerClient,cell,fac);}
+   catch(e){if(!NOT_INSTALLED.includes(e?.code))failures.add("picked_jobs_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
  }
  if(failures.size)throw new Error([...failures].sort().join(","));

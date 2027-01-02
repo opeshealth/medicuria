@@ -57,6 +57,13 @@ test("blood group: only verified groupings of this patient count; disagreement i
  assert.equal(bloodGroupOf("nope",P),null);
 });
 
+test("the patient card colours a priority by the rule of the doctor's queue: resuscitation and emergent are red, the third level is not",()=>{
+ const card=read("components/consultation/PatientSummaryCard.tsx");
+ assert.match(card,/data-tone=\{queueAcuity\(\{emergency:v\.emergency,priorityCode:v\.priorityCode/);
+ const v=visitFromQueue({entries:[{patientId:P,encounterId:E,priorityCode:"P1",priorityLabelEn:"Resuscitation"}]},{patientId:P,encounterId:E});
+ assert.equal(v?.priorityCode,"P1");
+});
+
 test("visit facts come from the patient's own queue entry and never from another patient's",()=>{
  const body={entries:[
   {entryId:"a",patientId:E,encounterId:E,pointNameEn:"Room 2"},

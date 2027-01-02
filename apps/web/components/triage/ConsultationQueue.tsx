@@ -34,6 +34,7 @@ import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {screenRoute} from "../../lib/dashboards/triage.mjs";
 import {FinishConsultationDialog} from "../encounters/OwnConsultations";
 import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {StandardValuesNote} from "./StandardValuesNote";
 import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import q from "./ConsultationQueue.module.css";
 
@@ -56,7 +57,7 @@ type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseI
  pausedAt?:string|null;returnOf?:string|null;returnTo?:string|null;returnedAt?:string|null};
 /** A row as shown: `gone` marks a patient who left the queue while the list was held in place. */
 type Row=Entry&{gone?:boolean};
-type Data={entries:Entry[];assignedPoints:number;hidden:number;/** Those of hidden whose consent check gave no answer; absent from an older service. */consentUnanswered?:number;truncated:boolean};
+type Data={entries:Entry[];assignedPoints:number;hidden:number;/** Those of hidden whose consent check gave no answer; absent from an older service. */consentUnanswered?:number;truncated:boolean;/** The priorities shown are the standard levels, which nobody in the hospital has confirmed yet; absent from an older service. */standardPriorities?:boolean};
 /** The drawing's five stage tabs. The queue API fills "Waiting" and "In consultation"; "Awaiting investigations", "Results ready" and
  * "Completed" need data the queue does not send yet: their tabs are drawn, carry no count, and say "Not available yet" (never an empty list). */
 type QueueStage="waiting"|"in_consultation"|"investigations"|"results"|"completed";
@@ -540,6 +541,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
       data.hidden===0&&<StateMessage kind="empty" message={t.empty}/>)}
     {readStage&&entries.length>0&&shown.rows.length===0&&!change&&<StateMessage kind="empty" message={t.stageEmpty}/>}
     {readStage&&outside>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{outside===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(outside))}</p>}
+    {readStage&&<StandardValuesNote show={data.standardPriorities===true&&entries.length>0} lang={lang}/>}
     {readStage&&<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>void load()}/>}
     {readStage&&data.truncated&&<p className={q.hint} role="note">{t.truncated}</p>}
     {/* Enter held down does not press the next button that takes the focus. */}

@@ -65,6 +65,15 @@ test("approval needs a second administrator who is not the person; it gives exac
  assert.equal(effective(nurse,"medication:administer"),"t");assert.equal(effective(nurse,"lab:verify"),"f");
  assert.match(run(scope()+decide(a1,false),{fail:true}),/INVALID_TRANSITION/);
 });
+test("another hospital sees neither the job nor what it gives",()=>{
+ const other=randomUUID(),elsewhere=`SET ROLE medicuria_identity_admin_runtime;SELECT set_config('medicuria.cell','${other}',false),set_config('medicuria.facility','${fac}',false);\n`;
+ for(const tab of ["staff_assignments","workforce_grants","role_profiles"]){
+  const rows=where=>last(run(where+`SELECT count(*) FROM medicuria_identity.${tab};`));
+  assert.notEqual(rows(scope()),"0",tab+" has rows here");
+  assert.equal(rows(elsewhere),"0",tab+" in another cell");
+  if(tab!=="workforce_grants")assert.equal(rows(scope(otherFac)),"0",tab+" in another facility of the cell");
+ }
+});
 test("a second job adds its permissions; a refused combination cannot be proposed",()=>{
  run(scope()+propose(a2,nurse,"DOCTOR"));run(scope()+decide(a2));
  assert.equal(effective(nurse,"note.write"),"t");assert.equal(effective(nurse,"medication:administer"),"t");

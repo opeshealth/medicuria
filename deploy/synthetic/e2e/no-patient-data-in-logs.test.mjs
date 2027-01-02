@@ -58,3 +58,35 @@ test("the access check alters the hospital and accepts only the expected refusal
   assert.equal(altered[2], "signature");
   assert.deepEqual([403, 200, 400, 503].map((s) => verdict(s, 403)), ["ok", "FAILED", "NOT PROVEN", "NOT PROVEN"]);
 });
+
+test("the clinical service and the backup service log a failure by its class and SQLSTATE only", () => {
+  const sources = (base) => readdirSync(new URL(base, root), { recursive: true }).map((f) => String(f).replaceAll("\\", "/")).filter((f) => f.endsWith(".java")).map((f) => [f, text(base + f)]);
+  const silent = [];
+  let logged = 0;
+  for (const [file, source] of sources("services/clinical-core/src/main/java/")) for (const line of source.split("\n")) {
+    const answer = /catch ?\([^)]*(?:Exception|AdmissionUnavailable) (\w+)\) ?\{(.*\b503\b.*)$/.exec(line);
+    if (!answer || file.endsWith("persistence/RestrictedRecords.java") || file.endsWith("testdeployment/SyntheticRoster.java")) continue; // neither answers a request
+    if (answer[2].includes(`FailureLog.logFailure(${answer[1]});`)) logged++; else silent.push(`${file}: ${line.trim()}`);
+  }
+  assert.deepEqual(silent, []);
+  assert.ok(logged >= 60, `only ${logged} handlers found`);
+  const helper = text("services/clinical-core/src/main/java/org/medicuria/http/FailureLog.java");
+  assert.ok(!helper.includes("getMessage") && !/log\([^;]*,e\)/.test(helper), "the helper logs a message");
+  assert.ok(!/cleanly",e\)/.test(text("services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxRunner.java")), "stopAll logs a failure whole");
+  for (const [file, source] of sources("services/reliability-core/src/main/java/")) for (const line of source.split("\n"))
+    assert.ok(!/\.(?:warn|error)\(.*(?:getMessage\(\)|getCause\(\)|,e\))/.test(line), file + ": " + line.trim());
+});
+
+test("every database address of the services asks for no row values in an error", () => {
+  const files = ["compose.yaml", "compose.e2e.yaml", "compose.live.yaml", "compose.ha.yaml", "compose.staff-signin.yaml", "compose.identity.yaml"].map((f) => "deploy/synthetic/" + f)
+    .concat(readdirSync(new URL("deploy/synthetic/init/", root)).filter((f) => f.endsWith(".sh")).map((f) => "deploy/synthetic/init/" + f), "deploy/production/chart/medicuria/templates/_helpers.tpl");
+  let addresses = 0;
+  for (const file of files) for (const line of text(file).split("\n")) {
+    if (/^\s*#/.test(line) || line.includes("sed -n")) continue; // a comment, or a script that reads the backup list
+    for (const [address] of line.matchAll(/jdbc:postgresql:\/\/(?:\{\{.*?\}\}|[^\s"'])*/g)) { addresses++; assert.match(address, /[?&]logServerErrorDetail=false$/, `${file}: ${address}`); }
+  }
+  assert.ok(addresses >= 37, `only ${addresses} addresses found`);
+  // Two addresses are made in the code: backups (the list of targets is also read by scripts) and the nutrition delivery.
+  for (const file of ["reliability-core/src/main/java/org/medicuria/reliability/BackupConfig.java", "clinical-core/src/main/java/org/medicuria/events/nutrition/NutritionDeliveryMain.java"])
+    assert.match(text("services/" + file), /setProperty\("logServerErrorDetail","false"\)/, file);
+});

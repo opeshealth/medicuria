@@ -79,7 +79,7 @@ class ReliabilityBackupChart(unittest.TestCase):
         targets = yaml.safe_load(one(docs, "ConfigMap", "rel-reliability-backup-targets")["data"]["targets.yml"])["medicuria"]["reliability"]["backup"]["targets"]
         self.assertEqual(["reliability", "clinical"], [t["name"] for t in targets])
         for t in targets:
-            self.assertTrue(t["jdbc-url"].endswith("?sslmode=verify-full&sslrootcert=/run/medicuria/trust/db-ca.pem"), t)
+            self.assertTrue(t["jdbc-url"].endswith("?sslmode=verify-full&sslrootcert=/run/medicuria/trust/db-ca.pem&logServerErrorDetail=false"), t)
             self.assertNotEqual(t["jdbc-url"], t["restore-jdbc-url"])
             self.assertEqual(("render_backup_reader", "backup-reader-password", "render_backup_restore", "backup-restore-password"),
                              (t["reader-user"], t["reader-secret-ref"], t["restore-user"], t["restore-secret-ref"]))

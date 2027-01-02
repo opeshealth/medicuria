@@ -1,9 +1,9 @@
 /**
  * Triage lists and audit pages of one patient: only cases that were asked for, in order, and nothing left after a change of patient.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');const a=require('node:assert/strict');
-const {TriageBoundedWorklist,TriageAuditReview,TriagePriorityDesk,TriageArrivalEvidenceDesk,TriageTransportError}=require('../dist');
+const {TriageBoundedWorklist,TriageAuditReview,TriagePriorityDesk,TriageArrivalEvidenceDesk,TriageTransportError}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const patient=U(1),caseId=U(2);
 const row=id=>({caseId:id,stage:'ARRIVED',revision:1,station:null,assignee:null,arrivedAt:'2026-10-31T00:00:00Z',paused:false,safetyHold:false,manualEscalation:false});

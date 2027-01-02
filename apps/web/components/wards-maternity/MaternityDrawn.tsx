@@ -99,7 +99,7 @@ const T={
 } as const;
 
 type WardRow={wardId:string;ward:string;name?:string;specialty?:string;wardNumber?:string;floor?:string;wing?:string;roundingHours?:number|null};
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null;waitsForCleaning?:boolean};
 type MatWard={ward:WardRow;beds:BedRow[]};
 type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
 /** The reads under one open record. A failed one is said on its card: an empty list would read as "nothing was done". */
@@ -210,8 +210,10 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(labourNow.current===labour)setReadings(r.data.items??[]);else return;
   mark(undefined,"readings");
  },[mark]);
+ // The beds too: one taken meanwhile is no longer offered. A timed read without an answer keeps the beds already shown.
+ const bedsAgain=useRef<()=>Promise<void>|null>(()=>null);
  // The labour ward and the births change under many hands: read again on the common beat, never under an open form.
- useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null]);},mayMat);
+ useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null,labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null,bedsAgain.current()]);},mayMat);
 
  const loadAnc=useCallback(async()=>{
   if(!mayRead("specialty")){setAncPhase("denied");return;}
@@ -220,15 +222,17 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   if(r.ok){setEpisodes(Array.isArray(r.data)?r.data:[]);setAncPhase("ready");return;}
   setAncPhase(r.status===401?stayOpen("ready","unauth"):r.status===403?"denied":r.status===503&&r.error==="module_not_authorized"?"dark":"unavailable");
  },[]);
- const loadBeds=useCallback(async(lang:"en"|"fr")=>{
-  setBedsFailed(false);setBedsDenied(false);
+ const loadBeds=useCallback(async(lang:"en"|"fr",quiet=false)=>{
+  if(!quiet){setBedsFailed(false);setBedsDenied(false);}
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
-  if(!occ.ok){setBedsFailed(true);setBedsDenied(occ.status===403);setMatWards([]);return;}
+  if(!occ.ok){if(quiet&&occ.status!==401&&occ.status!==403)return;setBedsFailed(true);setBedsDenied(occ.status===403);setMatWards([]);return;}
   const mats=(occ.data.wards??[]).filter(w=>resolveWardInfo(w,lang).specialty==="MATERNITY");
   const boards=await readBoards(mats.map(w=>w.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
-  if(boards.some(b=>b===null))setBedsFailed(true);
+  if(quiet&&boards.some(b=>b===null))return;
+  setBedsFailed(boards.some(b=>b===null));setBedsDenied(false);
   setMatWards(mats.map((w,i)=>({ward:w,beds:boards[i]??[]})));
  },[]);
+ bedsAgain.current=()=>loadBeds(locale,true);
  useEffect(()=>{void loadAnc();},[loadAnc]);
  useEffect(()=>{void loadBeds(locale);},[loadBeds,locale]);
  useEffect(()=>{void loadMat(locale);},[loadMat,locale]);
@@ -324,7 +328,7 @@ const w=(s:string)=>w14(locale,s);
   const localDate=(iso:string)=>facilityDayOf(iso)??"",localTime=(iso:string)=>facilityClock(iso);
   const instantOf=(day:string,clock:string)=>facilityInstant(day,clock)??new Date(day+"T"+clock).toISOString();
   /** The beds a woman in labour can be given on this page: in service, free and clean, or already held by a woman of the pregnancy list. */
-  const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):(b.meta?.evs??"CLEAN")==="CLEAN"))
+  const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):!(b.waitsForCleaning??((b.meta?.evs??"CLEAN")!=="CLEAN"))))
    .map(b=>({key:b.bedId,wardId:m.ward.wardId,label:(((matWards??[]).length>1?(m.ward.ward+" "):"")+b.bed).slice(0,40),patientId:b.patientId})));
   const sel=(name:string,label:string,opts:[string,string][]):FieldSpec=>({name,label,type:"select",required:true,options:opts,
    // The row that was pressed, else the only possible answer, is chosen already; the list stays to change it.
@@ -646,7 +650,7 @@ const w=(s:string)=>w14(locale,s);
        return <div key={m.ward.wardId}><h3>{info.Icon&&<info.Icon aria-hidden="true"/>}{m.ward.name||m.ward.ward}</h3>
         {m.beds.length===0?<Empty>{t.noBeds}</Empty>:<div className="tiles">{m.beds.map(b=>{const occ=!!b.assignmentId;
          return <div key={b.bedId} className={cx("tile",b.status==="OUT_OF_SERVICE"&&"od")} data-kind={occ?"occupied":"free"}><BedDouble aria-hidden="true"/><b>{t.bed} {b.bed}</b>
-          <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
+          <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):b.waitsForCleaning?why("Free, still to clean","Libre, à nettoyer"):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
           {occ&&<small>{bedWho(b.patientId)}</small>}</div>;})}</div>}</div>;})}</>}
     </Card>
    </>}

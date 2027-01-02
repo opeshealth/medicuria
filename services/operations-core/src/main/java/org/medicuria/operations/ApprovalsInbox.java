@@ -46,7 +46,7 @@ public final class ApprovalsInbox {
   if(a.permissions().contains("gov:read"))store.scoped(a,()->{addQuestions(a,items);return Boolean.TRUE;});
   items.sort(Comparator.comparing(m->String.valueOf(m.getOrDefault("since",""))));
   Map<String,Object> out=new LinkedHashMap<>();
-  out.put("items",items);out.put("count",items.size());out.put("unavailable",unavailable);
+  out.put("items",items);out.put("count",items.size());out.put("unavailable",unavailable);out.put("viewer",a.actor().toString());
   return out;
  }
 

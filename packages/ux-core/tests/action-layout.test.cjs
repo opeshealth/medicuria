@@ -1,4 +1,4 @@
-const {test}=require('node:test');const assert=require('node:assert/strict');const {planActions}=require('../dist');
+const {test}=require('node:test');const assert=require('node:assert/strict');const {planActions}=require('./from-source.cjs');
 const actions=[{id:'patient-safety',label:'Check severe allergy',priority:'critical'},{id:'save',label:'Save for subsequent verification',priority:'primary'},{id:'print',label:'Print summary',priority:'secondary'}];
 test('all tested mobile widths keep critical actions without squeeze',()=>{
  for(const width of [320,360,390,412,768,1024,1440,1920]){

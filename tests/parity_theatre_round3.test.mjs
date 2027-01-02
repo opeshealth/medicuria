@@ -37,7 +37,7 @@ test("drawn words are used on the case page and the CSSD forms",()=>{
  const cssd=read("apps/web/components/surgery-and-theatre/TheatreCssd.tsx");
  for(const w of ["End of cycle","Temperature reached (°C)","Pieces counted while packing"])assert.ok(cssd.includes('w("'+w+'")'),w);
  assert.match(read("apps/web/components/surgery-and-theatre/TheatreRegisters.tsx"),/useCssdPaged<\{items:CssdCycle\[\]\}>\("cssd\/cycles"\)/);
- assert.match(route,/p==="M14\/cssd\/cycles",keys:\["state","offset"\]/);
+ assert.match(route,/p==="M14\/cssd\/cycles"\|\|p==="M14\/cssd\/sets",keys:\["state","offset"\]/);
 });
 
 test("drawn settings rows, team roles, consent confirmation and the split sterility code are real",()=>{

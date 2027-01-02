@@ -37,6 +37,7 @@ import {newPerson} from "../../lib/ui/forget-on-new-person";
 import {forgetSearchWords,searchAddress} from "../../lib/app-shell/search-words.ts";
 import {ViewerAccess,setViewerAccess} from "../../lib/app-shell/viewer-access";
 import {useMyDepartmentLink} from "./my-department-link";
+import {useStandInLink} from "./stand-in-link";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
@@ -476,6 +477,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // "My department" belongs to the person, not to the job: it closes the menu of whoever heads or assists a department, and nobody else sees it.
  const myDepartment=useMyDepartmentLink(state.signedIn?state.staffId??null:null,lang,linkActive);
  if(myDepartment)drawnSections.push({key:"my-department",label:"",gap:6,items:[{...myDepartment,count:false,queue:false,gap:undefined}]});
+ // "For the director" too: whoever stands in today sees it, in any job.
+ const standIn=useStandInLink(state.signedIn?state.staffId??null:null,lang,pathname,linkActive);
+ if(standIn)drawnSections.push({key:"stand-in",label:"",gap:6,items:[{...standIn,count:false,queue:false,gap:undefined}]});
  // The director and the administrators have a Notifications page of their own in the menu: the bell's "See all notifications" opens that same page.
  const noticesHref=director||isAdministrator(designed)?drawnSections.flatMap(section=>section.items).find(item=>item.key==="Notifications")?.href:undefined;
  // Items drawn below Help, shown by the same rule (hidden when this session may open none of their pages).

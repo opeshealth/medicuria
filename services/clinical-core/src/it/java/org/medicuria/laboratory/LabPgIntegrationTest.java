@@ -1919,6 +1919,31 @@ final class LabPgIntegrationTest {
   assertEquals("NO_REFUSAL", refusal(() -> new LabSendoutService(fx.kernel(doctor)).review(doctor, UUID.randomUUID(), sent, true, null, Instant.now())));
   assertEquals(DOCTOR, scalar("SELECT validator_job FROM lab_sendout_events WHERE sendout_id=? AND event_kind='REVIEWED'", sent));
  }
+ /** V1695: who typed the outside answer does not attach it, unless the hospital lets one person validate their own results. */
+ @Test void anOutsideResultIsAttachedByAnotherPerson() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var ma = fx.ctx(maker);
+  var ca = fx.ctx(checker);
+  UUID lab = new LabSendoutService(fx.kernel(ma)).proposeLab(ma, UUID.randomUUID(), "Synthetic outside laboratory", "Synthetic tests", null, Instant.now()).id();
+  new LabSendoutService(fx.kernel(ca)).approveLab(ca, UUID.randomUUID(), lab, Instant.now());
+  var ta = fx.ctx(tech);
+  var bench = new LabSendoutService(fx.kernel(ta));
+  List<UUID> out = new ArrayList<>();
+  for (int i = 0; i < 2; i++) {
+   UUID sent = bench.create(ta, UUID.randomUUID(), fx.receivedSpecimen(clinician, tech, "SYN-T1").order(), "SYN-T1", lab, "NOT_DONE_ON_SITE", java.time.LocalDate.now().plusDays(3).toString(), null, Instant.now()).id();
+   bench.dispatch(ta, UUID.randomUUID(), sent, "Synthetic courier", "ROOM", 1, Instant.now());
+   bench.recordResult(ta, UUID.randomUUID(), sent, "5.0 SYN-U", "SYN-REPORT-" + i, Instant.now());
+   out.add(sent);
+  }
+  assertEquals("separation_of_duties", refusal(() -> bench.review(ta, UUID.randomUUID(), out.get(0), true, null, Instant.now())));
+  assertTrue(attempt(ta, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,report_matches,performed_by,performed_at) SELECT tenant_id,facility_id,gen_random_uuid(),gen_random_uuid(),sendout_id,'REVIEWED',true,performed_by,now() "
+   + "FROM lab_sendout_events WHERE sendout_id=? AND event_kind='RESULT_RECEIVED'", out.get(0)).startsWith("23514"));
+  var va = fx.ctx(verifier);
+  assertEquals("NO_REFUSAL", refusal(() -> new LabSendoutService(fx.kernel(va)).review(va, UUID.randomUUID(), out.get(0), true, null, Instant.now())));
+  // An answer sent back may be sent back by the person who typed it.
+  assertEquals("NO_REFUSAL", refusal(() -> bench.returnAnswer(ta, UUID.randomUUID(), out.get(1), "Synthetic other patient", Instant.now())));
+ }
  /** The setting lab.qcStopOnFail lifts the stop of the failed control only: an analyser also reported unusable stays refused. */
  @Test void withTheControlStopOffAnAnalyserReportedUnusableIsStillRefused() throws Exception {
   ready();
@@ -1975,6 +2000,44 @@ final class LabPgIntegrationTest {
   assertEquals("ONLINE|false", machine(machine));
   qc.record(ta, UUID.randomUUID(), level("L3", "FAILED"), Instant.now());
   assertEquals("OUT_OF_SERVICE|true", machine(machine), "a level that is run again counts again");
+ }
+ /** V1693: published limits are offered for the hospital's own tests, raise nothing until approved, and never touch a line the hospital filled itself. */
+ @Test void standardCriticalLimitsWaitForAPerson() throws Exception {
+  ready();
+  var boss = fx.ctx(maker);
+  for (String test : List.of("SYN-K", "SYN-NA")) fx.configure(maker, checker, "TEST", new LabConfigService.Proposal(test, null, null, null, "Synthetic " + test, "urn:synthetic:terminology", test, "SERUM", null, null, null, null, "SYNTHETIC-SOURCE-0001", List.of(test.substring(4))));
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", interval("SYN-K", "K", "3.5", "5.1"));
+  fx.configure(maker, checker, "REFERENCE_INTERVAL", interval("SYN-NA", "NA", "135", "145"));
+  fx.configure(maker, checker, "CRITICAL_LIMIT", interval("SYN-NA", "NA", "110", "170"));
+  var limits = new LabStandardLimits(fx.kernel(boss));
+  var offered = offered(limits, boss);
+  assertEquals(3, offered.size(), "potassium for adults, infants and children; sodium has the hospital's own limit");
+  assertTrue(offered.stream().allMatch(m -> "SYN-K".equals(m.get("testCode")) && "mmol/L".equals(m.get("unit"))));
+  assertNull(critical("6.5", 12000), "a value that nobody confirmed raises nothing");
+  var adult = offered.stream().filter(m -> m.get("ageToDays") == null).findFirst().orElseThrow();
+  fx.configure(maker, checker, "CRITICAL_LIMIT", new LabConfigService.Proposal("SYN-K", "K", "mmol/L", null, null, null, null, null, (String) adult.get("lowerBound"), (String) adult.get("upperBound"), null, null,
+   (String) adult.get("sourceRef"), null, null, null, null, null, null, null, (Integer) adult.get("ageFromDays"), null, (Boolean) adult.get("includesLower"), (Boolean) adult.get("includesUpper")));
+  assertEquals("CRITICAL_HIGH", critical("6.5", 12000), "6.5 or more");
+  assertEquals("CRITICAL_LOW", critical("2.5", 12000), "2.5 or less");
+  assertNull(critical("6.4", 12000));
+  assertEquals(2, offered(limits, boss).size(), "the two lines for children still wait");
+  String edited = scalar("SELECT includes_upper::text FROM lab_config_versions WHERE config_kind='CRITICAL_LIMIT' AND test_code='SYN-K'");
+  assertEquals("true", edited);
+  assertTrue(attempt(boss, "UPDATE lab_config_versions SET includes_upper=false WHERE test_code=?", "SYN-K").matches("(23514|42501).*"));
+  assertEquals("invalid_config", refusal(() -> new LabConfigService(fx.kernel(boss)).propose(boss, UUID.randomUUID(), "CRITICAL_LIMIT", new LabConfigService.Proposal("SYN-K", "K", "mmol/L", null, null, null, null, null, "2", null, null, null,
+   "SYNTHETIC-SOURCE-0003", null, null, null, null, null, null, null, null, null, null, true), Instant.now())));
+ }
+ private static LabConfigService.Proposal interval(String test, String analyte, String low, String high) {
+  return new LabConfigService.Proposal(test, analyte, "mmol/L", null, null, null, null, null, low, high, null, null, "SYNTHETIC-SOURCE-0002", null);
+ }
+ @SuppressWarnings("unchecked") private static List<Map<String, Object>> offered(LabStandardLimits limits, TrustedAccessContext a) { return (List<Map<String, Object>>) limits.offer(a).get("limits"); }
+ /** The critical word for a potassium value at an age in days, or null. */
+ private String critical(String value, int ageDays) throws Exception {
+  var a = fx.ctx(tech);
+  return fx.kernel(a).tx(c -> {
+   String said = LabResultService.evaluate(c, new LabResultService.Entry("SYN-K", "K", "QUANTITY", value, "mmol/L", "SYN-METHOD", Instant.now()), null, ageDays).interpretation();
+   return LabResultService.critical(said) ? said : null;
+  });
  }
  private static LabQcService.Run level(String level, String outcome) {
   return new LabQcService.Run("SYN-M1", level, null, null, null, null, null, outcome, Instant.now().minusSeconds(1), null);

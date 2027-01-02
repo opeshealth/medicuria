@@ -1536,6 +1536,7 @@
   "/api/v1/insurance/claims/{id}/validate": {
    "post": {
     "operationId": "InsuranceApi_post_claims_id_validate",
+    "description": "Checks the claim. The answer carries outcome, findings (why it failed) and warnings. A line above what the named authorisations agreed to gives OVER_AGREED_AMOUNT or OVER_AGREED_QUANTITY {kind, claimed, agreed}: a warning under the setting claim_over_agreement WARN (as shipped), a finding that fails the check under REFUSE, nothing under OFF.",
     "tags": [
      "InsuranceApi"
     ],

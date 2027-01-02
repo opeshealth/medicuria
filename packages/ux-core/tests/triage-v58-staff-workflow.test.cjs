@@ -1,10 +1,10 @@
 /**
  * Triage work from list to case: another patient, shift or person clears what was read, and a write is followed by a fresh read.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {TriageStaffWorkflow,TriageTransportError}=require('../dist');
+const {TriageStaffWorkflow,TriageTransportError}=require('./from-source.cjs');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const TENANT=U(1),FACILITY=U(2),ACTOR=U(3),SHIFT=U(4),P=U(5),P2=U(6),C=U(7),C2=U(8),COMMAND=U(9);
 const scope={tenantId:TENANT,facilityId:FACILITY,actorId:ACTOR,shiftId:SHIFT,epoch:'verified-identity-1'};

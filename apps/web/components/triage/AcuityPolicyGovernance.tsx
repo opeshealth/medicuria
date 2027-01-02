@@ -2,8 +2,9 @@
 /**
  * M03 triage acuity policy (governed setting, maker/checker; audit finding PA-05). The hospital's own clinical owners propose the priority
  * labels (code, rank, English and French label, optional reassessment interval) and cite the approved policy they come from; a DIFFERENT
- * person activates or rejects the proposal after seeing exactly what it would activate (the service refuses the proposer). Nothing is
- * pre-filled: no label, rank or interval is built in. The panel stays hidden for a role that cannot read the policy history.
+ * person activates or rejects the proposal after seeing exactly what it would activate (the service refuses the proposer). While the
+ * hospital has confirmed none, the published standard levels are in use (V1670): the panel shows them as not confirmed, and the form opens with them and
+ * their source, so that the medical director confirms or changes them in the usual two steps. The panel stays hidden for a role that cannot read the policy history.
  */
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
@@ -14,13 +15,14 @@ import {HeadAction,PanelHead} from "../ui/PanelHead";
 import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {StandardValuesNote} from "./StandardValuesNote";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./acuity-policy.module.css";
 
 type Lang="en"|"fr";
 type Label={code:string;rank:number;labelEn:string;labelFr:string;reassessAfterSeconds:number|null};
 type Version={policyId:string;version:number;status:string;sourceRef?:string;proposedBy?:string;labels?:Label[]};
-type View={active:{policyId:string;version:number;labels:Label[]}|null;versions:Version[]};
+type View={active:{policyId:string;version:number;standard?:boolean;sourceRef?:string;labels:Label[]}|null;versions:Version[]};
 type Row={code:string;rank:string;labelEn:string;labelFr:string;minutes:string};
 const CODE=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const BASE="/api/clinical/triage/acuity-policy";
@@ -29,6 +31,7 @@ const EMPTY_ROW:Row={code:"",rank:"",labelEn:"",labelFr:"",minutes:""};
 const T={
  en:{title:"Triage acuity policy",lead:"The priority labels triage uses. One person proposes a version from the hospital's approved policy; another person activates or rejects it, unless your hospital lets one person do both.",
   loading:"Loading the policy…",failed:"The policy could not be read. This does not mean there is none.",retry:"Try again",none:"No policy is active: triage cannot set a priority until one is activated.",
+  standard:"Standard values in use",standardLead:"These published levels are used until your hospital confirms a list. Open the form, check or change them, and propose them; once activated they are your hospital’s own. To use no priority until then, switch off “Standard triage priorities until the hospital confirms its own”.",
   active:"In force",version:"Version",code:"Code",rank:"Rank",labelEn:"English label",labelFr:"French label",reassess:"Reassess after",minutes:"min",noInterval:"—",
   pendingTitle:"Waiting for a decision",source:"Policy document",proposedBy:"Proposed by",staffUnknown:"Staff member",note:"Decision note",noteHint:"Required to reject (300 characters at most).",
   activate:"Activate",reject:"Reject",confirmActivate:"Activate version {v}? It replaces the policy in force for every new triage.",confirmReject:"Reject version {v}?",needNote:"Enter a decision note to reject.",
@@ -38,6 +41,7 @@ const T={
   done:"The service accepted the change.",refused:"Refused: ",noRole:"Your role cannot do this step.",history:"Earlier versions"},
  fr:{title:"Politique de gravité du triage",lead:"Les niveaux de priorité utilisés au triage. Une personne propose une version tirée de la politique approuvée de l’hôpital ; une autre l’active ou la rejette, sauf si votre hôpital permet à une seule personne de faire les deux.",
   loading:"Chargement de la politique…",failed:"La politique n’a pas pu être lue. Cela ne signifie pas qu’il n’y en a aucune.",retry:"Réessayer",none:"Aucune politique active : le triage ne peut pas fixer de priorité tant qu’une version n’est pas activée.",
+  standard:"Valeurs standard utilisées",standardLead:"Ces niveaux publiés sont utilisés jusqu’à ce que votre hôpital confirme une liste. Ouvrez le formulaire, vérifiez-les ou modifiez-les, puis proposez-les ; une fois activés, ce sont ceux de votre hôpital. Pour n’utiliser aucune priorité d’ici là, désactivez « Priorités standard du triage jusqu’à la confirmation de l’hôpital ».",
   active:"En vigueur",version:"Version",code:"Code",rank:"Rang",labelEn:"Libellé anglais",labelFr:"Libellé français",reassess:"Réévaluer après",minutes:"min",noInterval:"—",
   pendingTitle:"En attente d’une décision",source:"Document de politique",proposedBy:"Proposée par",staffUnknown:"Membre du personnel",note:"Note de décision",noteHint:"Requise pour rejeter (300 caractères au plus).",
   activate:"Activer",reject:"Rejeter",confirmActivate:"Activer la version {v} ? Elle remplace la politique en vigueur pour tout nouveau triage.",confirmReject:"Rejeter la version {v} ?",needNote:"Saisissez une note de décision pour rejeter.",
@@ -77,6 +81,8 @@ export function proposalLabels(rows:Row[]):Label[]|null{
  return out.sort((a,b)=>a.rank-b.rank);
 }
 
+/** The rows of the form for levels that exist already. */
+const rowsOf=(labels:Label[]):Row[]=>labels.map(l=>({code:l.code,rank:String(l.rank),labelEn:l.labelEn,labelFr:l.labelFr,minutes:l.reassessAfterSeconds===null?"":String(Math.round(l.reassessAfterSeconds/60))}));
 /** The hospital's triage levels with their waiting times: propose, activate or reject. People without the right do not see it. */
 export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const t=T[lang];
@@ -108,6 +114,13 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
    else{if(r.status===403)setDenied(d=>new Set(d).add(kind));setNotice(refusedMessage(t.refused,r.error,lang));}
   }finally{setBusy(false);}
  };
+ const standard=view?.active?.standard===true?view.active:null;
+ /** With the standard levels in use the form opens with them, unless somebody has begun to write other ones. */
+ const openForm=()=>{
+  setNotice("");setStale(false);
+  if(standard&&!source&&rows.length===1&&Object.values(rows[0]).every(v=>!v)){setRows(rowsOf(standard.labels));setSource(standard.sourceRef??"");}
+  setProposing(true);
+ };
  const propose=()=>{
   const labels=proposalLabels(rows);
   if(!labels||!text(source,300)||source.trim().length<3){setNotice(t.invalid);return;}
@@ -129,13 +142,15 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const earlier=(view?.versions??[]).filter(v=>v.status!=="PROPOSED"&&v.policyId!==view?.active?.policyId);
  const edit=(i:number,patch:Partial<Row>)=>setRows(rs=>rs.map((r,n)=>n===i?{...r,...patch}:r));
  return <section className={styles.panel} aria-labelledby="acuity-policy-title">
-  <PanelHead actions={state==="ready"&&view&&!denied.has("propose")?<HeadAction primary hook="acuity-propose" label={t.propose} icon={Plus} onClick={()=>{setNotice("");setStale(false);setProposing(true);}}/>:undefined}>
+  <PanelHead actions={state==="ready"&&view&&!denied.has("propose")?<HeadAction primary hook="acuity-propose" label={t.propose} icon={Plus} onClick={openForm}/>:undefined}>
    <h2 id="acuity-policy-title"><ListOrdered aria-hidden="true"/>{t.title}</h2><p className={styles.muted}>{t.lead}</p>
   </PanelHead>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="failed"&&<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className={actions.secondary} onClick={()=>{setState("loading");void load();}}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {state==="ready"&&view&&<>
-   {view.active?table(view.active.labels,t.active+" · "+t.version+" "+view.active.version):<StateMessage kind="empty" message={t.none}/>}
+   <StandardValuesNote show={standard!==null} lang={lang}/>
+   {view.active?table(view.active.labels,standard?t.standard:t.active+" · "+t.version+" "+view.active.version):<StateMessage kind="empty" message={t.none}/>}
+   {standard&&<><p className={styles.muted}>{t.source}: {standard.sourceRef??"—"}</p><p className={styles.muted}>{t.standardLead}</p></>}
    {proposals.map(v=><div key={v.policyId} className={styles.proposal}>
     <h3>{t.pendingTitle} · {t.version} {v.version}</h3>
     <p className={styles.muted}>{t.source}: {v.sourceRef??"—"} · {t.proposedBy}: {staff.find(v.proposedBy)?.displayName??t.staffUnknown}</p>

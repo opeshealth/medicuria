@@ -25,7 +25,15 @@ public class StockService {
   public NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode,UUID dispenseId,String returnOutcome){this(movementType,batchId,locationCode,quantity,sourceRef,reasonCode,dispenseId,returnOutcome,null,null,null);}
   public NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode){this(movementType,batchId,locationCode,quantity,sourceRef,reasonCode,null,null);}
  }
- public record Decide(boolean approve,String note){}
+ /**
+  * witnessId and witnessProof: only to approve a stock movement. Who stands beside the destruction of a controlled medicine, and the sign-in service's proof that
+  * they typed their own staff ID and PIN for this movement ({@link WitnessPin}).
+  */
+ public record Decide(boolean approve,String note,UUID witnessId,String witnessProof){
+  public Decide(boolean approve,String note){this(approve,note,null,null);}
+  /** What a repeated request is compared with: a new PIN gives another proof of the same decision. */
+  Decide request(){return new Decide(approve,note,witnessId,null);}
+ }
  public record UseFirst(boolean useFirst,String reason){}
  public record SupplierReturn(String quantity,String locationCode,String supplierRef,String reasonCode,String reason){}
  public record NewTransfer(UUID batchId,String sourceLocationCode,String destinationLocationCode,String quantity,String reason){}
@@ -49,8 +57,10 @@ public class StockService {
   if(quarantinePlaces().contains(destination))return;
   throw new Violation("RECALLED".equals(b.get("status"))?"batch_recalled":"ACTIVE".equals(b.get("status"))?"batch_expired":"batch_quarantined");
  }
- private final Db db;private final MedicineList medicines;private final SecondPersonService people;
- public StockService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final Db db;private final MedicineList medicines;private final SecondPersonService people;private final WitnessPin witnesses;
+ public StockService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,org.springframework.beans.factory.ObjectProvider<WitnessPin> witnesses,SecondPersonService people){
+  this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.witnesses=witnesses.getIfAvailable(()->WitnessPin.NONE);
+ }
 
  /**
   * Registers a batch under the medicines-list entry in force, the code prescriptions carry. A product code is turned into that entry here; one that names
@@ -162,16 +172,37 @@ public class StockService {
   });
  }
 
+ /** Whether approving this movement destroys the medicine: a return that is not put back, or a removal for damage, expiry or a reason not known to be harmless (V1589). */
+ private boolean destroys(UUID movement){
+  return !db.rows("SELECT 1 FROM "+S+"movement_requests r WHERE r.movement_id=? AND "+DESTROYS,movement).isEmpty();
+ }
+ private static final String DESTROYS=S+"movement_destroys(r.cell_id,r.facility_id,r.movement_id,r.movement_type,r.return_outcome,r.reason_code)";
+ /**
+  * The witness of a destruction; null without one. A controlled medicine is never destroyed without (owner's safety rules: not a setting), and the witness is
+  * neither the person who wrote the removal nor the one who approves it. Answers the hash of their proof. The database asks for the same (V1589).
+  */
+ private String witnessed(Actor a,UUID movement,Object writer,boolean needed,Decide b){
+  if(b.witnessId()==null){if(needed)throw new Violation("witness_required");return null;}
+  if(a.id().equals(b.witnessId())||b.witnessId().equals(Db.uuid(writer)))throw new Violation("witness_must_be_independent");
+  if(b.witnessProof()==null)throw new Violation("witness_not_confirmed");
+  return witnesses.verify(b.witnessProof(),b.witnessId(),WitnessPin.destructionHash(movement,a.id()),db.now());
+ }
  /** Another person approves or refuses (or the same one, where the hospital says one is enough); approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
  public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){
   people.mayDecide(a,SecondPersonService.STOCK,Perm.STOCK_APPROVE);
   var ask=people.ask(a,SecondPersonService.STOCK);
-  return db.command(a,key,"movement.decide",List.of(id,b),()->{
+  boolean gone=b.approve()&&db.scoped(a,()->destroys(id));
+  var list=!gone?null:ask.list()!=null?ask.list():people.medicinesList(a);
+  return db.command(a,key,"movement.decide",List.of(id,b.request()),()->{
    Map<String,Object> mv=db.one("SELECT movement_type,batch_id,location_code,quantity,status,proposed_by,return_outcome FROM "+S+"movement_requests WHERE movement_id=? FOR UPDATE",id);
    boolean both=people.check(a,ask,mv.get("proposedBy"),"approver_must_be_independent",()->List.of(Db.uuid(mv.get("batchId"))));
    if(!"PROPOSED".equals(mv.get("status")))throw new Violation("invalid_transition");
    String to=b.approve()?"APPROVED":"REJECTED";
-   db.jdbc.update("UPDATE "+S+"movement_requests SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE movement_id=?",to,a.id(),db.ts(db.now()),b.note(),id);
+   Boolean controlled=gone?people.everControlled(a,list,Db.uuid(mv.get("batchId"))):null;
+   String proof=b.approve()?witnessed(a,id,mv.get("proposedBy"),Boolean.TRUE.equals(controlled),b):null;
+   var now=db.ts(db.now());
+   db.jdbc.update("UPDATE "+S+"movement_requests SET status=?,decided_by=?,decided_at=?,decision_note=?,controlled_medicine=?,witness_id=?,witness_proof_hash=?,witnessed_at=?,row_version=row_version+1 WHERE movement_id=?",
+    to,a.id(),now,b.note(),controlled,proof==null?null:b.witnessId(),proof,proof==null?null:now,id);
    // A returned medicine that is to be destroyed is written down and approved, but never becomes stock again.
    if(b.approve()&&!"DESTROY".equals(mv.get("returnOutcome"))){
     BigDecimal q=new BigDecimal(mv.get("quantity").toString());
@@ -186,7 +217,7 @@ public class StockService {
     db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,?,?,?,0,?,?)",
      UUID.randomUUID(),a.cell(),a.facility(),batch,loc,type,"ADJUST_OUT".equals(type)?q.negate():q,id,a.id());
    }
-   db.audit(a,key,"MOVEMENT",id,to,"PROPOSED",to,SecondPersonService.alone(both,m()));
+   db.audit(a,key,"MOVEMENT",id,to,"PROPOSED",to,SecondPersonService.alone(both,proof==null?m():m("witnessId",b.witnessId().toString(),"witnessConfirmedBy","PIN")));
    return new Reply(200,m("movementId",id,"status",to));
   });
  }
@@ -375,7 +406,11 @@ public class StockService {
  /** Every movement waiting for a second person (an opening stock has one for each medicine, about 850), then the 200 latest decided ones. By a picked job: the waiting ones only, without the patient. */
  public List<Map<String,Object>> movements(Actor a){
   boolean all=people.readsAll(a,SecondPersonService.STOCK,Perm.READ);
-  return db.scoped(a,()->{var rows=db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.return_condition,r.return_patient_ref,r.refund_asked,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR ? AND r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC",all);
+  // witnessNeeded: the approval of this waiting movement must name a witness. The medicines list is read only where something waits to be destroyed.
+  Set<UUID> waiting=new HashSet<>(db.scoped(a,()->db.rows("SELECT r.movement_id FROM "+S+"movement_requests r WHERE r.status='PROPOSED' AND "+DESTROYS).stream().map(r->Db.uuid(r.get("movementId"))).toList()));
+  var list=waiting.isEmpty()?null:people.medicinesList(a);
+  return db.scoped(a,()->{Map<UUID,Boolean> controlled=new HashMap<>();var rows=db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.dispense_id,r.return_outcome,r.return_condition,r.return_patient_ref,r.refund_asked,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at,r.witness_id,r.witnessed_at,b.expiry_date,b.unit FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id WHERE r.status='PROPOSED' OR ? AND r.movement_id IN (SELECT x.movement_id FROM "+S+"movement_requests x WHERE x.status<>'PROPOSED' ORDER BY x.proposed_at DESC LIMIT 200) ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC",all);
+   rows.forEach(r->r.put("witnessNeeded",waiting.contains(Db.uuid(r.get("movementId")))&&controlled.computeIfAbsent(Db.uuid(r.get("batchId")),x->people.everControlled(a,list,x))));
    if(!all)rows.forEach(r->r.put("returnPatientRef",null));
    return rows;});
  }

@@ -20,7 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/triage/acuity-policy                 {commandId,sourceRef,labels:[{code,rank,labelEn,labelFr,reassessAfterSeconds?}]}  (triage:policy_propose)
  *   POST /api/v1/triage/acuity-policy/{id}/activate   {note?}   (triage:policy_review, a different person than the proposer)
  *   POST /api/v1/triage/acuity-policy/{id}/reject     {note}    (triage:policy_review, a different person than the proposer)
- * No label, rank or interval is built in.
+ * While no version is active the answer carries the standard levels with "standard":true and their source, unless the hospital switched them off; then active is null.
  */
 public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -124,7 +124,9 @@ public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
      var active=store.active(a);
      StringBuilder b=new StringBuilder("{\"active\":");
      if(active.isEmpty())b.append("null");
-     else{var p=active.get();b.append("{\"policyId\":").append(q(p.policyId().toString())).append(",\"version\":").append(p.version()).append(",\"labels\":[");
+     else{var p=active.get();b.append("{\"policyId\":").append(q(p.policyId().toString())).append(",\"version\":").append(p.version());
+      if(p.standard())b.append(",\"standard\":true,\"sourceRef\":").append(q(StandardAcuity.SOURCE));
+      b.append(",\"labels\":[");
       boolean f=true;for(var l:p.labels()){if(!f)b.append(',');f=false;
        b.append("{\"code\":").append(q(l.code())).append(",\"rank\":").append(l.rank()).append(",\"labelEn\":").append(q(l.labelEn())).append(",\"labelFr\":").append(q(l.labelFr()))
         .append(",\"reassessAfterSeconds\":").append(l.reassessAfterSeconds()==null?"null":l.reassessAfterSeconds().toString()).append('}');}
@@ -159,6 +161,6 @@ public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

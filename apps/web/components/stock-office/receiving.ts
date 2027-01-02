@@ -8,12 +8,15 @@ const n=(v:unknown)=>{const x=typeof v==="number"?v:s(v)?Number(v):0;return Numb
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v as Row[]:[];
 export type OpenLine={lineNo:number;description:string;ordered:number;received:number;left:number;stockItemId:string;unit:string};
 
-/** The lines of an order that have not fully arrived, in the order they were written. */
+/**
+ * The lines of an order of which something may still arrive, in the order they were written. The service says how much (toReceive), because refused goods
+ * may be delivered again; without its answer, what was ordered less what was delivered.
+ */
 export function openLines(doc:unknown):OpenLine[]{
- const d=(doc??{}) as Row,receipts=rows(d.receipts);
+ const d=(doc??{}) as Row,receipts=rows(d.receipts),open=Array.isArray(d.toReceive)?rows(d.toReceive):null;
  return rows(d.lines).map(l=>{
   const lineNo=n(l.lineNo),ordered=n(l.quantity),received=receipts.filter(r=>n(r.line_no)===lineNo).reduce((t,r)=>t+n(r.quantity_received),0);
-  return {lineNo,description:s(l.description),ordered,received,left:Math.max(0,ordered-received),stockItemId:s(l.stockItemId),unit:s(l.unit)};
+  return {lineNo,description:s(l.description),ordered,received,left:open?n(open.find(o=>n(o.lineNo)===lineNo)?.quantity):Math.max(0,ordered-received),stockItemId:s(l.stockItemId),unit:s(l.unit)};
  }).filter(l=>l.left>0);
 }
 /** The next receipt number of an order: the order number and how many receipts it has. It can be changed; the service refuses one already used. */
@@ -50,10 +53,11 @@ export function shortDatedRule(settings:{key?:string;value?:unknown}[]|null):Sho
  const v=settings?.find(x=>x.key==="short_dated_acceptance")?.value;
  return v==="OTHER_PERSON_CONFIRMS"||v==="RECEIVER_ALONE"?v:"OTHER_PERSON_NAMED";
 }
-/** The receipt number that closes an order: its last receipt, once every line has arrived and the order still waits. Empty: nothing to close. */
+/** The receipt number that closes an order: its last receipt, once every line has arrived and the order still waits. Goods refused count as arrived here:
+ * an order can be closed without waiting for their replacement, which may still come afterwards. Empty: nothing to close. */
 export function receiptToClose(doc:unknown):string{
  const d=(doc??{}) as Row;
- return s(d.status)==="ORDERED"&&rows(d.lines).length>0&&!openLines(d).length?s(rows(d.receipts).at(-1)?.receipt_ref):"";
+ return s(d.status)==="ORDERED"&&rows(d.lines).length>0&&!openLines({...d,toReceive:undefined}).length?s(rows(d.receipts).at(-1)?.receipt_ref):"";
 }
 /** Whether the receipt just saved holds this line until it is released (the service decides: the hospital's setting, short expiry). */
 export function heldAfterReceipt(doc:unknown,receiptRef:string,lineNo:string|number):boolean{

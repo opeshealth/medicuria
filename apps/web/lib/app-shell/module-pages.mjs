@@ -12,7 +12,7 @@ const AREAS=new Map(catalog.groups.flatMap(g=>g.modules).flatMap(m=>[m.home,...m
  */
 const PAGES=new Map(Object.entries({
  programmes:[["PROGRAMMES"]],"programmes-team":[["PROGRAMMES"]],hr:[["M24"]],gate:[["M24"]],emergency:[["M03"]],wards:[["M04","M10"]],scheduling:[["M02"]],revenue:[["M19"]],
- content:[["M30"]],"access-admin":[["M33"]],"activity-log":[["M34"]],incidents:[["M40"]],"given-to-me":[["M40"]],"stock-requests":[["M22"]],
+ content:[["M30"]],"access-admin":[["M33"]],"activity-log":[["M34"]],incidents:[["M40"]],"given-to-me":[["M40"]],"stand-in":[],"stock-requests":[["M22"]],
  // Accounts are decided in identity and access; a medicine is read by prescribing, the pharmacy and the medicine list, which is always on.
  "hr/accounts":[["M33"]],"prescriptions/medicines":[["M30"]],"laboratory/stock-requests":[["M11"],["M22"]],
  // The director's own workspace shows every department.

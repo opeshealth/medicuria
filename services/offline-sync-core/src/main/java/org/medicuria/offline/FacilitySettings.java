@@ -15,7 +15,16 @@ public class FacilitySettings {
   SettingSpec.number("device_session_minutes","Longest time a device works without the server, in minutes (also suggested when it is registered)","Durée maximale de travail d'un appareil sans le serveur, en minutes (aussi proposée à son enregistrement)",480,5,1440),
   SettingSpec.codes("conflict_reasons","Reasons for a conflict decision","Motifs de décision sur un conflit",24,Set.of("OTHER"),
    "CLINICAL_REVIEW","Clinical review","Revue clinique","DUPLICATE_ENTRY","Duplicate entry","Saisie en double","SUPERSEDED_BY_NEWER","Superseded by newer","Remplacé par plus récent",
-   "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"));
+   "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"),
+  SettingSpec.number("rules_second_person_required","A second person approves the rules for offline work (1 = yes, 0 = no)","Une seconde personne approuve les règles du travail hors ligne (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("device_second_person_required","A second person confirms a new device (1 = yes, 0 = no)","Une seconde personne confirme un nouvel appareil (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("entry_second_person_required","A second person confirms offline entries and settles conflicts (1 = yes, 0 = no)","Une seconde personne confirme les saisies hors ligne et règle les conflits (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("move_second_person_required","A second person approves moving a record to another site (1 = yes, 0 = no)","Une seconde personne approuve le transfert d'un dossier vers un autre site (1 = oui, 0 = non)",1,0,1));
+ /**
+  * Whether this person took the first step of the record and may not take the second. The choice of the hospital is written on the record by the database
+  * (V009) when the first step is taken; whoever switched the second person off cannot use that for their own records.
+  */
+ static boolean needsAnother(Actor a,Map<String,Object> row,String firstStep){return a.id().equals(row.get(firstStep))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed"));}
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

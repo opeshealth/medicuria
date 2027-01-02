@@ -631,9 +631,37 @@ public final class ProcurementFormsService {
    if (prior != null) return prior;
    UUID by = orderer(a, itemId);
    if (decided(a, itemId, "ORDER_APPROVAL,ORDER_REJECTION,ORDER_CANCEL")) throw new WorkflowViolation("invalid_transition");
+   // Goods that arrived are settled by refusing or returning them, never by rejecting their order afterwards.
+   if (!r.accept) received(a, itemId);
    Map<String, Object> f = note == null ? Map.of() : Map.of("note", note);
-   return insert(a, kind, itemId, by, f, null, null, false, r.commandId());
+   var form = insert(a, kind, itemId, by, f, null, null, false, r.commandId());
+   // A rejected order buys nothing and cannot be cancelled any more, so its budget is given back here.
+   if (!r.accept) releaseBudget(a, itemId, form, r.commandId());
+   return form;
   });
+ }
+ private void received(OperationWorkflow.Actor a, UUID itemId) {
+  Long got = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE cell_id=? AND facility_id=? AND item_id=?",
+    Long.class, a.cell(), a.facility(), itemId);
+  if (got != null && got > 0) throw new WorkflowViolation("order_received");
+ }
+ /** Gives back the budget of an order that buys nothing (rejected or cancelled), in the transaction of that decision. */
+ private void releaseBudget(OperationWorkflow.Actor a, UUID itemId, Map<String, Object> form, UUID command) {
+  // The budget the order held is given back (V981): an append-only release row, and released_minor only goes up.
+  var held = jdbc.queryForList("SELECT cost_centre,currency,amount_minor FROM medicuria_operations.procurement_budget_commitments"
+    + " WHERE cell_id=? AND facility_id=? AND item_id=?", a.cell(), a.facility(), itemId);
+  if (!held.isEmpty()) {
+   var h = held.getFirst();
+   long amt = ((Number) h.get("amount_minor")).longValue();
+   jdbc.update("INSERT INTO medicuria_operations.procurement_budget_releases(release_id,cell_id,facility_id,item_id,cost_centre,currency,"
+     + "amount_minor,form_id,released_by) VALUES(?,?,?,?,?,?,?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), itemId, h.get("cost_centre"),
+     h.get("currency"), amt, UUID.fromString(String.valueOf(form.get("formId"))), a.actor());
+   if (jdbc.update("UPDATE medicuria_operations.procurement_budgets SET released_minor=released_minor+? WHERE cell_id=? AND facility_id=?"
+     + " AND cost_centre=? AND currency=?", amt, a.cell(), a.facility(), h.get("cost_centre"), h.get("currency")) != 1)
+    throw new WorkflowViolation("downstream_state_inconsistent");
+   audit(a, "BUDGET_RELEASED", command, UUID.fromString(String.valueOf(form.get("formId"))), itemId,
+     "budget-release|" + itemId + "|" + h.get("cost_centre") + "|" + h.get("currency") + "|" + amt);
+  }
  }
  /** Cancel order (drawn pocancel): while nothing has been received, with its reason. The order and its amounts stay as recorded. */
  public Map<String, Object> cancelOrder(OperationWorkflow.Actor a, UUID itemId, ReasonRequest r) {
@@ -646,25 +674,9 @@ public final class ProcurementFormsService {
    if (prior != null) return prior;
    orderer(a, itemId);
    if (decided(a, itemId, "ORDER_REJECTION,ORDER_CANCEL")) throw new WorkflowViolation("invalid_transition");
-   Long got = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE cell_id=? AND facility_id=? AND item_id=?",
-     Long.class, a.cell(), a.facility(), itemId);
-   if (got != null && got > 0) throw new WorkflowViolation("order_received");
+   received(a, itemId);
    var form = insert(a, "ORDER_CANCEL", itemId, null, Map.of("reason", reason), null, null, false, r.commandId());
-   // The budget the order held is given back (V981): an append-only release row, and released_minor only goes up.
-   var held = jdbc.queryForList("SELECT cost_centre,currency,amount_minor FROM medicuria_operations.procurement_budget_commitments"
-     + " WHERE cell_id=? AND facility_id=? AND item_id=?", a.cell(), a.facility(), itemId);
-   if (!held.isEmpty()) {
-    var h = held.getFirst();
-    long amt = ((Number) h.get("amount_minor")).longValue();
-    jdbc.update("INSERT INTO medicuria_operations.procurement_budget_releases(release_id,cell_id,facility_id,item_id,cost_centre,currency,"
-      + "amount_minor,form_id,released_by) VALUES(?,?,?,?,?,?,?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), itemId, h.get("cost_centre"),
-      h.get("currency"), amt, UUID.fromString(String.valueOf(form.get("formId"))), a.actor());
-    if (jdbc.update("UPDATE medicuria_operations.procurement_budgets SET released_minor=released_minor+? WHERE cell_id=? AND facility_id=?"
-      + " AND cost_centre=? AND currency=?", amt, a.cell(), a.facility(), h.get("cost_centre"), h.get("currency")) != 1)
-     throw new WorkflowViolation("downstream_state_inconsistent");
-    audit(a, "BUDGET_RELEASED", r.commandId(), UUID.fromString(String.valueOf(form.get("formId"))), itemId,
-      "budget-release|" + itemId + "|" + h.get("cost_centre") + "|" + h.get("currency") + "|" + amt);
-   }
+   releaseBudget(a, itemId, form, r.commandId());
    return form;
   });
  }

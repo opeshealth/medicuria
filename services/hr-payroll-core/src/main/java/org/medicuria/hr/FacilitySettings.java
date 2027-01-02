@@ -78,7 +78,7 @@ public class FacilitySettings {
   SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",2,2,3),
   SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file","Payer par fichier de virement",1,0,1),
   SettingSpec.number("pay_mobile_money_enabled","Pay by mobile money file; a file only, no live link","Payer par fichier mobile money ; fichier seulement",1,0,1),
-  SettingSpec.number("pay_hours_per_month","Hours in a working month (not in use yet)","Heures dans un mois de travail (pas encore utilisé)",173,1,744),
+  SettingSpec.number("pay_hours_per_month","Hours in a working month, for new pay rules that do not say it themselves","Heures dans un mois de travail, pour les nouvelles règles de paie qui ne le disent pas",173,1,744),
   // V1500 drawing 11 ACT.r_attach: largest file attached to a pay record (registers/facility-settings.d/hr-pay-attachments.json)
   SettingSpec.number("pay_attachment_max_bytes","Largest file attached to a pay record, in bytes","Taille maximale d’un fichier joint à un dossier de paie, en octets",5242880,1024,52428800),
   // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
@@ -89,7 +89,11 @@ public class FacilitySettings {
   SettingSpec.number("cnps_pension_employer_bp","CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)","Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",420,0,10000),
   SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)","Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",700,0,10000),
   SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)","Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",175,0,10000),
-  SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
+  SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension and family contributions","Plafond mensuel de salaire pour la pension et la famille CNPS",750000,0,100000000),
+  SettingSpec.number("irpp_professional_expenses_bp","Professional expenses taken off the pay before income tax (IRPP)","Frais professionnels déduits avant l’impôt sur le revenu (IRPP)",3000,0,10000),
+  SettingSpec.number("irpp_yearly_allowance","Yearly allowance before income tax (IRPP)","Abattement annuel avant l’impôt sur le revenu (IRPP)",500000,0,100000000),
+  SettingSpec.number("salary_tax_from_gross","Lowest monthly gross pay on which income tax and the housing fund are taken","Salaire brut mensuel à partir duquel l’impôt et le crédit foncier sont retenus",62000,0,100000000),
+  SettingSpec.number("cac_on_irpp_bp","Council surtax (CAC), as a share of the income tax","Centimes additionnels communaux (CAC), en part de l’impôt sur le revenu",1000,0,10000),
   SettingSpec.text("pay_currency","Payroll currency (ISO code) (not in use yet)","Devise de la paie (code ISO) (pas encore utilisé)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language","Langue du bulletin","BOTH",2,4,"EN|FR|BOTH"),
   SettingSpec.text("acct_salaries","Account for gross salaries (SYSCOHADA)","Compte des rémunérations brutes (SYSCOHADA)","661",2,10,"[0-9]{2,10}"),

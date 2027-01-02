@@ -1,5 +1,5 @@
 const {test}=require('node:test');const a=require('node:assert/strict');
-const {SessionLeaseController}=require('../dist');
+const {SessionLeaseController}=require('./from-source.cjs');
 const tenant='123e4567-e89b-42d3-a456-426614174000',facility='223e4567-e89b-42d3-a456-426614174001';
 test('P02-B0016 lease refresh is server-backed, bounded, expired and invalidated on logout',async()=>{
  const c=new SessionLeaseController();a.equal(c.snapshot(0).kind,'locked');

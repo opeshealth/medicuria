@@ -32,7 +32,9 @@ info:
 
 
     **Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with
-    optional cap, BRACKETS on gross); rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET
+    optional cap, BRACKETS on gross, AMOUNT_BY_BAND: `bands` of `upTo` and `amount`, PERCENT_OF_COMPONENT: `rate` of the deduction named in `of`,
+    which stands before it); BRACKETS may take `less` (`share`, `components`, `amount`) off the gross first, and every deduction may start at
+    `fromGross`. The same types serve deductions; rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET
     /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges`
     and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.
 
@@ -5361,7 +5363,8 @@ paths:
       operationId: overtimeList
       summary: Overtime list
       description: Requires `m24:roster_read`. Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then
-        AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.
+        AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. `overtimeWorkedAt` and `overtimePaidAt` are the steps
+        overtime-worked and overtime-paid; `mayMarkWorked` and `mayMarkPaid` say whether the caller may take them now. No writes.
       parameters:
       - name: staffId
         in: query
@@ -5400,6 +5403,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /overtime/{id}/payers:
+    get:
+      operationId: overtimePayers
+      summary: Which jobs may mark this overtime as paid, and whether anybody who holds one is left
+      description: Requires `m24:roster_read`. `jobs` are the job codes. `somebodyCan` is false when nobody holds one of them but the person who
+        worked the overtime and the one who authorised it, and null when the identity service did not answer. It gives no right and names nobody.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /visitors/passes:
     post:
       operationId: issueVisitorPass

@@ -142,6 +142,6 @@ public final class StaffCellHttpHandler implements HttpHandler {
    var row=patient(a,patientId);
    if(row.isEmpty()){fail(x,404,"not_found",rid);return;}
    ClinicalResponse.send(x,200,"{\"patientId\":"+quote(patientId.toString())+",\"identityStatus\":"+quote(row.get().status())+",\"revision\":"+row.get().revision()+"}",rid);
-  }catch(SQLException|RuntimeException e){fail(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);fail(x,503,"unavailable",rid);}
  }
 }

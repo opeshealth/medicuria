@@ -663,7 +663,7 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    },
    "post": {
-    "description": "422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved.",
+    "description": "422 controlled_by_name: a PRODUCT_CONTROL rule that writes a medicine of the fixed controlled list as not controlled is refused, when proposed and when approved. 422 picked_jobs_without_holder: nobody with an active account holds any of the jobs picked with SECOND_PERSON_JOBS_*, OPENING_STOCK_APPROVERS or COUNTER_SALE_SELLERS, _MARKERS or _RETURNERS (an empty list passes). 503 job_holders_unavailable: who holds them could not be read. Both only where the service is connected to the identity database.",
     "operationId": "configPropose",
     "parameters": [
      {

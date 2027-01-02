@@ -539,6 +539,12 @@ class ReliabilityPgIntegrationTest {
   assertEquals(0L,((Number)rec.list(other,0,10).get("total")).longValue());
   assertEquals("not_found",code(()->rec.get(other,id(r))));
   assertTrue(((List<?>)obs.board(other).get("services")).isEmpty());
+  // The same for another hospital of the same cell; the hospital itself sees its rows.
+  Actor neighbour=actor(cell,UUID.randomUUID(),Perm.HEALTH_READ,Perm.BACKUP_READ,Perm.RECOVERY_READ);
+  assertEquals(2L,((Number)bk.list(ops,null,null,0,10).get("total")).longValue());assertEquals(1L,((Number)rec.list(ops,0,10).get("total")).longValue());
+  assertEquals(0L,((Number)bk.list(neighbour,null,null,0,10).get("total")).longValue());
+  assertEquals(0L,((Number)rec.list(neighbour,0,10).get("total")).longValue());
+  assertEquals("not_found",code(()->rec.get(neighbour,id(r))));
   JdbcTemplate rt=new JdbcTemplate(runtimeDs);
   assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_reliability.backups"));
   assertThrows(DataAccessException.class,()->rt.update("UPDATE medicuria_reliability.audit_events SET action='X'"));

@@ -98,8 +98,8 @@ const batchState=(r:Row,today:string)=>bilingual(s(r.status)==="ACTIVE"&&isExpir
 
 /** An approved movement that takes a medicine out to be destroyed: a return that is not put back, or expired or damaged stock written off. A lost one is not destroyed. */
 export const toDestroy=(m:Row):boolean=>s(m.status)==="APPROVED"&&(s(m.movementType)==="RETURN"?s(m.returnOutcome)==="DESTROY":s(m.movementType)==="ADJUST_OUT"&&/EXPIR|DAMAG|DESTR|BROKEN/.test(s(m.reasonCode).toUpperCase()));
-/** The witness of a destruction: the one named on the movement, else the second person who approved it, as in the controlled medicines register. Never the person who wrote it. */
-const witnessOf=(m:Row)=>s(m.witnessId)||(s(m.decidedBy)!==s(m.proposedBy)?s(m.decidedBy):"");
+/** The witness of a destruction: only the one named on the movement. Who approved it was not there for that reason, so the approver is never printed as the witness. */
+const witnessOf=(m:Row)=>s(m.witnessId);
 
 /** The reference printed on a paper: the batch number, or the reference of a count. A list or a report has none, and none is invented. */
 export function docReference(id:DocId,d:DocData):string{
@@ -221,8 +221,8 @@ export function docTable(id:DocId,d:DocData):DocTable{
     rows:m?[[d.med(m.productCode),s(m.batchNo)||"—",day(m.expiryDate??unit?.expiryDate),amount(m.quantity,m.unit??unit?.unit),bilingual(m.reasonCode)]]:[],
     subject:m?[...(d.controlled===undefined?[]:[["Médicament contrôlé · Controlled medicine",d.controlled?"Oui · Yes":"Non · No"]] as [string,string][]),
      ["Écrit par · Written by",[by(d,m.proposedBy),at(d,m.proposedAt)].join(", ")],["Approuvé par · Approved by",[by(d,m.decidedBy),at(d,m.decidedAt)].join(", ")],
-     ["Témoin · Witness",witnessOf(m)?by(d,witnessOf(m)):"Aucun nom noté, à écrire à la main · No name recorded, write it by hand"]]:undefined,
-    note:"Détruit en présence du témoin. Les deux personnes signent. · Destroyed in the presence of the witness. Both people sign."};}
+     ["Témoin · Witness",witnessOf(m)?[by(d,witnessOf(m)),at(d,m.witnessedAt)].filter(Boolean).join(", "):"Témoin non enregistré · Witness not recorded"]]:undefined,
+    note:"À détruire en présence du témoin. Les deux personnes signent au moment de la destruction. · To be destroyed in the presence of the witness. Both people sign at the moment of the destruction."};}
   case "shelf":{
    return {head:[],rows:[]};}
  }

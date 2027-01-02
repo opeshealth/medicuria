@@ -425,7 +425,7 @@
       "post": {
         "operationId": "recordM14Medications",
         "summary": "Medicine or fluid given",
-        "description": "Kind, name, dose, route, time given (not in the future) and the staff member who gave it. From ready for theatre to recovery. Permission: m14:anaesthesia or m14:recovery.",
+        "description": "Kind, name, dose, route, time given (not in the future) and the staff member who gave it. From ready for theatre to recovery; when the operation is completed only a correction of an existing line is accepted. One line has one correction: a second one is refused (422 m14_periop_already_corrected). Permission: m14:anaesthesia or m14:recovery.",
         "security": [
           {
             "staffBearer": []

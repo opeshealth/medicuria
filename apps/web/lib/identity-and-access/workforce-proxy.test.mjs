@@ -20,6 +20,10 @@ test("only the drawn workforce steps reach staff-signin", () => {
   assert.equal(target("POST", ["accounts", "not-a-uuid", "changes"]), null);
   assert.equal(target("POST", ["accounts", id, "delete"]), null);
   assert.equal(target("GET", ["roles"]), null);
+  for (const kind of ["account", "job"]) assert.equal(target("GET", ["staff-picks", kind, id]), `/internal/workforce/staff-picks/${kind}/${id}`);
+  assert.equal(target("GET", ["staff-picks", "staff", "MED-000123-4"]), "/internal/workforce/staff-picks/staff/MED-000123-4");
+  for (const bad of [["staff-picks", "staff", "../roles"], ["staff-picks", "staff", id], ["staff-picks", "account", "MED-000123-4"], ["staff-picks", "other", id], ["staff-picks", "account"]]) assert.equal(target("GET", bad), null);
+  assert.equal(target("POST", ["staff-picks", "account", id]), null);
   assert.equal(target("PUT", ["roles"]), null);
 });
 

@@ -75,7 +75,7 @@ class AuditRelayHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_AUDIT_RELAY_PG_TEST")));
   tokenRejected.set(false);
   exec("DROP SCHEMA IF EXISTS medicuria_audit CASCADE;DROP SCHEMA IF EXISTS medicuria_audit_relay CASCADE;DROP SCHEMA IF EXISTS medicuria_privacy CASCADE;");
-  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement","V008__m34_local_sealing","V009__m34_activity_log"))apply("../audit-core/db/migration/"+v+".sql");
+  for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement","V008__m34_local_sealing","V009__m34_activity_log","V012__m34_who_reviews_exports_holds_and_retention"))apply("../audit-core/db/migration/"+v+".sql");
   // These tests stand in for an outside proof publisher, so both facilities have local sealing switched off.
   for(UUID f:List.of(FAC,OTHER_FAC))exec("INSERT INTO medicuria_audit.sealing_settings(cell_id,facility_id,version,local_sealing,changed_by,reason) VALUES('"+CELL+"','"+f+"',1,false,'"+ISSUER_ACTOR+"','synthetic setting')");
   apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");apply("db/migration/V003__m34_source_poll_freshness.sql");

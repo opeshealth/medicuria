@@ -654,8 +654,8 @@ extraQuery.push({test:p=>p==="M14/cases/summary",keys:["from","to"],validate:(sp
 // ===== proxy slot M14 register paging end =====
 // ===== proxy slot M22 office record steps begin =====
 // Drawn stock-office record steps (StockOfficeApi POST, commandId-idempotent; the service checks the permission, facility, second person,
-// writes the audit record and the outbox): loan approve/return/cancel, complaint report/close, disposal decision/complete, transfer receive.
-extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|return|cancel)|complaints/"+uuid+"/(?:report|close)|disposals/"+uuid+"/(?:decision|complete)|transfers/"+uuid+"/receive)$"));
+// writes the audit record and the outbox): loan approve/return/cancel, complaint report/close, disposal decision/complete, transfer receive/return.
+extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|return|cancel)|complaints/"+uuid+"/(?:report|close)|disposals/"+uuid+"/(?:decision|complete)|transfers/"+uuid+"/(?:receive|return))$"));
 // ===== proxy slot M22 office record steps end =====
 // ===== proxy slot M22 office forms begin =====
 // Drawn stock-office forms register (StockOfficeFormsApi, V900): record a form, a second person signs or refuses it, the facility staff list

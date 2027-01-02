@@ -52,12 +52,15 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
    {name:"ref",label:l("Court order or reference","Référence du tribunal ou autre")}],reason:t("nc.advances")},
   advanceAsk:{title:l("Advance or deduction","Avance ou saisie"),submit:send,fields:[sel("kind",l("Kind","Type"),[["advance",l("Salary advance","Avance sur salaire")]]),n("amount",l("Total amount","Montant total")),
    n("monthly",l("Taken each month","Retenu par mois")),sel("first",l("First month","Premier mois"),Array.from({length:6},(_,i)=>monthFromToday(i)).map(m=>[m,m] as [string,string])),why]},
-  rates:{title:l("Propose new rates","Proposer des taux"),submit:send,intro:t("forms.ratesIntro")+(initial?.cnpsEmp?" "+l("The CNPS figures come from the payroll settings. Change them here if needed.","Les chiffres CNPS viennent des réglages de la paie. Modifiez-les ici si nécessaire."):""),reason:t("nc.rates"),fields:[
+  rates:{title:l("Propose new rates","Proposer des taux"),submit:send,intro:t("forms.ratesIntro")+(initial?.cnpsEmp?" "+l("The CNPS and income tax figures come from the payroll settings. Change them here if needed.","Les chiffres CNPS et IRPP viennent des réglages de la paie. Modifiez-les ici si nécessaire."):""),reason:t("nc.rates"),fields:[
    n("cnpsEmp",`CNPS ${l("employee %","salarié %")}`),n("cnpsEr",`CNPS ${l("employer %","employeur %")}`),n("family",l("Family %","Famille %")),n("accident",l("Accident %","Accidents %")),
-   n("cfcEmp",`CFC ${l("employee %","salarié %")}`),n("cfcEr",`CFC ${l("employer %","employeur %")}`),n("fne","FNE %"),n("cac","CAC %"),n("cnpsCap",l("CNPS ceiling","Plafond CNPS")),
+   n("cfcEmp",`CFC ${l("employee %","salarié %")}`),n("cfcEr",`CFC ${l("employer %","employeur %")}`),n("fne","FNE %"),n("cac",l("CAC, % of the income tax","CAC, % de l’IRPP")),n("cnpsCap",l("CNPS ceiling","Plafond CNPS")),
    n("ot1",`${l(...bands.first)} %`),n("ot2",`${l(...bands.next)} %`),n("ot3",`${l("Weekday, beyond","Semaine, au-delà")} %`),
    n("otNight",`${l("Night","Nuit")} %`),n("otSun",`${l("Sunday or holiday","Dimanche ou férié")} %`),
-   ...["IRPP","RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit ; value (last line has no limit)","une tranche par ligne : plafond ; valeur")}`,type:"area" as const,required:true}))]},
+   n("proExp",l("Professional expenses before income tax %","Frais professionnels avant IRPP %")),n("allowance",l("Yearly allowance before income tax","Abattement annuel avant IRPP")),
+   n("taxFrom",l("No income tax or housing fund below this gross pay","Ni IRPP ni CFC en dessous de ce salaire brut"),{required:false}),
+   {name:"irpp",label:`IRPP · ${l("one band per line: limit of the monthly taxable pay ; percentage (last line has no limit)","une tranche par ligne : plafond du revenu imposable mensuel ; pourcentage (dernière ligne sans plafond)")}`,type:"area" as const,required:true},
+   ...["RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit of the monthly gross pay ; amount (last line has no limit)","une tranche par ligne : plafond du salaire brut mensuel ; montant (dernière ligne sans plafond)")}`,type:"area" as const,required:true}))]},
   accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),([["BANK",l("Bank","Banque")],["MOMO",l("Mobile money","Mobile money")],["CASH",l("Cash","Espèces")]] as [string,string][]).filter(([way])=>ways.some(x=>x===way)),
     {hint:ways.length?undefined:l("Every way of paying is switched off in the payroll settings.","Tous les modes de paiement sont désactivés dans les réglages de la paie.")}),
    txt("account",l("Account or number","Compte ou numéro"))],reason:t("nc.accountNew")},

@@ -46,7 +46,7 @@ export function portalMoney(amount:string|undefined,currency:string|undefined,la
  let shown=amount;
  if(plain){
   const [whole,frac]=amount.trim().split(".");
-  const grouped=new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(BigInt(whole));
+  const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,"\u202f");
   shown=frac?grouped+(lang==="fr"?",":".")+frac:grouped;
  }
  return unit?shown+" "+unit:shown;

@@ -24,6 +24,7 @@ import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs"
 import {listReports} from "../../../lib/statistics/reports";
 import {useApprovals} from "../../facility-configuration/AwaitingApproval";
 import {tilesOf} from "./home-tiles";
+import {othersCount} from "./others-count";
 import {useStockShort} from "./stock-short";
 import {type View,isView,roleOf,AREAS,useIncidents,useGovList,useAuditLatest,useRead,type DRow,type SupplierDebts,MENUS,either,isUrgent,listOf,addDays,dayStart,nOf,
  useStaffCount} from "./shared";
@@ -241,16 +242,21 @@ export function useDirectorData(state:ShellState,profile:string|null){
   b=>{const l=listOf(b);return l?l.filter(x=>x.canDecide===true).length:null;},tick);
  /* Which figures stand at the top of the home, and in which order: the hospital's setting, the four drawn ones until it is read. */
  const homeTiles=useRead("/api/hr/proxy/facility-settings",view==="home"&&isNavigableStatus(state.statuses.M24),tilesOf,again);
- const waitingCount=(states:string[],field="status")=>(b:unknown)=>{const l=listOf(b);return l?l.filter(x=>states.includes(String(x[field]))).length:null;};
+ const stillWaiting=(states:string[],field="status")=>(b:unknown)=>{const l=listOf(b);return l?l.filter(x=>states.includes(String(x[field]))):null;};
  const mayOpen=(module:string)=>role==="director"&&deciding&&isNavigableStatus(state.statuses[module]);
- const erasures=useRead("/api/privacy/proxy/erasure-requests?limit=100&offset=0",mayOpen("M32")&&mayAsk("privacyOffice"),waitingCount(["REQUESTED","PENDING"]),tick);
- const evidenceExports=useRead("/api/audit/proxy/exports?limit=100&offset=0",mayOpen("M34.exports"),waitingCount(["REQUESTED","PENDING"]),tick);
- const recoveries=useRead("/api/reliability/proxy/recoveries?page=0&size=50",mayOpen("M40"),waitingCount(["PLANNED"],"state"),tick);
+ const erasureRows=useRead("/api/privacy/proxy/erasure-requests?limit=100&offset=0",mayOpen("M32")&&mayAsk("privacyOffice"),stillWaiting(["REQUESTED","PENDING"]),tick);
+ const exportRows=useRead("/api/audit/proxy/exports?limit=100&offset=0",mayOpen("M34.exports"),stillWaiting(["REQUESTED","PENDING"]),tick);
+ const recoveryRows=useRead("/api/reliability/proxy/recoveries?page=0&size=50",mayOpen("M40"),stillWaiting(["PLANNED"],"state"),tick);
  /* Approvals inbox (operations-core GET /governance/approvals-inbox via /api/operations/approvals-inbox): items the director may decide, never their own. */
  const inbox=useRead("/api/operations/approvals-inbox",view==="home"||view==="approvals"||view==="supplies"||view==="reports",
   b=>b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)
-   ?{items:(b as {items:DRow[]}).items,unavailable:Array.isArray((b as {unavailable?:unknown}).unavailable)?(b as {unavailable:string[]}).unavailable:[]}:null,
+   ?{viewer:String((b as {viewer?:unknown}).viewer??""),items:(b as {items:DRow[]}).items,unavailable:Array.isArray((b as {unavailable?:unknown}).unavailable)?(b as {unavailable:string[]}).unavailable:[]}:null,
   tick);
+ /* The three services refuse a decision about one's own request, so the person's own are not counted as waiting for them. The inbox names the viewer;
+    until it answered the number is not known. */
+ const viewer=inbox&&typeof inbox==="object"?inbox.viewer:"";
+ const countedFor=(rows:typeof erasureRows,...asker:string[])=>Array.isArray(rows)?inbox===null?null:othersCount(rows,viewer,asker):rows;
+ const erasures=countedFor(erasureRows,"requester_id","requesterId"),evidenceExports=countedFor(exportRows,"requested_by","requestedBy"),recoveries=countedFor(recoveryRows,"plannedBy","planned_by");
  const answered=inbox!==null;
  useEffect(()=>{if(answered)setSettled(true);},[answered]);
  /** The requests that wait, urgent first: the list and "Next approval" follow this one order. */

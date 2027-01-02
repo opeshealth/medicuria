@@ -275,4 +275,27 @@ class PayRegistersPgIntegrationTest {
   assertEquals(s.toString(),String.valueOf(q.get("staffId")));
   assertEquals(1L,((Number)regs.listQuestions(nurse,null,null,0,25).get("total")).longValue());
   assertEquals("permission_denied",code(()->regs.answerQuestion(nurse,k(),id(q),new AnswerRequest(1,"self answer"))));
-  Map<String,Object> ans=body(ok(regs.answerQuestion(prep,k(),id(q),new AnswerRequest(1,"Two days of unpaid leave were deduc
+  Map<String,Object> ans=body(ok(regs.answerQuestion(prep,k(),id(q),new AnswerRequest(1,"Two days of unpaid leave were deducted."))));
+  assertEquals("ANSWERED",ans.get("status"));
+  assertEquals("invalid_transition",code(()->regs.answerQuestion(prep,k(),id(q),new AnswerRequest(2,"again"))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.pay_questions SET answer='changed'"));
+  // a staff member never sees someone else's question
+  Map<String,Object> q2=body(ok(regs.askQuestion(prep,k(),new QuestionRequest(other,oct,"Recorded for a colleague at the desk"))));
+  assertEquals("not_found",code(()->regs.getQuestion(nurse,id(q2))));
+  assertEquals(0L,((Number)regs.listQuestions(nurse,other,null,0,25).get("total")).longValue(),"naming somebody else shows nothing");
+  assertEquals(1L,((Number)regs.listQuestions(prep,s,null,0,25).get("total")).longValue(),"payroll may ask for one person");
+ }
+ /** "300.000" is never kept as 300; days keep their decimals, and a contract is renewed with the amount it already has. */
+ @Test void anAmountTypedWithAPointIsRefusedAndNothingIsKept(){
+  UUID s=activeStaff("DEC1","300000");LocalDate nov=LocalDate.parse("2026-11-01");
+  assertEquals("amount_has_decimals",code(()->regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","100.000","40.000",nov,null,"school fees"))));
+  assertEquals("amount_has_decimals",code(()->regs.enterPartMonth(prep,k(),new PartMonthRequest(s,nov,"310.000",22,"11","STARTER",null,null))));
+  assertEquals("amount_has_decimals",code(()->regs.enterSettlement(prep,k(),new SettlementRequest(s,"RESIGNATION",LocalDate.parse("2026-11-10"),"300.000","0","0",null,"1",null,null))));
+  assertEquals("amount_has_decimals",code(()->staff.draftContract(officer,k(),s,new ContractRequest("SYNTH-EMP","CM","XAF","MONTHLY","300.000",pos,nov,null))));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.pay_advances WHERE staff_id=?",Long.class,s));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.contracts WHERE staff_id=?",Long.class,s));
+  ok(regs.enterPartMonth(prep,k(),new PartMonthRequest(s,nov,"310000",22,"10.5","STARTER",null,null)));
+  UUID contract=admin.queryForObject("SELECT id FROM medicuria_hr.contracts WHERE staff_id=?",UUID.class,s);
+  ok(staff.renewContract(officer,k(),contract,new StaffService.RenewRequest(LocalDate.parse("2027-12-31"),null)));
+ }
+}

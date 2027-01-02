@@ -105,9 +105,9 @@ test("money is handled as exact decimal strings, never as numbers", () => {
  const {validMoney, showMoney} = client;
  assert.ok(validMoney("400000") && validMoney("250000.50") && validMoney("0.0001"));
  for (const bad of ["", "1e3", "-5", "1,000", "12.12345", "0x10", " ", "NaN", "9".repeat(16)]) assert.ok(!validMoney(bad), bad);
- assert.equal(showMoney("1234567", "en"), "1,234,567");
- assert.equal(showMoney("1234567.5000", "en"), "1,234,567.5");
- assert.equal(showMoney("1234567.0000", "en"), "1,234,567");
+ assert.equal(showMoney("1234567", "en"), "1\u202f234\u202f567");
+ assert.equal(showMoney("1234567.5000", "en"), "1\u202f234\u202f567.5");
+ assert.equal(showMoney("1234567.0000", "en"), "1\u202f234\u202f567");
  assert.equal(showMoney("0.1000", "fr"), "0,1");
  assert.equal(showMoney("12345.67", "fr").replace(/\s/g, " "), "12 345,67".replace(/\s/g, " "));
  assert.equal(showMoney(null, "en"), "—");

@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {validateRegistrationDraft,gateRegistration,safeRegistrationStatus,safeRegistrationTelemetry,canStoreIntakeOffline}=require('../dist/index.js');
+const {validateRegistrationDraft,gateRegistration,safeRegistrationStatus,safeRegistrationTelemetry,canStoreIntakeOffline}=require('./from-source.cjs');
 const now='2026-10-30';
 const base={name:'',birthInformation:'unknown',dateOfBirth:'',estimatedAge:'',language:'en',duplicateReviewCleared:true};
 const access={verified:true,online:true,facilitySelected:true,shiftCurrent:true,canRegister:true,serverConnected:true,clinicalReviewAvailable:true};

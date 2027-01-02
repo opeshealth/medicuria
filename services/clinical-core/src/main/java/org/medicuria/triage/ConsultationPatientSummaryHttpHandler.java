@@ -83,7 +83,7 @@ public final class ConsultationPatientSummaryHttpHandler implements HttpHandler 
     refuse(x,switch(code){case "permission_denied","forbidden"->403;case "not_found"->404;default->503;},code.equals("forbidden")?"permission_denied":code.equals("permission_denied")||code.equals("not_found")?code:"service_unavailable",rid);
    }
    catch(IllegalArgumentException|SecurityException e){refuse(x,404,"not_found",rid);}
-  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);refuse(x,503,"service_unavailable",rid);}
  }
 
  /** The sealed M01 attributes, grouped for reading. When the attribute keys are not configured, the status says so and no group is invented. */

@@ -1,5 +1,5 @@
 const {test}=require('node:test');const a=require('node:assert/strict');
-const {clinicalUiStatus}=require('../dist');
+const {clinicalUiStatus}=require('./from-source.cjs');
 test('P02-B0017 all clinical outcomes show distinguishable English/French text and icons',()=>{
  const statuses=['ok','authentication-required','not-disclosed','unavailable','invalid-request'];
  for(const locale of ['en','fr']){

@@ -111,7 +111,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
     c.rollback();
    }
    ClinicalResponse.send(x,200,page(items,page,size,total),rid);
-  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+  }catch(SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);problem(x,503,"unavailable",rid);}
  }
 
  /** The parameters of the two V1177 lists: each at most once, each well formed; anything else is null and answered 400. */

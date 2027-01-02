@@ -136,13 +136,13 @@ public final class LabHttpHandler implements HttpHandler {
  private void define() {
   // ---- governed configuration (ships empty)
   get("/config/([A-Z_]{4,30})", x -> new Out(200, Map.of("versions", new LabConfigService(x.k()).list(x.a(), x.m().group(1)))));
-  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote", "appliesToSex", "ageFromDays", "ageToDays");
+  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote", "appliesToSex", "ageFromDays", "ageToDays", "includesLower", "includesUpper");
   post("/config/([A-Z_]{4,30})", s("sourceRef"), cfgOpt, x -> {
    Map<String, Object> b = x.body();
    var p = new LabConfigService.Proposal(optText(b, "testCode"), optText(b, "analyteCode"), optText(b, "unit"), optText(b, "reasonCode"), optText(b, "display"), optText(b, "terminologySystem"),
     optText(b, "terminologyCode"), optText(b, "specimenTypeCode"), optText(b, "lowerBound"), optText(b, "upperBound"), optInt(b, "timerSeconds"), optText(b, "escalateToRoleCode"), text(b, "sourceRef"), b.containsKey("requiredAnalytes") ? list(b, "requiredAnalytes") : null,
      optText(b, "sectionCode"), optInt(b, "readyInMinutes"), optText(b, "containerText"), optText(b, "volumeMl"), optText(b, "collectionNote"),
-     optText(b, "appliesToSex"), optInt(b, "ageFromDays"), optInt(b, "ageToDays"));
+     optText(b, "appliesToSex"), optInt(b, "ageFromDays"), optInt(b, "ageToDays"), optBool(b, "includesLower"), optBool(b, "includesUpper"));
    return created(res(new LabConfigService(x.k()).propose(x.a(), command(b), x.m().group(1), p, x.now())));
   });
   post("/config/versions/(" + U + ")/review", s("decision"), s("note"), x -> {
@@ -152,6 +152,7 @@ public final class LabHttpHandler implements HttpHandler {
   });
   post("/config/versions/(" + U + ")/retire", s(), s(), x -> created(res(new LabConfigService(x.k()).retire(x.a(), command(x.body()), x.id(1), x.now()))));
   // Propose to retire, approved by a different person (V1178).
+  get("/config/standard-critical-limits", x -> new Out(200, new LabStandardLimits(x.k()).offer(x.a())));
   get("/config/retirements", x -> new Out(200, new LabConfigService(x.k()).retirements(x.a())));
   post("/config/versions/(" + U + ")/retirement", s("sourceRef"), s("note"), x ->
    created(res(new LabConfigService(x.k()).proposeRetirement(x.a(), command(x.body()), x.id(1), text(x.body(), "sourceRef"), optText(x.body(), "note"), x.now()))));
@@ -493,7 +494,7 @@ public final class LabHttpHandler implements HttpHandler {
     send(x, 400, ClinicalResponse.problem(400, "invalid_request"), rid);
    }
   } catch (org.medicuria.persistence.RecordReasonRequired ask) { send(x, 409, ask.problem(), rid);
-  } catch (RuntimeException e) { send(x, 503, ClinicalResponse.problem(503, "unavailable"), rid); }
+  } catch (RuntimeException e) {org.medicuria.http.FailureLog.logFailure(e); send(x, 503, ClinicalResponse.problem(503, "unavailable"), rid); }
  }
 
  private static Set<String> union(Set<String> a, Set<String> b) { Set<String> u = new HashSet<>(a); u.addAll(b); return u; }

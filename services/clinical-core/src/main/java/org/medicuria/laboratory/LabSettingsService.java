@@ -464,3 +464,6 @@ public final class LabSettingsService {
  /** One wish for each check of a change; the same again when the change is sent again. */
  static UUID wishId(UUID command, String key) { return UUID.nameUUIDFromBytes((command + "|" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
  private static Department withRetire(Department d, Boolean retire) {
+  return new Department(d.resultReleaseRoles(), retire, d.urgentTurnaroundMinutes(), d.showSampleTypesTab(), d.showEquipmentAdministration(), d.showControlRunTable(), d.settingsVisibleTo(), d.stockRequestsPage(), d.reagentStoreCategories());
+ }
+}

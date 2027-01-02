@@ -67,6 +67,8 @@ jobs:
           MEDICURIA_FLEET_TEST_ADMIN_PASSWORD: m39-ci-admin
           MEDICURIA_FLEET_ROUTING_KEY: ci-only-routing-key-not-a-secret-0000000000000000
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/cell-lifecycle-core/target/surefire-reports --required tools/pg_required/cell-lifecycle-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Cell write fence of every service database (restricted logins, stale process, race, late table)
         run: python3 tools/m39_cell_write_fence/verify_pg18.py --container m39-pg
       - name: Surefire summary

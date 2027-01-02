@@ -29,6 +29,7 @@ import {commandLedger,observationSteps,sendTriageSteps} from "../../../../lib/tr
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
+import {StandardValuesNote} from "../../../triage/StandardValuesNote";
 import {noteServiceTime,serviceNow} from "../../../triage/service-clock";
 import {MODE_WORDS,useEdSettings,word} from "../../triage/emergency/ed-events";
 import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
@@ -86,14 +87,15 @@ async function runSteps(target:TriageTarget,screen:string,steps:{action:string;e
 
 type AcuityLabel={code:string;labelEn:string;labelFr:string};
 function useAcuityLabels(){
- const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
+ const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined),[standard,setStandard]=useState(false);
  useEffect(()=>{let live=true;void (async()=>{
   try{const r=await fetch("/api/clinical/triage/acuity-labels",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});noteServiceTime(r);
-   const v=r.status===200?await r.json() as {active?:{labels?:AcuityLabel[]}|null}:null;
+   const v=r.status===200?await r.json() as {active?:{standard?:boolean;labels?:AcuityLabel[]}|null}:null;
+   if(live)setStandard(v?.active?.standard===true);
    if(live)setLabels(v?.active&&Array.isArray(v.active.labels)?v.active.labels:null);
   }catch{if(live)setLabels(null);}
  })();return()=>{live=false;};},[]);
- return labels;
+ return {labels,standard};
 }
 
 /* ---------- Emergency intake ---------- */
@@ -175,7 +177,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const [f,setF]=useState(blankForm);
  const [bp,setBp]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
- const labels=useAcuityLabels();
+ const {labels,standard}=useAcuityLabels();
  const {ledger,postFor}=useTriagePost();
  const set=(k:keyof typeof f)=>(e:{target:{value:string}})=>setF(s=>({...s,[k]:e.target.value}));
  const submit=async()=>{
@@ -223,6 +225,7 @@ export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
    <Field id="ta-acuity" label={t.acuity}><select id="ta-acuity" className={cx.in} disabled aria-describedby="ta-acuity-why">
     {labels===null?<option>{t.noPolicy}</option>:labels===undefined?<option>—</option>:labels.map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select>
     <small id="ta-acuity-why">{t.acuityWhy}</small></Field>
+   <div className={cx.full}><StandardValuesNote show={standard} lang={lang}/></div>
    <div className={cx.full}><Field id="ta-notes" label={t.notes}><textarea id="ta-notes" className={cx.in} maxLength={500} value={f.redFlags} onChange={set("redFlags")}/></Field></div>
   </div>
   {error&&<p role="alert">{error}</p>}{done&&<p role="status">{done}</p>}
@@ -263,7 +266,7 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
  const [row,setRow]=useState<TriageRow|null>(null);
  const [changed,setChanged]=useState(""),[temp,setTemp]=useState(""),[bp,setBp]=useState(""),[pulse,setPulse]=useState(""),[acuity,setAcuity]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
- const labels=useAcuityLabels();
+ const {labels,standard}=useAcuityLabels();
  const {ledger,postFor}=useTriagePost();
  const submit=async()=>{
   if(busy)return;
@@ -300,6 +303,7 @@ export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
    <Field id="tr-acuity" label={t.newAcuity}><select id="tr-acuity" className={cx.in} value={acuity} onChange={e=>setAcuity(e.target.value)} disabled={labels===null||labels===undefined}>
     <option value="">{labels===null?t.noPolicy:"—"}</option>{(labels??[]).map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select>
     <small>{t.reassessHint}</small></Field>
+   <div className={cx.full}><StandardValuesNote show={standard} lang={lang}/></div>
   </div>
   {error&&<p role="alert">{error}</p>}{done&&<p role="status">{done}</p>}
   <div className={cx.formActs}><Btn primary icon={Save} type="submit" busy={busy}>{t.saveReassessment}</Btn></div>

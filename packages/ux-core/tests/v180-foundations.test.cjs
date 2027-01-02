@@ -1,9 +1,9 @@
 /**
  * Menus without patient numbers, a fresh check when the app returns, and notifications without patient data.
- * Needs the package compiled to dist first; no browser or database.
+ * Reads the package from src (from-source.cjs); no build, browser or database.
  */
 const test=require('node:test');const assert=require('node:assert/strict');
-const {safeStaffRouteIntent,safeStaffReturnPath,ForegroundReauthorization,privacyNotification,lockedRegistrationJourney,lockedNavigationAccessibility}=require('../dist');
+const {safeStaffRouteIntent,safeStaffReturnPath,ForegroundReauthorization,privacyNotification,lockedRegistrationJourney,lockedNavigationAccessibility}=require('./from-source.cjs');
 test('P02-B0048 staff navigation allows only static roots and never patient identifiers',()=>{
  for(const key of ['work','patients','tasks','more'])assert.equal(safeStaffRouteIntent(key,false).kind,'navigate');
  for(const key of ['patients/123','/workforce/patients?patient=123','https://evil.example','__proto__','constructor',null,{},'review'])assert.equal(safeStaffRouteIntent(key,false).kind,'locked');

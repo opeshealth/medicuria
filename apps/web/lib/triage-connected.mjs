@@ -202,7 +202,8 @@ export async function readActiveAcuityLabels(request,options={}){
   // How long after an assessment the patient is seen again; null when the hospital's policy gives none.
   labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr,reassessAfterSeconds:Number.isSafeInteger(l.reassessAfterSeconds)&&l.reassessAfterSeconds>0?l.reassessAfterSeconds:null});
  }
- return ok({active:{policyId:a.policyId,version:a.version,labels}});
+ // standard: the published levels in use until the hospital confirms its own; every screen that offers them says so.
+ return ok({active:{policyId:a.policyId,version:a.version,...(a.standard===true?{standard:true}:{}),labels}});
 }
 
 /**

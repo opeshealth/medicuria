@@ -50,9 +50,17 @@ public class PayrollService {
  static String canonical(BigDecimal v){return v.setScale(4,java.math.RoundingMode.UNNECESSARY).toPlainString();}
 
  // ---------------------------------------------------------------- rule sets
- public Reply createRuleSet(Actor a,UUID cmd,RuleSetRequest r){
+ /** Rules that do not say how many hours a working month has take the number of the hospital (setting pay_hours_per_month); it is then part of the rules another person approves. */
+ public Reply createRuleSet(Actor a,UUID cmd,RuleSetRequest asked){
   a.require(Perm.RULES_MANAGE);
-  return db.command(a,cmd,"RULES_CREATE",r,()->{
+  return db.command(a,cmd,"RULES_CREATE",asked,()->{
+   RuleSetRequest r=asked;
+   if(r!=null&&r.rules()!=null&&r.rules().get("monthlyHours")==null){
+    Map<String,Object> rules=new LinkedHashMap<>(r.rules());
+    // Nothing saved: 40 hours a week over twelve months, the number the page wrote into new rules before.
+    rules.put("monthlyHours",db.rows("SELECT 1 FROM medicuria_hr.facility_settings WHERE setting_key='pay_hours_per_month'").isEmpty()?"173.33":String.valueOf(FacilitySettings.number(FacilitySettings.current(db),"pay_hours_per_month")));
+    r=new RuleSetRequest(r.countryCode(),r.employerCode(),r.currency(),r.effectiveFrom(),rules,r.sourceReference());
+   }
    if(r==null||r.countryCode()==null||!r.countryCode().matches("[A-Z]{2}")||!Domain.validCode(r.employerCode())||r.currency()==null||!r.currency().matches("[A-Z]{3}")||
       r.effectiveFrom()==null||r.sourceReference()==null||r.sourceReference().isBlank()||r.sourceReference().length()>300)throw new Violation("invalid_rule_set");
    List<String> problems=Domain.validateRules(r.rules(),r.currency());

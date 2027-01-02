@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {classifySafeRoute,sidebarRoots}=require('../dist');
+const {classifySafeRoute,sidebarRoots}=require('./from-source.cjs');
 const ctx={shell:'workforce',grantedCapabilities:new Set(['workspace:patients','workspace:clinical']),licensedModules:new Set(['M01','M03'])};
 const id='123e4567-e89b-42d3-a456-426614174000';
 test('authorized root appears, child is never promoted to sidebar',()=>{

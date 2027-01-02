@@ -1000,4 +1000,16 @@ class ExchangePgIntegrationTest {
   assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
   assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
  }
+ /** V111: the second person for what leaves the hospital is a setting, switched off by two people and stamped on the record. */
+ @Test void aSecondPersonForSharingIsASettingStampedOnTheRecord(){
+  var settings=new FacilitySettings(db);String key="sharing_second_person_required";UUID first=k(),second=k();
+  var old=b(g.proposeLink(maker,k(),new LinkRequest(first,"NID-SYN","EXT-SP-1","ISSUER_CONFIRMED","CAND-1",List.of("EV-1"),"Issuer confirmed")));
+  settings.change(maker,k(),key,new FacilitySettings.Change(0L,0L,"One officer on site"));
+  @SuppressWarnings("unchecked") var wish=((List<Map<String,Object>>)settings.proposals(maker).get("items")).getFirst();
+  settings.decide(checker,k(),UUID.fromString(String.valueOf(wish.get("proposalId"))),new FacilitySettings.ProposalDecision(true,null,null));
+  assertEquals("second_person_required",code(()->g.decideLink(maker,k(),id(old),new LinkDecision(v(old),"APPROVE","Same person"))),"an older record keeps its rule");
+  var l=b(g.proposeLink(maker,k(),new LinkRequest(second,"NID-SYN","EXT-SP-2","ISSUER_CONFIRMED","CAND-2",List.of("EV-2"),"Issuer confirmed")));
+  assertEquals("LINKED",b(g.decideLink(maker,k(),id(l),new LinkDecision(v(l),"APPROVE","One person does both"))).get("status"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_programmes.identity_links SET decided_by=proposed_by WHERE id=?",id(old)));
+ }
 }

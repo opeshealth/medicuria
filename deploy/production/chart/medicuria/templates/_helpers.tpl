@@ -136,7 +136,7 @@ spec:
 {{/* JDBC URL with verified TLS. Args: root, db. */}}
 {{- define "medicuria.jdbc" -}}
 {{- $d := .root.Values.database -}}
-jdbc:postgresql://{{ required "database.host is required" $d.host }}:{{ $d.port }}/medicuria_{{ .db }}?sslmode=verify-full&sslrootcert=/run/medicuria/trust/db-ca.pem
+jdbc:postgresql://{{ required "database.host is required" $d.host }}:{{ $d.port }}/medicuria_{{ .db }}?sslmode=verify-full&sslrootcert=/run/medicuria/trust/db-ca.pem&logServerErrorDetail=false
 {{- end -}}
 
 {{- define "medicuria.jvmBase" -}}

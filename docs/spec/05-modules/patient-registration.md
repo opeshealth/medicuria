@@ -22,7 +22,7 @@ Registers each patient once, finds them again, keeps their identifiers and merge
 - Record the names, birth date, sex, phone and an identity document, and the consent for care at the desk. Sex is male or female. It may stay empty only in an emergency or a mass-casualty registration; it is then shown as "Not recorded".
 - The database gives every patient a hospital number such as `SPH-0000123`. Prefix and length are settings. The number is unique, never reused and never changed; a repeated registration gives the same number. Search accepts it without zeros or dash.
 - Identity is proved and kept for a set time (`m01.identityProof.verifiedDays`, 90 days). By default the person who registered may prove it alone (`m01.identityProof.registrarMayProve`).
-- An emergency patient without a name is registered at once and identified later. A child can be linked to a parent.
+- An emergency patient without a name is registered at once and identified later, from the list of provisional identities. The button "Add emergency patients without a name" puts those registered before the list existed on it, each with its own event. A child can be linked to a parent.
 - Two records of one person are merged after a review, by another person unless the hospital allows one person to do both (`workflowRules.registration.merge_second_person`). Both histories stay, the other number still finds the patient, and the chart shows both.
 - Before a merge the page shows how much appointments, billing, insurance and pharmacy still hold under the record that will be closed. A service that does not answer is shown as "Not read".
 - A patient may check in by phone with the QR code of a check-in point and gets a queue number.

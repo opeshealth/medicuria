@@ -323,7 +323,8 @@ public final class NursingTaskJdbc {
   });
  }
 
- /** Exception path: the assignee records that the task was not done, with a machine reason code (the reason set is configuration, not shipped). */
+ /** Exception path: the assignee records that the task was not done, with a machine reason code (the reason set is configuration, not shipped).
+  * One round of a repeating task that could not be done does not end the others: the next round is made, as after a skipped one. "Stop repeating" and cancelling end the series. */
  public Result notDone(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reasonCode,String note,Instant now){
   NursingDb.need(a,"nursing_task:perform");NursingDb.reason(reasonCode);
   if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
@@ -338,11 +339,12 @@ public final class NursingTaskJdbc {
    bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_shift_check=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift.shiftId(),shift.check(),note==null?null:note.strip(),reasonCode);
    event(c,a,taskId,command,"NOT_DONE",now,shift.shiftId(),null,reasonCode);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.not_done",command,authRef,null);
+   spawnNext(c,a,command,t,taskId,shift,now);
    return new Result(taskId,"NOT_DONE",expectedVersion+1,false);
   });
  }
 
- /** Independent verification, only for tasks whose governed policy marks it; the verifier must differ from the performer. */
+ /** Independent verification, only for tasks whose governed policy marks it; the verifier differs from the performer unless the hospital lets one person do both (V1660). */
  public Result verify(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,Instant now){
   NursingDb.need(a,"nursing_task:verify");
   var shift=ownShift(a.actorId(),now);
@@ -351,7 +353,7 @@ public final class NursingTaskJdbc {
    if(replayed(c,command,taskId,Set.of("VERIFIED")))return now(c,taskId,true);
    if(!"PERFORMED".equals(t.status()))throw new Refused("task_state");
    if(!t.requiresVerification())throw new Refused("verification_not_required");
-   if(a.actorId().equals(t.outcomeBy()))throw new Refused("independent_verification_required");
+   if(a.actorId().equals(t.outcomeBy())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.NURSING_TASK_VERIFICATION_SECOND_PERSON))throw new Refused("independent_verification_required");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
    allowed(c,a,shift,"not_on_shift");
    bump(c,"status='REVIEWED',verified_by=?,verified_at=?",expectedVersion,taskId,a.actorId(),now);

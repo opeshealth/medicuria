@@ -218,6 +218,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- Reports (2 January 2027, not opened in a browser): the account or the invoice of a printed paper is searched among all of them, no longer picked from the newest 100; the list “Not invoiced” says when only the first 200 are shown.
 - Billing setup starts empty (see "Before the first patient"). The cashier desk warns when the currency or the way to pay is missing. A missing "patients owing" account is only said when the cashier takes the money.
 - A patient whose consultation fee has no price goes on without paying (`missing_consultation_fee_holds_patient`, off).
 - A paid ticket that reception removes from the queue does not reach the cashier's list of cancelled services: billing only hears of an arrival that was cancelled. Reception is told to send the patient to the cashier; the cashier's refund is then asked by hand.

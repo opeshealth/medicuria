@@ -83,6 +83,14 @@ final class StaffNoticeSender {
   }
   /** The months between two reviews of all access have passed; the reason carries their number. */
   private static Text accessReview(Notice n, boolean fr) {
+    // Decisions whose picked jobs nobody holds any more (picked_jobs_v1.sql): once a day. The decisions stand in the jobs.
+    if ("PICKS_EMPTY".equals(n.request())) {
+      String which = Objects.requireNonNullElse(fr ? n.jobsFr() : n.jobsEn(), "");
+      return new Text(fr ? "Des décisions n’ont plus personne" : "Decisions are left without anybody",
+          fr ? "Personne n’occupe actuellement un des postes choisis pour : " + which + ".\nAttribuez un de ces postes à quelqu’un, ou choisissez un autre poste dans les paramètres. Ce message revient chaque jour jusque-là."
+              : "Nobody holds one of the jobs picked for: " + which + ".\nGive somebody one of these jobs, or pick another job in the settings. This message comes back every day until then.",
+          "/workforce/access/workforce-accounts");
+    }
     boolean one = "1".equals(n.reason());
     return new Text(fr ? "Il est temps de revoir tous les accès" : "Time to review all access",
         fr ? (one ? "Tous les accès sont revus chaque mois. " : "Tous les accès sont revus tous les " + n.reason() + " mois. ") + "Ouvrez la revue des accès et vérifiez pour chaque personne que ses accès sont encore justes."

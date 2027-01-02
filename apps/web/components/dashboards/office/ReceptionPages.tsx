@@ -432,10 +432,10 @@ function TicketButton({a,label,lang}:{a:Arrival;label:string;lang:Lang}){
  return <SheetButton doc="ticket" label={label} make={ticketSheet(a,place,floors)} lang={lang} paper="80mm"/>;
 }
 /** The drawn daily arrivals register. */
-const registerSheet=(list:Arrival[],entries:DeskEntry[]|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),period:dmy(facilityToday()),
+const registerSheet=(list:Arrival[],entries:DeskEntry[]|null,/** The day as read: when the service cut the list, the paper says how many arrivals there were. */day:DayState)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),period:dmy(facilityToday()),
  head:fr?["N°","Heure","Nom","Mode","Étape"]:["No.","Time","Name","Came by","Step"],
  rows:[...list].sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),time(a.recordedAt),a.declaredName||"—",t[a.channel]??a.channel,t[shownStep(a,entries)]]),
- total:"Total : "+list.length,signs:["Réception · Reception"]};};
+ total:"Total : "+list.length,...(day.kind==="ready"&&day.day.truncated?{note:(fr?"Registre incomplet : seules les arrivées lues sont imprimées. Arrivées du jour : ":"This register is not complete: only the arrivals that were read are printed. Arrivals of the day: ")+(day.day.counts?.total??(fr?"nombre non lu":"number not read"))}:{}),signs:["Réception · Reception"]};};
 /** The drawn paper back-up of the queue: only the people still waiting or called, each with the door to go to. */
 const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{door:string|null}>|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Liste d’attente (secours)":"Queue list (paper back-up)",file:slug("queue"),period:dmy(facilityToday()),
  head:fr?["N°","Nom","Service","Porte","Étape"]:["No.","Name","Service","Door","Step"],
@@ -881,7 +881,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  return <>
   <Head icon={UserCheck} title={t.arrivals} sub={`${todo} ${t.arrivalsSub}`}
    acts={<><button type="button" className="button-primary" disabled={!canRegister} title={canRegister?undefined:t.denied} onClick={()=>{setWalk(true);setRemoving(null);setVisitor(false);}} data-reception-walk-in><UserPlus aria-hidden="true"/><span>{t.walkIn}</span></button>
-    <SheetButton label={t.printRegister} make={registerSheet(todaysArrivals(ctx.day),q.entries)} lang={ctx.lang} doc="register"/>
+    <SheetButton label={t.printRegister} make={registerSheet(todaysArrivals(ctx.day),q.entries,ctx.day)} lang={ctx.lang} doc="register"/>
     {mayPass&&<button type="button" className="button-secondary" aria-expanded={visitor} onClick={()=>{setVisitor(x=>!x);setWalk(false);setRemoving(null);}} data-reception-visitor-pass><TicketCheck aria-hidden="true"/><span>{PASS_WORD[lang].title}</span></button>}</>}/>
   {visitor&&<VisitorPassForm t={t} lang={lang} onClose={()=>setVisitor(false)} onGiven={p=>{setVisitor(false);setPass(p);}}/>}
   {pass&&<SheetDialog make={passSheet(pass)} lang={lang} paper="80mm" onClose={()=>setPass(null)}/>}
@@ -2037,7 +2037,7 @@ function DaySheet({queue,ctx,t,onClose}:{queue:boolean;ctx:DeskCtx;t:T;onClose:(
  const {entries}=useQueueDesk(ctx,t),list=arrivalsOf(ctx.day);
  const [places,setPlaces]=useState<Map<string,{door:string|null}>|null>(null);
  useEffect(()=>{if(!queue)return;let live=true;void readPlaces(false).then(m=>{if(live)setPlaces(m);});return()=>{live=false;};},[queue]);
- return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(todaysArrivals(ctx.day),entries)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
+ return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(todaysArrivals(ctx.day),entries,ctx.day)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
 }
 /** The appointment list of the day, or the slip of the first confirmed appointment. */
 function ApptSheet({slip,ctx,t,onClose}:{slip:boolean;ctx:DeskCtx;t:T;onClose:()=>void}){

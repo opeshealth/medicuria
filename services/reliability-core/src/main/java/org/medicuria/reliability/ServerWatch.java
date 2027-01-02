@@ -36,7 +36,7 @@ public class ServerWatch {
 
  @Scheduled(initialDelayString="${medicuria.reliability.watch.initial-delay-ms:180000}",fixedDelayString="${medicuria.reliability.watch.check-ms:300000}")
  public void tick(){
-  try{run();}catch(RuntimeException e){log.warn("server watch failed: {}",e.getMessage());}
+  try{run();}catch(RuntimeException e){log.warn("server watch failed: {}",FailureWords.of(e));}
  }
 
  /** One pass. Returns the number of notices sent. */

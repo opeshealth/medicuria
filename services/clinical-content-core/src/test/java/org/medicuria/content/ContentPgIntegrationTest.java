@@ -50,7 +50,7 @@ class ContentPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));
-   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
+   for(String f:List.of("V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql","V564__m30_clinical_content_second_person_is_a_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime");
@@ -539,5 +539,22 @@ class ContentPgIntegrationTest {
   assertEquals(List.of("CREATE","VALIDATE","SUBMIT","REVIEW_CLINICAL_APPROVE","REVIEW_POLICY_APPROVE"),
    admin.queryForList("SELECT action FROM medicuria_content.audit_events WHERE aggregate_type='PACKAGE' AND aggregate_id=? ORDER BY occurred_at,event_id",String.class,id(ap)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.audit_events SET action='X'"));
+ }
+ /** V564: as shipped another person decides; the hospital may let one person do both, for records made afterwards and never for whoever switched it off. */
+ @Test void theSecondPersonForClinicalContentIsASettingStampedOnTheRecord(){
+  UUID v=drugVersion();
+  Actor one=a(authorId,Perm.FORM_EDIT,Perm.FORM_APPROVE,Perm.FORM_READ),boss=a(UUID.randomUUID(),Perm.COMPETENCY_VERIFY,Perm.GOV_READ,Perm.FORM_EDIT,Perm.FORM_APPROVE);
+  Map<String,Object> before=submitted(one,"SP-BEFORE",v);
+  new GovernanceService(db).putSettings(boss,k(),new GovernanceService.SettingsRequest(1096,366,0,null,null,false,null));
+  assertEquals("approver_must_be_independent",code(()->formulary.decide(one,k(),id(before),new FormularyService.Decision(ver(before),true,null))),"an older record keeps its rule");
+  Map<String,Object> after=submitted(one,"SP-AFTER",v);
+  assertEquals("APPROVED",body(ok(formulary.decide(one,k(),id(after),new FormularyService.Decision(ver(after),true,null)))).get("status"));
+  Map<String,Object> own=submitted(boss,"SP-BOSS",v);
+  assertEquals("approver_must_be_independent",code(()->formulary.decide(boss,k(),id(own),new FormularyService.Decision(ver(own),true,null))),"no use of it for whoever switched it off");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.formulary_entries SET single_person_allowed=true WHERE id=?",id(own)));
+ }
+ private Map<String,Object> submitted(Actor who,String key,UUID v){
+  Map<String,Object> e=body(ok(formulary.create(who,k(),new FormularyService.EntryRequest(key,v,"D1A","tablet 500 mg","ORAL","adult analgesia",List.of()))));
+  return body(ok(formulary.submit(who,k(),id(e),new FormularyService.Transition(ver(e)))));
  }
 }

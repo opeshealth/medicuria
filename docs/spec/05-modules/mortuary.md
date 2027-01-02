@@ -22,9 +22,11 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 - The ward's signed death opens the case.
 - The attendant receives the body, confirms identity and gives a place. If the sex was not recorded, the attendant may enter it from the examination.
 - The intake keeps the date and the time the body came, and the date, time and cause of death as the death paper gives them. These three are optional: a body can arrive before its paper. A death is never after the day the body came.
+- The register shows the bodies still here first, so that one is never pushed off the list by those already released. It is read again every 30 seconds, but never while something is typed.
 - Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
 - Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
 - A release is asked for, its documents are checked, then it is authorised by another person than who asked or checked (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
+- Every release step asks that the death paper and the identity papers of the reception and of the identification are still valid that day. This check stays. When one has expired or was taken back, the page says so and says what to do: ask the office that issued it, record the paper again under Authority evidence, and let another person issue it.
 - When nobody else may authorise a release, the hospital director does (`release_by_director`, on). The release says so.
 - The family or the undertaker signs at handover. A body reported to the police must not leave without the police or court clearance: the person who authorises checks the paper.
 - The storage fee is a setting (`daily_storage_fee`). The release shows the days and the amount owed.
@@ -94,6 +96,7 @@ How settings work: [configuration](../04-configuration.md).
 - A body received on the web pages from outside the hospital is not charged by itself.
 - The program does not yet stop the release of a police case that has no clearance written on it. The person who authorises must check the paper.
 - Whether the death certificate uses the general template rules of M31 or its own is still an open decision.
+- Written on 2 January 2027 and not yet checked on the demo: the order of the register, its refresh, the words for an expired paper, and issuing the identification again after the case has moved on (before, such a body could never leave).
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## In the code

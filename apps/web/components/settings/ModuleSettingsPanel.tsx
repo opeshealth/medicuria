@@ -85,7 +85,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
  </InFrontDisclosure>;
 }
 /** Why a module setting was not saved, in words. */
-export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:mayBeSaved(r)?answerLostText(lang):t.failed;};
+export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="picked_jobs_without_holder"?(lang==="fr"?"Personne n’occupe l’un des postes choisis. Choisissez un poste occupé. Rien n’a été enregistré.":"Nobody holds any of the jobs you picked. Pick a job that somebody holds. Nothing was saved."):r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:mayBeSaved(r)?answerLostText(lang):t.failed;};
 /** The words of a number that only means yes or no, or whose numbers have names; empty when it is an ordinary number. */
 export function numberAnswers(s:{type?:string;min?:number;max?:number;labelEn?:string;labelFr?:string},lang:Lang):{value:string;label:string}[]{
  if(s.type!=="INTEGER")return [];

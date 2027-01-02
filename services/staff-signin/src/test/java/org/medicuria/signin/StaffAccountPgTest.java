@@ -326,6 +326,56 @@ class StaffAccountPgTest {
     finally { owner("ALTER FUNCTION medicuria_identity.staff_current_jobs_away(uuid,uuid,uuid) RENAME TO staff_current_jobs"); }
   }
 
+  /** jobHeld: whether somebody else holds a job, for the HR service only and for its own hospital only. */
+  @Test void theHrServiceLearnsWhetherSomebodyElseHoldsAJob() throws Exception {
+    String hr = "synthetic-leaving-secret-for-tests-only";
+    var held = new JobHeldController(() -> cell, hr, url, screensUser, screensPw);
+    String home = cell.toString(), here = fac.toString();
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", null)).getBody(), "nobody yet");
+    String officer = nurse("job", "JOB_HR_OFFICER")[1];
+    assertEquals("{\"held\":true}", ok(held.held("Bearer " + hr, home, here, "JOB_PAYROLL_OFFICER,JOB_HR_OFFICER", "")).getBody());
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", officer)).getBody(), "the person asked about does not count");
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, here, "JOB_CASHIER", null)).getBody());
+    assertEquals("{\"held\":false}", ok(held.held("Bearer " + hr, home, UUID.randomUUID().toString(), "JOB_HR_OFFICER", null)).getBody(), "another hospital of the cell does not see the job");
+    refusal(403, "scope_denied", held.held("Bearer " + hr, UUID.randomUUID().toString(), here, "JOB_HR_OFFICER", null));
+    refusal(401, "unauthorized", held.held("Bearer web", home, here, "JOB_HR_OFFICER", null));
+    for (String wrong : List.of("", "HR", "JOB_HR_OFFICER,")) refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, wrong, null));
+    refusal(400, "invalid_request", held.held("Bearer " + hr, home, here, "JOB_HR_OFFICER", "somebody"));
+  }
+
+  /** picked_jobs_v1.sql: before the last holder of a picked job stops it is said what is left without anybody; afterwards the administrators are told once a day. */
+  @Test void aPickedJobThatLosesItsLastHolderIsSaidBeforeAndToldOnceADay() throws Exception {
+    String[] n = nurse("job", "JOB_CASHIER"), other = nurse("job", "JOB_NURSE");
+    String note = "SELECT medicuria_identity.note_picked_jobs(?,?,?,?::jsonb)::text";
+    String picks = "{\"transfer_check_jobs\":[\"JOB_CASHIER\"],\"discount_decision_jobs\":[\"BY_RIGHT\",\"JOB_CASHIER\"],\"credit_decision_jobs\":[\"JOB_CASHIER\",\"JOB_NURSE\"]}";
+    assertEquals("true", owner(note, cell, fac, "OPERATIONS", picks));
+    assertEquals("false", owner(note, cell, fac, "OPERATIONS", picks), "the same picks change nothing");
+    assertEquals(0, count("picked_jobs", "pick_key='discount_decision_jobs' AND cell_id='" + cell + "'"), "whoever holds the right decides: nobody can be missing");
+    String job = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=?::uuid AND status='ACTIVE'", cell, n[1]);
+    for (String[] way : new String[][] {{"account", n[0]}, {"staff", n[2]}, {"job", job}}) {
+      String said = ok(api.picks(form(maker, UUID.randomUUID()), way[0], way[1])).getBody();
+      assertTrue(said.contains("transfer_check_jobs") && !said.contains("credit_decision_jobs"), way[0] + " " + said);
+    }
+    assertFalse(ok(api.picks(form(maker, UUID.randomUUID()), "account", other[0])).getBody().contains("_jobs"));
+    refusal(403, "authority_denied", api.picks(form(stranger, UUID.randomUUID()), "account", n[0]));
+    refusal(404, "not_found", api.picks(form(maker, UUID.randomUUID()), "staff", "../x"));
+    String tell = "SELECT medicuria_identity.picked_job_notices(?,?::date)::text", mine = "cell_id='" + cell + "' AND facts->>'request'='PICKS_EMPTY'";
+    owner(tell, cell, "2027-02-01");
+    assertEquals(0, count("staff_notices", mine), "somebody holds it");
+    // The step itself is never stopped.
+    ok(api.endJob(form(checker, UUID.randomUUID(), "reason", "Moved to another hospital"), job));
+    owner(tell, cell, "2027-02-01");
+    int first = count("staff_notices", mine);
+    assertTrue(first > 0);
+    owner(tell, cell, "2027-02-01");
+    assertEquals(first, count("staff_notices", mine), "once a day");
+    owner(tell, cell, "2027-02-02");
+    assertEquals(2 * first, count("staff_notices", mine), "and again the next day");
+    assertEquals("true", owner(note, cell, fac, "OPERATIONS", "{}"));
+    owner(tell, cell, "2027-02-03");
+    assertEquals(2 * first, count("staff_notices", mine), "the pick is gone");
+  }
+
   @Test void anotherJobIsGivenByTwoPeopleAndTakenAwayAtOnce() throws Exception {
     String[] n = nurse("job", "JOB_NURSE:head");
     assertTrue(ok(entitlements(n[1])).getBody().contains("m22:approve"), "department head");

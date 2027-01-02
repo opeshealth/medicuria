@@ -57,6 +57,8 @@ jobs:
           MEDICURIA_OFFLINE_TEST_ADMIN_USER: postgres
           MEDICURIA_OFFLINE_TEST_ADMIN_PASSWORD: m38-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/offline-sync-core/target/surefire-reports --required tools/pg_required/offline-sync-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/offline-sync-core/target/surefire-reports/*.txt || true

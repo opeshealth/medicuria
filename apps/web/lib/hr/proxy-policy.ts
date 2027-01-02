@@ -13,7 +13,7 @@ const GET_ROUTES = [
  "attendance", "attendance/overlaps", "on-duty/now", "staff-figures", "decisions/mine", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
  // read-only lists for the drawn HR screens
- "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
+ "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime", `overtime/${uuid}/payers`,
  "visitors/on-site", "visitors/passes", "visitors/passes/[A-Z0-9-]{4,32}", "visitors/blocked",
  // V510 staff records register (V535 adds the exit and HR-office lists); a person's own letter and data requests
  "staff-records", `staff-records/${uuid}`, "me/staff-records",

@@ -88,6 +88,6 @@ public final class WorkflowRulesHttpHandler implements HttpHandler {
     send(x,o.waiting()?202:o.replayed()?200:201,"{\"key\":\""+m.group(1)+"\",\"version\":"+o.version()+",\"replayed\":"+o.replayed()+",\"waiting\":"+o.waiting()+"}",rid);
    }catch(WorkflowRules.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
-  }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(java.sql.SQLException|RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

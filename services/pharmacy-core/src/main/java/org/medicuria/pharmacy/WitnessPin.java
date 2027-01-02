@@ -36,6 +36,9 @@ public interface WitnessPin {
  /** What a proof is bound to besides the witness: this dispense and the person who hands it over. The web server computes the same value. */
  static String requestHash(UUID dispense,UUID actor){return Db.sha("m13-witness-v1|"+dispense+"|"+actor);}
 
+ /** The same for a controlled medicine that is destroyed: this stock movement and the person who approves it. Its own words, so no proof of a hand-over fits. */
+ static String destructionHash(UUID movement,UUID actor){return Db.sha("m13-destruction-witness-v1|"+movement+"|"+actor);}
+
  /** Without a readable key the witness PIN cannot be checked, and every use of it is refused. */
  static WitnessPin select(Function<String,String> env){
   String file=env.apply(KEY_FILE);

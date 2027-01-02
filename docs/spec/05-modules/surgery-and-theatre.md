@@ -27,7 +27,8 @@ Books theatre, runs the pre-operative checks, records the procedure and anaesthe
 - The three parts of the WHO safety checklist and the final instrument count are always done. They are not settings. The hospital enters the checklist items; whether every first count comes before the incision is a setting.
 - The team records the operation, the anaesthesia, specimens and implants.
 - The outcome is recovery, ward, intensive care or death. Recovery hands the patient over.
-- Instrument sets and steriliser cycles have their own pages.
+- Instrument sets and steriliser cycles have their own pages. They are read again every 30 seconds, not while a form is open, and every set is listed, also beyond the first hundred.
+- A wrong line of the medicines given is corrected once, with a reason, also when the operation is over (V1990). A new medicine is not added then.
 - Printed here: operative summary, signed by the responsible surgeon.
 
 ## Screens
@@ -83,7 +84,7 @@ How settings work: [configuration](../04-configuration.md).
 <!-- BEGIN FROM MODULE-MAP -->
 - Tables (32, in the database of operations-core, schema `medicuria_operations`): `m14_*`.
 - Sends: own outbox, only counted by analytics-feed.
-- Receives: caesarean calls from M10. Answers M10 which operations were moved, postponed or cancelled (`ward-changes`).
+- Receives: caesarean calls from M10. Answers M10 which operations were moved, postponed or cancelled (`ward-changes`). M10 reads on from where it last read, also after a long interruption. Every message says when the change was made; one whose operation time has passed says that it is late news.
 - Code, web folders and first tests: [module map](../../architecture/MODULE-MAP.md).
 <!-- END FROM MODULE-MAP -->
 - Patient and bed come from M04. A caesarean decided in maternity (M10) arrives as a request.
@@ -105,6 +106,7 @@ How settings work: [configuration](../04-configuration.md).
 - The hospital must enter its theatre rooms and procedure list. Theatre refuses to book until then.
 - The operative summary has no contract yet.
 - No readings come from the anaesthesia machine; they are typed.
+- Written on 2 January 2027 and not yet checked on the demo: reading the changes after an interruption (clinical V1680), the correction after the operation (V1990), all instrument sets in the lists.
 - A whole operation day is not proven in hospital use.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
 

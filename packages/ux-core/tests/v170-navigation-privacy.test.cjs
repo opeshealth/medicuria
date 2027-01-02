@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {privateReturnRoute,PatientProxyContext,MobileVisibilityFence,accessibleLockedStatus}=require('../dist/index.js');
+const {privateReturnRoute,PatientProxyContext,MobileVisibilityFence,accessibleLockedStatus}=require('./from-source.cjs');
 test('P02-B0044 strict private navigation rejects patient ids, open redirects, mixed shell and encoded paths',()=>{
  assert.equal(privateReturnRoute('/workforce/patients','workforce'),'/workforce/patients');
  assert.equal(privateReturnRoute('/portal','portal'),'/portal');

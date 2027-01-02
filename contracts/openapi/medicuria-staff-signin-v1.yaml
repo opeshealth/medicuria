@@ -1109,6 +1109,26 @@ paths:
         '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /internal/workforce/staff-picks/{kind}/{ref}:
+    get:
+      operationId: readPicksLeftWithout
+      summary: 'Before a job or an account ends: the decisions for which the hospital picked jobs that somebody holds now and nobody would hold afterwards. A warning only; no step is refused because of it. For whoever may read the staff accounts.'
+      description: 'The picks are copies written by operations, pharmacy and laboratory (identity database, picked_jobs_v1.sql), a few minutes old at most. An empty list: nothing is left without anybody, or the person has no account.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: kind, in: path, required: true, description: 'account: the account is suspended or closed, or its job changes; job: one job assignment ends; staff: the person leaves or the staff record is removed', schema: {type: string, enum: [account, job, staff]}}
+      - {name: ref, in: path, required: true, description: 'The account id, the assignment id, or the staff ID', schema: {type: string, maxLength: 36}}
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The decisions, in words', content: {application/json: {schema: {type: object, required: [leftWithout], properties: {leftWithout: {type: array, items: {type: object, required: [key, name_en, name_fr], properties: {key: {type: string}, name_en: {type: string}, name_fr: {type: string}}}}}}}}}
+        '400': {description: 'invalid_request', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '401': {description: 'unauthorized (back-channel secret)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '403': {description: 'authority_denied', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: 'not_found', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: 'not_configured or unavailable', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /internal/workforce/staff-names:
     post:
       operationId: readStaffNames

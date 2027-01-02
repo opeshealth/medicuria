@@ -61,6 +61,9 @@ Nothing here returns a patient name, phone, record number, patient id, encounter
   `MODULE_DISABLED`, `NEEDS_HOSPITAL_DEFINITION` (needs an approved list or rule from the hospital).
 - `quality`: counts of records needing attention for this area (no identifiers).
 - Amounts: one row per currency with `breakdown.currency`; minor units converted to a decimal string; never add currencies together.
+- The report layout names no currency: `{currency}` in a label and `HOSPITAL` in a breakdown stand for the currency of the figures, else the hospital's setting.
+- `referrals.incoming` counts referrals received from hospitals on this system, by the date the other hospital wrote them. `finance.visits_covered_by_payer` counts
+  distinct visits with an allocated or settled payer share in the period. `triage.emergency_registrations` always gives a `REFERRAL` row, `"0"` when there was none.
 - No small-number suppression: statutory returns need exact counts and the reader is inside the facility.
 
 ## Indicator keys

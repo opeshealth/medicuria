@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
-const {guardedIntakeRoute,intakeA11ySummary,VolatileRegistrationSession,RegistrationMobileLifecycle}=require('../dist/index.js');
+const {guardedIntakeRoute,intakeA11ySummary,VolatileRegistrationSession,RegistrationMobileLifecycle}=require('./from-source.cjs');
 test('P02-B0040 canonical route only; no query/deep-link escalation',()=>{
  const g=new Set(['patient:register']);
  assert.equal(guardedIntakeRoute('/workforce/patients/new','workforce',true,g).allowed,true);

@@ -25,6 +25,7 @@ import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
 import {EditStaffDetails} from "./EditStaffDetails";
 import {RemoveStaffRecord} from "./RemoveStaffRecord";
+import {picksLeft} from "../../../lib/identity-and-access/picks-left";
 import {createSpec,mayCreate,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {StaffLeaving,startLeavingSpec} from "./Leaving";
 import {M24} from "../ui";
@@ -221,12 +222,12 @@ export function StaffFile({id}:{id:string}){
   title,fields,ok:t("Save and send","Enregistrer et envoyer"),note:extra,
   run:(v,key)=>call("POST",`staff/${s.id}/changes`,{key,body:{expectedVersion:s.version,kind,effectiveDate:v[dateKey],reason:reasonOf(v),toDepartmentId:kind==="TRANSFER"?v.dept:null,toPositionId:kind==="TRANSFER"?v.pos:null}}),onDone:reload});
  const date=(k:string,label:string):FormField=>({k,label,type:"date",req:true});
- const suspend=()=>p.openForm(changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from"));
+ const suspend=()=>p.openForm({noteRead:()=>picksLeft("staff",idOf(s),lang==="fr"),...changeSpec("SUSPEND",t("Propose suspension","Proposer une suspension"),[{k:"why",label:t("Allegation","Griefs"),type:"area",req:true},date("from",t("From","À partir du"))],v=>v.why.trim(),"from")});
  // Somebody new starts work once a second person has approved it; "Add staff member" sends this request too.
  const startWork=()=>p.openForm(changeSpec("ACTIVATE",t("Start work","Prise de service"),[date("from",t("Starts on","Commence le"))],()=>t("Start of work","Prise de service"),"from"));
  const reinstate=()=>p.openForm(changeSpec("REINSTATE",t("Reinstate","Réintégrer"),[date("from",t("From","À partir du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"from"));
  // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
- const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
+ const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,number:idOf(s),name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
  const transfer=()=>p.openForm(changeSpec("TRANSFER",t("Request a transfer","Demander un transfert"),[{k:"dept",label:t("New department","Nouveau service"),type:"dept",req:true},
   {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${jobTitle(x.title,lang)} · ${departmentName(org?.departments.find(d=>d.id===x.departmentId)?.name??"",lang)}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
  const proposal=gradeOpen.data?.proposed??null;
@@ -360,7 +361,7 @@ function TabBody({profileLost,tab,s,id,own,contacts,credentials,work,deptName,en
     :<RecRows c={contracts} staffId={s.id} empty/>}
     {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
-   <StaffLeaving key={left} staffId={s.id} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
+   <StaffLeaving key={left} staffId={s.id} number={idOf(s)} name={`${s.givenName} ${s.familyName}`} ended={s.status==="TERMINATED"}/>
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}</>;
   case "time":return <>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>

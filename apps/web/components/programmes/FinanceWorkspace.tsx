@@ -114,13 +114,17 @@ function Receivables({c}:{c:Ctx}){
    <p><button type="button" className="button-primary" onClick={reload}><RefreshCw aria-hidden="true"/>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
 }
 
+/** The kinds of report a month is closed with: the code the service keeps, and the word a person writes, in English and French. */
+const REPORT_KINDS:readonly (readonly [string,string,string])[]=[["COST_SNAPSHOT","costs","coûts"],["REMITTANCE","payment","versement"],["DOCUMENT","document","document"]];
+
 // ---- FIN-F-P12: monthly close, two people, locked once closed
 function Closes({c}:{c:Ctx}){
  const {r,reload}=useData<{items:Row[]}>("fin/closes");
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
- const reports=lines(f.reports??"").map(l=>l.split("|").map(x=>x.trim()).join("|"));
+ const reports=lines(f.reports??"").map(l=>{const [kind,...rest]=l.split("|").map(x=>x.trim());return [REPORT_KINDS.find(k=>k.slice(1).includes(kind.toLowerCase()))?.[0]??kind,...rest].join("|");});
+ const shownRefs=(v:unknown)=>(Array.isArray(v)?v:[v]).map(x=>{const [kind,...rest]=String(x??"").split("|"),k=REPORT_KINDS.find(y=>y[0]===kind);return [k?k[c.lang==="fr"?2:1]:kind,...rest].join(" · ");});
  return <>
-  <section className={styles.panel}><h2>{c.w("closes")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["periodMonth","Month","Mois"],["status","Status","Statut"],["reportRefs","Included reports","Rapports inclus"],
+  <section className={styles.panel}><h2>{c.w("closes")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items.map(x=>x.reportRefs?{...x,reportRefs:shownRefs(x.reportRefs)}:x)} cols={[["periodMonth","Month","Mois"],["status","Status","Statut"],["reportRefs","Included reports","Rapports inclus"],
    ["proposedBy","Proposed by","Proposé par"],["closedBy","Decided by","Décidé par"],["decidedAt","Decided","Décidé"]]}
    action={x=>x.status==="PROPOSED"?<Decide c={c} path={`fin/closes/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("closeIt"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>}</Loaded></section>
   <section className={styles.panel}><h2>{c.w("propose2")}</h2><div className={styles.formGrid}>

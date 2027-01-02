@@ -16,9 +16,10 @@ import {ArrowRight,Banknote,Calculator,ChartColumn,Clock,Coins,Eye,FileSearch,Fi
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {api} from "../../../lib/insurance/client";
 import {everyClaim} from "../../../lib/insurance/every-claim";
-import {call} from "../../../lib/billing-and-cashier/client";
+import {call,search} from "../../../lib/billing-and-cashier/client";
 import {insuranceCodeLabel,insuranceRefusal} from "../../../lib/insurance/settings";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {readNamesTogether} from "../../../lib/registry/names-together";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {dayWords} from "../../dashboards/cashier/finance-home";
 import {useBilling,useBillingFlow} from "../ui";
@@ -283,10 +284,12 @@ function NotInvoiced(){
  const w=useW();const f=useFmt();const open=useGet<{total?:number;items?:R[]}>("worklists/uninvoiced",{offset:0,limit:200});
  const unpriced=useGet<{total?:number;items?:R[]}>("worklists/unpriced",{offset:0,limit:200});
  const rows=listOf(open.data);const cur=main(rows);
- return <Grid2>
+ // The service gives 200 lines at most: a longer list says so instead of passing for the whole.
+ const cut=numv(open.data?.total)>rows.length||numv(unpriced.data?.total)>listOf(unpriced.data).length;
+ return <>{cut&&<Note tone="warn">{w("Only the first 200 are shown.")}</Note>}<Grid2>
   <Chart wide title={w("Accounts with charges and no invoice")} sub={str(open.data?.total??rows.length)+" "+w("accounts")}><HBars rows={rows.filter(r=>str(r.currency)===cur).map(r=>[str(r.patientName)||str(r.accountNumber)||"—",numv(r.netMinor??r.amountMinor)] as [string,number])} fmt={n=>f.money(n,cur)} none={open.failure?w(readFailed(open.failure)):w("None")}/></Chart>
   <Chart wide title={w("Items without an approved price")} sub={w("Cannot be billed")}>{listOf(unpriced.data).length?listOf(unpriced.data).map((p,k)=><Line key={k} a={str(p.description??p.sourceCode??p.chargeCode)||"—"} b={<Badge s="Proposed"/>}/>):<p style={{color:"var(--muted)"}}>{w("None")}</p>}</Chart>
- </Grid2>;
+ </Grid2></>;
 }
 function Refunds(){
  const w=useW();const f=useFmt();const {lang}=useBilling();const dir=useStaffDirectory();const refunds=useGet<R[]>("refunds"),ofDeposits=useGet<R[]>("deposit-refunds");
@@ -336,12 +339,17 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
  // The chosen form opens under a long list: it is brought into view and its first field takes the focus.
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!open)return;box.current?.scrollIntoView({block:"center"});box.current?.querySelector<HTMLElement>(".cx-form input,.cx-form select,.cx-form button")?.focus({preventScroll:true});},[open]);
- const accounts=listOf(useGet<R[]>("accounts",{limit:100}).data);const {lang}=useBilling();const acctNames=usePatientNames(accounts.map(patientRefOf));
- const acctOpts=accounts.map(a=>({v:str(a.accountId),l:(saleCustomer(a,lang)||acctNames(a.patientRef)||shownPatientNumber(str(a.patientRef)))+" · "+str(a.currency)}));
+ const {lang}=useBilling();const acctNames=usePatientNames([]);
+ // The newest accounts are offered at once; any other is found by the words typed, so an older patient's paper can still be made.
+ const PART=50,found=(rows:R[],label:(r:R)=>{v:string;l:string})=>({options:rows.slice(0,PART).map(label),total:rows.length});
+ const findAccount=async(q:string)=>{const r=q?await search<R[]>("accounts",{q,limit:PART+1}):await call<R[]>("GET","accounts",{query:{limit:PART+1}});if(!r.ok)return null;
+  const rows=listOf(r.data);await readNamesTogether([...new Set(rows.map(patientRefOf).filter(Boolean))],()=>{},{ttlMs:30_000});
+  return found(rows,a=>({v:str(a.accountId),l:(saleCustomer(a,lang)||acctNames(a.patientRef)||shownPatientNumber(str(a.patientRef)))+" · "+str(a.currency)}));};
+ const findInvoice=async(q:string)=>{const r=q?await search<R[]>("invoices",{q,limit:PART+1}):await call<R[]>("GET","invoices",{query:{limit:PART+1}});
+  return r.ok?found(listOf(r.data),x=>({v:str(x.invoiceId),l:str(x.invoiceNumber)||str(x.invoiceId).slice(0,8)})):null;};
  const shifts=listOf(useGet<R[]>("shifts").data);const shiftOpts=shifts.map(x=>({v:str(x.shiftId),l:str(x.shiftId).slice(0,8).toUpperCase()+" · "+str(x.status)}));
  const transfers=listOf(useGet<{items?:R[]}>("ledger/transfers").data?.items);
  const recs=listOf(useGet<{items?:R[]}>("reconciliations").data?.items);
- const invoices=listOf(useGet<R[]>("invoices",{limit:100}).data);
  const [invForAlloc,setInvForAlloc]=useState("");const invDetail=useGet<R>(invForAlloc?"invoices/"+invForAlloc:null);
  const allocOpts=listOf(invDetail.data?.allocations).filter(x=>str(x.status)==="ALLOCATED"||str(x.status)==="SETTLED").map(x=>({v:str(x.allocationId),l:str(x.payerRef)+" · "+f.money(x.amountMinor,x.currency)}));
  const curs=listOf(useGet<R[]>("config/currencies").data).filter(x=>str(x.status)==="ACTIVE");
@@ -361,9 +369,9 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
    run:async o=>{if(extra){const m=await extra(o);if(m)return m;}
     const e=await pr.print(path(o),w(label),o.a?{from:new Date(o.a).toISOString(),until:new Date(o.b).toISOString()}:o.payer?{payerRef:o.payer}:o.view?{view:o.view}:o.cur?{currency:o.cur}:{});
     return e?refusal(w,e):"";}}});
- const acctField=[{k:"acc",label:w("Account"),type:"select" as const,options:acctOpts}];
+ const acctField=[{k:"acc",label:w("Account"),type:"find" as const,find:findAccount}];
  const shiftField=[{k:"s",label:w("Shift"),type:"select" as const,options:shiftOpts}];
- const allocFields=[{k:"inv",label:w("Invoice"),type:"select" as const,options:invoices.map(x=>({v:str(x.invoiceId),l:str(x.invoiceNumber)||str(x.invoiceId).slice(0,8)}))},
+ const allocFields=[{k:"inv",label:w("Invoice"),type:"find" as const,find:findInvoice},
   {k:"al",label:w("Allocation"),type:"select" as const,options:allocOpts}];
  const covPath=(doc:string,kind?:string)=>(o:Record<string,string>)=>doc==="eligibility"?"print/eligibility-slips/"+o.cov:doc==="instalment"?"print/instalment-plans/"+o.cov:"print/exemption-certificates/"+o.cov;
  const covExtra=(kind?:string)=>async(o:Record<string,string>)=>{const r=await coverageFor(o.acc,kind);if("error" in r&&r.error)return refusal(w,r.error);o.cov=(r as {id:string}).id;return "";};

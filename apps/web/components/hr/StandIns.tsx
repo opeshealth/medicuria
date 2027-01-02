@@ -135,7 +135,7 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
  return <>
   <PanelHead actions={<>
    {data?.may_name&&<HeadAction primary hook="stand-in-add" label={tr("Name a person","Désigner une personne")} icon={Plus}
-    onClick={()=>{setDone("");setError("");setTried(false);setV({...NOBODY,from:today,what:offered.map(d=>d.code)});setDialog("name");}}/>}
+    onClick={()=>{setDone("");setError("");setTried(false);setV({...NOBODY,from:today,what:[]});setDialog("name");}}/>}
    {data?.may_set&&<HeadAction hook="stand-in-rules" label={tr("Rules","Règles")} icon={SlidersHorizontal}
     onClick={()=>{const s=data.settings;setDone("");setError("");setTried(false);setRules({namers:s.namers,days:String(s.max_days),what:s.decisions,second:s.second_person,why:""});setDialog("rules");}}/>}
   </>}>{null}</PanelHead>
@@ -197,4 +197,15 @@ export function StandIns({locale,onSaved,letter}:{locale:"en"|"fr";onSaved?:()=>
     <FormSection legend={tr("How long, and who confirms","Durée et confirmation")} columns={2}>
      <Field lang={locale} label={tr("Longest period in days","Durée maximale en jours")} required error={tried&&wrong.days?tr("A whole number from 1 to 366.","Un nombre entier de 1 à 366."):null}>
       <input type="number" inputMode="numeric" min={1} max={366} step={1} value={rules.days} onChange={e=>{setRules({...rules,days:e.target.value});setError("");}}/></Field>
-     <div className="field-check"><label><input type="checkbox" checked={rules.second} onChange={e=>{setRules({...rules,second:e.target.checked});setError("");}}/><span>{tr("A second person confirms each naming","Une seconde personne confirme chaque désignation")}</span></label></di
+     <div className="field-check"><label><input type="checkbox" checked={rules.second} onChange={e=>{setRules({...rules,second:e.target.checked});setError("");}}/><span>{tr("A second person confirms each naming","Une seconde personne confirme chaque désignation")}</span></label></div>
+    </FormSection>
+    <FormSection legend={tr("Decisions that may be handed over","Décisions qui peuvent être confiées")} columns={2}>{ticks((data?.decisions??[]).map(d=>[d.code,tr(d.en,d.fr)]),rules.what,what=>setRules({...rules,what}))}</FormSection>
+    {tried&&wrong.what&&<p role="alert">{tr("Tick at least one.","Cochez au moins une case.")}</p>}
+    {why(rules.why,t=>setRules({...rules,why:t}),wrong.why)}
+    <p className="fnote">{tr("What was named before keeps the rules of its day.","Ce qui a été désigné auparavant garde les règles de son jour.")}</p>
+    {error&&<p role="alert">{error}</p>}
+    <FormActions primary={tr("Save","Enregistrer")} icon={<Check aria-hidden="true"/>} busy={busy}/>
+   </form>
+  </InFrontDialog>
+ </>;
+}

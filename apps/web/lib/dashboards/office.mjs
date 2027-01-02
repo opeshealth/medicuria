@@ -65,7 +65,7 @@ export function formatMinor(minor,digits,currency,lang){
  const s=typeof minor==="bigint"?minor.toString():Number.isSafeInteger(minor)?String(minor):null;
  if(s===null||!Number.isInteger(digits)||digits<0||digits>4)return null;
  const neg=s.startsWith("-"),abs=s.replace("-","").padStart(digits+1,"0");
- const whole=abs.slice(0,abs.length-digits).replace(/\B(?=(\d{3})+(?!\d))/g,lang==="fr"?" ":","),frac=digits?abs.slice(abs.length-digits):"";
+ const whole=abs.slice(0,abs.length-digits).replace(/\B(?=(\d{3})+(?!\d))/g,"\u202f"),frac=digits?abs.slice(abs.length-digits):"";
  return (neg?"-":"")+whole+(frac?(lang==="fr"?",":".")+frac:"")+(currency?" "+currency:"");
 }
 export function currencyDigits(currency,configured){
@@ -78,12 +78,12 @@ export function sumByCurrency(rows,amountKey,currencyKey="currency"){
  for(const r of rows){const a=n(r?.[amountKey]),c=r?.[currencyKey];if(a===null||!Number.isSafeInteger(a)||typeof c!=="string"||!/^[A-Z]{3}$/.test(c))continue;out.set(c,(out.get(c)??0)+a);}
  return [...out.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([currency,minor])=>({currency,minor}));
 }
-const moneyText=(sums,ctx)=>sums.length?sums.map(s=>formatMinor(s.minor,currencyDigits(s.currency,ctx.digits),s.currency,ctx.lang)).filter(Boolean).join(" · "):null;
+const moneyText=(sums,ctx)=>sums.length?sums.map(s=>formatMinor(s.minor,currencyDigits(s.currency,ctx.digits),ctx.named?.(s.currency)??s.currency,ctx.lang)).filter(Boolean).join(" · "):null;
 /** Money of today as My shift counts it: payments of bills and deposits together, and what was paid back beside it. One text per figure, one part per currency. */
 const receivedToday=(d,ctx)=>{const rows=items(d,"totals","currencies").map(r=>({currency:r.currency,got:(n(r.todayMinor)??0)+(n(r.todayDepositsMinor)??0),back:n(r.todayGivenBackMinor)??0,count:(n(r.todayReceipts)??0)+(n(r.todayDepositReceipts)??0)}));
  const back=moneyText(sumByCurrency(rows.filter(r=>r.back>0),"back"),ctx);
  return {count:rows.reduce((s,r)=>s+r.count,0),money:moneyText(sumByCurrency(rows,"got"),ctx),back:back?L("Given back: ","Remboursé : ")[ctx.lang]+back:""};};
-const amount=(row,key,ctx,currencyKey="currency")=>{const a=n(row?.[key]),c=row?.[currencyKey];if(a===null||!Number.isSafeInteger(a)||typeof c!=="string")return "";return formatMinor(a,currencyDigits(c,ctx.digits),c,ctx.lang)??"";};
+const amount=(row,key,ctx,currencyKey="currency")=>{const a=n(row?.[key]),c=row?.[currencyKey];if(a===null||!Number.isSafeInteger(a)||typeof c!=="string")return "";return formatMinor(a,currencyDigits(c,ctx.digits),ctx.named?.(c)??c,ctx.lang)??"";};
 
 // ------------------------------------------------------------------ words
 export const STATUS_TEXT=Object.freeze({

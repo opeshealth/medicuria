@@ -28,7 +28,7 @@ type Lineage={merges:{requestId:string;sourcePatientId:string;targetPatientId:st
 const dict={
  en:{openNow:"Work was opened on the record to be closed since you read this request. Read it below, then decide again.",open:"Still open on the record to be closed: {w}. No sample, dose, call or transfer can be recorded on it after the merge. Finish or cancel this work first, or approve and start it again on the record that remains.",queue:"Requests awaiting a decision",refresh:"Refresh",mergeRow:"Merge",unmergeRow:"Unmerge",empty:"No requests awaiting a decision.",denied:"Your role cannot view the decision queue.",unavailable:"Decision queue unavailable.",choose:"Choose",source:"Source",target:"Target",restore:"Restores status",evidence:"Evidence",requested:"Requested",
   decision:"Decision reason code",approve:"Approve",reject:"Reject",pick:"Select a request and enter a decision reason code.",done:"The server accepted the decision.",refused:"Refused: ",
-  lineage:"Merge and unmerge lineage",lineageNone:"No merge history for this patient.",lineagePick:"Select a patient to read the lineage.",status:"Status",decided:"Decided",
+  lineage:"Merge and unmerge lineage",lineageFailed:"The merge history could not be read. This does not mean that there is none.",lineageNone:"No merge history for this patient.",lineagePick:"Select a patient to read the lineage.",status:"Status",decided:"Decided",
   undoWhich:"Merge to undo",noUndo:"This patient has no merge to undo.",
   unmergeTitle:"Request unmerge",unmergeNote:"Unmerge reverses an approved merge of the selected patient. A different person must approve it, unless your hospital lets one person do both. No clinical records are moved by this action.",show:"Show the effect",needPreview:"Show the effect of the reversal first, and read it.",stale:"The records changed since you read the effect. It was read again; check it before you go on.",evidenceLabel:"Evidence reference",needEvidence:"Enter a valid evidence reference.",needMerged:"Select a merged patient first.",request:"Request unmerge",
   compare:"Patients in this request",sourceSide:"Record to be merged (closed)",targetSide:"Record that remains",name:"Name",dob:"Date of birth",sex:"Sex",record:"Record no.",identity:"Identity status",unknownName:"Name not recorded",unreadable:"This record could not be read. Do not decide until both patients are shown.",
@@ -36,7 +36,7 @@ const dict={
   chooseReason:"Choose a reason",evidenceKind:"Kind of document",documentNumber:"Document number",needBoth:"Both patients must be shown before a decision."},
  fr:{openNow:"Du travail a été ouvert sur le dossier à fermer depuis votre lecture. Lisez-le ci-dessous, puis décidez de nouveau.",open:"Encore ouvert sur le dossier à fermer : {w}. Aucun prélèvement, dose, appel ou transfert ne pourra y être enregistré après la fusion. Terminez ou annulez d’abord ce travail, ou approuvez puis recommencez-le sur le dossier conservé.",queue:"Demandes en attente de décision",refresh:"Actualiser",mergeRow:"Fusion",unmergeRow:"Annulation de fusion",empty:"Aucune demande en attente de décision.",denied:"Votre rôle ne permet pas de voir la file de décision.",unavailable:"File de décision indisponible.",choose:"Choisir",source:"Source",target:"Cible",restore:"Statut restauré",evidence:"Preuve",requested:"Demandée",
   decision:"Code du motif de décision",approve:"Approuver",reject:"Rejeter",pick:"Choisissez une demande et saisissez un code de motif.",done:"Le serveur a accepté la décision.",refused:"Refusé : ",
-  lineage:"Historique des fusions et annulations",lineageNone:"Aucun historique de fusion pour ce patient.",lineagePick:"Choisissez un patient pour lire l'historique.",status:"Statut",decided:"Décidée",
+  lineage:"Historique des fusions et annulations",lineageFailed:"L’historique des fusions n’a pas pu être lu. Cela ne signifie pas qu’il n’y en a aucun.",lineageNone:"Aucun historique de fusion pour ce patient.",lineagePick:"Choisissez un patient pour lire l'historique.",status:"Statut",decided:"Décidée",
   undoWhich:"Fusion à annuler",noUndo:"Ce patient n’a pas de fusion à annuler.",
   unmergeTitle:"Demander l'annulation de la fusion",unmergeNote:"L'annulation inverse une fusion approuvée du patient sélectionné. Une autre personne doit l'approuver, sauf si votre hôpital permet à une seule personne de faire les deux. Cette action ne déplace aucun dossier clinique.",show:"Afficher l'effet",needPreview:"Affichez d'abord l'effet de l'annulation et lisez-le.",stale:"Les dossiers ont changé depuis votre lecture. L'effet a été relu ; vérifiez-le avant de continuer.",evidenceLabel:"Référence de la preuve",needEvidence:"Saisissez une référence de preuve valide.",needMerged:"Choisissez d'abord un patient fusionné.",request:"Demander l'annulation",
   compare:"Patients de cette demande",sourceSide:"Dossier à fusionner (fermé)",targetSide:"Dossier conservé",name:"Nom",dob:"Date de naissance",sex:"Sexe",record:"N° de dossier",identity:"Statut d'identité",unknownName:"Nom non enregistré",unreadable:"Ce dossier n'a pas pu être lu. Ne décidez pas tant que les deux patients ne sont pas affichés.",
@@ -44,6 +44,8 @@ const dict={
   chooseReason:"Choisir un motif",evidenceKind:"Type de document",documentNumber:"Numéro du document",needBoth:"Les deux patients doivent être affichés avant une décision."}
 } as const;
 const when=(v:string|null,lang:Locale)=>v?showTime(v):"—";
+/** The reason of a decision in words; one that is not on the list stays as it was written. */
+const reasonWords=(code:string,lang:Locale)=>{const r=MERGE_DECISION_REASONS.find(x=>x.code===code);return r?r[lang]:code;};
 type Person={patientId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;administrativeSex?:string|null;identityStatus?:string};
 /** Reads each patient named in the queue once (registry read, server-scoped). A failed read stays "failed", never an empty name. */
 function usePeople(ids:string[]){
@@ -75,7 +77,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
  const [queue,setQueue]=useState<Queue|null>(null),[queueNote,setQueueNote]=useState("");
  const [kind,setKind]=useState<"merge"|"unmerge">("merge");
  const [why,setWhy]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
- const [lineage,setLineage]=useState<Lineage|null>(null),[preview,setPreview]=useState<ReversalPreview|null>(null),[turn,setTurn]=useState(0),[proofKind,setProofKind]=useState(""),[proofNo,setProofNo]=useState("");
+ const [lineage,setLineage]=useState<Lineage|null>(null),[lineageFailed,setLineageFailed]=useState(false),[preview,setPreview]=useState<ReversalPreview|null>(null),[turn,setTurn]=useState(0),[proofKind,setProofKind]=useState(""),[proofNo,setProofNo]=useState("");
  const {ask,dialog}=useConfirmDialog(lang);
  /** One command id per decision intent (request, approve/reject, reason): a retry after a lost answer replays it; a new id only after success or a changed input. */
  const intents=useRef<Record<string,string>>({});
@@ -88,9 +90,10 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
  const lineageEpoch=useRef(0);
  const loadLineage=useCallback(async()=>{
   const epoch=++lineageEpoch.current;
+  setLineageFailed(false);
   if(!source){setLineage(null);return;}
   const r=await bff<Lineage>("registry","GET","lineage/"+source);
-  if(epoch===lineageEpoch.current)setLineage(r.ok?r.data:null);
+  if(epoch===lineageEpoch.current){setLineage(r.ok?r.data:null);setLineageFailed(!r.ok);}
  },[source]);
  useEffect(()=>{setLineage(null);void loadLineage();},[loadLineage]);
  // The search shows the record that was kept; a merge is undone by the record it closed.
@@ -176,9 +179,9 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   <StaleBanner lang={lang} show={stale}/>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   <h2>{t.lineage}</h2>
-  {!source?<p className={styles.muted}>{t.lineagePick}</p>:!lineage||(!lineage.merges.length&&!lineage.unmerges.length)?<p className={styles.muted}>{t.lineageNone}</p>:
-   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
-    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
+  {!source?<p className={styles.muted}>{t.lineagePick}</p>:lineageFailed?<p role="alert" data-merge-lineage-failed>{t.lineageFailed} <button className={act.secondary} type="button" onClick={()=>void loadLineage()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{t.refresh}</button></p>:!lineage?<p className={styles.muted}>…</p>:(!lineage.merges.length&&!lineage.unmerges.length)?<p className={styles.muted}>{t.lineageNone}</p>:
+   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+reasonWords(m.decisionReason,lang):""}</li>)}
+    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow}: {nameOf(m.sourcePatientId)} → {nameOf(m.targetPatientId)} · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+reasonWords(m.decisionReason,lang):""}</li>)}</ul>}
   <h2>{t.unmergeTitle}</h2><p className={styles.muted}>{t.unmergeNote}</p>
   {source&&lineage&&(undoable.length===0?<p className={styles.muted}>{t.noUndo}</p>:<label className={styles.field} htmlFor="mg-undo">{t.undoWhich}<select id="mg-undo" value={undoable.find(m=>m.sourcePatientId===closed)?.requestId??""} onChange={e=>setUndoId(e.target.value)}>
    {undoable.length>1&&<option value="">—</option>}{undoable.map(m=><option key={m.requestId} value={m.requestId}>{nameOf(m.sourcePatientId)+" → "+nameOf(m.targetPatientId)}</option>)}</select></label>)}

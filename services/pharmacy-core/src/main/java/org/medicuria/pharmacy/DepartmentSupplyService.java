@@ -15,7 +15,7 @@ import org.medicuria.pharmacy.Domain.*;
  * The medicines departments received and sent back (V1588). operations-core tells each receipt and each return once (its MedicineSupplyRelay); the stock of
  * the pharmacy goes down or up by the same quantity, once. Where the medicine, its unit and enough stock are certain this happens at once, from the batch
  * that expires first. Otherwise the line waits for a pharmacist, who names the batches, and for a second person: a receipt is never lost and never refused.
- * A medicine that is or ever was controlled always waits for two people; the second one is its witness, as for every other movement of the register.
+ * A medicine that is or ever was controlled always waits for two people; the register names the second one as the person who approved.
  */
 @Service
 public class DepartmentSupplyService {

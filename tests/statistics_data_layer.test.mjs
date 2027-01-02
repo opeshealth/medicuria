@@ -180,10 +180,10 @@ test("a percentage carries its sign, an amount its currency, and French uses a d
  const rows=table.flatRows(sample(),facility,"en");
  assert.equal(table.displayValue(find(rows,"inpatient.bed_occupancy"),"en"),"72.5%");
  assert.equal(table.displayValue(find(rows,"inpatient.bed_occupancy"),"fr"),"72,5 %");
- assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"en"),"1,250");
- assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"fr"),"1 250");
- assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"en"),"1,500,000.50 XAF");
- assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"fr"),"1 500 000,50 XAF");
+ assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"en"),"1\u202f250");
+ assert.equal(table.displayValue(find(rows,"inpatient.admissions"),"fr"),"1\u202f250");
+ assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"en"),"1\u202f500\u202f000.50 XAF");
+ assert.equal(table.displayValue(find(rows,"finance.revenue_collected","currency=XAF"),"fr"),"1\u202f500\u202f000,50 XAF");
 });
 
 test("agreement finds a changed figure, a changed status, a missing row and an extra row",()=>{
@@ -384,7 +384,7 @@ test("the RMA shows figures where they were recorded and a status label, never z
  assert.equal(out.title,"Monthly activity report");
  assert.equal(out.official,false);
  const row=id=>out.sections[0].rows.find(r=>r.id===id);
- assert.deepEqual(row("adm").cells.map(c=>[c.value,c.raw,c.status]),[["1,250","1250","OBSERVED"],["12","12","OBSERVED"],["Missing","","MISSING"]]);
+ assert.deepEqual(row("adm").cells.map(c=>[c.value,c.raw,c.status]),[["1\u202f250","1250","OBSERVED"],["12","12","OBSERVED"],["Missing","","MISSING"]]);
  assert.deepEqual(row("adm").cells.map(c=>c.columnId),["total","med_f","sur"]);
  assert.deepEqual(row("deaths").cells.map(c=>[c.value,c.status]),[["0","OBSERVED"]]);
  assert.deepEqual(row("transfers").cells.map(c=>[c.value,c.status]),[["Not captured","NOT_CAPTURED"]]);
@@ -487,10 +487,10 @@ test("the files hold the words of the screen for status and note, in the languag
  assert.equal(table.noteWords("PARTIAL_WARDS","fr"),"Partiel : des unités n'ont pas encore transmis leurs totaux");
  assert.equal(table.noteWords("NEEDS_HOSPITAL_DEFINITION","en"),"Needs a list or rule approved by the hospital");
  // French figures: groups of thousands and the percent sign are held to the number by a no-break space, so a figure never breaks across lines.
- assert.equal(table.displayValue({status:"OBSERVED",value:"12345.5",unit:"COUNT",dims:{}},"fr"),"12 345,5");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"12345.5",unit:"COUNT",dims:{}},"fr"),"12\u202f345,5");
  assert.equal(table.displayValue({status:"OBSERVED",value:"72.5",unit:"PERCENT",dims:{}},"fr"),"72,5 %");
- assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"fr"),"1 500 XAF");
- assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"en"),"1,500 XAF");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"fr"),"1\u202f500 XAF");
+ assert.equal(table.displayValue({status:"OBSERVED",value:"1500",unit:"AMOUNT",dims:{currency:"XAF"}},"en"),"1\u202f500 XAF");
  // A file without a language is English; words that are no known label are kept as they are.
  assert.deepEqual(table.tableCells(rows),table.tableCells(rows,"en"));
  assert.equal(table.noteCode("Something a service wrote"),"Something a service wrote");

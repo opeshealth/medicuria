@@ -109,7 +109,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    catch(SecurityException ex){reply(x,404,"not_found",requestId);}
    catch(TriageRoutineCallRefused ex){reply(x,409,ex.code(),requestId);}
    catch(TriageCommandConflict ex){reply(x,ex.staleRevision()?412:409,ex.staleRevision()?"stale_revision":"state_conflict",requestId);}
-   catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
+   catch(RuntimeException ex){org.medicuria.http.FailureLog.logFailure(ex);reply(x,503,"service_unavailable",requestId);}
  }
  /** What became of the patient once the assessment is signed: QUEUED at a consultation point, HELD with the reason, CONSULTED (a doctor has finished with this case) or NONE (ConsultationEligibility.handoff). */
  public record Handoff(String outcome,UUID pointId,String waitingReason){}

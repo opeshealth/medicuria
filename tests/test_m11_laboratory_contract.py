@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 96)  # +1 qc-levels/retire (V1691);  # +1 specimens/{id}/close (V1510);  # +1 orders/{id}/critical (V1445, 24 Dec 2026);  # +1 results/{id}/critical (V1356);  # +1 sendouts/{id}/return (V1246);  # +1 results/first/{orders} (22 Dec 2026);  # +16 of V1178/V1179; before:  # +10 send-out routes (V620), +1 orders/{id}/return (V860), +2 pending acceptance and accept (V1167)
+        self.assertEqual(len(got), 97)  # +1 config/standard-critical-limits (V1693);  # +1 qc-levels/retire (V1691);  # +1 specimens/{id}/close (V1510);  # +1 orders/{id}/critical (V1445, 24 Dec 2026);  # +1 results/{id}/critical (V1356);  # +1 sendouts/{id}/return (V1246);  # +1 results/first/{orders} (22 Dec 2026);  # +16 of V1178/V1179; before:  # +10 send-out routes (V620), +1 orders/{id}/return (V860), +2 pending acceptance and accept (V1167)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():

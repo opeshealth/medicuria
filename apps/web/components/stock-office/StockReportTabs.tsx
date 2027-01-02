@@ -55,7 +55,7 @@ export function StockReportTabs({lang}:{lang:Lang}){
  if(a){
   if(tab==="stock"){
    const cls=(x:string)=>stockClassName(x,lang),byCat=t("Value by category","Valeur par catégorie"),byStore=t("Value by store","Valeur par magasin"),abc=t("ABC by value: number of items","ABC par valeur : nombre d’articles"),idle=t("Highest value with no issue","Plus forte valeur sans sortie");
-   kpis=[tile("value",Coins,t("Stock value","Valeur du stock"),money(a.stockValue),t("at batch cost","au coût du lot"),"ok"),tile("items",Box,t("Items","Articles"),count(a.items)),
+   kpis=[tile("value",Coins,t("Stock value","Valeur du stock"),money(a.stockValue),Array.isArray(a.stockValueInTransit)&&a.stockValueInTransit.length?t("at batch cost; in transit, on top: ","au coût du lot ; en transit, en plus : ")+money(a.stockValueInTransit):t("at batch cost","au coût du lot"),"ok"),tile("items",Box,t("Items","Articles"),count(a.items)),
     tile("low",ShoppingCart,t("Low stock","Stock bas"),count(a.lowStock),undefined,"warn"),tile("idle",ZapOff,t("No issue yet","Jamais sorti"),count(a.noIssueYet),t("slow or dead stock","stock lent ou dormant"))];
    body=<><div className={css.grid}>
     {card("category",byCat,worth(a.byCategory,cls),d=><StockRing label={byCat} data={d} show={show(a.byCategory)}/>,show(a.byCategory))}

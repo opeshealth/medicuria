@@ -28,6 +28,8 @@ export type Wire={
  instead?:FieldDef[];
  /** The service takes no reason here: the drawn reason box is not asked, and the form says so. */
  noReason?:boolean;
+ /** The step takes the account of the row, or its job, away: the form says which decisions are left without anybody. The row's key is the account. */
+ endsAccount?:boolean;
  check?:(values:Values,ctx:Ctx)=>string|null;
  /** The step is only written in the record's history: the system does not carry it out. Its button and form say so. */
  recordOnly?:boolean;

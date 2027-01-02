@@ -43,6 +43,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^qc-summary$"),
  new RegExp("^tasks$"),
  new RegExp("^config/retirements$"),
+ new RegExp("^config/standard-critical-limits$"),
  new RegExp("^analyser-(?:messages|connections)$"),
 ];
 const POST_ROUTES:RegExp[]=[

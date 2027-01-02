@@ -37,7 +37,7 @@ class GovernancePgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime') THEN CREATE ROLE medicuria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm30-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
+   for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql","V562__m30_rule_package_approval_setting.sql","V563__m30_who_decides_clinical_governance_reviews.sql","V564__m30_clinical_content_second_person_is_a_setting.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var rds=new DriverManagerDataSource(url,"medicuria_content_runtime","m30-ci-only");runtime=new JdbcTemplate(rds);
   svc=new GovernanceService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime"));

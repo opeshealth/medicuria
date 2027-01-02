@@ -7,6 +7,7 @@ import {AlertTriangle,BedDouble,Camera,ClipboardList,LayoutGrid,ListOrdered,Shie
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
 import {sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
+import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {ageOf,sexShort} from "../../lib/registry/patient-search";
 import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import {api as insuranceApi} from "../../lib/insurance/client";
@@ -173,7 +174,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
     <h2 className={styles.bandName}>{name}</h2>
     <span className={styles.bandFacts}>{facts}</span>
    </div>
-   {v&&(v.emergency||priority!==t.noPriority)&&<span className={styles.pill} data-tone={v.emergency||/^(urgent|urgence|emergency|très urgent|very urgent|immédiat|immediate)/i.test(priority)?"urgent":undefined} data-band-priority="">{priority}</span>}
+   {v&&(v.emergency||priority!==t.noPriority)&&<span className={styles.pill} data-tone={queueAcuity({emergency:v.emergency,priorityCode:v.priorityCode,priorityLabelEn:v.priorityEn,priorityLabelFr:v.priorityFr})==="urgent"?"urgent":undefined} data-band-priority="">{priority}</span>}
    {allergyPill}
    {waiting&&<span className={styles.pill} data-tone="warning" data-band-waiting=""><BedDouble aria-hidden="true"/>{waiting}</span>}
    <span className={styles.bandSpace}/>

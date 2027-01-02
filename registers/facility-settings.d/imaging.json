@@ -147,7 +147,7 @@
     "screenId": "M29-S01",
     "permission": "m30:governance_settings",
     "effect": "immediate",
-    "basis": "Owner decision, 22 December 2026: shared by the pharmacist, the head pharmacist and the medical director by default. The author and the two reviewers are always three different people."
+    "basis": "Owner decision, 22 December 2026: shared by the pharmacist, the head pharmacist and the medical director by default. The two reviewers are always two different people; whether the author may be one of them is m30.packageSecondPerson."
   },
   {
     "key": "m30.governance.competencyMaxDays",

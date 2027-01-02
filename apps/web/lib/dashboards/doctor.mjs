@@ -400,9 +400,13 @@ export function awaitingPatients(stages,expected){
 /** Acuity as drawn on the queue: urgent (red, the warning sign) for emergencies and the urgent levels, routine (blue) for the others,
  * "not set" when triage gave no priority. The same reading as the queue's acuity pill, so the chart and the list agree. */
 export const URGENT_LEVELS=Object.freeze(["P1","P2","RED","ORANGE","IMMEDIATE","VERY_URGENT","URGENT","EMERGENCY"]);
+const LOW_WORDS=/\b(less|non|not|semi)[\s_-]*(urgent|emergency)/i;
 export function queueAcuity(e){
  if(!e)return "unset";
- if(e.emergency||URGENT_LEVELS.includes(String(e.priorityCode??"").toUpperCase())||/urgent|immediate|emergency|urgence|immédiat/i.test(e.priorityLabelEn??""))return "urgent";
+ const code=String(e.priorityCode??"").toUpperCase(),name=e.priorityLabelEn??"";
+ if(e.emergency||URGENT_LEVELS.includes(code))return "urgent";
+ // A numbered level says by its number how high it is: the third of five is called "Urgent" and is not one of the two highest. "Less urgent" and "Non-urgent" never are.
+ if(!/^P[3-9]$/.test(code)&&!LOW_WORDS.test(name)&&/urgent|immediate|emergency|urgence|immédiat/i.test(name))return "urgent";
  return e.priorityCode||e.priorityLabelEn||e.priorityLabelFr?"routine":"unset";
 }
 /** "Acuity of those waiting": the waiting and called tickets of the queue read, by acuity. */

@@ -62,6 +62,6 @@ public final class EncounterProvisioningHttpHandler implements HttpHandler {
     ClinicalResponse.send(x,201,"{\"provisioned\":true}",rid);
    }catch(SecurityException e){reply(x,404,"not_found",rid);}
     catch(IllegalStateException e){reply(x,409,"state_conflict",rid);}
-  }catch(RuntimeException e){reply(x,503,"unavailable",rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);reply(x,503,"unavailable",rid);}
  }
 }

@@ -127,7 +127,7 @@ public class BackupDestinations {
    Path file=place.resolve("medicuria-server.status");
    if(!Files.isReadable(file))continue;
    try{for(String line:Files.readAllLines(file,java.nio.charset.StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}return out;}
-   catch(IOException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("server status not read: {}",e.getMessage());}
+   catch(IOException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("server status not read: {}",FailureWords.of(e));}
   }
   return out;
  }
@@ -187,7 +187,7 @@ public class BackupDestinations {
   if(prev!=null){
    long hours=1;
    try{hours=db.scoped(copier,()->FacilitySettings.number(FacilitySettings.current(db),"backup_copy_every_hours"));}
-   catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("the hours between two copies were not read, one hour is used: {}",e.getMessage());}
+   catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("the hours between two copies were not read, one hour is used: {}",FailureWords.of(e));}
    if(now.isBefore(prev.plus(Duration.ofHours(hours))))return;
   }
   lastAuto.put(copier.facility(),now);
@@ -198,7 +198,7 @@ public class BackupDestinations {
     UUID cmd=UUID.nameUUIDFromBytes(("auto-copy|"+copier.facility()+"|"+d.key()+"|"+now).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     if(!connected(d)){db.scoped(copier,()->{db.audit(copier,cmd,"BACKUP_DEST",aggregate(d.key()),"COPY_REFUSED",null,"UNAVAILABLE",1,m("destination",d.key()));return 0;});continue;}
     db.scoped(copier,()->copy(copier,cmd,d));
-   }catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("automatic copy to {} failed: {}",d.key(),e.getMessage());}
+   }catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("automatic copy to {} failed: {}",d.key(),FailureWords.of(e));}
   }
  }
 

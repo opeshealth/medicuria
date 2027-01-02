@@ -82,6 +82,7 @@ How settings work: [configuration](../04-configuration.md).
 
 ## Not built or not proven
 
+- The activity report counts the referrals received from hospitals on this system (2 January 2027, not yet run with a database). A patient who arrives with a paper letter is counted only when the emergency desk writes the arrival as a referral.
 - No other hospital is connected: letters are printed and answers are typed in.
 - Drawn registers still ask for a second person unless `m16_register_single_person_allowed` is switched on.
 

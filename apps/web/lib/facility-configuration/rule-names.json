@@ -31,6 +31,10 @@
 "Another person approves the triage priorities",
 "Une autre personne approuve les priorités du triage"
 ],
+"triage.standard_levels_until_confirmed": [
+"Standard triage priorities until the hospital confirms its own",
+"Priorités standard du triage jusqu’à la confirmation de l’hôpital"
+],
 "triage.first_look_before_call": [
 "First look before a routine patient is called",
 "Premier regard avant d'appeler un patient non urgent"
@@ -186,6 +190,10 @@
 "nursing.task_rules_second_person": [
 "Another person activates the nursing task rules",
 "Une autre personne active les règles de tâches infirmières"
+],
+"nursing.task_verification_second_person": [
+"Another person checks a finished nursing task",
+"Une autre personne contrôle une tâche infirmière terminée"
 ],
 "lab.critical_tells_responsible_doctor": [
 "A critical laboratory value is also sent to the doctor now responsible for the patient",
@@ -374,6 +382,10 @@
 "m18.accessSecondPerson": [
 "Another person decides an access to a patient’s portal record",
 "Une autre personne décide d’un accès au dossier d’un patient sur le portail"
+],
+"M20:claim_over_agreement": [
+"A claim above what the insurer agreed to",
+"Une demande au-dessus de ce que l’assureur a accordé"
 ],
 "M20:register_single_person_allowed": [
 "One person may do both steps of the insurance registers",

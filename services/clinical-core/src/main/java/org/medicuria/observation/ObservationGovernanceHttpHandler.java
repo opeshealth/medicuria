@@ -298,7 +298,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
     int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(ObservationAdmissionGuard.Refusal e){
     send(x,422,ClinicalResponse.problem(422,e.reason().toLowerCase(Locale.ROOT)),rid);
-   }catch(SourceUnavailableException e){
+   }catch(SourceUnavailableException e){org.medicuria.http.FailureLog.logFailure(e);
     send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);
    }catch(SecurityException e){
     send(x,404,ClinicalResponse.problem(404,"not_found"),rid);
@@ -307,6 +307,6 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    }catch(IllegalStateException e){
     send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);
    }
-  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }catch(RuntimeException e){org.medicuria.http.FailureLog.logFailure(e);send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

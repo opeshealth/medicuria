@@ -110,6 +110,10 @@ final class MortuaryEvidenceIssuancePgTest {
   var identified=s.change(actor(OFFICER,"m27:identify"),received.caseId(),new MortuaryModels.Change("IDENTIFY",received.version(),UUID.randomUUID(),
    "ID-"+decedent.toString().substring(0,8),null,null,null,null,null,null,null,null));
   assertEquals("IDENTIFIED",identified.state());
+  // The identification whose validity ended is issued again for the same case, by two people; any other paper of an earlier version stays refused.
+  assertEquals("stale_version",denied(()->service.request(who(REQUESTER),claim(decedent,received.caseId(),"STORE",received.version(),"BELONGINGS_SEALED","S-1"),
+   UUID.randomUUID())));
+  assertEquals("PENDING",service.request(who(REQUESTER),claim(decedent,received.caseId(),"IDENTIFY",received.version(),"IDENTITY_VERIFIED","ID-AGAIN"),UUID.randomUUID()).get("state"));
   assertEquals(ISSUER,admin().queryForObject("SELECT approved_by FROM medicuria_operations.mortuary_authority_evidence WHERE decedent_ref=? AND for_action='IDENTIFY'",
    UUID.class,decedent));
  }

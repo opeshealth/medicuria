@@ -25,10 +25,22 @@ paths:
         - {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [commandId], properties: {commandId: {type: string, format: uuid}, note: {type: [string, 'null'], maxLength: 500}}}}}
+        content: {application/json: {schema: {type: object, required: [commandId], properties: {commandId: {type: string, format: uuid}, quantity: {type: [integer, 'null'], minimum: 1, description: What arrived; null = all of it. The rest stands again in fromBin}, note: {type: [string, 'null'], maxLength: 500, description: At least 5 letters when less arrived than was sent}}}}}
       responses:
         '200': {description: Received (IN_TRANSIT to RECEIVED)}
-        '409': {description: Already received or stale}
+        '409': {description: 'Already received or stale; transfer_more_than_sent, short_reason_required'}
+  /office/transfers/{transferId}/return:
+    post:
+      operationId: returnStoreTransfer
+      description: Goods on their way go back whole to fromBin. m22:transfer or m22:receive.
+      parameters:
+        - {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [commandId, note], properties: {commandId: {type: string, format: uuid}, note: {type: string, minLength: 5, maxLength: 500}}}}}
+      responses:
+        '200': {description: Sent back (IN_TRANSIT to RETURNED)}
+        '409': {description: 'Already received or sent back; short_reason_required'}
   /reports/returns-review:
     get:
       operationId: listReturnsNeedingReview
@@ -70,7 +82,9 @@ components:
         toBin: {type: [string, 'null']}
         quantity: {type: number}
         referenceCode: {type: [string, 'null']}
-        state: {type: string, enum: [IN_TRANSIT, RECEIVED]}
+        state: {type: string, enum: [IN_TRANSIT, RECEIVED, RETURNED]}
+        receivedQuantity: {type: [integer, 'null'], description: What arrived; null for a transfer not yet ended or stored before this was counted}
+        receiveNote: {type: [string, 'null']}
         dispatchedBy: {type: [string, 'null']}
         dispatchedAt: {type: [string, 'null']}
         receivedBy: {type: [string, 'null']}

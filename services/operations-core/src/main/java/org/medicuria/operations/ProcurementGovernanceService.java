@@ -272,7 +272,7 @@ public final class ProcurementGovernanceService {
    var rows=jdbc.queryForList("SELECT o.supplier_ref,o.currency,count(*) AS orders,sum(o.amount_minor) AS total_minor,"+
     "coalesce(sum(r.recv),0) AS quantity_received,coalesce(sum(r.acc),0) AS quantity_accepted,coalesce(sum(t.ret),0) AS quantity_returned "+
     "FROM medicuria_operations.procurement_orders o "+
-    "LEFT JOIN (SELECT cell_id,facility_id,item_id,sum(quantity_received) AS recv,sum(quantity_accepted) AS acc "+
+    "LEFT JOIN (SELECT cell_id,facility_id,item_id,sum(quantity_received) AS recv,sum(medicuria_operations.m21_receipt_line_accepted(cell_id,facility_id,receipt_id,line_no,quantity_accepted)) AS acc "+
     "FROM medicuria_operations.procurement_receipt_lines GROUP BY cell_id,facility_id,item_id) r "+
     "ON r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.item_id=o.item_id "+
     "LEFT JOIN (SELECT cell_id,facility_id,item_id,sum(quantity) AS ret FROM medicuria_operations.procurement_returns "+

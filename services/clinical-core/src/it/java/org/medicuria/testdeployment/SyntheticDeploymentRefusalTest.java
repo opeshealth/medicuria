@@ -92,10 +92,11 @@ final class SyntheticDeploymentRefusalTest {
   assertEquals("roster_missing",refusal(e->e.put("MEDICURIA_TEST_ROSTER_FILE",dir.resolve("absent.txt").toString())));
  }
  @Test void refusesNonSyntheticDatabasesPrivilegedLoginsAndWildcardBinds()throws Exception{
-  for(String db:List.of("medicuria_prod","clinical","postgres","synthetic_live"))
+  for(String db:List.of("medicuria_prod","clinical","postgres","synthetic_live","clinical?logServerErrorDetail=false"))
    assertEquals("database_not_synthetic",refusal(e->e.put("MEDICURIA_TEST_DB_URL","jdbc:postgresql://db:5432/"+db)),db);
   assertEquals("database_url_invalid",refusal(e->e.put("MEDICURIA_TEST_DB_URL","jdbc:mysql://127.0.0.1/synthetic_test")));
   assertEquals("database_url_invalid",refusal(e->e.put("MEDICURIA_TEST_DB_URL","jdbc:postgresql://127.0.0.1/synthetic_test?sslmode=disable&user=postgres")));
+  assertEquals("database_url_invalid",refusal(e->e.put("MEDICURIA_TEST_DB_URL","jdbc:postgresql://127.0.0.1/synthetic_test?logServerErrorDetail=true")));
   for(String u:List.of("postgres","clinical_owner","db_admin"))assertEquals("database_role_unrestricted",refusal(e->e.put("MEDICURIA_TEST_DB_USER",u)),u);
   assertEquals("bind_wildcard_refused",refusal(e->e.put("MEDICURIA_TEST_BIND","0.0.0.0")));
   assertEquals("bind_wildcard_refused",refusal(e->e.put("MEDICURIA_TEST_BIND","::")));

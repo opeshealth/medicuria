@@ -1158,19 +1158,22 @@ function Registers(){
   }
  };
  const doc=buildDoc();
+ // The list a register is made of. The service sends at most 200 rows of it: a full list is said, on the page and on the paper.
+ const read=book===5?lists.repeats:book===6?lists.alerts:book===7?lists.machines:book===8?lists.dose:book===9?lists.badges:book===10||book===11?lists.stock:book===12?[]:orders;
+ if(doc&&read&&read.length>=200)doc.note=[doc.note,lang==="fr"?"La liste lue est pleine (200 lignes) : des lignes plus anciennes peuvent manquer.":"The list that was read is full (200 rows): older lines may be missing."].filter(Boolean).join(" ");
  const printLines:PrintLine[]=sorted(doc?.rows??[],(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]),sort).map(r=>({key:r.key,cells:r.line}));
  const orderKind=book===0||book===1||book===2;
  const by:SortBy<{line:string[]}>=(doc?.printHead??[]).map((h,i)=>[String(h),r=>dayFirst(r.line[i])]);
  const shownRows=sorted(doc?.rows??[],by,sort);
  const pages=Math.max(1,Math.ceil(shownRows.length/PER_PAGE)),at=Math.min(pg,pages);
- const anyNull=orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
+ const anyNull=!read||(book===7&&!lists.maintenance)||orders===null||(book===5&&lists.repeats===null)||(book===8&&lists.dose===null)||(book===9&&lists.badges===null)||(book===10||book===11)&&lists.stock===null||(book===7&&(lists.machines===null||lists.maintenance===null))||(book===6&&lists.alerts===null);
  return <ImagingShell>
-  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc?<ImagingPrintDoc lang={lang} label={t.print+" "+(lang==="fr"?": ":"")+kindName[0].toLowerCase()+kindName.slice(1)} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
+  <Head variant="imaging" icon={BookOpen} title={title} sub={sub} actions={doc&&!anyNull?<ImagingPrintDoc lang={lang} label={t.print+" "+(lang==="fr"?": ":"")+kindName[0].toLowerCase()+kindName.slice(1)} title={kindName} head={doc.printHead} lines={printLines} note={doc.note}/>:undefined}/>
   {orderKind&&<Tabs label={t.status} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:orders?all.length:undefined},
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/>
-   <label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.register}</span><select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
+   <label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.register}</span><select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setTab("all");setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
    <SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   {doc?.note&&<Line>{doc.note}</Line>}
   <div className={cx(css.card,css.flush)}>
@@ -1235,6 +1238,10 @@ function Reports(){
   {name:t.docNamesFull[7],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
   {name:t.docNamesFull[8],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
  ];
+ // A document whose list could not be read, or was read only in part, says so on the paper: an empty table would read as "nothing happened".
+ const madeOf:(unknown[]|null|undefined)[]=[every.requests,every.requests,every.requests,every.requests,every.requests,every.repeats,every.dose,[],every.requests];
+ docs.forEach((d,i)=>{const extra=!madeOf[i]?unreadText(madeOf[i]):full(madeOf[i])?(lang==="fr"?"La liste lue est pleine (200 lignes) : des lignes peuvent manquer.":"The list that was read is full (200 rows): lines may be missing."):"";
+  if(extra)d.note=[d.note,extra].filter(Boolean).join(" ");});
  const rep=(p:Range|"all"|null)=>cut(every.repeats,r=>r.recordedAt,p)?.length??null,crit=(p:Range|"all"|null)=>cut(every.alerts,r=>r.raisedAt,p)?.length??null;
  const mods=[...new Map((allOrders??[]).map(o=>[o.mod as string,MODALITY[lang][o.mod]])).entries()];
  const dayRows=monthly.map(([d,r])=>[d==="—"?d:showDate(d+"T12:00:00Z",lang),String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]);

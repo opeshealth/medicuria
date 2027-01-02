@@ -102,7 +102,7 @@ test("7: every kind of decision HR lists has its command, its word in both langu
 });
 test("8: the director's page sends every other job to its own home, on the server",()=>{
  const page=read("apps/web/app/workforce/analytics/director/page.tsx"),registers=read("apps/web/app/workforce/registers/page.tsx");
- assert.match(page,/if\(!isDirector\(dashboardProfile\(state\.roleProfile\)\)\)redirect\("\/workforce\?refused=1"\);/);
+ assert.match(page,/if\(!isDirector\(dashboardProfile\(state\.roleProfile\)\)\)\s*redirect\("\/workforce\?refused=1"\);/);
  assert.ok(page.indexOf("redirect(")<page.indexOf("<DirectorWorkspace"),"before anything is drawn");
  assert.doesNotMatch(page,/"use client"/);
  assert.match(registers,/redirect\("\/workforce\?refused=1"\)/,"the same answer as /workforce/registers");
@@ -118,4 +118,9 @@ test("9: the three refusals say who must decide, in both languages",()=>{
 });
 test("4: the card that opened the activity log from Quality and safety is not drawn for the director, whose menu now has the line",()=>{
  assert.match(quality,/\{role!=="director"&&allowedModule\("M34\.activity"\)&&<Card title=\{tr\("Activity log","Journal d’activité"\)\} id="qu-act">/);
+});
+test("one's own erasure request, export or recovery plan is not counted as waiting for oneself",async()=>{
+ const {othersCount}=await import("../apps/web/components/analytics/director/others-count.ts");
+ const rows=[{requester_id:"A1"},{requester_id:"b2"},{}];
+ assert.equal(othersCount(rows,"a1",["requester_id"]),2);assert.equal(othersCount(rows,"",["requester_id"]),3);
 });

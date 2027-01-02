@@ -78,4 +78,16 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
    try{
     try(Statement s=c.createStatement()){s.execute("SET LOCAL ROLE medicuria_identity_grant_feed_reader");s.execute("SET LOCAL statement_timeout='5000ms'");}
     try(PreparedStatement p=c.prepareStatement("SELECT set_config('medicuria.cell',?,true)")){p.setString(1,cell.toString());p.executeQuery().close();}
-    Optional<SyntheticRoster.H
+    Optional<SyntheticRoster.Held> held=Optional.empty();
+    try(PreparedStatement p=c.prepareStatement("SELECT permissions,patient_scope FROM medicuria_identity.staff_clinical_rights(?,?,?,?)")){
+     p.setObject(1,cell);p.setObject(2,tenant);p.setObject(3,facility);p.setObject(4,actor);
+     try(ResultSet r=p.executeQuery()){
+      if(r.next())held=Optional.of(new SyntheticRoster.Held(Set.of((String[])r.getArray(1).getArray()),r.getBoolean(2)));
+     }
+    }
+    c.commit();   // the function brings the person's grant up to date when a job has started or ended since
+    return held;
+   }catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }catch(SQLException|RuntimeException e){throw new org.medicuria.security.AdmissionUnavailable("staff rights",e);}
+ }
+}

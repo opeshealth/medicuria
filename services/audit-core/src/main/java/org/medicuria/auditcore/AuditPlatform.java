@@ -46,7 +46,15 @@ public class AuditPlatform{
   if(kept.isEmpty())throw new Problem("grant_denied");
   return kept;
  }
- private static final int MAX_GRANTS=512;
+ private static final int MAX_GRANTS=512,MAX_JOBS=20;
+ /** The jobs the sign-in issuer names (claim medicuria_jobs). No claim: no named job. Any other shape than the issuer writes refuses the token. */
+ private static Set<String> jobs(Object claim){
+  if(claim==null)return Set.of();
+  if(!(claim instanceof List<?> l)||l.size()>MAX_JOBS)throw new IllegalArgumentException("medicuria_jobs");
+  Set<String> out=new java.util.HashSet<>();
+  for(Object o:l)if(!(o instanceof String s)||!s.matches("[A-Z][A-Z0-9_]{2,47}")||!out.add(s))throw new IllegalArgumentException("medicuria_jobs");
+  return out;
+ }
 
  /**
   * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
@@ -64,7 +72,7 @@ public class AuditPlatform{
    long n=now.getEpochSecond();
    if(expires==null||expires.longValue()<=n||expires.longValue()>n+900)
     throw new Problem("grant_expired");
-   return new Actor(actor,cell,facility,distinct);
+   return new Actor(actor,cell,facility,distinct,jobs(jwt.getClaim("medicuria_jobs")));
   }catch(IllegalArgumentException|NullPointerException e){throw new Problem("identity_denied");}
  }
  @Configuration(proxyBeanMethods=false) @EnableWebSecurity
@@ -107,7 +115,7 @@ public class AuditPlatform{
   ResponseEntity<Map<String,String>> problem(Problem e){
    HttpStatus status=switch(e.code()){
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "grant_denied","permission_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
+    case "grant_denied","permission_denied","independent_checker_required","review_job_required","own_access_forbidden"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "idempotency_collision","stale_version","invalid_transition","stale_source_sequence",
        "audit_attestation_required","audit_chain_invalid","active_legal_hold",

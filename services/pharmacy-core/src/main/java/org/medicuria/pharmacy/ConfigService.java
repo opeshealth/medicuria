@@ -23,7 +23,10 @@ public class ConfigService {
  private final Db db;
  private final MedicineList medicines;
  private final SecondPersonService people;
- public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people){this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
+ private final PickedJobHolders holders;
+ public ConfigService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines,SecondPersonService people,org.springframework.beans.factory.ObjectProvider<PickedJobHolders> holders){
+  this.people=people;this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);this.holders=holders.getIfAvailable(()->PickedJobHolders.NONE);
+ }
 
  /**
   * A medicine whose name is on the fixed controlled list ({@link ControlledNames}) is never written as "not controlled", by a person or by an import. A
@@ -128,7 +131,9 @@ public class ConfigService {
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
   if("PRODUCT_CONTROL".equals(kind))controlledNames(medicines.entries(a),ck,b.body());
+  String nobody=holders.refusal(a,kind,ck,b.body().get("codes")); // read with no transaction open, refused below so that an answered command is answered again
   return db.command(a,key,"config.propose."+kind,b,()->{
+   if(!nobody.isEmpty())throw new Violation(nobody);
    UUID id=UUID.randomUUID();
    String body=db.encode(new TreeMap<>(b.body()));
    Integer v=db.jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM "+S+"governed_config_versions WHERE kind=? AND config_key=?",Integer.class,kind,ck);

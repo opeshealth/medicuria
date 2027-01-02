@@ -346,6 +346,9 @@ public final class FacilitySettings {
     "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre"),
    // Three-way match tolerance (drawn stock office: order, goods received and invoice must agree within this percent).
    SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50),
+   // Refused goods can be delivered again on the same order (V1953; PostgreSQL reads it too). They are never paid: one invoice, matched with what was accepted.
+   SettingSpec.number("replacement_of_rejected_goods_allowed","Refused goods may be delivered again on the same order (if not, every delivered piece counts, refused or not)",
+    "Les marchandises refusées peuvent être livrées de nouveau sur la même commande (sinon, chaque pièce livrée compte, refusée ou non)",1,0,1),
    // Supplier delivery performance (drawn stock office reports): a delivery counts as on time when its first goods receipt is no later than
    // the due delivery date recorded on the order plus this many days of grace.
    // Supplier contract state (drawn Contract filter, 2026-12-19): a valid contract ending within this many days is "ending soon".
@@ -436,6 +439,11 @@ public final class FacilitySettings {
      "Une dose administrée peut faire passer le stock du service sous zéro (sinon, le stock s'arrête à zéro) ; l'article est marqué à compter dans les deux cas",1,0,1),
     SettingSpec.text("ward_stock_units","Department that holds the stock of a ward, where their names differ (WARD=DEPARTMENT, comma separated; empty = by name)",
      "Service qui tient le stock d'une unité de soins, quand leurs noms diffèrent (UNITE=SERVICE, séparés par des virgules ; vide = selon le nom)","",6600,DepartmentStockService.WARD_UNITS_FORM),
+    // A part written on a work order asks the stores for it (V1955); the department the stores give it to is one code, the first entry.
+    SettingSpec.number(StockRequestService.PART_ASKS,"A part written on a repair makes a request to the stores (if not, the stores are not told)",
+     "Une pièce inscrite sur une réparation crée une demande au magasin (sinon, le magasin n'est pas informé)",1,0,1),
+    SettingSpec.codes(StockRequestService.PART_UNIT,"Department that receives the parts of repairs from the stores (one code)","Service qui reçoit du magasin les pièces des réparations (un code)",32,Set.of(),
+     "MAINTENANCE","Maintenance","Maintenance"),
     // A medicine a department receives or sends back is told to the pharmacy (2 January 2027; pharmacy V1588).
     SettingSpec.number(MedicineSupplyRelay.TELL,"A medicine a department receives lowers the stock of the pharmacy, and one it sends back raises it (if not, the pharmacy is not told)",
      "Un médicament reçu par un service diminue le stock de la pharmacie, et un médicament renvoyé l'augmente (sinon, la pharmacie n'est pas informée)",1,0,1),
