@@ -108,6 +108,8 @@ No new backend in another language, and no new business rule or SQL in the web a
 
 ## 2a. Target shape and enforcement (owner decision, 13 December 2026)
 
+**Two forms, one software (2 January 2027, not started).** A hospital will be installed as Simple, with few programs and one database, or as Enterprise, with separate programs and databases as today: [decision](../architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md). The table below is the plan for which modules belong together.
+
 [Decision record](../architecture/decisions/ADR-backend-shape-2026-12-13.md). The services above will become **six Spring Boot programs**, each a modular monolith:
 
 | | Today | Target |

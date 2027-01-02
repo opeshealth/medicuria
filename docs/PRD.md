@@ -12,6 +12,7 @@ Medicuria is a **hospital information system** in English and French. It follows
 
 - One installation serves **one hospital**, on the hospital's own server. It is not SaaS.
 - The first hospital is in Douala, Cameroon. The product must be built for real use, not for show. The same product can be installed at another hospital with its own settings.
+- It will come in two forms of the same software, chosen at installation: **Simple** for clinics and small and medium hospitals, **Enterprise** for large ones. Today only the Enterprise form exists ([decision](architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md)).
 
 ## 2. The people, and the main thing each must get done
 

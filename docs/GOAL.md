@@ -54,6 +54,7 @@ Days of work for the program, from 2 January 2027. Each step starts when the one
 | 7 | One person of each place does the work of section 6 on the demo | The hospital's day | Every line of section 6 has its tick |
 | 8 | **Day one** | The owner names it | Section 6 on the real system |
 | 9 | The next places, in the order of section 4 | One full day each | Their features are ACCEPTED |
+| 10 | One software in two forms, Simple and Enterprise, chosen at installation ([decision](architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md)) | After step 4. It never delays day one | The present version is saved as Medicuria Enterprise; Simple passed the same tests, and its memory and speed are written down |
 
 ## 6. Done by staff, on the real system
 

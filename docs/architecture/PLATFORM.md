@@ -289,6 +289,8 @@ A program that **stops** is started again by docker. One that runs but **no long
 
 **No merge has started.** Reasons and order: [the decision record](decisions/ADR-backend-shape-2026-12-13.md). What it means for you now:
 
+- Since 2 January 2027 the aim is one software in two forms, chosen at installation: **Simple** (few programs, one database) and **Enterprise** (separate, as today). Not started: [the decision](decisions/ADR-simple-and-enterprise-2027-01-02.md).
+
 - Do not add a service. Put new code in the module that owns the subject.
 - Use another module only through its `api` package, its contract or an event. Never touch its tables. `python tools/check_module_boundaries.py` checks this; the list of old exceptions may only get shorter.
 - No new business rule and no SQL in the web app.

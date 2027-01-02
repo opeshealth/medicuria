@@ -15,6 +15,7 @@ State of the code on 24 December 2026, faults of 26 December added. This page ho
 | FHIR server, partner sign-up, partner keys | Not built |
 | Settings chosen in the installer, export and import of a hospital's settings, starting profiles | Not built. Settings are entered on the screens after installation |
 | Merge of the services into six programs | Decided, not started. The services run separately |
+| The choice between Simple (one database) and Enterprise at installation | Decided on 2 January 2027, not started. Every installation today has the Enterprise form ([decision](../architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md)) |
 | Administration of rights in a Java service | Decided on 19 December. Staff accounts have moved, the rights have not |
 | A second step at sign-in for administrators | Not decided |
 | Who may read a ward's handover, as a setting | Not built. All ward nurses may read it |

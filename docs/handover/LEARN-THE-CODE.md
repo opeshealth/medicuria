@@ -32,7 +32,7 @@ The services you meet first:
 | `audit-core`, `audit-relay` | The audit log, and the worker that fills it |
 
 The full list, and who owns which table, is in [architecture](../spec/01-architecture.md) and `registers/module-boundaries.d`.
-A decision exists to merge the services into six programs. It has not been started.
+A decision exists to merge the services into six programs. It has not been started. Since 2 January 2027 the aim is one software that is installed as Simple or Enterprise: [decision](../architecture/decisions/ADR-simple-and-enterprise-2027-01-02.md).
 
 ## 2. How one request travels: a laboratory order
 
